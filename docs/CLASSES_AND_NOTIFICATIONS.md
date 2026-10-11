@@ -6,7 +6,7 @@ October 11, 2026. Status: proposal supporting the current written design. No cod
 
 Confirmed: the gym has different classes; gym members can sign up to them; classes follow a weekly schedule that changes occasionally. Individual appointment providers include personal trainers, consultants, salespeople, and other services. Mobile notifications must support both time-based and action-based triggers.
 
-Open: finite class capacities, waitlists, room/equipment constraints, membership source and freshness, cross-branch/class eligibility, signup/cancellation deadlines, attendance/no-shows, override powers, and handling enrollments when a session changes. Pilot email magic-link login and future member-linked SMS login are confirmed; membership account linking remains open. Reminder timing, delivery channel, and quiet hours are unchosen.
+Confirmed later: weekly cards show class/teacher/time and enrolled/total capacity; teachers see upcoming assigned classes and participant rosters with WhatsApp reminder actions. Only staff create individual appointments; creation/moving/deletion sends an app notification to the member. Hebrew default and English secondary are confirmed. See [current flows](STAFF_MEMBER_FLOWS.md). Open: numerical class capacities, waitlists, room/equipment constraints, membership source and freshness, cross-branch/class eligibility, signup/cancellation deadlines, attendance/no-shows, override powers, and handling enrollments when a session changes. Pilot email magic-link login and future member-linked SMS login are confirmed; membership account linking remains open. Reminder timing, delivery channel, and quiet hours are unchosen.
 
 ## Proposed domain boundaries
 

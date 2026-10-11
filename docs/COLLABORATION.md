@@ -33,6 +33,7 @@ Use Markdown and ordinary repository-relative links. Keep one shared decision le
 | P003 | Confirm future gate supplier and entry source | User | Future phase; supplier details will follow | Gate roadmap notes |
 | P004 | Continue planning and resolve pilot business rules | User + agents | Planning only; user controls readiness to build | Current spec and decision ledger |
 | P005 | Identify class membership source and pilot email approval process | Unassigned | Open planning question | AUTH_AND_PILOT.md, class/notification notes |
+| P006 | Record staff/member flows, Hebrew-first UI and named pilot branch | Codex | Complete; documentation and supplied logo only | Current spec, STAFF_MEMBER_FLOWS.md, maintained requirements, decisions, history, status, worklog, inventory |
 
 When working simultaneously, use separate branches/checkouts for implementation and keep the main branch as shared accepted state. Do not have both agents edit the same database migration, API contract, dependency lockfile, or shared documentation at once. Reconcile changes before assigning overlapping work. Do not erase, reset, stash, or force-push another agent's work.
 

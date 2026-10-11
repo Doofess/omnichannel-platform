@@ -1,6 +1,6 @@
 {
   "date": "2026-10-11",
-  "scope": "Current documentation inventory; excludes this manifest, Git metadata, and local bootstrap files",
+  "scope": "Current documentation and supplied planning-asset inventory; excludes this manifest, Git metadata, and local bootstrap files",
   "originalHandoffManifest": "docs/history/initial-handoff/FILE_MANIFEST.json",
   "files": [
     {
@@ -15,8 +15,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 9017,
-      "sha256": "2d669106c570b9c61327784eeebb39ac53f0849eb46d82e2d18c3f977b5813e2"
+      "bytes": 9980,
+      "sha256": "35f0ee37826add46e2b7fcb1d8c8939f7fb65302f05981f05f7c2d8a8c49011e"
     },
     {
       "path": "CLAUDE.md",
@@ -34,14 +34,19 @@
       "sha256": "5c94b0d5ae626f901bfecb6ee5033465f3b964c734b9c0817be6a3a53c82d0b3"
     },
     {
+      "path": "docs/assets/golds-gym-logo-user-supplied.png",
+      "bytes": 214446,
+      "sha256": "357fa0d46abe25764c1afb62477d03c6e2df341c34205038d5fb925bfed6eb1e"
+    },
+    {
       "path": "docs/AUTH_AND_PILOT.md",
       "bytes": 8227,
       "sha256": "0ad123bc5de7d2cb2fb4fd2329c3aa896ecfd6f4425cb2bb33d917fab778bd0e"
     },
     {
       "path": "docs/CLASSES_AND_NOTIFICATIONS.md",
-      "bytes": 7285,
-      "sha256": "d0335b73e12fc3391cf52d10bd366842d5e493dc49a71f73d692611721bee116"
+      "bytes": 7671,
+      "sha256": "8e55dfaef69db08aa3548dbc65a48f9a1a08831c254caef5b7921fe330510bb2"
     },
     {
       "path": "docs/CODEX_TASK_001.md",
@@ -50,8 +55,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 4320,
-      "sha256": "9cdb77f52d716d38023111034266467f377dcc5f1bbb1bd5f7a4d5c308b729c9"
+      "bytes": 4566,
+      "sha256": "8137a924ce420ac1cf090510d2152145ddc66a162d8e8859a98e0f0039899873"
     },
     {
       "path": "docs/COSTS.md",
@@ -65,8 +70,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 12409,
-      "sha256": "5382bb3d521e719c53ea95d89b59334eb446d108666e8c46a22007e827094ca2"
+      "bytes": 14727,
+      "sha256": "771a1e03706dcf03c664fa6c42c79167f1e2b145906d4a01743d6bedc44c2c64"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -75,8 +80,8 @@
     },
     {
       "path": "docs/history/2026-10-11-planning-session.md",
-      "bytes": 3817,
-      "sha256": "2730b3aef85348cb1f7df426d3b01e4f1850e8d5cc4f2d7f36144e832ed0a3f5"
+      "bytes": 5973,
+      "sha256": "31aa11bd975437283973471fb197e7eba4741c4655b3e09133f6e10604405e71"
     },
     {
       "path": "docs/history/browser-capture-first.json",
@@ -160,23 +165,28 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 6469,
-      "sha256": "6998b62004a6df82feeb110e9fe4da9f3bb0d56c81d458ddd5117f6f1e68bcab"
+      "bytes": 7205,
+      "sha256": "6f165398ed308a99fe277ad3153fee3415a5572cfc6cac4e2724fe22e4fd9c59"
     },
     {
       "path": "docs/PROJECT.md",
-      "bytes": 8477,
-      "sha256": "86f768e4134924435d4e1ad541976c7601e44020b26419cc0e02b04ef41b87cd"
+      "bytes": 9967,
+      "sha256": "089c51740c8a78c43bcc56267f3a9bd044695d0c54cbc4e1225c456cde61ffa9"
+    },
+    {
+      "path": "docs/STAFF_MEMBER_FLOWS.md",
+      "bytes": 7065,
+      "sha256": "0290d2db407776eace5a3505c6eb5a07e73c47aaff8ffa7c1d97ff26665aed51"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 2651,
-      "sha256": "714df4394623672b603ad0964d6006cdc96aa37d6b0cfd746c2a0e98f2cfcc1f"
+      "bytes": 3415,
+      "sha256": "920cd3d22da1a5b63e238a0020178efcacc9a4a1d845faebfc03c14a49ab3f21"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
-      "bytes": 13576,
-      "sha256": "5a63adbcf410ff3380fca017cbd7c984e83938078bd9c0225b4e75664de4527a"
+      "bytes": 14578,
+      "sha256": "4dcd1e949ede2a0f38872cb9d517fc76a6692cc884cae7062c9c3c774888f2f4"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-customer-channels-design.md",
@@ -190,13 +200,13 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 5161,
-      "sha256": "026dedbbf78b2b5eddc4c08bd65fd03ec4130928c845bb537646755493b346f2"
+      "bytes": 7285,
+      "sha256": "57587bc765c7647c870b63bb3e133cbec77ac60290a14db568ce298b123b0bb3"
     },
     {
       "path": "README.md",
-      "bytes": 4678,
-      "sha256": "81fa93971f770099996bdd1e4d56513204c0bfaf6999fac618cf53f1e11b99fa"
+      "bytes": 5096,
+      "sha256": "3ae41d39356e2b086c6bb582d008e9351a76a088a0e85987b2d80280ff459a8c"
     }
   ]
 }

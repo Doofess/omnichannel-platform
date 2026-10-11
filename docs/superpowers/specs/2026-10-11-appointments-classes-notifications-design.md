@@ -4,13 +4,13 @@ Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building u
 
 ## Current intent and confirmed scope
 
-Build for **Israel first**, starting in one gym-chain branch, then the chain, then independent chains. Keep customer phone and web channels simple and share their booking logic. Both Claude and Codex must leave readable project notes in the same repository.
+Build for **Israel first**, starting at Gold's Gym Landmark TLV, Israel, near Sarona Market (user-supplied pilot identity), then the chain, then independent chains. Keep customer phone and web channels simple and share their booking logic. Both Claude and Codex must leave readable project notes in the same repository.
 
 The latest user instruction is to build **only the appointment system for now**, including personal trainers, consultants, salespeople, other appointment services, and the gym's classes. Members can sign up for classes from a weekly schedule that changes occasionally. The phone app also needs time-based and action-based notifications. This supersedes the earlier one-to-one-only proposal and the earlier draft treating QR entry/promotions as immediate build scope.
 
 | Capability | Current customer phone | Current customer website | Status |
 |---|---|---|---|
-| View/set/manage individual appointments | Yes | Yes | Explicit user requirement; detailed cancellation/reschedule policies open |
+| View own individual appointments | Appointment list | Appointment list | Staff alone create appointments; member change/cancellation rights open |
 | Browse gym weekly class schedule and enroll | Yes | Yes | Explicit class clarification; member eligibility required |
 | View own schedule/bookings | Yes | Yes | Explicit requirement |
 | Time-based and action-based notifications | Yes | Current booking state visible; equivalent notification delivery not requested | Explicit phone requirement; timing/channels/preferences open |
@@ -28,8 +28,8 @@ Continue deferring POS, card/payment processing, recurring membership billing, i
 ```text
 CUSTOMER PHONE
 Home: upcoming bookings | branch selection | account access
-Appointments: trainer / consultant / salesperson / other service
-              -> offering -> qualified provider -> free time -> confirm
+Appointments: staff-created trainer / consultant / salesperson / other service
+              -> own upcoming appointment list -> current detail
 Classes: weekly timetable -> session detail -> eligibility -> sign up
 My schedule: individual appointments + enrolled classes -> detail/manage
 Notifications: notification state/preferences; open current booking detail
@@ -70,7 +70,7 @@ One modular backend is the starting proposal. Shared identity, branch scopes, pr
 
 ## Individual appointments
 
-Maintain the existing provider/offering model for trainers, consultants, sales appointments, and other services. Customers choose a permitted branch, offering, provider, and available time; staff can book on behalf of a customer only within their capability and branch scope.
+Maintain the existing provider/offering model for trainers, consultants, sales appointments, and other services. Only authorized staff create individual appointments for a specific member, choosing the type/title, provider and available time. Members view their own scheduled appointment list; member change/cancellation rights remain open.
 
 Availability does not reserve a time. Create/cancel/reschedule must atomically update the booking, occupied resource range including buffers, expected version, idempotency result, audit event, and outbox events. Global provider conflict prevention applies across branches. A failed reschedule leaves the original booking intact. The customer never controls duration, price, tenant identity, or authorization by submitting those values.
 
@@ -81,12 +81,12 @@ Provider category is separate from staff role. A trainer/consultant/salesperson 
 The class model needs three distinct concepts:
 
 1. **Weekly template/series:** local weekly schedule and default class details; supports planned future recurrence.
-2. **Dated class session:** actual occurrence with local display time, UTC start/end, branch, instructor/resource, status, optional capacity policy, and version.
+2. **Dated class session:** actual occurrence with local display time, UTC start/end, branch, instructor/resource, status, capacity, and version.
 3. **Enrollment:** the eligible customer/member's signup for one actual session, with its own lifecycle and audit history.
 
 Do not treat each member signup as an exclusive trainer appointment. Reserve the instructor/resource **once for the session**, while enrollments consume places. Share the provider conflict mechanism across one-to-one appointments and class sessions so a trainer cannot simultaneously deliver both, including at another branch. The historical appointment-only reservation schema/API must be redesigned deliberately to represent both owners; it is not an executable migration spec for this expanded scope.
 
-Enforce tenant-consistent relationships and unique active enrollment per customer/session. If the gym imposes a finite capacity, lock/check/consume places atomically so concurrent signups cannot exceed it. Capacity values, unlimited classes, waitlists, cancellation cutoffs, attendance, and staff overrides remain business choices; no sample/default has been approved.
+Enforce tenant-consistent relationships and unique active enrollment per customer/session. Display enrolled/total capacity on weekly class cards. Lock/check/consume places atomically so concurrent signups cannot exceed the configured capacity. Exact capacity values, waitlists, cancellation cutoffs, attendance and staff overrides remain business choices; no numerical default has been approved.
 
 Check membership eligibility at signup using the gym's authoritative source and allowed branch/class rules. Identity linking, status freshness, lapse/cancellation behavior, and cross-branch eligibility require clarification. Do not infer an active membership from authentication, an appointment, or a client flag. The user has not requested a payment checkout for class signup.
 
@@ -107,13 +107,13 @@ Use a stable logical delivery key and durable status to deduplicate worker retri
 
 If server push is selected, bind device registrations to authenticated accounts/installations; detach them on account change/logout; remove invalid destinations; authorize every recipient lookup. Keep sensitive details, auth tokens, and future QR credentials out of payloads. The mobile app requests OS permission and presents current booking state even if notifications are disabled.
 
-Choose server push versus local reminders deliberately. Avoid two independent authoritative schedules sending the same reminder. Exact reminder offsets, action list, quiet hours, languages, preferences, inbox behavior, and delivery fallback remain open. No SMS/WhatsApp/email notification supplier is selected.
+Choose server push versus local reminders deliberately. Avoid two independent authoritative schedules sending the same reminder. Staff appointment creation, moving and cancellation must notify the member. Exact reminder offsets, quiet hours, preferences, inbox behavior and fallback remain open. WhatsApp Business API reminders are a requested direction with manual prepared-message testing; no supplier or integration is selected.
 
 ## Israel-first baseline
 
 - Use `Asia/Jerusalem` for gym recurring local schedules, UTC-aware instants for actual sessions/appointments, and explicit DST handling. The cloud hosting region does not determine business timezone.
 - Use ILS integer minor units for any priced service and preserve booked-price history. Class signup eligibility does not imply implementing card processing.
-- Propose Hebrew with RTL as the primary UI, with English support if needed; the user has confirmed Israel-first, not yet the exact language list.
+- Hebrew is the confirmed default frontend language with RTL layout; English is the confirmed secondary option with LTR layout.
 - Make actual branch weekdays/opening hours, holiday exceptions, local week display, customer contact formats, and copy configurable from the pilot's real operations. Do not assume a Monday–Friday business week or import overseas defaults.
 - Keep Israeli privacy/payment/legal topics in their preserved planning context; resolve actual applicable requirements for the data/processes chosen before real-customer launch rather than treating old statements as current certification.
 
@@ -125,4 +125,9 @@ Before a future pilot, verify the existing booking concurrency, tenant isolation
 
 ## Next planning choices
 
-Identify the membership source/account-linking method and manual EMAIL pilot approval process; class capacity and change/cancellation rules; appointment policies; provider/staff permissions; pilot email sender/auth callback configuration; Hebrew/English needs; notification timing/delivery/preferences; reliability targets; and stack/regions. Keep Israeli SMS pricing/configuration research for the future member phase. Continue sketching and discussing these choices. **The user explicitly controls readiness to build.** Do not scaffold, install product dependencies, create cloud projects, or implement integrations simply because a draft or infrastructure preference exists.
+Identify the membership source/account-linking method and manual EMAIL pilot approval process; class capacity and change/cancellation rules; appointment policies; provider/staff permissions; pilot email sender/auth callback configuration; bilingual service/class content policy; notification timing/delivery/preferences; reliability targets; and stack/regions. Keep Israeli SMS pricing/configuration research for the future member phase. Continue sketching and discussing these choices. **The user explicitly controls readiness to build.** Do not scaffold, install product dependencies, create cloud projects, or implement integrations simply because a draft or infrastructure preference exists.
+
+
+## Latest staff/member presentation and pilot identity
+
+See [staff/member flows and brand asset](../../STAFF_MEMBER_FLOWS.md) for the latest confirmed requirements and sketches. Staff use a calendar with distinct appointment-type colors; members use appointment lists. Only staff create individual appointments. Weekly member class cards show class/teacher/time and enrolled/capacity; teachers see their upcoming classes and participant rosters with per-person WhatsApp actions. Hebrew is default, English secondary. Gold's Gym Landmark TLV near Sarona Market is the user-named pilot; its supplied logo is preserved as a planning asset. These requirements supersede conflicting earlier sketches in this document.

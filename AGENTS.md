@@ -51,7 +51,7 @@ The repo root is C:\dev\omnichannel-platform. A session opened inside apps must 
 
 ## Latest login, class, and readiness instructions
 
-- Build for Israel first: Asia/Jerusalem schedules/DST, ILS amounts, actual gym hours/holidays, proposed Hebrew/RTL presentation (exact languages still open). Do not import foreign scheduling defaults.
+- Build for Israel first: Asia/Jerusalem schedules/DST, ILS amounts, actual gym hours/holidays, Hebrew-default RTL presentation with secondary English/LTR. Do not import foreign scheduling defaults.
 - Gym members may enroll in classes on a weekly schedule that changes occasionally. Separate recurring templates, dated sessions, and enrollments; reserve a class instructor once and enforce shared appointment/class resource conflicts. Capacity/edit/cancellation policies are unresolved.
 - Phone notifications have timed and action triggers. Plan transactional events, durable delivery, obsolete-reminder invalidation, and tenant/account/device isolation. Delivery does not determine booking success.
 - Appointment-only pilot: manually approved email addresses, email magic link login. Future gym-member rollout: six-digit SMS OTP, only when the phone is linked to a gym member in the database. Research Israeli SMS costs and implementation in that later phase. Keep pilot approval and real membership eligibility distinct.
@@ -59,3 +59,8 @@ The repo root is C:\dev\omnichannel-platform. A session opened inside apps must 
 - The user prefers proceeding without repeated permission requests for already authorized work. Ask only consequential missing business questions; platform-enforced access controls still apply and cannot be changed by a chat instruction.
 
 Read docs/AUTH_AND_PILOT.md and docs/CLASSES_AND_NOTIFICATIONS.md along with the current draft. Later decisions D033 onward supersede earlier immediate gate/content and group-class exclusion proposals. Preserve the original historical transcript without rewriting it.
+
+
+## Latest staff/member flows and pilot identity
+
+Read docs/STAFF_MEMBER_FLOWS.md. Only staff create individual appointments; company calendar and member appointment lists are confirmed. Appointment types have distinct colors; staff create/move/delete actions notify the member. Members self-enroll from weekly class cards showing class/teacher/time and enrolled/capacity; teachers see assigned upcoming classes and participant rosters with WhatsApp actions. Numerical capacities and member change/cancellation rights remain open. WhatsApp Business API is the production direction; prepared-message manual sending is acceptable for testing, with no delivery claim from opening WhatsApp. Hebrew is default, English secondary. User-named pilot: Gold's Gym Landmark TLV near Sarona Market, Israel. Preserve/use the supplied logo at docs/assets/golds-gym-logo-user-supplied.png for planning. These requirements do not authorize building or messaging live members.

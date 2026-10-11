@@ -30,3 +30,8 @@ The original **Appointment App Cost Estimate** discussion was captured on Octobe
 The historical source is preserved without rewriting wording. Earlier suggestions do not override later explicit requirements. Historical prices and legal statements are archived context; [INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) contains the separately checked current infrastructure proposal.
 
 `docs/VERIFICATION.md` records the original handoff verification, including the old downloadable ZIP. That ZIP claim is historical, not a current build artifact. `docs/history/initial-handoff/FILE_MANIFEST.json` preserves the original package manifest; original copies of maintained documents changed during repository setup are stored beside it. Root `FILE_MANIFEST.json` is the current documentation inventory and excludes itself, Git metadata, and local bootstrap files. Current checks and publication results are recorded in `docs/WORKLOG.md`.
+
+
+## Current pilot presentation
+
+Gold's Gym Landmark TLV near Sarona Market, Israel, is the user-named first branch. Hebrew is the default frontend language; English is secondary. Only staff create individual appointments. [Staff/member flows, calendar/class sketches and the supplied logo](docs/STAFF_MEMBER_FLOWS.md) captures the latest requirements for both Claude and Codex. Everything remains planning-only.

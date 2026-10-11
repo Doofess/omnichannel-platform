@@ -89,3 +89,21 @@ Later explicit user messages supersede earlier rows without erasing their proven
 | D042 | Avoid repeated permission requests | Explicit user workflow preference | Proceed with authorized repository/docs work; missing business questions and enforced platform boundaries remain distinct |
 
 The current draft is superpowers/specs/2026-10-11-appointments-classes-notifications-design.md; the earlier customer-channels draft is marked superseded. D031/D032 infrastructure recommendations remain unapproved. The $160 core estimate excludes delivery/monitoring/domain costs; SMS is future work, not a current pilot login dependency. Pilot email delivery still needs a production-capable sender if/when built.
+
+## Latest experience and pilot decisions — October 11, 2026
+
+Explicit sources: later user messages and submitted staff-only answer recorded in history/2026-10-11-planning-session.md. Proposed technical interpretations are labeled separately in STAFF_MEMBER_FLOWS.md.
+
+| ID | Topic | Status and provenance | Reason / effect |
+|---|---|---|---|
+| D043 | Company calendar, member appointment lists | Explicit user requirement | Company users use calendar; members view scheduled appointments/exercises as a list |
+| D044 | Staff-created individual appointments only | Explicit submitted answer; supersedes customer self-booking proposals | Staff choose specific member and title/type; member class self-enrollment remains |
+| D045 | Appointment-type colors | Explicit user requirement | Distinct color per type; label/legend and accessible presentation are design recommendations |
+| D046 | Appointment action notifications | Explicit user requirement | Successful create/move/delete notifies member; retaining cancelled history/outbox is proposed technical interpretation |
+| D047 | Weekly class cards and teacher roster | Explicit user requirement | Class/teacher/time and enrolled/capacity; teacher upcoming classes soonest first, names and individual WhatsApp actions |
+| D048 | WhatsApp reminder modes | Explicit user requirement | Business API direction, prepared-message manual testing allowed; provider/account/rules/prices unselected, no sending/integration |
+| D049 | Hebrew default, English secondary | Explicit user requirement; supersedes language uncertainty in D037 | Hebrew RTL first across frontend; English secondary LTR |
+| D050 | Named pilot branch | Explicit user statement | Gold's Gym Landmark TLV, Israel, near Sarona Market; exact operational details unverified/unsupplied |
+| D051 | Supplied Gold's Gym logo | Explicit user attachment and use request | Preserve original asset and reference in planning; black/yellow visual direction is proposed |
+
+Current open choices are refined in STAFF_MEMBER_FLOWS.md. Numerical capacities, member cancellation/change rights and staff grants remain open; existence of capacity display, frontend language priority and individual-appointment creator are now resolved. Historical unresolved lists above retain their historical context.

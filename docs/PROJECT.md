@@ -72,3 +72,11 @@ The appointment-only pilot admits specific users manually by email, and the user
 Current group-class capacity, editing/cancellation behavior, pilot class eligibility, notification timing/channel/preferences, languages, and staff powers remain open. QR gate entry and gym promotions are preserved for the later roadmap under the latest appointment-only scope. Automatic exit and no website gate controls remain the recorded future gate direction.
 
 The user explicitly requires remaining in planning until they feel ready to build. No application building may start merely because documents exist. Current design: superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. Supporting notes: CLASSES_AND_NOTIFICATIONS.md and AUTH_AND_PILOT.md.
+
+## Later staff/member flows, language and named pilot — October 11, 2026
+
+The latest user clarification supersedes customer-created individual appointments: **only staff create individual appointments** for specific members under appointment type/title. Company users have a calendar; members see their scheduled appointment/exercise list. Appointment types have distinct colors. Staff creation, moving and deletion notify the affected member in the app; logical cancellation with retained history is the proposed deletion behavior. Member cancellation/change rights remain open.
+
+Classes work through member self-enrollment: weekly schedule cards show class name, teacher, day/time and enrolled/total capacity. Teachers see upcoming assigned classes soonest first with full-name participant rosters and per-person WhatsApp reminder icons. WhatsApp Business API delivery is requested; prepared-message manual sending is acceptable for testing. Provider/configuration and messaging rules remain to be researched, with no integration created.
+
+Frontend language is **Hebrew first/default, English secondary**, superseding earlier language uncertainty. The pilot is **Gold's Gym Landmark TLV, Israel, near Sarona Market**, identified by the user. The supplied Gold's Gym logo is a preserved planning asset. See [current flows, sketches and logo](STAFF_MEMBER_FLOWS.md). Branch operational details and numerical class capacities remain open. Planning-only readiness still applies.

@@ -101,3 +101,38 @@ Email magic link
 ```
 
 The email clarification is later and controls the appointment-pilot admission plan. Six-digit SMS remains the future gym-member direction. These messages and answers are recorded deliberately rather than automatically synchronized.
+
+## Later staff/member experience clarification
+
+```text
+so employees or users from the company side for that matter will have a calander on their side while the members will have a list of their set appointments/ exercises. 
+employees will be able to set appointments with a specific member under a specific title e.g. personal exercise or fitness consultant meeting and etc. every action like setting an appointment / moving it or deleting it sends a app notification to the member and also employees have the ability to send WhatsApp reminders to the members using WhatsApp business api. or for testing just open WhatsApp with the message ready to send to the member.  for design choices ,  each type of appointment has a different color for it. classes work the opposite way, members get the weekly schedule, see how many already signed up for the class, see capacity of the class as x/x people signed up. of the name of the class the name of the teacher of the class, hour in the day and etc. members can just sign up freely to available classes, while the teachers get a list of participants who are coming to their classes, most upcoming at the top. the other side of the participant full name there will be a WhatsApp icon for sending reminders to the participants of the class. 
+```
+
+## Language priority
+
+```text
+Important note for that project is that the front end is hebrew first. english is a second option that will be used less for sure
+```
+
+## Named first branch
+
+```text
+fyi the first branch which this is going to be tested in is Gold's Gym Landmark TLV Israel near Sarona Market
+```
+
+Submitted answer to whether members also create individual appointments:
+
+```text
+Only staff create appointments
+```
+
+## Supplied logo
+
+User attached codex-clipboard-794ba60d-1842-4665-9d39-72884189b461.png and requested:
+
+```text
+use that in the project
+```
+
+Original supplied image copied unchanged to ../assets/golds-gym-logo-user-supplied.png. This section deliberately records selected new messages; it does not claim automatic conversation synchronization. Original captured transcript/JSON remain unchanged.
