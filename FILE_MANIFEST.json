@@ -1,0 +1,187 @@
+{
+  "date": "2026-10-11",
+  "scope": "Current documentation inventory; excludes this manifest, Git metadata, and local bootstrap files",
+  "originalHandoffManifest": "docs/history/initial-handoff/FILE_MANIFEST.json",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 159,
+      "sha256": "efbc174b955e8234aad9563bad82d2ad703a74985176cfc61d5dbc3354e8d773"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 368,
+      "sha256": "2242db9f4f618603d2c6678c812ec5137f4139d7ded82c12f48eea3a27ceb563"
+    },
+    {
+      "path": "AGENTS.md",
+      "bytes": 6796,
+      "sha256": "ce44a5a05f22100f2a0e0951fdf15719bdc6ca6a611696055d94f7dfef23c64e"
+    },
+    {
+      "path": "CLAUDE.md",
+      "bytes": 570,
+      "sha256": "79d4aa8ff2cda70de63d6dabd9d330da41cc7178c3aab1efe4cd58c388b6f510"
+    },
+    {
+      "path": "docs/API.md",
+      "bytes": 6385,
+      "sha256": "02f69ebaf4dff1faebbcd536b7b3ea664d5f501158b4ddd44907bcfddce9ad8e"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "bytes": 6243,
+      "sha256": "4b04a99cdbbdcc3cabaeee3e211b51cf238d8016ae5a50ec705c06bb3e597aa7"
+    },
+    {
+      "path": "docs/CODEX_TASK_001.md",
+      "bytes": 2415,
+      "sha256": "3279de1d6278f423b79a45a1947207557e89126208d3ff9b217763e8e2262d74"
+    },
+    {
+      "path": "docs/COLLABORATION.md",
+      "bytes": 3590,
+      "sha256": "2cb4ed64662e368efd2eae867e4e51432d28b044b1c6a136d4b337499437d5fc"
+    },
+    {
+      "path": "docs/COSTS.md",
+      "bytes": 14108,
+      "sha256": "5a63324ad0e2543808e3bd1a5ee59e0b6f3708329982782bd48080cd0b710705"
+    },
+    {
+      "path": "docs/DATABASE.md",
+      "bytes": 6929,
+      "sha256": "2055d49d406ea51c068c0f63a498135de2be750ad07595f84f034c823acf8d82"
+    },
+    {
+      "path": "docs/DECISIONS.md",
+      "bytes": 9759,
+      "sha256": "009fa08afbe08a5c24502370fced6c4370c725c68efa009063e12d7a6feb89bb"
+    },
+    {
+      "path": "docs/HISTORY_COVERAGE.md",
+      "bytes": 7834,
+      "sha256": "12304a1ec0ade45d68125ba1a1f192f943c71ec964c101d89e5434415e87df78"
+    },
+    {
+      "path": "docs/history/2026-10-11-planning-session.md",
+      "bytes": 1721,
+      "sha256": "fc98774a25e2cf4c8f389e239a40ec868cbbd0e020f4326cf3a720a18fb88d35"
+    },
+    {
+      "path": "docs/history/browser-capture-first.json",
+      "bytes": 594804,
+      "sha256": "5d85812beac1441d0d1862a138508b42a04617aa40e098ef04fb6fd64053678b"
+    },
+    {
+      "path": "docs/history/browser-capture-latest.json",
+      "bytes": 127067,
+      "sha256": "7e528aeab35d72821c3d2cac85b229204486542948dc7ac80b642e931aac288f"
+    },
+    {
+      "path": "docs/history/browser-capture.json",
+      "bytes": 754865,
+      "sha256": "4880ce3ecf89fb5f0c6f8d9ae8fc9305e8def1f4d69eaab2283d8a5d465417fc"
+    },
+    {
+      "path": "docs/history/current-handoff-request.md",
+      "bytes": 996,
+      "sha256": "c55292c2bc61ea8139c2b1f82deac05446053956509d0faa3918f79c15e09e54"
+    },
+    {
+      "path": "docs/history/INDEX.md",
+      "bytes": 4763,
+      "sha256": "7404078b077b74abe59e86b7631fde44e910a50466d2e7d0700eec8d823680b6"
+    },
+    {
+      "path": "docs/history/initial-handoff/AGENTS.md",
+      "bytes": 4322,
+      "sha256": "ec65fdf483a3c8cc73d92c823b1c759fc77c970c2d278347eb6e6eb2fa44653f"
+    },
+    {
+      "path": "docs/history/initial-handoff/docs/ARCHITECTURE.md",
+      "bytes": 4978,
+      "sha256": "40fa6930572b654b22df070a76e4839cb7f60e8b5da1693a000115ced731c0d1"
+    },
+    {
+      "path": "docs/history/initial-handoff/docs/DECISIONS.md",
+      "bytes": 6332,
+      "sha256": "e591c279f50d61a051b243ab1269b12207e53161fc5111fb386ac33a8ef6962a"
+    },
+    {
+      "path": "docs/history/initial-handoff/docs/PERMISSIONS.md",
+      "bytes": 4922,
+      "sha256": "fd489d45603d9a2c6a6a12918db68d91cb2468b718942a5dca811e9cf2abadc7"
+    },
+    {
+      "path": "docs/history/initial-handoff/docs/PROJECT.md",
+      "bytes": 5214,
+      "sha256": "99566a2d69390c53813a8353af1a357c458ce5b77ddf72e43235b2d182640da2"
+    },
+    {
+      "path": "docs/history/initial-handoff/FILE_MANIFEST.json",
+      "bytes": 3398,
+      "sha256": "09f71e43578ac0ffb0293155df140d8f99c7344aedafd534dd5a22a512057a72"
+    },
+    {
+      "path": "docs/history/initial-handoff/README.md",
+      "bytes": 1883,
+      "sha256": "92b8d1b67b2c861a649b14ab8b8bc01d7601985751df0f7125793fee68cdb1b3"
+    },
+    {
+      "path": "docs/history/original-chat.json",
+      "bytes": 1477656,
+      "sha256": "e88b625a16838ce20b7cd76355e508d024cbec9ee3c54c5f191ed72f11143792"
+    },
+    {
+      "path": "docs/history/original-chat.md",
+      "bytes": 91140,
+      "sha256": "45f298377363112a3837882024fb6471f05bc69f368b67624c8228305f8cc9d0"
+    },
+    {
+      "path": "docs/INFRASTRUCTURE.md",
+      "bytes": 8789,
+      "sha256": "e462827f87f96d236f93308d72f39b019201a8846ba0e04281c73b5ef834a44e"
+    },
+    {
+      "path": "docs/PAYMENTS_AND_COMPLIANCE.md",
+      "bytes": 6815,
+      "sha256": "fa5f5af2915e29f9742c0538d055a3eec083e4b7c79d423f54e4f34637dd8956"
+    },
+    {
+      "path": "docs/PERMISSIONS.md",
+      "bytes": 5618,
+      "sha256": "0eb694b48cb17026c0cdf90a39936a35be578b44d0f808cdb41b6717462c028e"
+    },
+    {
+      "path": "docs/PROJECT.md",
+      "bytes": 6794,
+      "sha256": "1844ed96068f65d8bdfe86d712d00512a5d07a48bdac2d26a015c88b269e231c"
+    },
+    {
+      "path": "docs/STATUS.md",
+      "bytes": 2645,
+      "sha256": "8828a621c23d45b8c5cfdc549ba4456ca5d9471dc23296e02e8021cfba315bdb"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-10-11-customer-channels-design.md",
+      "bytes": 11497,
+      "sha256": "3f7a5e70c8819540bd8085cc9a3960c71d00a318051c3b72a807e2fc1b3c01cb"
+    },
+    {
+      "path": "docs/VERIFICATION.md",
+      "bytes": 983,
+      "sha256": "0a821c7003565f8cb42623ab612ce88b8300d46c2639e0dd0e60fa102f8cea2f"
+    },
+    {
+      "path": "docs/WORKLOG.md",
+      "bytes": 2297,
+      "sha256": "7e2b0ea3beb9126c97a3c082a0e7a11b877b494a76e34f74c8dd770e51b07de2"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4115,
+      "sha256": "4c571f5c093b2c049b88d37c0e7c9666f819e7e9ed118afeb132784fa6a9bd4c"
+    }
+  ]
+}

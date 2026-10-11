@@ -1,0 +1,5 @@
+# Preserve documentation and historical source bytes across Windows/Linux checkouts.
+*.md -text
+*.json -text
+.gitignore text eol=lf
+.gitattributes text eol=lf

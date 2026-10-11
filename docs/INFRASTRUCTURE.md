@@ -1,0 +1,61 @@
+# Infrastructure options — October 11, 2026
+
+Status: planning recommendation for human review. User priority: **reliability first; budget is flexible**. No cloud projects or paid plans have been created. Current customer scope includes booking, schedules, gym promotions, and mobile-only QR entry; gate hardware is an integration dependency, not a reason by itself to operate a server in every branch.
+
+## Options and recommendation
+
+| Approach | Fit | Trade-off | Recommendation |
+|---|---|---|---|
+| Next.js on Vercel + managed Supabase PostgreSQL/Auth/Storage; Expo mobile | Matches the existing proposal, relational booking rules, and shared TypeScript contracts | Two main hosting providers, pooled database connections, explicit recovery/monitoring setup | Preferred starting point |
+| Next.js with a separately hosted Node container API + managed PostgreSQL/Auth | Useful if a gate vendor requires persistent connections, dedicated networking, or a background connector service | Adds deployment, worker, networking, and operational work before the vendor need is known | Keep as a specific fallback after supplier discovery |
+| Managed container application + managed PostgreSQL with multi-AZ standby, such as AWS RDS | Appropriate if agreed availability objectives require database failover beyond restore-based recovery | More cloud/auth/storage/networking choices, operating work, and a separate cost estimate | Evaluate if the pilot cannot tolerate the managed baseline's outage procedure |
+
+This is an architectural assessment, not a claim that other platforms cannot scale or are unreliable. Firestore supports [transactions](https://firebase.google.com/docs/firestore/manage-data/transactions). PostgreSQL supports [range exclusion constraints](https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT), which fit global provider overlap prevention directly.
+
+Firebase remains a historically considered alternative; a document database would require a different interval-conflict/data design. [AWS RDS Multi-AZ](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZSingleStandby.html) provides a synchronous standby and failover, a materially different availability approach. No AWS deployment or quote is selected.
+
+## Proposed deployment layout
+
+| Environment | Web/API | Database/auth | Data |
+|---|---|---|---|
+| Local development | Local Next.js; Expo development | Local Supabase/PostgreSQL if available; setup chosen during implementation | Synthetic fixtures |
+| Preview/staging | Protected preview or staging deployment | Separate Supabase staging project | Synthetic test users; never production credentials/data |
+| Production pilot | Vercel Pro web and Node API | Supabase Pro production project | Real data only after operational acceptance |
+
+Start with one production API/database region pair. **Frankfurt** (`eu-central-1` for Supabase and `fra1` for Vercel) is a proposed candidate, not a selected region or a measured latency claim. Test from the Israeli pilot branch and review hosting contracts before provisioning. Supabase lists [available regions](https://supabase.com/docs/guides/platform/regions), and Vercel lists [function regions](https://vercel.com/docs/regions). Keep branch schedules in `Asia/Jerusalem`, independently of hosting location.
+
+Use the pooled transaction connection for serverless API requests, short SQL transactions, a small application-side pool, and driver settings compatible with the pooler. Migration connections are a separate operational path. Supabase documents [connection methods and prepared-statement limitations](https://supabase.com/docs/guides/database/connecting-to-postgres). Complete a synthetic transaction/authorization proof before choosing between server-managed Drizzle transactions and narrowly scoped SQL functions; neither path may silently bypass tenant permissions.
+
+Maintain a transactional outbox in PostgreSQL. Add a bounded retrying dispatcher for selected notification/integration work when those flows are specified. Decide scheduler/worker tooling later; commit the booking before attempting delivery and keep handlers idempotent. No initial Redis, Kubernetes, microservices, or per-branch server is justified by the currently known requirements.
+
+## Reliability proposal
+
+- Prefer paid production database hosting with **seven-day PITR**, plus an isolated restore drill before pilot launch. PITR requires at least Small compute and replaces daily backups. Database backups do not restore uploaded Storage objects. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups).
+- Proposed recovery targets to discuss: lose no more than five minutes of committed booking data, and restore core booking within four hours. These are product targets to validate through drills, not provider guarantees. Define gate behavior separately; vendor connectivity and eligibility freshness affect entry availability.
+- If private photos are introduced, plan and test separate object backup/restoration. Neither a database metadata restore nor PITR alone recovers deleted files.
+- Promotion images also need object recovery if uploaded media is used. Define this before publishing content, not only when customer photos are introduced.
+- Recovery is not continuous availability: the proposed Supabase project has one primary region. Vercel's default function region must be explicitly changed to match the selected database region; automatic function-region failover is an Enterprise feature. Do not promise API/database failover from Pro CDN resiliency. [Vercel region documentation](https://vercel.com/docs/regions).
+- Add external health checks, error reporting, database-connection/conflict metrics, outbox-age alarms, and a named human incident owner. Provider logs alone are not the complete audit trail.
+- Configure real SMTP if email login/confirmations are chosen; Supabase's default sender is for testing rather than production delivery. [Supabase SMTP guidance](https://supabase.com/docs/guides/auth/auth-smtp).
+- Separate production secrets from preview/staging; restrict migration credentials; protect staff/administrative access; enforce tenant/branch permissions and test QR replay/expiry. Neither a paid plan nor a vendor certification replaces application controls.
+- Record deploy and database migration rollback/recovery procedures. A frontend rollback must remain compatible with the migrated schema and supported mobile client versions.
+
+## Current base-cost calculation
+
+Official pages checked October 11, 2026. USD, before taxes, usage overages, and optional integrations. Estimate assumes one human Vercel developer seat; Claude and Codex are tools operating on the project, not automatically two additional paid developer accounts.
+
+| Component | Monthly base estimate | Source / assumption |
+|---|---:|---|
+| Vercel Pro | $20 | One developer; metered usage can add cost: [pricing](https://vercel.com/pricing) |
+| Supabase Pro organization + production Small compute | $30 | $25 plan + $15 Small - $10 shared compute credit: [pricing](https://supabase.com/pricing) |
+| Production seven-day PITR | About $100 | Add-on: [backup pricing](https://supabase.com/docs/guides/platform/backups) |
+| Separate staging Micro compute | About $10 | Additional project compute; shared credit already allocated above: [pricing](https://supabase.com/pricing) |
+| **Core hosting/database/recovery** | **About $160** | Arithmetic estimate, not a capped invoice |
+
+Without PITR, one production Micro plus one staging Micro and Vercel Pro would be about $55/month, but daily backups permit substantially more data loss. That is a comparison, not the reliability-first recommendation. Supabase Free projects can pause after inactivity; production should not depend on that tier. [Supabase pricing](https://supabase.com/pricing). Vercel Hobby is limited to personal non-commercial use. [Plan documentation](https://vercel.com/docs/plans/hobby).
+
+Allow additional budget for selected SMTP, monitoring, domain registration, object backups, Expo build/distribution needs, app-store accounts, and gate supplier licensing/installation/support. These suppliers and costs are not selected or quoted. SMS/WhatsApp, development labor, payments, taxes, and any existing gym system fees are excluded. Do not claim a fixed total until those choices and actual traffic are known.
+
+## Open before provisioning
+
+Approve stack and region after reviewing the design; name the account/incident owners; confirm recovery targets and actual traffic; identify the gate protocol and eligibility integration; select login/delivery channels; review provider access, staging isolation, and operational spend controls. Recheck current provider terms before purchasing.

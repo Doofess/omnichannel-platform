@@ -1,0 +1,72 @@
+# Architecture
+
+Source: M012, M014, M016, M018, M020, M022, M024. All stack choices below remain assistant recommendations unless `DECISIONS.md` identifies an explicit user requirement.
+
+## Latest proposed booking stack
+
+| Layer | Recommendation in M022 |
+|---|---|
+| Repository | TypeScript monorepo, pnpm workspaces |
+| Mobile | React Native / Expo, iOS and Android |
+| Web | Next.js / TypeScript |
+| Initial shared HTTP API | Next.js Route Handlers, `/api/v1` |
+| Database and auth | Supabase PostgreSQL and Supabase Auth |
+| Data access | Drizzle ORM and SQL migrations |
+| Validation | Zod |
+| API specification | OpenAPI 3.1 |
+| Web hosting | Vercel |
+| Private images | Supabase Storage; S3 was an earlier alternative |
+| Tests | Vitest, API/database integration tests, end-to-end flows |
+| Later central API | NestJS or another Node.js backend if justified |
+
+Both clients consume the same HTTP API. The database is not an unofficial mobile API. The first version still needs a backend to safely authorize and commit bookings.
+
+```text
+omnichannel-platform/
+  apps/
+    web/                 # customer/staff UI and initial API routes
+    mobile/              # Expo app
+    api/                 # future central backend, when needed
+  packages/
+    booking-domain/      # framework-independent business rules
+    api-contracts/       # validation schemas and public contracts
+    api-client/          # web/mobile HTTP client
+    shared-types/
+  supabase/
+    migrations/
+    tests/
+  tests/
+    integration/
+    e2e/
+  docs/
+    history/
+  AGENTS.md
+```
+
+The earlier layout used `shared`, `booking-sdk`, and `ui`; the later booking specification refined those into the packages above. Preserve domain boundaries rather than treating both layouts as required duplicate packages.
+
+## Tenant and module boundaries
+
+Organization = chain/tenant. Branch = location represented as data, not a physical server. Customers and services can be organization-wide; offerings, schedules, stock, terminal assignments, and permissions carry branch scope. Customer home branch, staff home/assigned branch, and manager branch assignments are distinct concepts.
+
+Start with a modular monolith and shared managed cloud infrastructure. No dedicated server per branch or Kubernetes is needed for the first release. Future modules are booking, memberships, catalog/vendors/pricing, inventory/POS, payments, CRM/identity, and reporting. Extract services only for actual load, separate teams/deployment needs, or security boundaries.
+
+Earlier M012 recommendations used NestJS immediately and Prisma or Drizzle. M020/M022 narrowed the appointment MVP to Next.js API routes and Drizzle, with NestJS a later option. This is an evolution of the assistant proposal, not two simultaneous backend requirements.
+
+## Transaction boundary
+
+Appointment mutation, resource reservation mutation, appointment event, idempotency result, and outbox record must commit together. Database exclusion constraints provide final overlap protection. Shared domain logic has no React or framework dependency. Database functions/RPC are a possible implementation for data-intensive atomic operations; privileged functions require restricted execution grants, privileges, and search path. The exact transaction execution mechanism remains to be chosen.
+
+Use UUIDs, integer minor units for money, `timestamptz` for actual instants, and each branch's IANA timezone for recurring local schedules and display. Initially that timezone is `Asia/Jerusalem`. An appointment's booked price is a snapshot.
+
+## Growth, infrastructure, and environments
+
+M012 discussed managed workers, queues, caching, monitoring, autoscaling, and potentially ECS/Fargate, Cloud Run, or Azure Container Apps. Branch-count bands were illustrative, not scaling thresholds. Load depends on concurrency, transaction rates, queries, integrations, and uptime. Avoid unnecessary multi-provider complexity. Split development, staging, and production before real customers; those environments are not separate product repositories.
+
+Private object storage with authorized access or short-lived signed URLs was proposed for photos. Monitor actual usage and maintain backup/recovery procedures; exact SLOs, retention, cloud regions, disaster recovery, and production plan are unresolved.
+
+## Offline and payments
+
+Offline check-ins/POS could require a local database and synchronization, not necessarily a dedicated branch server. Offline operation was raised as a conditional future exception and never chosen as an MVP requirement. LAN/USB EMV terminals may need a lightweight connector on the reception computer; cloud-connected terminals may use provider APIs. Neither architecture permits assuming offline card authorization.
+
+Future payments use centralized orchestration behind a provider adapter. Terminal/acquirer handles card reading, PIN, cryptography, and EMV processing. See `PAYMENTS_AND_COMPLIANCE.md` and the historical interface in `API.md`.

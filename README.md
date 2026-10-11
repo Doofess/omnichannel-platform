@@ -1,0 +1,32 @@
+# Omnichannel platform
+
+Private project repository: [Doofess/omnichannel-platform](https://github.com/Doofess/omnichannel-platform). Working name; public brand is undecided.
+
+We are planning a customer booking platform for an Israeli gym-chain pilot, starting with one branch and preserving the structure for one chain and then independent chains. Customer phone and web apps show schedules, support appointments, and show gym promotions. The phone additionally displays a QR code for **entry** at a gate reader; exit opens automatically. The website has no gate-opening flow.
+
+Current phase: **planning and written-design review**. There is no application implementation or cloud deployment. Reliability is the priority and the infrastructure budget is flexible; provider choices and purchases still need review.
+
+## Start here — humans, Claude, and Codex
+
+1. Read root [AGENTS.md](AGENTS.md). Claude's [CLAUDE.md](CLAUDE.md) points to the same instructions.
+2. Read [current status](docs/STATUS.md), [shared workflow](docs/COLLABORATION.md), [decisions](docs/DECISIONS.md), and [latest handoffs](docs/WORKLOG.md).
+3. Review the [customer-channel design draft and screen sketches](docs/superpowers/specs/2026-10-11-customer-channels-design.md) and [infrastructure options](docs/INFRASTRUCTURE.md).
+4. Consult the existing [project](docs/PROJECT.md), [architecture](docs/ARCHITECTURE.md), [database](docs/DATABASE.md), [API](docs/API.md), and [permissions](docs/PERMISSIONS.md) documents for detailed booking context.
+
+Use the repository root `C:\dev\omnichannel-platform` for shared project work. `apps/web` and `apps/mobile` are planned implementation locations. Git does not track empty directories; their existence locally is not an application scaffold.
+
+Both agents leave decisions, open questions, task ownership, and verification in ordinary Markdown. Neither agent automatically reads the other's chats; the repository is the shared record. Do not independently fork the requirements into agent-specific documents.
+
+## Proposed direction
+
+One TypeScript/pnpm monorepo, Next.js customer/staff web and initial versioned API, Expo customer mobile, Supabase PostgreSQL/Auth, Drizzle, and a framework-independent booking domain. Separate entry-access and gym-content modules. Gate vendor and existing entry-eligibility source remain unknown; we will design against the real supplier capabilities.
+
+Membership billing, POS, payments/EMV integration, inventory, and advanced reporting remain later work. The existing [first foundation task](docs/CODEX_TASK_001.md) is historical proposal text and does not authorize starting implementation in this planning session.
+
+## Preserved discussion and verification
+
+The original **Appointment App Cost Estimate** discussion was captured on October 11, 2026: 29 chronological messages, 15 user and 14 completed assistant answers. Exact selected rendered text is in [original-chat.md](docs/history/original-chat.md); captured HTML, links, hashes, and variants are in `docs/history/original-chat.json` and the browser-capture JSON files. [History coverage](docs/HISTORY_COVERAGE.md) records limits and provenance. The [current planning-session messages](docs/history/2026-10-11-planning-session.md) are recorded separately.
+
+The historical source is preserved without rewriting wording. Earlier suggestions do not override later explicit requirements. Historical prices and legal statements are archived context; [INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) contains the separately checked current infrastructure proposal.
+
+`docs/VERIFICATION.md` records the original handoff verification, including the old downloadable ZIP. That ZIP claim is historical, not a current build artifact. `docs/history/initial-handoff/FILE_MANIFEST.json` preserves the original package manifest; original copies of maintained documents changed during repository setup are stored beside it. Root `FILE_MANIFEST.json` is the current documentation inventory and excludes itself, Git metadata, and local bootstrap files. Current checks and publication results are recorded in `docs/WORKLOG.md`.

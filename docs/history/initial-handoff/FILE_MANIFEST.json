@@ -1,0 +1,107 @@
+{
+  "date": "2026-10-11",
+  "conversationId": "6acb8674-30d0-83ed-8b7c-9ebb587e74fa",
+  "messageCount": 29,
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "bytes": 4322,
+      "sha256": "ec65fdf483a3c8cc73d92c823b1c759fc77c970c2d278347eb6e6eb2fa44653f"
+    },
+    {
+      "path": "docs/API.md",
+      "bytes": 6385,
+      "sha256": "02f69ebaf4dff1faebbcd536b7b3ea664d5f501158b4ddd44907bcfddce9ad8e"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "bytes": 4978,
+      "sha256": "40fa6930572b654b22df070a76e4839cb7f60e8b5da1693a000115ced731c0d1"
+    },
+    {
+      "path": "docs/CODEX_TASK_001.md",
+      "bytes": 2415,
+      "sha256": "3279de1d6278f423b79a45a1947207557e89126208d3ff9b217763e8e2262d74"
+    },
+    {
+      "path": "docs/COSTS.md",
+      "bytes": 14108,
+      "sha256": "5a63324ad0e2543808e3bd1a5ee59e0b6f3708329982782bd48080cd0b710705"
+    },
+    {
+      "path": "docs/DATABASE.md",
+      "bytes": 6929,
+      "sha256": "2055d49d406ea51c068c0f63a498135de2be750ad07595f84f034c823acf8d82"
+    },
+    {
+      "path": "docs/DECISIONS.md",
+      "bytes": 6332,
+      "sha256": "e591c279f50d61a051b243ab1269b12207e53161fc5111fb386ac33a8ef6962a"
+    },
+    {
+      "path": "docs/history/browser-capture-first.json",
+      "bytes": 594804,
+      "sha256": "5d85812beac1441d0d1862a138508b42a04617aa40e098ef04fb6fd64053678b"
+    },
+    {
+      "path": "docs/history/browser-capture-latest.json",
+      "bytes": 127067,
+      "sha256": "7e528aeab35d72821c3d2cac85b229204486542948dc7ac80b642e931aac288f"
+    },
+    {
+      "path": "docs/history/browser-capture.json",
+      "bytes": 754865,
+      "sha256": "4880ce3ecf89fb5f0c6f8d9ae8fc9305e8def1f4d69eaab2283d8a5d465417fc"
+    },
+    {
+      "path": "docs/history/current-handoff-request.md",
+      "bytes": 996,
+      "sha256": "c55292c2bc61ea8139c2b1f82deac05446053956509d0faa3918f79c15e09e54"
+    },
+    {
+      "path": "docs/history/INDEX.md",
+      "bytes": 4763,
+      "sha256": "7404078b077b74abe59e86b7631fde44e910a50466d2e7d0700eec8d823680b6"
+    },
+    {
+      "path": "docs/history/original-chat.json",
+      "bytes": 1477656,
+      "sha256": "e88b625a16838ce20b7cd76355e508d024cbec9ee3c54c5f191ed72f11143792"
+    },
+    {
+      "path": "docs/history/original-chat.md",
+      "bytes": 91140,
+      "sha256": "45f298377363112a3837882024fb6471f05bc69f368b67624c8228305f8cc9d0"
+    },
+    {
+      "path": "docs/HISTORY_COVERAGE.md",
+      "bytes": 7834,
+      "sha256": "12304a1ec0ade45d68125ba1a1f192f943c71ec964c101d89e5434415e87df78"
+    },
+    {
+      "path": "docs/PAYMENTS_AND_COMPLIANCE.md",
+      "bytes": 6815,
+      "sha256": "fa5f5af2915e29f9742c0538d055a3eec083e4b7c79d423f54e4f34637dd8956"
+    },
+    {
+      "path": "docs/PERMISSIONS.md",
+      "bytes": 4922,
+      "sha256": "fd489d45603d9a2c6a6a12918db68d91cb2468b718942a5dca811e9cf2abadc7"
+    },
+    {
+      "path": "docs/PROJECT.md",
+      "bytes": 5214,
+      "sha256": "99566a2d69390c53813a8353af1a357c458ce5b77ddf72e43235b2d182640da2"
+    },
+    {
+      "path": "docs/VERIFICATION.md",
+      "bytes": 983,
+      "sha256": "0a821c7003565f8cb42623ab612ce88b8300d46c2639e0dd0e60fa102f8cea2f"
+    },
+    {
+      "path": "README.md",
+      "bytes": 1883,
+      "sha256": "92b8d1b67b2c861a649b14ab8b8bc01d7601985751df0f7125793fee68cdb1b3"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# Project
+
+Source: original conversation M001–M029, especially explicit user requirements M011, M013, M015, M019, and M021. See `history/INDEX.md`. This document is a maintained synthesis; the historical transcript remains unchanged.
+
+## Product and rollout
+
+Build an omnichannel management platform for gyms, small fitness studios, spas, and potentially other service businesses. The initial market is Israel. Start in a specific branch of an existing gym chain, expand to that chain, then support multiple independent chains. Share customer information inside an authorized chain while enforcing different viewing and editing scopes for each user. Keep independent chains isolated.
+
+The public brand is undecided. The assistant recommended the neutral working name `omnichannel-platform`, one project, and one private Git repository organized as a monorepo (M024). This is a recommendation, not evidence that a repository already exists or the user accepted a final name.
+
+The early expected size was **500–1,000 users** (M005). Whether this means registered customers, monthly visitors, or businesses was left unanswered. The later single-branch pilot clarifies rollout, but not that usage metric.
+
+## Immediate booking MVP
+
+The user explicitly requested starting with a phone app and website, later connecting them as channels of the central backend (M019). The MVP must support **personal trainers and other appointment-based services** (M021), including the assistant's examples of massage, spa treatments, and consultations. Those examples are illustrative, not a fixed service catalog.
+
+The latest proposed specification (M022) includes:
+
+- Customer registration/login, organization-wide customer identity, branch and service selection.
+- Eligible provider selection, availability, creation, cancellation, rescheduling, and booking history.
+- Reception staff booking on a customer's behalf and a staff calendar.
+- Provider eligibility, regular hours, exceptions, variable durations, preparation/cleanup buffers, and branch booking policies.
+- Branch administration and backend authorization for customers, reception, branch managers, area managers, and chain administrators.
+- One-to-one appointments with exactly one provider resource initially; a provider may work at multiple branches but cannot overlap across branches.
+- Shared stable API contracts for web and mobile, booking audit history, API idempotency, and transactional outbox events.
+
+M022 excludes group classes, membership billing, EMV, POS, inventory, product catalog, recurring payments, packages, and advanced reporting from the first MVP. Earlier answers mentioned classes; retain that history, but use the latest one-to-one scope. The assistant labeled class exclusion confirmed, although no separate explicit user rejection of classes was captured; record that provenance rather than inventing an approval.
+
+## Larger platform, retained for later
+
+Member/customer profiles and private profile photographs; membership plans, validity, entitlements, billing state, and cross-branch access; customer cards/CRM; reception POS and barcode scanning; shared products, prices, barcodes, vendors; branch-specific prices and stock; transactional inventory movements, returns, transfers, and adjustments; external EMV terminal payments, refunds, authorized recurring billing, receipt/invoice integration, reconciliation; staff management, reporting, and audit trails.
+
+Payment design is retained even though payments are deferred. The user explicitly chose **POS control of an external EMV terminal**, not implementing a terminal EMV kernel (M015).
+
+## Roadmap proposed in M022
+
+1. Foundation: monorepo, development environment, migrations, authentication, organization/branch schema, access policies.
+2. Booking engine: offerings, providers, schedules, availability, transactional creation/cancellation/rescheduling, audit events.
+3. Website: customer flows, login/history, staff calendars.
+4. Mobile: iOS/Android with Expo and the same API/shared validation.
+5. Branch pilot: real schedules, edge cases, permission checks, notifications, operational reliability, support workflows.
+6. Later: central omnichannel backend, memberships, payments, POS, catalog, inventory, CRM, reporting; subsequent chain and multi-chain rollout.
+
+Notification delivery channels, paid integrations, and exact pilot acceptance targets were not chosen. They must not silently become implementation commitments.
+
+## Acceptance baseline
+
+Preserve the ten scenarios from M022: exactly one overlapping simultaneous booking succeeds; different providers may book simultaneously; a provider cannot overlap across branches; reception may read authorized cross-branch cards but cannot edit outside scope; area managers may mutate only assigned branches; customers cannot access others' private bookings; organizations cannot cross tenant boundaries; failed rescheduling leaves the original booking intact; repeated idempotent requests create no duplicates; daylight-saving transitions, exceptions, buffers, and cancellation cutoffs behave correctly.
+
+Full test details and payment test scenarios are in `PERMISSIONS.md`, `DATABASE.md`, and `PAYMENTS_AND_COMPLIANCE.md`.

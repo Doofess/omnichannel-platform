@@ -1,0 +1,30 @@
+# Dependencies and builds
+node_modules/
+.pnpm-store/
+.next/
+dist/
+build/
+coverage/
+.turbo/
+.expo/
+
+# Local secrets and provider state
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+.vercel/
+.supabase/
+supabase/.temp/
+supabase/.branches/
+.claude/settings.local.json
+
+# Local files
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+/.repo-bootstrap/
+/apps/.repo-bootstrap/

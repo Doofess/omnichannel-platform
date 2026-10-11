@@ -1,0 +1,55 @@
+# Shared workflow for Claude and Codex
+
+Confirmed user requirement, October 11, 2026: both agents will work on the project and must leave information that the other can read easily.
+
+## Start every session
+
+1. Locate the repository root, even if the session starts under `apps/`. Read root `AGENTS.md`; Claude also reads `CLAUDE.md`.
+2. Read `STATUS.md`, `DECISIONS.md`, and the latest `WORKLOG.md` entries. Read the relevant spec and domain documents before planning or changing them.
+3. Inspect branch, recent commits, `git status --short`, and the diff. Account for another agent's uncommitted work.
+4. Check task ownership below. Claim a narrow task before editing and identify affected paths. A claim is coordination information, not an automatic filesystem lock.
+5. In separate checkouts, fetch remote changes before claiming work. Publish the claim when sharing it through Git; claims in an unpushed branch are not visible to the other agent. If ownership is uncertain, coordinate through the user before overlapping edits.
+
+## Source of truth
+
+| File | Purpose |
+|---|---|
+| `PROJECT.md` | Latest product scope; later dated clarifications supersede historical proposals |
+| `DECISIONS.md` | Stable IDs, status, source, reasoning, and superseding decisions |
+| `superpowers/specs/2026-10-11-customer-channels-design.md` | Current design draft for human review |
+| `INFRASTRUCTURE.md` | Current provider research, options, estimates, and provisioning state |
+| `STATUS.md` | Concise current state and next useful steps |
+| `WORKLOG.md` | Append-only session handoffs with evidence and remaining work |
+| `history/` | Preserved original discussion and subsequent explicitly recorded messages |
+
+Use Markdown and ordinary repository-relative links. Keep one shared decision ledger and work log. Avoid separate Claude and Codex versions of product truth. Neither agent automatically sees the other's chats, and future chat messages do not automatically synchronize into Git.
+
+## Task ownership
+
+| ID | Task | Owner | State | Affected paths |
+|---|---|---|---|---|
+| P001 | Repository setup and shared planning handoff | Codex | In progress | Root instructions, maintained docs, Git setup |
+| P002 | Review customer-channel and infrastructure draft | Unassigned | Ready for review | Current spec, infrastructure, decisions |
+| P003 | Confirm gate supplier and entry eligibility source | User | Awaiting supplier details | Current spec, integration notes |
+| P004 | Review written design and resolve pilot business rules | User + agents | Pending | Current spec and decision ledger |
+
+When working simultaneously, use separate branches/checkouts for implementation and keep the main branch as shared accepted state. Do not have both agents edit the same database migration, API contract, dependency lockfile, or shared documentation at once. Reconcile changes before assigning overlapping work. Do not erase, reset, stash, or force-push another agent's work.
+
+## End every session
+
+Update relevant requirements and decisions, then `STATUS.md`. Append a work-log entry with:
+
+```text
+Date/time and timezone:
+Agent:
+Task / branch / starting commit:
+Purpose:
+Changed files:
+Decisions and their source/status:
+Verification commands and observed results:
+Open questions / blockers:
+Next action and suggested owner:
+Commit or PR / uncommitted work:
+```
+
+Release completed task ownership. Keep secrets, actual customer data, QR entry credentials, and live tokens out of logs, screenshots, fixtures, and Git. A recommendation is not a confirmed user choice; a plan is not proof of implementation.
