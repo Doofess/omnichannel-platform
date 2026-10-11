@@ -120,3 +120,16 @@ Current open choices are refined in STAFF_MEMBER_FLOWS.md. Numerical capacities,
 | D056 | Appointment creator reaffirmed | Explicit answer to shift/bookability question | Trainers/consultants set appointments; members do not create appointments. No explicit selection of a shift constraint; separate schedules remain a proposal |
 
 Interpretation: user “sub branch” means internal department/team, not another tenant/physical branch. Draft privacy, revision/idempotency/outbox publication and scoped manager authority are design recommendations in EMPLOYEE_SCHEDULING.md, not additional user-selected business policies.
+
+
+## Member hours and manager announcements — October 11, 2026
+
+| ID | Topic | Status and provenance | Reason / effect |
+|---|---|---|---|
+| D057 | Israeli holidays and special dates | Explicit user requirement | Consider calendar context; actual gym opening policy and verified date source still needed |
+| D058 | Manager-editable member opening hours | Explicit user requirement | Managers manually change hours; members see them in app; regular plus dated-override model is proposed |
+| D059 | Weekly hours popup/fade | Explicit user design idea, interaction details open | Show current week and fade in next week; exact frequency/navigation/animation not finalized |
+| D060 | Manager in-app broadcasts | Explicit user requirement | Holiday-hours notices and manually written topics; audience/lifecycle and push parity unchosen |
+| D061 | Hours-change booking/class conflicts | Explicit submitted answer | Flag affected appointments/classes for staff review; no automatic cancellation policy chosen |
+
+Source: selected user messages in history/2026-10-11-planning-session.md. OPENING_HOURS_AND_ANNOUNCEMENTS.md distinguishes requirements from proposed precedence, publication/permissions and accessible popup behavior. These additions expand current scope without changing planning-only readiness or automatically activating deferred commercial promotions.

@@ -57,3 +57,15 @@ Open: staff authentication; exact departments/multi-team membership; branch-loca
 
 
 Actual verification: current inventory sizes/SHA-256 matched; original 20-file handoff remained byte-identical; original captured conversation remained 29 messages; maintained Markdown links resolved; limited credential-pattern scan had no matches. Read-only subagent review incorporated shift-versus-reservation distinction and removed-last-shift notification gap. No product tests were applicable to this documentation-only change. Final commit/push state is discoverable in Git.
+
+
+## October 11, 2026, Asia/Jerusalem — holiday hours and announcements handoff
+
+Agent: Codex; P008; main starting 8a06c32 (prior push verified). Clean working tree and task ownership inspected. Added OPENING_HOURS_AND_ANNOUNCEMENTS.md; updated PROJECT, DECISIONS D057–D061, PERMISSIONS, ARCHITECTURE, current spec, STAFF_MEMBER_FLOWS, AGENTS, STATUS, README, COLLABORATION, selected session history and inventory. Same existing review_plan subagent provided read-only review; no new agent spawned.
+
+Explicit requirements: Israeli holiday/other-date awareness; managers manually adjust opening hours; member app hours; holiday-hours and manager-written in-app broadcasts; current-week/next-week popup/fade idea; flag affected appointments/classes for staff review. Proposed: regular plus dated overrides, manager-confirmed calendar suggestions, versioned publishing, one resolved hours source, scoped/safe announcements and accessible motion controls. No holiday date, legal rule or external calendar supplier asserted/selected.
+
+Open: actual branch hours/week convention/date source; conflict timing/publication blocking and future-booking rules; popup trigger/frequency/fade; announcement audience/expiry/translation and optional delivery channels. Next action: refine real branch hours and manager preview/publication examples with the user. Employee shifts remain separate; no automatic booking cancellation; no implementation/resources/messages. Completed documentation task released; commit/push follows checks.
+
+
+Actual verification: current inventory sizes/SHA-256 matched; all 20 original handoff files remained byte-identical; original conversation still contained 29 messages; maintained Markdown links resolved; limited credential-pattern scan had no matches. Read-only review incorporated holiday-eve distinction, publication concurrency, popup accessibility and stale-notice boundaries. No application tests applicable to documentation-only planning. Inspect Git for final publication state.

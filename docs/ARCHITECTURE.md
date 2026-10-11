@@ -89,3 +89,8 @@ Pilot auth is manually approved EMAIL addresses with EMAIL MAGIC LINK login. Fut
 ## Employee scheduling planning addition
 
 Add a staff-only scheduling domain to the proposed modular backend: department affiliations, dated-week availability/deadlines, manager drafts, shifts and published revisions. Reuse account/staff scope, tenant/branch boundaries and the transactional outbox; publication notices target distinct employees with at least one shift in the published week. Working shifts represent coverage, not exclusive provider reservations. Appointment/class resource reservations remain separate; no new service or infrastructure provider is required by this design. Contracts/schema names remain conceptual; no migration or integration was created. See [employee scheduling](EMPLOYEE_SCHEDULING.md).
+
+
+## Opening hours and in-app announcements — planned addition
+
+Keep regular branch-hours templates, published dated exceptions, calendar annotations and manager-authored announcement content distinct. Resolve member current/next-week hours from one authoritative published schedule. Versioned hours publication and change events reuse the existing audit/outbox direction; changing hours identifies affected bookings/classes for staff review without silently modifying them. Staff shifts remain separate. Calendar source, exact schemas, publication/announcement lifecycle and future-booking rules remain unchosen. See [current draft](OPENING_HOURS_AND_ANNOUNCEMENTS.md); no integration or provider has been created/selected.

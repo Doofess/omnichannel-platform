@@ -15,8 +15,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 11015,
-      "sha256": "37b4b43c97eccb2d96ff86439a408fba235a4707797869dc17c9d738277f78f7"
+      "bytes": 11943,
+      "sha256": "bc516ac61a941289aa73396354cc82eabe65bcffe9394e69e99de910d47c4d83"
     },
     {
       "path": "CLAUDE.md",
@@ -30,8 +30,8 @@
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "bytes": 8097,
-      "sha256": "3b2e4235c276eaeb977f722ffd7477a936edc9063c756d8d427a3619e1a74d07"
+      "bytes": 8829,
+      "sha256": "48873e63a8ca08e90fc41d8a37879fcfbc4fa688f08b50a3b500196c270e49f3"
     },
     {
       "path": "docs/assets/golds-gym-logo-user-supplied.png",
@@ -55,8 +55,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 4779,
-      "sha256": "f811d5a05b2c5097391444e18f2617f4f0e60784bb2cf3cbcc966f8ff41f4bd7"
+      "bytes": 4995,
+      "sha256": "838d8570d1a46b0e3298a8a7cea9e5189d1a4f427ee1bfc6a27221a6e569d000"
     },
     {
       "path": "docs/COSTS.md",
@@ -70,8 +70,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 16143,
-      "sha256": "2e0b6a174b25f2f39764e1d409b854b164e254a59ad363747b864007d96d6454"
+      "bytes": 17518,
+      "sha256": "c21de637907eb4e6bcd6be6060b619c47a1b61e9eb581d5dee9a44832787e213"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -85,8 +85,8 @@
     },
     {
       "path": "docs/history/2026-10-11-planning-session.md",
-      "bytes": 7525,
-      "sha256": "d855b800c8eaa24ab84705b2a2a2968e0379214d47f9d4362d537e0fecf3dc43"
+      "bytes": 8479,
+      "sha256": "7ad9abe09e4b96025279fa68d76fdd4fe0815ec55261f297a9f6618e10b5a27a"
     },
     {
       "path": "docs/history/browser-capture-first.json",
@@ -164,34 +164,39 @@
       "sha256": "f2923b17d450254297a22b6f0756efd341798fd72c3465c5a094d728e1d2d575"
     },
     {
+      "path": "docs/OPENING_HOURS_AND_ANNOUNCEMENTS.md",
+      "bytes": 7871,
+      "sha256": "0fd4b4b303f3ecab304fe635955d1d851183712ea5e0c07fe876d2251ca1347d"
+    },
+    {
       "path": "docs/PAYMENTS_AND_COMPLIANCE.md",
       "bytes": 6815,
       "sha256": "fa5f5af2915e29f9742c0538d055a3eec083e4b7c79d423f54e4f34637dd8956"
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 8021,
-      "sha256": "e29d36c9227535224192c72e51e1739bf8b3491ede4b6cd43a8b58f26dbd8d35"
+      "bytes": 8614,
+      "sha256": "9347aba7bb8cd2ba39cb9b931489df4c8c363446e942ef6b840810884c260903"
     },
     {
       "path": "docs/PROJECT.md",
-      "bytes": 11075,
-      "sha256": "5f2aa54d1ec119ef04b88c788f8de1ac070eecc24cc714c11bc6173b0f71abee"
+      "bytes": 11968,
+      "sha256": "c53b2bbd1f50fe4816ded306ca88b36d5272a75e695b5b83679d5e28c014cb39"
     },
     {
       "path": "docs/STAFF_MEMBER_FLOWS.md",
-      "bytes": 7604,
-      "sha256": "9046bdd3009026f371a8c4c18ed9305358846be4891ab8fdc46d22f1f60fa2b8"
+      "bytes": 8202,
+      "sha256": "f6743fe047a2501aca9f1169ca57c233c53af07099a63b73cbb3928ee8c2a9b7"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 4061,
-      "sha256": "ef7ed704f513926f110057530cfd97b5860cda6d9333490c7e702c14fba47631"
+      "bytes": 4711,
+      "sha256": "85eba43d92e7391f767dd4fbab4bcf93dbfe8aec325243bb21142bfec20e6072"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
-      "bytes": 15733,
-      "sha256": "a8fdc0ba11afb97a2edeef7e4fc95c3c2bfce7547939a066354bf9b9e71e4efa"
+      "bytes": 16556,
+      "sha256": "38685021393d71bf3ced1961f209644a73554651e92d292e29db4e7819c62667"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-customer-channels-design.md",
@@ -205,13 +210,13 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 9347,
-      "sha256": "298801ac76f6c9b44cae3a8917136dbf2f8aaa3685744c3538f5393ca1d0790b"
+      "bytes": 11369,
+      "sha256": "fb03d88132d7de3624151232023b768ec557e206e1703c90e617a675f92dcbf1"
     },
     {
       "path": "README.md",
-      "bytes": 5325,
-      "sha256": "79d80e8c85beb43d5307e4eeb6c6901d21bf2306caf2dccdf2b361d8eadb4c5b"
+      "bytes": 5624,
+      "sha256": "073750467a956fd264af837ca8297a2f9511f7583fa8acd684791116642b9e3a"
     }
   ]
 }

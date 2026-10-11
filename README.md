@@ -38,3 +38,6 @@ Gold's Gym Landmark TLV near Sarona Market, Israel, is the user-named first bran
 
 
 The planned scope also includes [employee-only availability and weekly work schedules](docs/EMPLOYEE_SCHEDULING.md), with manager publishing, department views and app notifications. This remains documentation-only planning.
+
+
+Members will also see [gym opening hours and manager announcements](docs/OPENING_HOURS_AND_ANNOUNCEMENTS.md), with Israeli holiday/date context and manual hours overrides. Hours changes flag existing appointment/class conflicts for staff review. The weekly popup/fade remains a design concept.

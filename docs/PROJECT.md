@@ -87,3 +87,10 @@ Frontend language is **Hebrew first/default, English secondary**, superseding ea
 The user added employee-only work scheduling to the planned app. Employees submit availability for the upcoming week until a manager-set deadline. The manager drafts and publishes the week; employees with at least one shift in that published week receive an app notification. Department views separate salespeople, trainers, consultants and other teams: employees see colleagues' schedules within their department; managers see all departments within their authorized scope. Members have no access. This later addition expands the earlier appointment-only feature list without authorizing implementation.
 
 The user reaffirmed that trainers/consultants set appointments for members; members do not create individual appointments. Employee shifts are proposed as a separate staffing schedule; no shift-based appointment restriction has been approved. See [employee scheduling design](EMPLOYEE_SCHEDULING.md) for draft/publication, privacy and notification boundaries and remaining choices. Gate entry remains later under the existing roadmap.
+
+
+## Opening hours, holidays and manager broadcasts — October 11, 2026
+
+The user added member-visible gym opening hours, Israeli holiday/other-date awareness with manager manual overrides, holiday-hours in-app broadcasts and general manager-written in-app announcements. The user's presentation idea is a popup showing current-week hours with next-week hours fading in. Existing appointments/classes outside changed hours must be flagged for staff review (explicit answer); do not automatically cancel them. See [hours and announcements draft](OPENING_HOURS_AND_ANNOUNCEMENTS.md).
+
+This expands the current planned scope. It does not activate the deferred advertising/promotions system, imply push/WhatsApp delivery for arbitrary broadcasts, or authorize implementation. Exact pilot hours, calendar source, popup behavior, announcement scope and new-booking restrictions remain open.

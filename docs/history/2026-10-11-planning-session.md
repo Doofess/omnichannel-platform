@@ -153,3 +153,20 @@ doesn't matter cause trainers and consultants are the ones that set their appoin
 ```
 
 Interpretation recorded separately: the answer's concluding “not appointments” and the prior explicit staff-only answer reaffirm no member appointment creation. It does not explicitly choose a shift constraint. Gate entry remains the previously deferred requirement, not a new readiness instruction. This is a deliberate selected-message record; original captured transcript/JSON remain untouched.
+
+
+## Israeli holiday hours and manager broadcasts
+
+```text
+ we need to take Israeli holidays and other dates into consideration. but still let managers manually change the opening times. which brings to another feature of the app which opening times of the gym for the members to see threw the app. have messages broadcast in the app about unique holidays opening times. I'm thinking a pop out window with the opening times of the current week, with fading in opening times of the next week.  and broadcast manually set by managers about what ever they want
+```
+
+Question: If a manager changes gym hours and an existing appointment or class falls outside them, should the app flag the conflict for staff to resolve?
+
+Submitted answer:
+
+```text
+Flag conflicts for staff review
+```
+
+Selected messages recorded deliberately; original historical transcript/capture bytes remain unchanged. This does not claim automatic chat synchronization.

@@ -66,3 +66,8 @@ Only authorized staff create individual appointments; customer self-creation mus
 ## Employee work schedules — current added scope
 
 Member status grants no work-schedule access; reject member-only access at every backend operation, list/query and database policy. Verified employees submit/edit their own availability before the authoritative deadline and read published colleague shifts for their authorized department(s). Scheduling managers draft/publish and view all departments within assigned branch/organization scope. Client-selected department/branch IDs never grant access. Department affiliation, provider category and manager capabilities are distinct. Proposed: colleagues cannot read raw availability/private notes or unfinished drafts. Multi-team membership and delegated manager scope remain open. [Employee scheduling](EMPLOYEE_SCHEDULING.md) contains the current design.
+
+
+## Opening-hours and announcement permissions
+
+Members read the resolved published hours and active announcements for their authorized branch audience; they cannot edit or publish either. Manager hours/announcement capabilities stay organization/branch scoped and distinct from department schedule access. Drafts, employee-only content, private notes and member data must not leak through member broadcasts. Validate audience on list/read/publish and render manager text safely. [Hours and announcements](OPENING_HOURS_AND_ANNOUNCEMENTS.md) records open audience and publication rules.
