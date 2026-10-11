@@ -1,5 +1,7 @@
 # Customer channels and pilot infrastructure — design draft
 
+**Superseded by the later appointment/class/notification clarification.** Current draft: [appointments, classes, and notifications](2026-10-11-appointments-classes-notifications-design.md). QR entry and gym promotions remain future requirements; the current scope includes member group-class signup. The text below preserves the earlier planning state.
+
 Date: October 11, 2026, Asia/Jerusalem. **Status: draft for human review; not an approved implementation plan.**
 
 ## Intent and confirmed requirements

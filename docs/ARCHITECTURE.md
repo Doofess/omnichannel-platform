@@ -79,3 +79,9 @@ The latest explicit customer scope extends the earlier booking-only proposal: bo
 The current customer/staff screen sketches, logical gate flow, failure cases, and review questions are in superpowers/specs/2026-10-11-customer-channels-design.md. INFRASTRUCTURE.md compares managed hosting, a separate integration API/worker, and a multi-AZ database approach. All new technical choices and recovery targets are proposals. Current user priority is reliability first with a flexible budget; no paid cloud resources have been provisioned.
 
 Both Claude and Codex follow root AGENTS.md and COLLABORATION.md. Keep one shared decision ledger and append-only WORKLOG.md. The private remote is https://github.com/Doofess/omnichannel-platform; the historical transcript remains unchanged.
+
+## Latest appointment/class/notification planning revision
+
+Current scope is the appointment system, member class signup from editable weekly schedules, and time/action phone notifications. QR entry and promotions move to the later roadmap. Israel-first is explicit. Extend the old one-to-one reservation/schema/API proposal to dated class sessions and enrollment deliberately; a group instructor is reserved once, not once per member. Share conflicts across individual appointments/classes, enforce capacity if configured, and keep membership eligibility separate from authentication and billing.
+
+Pilot auth is manually approved EMAIL addresses with EMAIL MAGIC LINK login. Future member auth is six-digit SMS OTP for member-linked phone numbers, with Israeli cost/integration research later. Do not claim a selected provider/hook can enforce these rules without validation. See AUTH_AND_PILOT.md and CLASSES_AND_NOTIFICATIONS.md. The current written draft is superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. No product implementation may start until the user explicitly says they are ready.

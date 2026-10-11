@@ -16,7 +16,7 @@ Confirmed user requirement, October 11, 2026: both agents will work on the proje
 |---|---|
 | `PROJECT.md` | Latest product scope; later dated clarifications supersede historical proposals |
 | `DECISIONS.md` | Stable IDs, status, source, reasoning, and superseding decisions |
-| `superpowers/specs/2026-10-11-customer-channels-design.md` | Current design draft for human review |
+| `superpowers/specs/2026-10-11-appointments-classes-notifications-design.md` | Current design draft for human review |
 | `INFRASTRUCTURE.md` | Current provider research, options, estimates, and provisioning state |
 | `STATUS.md` | Concise current state and next useful steps |
 | `WORKLOG.md` | Append-only session handoffs with evidence and remaining work |
@@ -28,10 +28,11 @@ Use Markdown and ordinary repository-relative links. Keep one shared decision le
 
 | ID | Task | Owner | State | Affected paths |
 |---|---|---|---|---|
-| P001 | Repository setup and shared planning handoff | Codex | In progress | Root instructions, maintained docs, Git setup |
+| P001 | Repository setup and shared planning handoff | Codex | Complete; initial publication f0d8515 | Root instructions, maintained docs, Git setup |
 | P002 | Review customer-channel and infrastructure draft | Unassigned | Ready for review | Current spec, infrastructure, decisions |
-| P003 | Confirm gate supplier and entry eligibility source | User | Awaiting supplier details | Current spec, integration notes |
-| P004 | Review written design and resolve pilot business rules | User + agents | Pending | Current spec and decision ledger |
+| P003 | Confirm future gate supplier and entry source | User | Future phase; supplier details will follow | Gate roadmap notes |
+| P004 | Continue planning and resolve pilot business rules | User + agents | Planning only; user controls readiness to build | Current spec and decision ledger |
+| P005 | Identify class membership source and pilot email approval process | Unassigned | Open planning question | AUTH_AND_PILOT.md, class/notification notes |
 
 When working simultaneously, use separate branches/checkouts for implementation and keep the main branch as shared accepted state. Do not have both agents edit the same database migration, API contract, dependency lockfile, or shared documentation at once. Reconcile changes before assigning overlapping work. Do not erase, reset, stash, or force-push another agent's work.
 
@@ -53,3 +54,8 @@ Commit or PR / uncommitted work:
 ```
 
 Release completed task ownership. Keep secrets, actual customer data, QR entry credentials, and live tokens out of logs, screenshots, fixtures, and Git. A recommendation is not a confirmed user choice; a plan is not proof of implementation.
+
+
+## Current user workflow preference
+
+Continue authorized repository/document work without repeatedly asking for permission. Ask for consequential missing requirements, not renewed consent for steps already requested. Platform-enforced filesystem/network access controls still apply. The user explicitly reserves the decision to leave planning and begin building; no agent should start product implementation or provisioning merely because an infrastructure recommendation or sketch exists.

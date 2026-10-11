@@ -51,3 +51,9 @@ Items extending the original acceptance examples into direct database/join/field
 ## New access/content boundaries — October 11, 2026
 
 Current explicit scope includes mobile-displayed entry QR and gym promotions on both customer channels. Gate entry requires an identified eligibility source, branch/gate scope, reader authentication, and revocation/expiry/replay semantics. App exit and website gate controls are absent. Appointment ownership alone must not imply entry eligibility. Exact gate privileges, staff fallback, and content publishing permissions are proposals to define with the user and supplier. A client-provided mobile flag is not a security boundary. See the current customer-channel design draft for details; do not claim a finalized access-control policy.
+
+## Current pilot, classes, and notifications
+
+Later scope defers gate/content work and includes class enrollment plus phone notifications. Pilot users are approved manually by EMAIL and sign in with EMAIL MAGIC LINKS. Future member-linked six-digit SMS OTP is a separate rollout. Authentication/approval never automatically grants staff powers, cross-tenant rights, class membership eligibility, or future entry rights. Existing member source and pilot class-eligibility rules remain to be clarified.
+
+Class session/roster editing, enrollment, notification recipients/device registration, pilot approval/revocation, and weekly changes require organization/branch/customer/capability enforcement. Bookable salesperson classification is not a reception/admin grant. Full contracts and policies remain in planning; no app behavior has been implemented.

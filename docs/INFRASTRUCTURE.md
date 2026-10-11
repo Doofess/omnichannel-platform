@@ -1,6 +1,6 @@
 # Infrastructure options — October 11, 2026
 
-Status: planning recommendation for human review. User priority: **reliability first; budget is flexible**. No cloud projects or paid plans have been created. Current customer scope includes booking, schedules, gym promotions, and mobile-only QR entry; gate hardware is an integration dependency, not a reason by itself to operate a server in every branch.
+Status: planning recommendation for human review. User priority: **reliability first; budget is flexible**. No cloud projects or paid plans have been created. Current scope is individual appointments, member class signup, and time/action phone notifications. Pilot access is manually approved emails with email magic links. QR entry/promotions and member-linked six-digit SMS OTP remain later work; Israeli SMS research is deferred to that phase.
 
 ## Options and recommendation
 
@@ -26,7 +26,7 @@ Start with one production API/database region pair. **Frankfurt** (`eu-central-1
 
 Use the pooled transaction connection for serverless API requests, short SQL transactions, a small application-side pool, and driver settings compatible with the pooler. Migration connections are a separate operational path. Supabase documents [connection methods and prepared-statement limitations](https://supabase.com/docs/guides/database/connecting-to-postgres). Complete a synthetic transaction/authorization proof before choosing between server-managed Drizzle transactions and narrowly scoped SQL functions; neither path may silently bypass tenant permissions.
 
-Maintain a transactional outbox in PostgreSQL. Add a bounded retrying dispatcher for selected notification/integration work when those flows are specified. Decide scheduler/worker tooling later; commit the booking before attempting delivery and keep handlers idempotent. No initial Redis, Kubernetes, microservices, or per-branch server is justified by the currently known requirements.
+Maintain a transactional outbox in PostgreSQL. Timed/action phone notifications are now required. Propose a bounded retrying dispatcher for durable domain events and reminder jobs; exact channels and timing are still open. Decide scheduler/worker tooling later; commit the booking before attempting delivery and keep handlers idempotent. No initial Redis, Kubernetes, microservices, or per-branch server is justified by the currently known requirements.
 
 ## Reliability proposal
 
@@ -36,7 +36,7 @@ Maintain a transactional outbox in PostgreSQL. Add a bounded retrying dispatcher
 - Promotion images also need object recovery if uploaded media is used. Define this before publishing content, not only when customer photos are introduced.
 - Recovery is not continuous availability: the proposed Supabase project has one primary region. Vercel's default function region must be explicitly changed to match the selected database region; automatic function-region failover is an Enterprise feature. Do not promise API/database failover from Pro CDN resiliency. [Vercel region documentation](https://vercel.com/docs/regions).
 - Add external health checks, error reporting, database-connection/conflict metrics, outbox-age alarms, and a named human incident owner. Provider logs alone are not the complete audit trail.
-- Configure real SMTP if email login/confirmations are chosen; Supabase's default sender is for testing rather than production delivery. [Supabase SMTP guidance](https://supabase.com/docs/guides/auth/auth-smtp).
+- Pilot email magic links are selected; plan a real production-capable SMTP sender before any real pilot login; Supabase's default sender is for testing rather than production delivery. [Supabase SMTP guidance](https://supabase.com/docs/guides/auth/auth-smtp).
 - Separate production secrets from preview/staging; restrict migration credentials; protect staff/administrative access; enforce tenant/branch permissions and test QR replay/expiry. Neither a paid plan nor a vendor certification replaces application controls.
 - Record deploy and database migration rollback/recovery procedures. A frontend rollback must remain compatible with the migrated schema and supported mobile client versions.
 
@@ -58,4 +58,4 @@ Allow additional budget for selected SMTP, monitoring, domain registration, obje
 
 ## Open before provisioning
 
-Approve stack and region after reviewing the design; name the account/incident owners; confirm recovery targets and actual traffic; identify the gate protocol and eligibility integration; select login/delivery channels; review provider access, staging isolation, and operational spend controls. Recheck current provider terms before purchasing.
+Approve stack and region after reviewing the design; name the account/incident owners; confirm recovery targets and actual traffic; identify the class membership source and pilot eligibility rules; select the email sender and notification delivery/timing; keep gate protocol and Israeli SMS research for the later phase; review provider access, staging isolation, and operational spend controls. Recheck current provider terms before purchasing.

@@ -70,3 +70,22 @@ Source for explicit requirements: history/2026-10-11-planning-session.md. Older 
 The remote repository exists, QR direction and entry-only scope are resolved, and reliability priority is explicit. Still resolve: gate supplier/model/protocol and permitted integration; existing entry-eligibility source and cross-branch rights; outage fallback and acceptable revocation delay; exact schedule content; gym-promotion publishing/format; customer login/account linking; pilot booking policies and sensitive-field grants; languages/RTL; stack/region; recovery and availability targets; account/incident ownership; actual traffic profile; paid SMTP/monitoring/media recovery suppliers and costs.
 
 The new entry-access module is not approval to implement the deferred billing or payment systems. The user has not approved D031 or D032 merely by prioritizing reliability. Current sketches and targets are a reviewable draft, not implemented functionality.
+
+## Later same-session clarifications — current scope
+
+Later explicit user messages supersede earlier rows without erasing their provenance. See history/2026-10-11-planning-session.md.
+
+| ID | Topic | Status and provenance | Reason / effect |
+|---|---|---|---|
+| D033 | Appointment system only for now | Explicit later user instruction; supersedes immediate gate/content part of D030 | Current product is individual appointments, gym class signup, and phone notifications; retain QR/promotions as later requirements |
+| D034 | Timed and action-based phone notifications | Explicit user instruction | Design reminders and committed booking/class events; timings/channels/preferences still open |
+| D035 | Trainers, consultants, salespeople, other services | Explicit user instruction | Bookable provider category is separate from staff role/capabilities |
+| D036 | Member gym classes, changing weekly schedule | Explicit user clarification; supersedes D007 class exclusion | Model series, dated sessions, enrollment, and membership eligibility; capacity and change/cancellation policy unconfirmed |
+| D037 | Israel first throughout | Explicit reiterated user instruction; reaffirms D001 | Asia/Jerusalem, Israel-local operating context and ILS; Hebrew/RTL proposed, language list unconfirmed |
+| D038 | Future gym-member SMS login | Explicit user instruction | Six-digit OTP only for member-linked phones; future Israeli SMS cost/integration research |
+| D039 | Pilot manual EMAIL approval | Explicit later user correction to manual-user pilot scope | Approved emails for appointment-only pilot; not a pilot phone allowlist and not automatic gym membership |
+| D040 | Email MAGIC LINK pilot login | Explicit submitted answer | Select magic-link sign-in for manually approved pilot emails; provider/SMTP/account controls remain planning |
+| D041 | No building until user feels ready | Explicit user instruction | Remain in planning; no application scaffold/code/cloud resources/integrations until user explicitly changes phase |
+| D042 | Avoid repeated permission requests | Explicit user workflow preference | Proceed with authorized repository/docs work; missing business questions and enforced platform boundaries remain distinct |
+
+The current draft is superpowers/specs/2026-10-11-appointments-classes-notifications-design.md; the earlier customer-channels draft is marked superseded. D031/D032 infrastructure recommendations remain unapproved. The $160 core estimate excludes delivery/monitoring/domain costs; SMS is future work, not a current pilot login dependency. Pilot email delivery still needs a production-capable sender if/when built.

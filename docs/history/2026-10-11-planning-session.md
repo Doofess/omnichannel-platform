@@ -49,3 +49,55 @@ use one subagent to help you out
 ```
 
 One assisting subagent was dispatched for a read-only planning review. The authorizing human remains the source of requirements and approvals; agent suggestions remain labeled proposals.
+
+
+## Appointment-only current phase and notifications
+
+```text
+remember that for the time being we are going to build only the appointment system for the, personal trainers, consultants, other classes and even with sale-man. phone app will have a time based and action based notification system
+```
+
+## Member classes and Israel-first clarification
+
+Submitted answer to whether group classes are part of the booking system:
+
+```text
+we have different classes in our gym that you can freely sign up to any of them if you are a member of the gym. it has a weekly schedule that changes a bit from time to time. Important note for the entire project is to understand that we are in Israel and this entire platform will be built for Israel first
+```
+
+## Permission preference
+
+```text
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+
+make sure that you never stop for my permission. hard to work like that
+```
+
+This records the user's working preference; a chat message does not change enforced platform permissions.
+
+## Remain in planning
+
+```text
+remember that we are still in planning phase and that i don't want to start building anything until i feel we are ready to
+```
+
+## Initial SMS/member requirement and manual pilot exception
+
+```text
+members of the gym will be able to log into the app using a sms otp 6 digits that will only work if that phone number is actually linked to a member of the gym in the data base. but its important to know that for the appointment only pilot we are going to allow specific users manually.
+```
+
+## Later pilot EMAIL clarification and future SMS research
+
+```text
+in the appointment only pilot phase we will give permissions to users using email. and for the future we will research sms packages costs in israel and how to implement them
+```
+
+Submitted answer to pilot sign-in method:
+
+```text
+Email magic link
+```
+
+The email clarification is later and controls the appointment-pilot admission plan. Six-digit SMS remains the future gym-member direction. These messages and answers are recorded deliberately rather than automatically synchronized.

@@ -1,0 +1,128 @@
+# Appointment system, gym classes, and phone notifications — design draft
+
+Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building until the user explicitly says they are ready.** This draft is for discussion, not an approved implementation plan.
+
+## Current intent and confirmed scope
+
+Build for **Israel first**, starting in one gym-chain branch, then the chain, then independent chains. Keep customer phone and web channels simple and share their booking logic. Both Claude and Codex must leave readable project notes in the same repository.
+
+The latest user instruction is to build **only the appointment system for now**, including personal trainers, consultants, salespeople, other appointment services, and the gym's classes. Members can sign up for classes from a weekly schedule that changes occasionally. The phone app also needs time-based and action-based notifications. This supersedes the earlier one-to-one-only proposal and the earlier draft treating QR entry/promotions as immediate build scope.
+
+| Capability | Current customer phone | Current customer website | Status |
+|---|---|---|---|
+| View/set/manage individual appointments | Yes | Yes | Explicit user requirement; detailed cancellation/reschedule policies open |
+| Browse gym weekly class schedule and enroll | Yes | Yes | Explicit class clarification; member eligibility required |
+| View own schedule/bookings | Yes | Yes | Explicit requirement |
+| Time-based and action-based notifications | Yes | Current booking state visible; equivalent notification delivery not requested | Explicit phone requirement; timing/channels/preferences open |
+| QR gate entry | Later roadmap | No gate flow | Preserve earlier mobile-displayed QR requirement; defer under latest appointment-only scope |
+| Gym promotions/commercials | Later roadmap | Later roadmap | Preserve earlier requirement; defer under latest appointment-only scope |
+
+The appointment pilot uses **manually approved EMAIL addresses and EMAIL MAGIC LINK sign-in**. The future gym-member rollout uses **six-digit SMS OTP**, only for phone numbers linked to gym members in the database. Research Israeli SMS packages/costs and implementation later. Do not turn pilot approval into public signup or infer real-gym class eligibility from it. Detailed boundaries are in [AUTH_AND_PILOT.md](../../AUTH_AND_PILOT.md).
+
+Previously agreed gate direction remains: the phone displays a QR for the reader to scan, for **entry only**; exit opens automatically. Supplier details will follow. Preserve this requirement without making gate hardware a prerequisite for the appointment pilot.
+
+Continue deferring POS, card/payment processing, recurring membership billing, inventory, and advanced reporting. **Reading or maintaining authorized entry/class eligibility is distinct from building membership billing.** The existing system supplying membership status has not been identified.
+
+## Rough screen sketches
+
+```text
+CUSTOMER PHONE
+Home: upcoming bookings | branch selection | account access
+Appointments: trainer / consultant / salesperson / other service
+              -> offering -> qualified provider -> free time -> confirm
+Classes: weekly timetable -> session detail -> eligibility -> sign up
+My schedule: individual appointments + enrolled classes -> detail/manage
+Notifications: notification state/preferences; open current booking detail
+
+CUSTOMER WEBSITE
+Appointments | weekly classes | my schedule | account
+Same authoritative booking/enrollment data and customer permissions
+
+STAFF WEB WORKSPACE — PROPOSED BOOKING TOOLS
+Branch calendars | authorized customer lookup | book on customer's behalf
+Provider hours/exceptions | offerings | booking policies
+Class weekly templates + dated sessions | roster | safe schedule changes
+```
+
+These are sketches, not final navigation or UI designs. A salesperson can be the provider of a sales consultation. That classification does not grant receptionist/admin powers. Staff functionality remains a separate web workspace so the customer phone app stays simple.
+
+## Recommended architecture
+
+Keep the existing managed proposal: TypeScript/pnpm monorepo, Next.js web and initial `/api/v1`, Expo customer mobile, Supabase PostgreSQL/Auth, Drizzle/SQL, Zod, versioned contracts, and framework-independent booking rules. Infrastructure options and costs remain in [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
+```mermaid
+flowchart LR
+  Phone[Customer phone] --> API[Shared versioned API]
+  Web[Customer website] --> API
+  Staff[Staff web] --> API
+  API --> Appointment[Individual appointment domain]
+  API --> Classes[Class sessions and enrollment]
+  Classes --> Eligibility[Gym membership eligibility source: to identify]
+  Appointment --> DB[(Tenant-scoped PostgreSQL)]
+  Classes --> DB
+  DB --> Outbox[Durable domain events and reminder jobs]
+  Outbox --> Dispatcher[Bounded notification dispatcher]
+  Dispatcher --> Delivery[Chosen phone notification channel]
+  Delivery --> Phone
+```
+
+One modular backend is the starting proposal. Shared identity, branch scopes, provider resources, and scheduling rules apply to individual appointments and classes. Treat eligibility and notification delivery as adapters, keeping provider-specific details outside domain rules. The future gate and gym-content modules are not part of this current diagram.
+
+## Individual appointments
+
+Maintain the existing provider/offering model for trainers, consultants, sales appointments, and other services. Customers choose a permitted branch, offering, provider, and available time; staff can book on behalf of a customer only within their capability and branch scope.
+
+Availability does not reserve a time. Create/cancel/reschedule must atomically update the booking, occupied resource range including buffers, expected version, idempotency result, audit event, and outbox events. Global provider conflict prevention applies across branches. A failed reschedule leaves the original booking intact. The customer never controls duration, price, tenant identity, or authorization by submitting those values.
+
+Provider category is separate from staff role. A trainer/consultant/salesperson need not automatically receive staff/customer-card permissions. Define their authenticated workspace access only if needed for the pilot.
+
+## Group classes and member enrollment
+
+The class model needs three distinct concepts:
+
+1. **Weekly template/series:** local weekly schedule and default class details; supports planned future recurrence.
+2. **Dated class session:** actual occurrence with local display time, UTC start/end, branch, instructor/resource, status, optional capacity policy, and version.
+3. **Enrollment:** the eligible customer/member's signup for one actual session, with its own lifecycle and audit history.
+
+Do not treat each member signup as an exclusive trainer appointment. Reserve the instructor/resource **once for the session**, while enrollments consume places. Share the provider conflict mechanism across one-to-one appointments and class sessions so a trainer cannot simultaneously deliver both, including at another branch. The historical appointment-only reservation schema/API must be redesigned deliberately to represent both owners; it is not an executable migration spec for this expanded scope.
+
+Enforce tenant-consistent relationships and unique active enrollment per customer/session. If the gym imposes a finite capacity, lock/check/consume places atomically so concurrent signups cannot exceed it. Capacity values, unlimited classes, waitlists, cancellation cutoffs, attendance, and staff overrides remain business choices; no sample/default has been approved.
+
+Check membership eligibility at signup using the gym's authoritative source and allowed branch/class rules. Identity linking, status freshness, lapse/cancellation behavior, and cross-branch eligibility require clarification. Do not infer an active membership from authentication, an appointment, or a client flag. The user has not requested a payment checkout for class signup.
+
+Weekly changes should affect explicit dated sessions, not silently rewrite the history of sessions people already joined. Proposed admin choices are edit one occurrence or future occurrences from an effective date. Decide what happens to existing enrollments when a time/instructor/location changes, capacity falls below current enrollment, or a session is cancelled. Publish corresponding events and regenerate reminders using current versions. Original/changed session details and recipients should be auditable.
+
+Detailed proposed boundaries and acceptance cases: [CLASSES_AND_NOTIFICATIONS.md](../../CLASSES_AND_NOTIFICATIONS.md).
+
+## Time-based and action-based phone notifications
+
+The requirement is confirmed; delivery mechanism and exact rules are not. Suggested examples for discussion:
+
+- **Time-based:** reminder before an individual appointment or enrolled class, with gym/user-configured timing.
+- **Action-based:** successful appointment/enrollment confirmation, reschedule, cancellation, or a change to an enrolled class session.
+
+Action events are persisted in the booking/enrollment transaction. Delivery runs afterward, with retries; delivery failure must not roll back a successful booking. Time-based jobs reference the current appointment/session/enrollment version. Revalidate status, recipient, and version before submission; cancellation/rescheduling invalidates old pending reminders and schedules replacements as appropriate. Capture affected recipients for cancellation/change notices; do not lose a cancellation notice merely because enrollment became inactive during the cancellation.
+
+Use a stable logical delivery key and durable status to deduplicate worker retries. Do not promise exactly-once device delivery or precise arrival time. Messages already submitted to a push provider cannot reliably be recalled; opening a notification must fetch the current authorized booking/session state.
+
+If server push is selected, bind device registrations to authenticated accounts/installations; detach them on account change/logout; remove invalid destinations; authorize every recipient lookup. Keep sensitive details, auth tokens, and future QR credentials out of payloads. The mobile app requests OS permission and presents current booking state even if notifications are disabled.
+
+Choose server push versus local reminders deliberately. Avoid two independent authoritative schedules sending the same reminder. Exact reminder offsets, action list, quiet hours, languages, preferences, inbox behavior, and delivery fallback remain open. No SMS/WhatsApp/email notification supplier is selected.
+
+## Israel-first baseline
+
+- Use `Asia/Jerusalem` for gym recurring local schedules, UTC-aware instants for actual sessions/appointments, and explicit DST handling. The cloud hosting region does not determine business timezone.
+- Use ILS integer minor units for any priced service and preserve booked-price history. Class signup eligibility does not imply implementing card processing.
+- Propose Hebrew with RTL as the primary UI, with English support if needed; the user has confirmed Israel-first, not yet the exact language list.
+- Make actual branch weekdays/opening hours, holiday exceptions, local week display, customer contact formats, and copy configurable from the pilot's real operations. Do not assume a Monday–Friday business week or import overseas defaults.
+- Keep Israeli privacy/payment/legal topics in their preserved planning context; resolve actual applicable requirements for the data/processes chosen before real-customer launch rather than treating old statements as current certification.
+
+## Infrastructure and acceptance proposal
+
+User priority is reliability first with a flexible budget. Recommended managed baseline includes separate staging/production, co-located API/database, PITR with a measured restore drill, a durable notification dispatcher, monitoring, incident ownership, and production-capable email delivery for pilot magic links. About $160/month is the researched core hosting/database/recovery estimate; email/notification delivery, monitoring, domains and other costs are not yet quoted. SMS is future research rather than a pilot dependency. A restore strategy does not establish continuous database availability.
+
+Before a future pilot, verify the existing booking concurrency, tenant isolation, staff/customer scopes, rollback, idempotency, DST, and policy scenarios. Add class seat concurrency, duplicate enrollment, one provider reservation per session, class-versus-individual conflicts, eligibility enforcement, safe schedule edits, and notification staleness/retry/account-isolation cases. Use real PostgreSQL and complete customer/staff flows. No tests have been written or run for application behavior because no application is being built yet.
+
+## Next planning choices
+
+Identify the membership source/account-linking method and manual EMAIL pilot approval process; class capacity and change/cancellation rules; appointment policies; provider/staff permissions; pilot email sender/auth callback configuration; Hebrew/English needs; notification timing/delivery/preferences; reliability targets; and stack/regions. Keep Israeli SMS pricing/configuration research for the future member phase. Continue sketching and discussing these choices. **The user explicitly controls readiness to build.** Do not scaffold, install product dependencies, create cloud projects, or implement integrations simply because a draft or infrastructure preference exists.

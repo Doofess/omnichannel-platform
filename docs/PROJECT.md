@@ -62,3 +62,13 @@ Source: current user messages and submitted answers, recorded in history/2026-10
 - Reliability is the priority; infrastructure budget is flexible. Claude and Codex must both maintain shared readable notes. Current work is planning with Superpowers, with one assisting subagent requested.
 
 See superpowers/specs/2026-10-11-customer-channels-design.md for the current draft, INFRASTRUCTURE.md for compared approaches, and COLLABORATION.md for the shared workflow. Stack and operational targets remain proposals pending review.
+
+## Latest current scope and pilot login — October 11, 2026
+
+This later user clarification supersedes the earlier same-day customer/gate/content draft and the original group-class exclusion proposal. For now, build only the appointment system for personal trainers, consultants, other services/classes, and salespeople. Gym members can freely sign up for gym classes that follow an occasionally changing weekly schedule. Phone notifications must support time-based and action-based triggers. Build the platform for Israel first throughout the process.
+
+The appointment-only pilot admits specific users manually by email, and the user selected email magic link login. Future gym-member login uses six-digit SMS OTP and works only for phone numbers linked to gym members in the database. Israeli SMS packages, costs, and implementation will be researched for that future phase. Pilot email approval is distinct from membership/class eligibility; the authoritative member database remains to be identified.
+
+Current group-class capacity, editing/cancellation behavior, pilot class eligibility, notification timing/channel/preferences, languages, and staff powers remain open. QR gate entry and gym promotions are preserved for the later roadmap under the latest appointment-only scope. Automatic exit and no website gate controls remain the recorded future gate direction.
+
+The user explicitly requires remaining in planning until they feel ready to build. No application building may start merely because documents exist. Current design: superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. Supporting notes: CLASSES_AND_NOTIFICATIONS.md and AUTH_AND_PILOT.md.

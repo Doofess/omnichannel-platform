@@ -2,15 +2,15 @@
 
 Private project repository: [Doofess/omnichannel-platform](https://github.com/Doofess/omnichannel-platform). Working name; public brand is undecided.
 
-We are planning a customer booking platform for an Israeli gym-chain pilot, starting with one branch and preserving the structure for one chain and then independent chains. Customer phone and web apps show schedules, support appointments, and show gym promotions. The phone additionally displays a QR code for **entry** at a gate reader; exit opens automatically. The website has no gate-opening flow.
+We are planning a customer booking platform for an Israeli gym-chain pilot, starting with one branch and preserving the structure for one chain and then independent chains. Current scope is the appointment system: personal trainers, consultants, salespeople and other services, member signup to gym classes from a changing weekly schedule, and time-based/action-based phone notifications. The appointment pilot admits manually approved email addresses using email magic links. QR entry and gym promotions remain on the later roadmap; exit remains automatic and the website has no gate flow.
 
-Current phase: **planning and written-design review**. There is no application implementation or cloud deployment. Reliability is the priority and the infrastructure budget is flexible; provider choices and purchases still need review.
+Current phase: **planning and written-design review**. The user explicitly requires staying in planning until they say they are ready to build. There is no application implementation or cloud deployment. Reliability is the priority and the infrastructure budget is flexible; provider choices and purchases still need review.
 
 ## Start here — humans, Claude, and Codex
 
 1. Read root [AGENTS.md](AGENTS.md). Claude's [CLAUDE.md](CLAUDE.md) points to the same instructions.
 2. Read [current status](docs/STATUS.md), [shared workflow](docs/COLLABORATION.md), [decisions](docs/DECISIONS.md), and [latest handoffs](docs/WORKLOG.md).
-3. Review the [customer-channel design draft and screen sketches](docs/superpowers/specs/2026-10-11-customer-channels-design.md) and [infrastructure options](docs/INFRASTRUCTURE.md).
+3. Review the [appointment/class/notification design draft and screen sketches](docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md) and [infrastructure options](docs/INFRASTRUCTURE.md).
 4. Consult the existing [project](docs/PROJECT.md), [architecture](docs/ARCHITECTURE.md), [database](docs/DATABASE.md), [API](docs/API.md), and [permissions](docs/PERMISSIONS.md) documents for detailed booking context.
 
 Use the repository root `C:\dev\omnichannel-platform` for shared project work. `apps/web` and `apps/mobile` are planned implementation locations. Git does not track empty directories; their existence locally is not an application scaffold.
@@ -19,7 +19,7 @@ Both agents leave decisions, open questions, task ownership, and verification in
 
 ## Proposed direction
 
-One TypeScript/pnpm monorepo, Next.js customer/staff web and initial versioned API, Expo customer mobile, Supabase PostgreSQL/Auth, Drizzle, and a framework-independent booking domain. Separate entry-access and gym-content modules. Gate vendor and existing entry-eligibility source remain unknown; we will design against the real supplier capabilities.
+One TypeScript/pnpm monorepo, Next.js customer/staff web and initial versioned API, Expo customer mobile, Supabase PostgreSQL/Auth, Drizzle, and a framework-independent booking domain. Separate individual appointments, dated class sessions/enrollments, eligibility, and notification delivery. Review docs/CLASSES_AND_NOTIFICATIONS.md and docs/AUTH_AND_PILOT.md. Future gym-member login uses a six-digit SMS OTP only for member-linked phone numbers; Israeli SMS pricing and implementation research are future planning work. Pilot email approval does not automatically grant real-gym membership/class rights.
 
 Membership billing, POS, payments/EMV integration, inventory, and advanced reporting remain later work. The existing [first foundation task](docs/CODEX_TASK_001.md) is historical proposal text and does not authorize starting implementation in this planning session.
 

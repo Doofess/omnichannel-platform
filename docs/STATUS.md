@@ -1,26 +1,27 @@
 # Current project status
 
-Updated October 11, 2026, Asia/Jerusalem. Phase: planning and design review.
+Updated October 11, 2026, Asia/Jerusalem. **Planning only until the user explicitly says they are ready to build.**
 
-- Private GitHub repository created: [Doofess/omnichannel-platform](https://github.com/Doofess/omnichannel-platform).
-- Local checkout: `C:\dev\omnichannel-platform`. The chat initially opened the nested `apps` directory; shared instructions and docs belong at the parent root.
-- Existing project is documentation only. `apps/web` and `apps/mobile` have no implementation. No cloud projects, subscriptions, gate integration, or deployment have been provisioned in this session.
-- Initial documentation commit/push: pending verification and publication.
-- Confirmed latest scope: customer phone and web apps for appointments, schedules, and gym promotions. Phone additionally displays an entry QR for the gate reader; exit opens automatically. Website has no gate-opening flow.
-- Confirmed priority: reliability first; infrastructure budget is flexible. This does not approve purchases or an unlimited budget.
-- Both Claude and Codex must maintain shared readable notes. See [COLLABORATION.md](COLLABORATION.md).
+- Private repo: https://github.com/Doofess/omnichannel-platform. Initial documentation/history commit `f0d8515` was successfully pushed to `main`.
+- Local root: `C:\dev\omnichannel-platform`; read shared root instructions even when starting under `apps`.
+- No app implementation, scaffold, product dependencies, migrations, cloud projects, deployment, login integration, or SMS account has been created.
+- Current scope: appointments for trainers, consultants, salespeople and other services; member gym-class signup from an editable weekly schedule; time-based and action-based phone notifications.
+- Customer web shares appointment/class/schedule capabilities. Staff booking/schedule tools are a separate proposed web workspace.
+- **Pilot login: manually approved EMAIL addresses, EMAIL MAGIC LINKS.** Future gym-member login: six-digit SMS OTP for member-linked phone numbers; research Israeli packages/costs and implementation later.
+- Israel-first throughout. `Asia/Jerusalem` schedules/DST and ILS are the existing baseline; Hebrew/RTL is proposed, exact languages remain open.
+- QR entry and gym promotions are preserved for later. Phone displays entry QR for reader scanning; exit is automatic; website has no gate flow. Gate supplier details will follow.
+- Reliability first; budget flexible. Managed stack, regions, recovery targets, suppliers, and about $160 core infrastructure estimate remain proposals, not purchases.
 
-## Current proposal
+## Current planning files
 
-[Customer-channel design draft](superpowers/specs/2026-10-11-customer-channels-design.md) and [infrastructure comparison](INFRASTRUCTURE.md) are ready for discussion. Stack, regions, recovery targets, business policies, login method, and gate implementation are proposals or open questions. The user requested planning with Superpowers; no product implementation is authorized by this draft.
+- [Current design and sketches](superpowers/specs/2026-10-11-appointments-classes-notifications-design.md)
+- [Class and notification boundaries](CLASSES_AND_NOTIFICATIONS.md)
+- [Pilot email and future SMS authentication](AUTH_AND_PILOT.md)
+- [Infrastructure options](INFRASTRUCTURE.md)
+- [Shared Claude/Codex workflow](COLLABORATION.md), [decisions](DECISIONS.md), and [work log](WORKLOG.md)
 
-Recommended direction: Next.js customer/staff web and initial API, Expo customer mobile, Supabase PostgreSQL/Auth, managed deployment, one monorepo, and one booking domain. QR entry is a separate access-control integration; gym promotions are a small content surface. Membership billing and POS remain deferred.
+The earlier customer-channels draft is marked superseded. The original history and earlier decisions remain available; later explicit requirements control current scope.
 
-## Next useful actions
+## Next planning choices
 
-1. Human reviews the written design and infrastructure options; agents record any changes in `DECISIONS.md`.
-2. Obtain gate supplier/model, supported QR protocol, and the existing source of membership/entry eligibility. Do not infer eligibility from an appointment or implement billing to obtain it.
-3. Confirm what "schedule" includes, pilot services/policies, languages, customer login, and staff access rules.
-4. After written-spec review, prepare the implementation plan and choose its execution method. Gate work needs a vendor capability check before any live-hardware implementation.
-
-Latest handoff: [WORKLOG.md](WORKLOG.md). Original proposal and historical source: [PROJECT.md](PROJECT.md), [HISTORY_COVERAGE.md](HISTORY_COVERAGE.md), and `history/original-chat.md`.
+Identify the existing membership database and class eligibility/account linking; define manual pilot email approval/revocation; choose class capacity/change/cancellation policies, appointment rules, provider/staff access, notification timing/channels/preferences, languages, recovery objectives, and stack/regions. Keep sketching and refining these requirements with the user. Do not transition to implementation without their explicit readiness instruction.

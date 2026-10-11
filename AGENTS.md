@@ -8,7 +8,7 @@ The historical source is `docs/history/original-chat.md`; captured text/HTML/lin
 
 - Initial product: appointment phone app and website for personal trainers and other services, starting in one Israeli gym branch.
 - Future rollout: one chain, then multiple independent chains; preserve organization/branch structure from day one.
-- Keep the first implementation focused on booking. Defer group classes, POS, payment processing, recurring billing, memberships, inventory, catalog, packages, and advanced reporting unless the user changes scope.
+- Keep the current product focused on individual appointments, member signup to scheduled group classes, and phone notifications. Defer POS, payments, membership billing, inventory, catalog, packages, and advanced reporting. The user must explicitly say they are ready before any implementation starts.
 - Preserve the future external-certified-EMV-terminal direction and payment design; do not implement a custom EMV kernel or invent a payment provider.
 - The working name and stack are proposals. Inspect any existing repository and its instructions; adapt the plan to actual repository state. Do not overwrite existing docs blindly.
 
@@ -37,14 +37,25 @@ The present handoff contains no application implementation. Generating these fil
 
 The user's current instructions supersede the earlier booking-only proposal where they differ:
 
-- Customer phone and web apps show schedules, allow appointments, and display gym promotions. Customer mobile additionally displays a QR for the gym's gate reader to scan for entry. Exit opens automatically. The website has no gate-opening flow.
-- Gate supplier details will follow. Keep access eligibility and vendor integration as explicit dependencies. Do not infer entry rights from an appointment or implement membership billing to fill that gap.
+- Current scope: customer phone/web appointments for trainers, consultants, salespeople and other services, member class signup from editable weekly schedules, and time-based/action-based phone notifications. QR entry and gym promotions are later requirements. Phone displays QR for reader scanning on entry only; exit is automatic; website has no gate flow.
+- Gate supplier details will follow for the later gate phase. Current class signup also requires an identified membership-eligibility source or an explicitly agreed pilot rule. Do not infer membership/class/entry rights from authentication or an appointment, and do not implement membership billing to fill that gap.
 - Reliability first; the infrastructure budget is flexible. This is a priority, not approval of particular paid resources or an unlimited budget.
 - Current phase is planning with Superpowers. The current written design is a draft for human review, not approval to scaffold product code or provision cloud resources.
 - The user requested repository creation; the private remote is https://github.com/Doofess/omnichannel-platform. The old handoff's statement that it does not itself authorize publishing remains historical context, not a restriction on this newer explicit request.
 
-Both Claude and Codex must use the same repository notes. Claude's CLAUDE.md points here. Read docs/STATUS.md, docs/COLLABORATION.md, docs/DECISIONS.md, and recent docs/WORKLOG.md entries at the start of every session. Read the current draft at docs/superpowers/specs/2026-10-11-customer-channels-design.md and docs/INFRASTRUCTURE.md for the new customer/gate/content scope. Inspect Git status and task ownership before editing, coordinate overlapping files, and do not remove another agent's work.
+Both Claude and Codex must use the same repository notes. Claude's CLAUDE.md points here. Read docs/STATUS.md, docs/COLLABORATION.md, docs/DECISIONS.md, and recent docs/WORKLOG.md entries at the start of every session. Read the current draft at docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md and docs/INFRASTRUCTURE.md for the appointment/class/notification scope; gate/content remain later roadmap. Inspect Git status and task ownership before editing, coordinate overlapping files, and do not remove another agent's work.
 
 Leave an append-only handoff with changed files, source/status of decisions, actual verification, unresolved questions, next action, and branch/commit or uncommitted state. Update maintained requirements when the user clarifies scope. Preserve docs/history/original-chat.md and all original capture JSON bytes. Record selected new conversation messages separately; do not claim automatic chat synchronization.
 
 The repo root is C:\dev\omnichannel-platform. A session opened inside apps must still read root instructions and docs. No agent-specific instruction file may independently redefine product requirements or override newer human instructions.
+
+## Latest login, class, and readiness instructions
+
+- Build for Israel first: Asia/Jerusalem schedules/DST, ILS amounts, actual gym hours/holidays, proposed Hebrew/RTL presentation (exact languages still open). Do not import foreign scheduling defaults.
+- Gym members may enroll in classes on a weekly schedule that changes occasionally. Separate recurring templates, dated sessions, and enrollments; reserve a class instructor once and enforce shared appointment/class resource conflicts. Capacity/edit/cancellation policies are unresolved.
+- Phone notifications have timed and action triggers. Plan transactional events, durable delivery, obsolete-reminder invalidation, and tenant/account/device isolation. Delivery does not determine booking success.
+- Appointment-only pilot: manually approved email addresses, email magic link login. Future gym-member rollout: six-digit SMS OTP, only when the phone is linked to a gym member in the database. Research Israeli SMS costs and implementation in that later phase. Keep pilot approval and real membership eligibility distinct.
+- The user explicitly says not to start building until they feel ready and say so. Stay in planning: no app scaffolding, product dependencies, migrations, cloud provisioning, or integrations. Repository/document maintenance already requested remains within scope.
+- The user prefers proceeding without repeated permission requests for already authorized work. Ask only consequential missing business questions; platform-enforced access controls still apply and cannot be changed by a chat instruction.
+
+Read docs/AUTH_AND_PILOT.md and docs/CLASSES_AND_NOTIFICATIONS.md along with the current draft. Later decisions D033 onward supersede earlier immediate gate/content and group-class exclusion proposals. Preserve the original historical transcript without rewriting it.
