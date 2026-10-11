@@ -5,7 +5,7 @@ Updated October 11, 2026, Asia/Jerusalem. **Planning only until the user explici
 - Private repo: https://github.com/Doofess/omnichannel-platform. Initial documentation/history commit `f0d8515` was successfully pushed to `main`.
 - Local root: `C:\dev\omnichannel-platform`; read shared root instructions even when starting under `apps`.
 - No app implementation, scaffold, product dependencies, migrations, cloud projects, deployment, login integration, or SMS account has been created.
-- Current scope: appointments for trainers, consultants, salespeople and other services; member gym-class signup from an editable weekly schedule; time-based and action-based phone notifications.
+- Current scope: appointments for trainers, consultants, salespeople and other services; member gym-class signup from an editable weekly schedule; time-based and action-based phone notifications; employee availability and manager-published weekly work shifts.
 - Customer web shares appointment/class/schedule capabilities. Staff booking/schedule tools are a separate proposed web workspace.
 - **Pilot login: manually approved EMAIL addresses, EMAIL MAGIC LINKS.** Future gym-member login: six-digit SMS OTP for member-linked phone numbers; research Israeli packages/costs and implementation later.
 - Israel-first throughout. `Asia/Jerusalem` schedules/DST and ILS are the existing baseline; Hebrew/RTL is the default frontend; English/LTR is secondary. Pilot: Gold's Gym Landmark TLV near Sarona Market (user supplied).
@@ -29,3 +29,8 @@ Identify the existing membership database and class eligibility/account linking;
 ## Latest experience requirements
 
 Only staff create individual appointments. Company users get a calendar with appointment-type colors; members get their appointment list. Creation/moving/cancellation triggers app notices. Members browse weekly class cards with class/teacher/time and enrolled/capacity; teachers get soonest-first classes and participant rosters with individual WhatsApp reminder actions. Manual prepared-message WhatsApp testing and later Business API delivery are separate planned modes. [Current staff/member flows and supplied pilot logo](STAFF_MEMBER_FLOWS.md) records these requirements. No code/integrations have been built.
+
+
+## Employee scheduling added
+
+[Employee scheduling draft](EMPLOYEE_SCHEDULING.md): manager-set availability deadline, weekly draft/publish, app notification for employees with at least one shift, department-only employee views and all-department manager views. Members excluded. Employee app workspace is now requested, superseding staff-web-only sketches. Staff authentication, publication/edit policy, department assignments and exact deadline/week rules remain open. Member appointment creation remains prohibited; shifts and booking availability are proposed separately.

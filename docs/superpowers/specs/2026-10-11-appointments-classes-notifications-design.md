@@ -131,3 +131,10 @@ Identify the membership source/account-linking method and manual EMAIL pilot app
 ## Latest staff/member presentation and pilot identity
 
 See [staff/member flows and brand asset](../../STAFF_MEMBER_FLOWS.md) for the latest confirmed requirements and sketches. Staff use a calendar with distinct appointment-type colors; members use appointment lists. Only staff create individual appointments. Weekly member class cards show class/teacher/time and enrolled/capacity; teachers see their upcoming classes and participant rosters with per-person WhatsApp actions. Hebrew is default, English secondary. Gold's Gym Landmark TLV near Sarona Market is the user-named pilot; its supplied logo is preserved as a planning asset. These requirements supersede conflicting earlier sketches in this document.
+
+
+## Later scope addition: employee weekly work schedules
+
+The latest user adds employee-only app scheduling alongside the existing appointment/class features. Employees submit upcoming-week availability until a manager-defined cutoff; managers create and publish weekly shifts. Publication notifies employees with at least one shift in that week. Departments see their own colleagues' shifts; managers see all departments within their authorized scope; members cannot use this feature. See [employee scheduling draft and sketches](../../EMPLOYEE_SCHEDULING.md). The earlier customer-simple-app/staff-web-only sketches do not exclude this newly requested employee app workspace. Employee login and precise staff-web parity remain open.
+
+Trainers/consultants create appointments for members; members do not create individual appointments. Work shifts and booking availability remain separate in the working proposal; no shift restriction has been selected. Draft/published revisions, deadline enforcement, department privacy and publication notifications need final contracts before any future implementation. Planning-only readiness still applies.

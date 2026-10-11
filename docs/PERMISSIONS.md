@@ -61,3 +61,8 @@ Class session/roster editing, enrollment, notification recipients/device registr
 ## Current experience authorization clarification — October 11, 2026
 
 Only authorized staff create individual appointments; customer self-creation must be denied on the backend as well as absent in the UI. Member change/cancellation capabilities are unchosen. Staff calendars remain tenant/branch/capability scoped. Teachers see their assigned class sessions and necessary roster fields; assignment changes revoke access. Member weekly cards show counts, not other participants' identities. WhatsApp actions disclose a contact destination, requiring an explicit contact-use grant even if the number is visually hidden. Pilot email approval does not grant staff or membership rights. See [current flows](STAFF_MEMBER_FLOWS.md).
+
+
+## Employee work schedules — current added scope
+
+Member status grants no work-schedule access; reject member-only access at every backend operation, list/query and database policy. Verified employees submit/edit their own availability before the authoritative deadline and read published colleague shifts for their authorized department(s). Scheduling managers draft/publish and view all departments within assigned branch/organization scope. Client-selected department/branch IDs never grant access. Department affiliation, provider category and manager capabilities are distinct. Proposed: colleagues cannot read raw availability/private notes or unfinished drafts. Multi-team membership and delegated manager scope remain open. [Employee scheduling](EMPLOYEE_SCHEDULING.md) contains the current design.

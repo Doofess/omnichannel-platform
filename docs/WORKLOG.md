@@ -45,3 +45,15 @@ Open: staff edit grants, member change/cancellation rights, numerical capacities
 
 
 Verification observed: current manifest matched all file sizes/SHA-256; original 20-file handoff preserved byte-for-byte; original conversation still 29 messages; maintained Markdown links resolved; limited credential-pattern scan had no matches. Supplied logo SHA-256 matches attachment: 357fa0d46abe25764c1afb62477d03c6e2df341c34205038d5fb925bfed6eb1e. No product tests applicable to documentation-only planning. Publication pending below this handoff; inspect Git commit/remote for final state.
+
+
+## October 11, 2026, Asia/Jerusalem — employee scheduling handoff
+
+Agent: Codex; P007; main starting commit 8389ebd (confirmed pushed previously). Added EMPLOYEE_SCHEDULING.md and updated PROJECT, DECISIONS D052–D056, PERMISSIONS, ARCHITECTURE, current spec, STAFF_MEMBER_FLOWS, STATUS, AGENTS, README, COLLABORATION, selected planning history and current inventory. Working tree was clean before editing; no overlapping task ownership. Existing review_plan subagent supplied read-only planning review; no new agent spawned.
+
+Explicit requirements: employee availability with manager-set deadline; manager weekly roster/publish; publication notification to employees with >=1 shift; own-department colleague visibility; managers all-department view; member exclusion. Staff-only member appointments reaffirmed. Department interpretation, scoped manager authority, draft privacy, atomic revision/outbox, distinct recipients and separate shift/bookability modeling are proposals. No explicit shift constraint selected. A shift must not reserve the entire provider as busy for bookings.
+
+Open: staff authentication; exact departments/multi-team membership; branch-local week/deadline and late submissions; publication boundary; corrections/removal notices; manager overrides; appointment/shift relationship if later needed. Next action: user/agents refine manager publishing and real branch policy. No product code, dependencies, migrations, infrastructure or message delivery. Completed ownership released; documentation commit/publication follows verification.
+
+
+Actual verification: current inventory sizes/SHA-256 matched; original 20-file handoff remained byte-identical; original captured conversation remained 29 messages; maintained Markdown links resolved; limited credential-pattern scan had no matches. Read-only subagent review incorporated shift-versus-reservation distinction and removed-last-shift notification gap. No product tests were applicable to this documentation-only change. Final commit/push state is discoverable in Git.

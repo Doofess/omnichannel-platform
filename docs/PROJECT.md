@@ -80,3 +80,10 @@ The latest user clarification supersedes customer-created individual appointment
 Classes work through member self-enrollment: weekly schedule cards show class name, teacher, day/time and enrolled/total capacity. Teachers see upcoming assigned classes soonest first with full-name participant rosters and per-person WhatsApp reminder icons. WhatsApp Business API delivery is requested; prepared-message manual sending is acceptable for testing. Provider/configuration and messaging rules remain to be researched, with no integration created.
 
 Frontend language is **Hebrew first/default, English secondary**, superseding earlier language uncertainty. The pilot is **Gold's Gym Landmark TLV, Israel, near Sarona Market**, identified by the user. The supplied Gold's Gym logo is a preserved planning asset. See [current flows, sketches and logo](STAFF_MEMBER_FLOWS.md). Branch operational details and numerical class capacities remain open. Planning-only readiness still applies.
+
+
+## Employee weekly scheduling added — October 11, 2026
+
+The user added employee-only work scheduling to the planned app. Employees submit availability for the upcoming week until a manager-set deadline. The manager drafts and publishes the week; employees with at least one shift in that published week receive an app notification. Department views separate salespeople, trainers, consultants and other teams: employees see colleagues' schedules within their department; managers see all departments within their authorized scope. Members have no access. This later addition expands the earlier appointment-only feature list without authorizing implementation.
+
+The user reaffirmed that trainers/consultants set appointments for members; members do not create individual appointments. Employee shifts are proposed as a separate staffing schedule; no shift-based appointment restriction has been approved. See [employee scheduling design](EMPLOYEE_SCHEDULING.md) for draft/publication, privacy and notification boundaries and remaining choices. Gate entry remains later under the existing roadmap.

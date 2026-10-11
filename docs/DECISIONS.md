@@ -107,3 +107,16 @@ Explicit sources: later user messages and submitted staff-only answer recorded i
 | D051 | Supplied Gold's Gym logo | Explicit user attachment and use request | Preserve original asset and reference in planning; black/yellow visual direction is proposed |
 
 Current open choices are refined in STAFF_MEMBER_FLOWS.md. Numerical capacities, member cancellation/change rights and staff grants remain open; existence of capacity display, frontend language priority and individual-appointment creator are now resolved. Historical unresolved lists above retain their historical context.
+
+
+## Employee scheduling addition — October 11, 2026
+
+| ID | Topic | Status and provenance | Reason / effect |
+|---|---|---|---|
+| D052 | Employee weekly scheduling | Explicit user addition; expands D033 current feature scope | Employee-only availability submission, manager weekly roster creation/publishing; members excluded |
+| D053 | Availability deadline | Explicit user requirement | Scheduling manager sets the upcoming-week submission cutoff; late/reopen/override policy open |
+| D054 | Publish notifications | Explicit user requirement | Notify each employee with at least one shift in the published week; later edit/removal notices unresolved |
+| D055 | Department schedule visibility | Explicit user requirement | Sales see sales schedules, trainers see trainers, consultants see consultants; managers see all departments within authorized scope |
+| D056 | Appointment creator reaffirmed | Explicit answer to shift/bookability question | Trainers/consultants set appointments; members do not create appointments. No explicit selection of a shift constraint; separate schedules remain a proposal |
+
+Interpretation: user “sub branch” means internal department/team, not another tenant/physical branch. Draft privacy, revision/idempotency/outbox publication and scoped manager authority are design recommendations in EMPLOYEE_SCHEDULING.md, not additional user-selected business policies.

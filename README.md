@@ -35,3 +35,6 @@ The historical source is preserved without rewriting wording. Earlier suggestion
 ## Current pilot presentation
 
 Gold's Gym Landmark TLV near Sarona Market, Israel, is the user-named first branch. Hebrew is the default frontend language; English is secondary. Only staff create individual appointments. [Staff/member flows, calendar/class sketches and the supplied logo](docs/STAFF_MEMBER_FLOWS.md) captures the latest requirements for both Claude and Codex. Everything remains planning-only.
+
+
+The planned scope also includes [employee-only availability and weekly work schedules](docs/EMPLOYEE_SCHEDULING.md), with manager publishing, department views and app notifications. This remains documentation-only planning.

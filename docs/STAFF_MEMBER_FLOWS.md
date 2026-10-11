@@ -64,3 +64,7 @@ Production mode needs a delivery adapter, recipient/contact authorization, sende
 ## Next consequential choices
 
 Define staff booking/move/cancel scopes; member change/cancellation rights; appointment types/durations; actual class capacities and change/cancellation policies; member-data source and pilot class eligibility; authorized contact access and message wording; reminder timing; branch hours; bilingual title handling; recovery targets and infrastructure selection. The user controls readiness to build.
+
+## Employee app workspace added
+
+The later user request adds an employee-only app workspace for availability and weekly work shifts; it is distinct from member appointments/classes. [Employee scheduling](EMPLOYEE_SCHEDULING.md) defines manager deadlines, roster publishing, shift-recipient notifications and department-limited colleague visibility. This supersedes treating all staff functions as web-only. Trainers/consultants set appointments; members still cannot create them. Employee authentication and web parity remain open.
