@@ -193,3 +193,78 @@ days that has passed need to appear greyed out
 ```
 
 Recorded deliberately as selected new requirements, not automatic chat synchronization. Original historical captures remain unchanged.
+
+
+## Deep research request
+
+```text
+now lets do some research work to get good information on how to get better quality product at the end. research other calander apps, appointment apps, members hubs and etc. take this very seriously and dive deep into the matter from any angle you can think of. this needs to be a android app/ ios and webapp.
+```
+
+## Larger future channels correction
+
+```text
+the future larger channels will not be a web app, it will be decided upon in the future
+```
+
+## Pilot focus reaffirmation
+
+```text
+im focusing on the appointment only pilot still
+```
+
+Question: To label the research recommendations correctly, is this first pilot limited to individual appointments and their notifications, or does it also include member class signup?
+
+Submitted answer:
+
+```text
+Individual appointments and notifications only
+```
+
+## Gate exclusion reaffirmation
+
+```text
+the gate opening feature is not in the pilot aswell
+```
+
+## Pilot organization question
+
+```text
+should we create a subranch or something for the pilot for better organization in our project ?
+```
+
+Codex's recommendation, not a submitted user choice: docs/pilot on shared main; short-lived task branches after future implementation authorization. These selected messages are deliberately recorded, not automatically synchronized. Original transcript/captures remain untouched.
+
+## Selected latest user messages — authentication and benchmarks
+
+Captured deliberately; not automatic conversation synchronization.
+
+> we should also make the ability to sign up with google that after it will be the sms opt to check if the user is actually auth ( pilot phase or actually a active paying gym member in the future dev point ). and after the users have signed in the app will suggest them to set a passkey for future logins. ofc in the future, if the backend sees that they aren't active members of the gym it will let them long in into the app but most features will not work, but it will prompt them to rejoin. in pilot phase, whether a member is an active member will be set manually, in the future it will come from the backend
+
+Submitted answer to whether Google/SMS supplements or replaces email magic links:
+
+> Offer both sign-in options
+
+> we should just take notes from big projects similar to this such as Calendly and square appointments.
+# Selected later user messages — future research and branch information
+
+Recorded deliberately, not automatic chat synchronization. These user messages are requirements/requests; research recommendations elsewhere are agent proposals.
+
+> we should also research Leading All-in-One Gym CRM & POS Platforms for future planning. e.g. VERVE Pulse, GymMaster, MindBody/ Booke, Virtuagym and etc. deep research, the better we plan the better app we will get in the end
+
+> we could also plan to add a workout planner, training program manager in the app. [https://www.coach-platform.com/](https://www.coach-platform.com/) [https://rpstrength.com/pages/hypertrophy-app?srsltid=AU7gw4UfgF4-PqQBLj2Q7dfs_2XgXM0nuP4QNx5WJMOZwmZ8umvyoY3a](https://rpstrength.com/pages/hypertrophy-app?srsltid=AU7gw4UfgF4-PqQBLj2Q7dfs_2XgXM0nuP4QNx5WJMOZwmZ8umvyoY3a) this is example 2. the excel is my own training program, learn the structure of it, research sports science to get the most optimized app for this job
+
+Attachment reference: C:\Users\Home Office\OneDrive\Documents\תוכנית אימונים.xlsx. Above workout message records the selected request text; original formatting/spacing was not captured byte-for-byte. File remains outside the repository.
+
+> mine is just one example. look for way more info about this
+
+> study different weekly plans for workouts. ask users how many time a week they want to train and the app will give a suggest layout ( not entire program ) for the week
+
+> we need to give this a sports science and biomechanics point of view. science based lifting as its called now adays
+
+> to make the UI front and design the best it can be i want to use existing free to use assets in the internet to not only save time but feature higher quality items then generated items. look for open source libraries
+
+> the app should also feature the location of the gym inside a menu somewhere that will feature a small window of the location in the map ( preview ) and have button links for gmaps, apple maps and waze ( israeli app ). you can note now the location of this branch : Gold's Gym Landmark, HaArba'a St 13, Tel Aviv-Yafo
+
+> also the branch has a private phone number which we use to WhatsApp text members ( currently not using WhatsApp business ). we can set a WhatsApp button somewhere in the app for users to contact us . the phone number is : +972 54-710-9495
+

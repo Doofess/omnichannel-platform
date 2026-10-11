@@ -144,3 +144,46 @@ Source: selected user messages in history/2026-10-11-planning-session.md. OPENIN
 | D064 | Past-day styling | Explicit user requirement | Past days greyed out; branch-local day comparison/readable history and separate permission handling are design interpretations |
 
 FRONTEND_PLAN.md records proposed navigation, role-aware app strategy and responsive web behavior. These layouts are not approved final visual designs. Staff authentication, member change powers and remaining domain policies are still open. Member web hours/announcements parity is proposed, not silently confirmed by the staff/manager parity answer.
+
+
+## Deep research and explicit pilot boundary — October 11, 2026
+
+| ID | Topic | Status and provenance | Reason / effect |
+|---|---|---|---|
+| D065 | Serious multi-angle product research | Explicit user request | Research calendars, appointment tools, member hubs and quality for Android/iOS/web; primary evidence and limitations recorded |
+| D066 | Current product platforms | Explicit user requirement | Android app, iOS app and web app for current gym product; does not select final frameworks/distribution strategy |
+| D067 | Larger future channel technology | Explicit user correction | Future larger channels are not assumed web apps; decide platform later |
+| D068 | First pilot appointments/notifications only | Explicit user reaffirmation and submitted answer | Excludes class signup, employee scheduling and hours/broadcast UI from first pilot; retain broader requirements |
+| D069 | Gate excluded from pilot | Explicit user instruction | Reaffirms deferred gate direction; no pilot QR navigation or hardware dependency |
+| D070 | Pilot project organization | User asks whether a separate branch is useful; Codex recommendation | Dedicated docs/pilot on shared main, short-lived implementation branches later; no new Git branch/app scaffold created |
+
+The research's UX, notification, quality-target and component recommendations are **proposals**, not selected suppliers/features or readiness to build. D068 controls first-pilot scope while preserving later requirements D036/D047/D052/D058/D060. D066 does not make future central omnichannel channels web applications. Source: selected messages in history/2026-10-11-planning-session.md.
+
+## Latest authentication and reference products — October 11, 2026
+
+| ID | Topic | Status and provenance | Effect |
+|---|---|---|---|
+| D071 | Google then SMS | Explicit user requirement | Add bound Google/phone verification to pilot; earlier future-only SMS deferral superseded for this path |
+| D072 | Both pilot sign-in options | Explicit submitted answer: Offer both sign-in options | Retain approved-email magic link alongside Google/SMS |
+| D073 | Passkey suggestion | Explicit user requirement | Optional setup after sign-in for future logins; fresh access checks still required |
+| D074 | Inactive members | Explicit user requirement | Allow login, restrict most member features and prompt rejoin; exact feature matrix unresolved |
+| D075 | Membership activity source | Explicit user requirement | Manual pilot status, authoritative backend later; separate from admission and identity |
+| D076 | Principal benchmarks | Explicit user steering | Take notes from large similar projects, particularly Calendly and Square Appointments; do not import their full scope |
+
+AUTHENTICATION.md documents provider-fit research and unresolved recovery/linking policies. Experimental Supabase passkeys are a current primary-source finding, not a provider decision. All work remains planning.
+
+
+## Future research, assets and branch information — October 11, 2026
+
+| ID | Topic | Status and source | Effect |
+|---|---|---|---|
+| D077 | Gym CRM/POS benchmarks | Explicit user request | Research VERVE Pulse, GymMaster, Mindbody/Booker, Virtuagym and others for future planning; no pilot commerce expansion |
+| D078 | Workout planner/program manager | Explicit user request | Future feature research using Coach, RP and other products; outside appointment-only pilot |
+| D079 | Personal workbook is one example | Explicit user clarification | Study its structure alongside wider evidence; not a universal training prescription |
+| D080 | Weekly workout layout | Explicit user request | Ask desired weekly training frequency and suggest a layout, not an entire program |
+| D081 | Sports science/biomechanics | Explicit user requirement | Ground training planning in evidence; distinguish measured outcomes, models and uncertain extrapolations |
+| D082 | Existing free/open-source UI assets | Explicit user preference | Prefer licensed existing assets over generated items; exact library selection remains proposed |
+| D083 | Branch map/menu | Explicit user request and address | Small map preview and Google Maps, Apple Maps, Waze buttons; Gold's Gym Landmark, HaArba'a St 13, Tel Aviv-Yafo; exact pin unverified |
+| D084 | Member WhatsApp contact | Explicit user request and number | Branch regular WhatsApp +972 54-710-9495; user-initiated contact link, separate from staff reminders/Business API |
+
+See research/README.md and BRANCH_INFORMATION.md. No implementation, resource purchase or integration authorized by these planning additions. Common branch-information placement in the first pilot remains open. Source: selected user messages recorded separately in history/2026-10-11-planning-session.md. Libraries, training layouts and provider evaluations are recommendations, not approved final choices.

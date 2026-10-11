@@ -1,6 +1,6 @@
 # Appointment system, gym classes, and phone notifications — design draft
 
-Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building until the user explicitly says they are ready.** This draft is for discussion, not an approved implementation plan.
+Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building until the user explicitly says they are ready.** This draft is for discussion, not an approved implementation plan. **It describes the broader gym product. Latest first-pilot scope is individual appointments and notifications only; use [the pilot index](../../pilot/README.md) to filter this design.** Classes, shifts, hours/broadcast UI and gate entry are not first-pilot features. Android/iOS/web applies to the current product; future larger channels platform remains undecided.
 
 ## Current intent and confirmed scope
 

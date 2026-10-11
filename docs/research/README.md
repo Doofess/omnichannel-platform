@@ -1,0 +1,13 @@
+# Future platform research
+
+Planning only. Start with [future gym CRM/POS research](GYM_PLATFORMS.md), its [source ledger](GYM_PLATFORM_SOURCES.md), and [vendor demonstration scenarios](GYM_PLATFORM_EVALUATION.md).
+
+This research preserves possible future capabilities and boundaries. It does not enlarge the [appointment-only pilot](../pilot/README.md), select a supplier, authorize payments/gates or choose the technology of future larger channels. Both Claude and Codex should distinguish user requirements, documented competitor behavior and our proposed lessons.
+
+Further planning:
+
+- [Workout manager and supplied-workbook structure](TRAINING_PROGRAMS.md)
+- [Sports science and biomechanics](TRAINING_SCIENCE.md), [source ledger](TRAINING_SOURCES.md)
+- [Weekly layout suggestions only](WEEKLY_LAYOUTS.md)
+- [Existing UI libraries and assets](UI_LIBRARIES_AND_ASSETS.md)
+- [Branch map and member WhatsApp contact](../BRANCH_INFORMATION.md)

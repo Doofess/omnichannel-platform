@@ -1,5 +1,7 @@
 # Employee availability and weekly shifts — planning draft
 
+> Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); this document does not add its features to that pilot.
+
 October 11, 2026, Asia/Jerusalem. The user added employee work scheduling to the planned app. No application or scheduling integration has been built. Later explicit scope includes this feature alongside appointments, member classes and notifications; the planning-only requirement still applies.
 
 ## Confirmed user requirements

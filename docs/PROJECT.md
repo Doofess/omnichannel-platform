@@ -101,3 +101,23 @@ This expands the current planned scope. It does not activate the deferred advert
 The user requested a review of both frontends and explicitly selected **all staff/manager workflows on desktop web and phone app**: appointments, weekly roster creation/publishing, hours and announcements. [FRONTEND_PLAN.md](FRONTEND_PLAN.md) is the current role/channel screen map, navigation proposal and journey/state checklist. Member appointment creation remains prohibited. Desktop calendars/grids and phone day/list/form layouts perform the same authorized operations. One role-aware native app, responsive mobile-browser parity and member-web hours/announcements are proposals; native push does not imply browser push. Future gate entry remains native-phone only, later scope.
 
 The user also requires **past days greyed out**. Apply branch-local Asia/Jerusalem dates to calendar/schedule day styling while keeping history readable; this visual rule does not select editing permissions or turn all of today into a past day. These frontend requirements remain planning-only.
+
+
+## Latest first-pilot scope and platform boundary — October 11, 2026
+
+The user explicitly reaffirms an **appointment-only pilot**, selecting individual appointments and notifications only, and separately excluding gate entry. Preserve previously requested classes, employee schedules, member hours/broadcasts and QR direction as later/broader requirements; do not treat them as first-pilot deliverables. Current product targets Android, iOS and web. The **future larger channels are not planned as web apps by default**; their platform/technology is deferred to a future decision.
+
+Use [docs/pilot](pilot/README.md) as the first-pilot index and [research](pilot/RESEARCH.md)/[quality plan](pilot/QUALITY_PLAN.md) for evidence-informed recommendations. Pilot documentation stays on shared main; short-lived feature branches are proposed when building is authorized, not a long-lived divergent pilot branch now. Research does not approve frameworks, paid infrastructure, feature additions or implementation. The broad frontend map remains valuable but must be filtered by the pilot boundary.
+
+## Latest authentication update — October 11, 2026
+
+The user explicitly selected **both** approved-email magic links and Google sign-in followed by SMS OTP for the appointment-only pilot. Offer optional passkey setup after successful sign-in. Known inactive members can log in with most member features restricted and a rejoin prompt. Pilot activity is managed manually; future activity comes from the authoritative membership backend. Identity, pilot admission, activity and staff permissions remain distinct.
+
+Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earlier email-only/future-only-SMS statements are superseded for this added pilot flow. Exact inactive feature rights, email-route phone verification, account linking, recovery and SMS supplier/costs remain unresolved. Current Supabase passkey support is experimental; provider/native fit is a research finding, not a selection or production approval. No authentication integration or SMS resource created.
+
+
+## Latest research and common branch information
+
+The appointment-only pilot remains individual appointments and notifications. Research future gym CRM/POS, workout management and sports-science/biomechanics separately in [research](research/README.md). The user requests weekly training layout suggestions based on desired frequency, explicitly not full programs. Their workbook is one example. Existing free assets/open-source libraries are preferred, subject to precise commercial-use licensing and Hebrew/native/web fit.
+
+[Branch information](BRANCH_INFORMATION.md): Gold's Gym Landmark, HaArba'a St 13, Tel Aviv-Yafo; menu map preview with Google Maps/Apple Maps/Waze buttons and member contact WhatsApp +972 54-710-9495. Current number uses regular WhatsApp, not Business API. This contact action is separate from employee reminders; first-pilot placement remains open. All work remains planning.

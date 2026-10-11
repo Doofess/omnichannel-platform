@@ -73,3 +73,8 @@ The later user request adds an employee-only app workspace for availability and 
 ## Member gym hours and announcements added
 
 Members can view manager-maintained gym opening hours accounting for Israeli holidays/special dates, plus in-app holiday-hours and general manager announcements. The user's popup idea shows this week and fades in next week. [Current hours/broadcast draft](OPENING_HOURS_AND_ANNOUNCEMENTS.md) separates structured hours from free text and proposes accessible controls. Hours edits flag appointment/class conflicts for staff review; no automatic cancellation. This is an operational-content addition, not activation of deferred gym advertisements.
+
+
+## Latest first-pilot filter
+
+This document preserves broader member/staff gym requirements. The latest [first pilot](pilot/README.md) is individual appointments and notifications only: staff calendar/creation/move/cancel, member own lists and approved-email access. Class rosters, shifts, hours/notices and gate are outside it. Refer to [pilot research](pilot/RESEARCH.md) before treating later navigation as a first-pilot task.

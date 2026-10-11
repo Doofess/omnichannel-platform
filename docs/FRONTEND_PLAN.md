@@ -1,6 +1,6 @@
 # Desktop web and phone frontends — current planning baseline
 
-October 11, 2026, Asia/Jerusalem. **Planning only; no UI or product code built.** This document consolidates the latest role/channel design and supersedes earlier customer-only or staff-web-only sketches. Confirmed: the user wants all staff and manager workflows on both desktop web and the phone app. Layouts/navigation below are proposals for review, not finalized visual designs.
+October 11, 2026, Asia/Jerusalem. **Planning only; no UI or product code built.** This document consolidates the broader gym-product role/channel design and supersedes earlier customer-only or staff-web-only sketches. **Latest pilot boundary: [individual appointments and notifications only](pilot/README.md)**; classes/shifts/hours/broadcast UI and gate do not enter the first pilot. Current targets Android/iOS/web; larger future channels platform undecided. Confirmed: the user wants all staff and manager workflows on both desktop web and the phone app. Layouts/navigation below are proposals for review, not finalized visual designs.
 
 ## Shared experience and channel boundaries
 
@@ -110,3 +110,10 @@ Technical framework/runtime choices remain the existing proposals, not approved 
 Resolved this review: full staff/manager workflows on desktop and phone; member appointment lists with no self-creation; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements on member web and one role-aware app remain explicit proposals.
 
 Before implementation, walk through representative member/staff/teacher/manager scenarios on desktop and phone wireframes using synthetic data, including keyboard/RTL/reduced-motion behavior, permission denial, stale data and conflict recovery. Written plans and future visual mockups do not count as tested application flows. Readiness to build remains the user's decision.
+
+
+## Additional planning references
+
+Common branch-information menu proposal: small destination map, supplied address, Google Maps/Apple Maps/Waze links and member WhatsApp contact; see [BRANCH_INFORMATION.md](BRANCH_INFORMATION.md). Exact pilot placement remains open. Use Hebrew-first labels with text beside icons and external-app/browser fallbacks. Member-initiated WhatsApp contact is distinct from staff reminder actions.
+
+Existing component/icon/font assets are compared in [UI_LIBRARIES_AND_ASSETS.md](research/UI_LIBRARIES_AND_ASSETS.md); no final component stack chosen. Future workout-manager and weekly-layout screens are documented in [research](research/README.md), outside the appointment-only pilot. Do not add a full-program generator to the explicitly requested layout suggestion.

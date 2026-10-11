@@ -68,3 +68,14 @@ Current: pilot email approval owner/process, email matching, auth-provider contr
 - Account changes and mobile notification registration maintain customer/device/tenant isolation.
 
 These are planning scenarios, not passing tests. No login implementation, email/SMS account, auth project, or approval records have been created.
+
+
+## Latest appointment-only pilot scope
+
+The user now explicitly limits first-pilot testing to individual appointments and notifications; class signup and gate entry are excluded. Approved-email magic links remain the selected login. Staff admission and booking/contact capabilities remain separate unresolved grants. Native Android/iOS and web callbacks require an explicitly tested handoff; see [pilot research](pilot/RESEARCH.md) and [quality plan](pilot/QUALITY_PLAN.md). Future SMS costs and member-backed class/gate eligibility remain later research.
+
+## Latest authentication update — October 11, 2026
+
+The user explicitly selected **both** approved-email magic links and Google sign-in followed by SMS OTP for the appointment-only pilot. Offer optional passkey setup after successful sign-in. Known inactive members can log in with most member features restricted and a rejoin prompt. Pilot activity is managed manually; future activity comes from the authoritative membership backend. Identity, pilot admission, activity and staff permissions remain distinct.
+
+Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earlier email-only/future-only-SMS statements are superseded for this added pilot flow. Exact inactive feature rights, email-route phone verification, account linking, recovery and SMS supplier/costs remain unresolved. Current Supabase passkey support is experimental; provider/native fit is a research finding, not a selection or production approval. No authentication integration or SMS resource created.

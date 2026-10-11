@@ -79,3 +79,19 @@ Read docs/OPENING_HOURS_AND_ANNOUNCEMENTS.md. Consider Israeli holidays and othe
 ## Current desktop and phone frontend baseline
 
 Read docs/FRONTEND_PLAN.md before UI planning or future implementation. The user explicitly wants all staff/manager workflows on both desktop web and native phone app; older staff-web-only sketches are superseded. Preserve member versus work permissions and staff-only individual appointment creation. Proposed: one role-aware phone app and responsive website with desktop grids/calendars and phone lists/day views/forms. Native notifications do not imply browser push; future QR remains phone-only/later. Past days must appear greyed out using Asia/Jerusalem date comparison while retaining readable history; styling does not decide edit permissions. Hebrew default/RTL, English secondary/LTR throughout. Visual/navigation details remain draft; no building until user says ready.
+
+
+## Latest first-pilot boundary and research — controlling scope
+
+Start with docs/pilot/README.md after the normal shared-session reads. The user explicitly limits the first pilot to individual appointments and notifications only, excluding classes, employee schedules, hours/broadcast UI and gate entry. Preserve those earlier requests in the broader roadmap; do not implement them through pilot scope creep. Current gym product targets Android, iOS and web. Larger future channels are not assumed web apps; their platform is a future decision. Full staff/manager appointment workflow parity, member lists/no self-creation, Hebrew-first/English secondary, past-day grey styling and approved-email magic links remain.
+
+Research artifacts: docs/pilot/RESEARCH.md, SOURCES.md, QUALITY_PLAN.md. Treat source-backed findings and quality/library recommendations as proposals; no hands-on competitor testing or product tests have occurred. Pilot docs on shared main and later short-lived task branches are the organization recommendation; no permanent pilot branch is needed now. No app code/scaffold/resources or external messages until explicitly authorized; readiness to build remains with the user.
+
+## Latest pilot authentication and benchmark steering
+
+Offer both approved-email magic links and Google followed by six-digit SMS verification in the pilot, then optional passkey enrollment. Known inactive members may log in with restricted member features/rejoin prompt. Manually maintain pilot activity; use the authoritative membership backend later. Read docs/pilot/AUTHENTICATION.md; earlier future-only SMS wording is superseded for this path. Do not infer staff grants or membership from identity proof. Principal product benchmarks are Calendly and Square Appointments; documented patterns are reference evidence, not scope expansion or implementation approval.
+
+
+## Latest future research and branch-contact notes
+
+Read docs/research/README.md and docs/BRANCH_INFORMATION.md for subsequent user requirements and source-backed recommendations. Workout management and gym CRM/POS are future planning, not pilot implementation. Weekly workout suggestions are layouts only, not full prescriptions. Prefer existing properly licensed UI assets; do not assume a code license clears exercise photos/videos. Branch address and regular WhatsApp number are user-supplied. Member contact links are separate from staff reminders and future Business API. Preserve first-pilot scope, planning-only readiness and the shared decision ledger D077–D084.

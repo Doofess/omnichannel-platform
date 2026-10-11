@@ -37,6 +37,8 @@ Use Markdown and ordinary repository-relative links. Keep one shared decision le
 | P007 | Plan employee availability and published weekly shifts | Codex | Complete; documentation only | EMPLOYEE_SCHEDULING.md, maintained scope/spec/permissions, decisions, history, status, worklog, inventory |
 | P008 | Plan holiday-aware member hours and manager announcements | Codex | Complete; documentation only | OPENING_HOURS_AND_ANNOUNCEMENTS.md, maintained scope/spec, decisions, history, status, worklog, inventory |
 | P009 | Consolidate role-based desktop and phone frontend plan | Codex | Complete; documentation only | FRONTEND_PLAN.md, current spec, maintained scope/channel notes, decisions, history, status, worklog, inventory |
+| P010 | Deep product-quality research for current Android/iOS/web gym product | Codex + existing read-only review_plan | Complete; research/documentation only | Research report/source ledger, frontend quality plan, platform boundary, decisions, status, history, worklog, inventory |
+| P011 | Plan added Google/SMS/passkey and inactive-member access | Codex + existing read-only review_plan | Complete; authentication research/documentation only | pilot/AUTHENTICATION.md, research/quality/source extension, maintained auth/pilot scope, decisions, status, history, worklog, inventory |
 
 When working simultaneously, use separate branches/checkouts for implementation and keep the main branch as shared accepted state. Do not have both agents edit the same database migration, API contract, dependency lockfile, or shared documentation at once. Reconcile changes before assigning overlapping work. Do not erase, reset, stash, or force-push another agent's work.
 
@@ -63,3 +65,13 @@ Release completed task ownership. Keep secrets, actual customer data, QR entry c
 ## Current user workflow preference
 
 Continue authorized repository/document work without repeatedly asking for permission. Ask for consequential missing requirements, not renewed consent for steps already requested. Platform-enforced filesystem/network access controls still apply. The user explicitly reserves the decision to leave planning and begin building; no agent should start product implementation or provisioning merely because an infrastructure recommendation or sketch exists.
+
+
+## Pilot research organization
+
+The latest pilot scope and source-backed quality artifacts live under docs/pilot on shared main. Read its README before assigning a pilot task; the broader frontend/domain documents include later gym features. Future larger channels platform is undecided. Use short-lived task branches after building is authorized rather than maintaining an independent permanent pilot branch; do not create a separate data tenant or application solely for documentation organization. Research/supplier/library recommendations remain proposals. No additional Git branch or app scaffold created in this research session.
+
+
+## Completed research ownership
+
+P012 future gym CRM/POS, P013 workout/science/weekly layouts and P014 UI assets/branch information: Codex with the same read-only review_plan helper; complete documentation-only research. No additional agent spawned. Affected paths: docs/research, docs/BRANCH_INFORMATION.md, maintained scope/index/decisions/history/worklog/inventory. Ownership released; no product implementation. Both agents should start at pilot/README.md for first-pilot scope and research/README.md for later topics.

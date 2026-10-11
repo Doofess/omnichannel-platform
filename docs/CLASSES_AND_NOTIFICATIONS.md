@@ -1,5 +1,7 @@
 # Gym classes and phone notifications — planning notes
 
+> Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); this document does not add its features to that pilot.
+
 October 11, 2026. Status: proposal supporting the current written design. No code, SQL migrations, contracts, jobs, or integrations have been implemented. Israel-first is a confirmed project requirement. Current build scope is appointments/class signup and phone notifications; building must wait until the user explicitly says they are ready.
 
 ## Confirmed versus open

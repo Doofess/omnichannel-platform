@@ -81,3 +81,35 @@ Open: staff authentication; member change rights; exact role/navigation/type pal
 
 
 Actual verification: current inventory sizes/SHA-256 matched; original 20-file handoff remained byte-identical; original chronological capture remained 29 messages; maintained Markdown links resolved; limited credential-pattern scan had no matches. Read-only frontend review incorporated stale-spec reconciliation, all-role screen coverage, app/web parity and private-cache isolation. No product tests applicable to documentation-only changes. Final publication is recorded by Git.
+
+
+## October 11, 2026, Asia/Jerusalem — deep appointment-only pilot research and organization
+
+Agent: Codex; P010; main starting 3122b73 (previous push verified). Clean tree and shared ownership inspected. Used Exa Search skill and same read-only review_plan helper; no new agent spawned. Root: 23 successful searches with 115 candidate slots plus six fetch calls/22 URL occurrences. Helper: 11 searches/55 entries plus five fetch calls/19 URL occurrences (18 unique fetched pages). An initial required-objective schema error was corrected; no connection failure. Counts describe discovery/excerpts, not unique fully read sources or hands-on product testing.
+
+Added docs/pilot/README.md, RESEARCH.md, SOURCES.md and QUALITY_PLAN.md. Updated current scope in README, AGENTS, CLAUDE, PROJECT, STATUS and DECISIONS D065–D070; added pilot-scope warnings to broader frontend/spec/class/employee/hours docs and maintained auth/staff notes. Updated COLLABORATION, selected session history and inventory. No original captures modified; supplied logo unchanged.
+
+Explicit user decisions: current Android/iOS/web target; future larger channels not assumed web, decide later; first pilot individual appointments/notifications only; gate excluded. Prior broader gym requirements remain later. User asked pilot organization; docs/pilot on shared main and future short-lived task branches are Codex recommendations, not permission to scaffold. UX patterns, quality targets and component choices in research are proposals.
+
+Research compared Acuity, Calendly, SimplyBook, Mindbody, Glofox, bsport, Arbox, Google Calendar, Outlook, Fantastical and later staffing patterns. Primary Apple/Android/W3C/Expo/FCM/OWASP/performance/store guidance grounded reliability/accessibility/platform findings. Vendor claims and review snippets were labeled; no competitor app install, paid demo, human interview, product tests, resource provisioning, store submission or messages performed. Current-source corrections: Apple 44pt is recommended comfortable/default, not asserted minimum; Expo simulator support acknowledged; provider acceptance not device delivery.
+
+Open next: staff auth/grants, real appointment durations/buffers/type catalog, member change policy, reminder offsets/privacy/expiry, manual WhatsApp requirement, approved identity linkage, branch operating constraints, app strategy, stack/library selection, recovery/incident ownership. Next action: annotated appointment-only Android/iOS/web wireframes and representative branch task interviews using synthetic scenarios. No product build until user explicitly ready. Completed task released; docs commit/push follows verification.
+
+
+Actual documentation verification: current inventory sizes/SHA-256 matched; all original 20 handoff files remained byte-identical; original captured conversation retained 29 messages; maintained Markdown file links resolved; limited credential-pattern scan had no matches. Primary-source provenance and explicit requirement/proposal boundaries recorded. Research does not establish application usability, accessibility compliance, device delivery or production availability. Final Git commit/remote verification follows.
+
+
+## October 11, 2026, Asia/Jerusalem — authentication, future research and branch information
+
+Agent: Codex with existing read-only review_plan helper; P011–P014; main starting 3122b73. Continued authorized planning and repository documentation. Added pilot authentication and focused Calendly/Square notes; future gym-platform reports/source ledger/evaluation scenarios; training-program, science, weekly-layout and source reports; UI-library/license research; branch map/member-contact plan. Updated shared requirements, decisions D071–D084, status, collaboration, selected history and inventory. No Claude edits removed or original history rewritten.
+
+Explicit: both email magic links and Google/SMS login, optional passkeys, manual pilot activity/backend later, inactive-member restricted access; serious gym CRM/POS and workout research; weekly layouts only; science/biomechanics perspective; existing free assets; supplied address and regular WhatsApp member-contact number. Provider/stack choices, inactive feature matrix, exact map pin, asset clearance, workout algorithms and pilot common-info placement remain proposals/open. Appointment-only pilot scope remains unchanged.
+
+Discovery methods/limits: combined pilot/auth/benchmark 49 searches, 20 fetches, 67 URL occurrences. Future gym research 32 searches/10 fetches/48 occurrences. Training research 38 searches/11 fetches/39 occurrences. UI assets root 6 searches/18 slots/1 fetch/7 occurrences; helper 11 searches/55 slots/4 fetches/28 occurrences. Map guidance 4 searches/12 slots. Counts include repeats and excerpts, not a systematic literature review or hands-on vendor audit. Primary vendor/docs/papers linked in source ledgers; marketing claims and uncertain extrapolations labeled. No app installs, vendor demos, supplier selection or production capability claims.
+
+Workbook read-only inspection used bundled Python/openpyxl: six session labels, 39 exercise rows and Day/Exercise/NoOfSets/NoOfReps/Weight columns. 27 rep cells are stored as Excel dates; intended ranges cannot safely be reconstructed. Source SHA-256 26e9dbb58c83c18ccdb17c67125a89d6cac95a6c4c46eb5ddce2538de486b26c remained unchanged. Personal workbook stays outside Git; no workbook edits or actual personal weights copied into docs.
+
+No product code, dependencies, cloud resources, auth/SMS/WhatsApp/map integration, live messages or full training generator created. Next: annotated Hebrew appointment-only desktop/phone wireframes and resolve real branch appointment/auth/notification policies; keep future topics separately scoped. User explicitly controls readiness to build. Verification and Git publication follow; inspect Git for final commit/remote state.
+
+
+Actual final documentation checks: 60 inventory entries matched size/SHA-256; original 20-file handoff preserved byte-for-byte; original capture retained 29 messages; 124 maintained Markdown file targets resolved; limited credential-pattern scan had no matches; maintained-document whitespace check passed. No application tests were run because no product implementation exists. Commit/push and clean-tree/remote-head verification follow these checks.

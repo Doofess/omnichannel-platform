@@ -2,7 +2,7 @@
 
 Private project repository: [Doofess/omnichannel-platform](https://github.com/Doofess/omnichannel-platform). Working name; public brand is undecided.
 
-We are planning a customer booking platform for an Israeli gym-chain pilot, starting with one branch and preserving the structure for one chain and then independent chains. Current scope is the appointment system: personal trainers, consultants, salespeople and other services, member signup to gym classes from a changing weekly schedule, and time-based/action-based phone notifications. The appointment pilot admits manually approved email addresses using email magic links. QR entry and gym promotions remain on the later roadmap; exit remains automatic and the website has no gate flow.
+We are planning an Israel-first gym product for Android, iOS and web. **The first pilot is individual appointments and notifications only**: staff create appointments, members view their own appointment lists, and manually approved users can use email magic links or Google followed by SMS verification, with optional passkey setup. Start with [the pilot scope and research](docs/pilot/README.md). Classes, employee scheduling, opening-hours UI and manager broadcasts remain broader planned features outside the first pilot. QR entry and commercial promotions remain later; the pilot has no gate feature. Larger future channels are not assumed to be web apps; their platform is undecided.
 
 Current phase: **planning and written-design review**. The user explicitly requires staying in planning until they say they are ready to build. There is no application implementation or cloud deployment. Reliability is the priority and the infrastructure budget is flexible; provider choices and purchases still need review.
 
@@ -44,3 +44,13 @@ Members will also see [gym opening hours and manager announcements](docs/OPENING
 
 
 Review the [current desktop and phone frontend plan](docs/FRONTEND_PLAN.md) for role/channel coverage, navigation, screen states and responsive sketches. Full staff/manager workflow parity on web/app and greyed-out past days are explicit requirements. Earlier web-only sketches are superseded.
+
+
+## Latest shared planning references
+
+- [Pilot authentication: both email magic link and Google/SMS, optional passkeys](docs/pilot/AUTHENTICATION.md)
+- [Calendly and Square Appointments benchmark notes](docs/pilot/BENCHMARKS.md)
+- [Future gym platforms, workout science and existing UI assets](docs/research/README.md)
+- [Branch map and member WhatsApp contact](docs/BRANCH_INFORMATION.md)
+
+The latest pilot Google/SMS requirement supersedes earlier email-only/future-only-SMS wording. Future workout/CRM features remain outside the appointment-only pilot. All artifacts are planning documentation.
