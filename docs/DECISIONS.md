@@ -141,7 +141,7 @@ Source: selected user messages in history/2026-10-11-planning-session.md. OPENIN
 |---|---|---|---|
 | D062 | Desktop and phone frontend review | Explicit user request | Consolidate role/channel navigation, complete journeys, responsive layouts and permission/state coverage |
 | D063 | Full staff/manager workflow parity | Explicit submitted answer: Yes—all workflows on both | Appointment creation, shift creation/publish and hours/announcement edits available on desktop web and native phone app; supersedes web-only sketches |
-| D064 | Past-day styling | Explicit user requirement | Past days greyed out; branch-local day comparison/readable history and separate permission handling are design interpretations |
+| D064 | Past-day styling | Former explicit user requirement; withdrawn by D087 | Historical: past days greyed out; no longer an active requirement |
 
 FRONTEND_PLAN.md records proposed navigation, role-aware app strategy and responsive web behavior. These layouts are not approved final visual designs. Staff authentication, member change powers and remaining domain policies are still open. Member web hours/announcements parity is proposed, not silently confirmed by the staff/manager parity answer.
 
@@ -197,3 +197,12 @@ See research/README.md and BRANCH_INFORMATION.md. No implementation, resource pu
 | D086 | Domain/passkey planning clarification | Codex explanation, not a user supplier/purchase choice | WhatsApp link needs no owned domain; web/API needs public HTTPS address. Stable passkey RP/domain/native association needs design before enrollment; no custom domain purchase selected |
 
 See pilot/END_TO_END_AUDIT.md for C01–C11 and 28-stage coverage. Staff-only creation supersedes the older customer Own permission/API identity derivation. Google/SMS is a current pilot dependency; older future-only SMS wording and cost assumptions are superseded. Member cancel/reschedule rights remain unresolved. Safe overlapping reschedule SQL sequencing still requires a transactional proof. No new role grant, numerical policy, implementation or launch approval adopted.
+
+
+## Past-day styling withdrawn — October 11, 2026
+
+| ID | Topic | Source/status | Effect |
+|---|---|---|---|
+| D087 | Remove mandatory past-day greying | Explicit user: “scratch my greyed out older days decision” | Supersedes D064. Remove date-based greying from active plans/acceptance; no replacement styling selected. Readable history and Asia/Jerusalem scheduling remain |
+
+D064 records the former requirement historically, not an active instruction. Earlier worklog/history references remain unchanged.

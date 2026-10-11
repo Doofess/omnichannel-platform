@@ -277,3 +277,10 @@ Attachment reference: C:\Users\Home Office\OneDrive\Documents\תוכנית אי�
 > now give the pilot a pass end to end to see that we didn't forget to touch on anything and also look for conflicted decisions
 
 Recorded deliberately; no automatic chat synchronization. Domain explanation and audit recommendations are Codex analysis, not a domain purchase/provider or implementation decision by the user.
+
+
+## Selected user message — past-day styling withdrawn
+
+> scratch my greyed out older days decision
+
+Recorded deliberately. D087 supersedes D064; no replacement visual rule inferred.

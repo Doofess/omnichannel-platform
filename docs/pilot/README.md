@@ -11,7 +11,7 @@ In the pilot:
 - Both approved-email magic links and Google sign-in followed by SMS verification, with optional passkey setup after sign-in. Pilot approval and a manually managed active-member flag are separate; inactive known members can log in with restricted features and a rejoin prompt. Staff grants remain separate. See the [latest authentication plan](AUTHENTICATION.md).
 - Authorized staff/provider calendar and appointment creation for a specific member, service type/title, provider and time. Staff create, move and cancel appointments on desktop web and phone app; member creation is prohibited.
 - Member's own upcoming appointment list and details; readable history is proposed. No class booking or gate action in pilot navigation.
-- Distinct appointment-type colors with labels. Past calendar days greyed out using the gym's local date, with history still readable.
+- Distinct appointment-type colors with labels and readable history. The past-day greying requirement was withdrawn (D087); no replacement styling selected.
 - Member app notices for committed appointment creation/moving/cancellation, plus time-based reminders. Notification permission or delivery failure cannot hide current appointments.
 - Manual WhatsApp prepared-message testing remains an allowed reminder direction; whether it is required for the first pilot acceptance remains open. Production WhatsApp Business API integration is not selected or provisioned.
 - Shared authorization, tenant/branch structure, atomic provider conflict prevention, failed-reschedule preservation, audit/outbox, idempotency and current-version handling.

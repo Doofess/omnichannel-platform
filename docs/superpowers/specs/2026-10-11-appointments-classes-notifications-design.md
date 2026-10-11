@@ -147,4 +147,4 @@ Add Israeli holiday/special-date awareness, manager-editable opening hours visib
 
 ## Consolidated frontend baseline
 
-[FRONTEND_PLAN.md](../../FRONTEND_PLAN.md) supersedes the partial screen sketches above. It maps member/staff/teacher/employee/manager flows across desktop web and phone app, with proposed responsive browser layouts. Full staff/manager workflow parity is confirmed. Past days appear greyed out according to Asia/Jerusalem dates; retain history and treat permission rules separately. Navigation, one role-aware app and exact visuals remain proposals. No UI code/prototype built.
+[FRONTEND_PLAN.md](../../FRONTEND_PLAN.md) supersedes the partial screen sketches above. It maps member/staff/teacher/employee/manager flows across desktop web and phone app, with proposed responsive browser layouts. Full staff/manager workflow parity is confirmed. Past-day greying was withdrawn (D087); use Asia/Jerusalem dates, retain readable history and treat permission rules separately. Navigation, one role-aware app and exact visuals remain proposals. No UI code/prototype built.

@@ -100,7 +100,7 @@ This expands the current planned scope. It does not activate the deferred advert
 
 The user requested a review of both frontends and explicitly selected **all staff/manager workflows on desktop web and phone app**: appointments, weekly roster creation/publishing, hours and announcements. [FRONTEND_PLAN.md](FRONTEND_PLAN.md) is the current role/channel screen map, navigation proposal and journey/state checklist. Member appointment creation remains prohibited. Desktop calendars/grids and phone day/list/form layouts perform the same authorized operations. One role-aware native app, responsive mobile-browser parity and member-web hours/announcements are proposals; native push does not imply browser push. Future gate entry remains native-phone only, later scope.
 
-The user also requires **past days greyed out**. Apply branch-local Asia/Jerusalem dates to calendar/schedule day styling while keeping history readable; this visual rule does not select editing permissions or turn all of today into a past day. These frontend requirements remain planning-only.
+The user withdrew the earlier **past days greyed out** requirement (D087). No replacement date-based styling is selected. Continue using Asia/Jerusalem dates and readable history; editing permissions remain a separate decision.
 
 
 ## Latest first-pilot scope and platform boundary — October 11, 2026

@@ -9,7 +9,7 @@ Latest authentication baseline: [both approved login options, optional passkeys 
 | Priority | Proposed quality requirement | Why / evidence | Reviewable outcome before implementation |
 |---|---|---|---|
 | P0 | Staff create/move/cancel on web and native; member lists only | User requirement; Acuity illustrates mobile staff tools | Annotated desktop and phone create/move/cancel/details wireframes |
-| P0 | Hebrew RTL, readable type colors and grey past days | User requirement; W3C bidi/color/target guidance | Hebrew-first screens with mixed email/phone/time examples and English variants |
+| P0 | Hebrew RTL and readable type colors | User requirement; W3C bidi/color/target guidance | Hebrew-first screens with mixed email/phone/time examples and English variants |
 | P0 | Correct booking state, concurrency and rollback | Existing domain baseline; OWASP authorization | Explicit mutation/conflict/retry scenarios and confirmed permissions |
 | P0 | Both approved login paths, passkey capability and current-access checks across native/web | User requirement; iOS/Android verified-link docs | Handoff diagram for installed/missing app and expired/revoked access |
 | P0 | Honest notices and obsolete-reminder suppression | User requirement; Expo/APNs/FCM docs | Notification state model, payload/privacy choices and expiry/reminder rules |
@@ -44,9 +44,9 @@ P0 indicates proposed release-blocking importance, not consent to start implemen
 
 ### Calendar and localization
 
-14. Asia/Jerusalem DST boundaries, midnight/date rollover and device timezone different from gym timezone: displayed day/time and grey past-day style stay consistent. No importing foreign default week/hours policies.
+14. Asia/Jerusalem DST boundaries, midnight/date rollover and device timezone different from gym timezone: displayed day/time stay consistent. No importing foreign default week/hours policies.
 15. Long Hebrew names mixed with Latin titles, email and international phone fields remain legible. Locale switching changes presentation rather than booking instant or permission.
-16. Keyboard-only web, VoiceOver, TalkBack, large text, reduced motion and one-handed phone: complete creation/move/cancel without drag, color discrimination or precision tapping. Past records remain readable after days become grey.
+16. Keyboard-only web, VoiceOver, TalkBack, large text, reduced motion and one-handed phone: complete creation/move/cancel without drag, color discrimination or precision tapping. Past records remain readable.
 17. Dense overlapping events for different providers, empty days and long lists do not freeze navigation or hide current filters. Measure actual pilot volume before selecting complex resource views.
 
 These will require meaningful domain/database and end-to-end tests when implementation is authorized. For planning, first walk the scenarios through synthetic annotated wireframes; do not write implementation-mirroring tests or claim a library passes them.

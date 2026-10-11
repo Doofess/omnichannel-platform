@@ -43,7 +43,7 @@ Only staff create individual appointments. Company users get a calendar with app
 
 ## Frontend review consolidated
 
-[Current desktop/phone frontend plan](FRONTEND_PLAN.md) is the authoritative current screen/channel map. Full staff/manager workflow parity on desktop web and native app is confirmed; web-only lead sketches have been reconciled. Proposed desktop calendars/roster grids become day views, lists and complete focused forms on phones. Member appointment lists/self-class signup, teacher rosters, employee department schedules, manager publication/hours/notices and authentication/error states are mapped. Past days greyed out is confirmed; today uses Asia/Jerusalem. One role-aware app, exact navigation and member-web new-content parity remain proposals. No UI implementation or visual prototype created.
+[Current desktop/phone frontend plan](FRONTEND_PLAN.md) is the authoritative current screen/channel map. Full staff/manager workflow parity on desktop web and native app is confirmed; web-only lead sketches have been reconciled. Proposed desktop calendars/roster grids become day views, lists and complete focused forms on phones. Member appointment lists/self-class signup, teacher rosters, employee department schedules, manager publication/hours/notices and authentication/error states are mapped. Past-day greying was withdrawn (D087); calendar dates still use Asia/Jerusalem. One role-aware app, exact navigation and member-web new-content parity remain proposals. No UI implementation or visual prototype created.
 
 
 ## Latest appointment-only pilot focus and research
@@ -67,3 +67,6 @@ Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earl
 ## End-to-end pilot audit
 
 [END_TO_END_AUDIT.md](pilot/END_TO_END_AUDIT.md) covers 28 journey/operating stages and records 11 stale or misleading instruction findings with corrections/status. Main gaps: staff grants, trusted dual-login linking/recovery, inactive appointment/notice access, real branch appointment policy, notification policy and delivery operations, current schema/contracts, and named launch/support owners. The core journey is described, but business choices and feasibility remain unresolved; no claim of implementation readiness or passing product tests. Existing historical examples are reference only. Next: resolve the first four decision groups, then annotate Hebrew phone/desktop journeys before an implementation plan.
+
+
+Latest user change: D087 withdraws D064 past-day greying. Active frontend/pilot/research plans updated; no replacement styling chosen. Planning only.

@@ -76,3 +76,6 @@ The latest pilot scope and source-backed quality artifacts live under docs/pilot
 ## Completed research ownership
 
 P012 future gym CRM/POS, P013 workout/science/weekly layouts and P014 UI assets/branch information: Codex with the same read-only review_plan helper; complete documentation-only research. No additional agent spawned. Affected paths: docs/research, docs/BRANCH_INFORMATION.md, maintained scope/index/decisions/history/worklog/inventory. Ownership released; no product implementation. Both agents should start at pilot/README.md for first-pilot scope and research/README.md for later topics.
+
+
+P016 past-day greying withdrawal: Codex, complete documentation-only update. Affected shared instructions, frontend/spec/pilot/research requirements, decision/status/history/worklog/inventory. Ownership released; no implementation.

@@ -66,7 +66,7 @@ For offline access, define the device's trusted cache lifetime, stale/revoked ri
 
 ## Israel-first evidence still required
 
-Require demonstrations with Hebrew RTL names, mixed phone/email/amounts, +972/local phone normalization, Asia/Jerusalem daylight-saving boundaries, Friday/Saturday and holiday overrides, ILS reporting, branch-local staff grants and actual member status changes. English availability is secondary. Preserve past dates greyed out with readable records.
+Require demonstrations with Hebrew RTL names, mixed phone/email/amounts, +972/local phone normalization, Asia/Jerusalem daylight-saving boundaries, Friday/Saturday and holiday overrides, ILS reporting, branch-local staff grants and actual member status changes. English availability is secondary. Preserve readable records; past-date greying was withdrawn (D087).
 
 Ask the actual payment/terminal and accounting vendors about supported Israeli operations and required receipt/invoice integrations before choosing a commerce design. No tax/legal compliance certification, Israeli payment provider, VAT rate, SMS tariff or foreign direct-debit substitution is established by this research. These need current primary verification when that phase is requested.
 
