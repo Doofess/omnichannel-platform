@@ -1,5 +1,7 @@
 # Database
 
+> Historical schema proposal, not a complete current-pilot schema. [Pilot authentication](pilot/AUTHENTICATION.md) adds admission, manual activity and identity linking; notification/device/reminder and staff-grant persistence need an explicit design. See [audit](pilot/END_TO_END_AUDIT.md). No migrations authorized.
+
 Source: proposed booking schema M022; larger-platform sketch M012 and payment sketch M016. This is a schema specification, not executable production migrations. Column types, nullability, enums, indexes, lifecycle transitions, and full tenant constraints need implementation review.
 
 ## Booking tables and original columns
@@ -59,7 +61,7 @@ This snippet depends on preexisting appointments/resources, appropriate privileg
 
 Creation authenticates and checks scope; loads active offering/provider, price/duration/buffers/policy; validates provider eligibility, hours, exceptions, and advance notice; inserts appointment/reservations; records appointment/outbox events; commits. Exclusion conflicts return `409 SLOT_UNAVAILABLE`.
 
-Cancellation validates permission, expected version, and cancellation policy; marks cancelled, releases reservations, and records an event together. Rescheduling must reserve the new slot, release the old slot, update the appointment, and increment version atomically. If it fails, the original appointment and reservations remain intact.
+Cancellation validates permission, expected version, and cancellation policy; marks cancelled, releases reservations, and records an event together. Rescheduling must reserve the new slot, release the old slot, update the appointment, and increment version atomically. If it fails, the original appointment and reservations remain intact. The reserve/release description is a logical invariant, not a literal SQL order: a new interval overlapping this same appointment's old reservation must not conflict with itself. Review an in-transaction update/replacement strategy that remains protected from other bookings and rolls back fully on failure; do not blindly insert a second overlapping reservation before changing the old one.
 
 The original idempotency sketch requires actor, operation, key, request hash, and stored response. Namespace/uniqueness, tenant scope, concurrency behavior, retention, response authorization, and expiry are unresolved implementation details. The version field supports optimistic concurrency; full status transition rules are not specified.
 

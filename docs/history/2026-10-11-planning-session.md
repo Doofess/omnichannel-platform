@@ -268,3 +268,12 @@ Attachment reference: C:\Users\Home Office\OneDrive\Documents\תוכנית אי�
 
 > also the branch has a private phone number which we use to WhatsApp text members ( currently not using WhatsApp business ). we can set a WhatsApp button somewhere in the app for users to contact us . the phone number is : +972 54-710-9495
 
+
+
+## Selected user messages — domain and pilot audit
+
+> does this req a domain ?
+
+> now give the pilot a pass end to end to see that we didn't forget to touch on anything and also look for conflicted decisions
+
+Recorded deliberately; no automatic chat synchronization. Domain explanation and audit recommendations are Codex analysis, not a domain purchase/provider or implementation decision by the user.

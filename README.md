@@ -54,3 +54,6 @@ Review the [current desktop and phone frontend plan](docs/FRONTEND_PLAN.md) for 
 - [Branch map and member WhatsApp contact](docs/BRANCH_INFORMATION.md)
 
 The latest pilot Google/SMS requirement supersedes earlier email-only/future-only-SMS wording. Future workout/CRM features remain outside the appointment-only pilot. All artifacts are planning documentation.
+
+
+[End-to-end pilot audit and remaining decisions](docs/pilot/END_TO_END_AUDIT.md): current cross-document consistency/readiness review, with stale instructions corrected and open business rules preserved.

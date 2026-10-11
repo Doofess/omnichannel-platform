@@ -51,3 +51,8 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 ## Consequential rules still open
 
 Staff admission and exact booking/edit/contact grants; actual service durations/buffers/type catalog; member cancellation or change-request rights; reminder offsets/quiet-hours/content; whether manual WhatsApp is required for pilot; exact provider availability and gym operational constraints; approved member identity linking; recovery objectives, sender/push supplier and framework/library approval. Resolve these with branch scenarios before implementation.
+
+
+## End-to-end completeness review
+
+[Pilot audit](END_TO_END_AUDIT.md) is the latest cross-document review: corrected stale self-booking/auth/scope wording, catalogued unresolved business rules and 28 journey stages. It qualifies readiness without changing the confirmed pilot. Read it before writing any implementation plan; user readiness still required.

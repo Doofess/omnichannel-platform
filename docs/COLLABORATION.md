@@ -39,6 +39,7 @@ Use Markdown and ordinary repository-relative links. Keep one shared decision le
 | P009 | Consolidate role-based desktop and phone frontend plan | Codex | Complete; documentation only | FRONTEND_PLAN.md, current spec, maintained scope/channel notes, decisions, history, status, worklog, inventory |
 | P010 | Deep product-quality research for current Android/iOS/web gym product | Codex + existing read-only review_plan | Complete; research/documentation only | Research report/source ledger, frontend quality plan, platform boundary, decisions, status, history, worklog, inventory |
 | P011 | Plan added Google/SMS/passkey and inactive-member access | Codex + existing read-only review_plan | Complete; authentication research/documentation only | pilot/AUTHENTICATION.md, research/quality/source extension, maintained auth/pilot scope, decisions, status, history, worklog, inventory |
+| P015 | End-to-end pilot completeness and contradiction audit | Codex + existing read-only review_plan | Complete; document audit only, business choices remain open | pilot audit/checklist, current requirement overlays, decisions, status, history, worklog, inventory |
 
 When working simultaneously, use separate branches/checkouts for implementation and keep the main branch as shared accepted state. Do not have both agents edit the same database migration, API contract, dependency lockfile, or shared documentation at once. Reconcile changes before assigning overlapping work. Do not erase, reset, stash, or force-push another agent's work.
 

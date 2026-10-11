@@ -187,3 +187,13 @@ AUTHENTICATION.md documents provider-fit research and unresolved recovery/linkin
 | D084 | Member WhatsApp contact | Explicit user request and number | Branch regular WhatsApp +972 54-710-9495; user-initiated contact link, separate from staff reminders/Business API |
 
 See research/README.md and BRANCH_INFORMATION.md. No implementation, resource purchase or integration authorized by these planning additions. Common branch-information placement in the first pilot remains open. Source: selected user messages recorded separately in history/2026-10-11-planning-session.md. Libraries, training layouts and provider evaluations are recommendations, not approved final choices.
+
+
+## Pilot completeness/contradiction review — October 11, 2026
+
+| ID | Topic | Source/status | Effect |
+|---|---|---|---|
+| D085 | End-to-end pilot review | Explicit user request; document audit performed | Review full pilot journey and conflicting decisions; correct stale maintained wording using existing newer requirements; missing business choices stay open |
+| D086 | Domain/passkey planning clarification | Codex explanation, not a user supplier/purchase choice | WhatsApp link needs no owned domain; web/API needs public HTTPS address. Stable passkey RP/domain/native association needs design before enrollment; no custom domain purchase selected |
+
+See pilot/END_TO_END_AUDIT.md for C01–C11 and 28-stage coverage. Staff-only creation supersedes the older customer Own permission/API identity derivation. Google/SMS is a current pilot dependency; older future-only SMS wording and cost assumptions are superseded. Member cancel/reschedule rights remain unresolved. Safe overlapping reschedule SQL sequencing still requires a transactional proof. No new role grant, numerical policy, implementation or launch approval adopted.

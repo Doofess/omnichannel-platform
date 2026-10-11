@@ -1,5 +1,7 @@
 # Architecture
 
+> Current first pilot: individual appointments and notifications on Android/iOS/web, staff-only creation, both approved-email magic links and Google/SMS, optional passkeys and manual membership activity. Read [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). Classes/shifts/hours/broadcast UI/gates/CRM/workout management are broader or future scope. Stack choices remain proposals; auth/native fit has not been proven.
+
 Source: M012, M014, M016, M018, M020, M022, M024. All stack choices below remain assistant recommendations unless `DECISIONS.md` identifies an explicit user requirement.
 
 ## Latest proposed booking stack
@@ -72,19 +74,19 @@ Offline check-ins/POS could require a local database and synchronization, not ne
 Future payments use centralized orchestration behind a provider adapter. Terminal/acquirer handles card reading, PIN, cryptography, and EMV processing. See `PAYMENTS_AND_COMPLIANCE.md` and the historical interface in `API.md`.
 
 
-## Current planning extension — October 11, 2026
+## Earlier customer-channel extension — superseded scope
 
-The latest explicit customer scope extends the earlier booking-only proposal: both customer channels show schedules, appointments, and gym promotions; mobile displays a QR for gate entry only, while exit opens automatically. Keep a separate access-eligibility adapter and gate-vendor adapter, plus a small gym-content module. Gate supplier and existing entry-rights source are unresolved; do not invent hardware endpoints or equate a booking with membership eligibility. Membership billing and POS remain deferred.
+The earlier customer scope (now superseded for the pilot) extended the booking-only proposal: both customer channels show schedules, appointments, and gym promotions; mobile displays a QR for gate entry only, while exit opens automatically. Keep a separate access-eligibility adapter and gate-vendor adapter, plus a small gym-content module. Gate supplier and existing entry-rights source are unresolved; do not invent hardware endpoints or equate a booking with membership eligibility. Membership billing and POS remain deferred.
 
 The current customer/staff screen sketches, logical gate flow, failure cases, and review questions are in superpowers/specs/2026-10-11-customer-channels-design.md. INFRASTRUCTURE.md compares managed hosting, a separate integration API/worker, and a multi-AZ database approach. All new technical choices and recovery targets are proposals. Current user priority is reliability first with a flexible budget; no paid cloud resources have been provisioned.
 
 Both Claude and Codex follow root AGENTS.md and COLLABORATION.md. Keep one shared decision ledger and append-only WORKLOG.md. The private remote is https://github.com/Doofess/omnichannel-platform; the historical transcript remains unchanged.
 
-## Latest appointment/class/notification planning revision
+## Broader appointment/class/notification planning — classes outside first pilot
 
 Current scope is the appointment system, member class signup from editable weekly schedules, and time/action phone notifications. QR entry and promotions move to the later roadmap. Israel-first is explicit. Extend the old one-to-one reservation/schema/API proposal to dated class sessions and enrollment deliberately; a group instructor is reserved once, not once per member. Share conflicts across individual appointments/classes, enforce capacity if configured, and keep membership eligibility separate from authentication and billing.
 
-Pilot auth is manually approved EMAIL addresses with EMAIL MAGIC LINK login. Future member auth is six-digit SMS OTP for member-linked phone numbers, with Israeli cost/integration research later. Do not claim a selected provider/hook can enforce these rules without validation. See AUTH_AND_PILOT.md and CLASSES_AND_NOTIFICATIONS.md. The current written draft is superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. No product implementation may start until the user explicitly says they are ready.
+Pilot auth now offers approved-email magic links and Google followed by six-digit SMS verification, with optional passkeys and manually maintained activity; pilot/AUTHENTICATION.md supersedes earlier email-only/future-only-SMS wording. Real gym membership linking remains a later source integration, but pilot Google/SMS delivery/provider/cost fit needs current planning. Do not claim a selected provider/hook can enforce these rules without validation. See AUTH_AND_PILOT.md and CLASSES_AND_NOTIFICATIONS.md. The current written draft is superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. No product implementation may start until the user explicitly says they are ready.
 
 ## Employee scheduling planning addition
 

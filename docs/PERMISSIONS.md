@@ -1,5 +1,7 @@
 # Permissions
 
+> Current first pilot: staff-created individual appointments and notifications only. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [end-to-end audit](pilot/END_TO_END_AUDIT.md). Role rows below are proposals unless explicitly sourced; trainer/consultant/salesperson grants and member change rights remain unresolved.
+
 Sources: explicit cross-branch user example M013; proposed matrices and enforcement M014, M018, M022. Separate role capability from organization/branch scope and customer ownership. The table consolidates assistant defaults; sensitive-field and override rules remain to be confirmed.
 
 ## Access model
@@ -12,8 +14,8 @@ The explicit user example: a reception salesperson can view customer cards from 
 |---|---|---|---|---|---|
 | View customer card | Own permitted fields | Authorized chain view | Authorized chain view | Authorized chain view | Authorized organization |
 | View own appointments | Own | Staff calendar within granted scope | Managed scope | Managed scope | Authorized organization |
-| Create booking | Own | Assigned branch, on behalf of customer | Managed branch | Assigned managed branches | Authorized organization |
-| Cancel/reschedule | Own, within policy | Assigned branch | Managed branch | Assigned managed branches | Authorized organization |
+| Create booking | **No: staff only (D044/D056)** | Assigned branch, on behalf of customer | Managed branch | Assigned managed branches | Authorized organization |
+| Cancel/reschedule | **Unresolved; no member grant assumed** | Assigned branch | Managed branch | Assigned managed branches | Authorized organization |
 | Edit customer information | Own permitted fields | Assigned branch | Managed branch | Assigned managed branches | Authorized organization |
 | Manage provider schedule | No | No by default | Managed branch | Assigned managed branches | Authorized organization |
 
@@ -48,13 +50,13 @@ The shared profile has no single branch owner for every field. Define whether ed
 Items extending the original acceptance examples into direct database/join/field tests are handoff verification recommendations, not additional claimed historical decisions.
 
 
-## New access/content boundaries — October 11, 2026
+## Earlier access/content boundaries — superseded scope
 
-Current explicit scope includes mobile-displayed entry QR and gym promotions on both customer channels. Gate entry requires an identified eligibility source, branch/gate scope, reader authentication, and revocation/expiry/replay semantics. App exit and website gate controls are absent. Appointment ownership alone must not imply entry eligibility. Exact gate privileges, staff fallback, and content publishing permissions are proposals to define with the user and supplier. A client-provided mobile flag is not a security boundary. See the current customer-channel design draft for details; do not claim a finalized access-control policy.
+Earlier scope included mobile-displayed entry QR and gym promotions; both are later roadmap, excluded from the first pilot. Gate entry requires an identified eligibility source, branch/gate scope, reader authentication, and revocation/expiry/replay semantics. App exit and website gate controls are absent. Appointment ownership alone must not imply entry eligibility. Exact gate privileges, staff fallback, and content publishing permissions are proposals to define with the user and supplier. A client-provided mobile flag is not a security boundary. See the current customer-channel design draft for details; do not claim a finalized access-control policy.
 
-## Current pilot, classes, and notifications
+## Broader classes and notifications — outside first-pilot class scope
 
-Later scope defers gate/content work and includes class enrollment plus phone notifications. Pilot users are approved manually by EMAIL and sign in with EMAIL MAGIC LINKS. Future member-linked six-digit SMS OTP is a separate rollout. Authentication/approval never automatically grants staff powers, cross-tenant rights, class membership eligibility, or future entry rights. Existing member source and pilot class-eligibility rules remain to be clarified.
+Later scope defers gate/content work and includes class enrollment plus phone notifications. Pilot admission is manually approved; both email magic links and Google followed by six-digit SMS verification are current requirements. Optional passkeys and manual activity status are covered in pilot/AUTHENTICATION.md. Real membership-backed class rights are later. Authentication/approval never automatically grants staff powers, cross-tenant rights, class membership eligibility, or future entry rights. Existing member source and pilot class-eligibility rules remain to be clarified.
 
 Class session/roster editing, enrollment, notification recipients/device registration, pilot approval/revocation, and weekly changes require organization/branch/customer/capability enforcement. Bookable salesperson classification is not a reception/admin grant. Full contracts and policies remain in planning; no app behavior has been implemented.
 

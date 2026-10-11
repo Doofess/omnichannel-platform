@@ -121,3 +121,8 @@ Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earl
 The appointment-only pilot remains individual appointments and notifications. Research future gym CRM/POS, workout management and sports-science/biomechanics separately in [research](research/README.md). The user requests weekly training layout suggestions based on desired frequency, explicitly not full programs. Their workbook is one example. Existing free assets/open-source libraries are preferred, subject to precise commercial-use licensing and Hebrew/native/web fit.
 
 [Branch information](BRANCH_INFORMATION.md): Gold's Gym Landmark, HaArba'a St 13, Tel Aviv-Yafo; menu map preview with Google Maps/Apple Maps/Waze buttons and member contact WhatsApp +972 54-710-9495. Current number uses regular WhatsApp, not Business API. This contact action is separate from employee reminders; first-pilot placement remains open. All work remains planning.
+
+
+## Pilot audit reconciliation
+
+[End-to-end pilot audit](pilot/END_TO_END_AUDIT.md) distinguishes confirmed scope, corrected stale instructions and open decisions. Current pilot requires staff-only appointment creation and both email and Google/SMS login with optional user passkey setup; historical self-booking/email-only examples do not authorize implementation. Staff grants, identity linkage, inactive access, branch policies, notifications and operational ownership need explicit definition. This audit does not approve a build.

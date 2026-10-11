@@ -11,7 +11,7 @@ Latest authentication baseline: [both approved login options, optional passkeys 
 | P0 | Staff create/move/cancel on web and native; member lists only | User requirement; Acuity illustrates mobile staff tools | Annotated desktop and phone create/move/cancel/details wireframes |
 | P0 | Hebrew RTL, readable type colors and grey past days | User requirement; W3C bidi/color/target guidance | Hebrew-first screens with mixed email/phone/time examples and English variants |
 | P0 | Correct booking state, concurrency and rollback | Existing domain baseline; OWASP authorization | Explicit mutation/conflict/retry scenarios and confirmed permissions |
-| P0 | Approved-email login across app/browser | User requirement; iOS/Android verified-link docs | Handoff diagram for installed/missing app and expired/revoked access |
+| P0 | Both approved login paths, passkey capability and current-access checks across native/web | User requirement; iOS/Android verified-link docs | Handoff diagram for installed/missing app and expired/revoked access |
 | P0 | Honest notices and obsolete-reminder suppression | User requirement; Expo/APNs/FCM docs | Notification state model, payload/privacy choices and expiry/reminder rules |
 | P0 | Member data access independent of push consent | Platform behavior; Android/Apple permission docs | Denied-permission screen and account/device isolation cases |
 | P1 | Release-like Android/iOS and supported web test matrix | Expo/store guidance | Written device/browser/distribution plan, no provisioning yet |
@@ -81,3 +81,6 @@ Before a real pilot: confirm staff admission/contact scope, service rules, cance
 - Membership deactivation is enforced on fresh login and protected requests, including existing sessions; an unavailable membership backend is not automatically interpreted as inactive.
 - Known inactive users see permitted account/rejoin flows. Resolve access to existing appointments/history/notifications without automatically deleting bookings.
 - Research real Israeli SMS sender/delivery/cost constraints, selected auth/native fit and applicable Apple sign-in requirements before integration.
+
+
+[End-to-end audit](END_TO_END_AUDIT.md) adds admission/record administration, trusted identity linking, inactive notices, member-overlap policy, provider/service deactivation with future bookings, same-appointment overlapping moves, account/data lifecycle and launch ownership to planning coverage. Final policies and measurable release gates remain unchosen; these cases are not tests already passed.

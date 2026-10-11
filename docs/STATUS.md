@@ -24,7 +24,7 @@ The earlier customer-channels draft is marked superseded. The original history a
 
 ## Next planning choices
 
-Identify the existing membership database and class eligibility/account linking; define manual pilot email approval/revocation; choose numerical class capacities and change/cancellation policies, appointment rules, provider/staff access, notification timing/channels/preferences, bilingual content policy, recovery objectives, and stack/regions. Keep sketching and refining these requirements with the user. Do not transition to implementation without their explicit readiness instruction.
+For the appointment-only pilot, settle staff authentication/capabilities, admission and manual activity administration, identity linking/recovery, inactive feature rights, real service/provider durations/buffers/operating constraints, member change rights, reminder offsets/privacy/expiry, SMS/email/auth/native fit, stable domain ownership, support/recovery targets and full contracts. Class membership/capacity policies are later backlog, not pilot blockers. Keep sketching and refining these requirements with the user. Do not transition to implementation without their explicit readiness instruction.
 
 ## Latest experience requirements
 
@@ -62,3 +62,8 @@ Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earl
 ## Future research and branch contact recorded
 
 [Research index](research/README.md) now covers gym CRM/POS comparisons, workout-manager patterns, the supplied workbook, training science/biomechanics, weekly layouts only, and existing UI libraries/assets with license constraints. These are later planning topics, not additions to the appointment-only pilot or selected vendors. [Branch information](BRANCH_INFORMATION.md) records the supplied address, map-preview/navigation requirement and regular WhatsApp contact +972 54-710-9495. Exact map pin, preview provider and first-pilot placement remain open. No app or integrations built.
+
+
+## End-to-end pilot audit
+
+[END_TO_END_AUDIT.md](pilot/END_TO_END_AUDIT.md) covers 28 journey/operating stages and records 11 stale or misleading instruction findings with corrections/status. Main gaps: staff grants, trusted dual-login linking/recovery, inactive appointment/notice access, real branch appointment policy, notification policy and delivery operations, current schema/contracts, and named launch/support owners. The core journey is described, but business choices and feasibility remain unresolved; no claim of implementation readiness or passing product tests. Existing historical examples are reference only. Next: resolve the first four decision groups, then annotate Hebrew phone/desktop journeys before an implementation plan.

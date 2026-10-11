@@ -15,23 +15,23 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 15335,
-      "sha256": "7a441c26904a5fef866e9bf4d6a7ef4e482cc02aeb7765c8cda1ac0a29d0a1ae"
+      "bytes": 15888,
+      "sha256": "6f432388d5c0a50df3270709fb5b6c4ebe0eeffad395f2871dcec88fbebfe071"
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 1787,
-      "sha256": "7498605dd4add88b670b75d3486db2da0944ec3a0f48f46961b36c906dbc9c4b"
+      "bytes": 2078,
+      "sha256": "26bc590acc43a68cb3750e18d91f77537d41348af24df199c2377b1747e5d87b"
     },
     {
       "path": "docs/API.md",
-      "bytes": 6385,
-      "sha256": "02f69ebaf4dff1faebbcd536b7b3ea664d5f501158b4ddd44907bcfddce9ad8e"
+      "bytes": 7096,
+      "sha256": "bc1eb63d9b3f64bfe304254a7d98acd367a8f66686f914335319849b541894e7"
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "bytes": 8829,
-      "sha256": "48873e63a8ca08e90fc41d8a37879fcfbc4fa688f08b50a3b500196c270e49f3"
+      "bytes": 9539,
+      "sha256": "b2163c4c9a0071af1ff85bc37c2ce0f9874bca0e0159d1a046d16fd578fc01d2"
     },
     {
       "path": "docs/assets/golds-gym-logo-user-supplied.png",
@@ -40,8 +40,8 @@
     },
     {
       "path": "docs/AUTH_AND_PILOT.md",
-      "bytes": 9790,
-      "sha256": "fc6af9e065d15ce46bbaac4fc4abd0e66b4c8ef77fdb875a4eb42152d4f3ee58"
+      "bytes": 10536,
+      "sha256": "1e70816c7158ef45df8cbeabd089658f8412499c477d0ded821ff00e231773cd"
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 6967,
-      "sha256": "406a7806504195615ecfdea44fe7b8d2f0277e13875de6b4fae168ee466a2286"
+      "bytes": 7237,
+      "sha256": "60742a331463f458300127a7e195df7ca6aa573eebca2379b780e71d2b39f532"
     },
     {
       "path": "docs/COSTS.md",
@@ -70,13 +70,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 6929,
-      "sha256": "2055d49d406ea51c068c0f63a498135de2be750ad07595f84f034c823acf8d82"
+      "bytes": 7639,
+      "sha256": "cefabc28a859f230955e5a41ad0b3ae56a4ff6fe57667c8c81ee57cfd903a6bb"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 23504,
-      "sha256": "40d36abaf2239f149a5da158d741317da80f1b4ac365ee83fb64b71b744cdf87"
+      "bytes": 24643,
+      "sha256": "43d5b30a4a8733b4d679001004240b039ae29dc40ec5909d7143799822177eef"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -85,8 +85,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 15244,
-      "sha256": "9bec0b351dcecdce59258687b645a5a08420a8a6fe6a3538d294b1d6adca9e13"
+      "bytes": 15480,
+      "sha256": "88839258548a67ef0af318e9d492d5e7d5875701f053bba3fcd125a4c48886bf"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -95,8 +95,8 @@
     },
     {
       "path": "docs/history/2026-10-11-planning-session.md",
-      "bytes": 13832,
-      "sha256": "45bc931d99b3f4cca32fb9320db9f4c18c0e24cb9bc2c4dc7bf48f001a7e762a"
+      "bytes": 14239,
+      "sha256": "6e3c890411b5d232e04243d9e500491326ff38bc01f550d3d1c15867301e6d7c"
     },
     {
       "path": "docs/history/browser-capture-first.json",
@@ -129,9 +129,19 @@
       "sha256": "ec65fdf483a3c8cc73d92c823b1c759fc77c970c2d278347eb6e6eb2fa44653f"
     },
     {
+      "path": "docs/history/initial-handoff/docs/API.md",
+      "bytes": 6385,
+      "sha256": "02f69ebaf4dff1faebbcd536b7b3ea664d5f501158b4ddd44907bcfddce9ad8e"
+    },
+    {
       "path": "docs/history/initial-handoff/docs/ARCHITECTURE.md",
       "bytes": 4978,
       "sha256": "40fa6930572b654b22df070a76e4839cb7f60e8b5da1693a000115ced731c0d1"
+    },
+    {
+      "path": "docs/history/initial-handoff/docs/DATABASE.md",
+      "bytes": 6929,
+      "sha256": "2055d49d406ea51c068c0f63a498135de2be750ad07595f84f034c823acf8d82"
     },
     {
       "path": "docs/history/initial-handoff/docs/DECISIONS.md",
@@ -170,8 +180,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 9096,
-      "sha256": "f2923b17d450254297a22b6f0756efd341798fd72c3465c5a094d728e1d2d575"
+      "bytes": 9572,
+      "sha256": "f5ae72ceef926077cf92e94e38a00c43e8db8c32ed41b14041ce2ddf3891dcf7"
     },
     {
       "path": "docs/OPENING_HOURS_AND_ANNOUNCEMENTS.md",
@@ -185,8 +195,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 8614,
-      "sha256": "9347aba7bb8cd2ba39cb9b931489df4c8c363446e942ef6b840810884c260903"
+      "bytes": 9197,
+      "sha256": "badaf013ba994ca78aa3d4aed580dd34e4cc0f4ad2ac388ff0f84812d3a23aa1"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -199,14 +209,19 @@
       "sha256": "5287a119089ea95d6c16c00f6f4d39188c3910349282e42f43ba4ddcaf71ea56"
     },
     {
+      "path": "docs/pilot/END_TO_END_AUDIT.md",
+      "bytes": 17103,
+      "sha256": "0a8245f7219cd58d96a1033a48773e4ac528560584821c465b72aded289ed2df"
+    },
+    {
       "path": "docs/pilot/QUALITY_PLAN.md",
-      "bytes": 10644,
-      "sha256": "3f5ffa305f14d517c428d9359769f7ca2108b087073a96394d4e6b91608fc513"
+      "bytes": 11098,
+      "sha256": "4d825c8b74ac424b7562993ead5381284a604e639e95471d315a9d21f4b56ade"
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 5981,
-      "sha256": "f2733581e7bab74fc71c83778e16e082aaa94209fa559b4830868764b35bc347"
+      "bytes": 6339,
+      "sha256": "dfe7837b61de75ae39164f6528686a05af67042e7596b10fcc2437dcc584b4d0"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -220,8 +235,8 @@
     },
     {
       "path": "docs/PROJECT.md",
-      "bytes": 16222,
-      "sha256": "e157aa126ec4a04e5a4081114727033cf10f9896c86df3e48476267e0077872d"
+      "bytes": 16758,
+      "sha256": "afd3df292929ae958fb9ed29223393913ff59b1eec11013ea391057a9a5f4d4a"
     },
     {
       "path": "docs/research/GYM_PLATFORM_EVALUATION.md",
@@ -275,13 +290,13 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 8445,
-      "sha256": "0f105cf4985a0fe86803aac9d1bfc44d67b4c6d9b431ef7b4f95d2fe9a16e017"
+      "bytes": 9308,
+      "sha256": "a3f5b2c68db430833b10c0f8ead9cd38c8af1a2733534fe80297943ccdd8d94a"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
-      "bytes": 17812,
-      "sha256": "c22c402a010df93d4a992f2026f7bf4f7ff203b0500bfc84bb3e50560264f555"
+      "bytes": 18098,
+      "sha256": "4d3d0a6564d766fae15905d182c4d5a8e965a4d39c0a3802682e97a3be8255ed"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-customer-channels-design.md",
@@ -295,13 +310,13 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 19917,
-      "sha256": "a84a43c3087484a658eb0c18a2ce29ccd980d7ba3b57932eb01eb6bfa9258b48"
+      "bytes": 23293,
+      "sha256": "d49c590bf39e13de1c85aab33480a46d46aec61c24a1f0e1326336b709988457"
     },
     {
       "path": "README.md",
-      "bytes": 6622,
-      "sha256": "a79d457e235db4d09a3f536c0cdaf7ad428b53d6ff338b9d99a854418961c164"
+      "bytes": 6828,
+      "sha256": "efa74e4da246a53287b6d3881cb80703255eff758b042c5b1a39ca44d2cfb17f"
     }
   ]
 }

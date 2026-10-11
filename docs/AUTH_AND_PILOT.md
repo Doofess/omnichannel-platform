@@ -1,8 +1,12 @@
-# Pilot email magic links and future SMS login — planning
+# Authentication phases — earlier detailed flow and controlling update
 
 October 11, 2026. Explicit user requirements, not implemented behavior. Continue planning until the user explicitly says they are ready to build.
 
-## Confirmed rules
+## Controlling current requirements
+
+The first pilot offers both approved-email magic links and Google followed by six-digit SMS verification, with optional passkey setup. Admission and manually managed activity are separate; known inactive members can log in with restricted features/rejoin prompt. [pilot/AUTHENTICATION.md](pilot/AUTHENTICATION.md) is the current flow. SMS provider/costs are now pilot planning dependencies for the Google path. Staff login/grants and email-route phone requirements remain open.
+
+## Earlier rules — superseded where the current update differs
 
 - Appointment-only pilot: **specific EMAIL addresses are approved manually**, and users sign in using an **EMAIL MAGIC LINK**, selected in the latest submitted answer.
 - Future gym-member app: **SMS OTP with six digits**; the phone number must be linked to a gym member in the database for login to work.
@@ -10,7 +14,7 @@ October 11, 2026. Explicit user requirements, not implemented behavior. Continue
 
 Use the same customer web/phone identity and backend authorization model. The phone number links to a business customer/member record; authentication identity and customer/staff membership remain distinct. A salesperson as appointment provider is also distinct from a staff authorization role.
 
-## Proposed access phases
+## Earlier proposed access phases — current Google/SMS path supersedes pilot row
 
 | Phase | Source of login eligibility | Dependency |
 |---|---|---|
@@ -33,7 +37,7 @@ Pilot approval is not public signup. Do not keep it as a permanent alternative t
 ## Proposed FUTURE SMS sign-in flow
 
 1. Customer enters phone number. Normalize it consistently to E.164; support Israeli mobile entry without confusing the local leading zero with the international `+972` form. Exact supported-country policy remains open.
-2. Server checks real gym-member association and permitted organization/context. The pilot is email-based and does not depend on this future SMS integration.
+2. Server checks real gym-member association and permitted organization/context. The future member-linked phone-only flow is separate from the current pilot's added Google/SMS path; SMS delivery is now required for that pilot path.
 3. For an eligible number, initiate a provider-managed six-digit SMS challenge. Prefer suppressing sending to ineligible numbers while returning a generic outward result; do not reveal whether a number is a gym member.
 4. Customer submits the six-digit OTP. The selected authentication provider validates the challenge, expiry, attempt limits, and one-time use. A six-digit format check alone is not verification.
 5. Server rechecks eligibility before giving access to the platform. An OTP authenticates possession of the phone, not organization/branch/class entitlement. Preserve leading zeroes in the six-digit value rather than treating it as an integer.
@@ -51,7 +55,7 @@ Clarify whether the requirement forbids issuing any auth-provider session to an 
 
 No real approved-email list, customer numbers, magic-link secrets, OTP values, SMS credentials, or live tokens belong in Git. Store operational approval/member data in the chosen database after implementation, with appropriate admin capability and audit history. Challenge generation/verification should stay with the selected auth provider where possible; do not casually add a custom auth service. Do not route OTP values or magic-link secrets through the ordinary booking notification outbox.
 
-## Operational choices still open
+## Earlier operational choices — SMS deferral/cost exclusion superseded
 
 Current: pilot email approval owner/process, email matching, auth-provider controls, production email sender, callback/deep-link handling, staff sign-in, link expiry/resend/revocation, and account recovery. Future: SMS supplier/Israeli coverage, packages/prices, country support, six-digit configuration, member phone linking across chains, phone changes/recycling/shared numbers, and SMS abuse controls. SMS costs are excluded from the current email-based pilot; email delivery costs still need a supplier quote.
 
