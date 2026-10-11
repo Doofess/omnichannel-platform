@@ -69,3 +69,15 @@ Open: actual branch hours/week convention/date source; conflict timing/publicati
 
 
 Actual verification: current inventory sizes/SHA-256 matched; all 20 original handoff files remained byte-identical; original conversation still contained 29 messages; maintained Markdown links resolved; limited credential-pattern scan had no matches. Read-only review incorporated holiday-eve distinction, publication concurrency, popup accessibility and stale-notice boundaries. No application tests applicable to documentation-only planning. Inspect Git for final publication state.
+
+
+## October 11, 2026, Asia/Jerusalem — desktop/phone frontend review handoff
+
+Agent: Codex; P009; main starting beb8a13. Clean tree/task ownership inspected. Added FRONTEND_PLAN.md with role/channel parity, navigation/layout sketches, complete journeys, responsive/RTL/state/accessibility coverage and readiness boundaries. Reconciled stale web-only/customer-only lead sketches in current spec, PROJECT, STATUS, STAFF_MEMBER_FLOWS and EMPLOYEE_SCHEDULING; corrected confirmed-language reference in class notes. Updated AGENTS, README, DECISIONS D062–D064, COLLABORATION, selected session history and inventory. Existing review_plan subagent independently audited read-only; no new agent spawned.
+
+Explicit: review both frontends; all staff/manager workflows on desktop web and phone app; greyed-out past days. Proposed: one role-aware app, responsive mobile web parity, member-web hours/announcements parity, concrete navigation/layouts, local-date/readable past styling and state handling. Native notifications/gate boundaries preserved. No UI code, dependencies, visual prototype, infrastructure or messages created. These documents are reviewable plans, not verified application behavior or final visual approval.
+
+Open: staff authentication; member change rights; exact role/navigation/type palette; member-web operational content parity; app distribution strategy; announcement/shift/hour policies and actual branch data. Next action: review representative phone/desktop screen wireframes with user using synthetic data, then refine missing business rules. Planning-only until explicit readiness; task ownership released. Commit/push follows documentation checks.
+
+
+Actual verification: current inventory sizes/SHA-256 matched; original 20-file handoff remained byte-identical; original chronological capture remained 29 messages; maintained Markdown links resolved; limited credential-pattern scan had no matches. Read-only frontend review incorporated stale-spec reconciliation, all-role screen coverage, app/web parity and private-cache isolation. No product tests applicable to documentation-only changes. Final publication is recorded by Git.

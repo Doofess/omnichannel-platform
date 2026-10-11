@@ -170,3 +170,26 @@ Flag conflicts for staff review
 ```
 
 Selected messages recorded deliberately; original historical transcript/capture bytes remain unchanged. This does not claim automatic chat synchronization.
+
+
+## Desktop and phone frontend review
+
+```text
+lets makes sure that desktop web version and phone versions front are planned currectly
+```
+
+Question: Should staff and managers be able to create appointments, build/publish shifts, and edit hours/announcements on both desktop web and the phone app?
+
+Submitted answer:
+
+```text
+Yes—all workflows on both
+```
+
+## Past-day appearance
+
+```text
+days that has passed need to appear greyed out
+```
+
+Recorded deliberately as selected new requirements, not automatic chat synchronization. Original historical captures remain unchanged.

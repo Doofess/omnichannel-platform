@@ -133,3 +133,14 @@ Interpretation: user “sub branch” means internal department/team, not anothe
 | D061 | Hours-change booking/class conflicts | Explicit submitted answer | Flag affected appointments/classes for staff review; no automatic cancellation policy chosen |
 
 Source: selected user messages in history/2026-10-11-planning-session.md. OPENING_HOURS_AND_ANNOUNCEMENTS.md distinguishes requirements from proposed precedence, publication/permissions and accessible popup behavior. These additions expand current scope without changing planning-only readiness or automatically activating deferred commercial promotions.
+
+
+## Frontend planning consolidation — October 11, 2026
+
+| ID | Topic | Status and provenance | Reason / effect |
+|---|---|---|---|
+| D062 | Desktop and phone frontend review | Explicit user request | Consolidate role/channel navigation, complete journeys, responsive layouts and permission/state coverage |
+| D063 | Full staff/manager workflow parity | Explicit submitted answer: Yes—all workflows on both | Appointment creation, shift creation/publish and hours/announcement edits available on desktop web and native phone app; supersedes web-only sketches |
+| D064 | Past-day styling | Explicit user requirement | Past days greyed out; branch-local day comparison/readable history and separate permission handling are design interpretations |
+
+FRONTEND_PLAN.md records proposed navigation, role-aware app strategy and responsive web behavior. These layouts are not approved final visual designs. Staff authentication, member change powers and remaining domain policies are still open. Member web hours/announcements parity is proposed, not silently confirmed by the staff/manager parity answer.

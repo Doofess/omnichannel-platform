@@ -68,6 +68,6 @@ If push is chosen, device tokens are delivery destinations, not user identities 
 - Rescheduled/cancelled appointments and sessions suppress obsolete timed reminders; new current reminders remain valid.
 - Duplicate workers/provider retries, stale message deep links, class recipient fan-out, account switching, and wrong-tenant push registration.
 - Notification delivery failure leaves the booking committed; disabled notification permission still leaves current booking state accessible.
-- `Asia/Jerusalem` DST, real branch hours/exceptions, ILS amounts, and proposed Hebrew/RTL layouts tested when implemented.
+- `Asia/Jerusalem` DST, real branch hours/exceptions, ILS amounts, and Hebrew-default RTL and secondary English/LTR layouts tested when implemented.
 
 These are planned acceptance cases, not tests claimed to pass. Membership integration and notification provider details must be discovered before their final contracts are written.

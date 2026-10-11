@@ -61,7 +61,7 @@ Source: current user messages and submitted answers, recorded in history/2026-10
 - The precise meaning of schedule, promotion formats/publishing, login/onboarding, and the gate protocol remain open. No group-class booking requirement has been established by this clarification.
 - Reliability is the priority; infrastructure budget is flexible. Claude and Codex must both maintain shared readable notes. Current work is planning with Superpowers, with one assisting subagent requested.
 
-See superpowers/specs/2026-10-11-customer-channels-design.md for the current draft, INFRASTRUCTURE.md for compared approaches, and COLLABORATION.md for the shared workflow. Stack and operational targets remain proposals pending review.
+This earlier customer-channel block is superseded where it differs from later scope. Current design: superpowers/specs/2026-10-11-appointments-classes-notifications-design.md and FRONTEND_PLAN.md; see INFRASTRUCTURE.md for compared approaches and COLLABORATION.md for shared workflow. Stack and operational targets remain proposals pending review.
 
 ## Latest current scope and pilot login — October 11, 2026
 
@@ -69,7 +69,7 @@ This later user clarification supersedes the earlier same-day customer/gate/cont
 
 The appointment-only pilot admits specific users manually by email, and the user selected email magic link login. Future gym-member login uses six-digit SMS OTP and works only for phone numbers linked to gym members in the database. Israeli SMS packages, costs, and implementation will be researched for that future phase. Pilot email approval is distinct from membership/class eligibility; the authoritative member database remains to be identified.
 
-Current group-class capacity, editing/cancellation behavior, pilot class eligibility, notification timing/channel/preferences, languages, and staff powers remain open. QR gate entry and gym promotions are preserved for the later roadmap under the latest appointment-only scope. Automatic exit and no website gate controls remain the recorded future gate direction.
+Numerical group-class capacities, editing/cancellation behavior, pilot class eligibility, notification timing/channel/preferences and staff powers remain open. Hebrew default and English secondary are confirmed; class capacity display is required. QR gate entry and gym promotions are preserved for the later roadmap under the latest appointment-only scope. Automatic exit and no website gate controls remain the recorded future gate direction.
 
 The user explicitly requires remaining in planning until they feel ready to build. No application building may start merely because documents exist. Current design: superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. Supporting notes: CLASSES_AND_NOTIFICATIONS.md and AUTH_AND_PILOT.md.
 
@@ -94,3 +94,10 @@ The user reaffirmed that trainers/consultants set appointments for members; memb
 The user added member-visible gym opening hours, Israeli holiday/other-date awareness with manager manual overrides, holiday-hours in-app broadcasts and general manager-written in-app announcements. The user's presentation idea is a popup showing current-week hours with next-week hours fading in. Existing appointments/classes outside changed hours must be flagged for staff review (explicit answer); do not automatically cancel them. See [hours and announcements draft](OPENING_HOURS_AND_ANNOUNCEMENTS.md).
 
 This expands the current planned scope. It does not activate the deferred advertising/promotions system, imply push/WhatsApp delivery for arbitrary broadcasts, or authorize implementation. Exact pilot hours, calendar source, popup behavior, announcement scope and new-booking restrictions remain open.
+
+
+## Consolidated desktop/phone frontend plan — October 11, 2026
+
+The user requested a review of both frontends and explicitly selected **all staff/manager workflows on desktop web and phone app**: appointments, weekly roster creation/publishing, hours and announcements. [FRONTEND_PLAN.md](FRONTEND_PLAN.md) is the current role/channel screen map, navigation proposal and journey/state checklist. Member appointment creation remains prohibited. Desktop calendars/grids and phone day/list/form layouts perform the same authorized operations. One role-aware native app, responsive mobile-browser parity and member-web hours/announcements are proposals; native push does not imply browser push. Future gate entry remains native-phone only, later scope.
+
+The user also requires **past days greyed out**. Apply branch-local Asia/Jerusalem dates to calendar/schedule day styling while keeping history readable; this visual rule does not select editing permissions or turn all of today into a past day. These frontend requirements remain planning-only.

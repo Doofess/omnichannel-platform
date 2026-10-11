@@ -6,7 +6,7 @@ Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building u
 
 Build for **Israel first**, starting at Gold's Gym Landmark TLV, Israel, near Sarona Market (user-supplied pilot identity), then the chain, then independent chains. Keep customer phone and web channels simple and share their booking logic. Both Claude and Codex must leave readable project notes in the same repository.
 
-The latest user instruction is to build **only the appointment system for now**, including personal trainers, consultants, salespeople, other appointment services, and the gym's classes. Members can sign up for classes from a weekly schedule that changes occasionally. The phone app also needs time-based and action-based notifications. This supersedes the earlier one-to-one-only proposal and the earlier draft treating QR entry/promotions as immediate build scope.
+The current planned scope includes staff-created individual appointments, member class signup, timed/action phone notifications, employee weekly availability/shifts, member opening hours and manager in-app announcements. All staff and manager workflows belong on both desktop web and phone app (explicit user choice). Members do not create individual appointments. This expands the earlier appointment-only scope; QR entry and commercial promotions remain later. See [current frontend plan](../../FRONTEND_PLAN.md) for the consolidated role/channel navigation and complete flows.
 
 | Capability | Current customer phone | Current customer website | Status |
 |---|---|---|---|
@@ -31,20 +31,20 @@ Home: upcoming bookings | branch selection | account access
 Appointments: staff-created trainer / consultant / salesperson / other service
               -> own upcoming appointment list -> current detail
 Classes: weekly timetable -> session detail -> eligibility -> sign up
-My schedule: individual appointments + enrolled classes -> detail/manage
+My schedule: individual appointments + enrolled classes -> current detail; change powers open
 Notifications: notification state/preferences; open current booking detail
 
 CUSTOMER WEBSITE
 Appointments | weekly classes | my schedule | account
 Same authoritative booking/enrollment data and customer permissions
 
-STAFF WEB WORKSPACE — PROPOSED BOOKING TOOLS
+STAFF / MANAGER — DESKTOP WEB AND PHONE APP
 Branch calendars | authorized customer lookup | book on customer's behalf
 Provider hours/exceptions | offerings | booking policies
-Class weekly templates + dated sessions | roster | safe schedule changes
+Class weekly templates + dated sessions | roster | safe schedule changes; grants open
 ```
 
-These are sketches, not final navigation or UI designs. A salesperson can be the provider of a sales consultation. That classification does not grant receptionist/admin powers. Staff functionality remains a separate web workspace so the customer phone app stays simple.
+These are sketches, not final navigation or UI designs. A salesperson can be the provider of a sales consultation. That classification does not grant receptionist/admin powers. Staff and managers have authorized workspaces on both web and phone app. Member navigation stays separate; one role-aware app is proposed, not yet a selected distribution strategy. Desktop uses calendars/grids; phone uses day views/lists and focused forms for the same workflows.
 
 ## Recommended architecture
 
@@ -135,7 +135,7 @@ See [staff/member flows and brand asset](../../STAFF_MEMBER_FLOWS.md) for the la
 
 ## Later scope addition: employee weekly work schedules
 
-The latest user adds employee-only app scheduling alongside the existing appointment/class features. Employees submit upcoming-week availability until a manager-defined cutoff; managers create and publish weekly shifts. Publication notifies employees with at least one shift in that week. Departments see their own colleagues' shifts; managers see all departments within their authorized scope; members cannot use this feature. See [employee scheduling draft and sketches](../../EMPLOYEE_SCHEDULING.md). The earlier customer-simple-app/staff-web-only sketches do not exclude this newly requested employee app workspace. Employee login and precise staff-web parity remain open.
+The latest user adds employee-only app scheduling alongside the existing appointment/class features. Employees submit upcoming-week availability until a manager-defined cutoff; managers create and publish weekly shifts. Publication notifies employees with at least one shift in that week. Departments see their own colleagues' shifts; managers see all departments within their authorized scope; members cannot use this feature. See [employee scheduling draft and sketches](../../EMPLOYEE_SCHEDULING.md). The earlier customer-simple-app/staff-web-only sketches do not exclude this newly requested employee app workspace. Employee login remains open; full staff/manager web and app workflow parity is now confirmed.
 
 Trainers/consultants create appointments for members; members do not create individual appointments. Work shifts and booking availability remain separate in the working proposal; no shift restriction has been selected. Draft/published revisions, deadline enforcement, department privacy and publication notifications need final contracts before any future implementation. Planning-only readiness still applies.
 
@@ -143,3 +143,8 @@ Trainers/consultants create appointments for members; members do not create indi
 ## Later scope addition: member gym hours and manager announcements
 
 Add Israeli holiday/special-date awareness, manager-editable opening hours visible to members and manager-authored in-app broadcasts. The user's sketch is a current-week hours popup with next-week hours fading in. [Opening-hours and announcement draft](../../OPENING_HOURS_AND_ANNOUNCEMENTS.md) defines proposed regular/dated-override precedence, one published schedule, accessible week navigation, scoped content and open details. The user selected flagging existing appointment/class conflicts for staff review when hours change. Do not silently cancel bookings or infer new-booking/employee-shift rules from that selection. These operational notices are current scope; deferred commercial promotions remain later. No implementation authorized.
+
+
+## Consolidated frontend baseline
+
+[FRONTEND_PLAN.md](../../FRONTEND_PLAN.md) supersedes the partial screen sketches above. It maps member/staff/teacher/employee/manager flows across desktop web and phone app, with proposed responsive browser layouts. Full staff/manager workflow parity is confirmed. Past days appear greyed out according to Asia/Jerusalem dates; retain history and treat permission rules separately. Navigation, one role-aware app and exact visuals remain proposals. No UI code/prototype built.

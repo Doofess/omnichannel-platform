@@ -41,3 +41,6 @@ The planned scope also includes [employee-only availability and weekly work sche
 
 
 Members will also see [gym opening hours and manager announcements](docs/OPENING_HOURS_AND_ANNOUNCEMENTS.md), with Israeli holiday/date context and manual hours overrides. Hours changes flag existing appointment/class conflicts for staff review. The weekly popup/fade remains a design concept.
+
+
+Review the [current desktop and phone frontend plan](docs/FRONTEND_PLAN.md) for role/channel coverage, navigation, screen states and responsive sketches. Full staff/manager workflow parity on web/app and greyed-out past days are explicit requirements. Earlier web-only sketches are superseded.
