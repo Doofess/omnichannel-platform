@@ -70,3 +70,8 @@ Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earl
 
 
 Latest user change: D087 withdraws D064 past-day greying. Active frontend/pilot/research plans updated; no replacement styling chosen. Planning only.
+
+
+## Latest main-application clarification — October 13, 2026
+
+Future [main application](MAIN_APPLICATION.md): POS + CRM + all appointment-app capabilities + CTI telephony. User identifies Voicenter as the gym's current provider and requires calling from inside POS/CRM. Calling mode, inbound features, provider/account capabilities and main-app platform are unchosen. Appointment-only pilot and planning-only readiness remain unchanged.

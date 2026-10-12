@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-11",
+  "date": "2026-10-13",
   "scope": "Current documentation and supplied planning-asset inventory; excludes this manifest, Git metadata, and local bootstrap files",
   "originalHandoffManifest": "docs/history/initial-handoff/FILE_MANIFEST.json",
   "files": [
@@ -15,8 +15,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 15924,
-      "sha256": "69cd196799aa3498954c32e1743ca3cdec153b029ce7a067135a5e371be695db"
+      "bytes": 16306,
+      "sha256": "60512f7c59cac84ff07f192fad264a6b2b88b67e192861b2c8afb22b69b9ad09"
     },
     {
       "path": "CLAUDE.md",
@@ -30,8 +30,8 @@
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "bytes": 9539,
-      "sha256": "b2163c4c9a0071af1ff85bc37c2ce0f9874bca0e0159d1a046d16fd578fc01d2"
+      "bytes": 10122,
+      "sha256": "bc06b87d41acb08237412c54dec54d4fed1494246e80deeb7a793effc689b0f4"
     },
     {
       "path": "docs/assets/golds-gym-logo-user-supplied.png",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 7471,
-      "sha256": "795b7f1528c2eea4b4b922f50349dc9cd76f6116c19d528ec10219d8b178ce67"
+      "bytes": 7758,
+      "sha256": "82ade86d9be1280158e5be21b997aa800444f39adaf67d34edd3fdf9d81c4671"
     },
     {
       "path": "docs/COSTS.md",
@@ -75,8 +75,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 25122,
-      "sha256": "32f711f5983d5209ef218aa3af5848dddcc80c0c975a0fb33e904d87850a8f4d"
+      "bytes": 25976,
+      "sha256": "77458889ad86c3ed71b83bb55508f3192768ea1c20815ba8f14b586259ea594b"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -95,8 +95,8 @@
     },
     {
       "path": "docs/history/2026-10-11-planning-session.md",
-      "bytes": 14425,
-      "sha256": "884b0f27b3531e8049b61599c7ec802634deb96c1f1cf375c514223dc2b23c9c"
+      "bytes": 15056,
+      "sha256": "08fee21d80f1712f4856832851d2c9465f54efead16e91de0b1e6d40425d14cc"
     },
     {
       "path": "docs/history/browser-capture-first.json",
@@ -184,6 +184,11 @@
       "sha256": "f5ae72ceef926077cf92e94e38a00c43e8db8c32ed41b14041ce2ddf3891dcf7"
     },
     {
+      "path": "docs/MAIN_APPLICATION.md",
+      "bytes": 4614,
+      "sha256": "e7523f69b45369237c5155bec664ee35299510c4717a5892e76a04d4b2c3207d"
+    },
+    {
       "path": "docs/OPENING_HOURS_AND_ANNOUNCEMENTS.md",
       "bytes": 8060,
       "sha256": "7592929f7506fc8db48c22d2797193bca204f3e2f00fa3e312fbb01e9744cf52"
@@ -220,8 +225,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 6361,
-      "sha256": "6f3bdb858cb7d88e4903f3579b349b7088f6720cc12da321fb3c1ec0498b7f50"
+      "bytes": 6576,
+      "sha256": "0659d6e1cb199268c84d1725b6231e04c2313eed3e7d94e2c5397368c3ecd1c9"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -235,8 +240,8 @@
     },
     {
       "path": "docs/PROJECT.md",
-      "bytes": 16691,
-      "sha256": "b33f16613b7d15e1cd8f5cf575686d14438c73ca384962656a02a073778ec43e"
+      "bytes": 17187,
+      "sha256": "f55175912e89077c69b1e74603db9ee2091153530c9cae002f559c8ab4b11e86"
     },
     {
       "path": "docs/research/GYM_PLATFORM_EVALUATION.md",
@@ -290,8 +295,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 9478,
-      "sha256": "a84fb8ab833e28deb6760034d9a39486e5a2cd811a59c585edf94a3255434434"
+      "bytes": 9918,
+      "sha256": "b62fb841bd5749a29ab5b2c7ea702942dc74ca39161ab882397712dca9c2e6ea"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
@@ -310,13 +315,13 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 24247,
-      "sha256": "237cf4f6cb39a9b186832cef4f45b5ad4da7b42ea2c3eb7eca3e6ab081938845"
+      "bytes": 25773,
+      "sha256": "1a9f1538ab857a7b97b89b16ff8840cb754e00990111a386a3bc9aaf7a9f0e3c"
     },
     {
       "path": "README.md",
-      "bytes": 6855,
-      "sha256": "8663300b565d37078788cbbc8e3b32bb67f389cf3df3fb6ec36767f5f88594a2"
+      "bytes": 7059,
+      "sha256": "6afc5675baab98b14baa2098ed4b6d4de2c32bcb2954fbd5c05398c0c7b565b9"
     }
   ]
 }

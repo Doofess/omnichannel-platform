@@ -57,3 +57,6 @@ The latest pilot Google/SMS requirement supersedes earlier email-only/future-onl
 
 
 [End-to-end pilot audit and remaining decisions](docs/pilot/END_TO_END_AUDIT.md): current cross-document consistency/readiness review, with stale instructions corrected and open business rules preserved.
+
+
+Future [main application: POS, CRM, appointment capabilities and Voicenter CTI](docs/MAIN_APPLICATION.md). User-confirmed scope, planning only; main-app platform and exact call integration remain open.

@@ -98,3 +98,6 @@ Read docs/research/README.md and docs/BRANCH_INFORMATION.md for subsequent user 
 
 
 Latest pilot consistency review: docs/pilot/END_TO_END_AUDIT.md records corrected stale instructions and unresolved choices. Historical self-booking permission/API examples are superseded; no member create grant. Google/SMS is a current pilot dependency. Member change rights stay unresolved. Passkey enrollment is optional for the user, not silently removable from product scope. The audit is planning, not readiness to scaffold.
+
+
+Latest main-app scope (October 13, 2026): read docs/MAIN_APPLICATION.md. Future main application combines POS, CRM, all appointment-app capabilities and CTI. User identifies existing Voicenter and calling from within POS/CRM. Do not infer inbound/recording features, provider/account capabilities or a web/desktop technology. Keep appointment-only pilot unchanged; planning only.

@@ -126,3 +126,8 @@ The appointment-only pilot remains individual appointments and notifications. Re
 ## Pilot audit reconciliation
 
 [End-to-end pilot audit](pilot/END_TO_END_AUDIT.md) distinguishes confirmed scope, corrected stale instructions and open decisions. Current pilot requires staff-only appointment creation and both email and Google/SMS login with optional user passkey setup; historical self-booking/email-only examples do not authorize implementation. Staff grants, identity linkage, inactive access, branch policies, notifications and operational ownership need explicit definition. This audit does not approve a build.
+
+
+## Future main application — October 13, 2026
+
+The user clarified the main application combines POS, CRM, all appointment-application capabilities and CTI telephony. The gym uses Voicenter; staff must be able to initiate calls from inside the main POS/CRM app. [MAIN_APPLICATION.md](MAIN_APPLICATION.md) separates confirmed scope from unchosen inbound/calling workflows and integration proposals. Main-app technology remains undecided; the appointment-only pilot is unchanged. Planning only.

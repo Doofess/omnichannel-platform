@@ -56,3 +56,6 @@ Staff admission and exact booking/edit/contact grants; actual service durations/
 ## End-to-end completeness review
 
 [Pilot audit](END_TO_END_AUDIT.md) is the latest cross-document review: corrected stale self-booking/auth/scope wording, catalogued unresolved business rules and 28 journey stages. It qualifies readiness without changing the confirmed pilot. Read it before writing any implementation plan; user readiness still required.
+
+
+Future main application now explicitly includes POS/CRM, all appointment-app capabilities and Voicenter CTI calling; see [MAIN_APPLICATION.md](../MAIN_APPLICATION.md). This does not add CTI/POS/CRM to this pilot.

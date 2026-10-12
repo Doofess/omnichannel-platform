@@ -284,3 +284,16 @@ Recorded deliberately; no automatic chat synchronization. Domain explanation and
 > scratch my greyed out older days decision
 
 Recorded deliberately. D087 supersedes D064; no replacement visual rule inferred.
+
+
+## Selected user messages — October 13, 2026, main application and telephony
+
+> the app main which is the pos and crm and also has all the features from the appointment app and will also act as a cti telephony system.
+
+Question asked: Does the gym already use a telephone/PBX provider or system that the future CTI feature should connect to? If so, what is its name?
+
+Explicit submitted answer:
+
+> We use something called Voicenter. but you can also call from the pos and crm app
+
+Recorded deliberately, not automatic synchronization. Provider capabilities/inbound features/platform choices are not established by this answer.

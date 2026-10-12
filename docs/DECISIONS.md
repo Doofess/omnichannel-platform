@@ -206,3 +206,13 @@ See pilot/END_TO_END_AUDIT.md for C01–C11 and 28-stage coverage. Staff-only cr
 | D087 | Remove mandatory past-day greying | Explicit user: “scratch my greyed out older days decision” | Supersedes D064. Remove date-based greying from active plans/acceptance; no replacement styling selected. Readable history and Asia/Jerusalem scheduling remain |
 
 D064 records the former requirement historically, not an active instruction. Earlier worklog/history references remain unchanged.
+
+
+## Main application and telephony — October 13, 2026
+
+| ID | Topic | Source/status | Effect |
+|---|---|---|---|
+| D088 | Future unified main application | Explicit user clarification | POS + CRM + all appointment-app capabilities + CTI telephony; remains future main-product scope, not expansion of appointment-only pilot |
+| D089 | Existing Voicenter and outbound calls | Explicit user answer | Gym uses Voicenter; staff can call from inside POS/CRM app. Provider/account/API/media capabilities unverified; exact calling mode and inbound workflows remain open |
+
+See MAIN_APPLICATION.md. Larger main-app platform is still undecided (D067). No supplier replacement, softphone technology, recording/transcription feature, provisioning, live call or build authorized. Main-app CTI is distinct from member WhatsApp contact and staff WhatsApp reminders.

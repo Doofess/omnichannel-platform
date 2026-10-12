@@ -79,3 +79,6 @@ P012 future gym CRM/POS, P013 workout/science/weekly layouts and P014 UI assets/
 
 
 P016 past-day greying withdrawal: Codex, complete documentation-only update. Affected shared instructions, frontend/spec/pilot/research requirements, decision/status/history/worklog/inventory. Ownership released; no implementation.
+
+
+P017 main-app/Voicenter scope clarification, October 13, 2026: Codex; complete documentation only. Files: MAIN_APPLICATION, shared requirements/architecture/status/decisions/index, selected history, worklog/inventory. No agent delegation, integration or live call; ownership released.

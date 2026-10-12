@@ -133,3 +133,12 @@ Actual verification: audit table counts matched 28 stages and 11 findings; targe
 Codex; main starting 3aa5084, initial tree clean. Explicit user withdrew greyed-out older days. D087 supersedes D064; updated active shared instructions, PROJECT/STATUS, frontend/spec, pilot scope/research/quality/audit and gym research. No replacement styling or permission rule chosen. Original history and prior worklog preserved; selected withdrawal recorded separately. No product implementation. Next: continue pilot policy planning. Fresh inventory/history/link/whitespace checks and Git publication follow.
 
 Actual verification: 63 inventory entries matched size/hash; original 20 handoff files preserved; original capture remained 29 messages; 151 maintained file links resolved; limited credential scan had no matches; whitespace check passed. Targeted remaining-grey search in active plans showed only explicit withdrawal statements. Git records final publication state.
+
+
+## October 13, 2026, Asia/Jerusalem — P017 main-app and Voicenter clarification
+
+Codex; main starting 3c3b9c5; initial tree clean, shared ownership checked. User confirms future main app POS+CRM+all appointment-app features+CTI, existing Voicenter and calling from POS/CRM. Added MAIN_APPLICATION.md; updated PROJECT/ARCHITECTURE/STATUS, DECISIONS D088/D089, README/AGENTS/pilot boundary, COLLABORATION, selected history and inventory. Superpowers brainstorming used to keep intent, confirmed scope and unchosen architecture separate. No new subagent.
+
+Proposed only: shared authoritative customer/appointment contracts and a scoped telephony integration boundary. Open: actual provider account/API setup, calling/media mode, inbound needs, role/contact permissions, main-app platform and reliability. No recording, transcription, inbound popup, SIP/WebRTC, provider replacement or domain purchase inferred. No code/resources/dependencies/integration/live calls/provider contact. Next: research actual Voicenter setup and clarify outbound/inbound journeys in future design; pilot continues independently. Verification/Git publication follows.
+
+Actual documentation verification: 64 inventory entries matched size/hash, original 20-file handoff byte-identical, original captured conversation 29 messages, 157 maintained Markdown file targets resolved, limited credential-pattern scan no matches, whitespace check passed. No application/provider tests applicable to scope notes. Final commit/publication is recorded in Git.
