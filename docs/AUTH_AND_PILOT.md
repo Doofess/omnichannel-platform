@@ -1,6 +1,6 @@
 # Authentication phases — controlling pilot update
 
-Updated October 18, 2026. **Planning only until the user explicitly says they are ready to build.** D090–D098 supersede the earlier approved-email/magic-link and future-only SMS proposals; the historical decisions remain in the ledger. [pilot/AUTHENTICATION.md](pilot/AUTHENTICATION.md) controls the detailed flow.
+Updated October 19, 2026. **Planning only until the user explicitly says they are ready to build.** D090–D098 supersede the earlier approved-email/magic-link and future-only SMS proposals; the historical decisions remain in the ledger. [pilot/AUTHENTICATION.md](pilot/AUTHENTICATION.md) controls the detailed flow.
 
 ## Current pilot access
 
@@ -21,3 +21,7 @@ Future membership activity uses an authoritative backend. Class/entry eligibilit
 ## Planned acceptance
 
 Every route must respect phone admission; unlisted phones cannot read records. Verify pending/re-check, E.164 uniqueness, cross-tenant isolation, bounded/replay-safe OTP, revocation mid-session, staff SMS/passkey login, audited manager recovery and retained inactive records/notices with booking denial. See [quality scenarios](pilot/QUALITY_PLAN.md). No auth integration, account provisioning, live records or messages have been created; these are not tests already passed.
+
+## Pilot notification boundary — D108–D116
+
+Members receive reminders 24 h and 2 h before an appointment; offsets already passed at booking are skipped (D108). Reminders due 22:00–07:00 Asia/Jerusalem wait until 07:00; staff-caused change notices are immediate (D109). Use push plus an in-app notification inbox; SMS is only for sign-in codes (D110). Notify members when staff book/move/delete and at 1 workout left and 0; notify trainers when trainees self-book, and trainers/consultants before their availability lock (D111). On automatic publication, notify assigned trainees of trainer slots and receptionists of consultant availability (D112). Exact pre-lock reminder lead time, privacy and expiry/retry behavior remain to specify. Inactive members retain notices (D098); inbox and target access stay tenant/account/device scoped. In the pilot, trainers have a per-appointment action opening WhatsApp with a prepared reminder to the trainee (D116). Opening is not sending or delivery; no WhatsApp Business API in the pilot.

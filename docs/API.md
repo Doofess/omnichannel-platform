@@ -1,6 +1,6 @@
 # API
 
-> Current-pilot overlay: [pilot scope](pilot/README.md) and [audit](pilot/END_TO_END_AUDIT.md) control these historical examples. Creation is staff-only and must identify an authorized target customer; members do not create appointments. Member cancel/reschedule rights remain unresolved. No availability endpoint implies public/self-booking permission. Admission, activity, staff grants and account/device notification contracts still need specification.
+> Current-pilot overlay: [pilot scope](pilot/README.md) and [audit](pilot/END_TO_END_AUDIT.md) control these historical examples. Creation follows D100–D103: authorized staff identify the target customer; members may book their own assigned trainer under D102/D114–D115. Members cannot move/cancel (D104). Signup is Google/email-password, Apple later, with verified staff-pre-registered-phone admission (D091–D095); magic links are dropped. Complete payloads, field-level grants and account/device notification contracts still need specification.
 
 Source: M022 booking contract and M016 future terminal adapter. Contracts below reproduce the historical proposal. They have not been implemented. Examples use placeholder IDs, not valid UUID fixtures. Unspecified responses and provider integration details remain open.
 
@@ -72,7 +72,7 @@ Content-Type: application/json
 }
 ```
 
-Current pilot: an authorized staff actor creates for a deliberately selected target customer; do not derive the target customer from the staff actor's identity. The exact required customer-reference field/error contract remains to be finalized (the historical example above omits it). The server derives duration and any applicable price. Historical customer self-creation is superseded by D044/D056. Do not trust client price or duration. Revalidate schedules, policies, provider eligibility, and resource conflicts in the booking transaction.
+Current pilot: an authorized staff actor creates for a deliberately selected target customer; do not derive the target customer from the staff actor's identity. The exact required customer-reference field/error contract remains to be finalized (the historical example above omits it). The server validates duration against authorized type/instance rules (D099) and derives any applicable price. D102 supersedes D044/D056 for member assigned-trainer self-booking; derive that member target from the authorized member identity, with credit, published/open availability and D114–D115 checks. Do not trust unvalidated client price or duration. Revalidate schedules, policies, provider eligibility, and resource conflicts in the booking transaction.
 
 `201 Created`:
 
