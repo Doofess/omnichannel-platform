@@ -1,6 +1,6 @@
 # Permissions
 
-> Current pilot authority: D090–D140. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
+> Current pilot authority: D090–D142 for the booking rules below. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
 
 ## Pilot role capability matrix
 
@@ -8,11 +8,12 @@
 |---|---|---|---|---|---|
 | View appointments | Own existing/history, including inactive | Current trainees; after reassignment only own retained sessions/history, no package details (D133) | Authorized scope; detailed read fields still to specify | Authorized scope; detailed read fields still to specify | Managed scope |
 | Book trainer session | Own assigned trainer; unexpired credit, published/open period and trainer-set 6–36 h notice (D101–D102/D114–D115) | Own trainees (D103) | For member (D103) | No (D103) | Yes; credit override (D101/D103) |
-| Move/delete trainer session | No (D104) | Own sessions; confirmed published-slot hand-off (D136); default-yes audited delete credit choice (D105) | No move/delete grant in D103 | No (D103) | Yes within scope; audited default-yes cancel credit choice (D131) |
+| Move/delete trainer session | No (D104) | Before start has passed only (D141); own sessions; confirmed published-slot hand-off (D136); default-yes audited delete credit choice (D105) | No move/delete grant in D103 | No (D103) | Yes within scope; audited default-yes cancel credit choice (D131) |
+| Move/cancel after appointment start has passed (D141) | No | No | No | No | Managed scope only; audited correction |
 | Book consultant meeting | No | No | No | Open consultant availability (D100) | Yes (D100) |
 | Enter purchased workout count / first trainer assignment | No | No | Yes (D101) | No | Yes (D103) |
 | Reassign member trainer | No | No | Yes (D124) | No | Yes (D124) |
-| Move/cancel consultant meeting | No | No | Own meeting, confirm and notify member (D122) | Yes, confirm and notify member (D122) | Yes within scope, confirm and notify member (D122) |
+| Move/cancel consultant meeting | No | No | Before start has passed only (D141); own meeting, confirm and notify member (D122) | Before start has passed only (D141); confirm and notify member (D122) | Yes within scope, confirm and notify member (D122) |
 | Default/per-period provider availability | No | Own; weekly (D106) | Own; two-weekly (D106) | No | Managed scope; lock override not specified |
 | Register member phone | No | Yes | Yes | Yes | Yes (D094) |
 | Revoke admission / set active-inactive / in-person recovery | No | No | No | No | Yes; audited, revoke old sessions/passkeys on recovery (D094/D097) |
@@ -118,7 +119,7 @@ D121/D140 require a developer/Claude-operated atomic template batch after valida
 
 Authorized staff may book draft open availability before Friday publication; members wait for published periods. Draft/template edits cannot remove already-booked time (D129). Member self-booking that overlaps another appointment is rejected with an explanation (D130); staff keep D123 warn-and-confirm and provider overlap stays blocked.
 
-Trainer and manager cancellation confirmations ask whether to return credit, default yes, audited (D105/D131). Funding uses the soonest-expiring eligible package, no-expiry last (D132); oldest-package tie-break and general refund-to-source remain Claude assumptions pending confirmation. Expiry is inclusive for a session starting on the expiry date in Asia/Jerusalem (D135). Moving an existing inactive-member or expired-funded session is allowed, preserving its original credit; cancellation returns to the original package even if expired, where it cannot be reused (D138). Override-funded returns and interaction with the optional no-return choice still need specification.
+Trainer and manager cancellation confirmations ask whether to return credit, default yes, audited (D105/D131). Funding uses the soonest-expiring eligible package, no-expiry last (D132); oldest-package tie-break and general refund-to-source remain Claude assumptions pending confirmation. Expiry is inclusive for a session starting on the expiry date in Asia/Jerusalem (D135). Moving an existing inactive-member or expired-funded session is allowed, preserving its original credit; if credit return is selected, cancellation returns to the original package even if expired, where it cannot be reused (D138). After an appointment's start time has passed, only a manager within authorized scope may move/cancel it, with the correction audited (D141); other otherwise-authorized staff receive `APPOINTMENT_IN_PAST`. D142 resolves override-funded cancellation: reverse the zero-credit manager override, adding no workout to any package. For package-funded cancellations, D138 returns to the original package only when the D105/D131 return choice is yes; no-return leaves the debit intact and is audited.
 
 After reassignment, the old trainer sees only sessions still with them and their own history; new bookings and package details belong to the new trainer (D133). A trainer may hand off one of their sessions to another trainer’s open published slot with confirmation; notify the member and both trainers, and keep assigned trainer unchanged (D136). Managers add/deactivate staff and assign/remove multiple roles per person within scope (D137).
 

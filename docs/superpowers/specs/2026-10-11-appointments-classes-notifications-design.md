@@ -6,11 +6,11 @@ Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building u
 
 Build for **Israel first**, starting at Gold's Gym Landmark TLV, Israel, near Sarona Market (user-supplied pilot identity), then the chain, then independent chains. Keep pilot phone and staff Windows Electron clients simple and share booking domain, API client and Hebrew strings (D145); earlier customer web revised by D146. Both Claude and Codex must leave readable project notes in the same repository.
 
-The current planned scope includes staff-created individual appointments, member class signup, timed/action phone notifications, employee weekly availability/shifts, member opening hours and manager in-app announcements. All staff and manager workflows belong on both Windows Electron and iOS/Android app for pilot staff (D145; desktop web revised by D146) (explicit user choice). Members do not create individual appointments. This expands the earlier appointment-only scope; QR entry and commercial promotions remain later. See [current frontend plan](../../FRONTEND_PLAN.md) for the consolidated role/channel navigation and complete flows.
+The current planned scope includes staff-created individual appointments, member class signup, timed/action phone notifications, employee weekly availability/shifts, member opening hours and manager in-app announcements. All staff and manager workflows belong on both Windows Electron and iOS/Android app for pilot staff (D145; desktop web revised by D146) (explicit user choice). Members do not create individual appointments. **Superseded for trainer sessions by D102/D114:** members with eligible credit may self-book their assigned trainer's published open slots with that trainer's 6–36 h minimum notice; only the trainer changes that setting. Members still cannot move/cancel (D104). This expands the earlier appointment-only scope; QR entry and commercial promotions remain later. See [current frontend plan](../../FRONTEND_PLAN.md) for the consolidated role/channel navigation and complete flows.
 
 | Capability | Current customer phone | Earlier customer website (revised by D146; no pilot UI) | Status |
 |---|---|---|---|
-| View own individual appointments | Appointment list | Appointment list | Staff alone create appointments; member change/cancellation rights open |
+| View own individual appointments | Appointment list | Appointment list | Staff alone create appointments; member change/cancellation rights open. Superseded for trainer sessions: D102 permits assigned-trainer self-booking with eligible credit in published open slots and trainer-set 6–36 h notice (D114); D104 prohibits member move/cancel |
 | Browse gym weekly class schedule and enroll | Yes | Yes | Explicit class clarification; member eligibility required |
 | View own schedule/bookings | Yes | Yes | Explicit requirement |
 | Time-based and action-based notifications | Yes | Current booking state visible; equivalent notification delivery not requested | Explicit phone requirement; timing/channels/preferences open |
@@ -29,6 +29,7 @@ Continue deferring POS, card/payment processing, recurring membership billing, i
 CUSTOMER PHONE
 Home: upcoming bookings | branch selection | account access
 Appointments: staff-created trainer / consultant / salesperson / other service
+  [Historical staff-only trainer creation superseded by D102/D114 as noted above]
               -> own upcoming appointment list -> current detail
 Classes: weekly timetable -> session detail -> eligibility -> sign up
 My schedule: individual appointments + enrolled classes -> current detail; change powers open
@@ -70,7 +71,7 @@ One modular backend is the starting proposal. Shared identity, branch scopes, pr
 
 ## Individual appointments
 
-Maintain the existing provider/offering model for trainers, consultants, sales appointments, and other services. Only authorized staff create individual appointments for a specific member, choosing the type/title, provider and available time. Members view their own scheduled appointment list; member change/cancellation rights remain open.
+Maintain the existing provider/offering model for trainers, consultants, sales appointments, and other services. Only authorized staff create individual appointments for a specific member, choosing the type/title, provider and available time. Members view their own scheduled appointment list; member change/cancellation rights remain open. **Superseded for trainer sessions by D102/D114:** members with eligible credit may self-book their assigned trainer's published open slots with that trainer's 6–36 h minimum notice; only the trainer changes that setting. Members still cannot move/cancel (D104).
 
 Availability does not reserve a time. Create/cancel/reschedule must atomically update the booking, occupied resource range including buffers, expected version, idempotency result, audit event, and outbox events. Global provider conflict prevention applies across branches. A failed reschedule leaves the original booking intact. The customer never controls duration, price, tenant identity, or authorization by submitting those values.
 
@@ -137,7 +138,7 @@ See [staff/member flows and brand asset](../../STAFF_MEMBER_FLOWS.md) for the la
 
 The latest user adds employee-only app scheduling alongside the existing appointment/class features. Employees submit upcoming-week availability until a manager-defined cutoff; managers create and publish weekly shifts. Publication notifies employees with at least one shift in that week. Departments see their own colleagues' shifts; managers see all departments within their authorized scope; members cannot use this feature. See [employee scheduling draft and sketches](../../EMPLOYEE_SCHEDULING.md). The earlier customer-simple-app/staff-web-only sketches do not exclude this newly requested employee app workspace. Employee login remains open; the earlier full staff/manager web/app parity is revised by D145–D146 for pilot appointments: Windows Electron plus phone; deferred shifts do not enter Electron scope.
 
-Trainers/consultants create appointments for members; members do not create individual appointments. Work shifts and booking availability remain separate in the working proposal; no shift restriction has been selected. Draft/published revisions, deadline enforcement, department privacy and publication notifications need final contracts before any future implementation. Planning-only readiness still applies.
+Trainers/consultants create appointments for members; members do not create individual appointments. **Superseded for trainer sessions by D102/D114:** members with eligible credit may self-book their assigned trainer's published open slots with that trainer's 6–36 h minimum notice; only the trainer changes that setting. Members still cannot move/cancel (D104). Work shifts and booking availability remain separate in the working proposal; no shift restriction has been selected. Draft/published revisions, deadline enforcement, department privacy and publication notifications need final contracts before any future implementation. Planning-only readiness still applies.
 
 
 ## Later scope addition: member gym hours and manager announcements

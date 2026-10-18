@@ -35,7 +35,8 @@ Book trainer -> credit + assigned trainer -> published open slots -> review -> c
 
 STAFF PHONE / WEB
 Role-scoped calendar -> member -> authorized appointment action -> current version -> save
-Trainer delete -> return workout? (default yes) -> confirm -> audited cancellation
+Trainer delete before start has passed -> package-funded: return workout? (default yes); override-funded: reverse override, no workout added -> confirm -> audited cancellation
+After start has passed -> scoped manager move/cancel only -> audited correction (D141–D142)
 Provider -> default availability -> dated weekly/two-weekly period -> edit before lock
 Consultant -> member -> purchased workout count -> first-ever trainer assignment
 ```
@@ -67,7 +68,7 @@ Production mode needs a delivery adapter, recipient/contact authorization, sende
 
 ## Next consequential choices
 
-Confirm D125 consultant-cycle anchor, D132 oldest-package/general refund assumptions and D139 maximum-slot interpretation; supply real type durations/buffers/hours; settle other edit/override-return/contact/notification details. Broader class capacities/eligibility remain later. The user controls readiness to build.
+Confirm D125 consultant-cycle anchor, D132 oldest-package/general refund assumptions and D139 maximum-slot interpretation; supply real type durations/buffers/hours; settle remaining field-edit/contact/notification details. D141 resolves manager-only audited moves/cancellations after start; D142 resolves override cancellation without adding a workout. Broader class capacities/eligibility remain later. The user controls readiness to build.
 
 ## Employee app workspace added
 
@@ -95,7 +96,7 @@ Import screen/process proposal: template/export -> upload/map -> validate/previe
 
 Authorized staff may book draft open availability before Friday publication; members wait for published periods. Draft/template edits cannot remove already-booked time (D129). Member self-booking that overlaps another appointment is rejected with an explanation (D130); staff keep D123 warn-and-confirm and provider overlap stays blocked.
 
-Trainer and manager cancellation confirmations ask whether to return credit, default yes, audited (D105/D131). Funding uses the soonest-expiring eligible package, no-expiry last (D132); oldest-package tie-break and general refund-to-source remain Claude assumptions pending confirmation. Expiry is inclusive for a session starting on the expiry date in Asia/Jerusalem (D135). Moving an existing inactive-member or expired-funded session is allowed, preserving its original credit; cancellation returns to the original package even if expired, where it cannot be reused (D138). Override-funded returns and interaction with the optional no-return choice still need specification.
+Trainer and manager cancellation confirmations ask whether to return credit, default yes, audited (D105/D131). Funding uses the soonest-expiring eligible package, no-expiry last (D132); oldest-package tie-break and general refund-to-source remain Claude assumptions pending confirmation. Expiry is inclusive for a session starting on the expiry date in Asia/Jerusalem (D135). Moving an existing inactive-member or expired-funded session is allowed, preserving its original credit; if credit return is selected, cancellation returns to the original package even if expired, where it cannot be reused (D138). After an appointment's start time has passed, only a manager within authorized scope may move/cancel it, with the correction audited (D141); other otherwise-authorized staff receive `APPOINTMENT_IN_PAST`. D142 resolves override-funded cancellation: reverse the zero-credit manager override, adding no workout to any package. For package-funded cancellations, D138 returns to the original package only when the D105/D131 return choice is yes; no-return leaves the debit intact and is audited.
 
 After reassignment, the old trainer sees only sessions still with them and their own history; new bookings and package details belong to the new trainer (D133). A trainer may hand off one of their sessions to another trainer’s open published slot with confirmation; notify the member and both trainers, and keep assigned trainer unchanged (D136). Managers add/deactivate staff and assign/remove multiple roles per person within scope (D137).
 
