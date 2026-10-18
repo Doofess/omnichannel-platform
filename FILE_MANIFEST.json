@@ -15,13 +15,13 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 19150,
-      "sha256": "bc9088f329ed3e4eea7550b28e429de7021b58f2f7f4585524bc5396f260ed62"
+      "bytes": 19959,
+      "sha256": "6c55e842251656d54eac78e6209ce56a71e872b3c47a3caabc9bc4112f4fb5fa"
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 3425,
-      "sha256": "840ef77f15893238933c2686318b95d830c828e912700cc89c9ee55bbb025965"
+      "bytes": 3892,
+      "sha256": "c15281499936a7ea6afa2c86d03d9bea10a2411cdf091c8919fbbc23429df89c"
     },
     {
       "path": "docs/API.md",
@@ -50,8 +50,8 @@
     },
     {
       "path": "docs/CLASSES_AND_NOTIFICATIONS.md",
-      "bytes": 10470,
-      "sha256": "4ce7bc65f3e0f4a68a6e91b5b22e083c5afb197075452b234d5830ae3ff84160"
+      "bytes": 12953,
+      "sha256": "01ffb7b85b547bc05a2bb4c557943dad7104220f2a082f67ce50aec977194ba4"
     },
     {
       "path": "docs/CODEX_TASK_001.md",
@@ -60,8 +60,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 7758,
-      "sha256": "82ade86d9be1280158e5be21b997aa800444f39adaf67d34edd3fdf9d81c4671"
+      "bytes": 8207,
+      "sha256": "d8dafcb3f5db251fde171a66ff2aec83ddfb460110655643d81c9a178fc79e65"
     },
     {
       "path": "docs/COSTS.md",
@@ -75,8 +75,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 36645,
-      "sha256": "87d076fe8f7839d72c1782e44a2bf5abe6cf6d2fb66b357a77563fefad175b3f"
+      "bytes": 40254,
+      "sha256": "7811b6a7a8423703c91e244780c2417389f6b2fbfdf92a7014979457c04c0b54"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -85,8 +85,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 21979,
-      "sha256": "e3df5d69960bef93d02c53e7db669d6063e95f813359d49a855175c02bcd45a1"
+      "bytes": 22623,
+      "sha256": "6e8dd4c39137fa294e834c788a6e69010071317aa92b9209869a23efccccd696"
     },
     {
       "path": "docs/history/2026-10-11-planning-session.md",
@@ -200,13 +200,13 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 15723,
-      "sha256": "052f1a2292314d8d1e413feaf19703bd912e15a173b26d476b7d8c0a565d332c"
+      "bytes": 18677,
+      "sha256": "db445232874d60962623071971e0cfe8c16df27db509e9c84972b2e56dca6b3a"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 10284,
-      "sha256": "7b4aafa615ae72bd085c46c08ef596e457777c6df6deaf401d03ad7f2f8da529"
+      "bytes": 11052,
+      "sha256": "da964eb3e5030b253df15344369114e9808592b544e22b7964799a4d6ea3df9d"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -215,28 +215,28 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 110105,
-      "sha256": "7001bb67190ff2e65b03bf1607b880c12a068342f37478c4295b25d02c03e43c"
+      "bytes": 117483,
+      "sha256": "1d58d6f26d2085866c2b2e97631eab119bf7e0531519e6952e34f90c09b352d2"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
-      "bytes": 22181,
-      "sha256": "813b383716ebcf1165729eaa85325ee807cface2d69d979d631ae155e9628bf1"
+      "bytes": 21890,
+      "sha256": "1ea5e96765a41ac30d063a6a8ebe8534d4df1688ed51882b1f30a9090d174323"
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 46290,
-      "sha256": "8f8daf814972ccc5330fea3a15a40c4b80c88d82c5e625179d51d7c3d082df95"
+      "bytes": 46464,
+      "sha256": "73dc71e51d2cebb60b3d93d312b6382292d350f79a16b97dc6d04e6d737da0cc"
     },
     {
       "path": "docs/pilot/QUALITY_PLAN.md",
-      "bytes": 20214,
-      "sha256": "2ee25ad10622a61aab93a558c1847e55acad74214e764624b9a47431f9bfeb17"
+      "bytes": 21876,
+      "sha256": "31546fe0cfdb9b58bbe8e11ca5fd119a2b8376939dd5021f837238adb799c479"
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 13245,
-      "sha256": "19ee4ed7fe9cca1e24e2b7c7a1006ea55c2cf3a3a69e335c4d7556df8bc2691a"
+      "bytes": 15459,
+      "sha256": "9b0b660449d7fe7f331050d51f81fae4c4978611605cd3fa44ed05a4ed5fef6c"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -305,13 +305,13 @@
     },
     {
       "path": "docs/STAFF_MEMBER_FLOWS.md",
-      "bytes": 13804,
-      "sha256": "36f47b2819907a7ca4e4d3db56f43d5c6e8ae6aa54962d075418fe943aea724a"
+      "bytes": 16242,
+      "sha256": "a3766fe3c3f7dc96eca60248f9bb7b1d8dd275e8d580d62ef083ca5b6d201a51"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 16219,
-      "sha256": "5d30863fc7d90835fe7301d70023c5947bd640413ea7c93985fe55b5d46390cd"
+      "bytes": 16687,
+      "sha256": "6aec434f177d733328eb8b7216ad66c3665318ebc3cc071c62cabf6f5ed36c35"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
@@ -330,13 +330,13 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 28477,
-      "sha256": "b5afdf1a233a4dc579992bf3042fecd85ef06dd6b9152477c089f930d2f31cfe"
+      "bytes": 32126,
+      "sha256": "663f3bb1b919a5bf24d41933089a757f0be2de99f8156935d283774dc0d73c1d"
     },
     {
       "path": "README.md",
-      "bytes": 10593,
-      "sha256": "687cfbe36833652af7f8abfb81a8a8d08f22849db1489de4e5b4c09e42019f7c"
+      "bytes": 11364,
+      "sha256": "66b77ed3cec18ead19c3454d7fb86c03a54d3fe551c7fade46d175081f27b5c7"
     }
   ]
 }

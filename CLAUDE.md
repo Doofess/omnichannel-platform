@@ -21,4 +21,8 @@ D108–D116 settle reminders/channels/recipients, Sunday periods with Friday aut
 
 Before a pilot implementation plan, read docs/pilot/END_TO_END_AUDIT.md. The user requested completeness/conflict review; unresolved business choices are not approved defaults. No implementation readiness has been given.
 
-Latest D117–D128 control release and remaining appointment rules. Read docs/pilot/README.md for the Twilio-first route, whole-branch public release under business-owned accounts, spreadsheet import, consultant meeting changes, member-overlap confirmation, trainer reassignment and exact lock/reminder/expiry rules. D123 member-self-booking overlap handling and D125 launch-Sunday cycle anchor are Claude assumptions awaiting user confirmation. Read docs/pilot/LAUNCH_READINESS.md before release planning. Planning only; no product build or provisioning authorized.
+Latest pilot rules are D090–D140: read docs/pilot/README.md and docs/pilot/DATA_MODEL_AND_API.md §8. D130 resolves the D123 member-overlap assumption as rejection. D125 consultant anchor, D132 tie-break/general refund target and D139 meaning of maximum remain assumptions. Read docs/pilot/LAUNCH_READINESS.md before release planning. Planning only; no build/provisioning authorization.
+
+## D129–D140 planning authority
+
+For pilot booking, credits, availability, staff administration and import, read [pilot rules](docs/pilot/README.md) and [model/API questions](docs/pilot/DATA_MODEL_AND_API.md#8-decision-questions-resolved-partial-and-open). Staff may book drafts but cannot remove booked time; members reject overlaps; inclusive expiry, funding-preserving moves and confirmed trainer hand-off apply. Managers administer multiple staff roles. Import is an operator-run atomic batch with manager validation-report approval; no in-app import screen. D125/D132/D139 assumptions and remaining gaps are listed there. Planning only.

@@ -1,14 +1,14 @@
 # Permissions
 
-> Current pilot authority: D090–D128. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
+> Current pilot authority: D090–D140. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
 
 ## Pilot role capability matrix
 
 | Capability | Member | Trainer | Consultant | Receptionist | Manager |
 |---|---|---|---|---|---|
-| View appointments | Own existing/history, including inactive | Own trainees within scope | Authorized scope; detailed read fields still to specify | Authorized scope; detailed read fields still to specify | Managed scope |
+| View appointments | Own existing/history, including inactive | Current trainees; after reassignment only own retained sessions/history, no package details (D133) | Authorized scope; detailed read fields still to specify | Authorized scope; detailed read fields still to specify | Managed scope |
 | Book trainer session | Own assigned trainer; unexpired credit, published/open period and trainer-set 6–36 h notice (D101–D102/D114–D115) | Own trainees (D103) | For member (D103) | No (D103) | Yes; credit override (D101/D103) |
-| Move/delete trainer session | No (D104) | Own trainees; confirm delete/credit choice (D103/D105) | No move/delete grant in D103 | No (D103) | Yes, within managed scope (D103) |
+| Move/delete trainer session | No (D104) | Own sessions; confirmed published-slot hand-off (D136); default-yes audited delete credit choice (D105) | No move/delete grant in D103 | No (D103) | Yes within scope; audited default-yes cancel credit choice (D131) |
 | Book consultant meeting | No | No | No | Open consultant availability (D100) | Yes (D100) |
 | Enter purchased workout count / first trainer assignment | No | No | Yes (D101) | No | Yes (D103) |
 | Reassign member trainer | No | No | Yes (D124) | No | Yes (D124) |
@@ -16,6 +16,8 @@
 | Default/per-period provider availability | No | Own; weekly (D106) | Own; two-weekly (D106) | No | Managed scope; lock override not specified |
 | Register member phone | No | Yes | Yes | Yes | Yes (D094) |
 | Revoke admission / set active-inactive / in-person recovery | No | No | No | No | Yes; audited, revoke old sessions/passkeys on recovery (D094/D097) |
+| Add/deactivate staff; grant/remove multiple roles | No | No | No | No | Yes within scope (D137) |
+| Approve import validation report | No | No | No | No | Yes (D140); operator runs batch outside app |
 | Manage type catalog | No | No | No | No | Yes (D099) |
 | Set trainee self-booking minimum notice | No | Own setting only, 6–36 h (D114) | No | No | No; only trainer changes it (D114) |
 | Set optional package expiry / extend expiry | No | No | Set optional expiry (D115) | No | Extend expiry (D115) |
@@ -24,7 +26,7 @@
 
 No actor may create new bookings for inactive members (D098), including managers. Zero workout credit blocks trainer booking except manager override (D101). Expiry blocks new bookings; already-booked sessions after expiry stay and the trainer sees the expired package (D115/D128); no expiry bypass is inferred from the zero-credit override. Weekly trainer and two-weekly consultant periods start Sunday in Asia/Jerusalem; availability locks and automatically publishes Friday 12:00 before that Sunday (D106/D112–D113/D125). Staff may enter future availability ahead of time. Anchoring the consultant two-week cycle on the pilot launch Sunday is a Claude assumption pending user confirmation (D125). Staff have no D102 member minimum-notice restriction; open availability and provider double-booking prevention still apply. D100 specifies consultant-meeting creation; D122 permits receptionist, manager and the meeting's consultant to move/cancel with confirmation and member notification. “No grant” is not permission to infer one from provider category.
 
-Members keep existing appointments/history/notices when inactive, cannot move/cancel, and contact the opted-in trainer WhatsApp or branch fallback; consultant meetings use branch WhatsApp (D098/D104). Trainer delete confirmation asks whether to return the workout, default yes, audited (D105). Past/cancelled records remain, without attendance tracking (D107). Staff SMS each sign-in or registered passkey follows D096; identity proof alone grants no staff role.
+Members keep existing appointments/history/notices when inactive, cannot move/cancel, and contact the opted-in trainer WhatsApp or branch fallback; consultant meetings use branch WhatsApp (D098/D104). Trainer/manager delete confirmation asks whether to return the workout, default yes, audited (D105/D131). Past/cancelled records remain, without attendance tracking (D107). Staff SMS each sign-in or registered passkey follows D096; identity proof alone grants no staff role.
 
 ## Pilot notification recipients and contact actions
 
@@ -106,8 +108,20 @@ Members read the resolved published hours and active announcements for their aut
 
 ## D121/D123/D124 authorization refinements
 
-Different-provider overlaps for the same member require a booker warning and explicit confirmation (D123); provider overlap remains blocked. Applying that confirmation to member self-booking is a Claude assumption pending user confirmation, not a settled member grant. Define server enforcement/confirmation freshness before contracts are finalized.
+Staff get a warning and must confirm different-provider overlaps for the same member (D123); member self-booking instead rejects an overlap with an explanation (D130), without a confirmation bypass. Provider overlap remains blocked. Recheck staff confirmation freshness in the transaction.
 
-Consultants/managers may change the assigned trainer within scope; keep future sessions with the old trainer until explicitly changed and notify both trainers (D124). Reassignment must not silently move/cancel appointments or grant unrelated member/contact access. The old trainer's necessary access to retained future sessions versus revoked trainee-profile access remains to specify.
+Consultants/managers may change the assigned trainer within scope; keep future sessions with the old trainer until explicitly changed and notify both trainers (D124). D133 limits the old trainer to sessions still with them and their own history; exclude new bookings and package details. Retained-session read does not itself confer trainee-wide edit/contact authority. D136 separately allows a trainer to hand off their own session to another trainer's published open slot, with confirmation and member/both-trainer notices, keeping assignment unchanged.
 
-D121 requires validated prelaunch import of members, E.164 phones, remaining workouts, expiry and trainer assignments, followed by manual staff corrections. Importer role, field correction authority and existing-record merge behavior remain open; phone registration is not a blanket count/activity/staff-grant import permission. Proposed import operations validate tenant/branch and trainer references, record authorized actor/results and protect temporary files. D120 account ownership is the user's business; it does not supply application staff privileges.
+D121/D140 require a developer/Claude-operated atomic template batch after validation, with manager review/approval of the report before go-live; no in-app import screen. Post-launch fixes use normal manual app grants. Field correction, duplicate/merge/re-import and cutover safeguards remain open; phone registration is not bulk credit/activity/staff authority. Record operator and approving manager separately, validate scope/trainer references and protect temporary files. D137 gives managers staff/role administration with multiple roles; D120 business account ownership alone grants no application role.
+
+## Current pilot refinements — D129–D140
+
+Authorized staff may book draft open availability before Friday publication; members wait for published periods. Draft/template edits cannot remove already-booked time (D129). Member self-booking that overlaps another appointment is rejected with an explanation (D130); staff keep D123 warn-and-confirm and provider overlap stays blocked.
+
+Trainer and manager cancellation confirmations ask whether to return credit, default yes, audited (D105/D131). Funding uses the soonest-expiring eligible package, no-expiry last (D132); oldest-package tie-break and general refund-to-source remain Claude assumptions pending confirmation. Expiry is inclusive for a session starting on the expiry date in Asia/Jerusalem (D135). Moving an existing inactive-member or expired-funded session is allowed, preserving its original credit; cancellation returns to the original package even if expired, where it cannot be reused (D138). Override-funded returns and interaction with the optional no-return choice still need specification.
+
+After reassignment, the old trainer sees only sessions still with them and their own history; new bookings and package details belong to the new trainer (D133). A trainer may hand off one of their sessions to another trainer’s open published slot with confirmation; notify the member and both trainers, and keep assigned trainer unchanged (D136). Managers add/deactivate staff and assign/remove multiple roles per person within scope (D137).
+
+Defaults start at maximum slots and providers trim/edit upcoming periods before lock (D139). Branch opening hours as the meaning of maximum is a Claude assumption; actual hours remain to supply. This supporting setting does not add member hours/broadcast UI. Only deliberately cleared availability publishes empty. New providers get no special first-availability notice; regular Friday publication notifies usual recipients (D134). D125’s launch-Sunday consultant-cycle anchor remains unconfirmed.
+
+D140: developer/Claude runs a template import as one all-or-nothing batch; a manager reviews and approves its validation report before go-live. There is no in-app import screen; post-launch fixes use authorized manual app actions. Exact mapping, cutover, correction/re-import safeguards and operational approval capture remain planning work. No import, product implementation or readiness approval occurs here.
