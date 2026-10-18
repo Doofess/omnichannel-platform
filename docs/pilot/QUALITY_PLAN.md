@@ -1,10 +1,10 @@
 # Pilot product-quality plan — research recommendations
 
-October 11, 2026; scenarios updated October 19 for D090–D116. Quality recommendations are for human review, **not approved acceptance commitments and not tests already run**; cited D-numbers are confirmed business rules. Scope: individual appointments and notifications, including provider availability and workout-count support, Android/iOS/web. The [pilot index](README.md) is the scope boundary; [research](RESEARCH.md) and [sources](SOURCES.md) contain the supporting evidence.
+October 11, 2026; scenarios updated October 19 for D090–D128. Quality recommendations are for human review, **not approved acceptance commitments and not tests already run**; cited D-numbers are confirmed business rules. Scope: individual appointments and notifications, including provider availability and workout-count support, Android/iOS/web. The [pilot index](README.md) is the scope boundary; [research](RESEARCH.md) and [sources](SOURCES.md) contain the supporting evidence.
 
 ## Priorities and choices
 
-Latest baseline: D090–D116; [signup/verified-phone admission, optional passkeys, staff SMS and inactive access](AUTHENTICATION.md). Scenarios below incorporate member trainer self-booking, counts and provider availability; no tests have run.
+Latest baseline: D090–D128; [signup/verified-phone admission, optional passkeys, staff SMS and inactive access](AUTHENTICATION.md). Scenarios below incorporate member trainer self-booking, counts and provider availability; no tests have run.
 
 | Priority | Proposed quality requirement | Why / evidence | Reviewable outcome before implementation |
 |---|---|---|---|
@@ -19,15 +19,15 @@ Latest baseline: D090–D116; [signup/verified-phone admission, optional passkey
 | P1 | Trainer per-appointment manual WhatsApp reminder in pilot (D116) | User requirement; official click-to-chat | Contact permission, preview/missing-app states and honest action labels |
 | Later | Classes, shifts, hours/broadcast UI, gate, wider hubs | Latest pilot scope excludes them | Keep broader docs without pilot navigation/placeholders |
 
-P0 indicates proposed release-blocking importance, not consent to start implementation. None of the research selects a calendar component, authentication supplier or paid service.
+P0 indicates proposed release-blocking importance, not consent to start implementation. Research alone selects no calendar component or full authentication stack; D117 explicitly selects Twilio Verify via Supabase's native adapter as the SMS planning route. No service purchased.
 
 ## Proposed end-to-end scenarios
 
 ### Staff/member appointment flows
 
 1. Approved member opens their upcoming list on Android, iOS and web; only their records appear. An empty list offers assigned-trainer booking when eligible, with explicit zero-credit/inactive/no-assignment states (D098/D101–D102).
-2. Authorized trainer books an own trainee on phone/desktop; consultant may book trainer sessions, receptionist cannot. Only receptionist/manager books consultant meetings (D100/D103). Service duration and provider identity are authoritative, not changed through manipulated client fields.
-3. Two staff race for the same provider interval: exactly one mutation succeeds; the losing form preserves input and explains the conflict. Different providers can book independently. Cross-branch provider overlap is denied.
+2. Authorized trainer books an own trainee on phone/desktop; consultant may book trainer sessions, receptionist cannot. Only receptionist/manager books consultant meetings (D100/D103); receptionist, manager or the meeting's consultant may move/cancel with confirmation and member notification (D122). Service duration and provider identity are authoritative, not changed through manipulated client fields.
+3. Two staff race for the same provider interval: exactly one mutation succeeds; the losing form preserves input and explains the conflict. Different providers can book independently; overlapping appointments for the same member require a warning and booker confirmation (D123). Applying this to member self-booking remains a Claude assumption pending confirmation. Cross-branch provider overlap is denied.
 4. Moving an appointment shows the old/new local time. A conflicting move fails with the original appointment intact. Repeated taps/retries do not create extra appointments or logical notices.
 5. Cancel preserves audit and an explicit cancelled state; one logical cancellation event targets the member. A failed mutation emits no success notice. Members cannot move/cancel; trainer delete confirms audited credit return, default yes (D104–D105). Past/cancelled records stay visible, without attendance/no-show tracking (D107).
 6. Permission revoked or account/branch changed while a detail form is open: save is denied, private caches cleared and no unrelated record is shown. Manipulated record IDs and staff-private fields do not bypass scope.
@@ -71,7 +71,7 @@ Proposed initial participants: staff who actually arrange trainer/consultant app
 
 Observe: staff booking on behalf of a member while conversing; move to another day; failed move; member signup/phone admission and assigned-trainer self-booking; next-appointment lookup; notification permission denial; stale reminder; required pilot trainer manual WhatsApp action. Ask participants to explain what changed, what they believe is confirmed and whom to contact. Record synthetic-task completion/errors/time and anonymized feedback with consent. Avoid leading questions such as “Was that easy?”
 
-Before a real pilot: confirm staff admission/contact scope, service rules, remaining cancellation/credit details, notification privacy/expiry/retries, exact branch calendar constraints, distribution ownership, reviewer access, current store/privacy requirements, chosen infrastructure and support owner. Do not activate accounts, provision services, contact users or send messages during this planning phase.
+Before a real pilot: confirm staff admission/contact scope, service rules, remaining cancellation/credit details, notification privacy/expiry/retries, exact branch calendar constraints, business-owned accounts (D120), public-release reviewer access (D119), current store/privacy requirements, chosen infrastructure and support owner. Do not activate accounts, provision services, contact users or send messages during this planning phase.
 
 ## Added authentication scenarios for later validation
 
@@ -85,23 +85,38 @@ Before a real pilot: confirm staff admission/contact scope, service rules, remai
 
 [End-to-end audit](END_TO_END_AUDIT.md) adds admission/record administration, trusted identity linking, inactive notices, member-overlap policy, provider/service deactivation with future bookings, same-appointment overlapping moves, account/data lifecycle and launch ownership to planning coverage. Final policies and measurable release gates remain unchosen; these cases are not tests already passed.
 
-## Added D090–D116 scenarios for later validation
+## Added D090–D128 scenarios for later validation
 
 - Active member books only their assigned trainer, within a published open period and at least trainer-set 6–36 h notice ahead (D114). Only that trainer can change the setting; manager/other-trainer edits are denied. Reject other trainers, unpublished periods and short notice; authorized staff are exempt from member minimum notice (D102).
 - At zero workouts, member/trainer/consultant booking fails; only an authorized manager can override (D101). Race two last-credit bookings: one consumes the available workout; a rejected/conflicting/rolled-back booking consumes none. No inactive booking even with a manager override (D098).
 - Trainer delete confirmation defaults workout return to yes; declining retains consumption, audit records the choice, and retries cannot return credit twice (D105). Failed moves preserve original appointment and credit state. Consultants record count and first-ever trainer assignment without creating billing/POS records.
-- Weekly trainer and two-weekly consultant availability allow default/per-period edits before lock, reject period changes after lock, and start periods on Sunday and auto-publish/lock the Friday before (D106/D112–D113); test the exact clock boundary once specified. Existing sessions, stale clients and manager actions cannot silently bypass the chosen lock policy. Published open slots remain indicative until atomic booking confirms no overlap.
+- Weekly trainer and two-weekly consultant availability allow default/per-period edits before lock, reject period changes after lock, and start periods on Sunday and auto-publish/lock the Friday before (D106/D112–D113); test Friday 12:00 Asia/Jerusalem immediately before/at/after lock (D125). Consultant two-week anchoring on launch Sunday remains a Claude assumption awaiting confirmation. Existing sessions, stale clients and manager actions cannot silently bypass the chosen lock policy. Published open slots remain indicative until atomic booking confirms no overlap.
 - Unregistered verified phone keeps its signed-up account pending, shows branch WhatsApp/re-check and cannot read member records. After any staff registers that phone, re-check links only to the matching member (D092–D094). Test international E.164 normalization and deny shared-phone/profile switching (D095).
 - Staff SMS on each sign-in, or registered passkey replacement; optional enrollment can be declined. Lost-phone/all-credential recovery requires in-person manager verification, audit, record update and revocation of old sessions/passkeys (D096–D097).
 - Member details cannot move/cancel even through direct API calls. Trainer opt-in selects trainer WhatsApp; otherwise branch fallback, and consultant meetings always branch (D104). Opening WhatsApp does not imply sending/delivery.
 
 ## Added D108–D116 scenarios for later validation
 
-- Verify 24 h/2 h reminders, skipping offsets passed at booking. Hold reminders due 22:00–07:00 Asia/Jerusalem until 07:00 across DST; staff-caused change notices remain immediate (D108–D109). Include a held reminder whose appointment starts before 07:00; stale/expiry policy remains open.
+- Verify 24 h/2 h reminders, skipping offsets passed at booking. Hold reminders due 22:00–07:00 Asia/Jerusalem until 07:00 across DST; staff-caused change notices remain immediate (D108–D109). Drop held reminders whose 07:00 release is at or after appointment start, including equality (D127); remaining expiry/retry rules stay open.
 - Verify push plus in-app inbox independently of push consent/delivery; SMS carries sign-in codes only. Enforce recipient/tenant/account/device isolation (D110).
-- Staff booking/move/delete notifies the member; 1/0-workout thresholds notify the member; trainee self-booking notifies the trainer; trainers/consultants receive pre-lock reminders, with lead time still to specify (D111). Race/retry credit changes without duplicate logical notices.
+- Staff booking/move/delete notifies the member; 1/0-workout thresholds notify the member; trainee self-booking notifies the trainer; trainers/consultants receive pre-lock reminders, Wednesday 18:00 Asia/Jerusalem before Friday lock (D111/D126). Race/retry credit changes without duplicate logical notices.
 - Enter future availability ahead of time; auto-publish at Friday lock for Sunday periods. Notify assigned trainees for trainer publication and receptionists for consultant publication, with no cross-tenant/unrelated recipients (D112–D113).
-- Consultant sets optional package expiry; expired workouts cannot be booked; manager can extend (D115). Deny unauthorized edits and atomically reject expired-credit bookings without consumption. Exact cutoff and existing-booking treatment remain open.
+- Consultant sets optional package expiry; expired workouts cannot be booked; manager can extend (D115). Deny unauthorized edits and atomically reject expired-credit bookings without consumption. Already-booked sessions after expiry remain and the trainer sees expired status (D128). Exact expiry-date cutoff remains open.
 - Trainer action opens a prepared trainee WhatsApp reminder; handle missing app/contact and repeated clicks. Opening never claims sending/delivery; no Business API in pilot (D116).
 
 Remaining policy values/mechanics are recorded in the [updated audit](END_TO_END_AUDIT.md); these scenarios are planning coverage, not application behavior already verified.
+
+## Added D117–D128 scenarios for later validation
+
+These are proposed QA scenarios, not tests performed. Public whole-branch scope is confirmed: all staff and package-holding members from day one on Android/iOS/web (D118–D119). Use actual branch volume estimates for future load/recovery acceptance; numeric targets remain open. [Launch readiness](LAUNCH_READINESS.md) supplies release/operations blockers and required evidence.
+
+- **SMS route (D117):** validate Twilio Verify through Supabase's native adapter for bound initial OTP and repeat staff sign-in, international destinations, resend/race/abuse limits and outages. Compare 019/Inforu quotes and plan Send SMS hook switching without changing verified identity/admission. No real SMS sent in planning.
+- **Business/public release (D119–D120):** verify the user's business owns store/Supabase/SMS/domain accounts; public reviewer journeys, privacy/deletion/accessibility evidence and operational recovery have owners. Public signup never bypasses phone admission or grants staff rights.
+- **Import correctness (D121):** synthetic template round-trip preserves E.164 including leading '+', remaining counts, optional expiry and trainer association; preview/totals agree with committed result. Reject malformed/missing/duplicate/shared phones, invalid or negative balances, ambiguous dates and unknown/out-of-scope trainers. Exact correction rules remain open.
+- **Import safety (proposed):** existing-record collisions, repeated same-file import, interrupted upload/save, partial row failures and concurrent staff corrections have explicit outcomes under the chosen merge/atomicity/idempotency policy; no silent double credit, reassignment or admission/staff grant. Recheck importer permissions at confirmation, test cross-tenant references and unauthorized upload/read, and protect temporary files/reports. Validate manual leftover correction under field grants; reconcile results before cutover. Importer role, rollback and retention policy still need decisions.
+- **Consultant changes (D122):** receptionist, manager and the meeting's consultant may move/cancel with confirmation and one logical member notice; unrelated consultants, trainers and members denied. Failed move preserves original; stale/repeated actions do not duplicate cancellation/notices.
+- **Member overlap (D123):** same-member different-provider overlap warns and requires booker confirmation, including after a stale preview/concurrent change; provider overlap remains blocked. No confirmation means no save. Member self-booking version of this scenario is conditional on confirmation of Claude's assumption, not settled policy.
+- **Reassignment (D124):** consultant/manager changes assignment, both trainers notified, future old-trainer sessions retained; other roles denied. New self-booking follows current assigned trainer; stale clients cannot bypass assignment. Exact retained-session access/credit mechanics remain open.
+- **Clock boundaries (D125–D126):** Friday 11:59:59/12:00 and Wednesday 18:00 in Asia/Jerusalem across DST, retries and delayed workers; auto-publication/lock and provider reminders occur once logically. Consultant launch-Sunday anchor remains conditional on user confirmation.
+- **Held reminders (D127):** appointment start before/equal to 07:00 drops the held reminder; later start remains eligible subject to current state. Moved/cancelled/version-changed targets stay obsolete.
+- **Expiry (D128):** expiry blocks new booking without consuming credit; already-booked post-expiry sessions remain, visible with expired-package state to trainer. Manager extension does not duplicate credit or notices. Date cutoff and moving an existing session across expiry remain to specify.
