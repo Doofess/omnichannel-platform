@@ -1,6 +1,6 @@
 # Infrastructure options — October 11, 2026
 
-Status: planning recommendation for human review. User priority: **reliability first; budget is flexible**. No cloud projects or paid plans have been created. Current first pilot is individual appointments and time/action phone notifications on Android/iOS/web. Classes/shifts/hours/broadcast UI and QR entry/promotions are outside that pilot. Login offers approved-email magic links plus Google followed by six-digit SMS verification, with optional passkeys; see pilot/AUTHENTICATION.md. SMS delivery/provider/cost research is now a pilot dependency for that added path. No auth/native/passkey supplier is selected or proven.
+Status: planning recommendation for human review. User priority: **reliability first; budget is flexible**. No cloud projects or paid plans have been created. Current first pilot is individual appointments and time/action phone notifications on Android/iOS/web. Classes/shifts/hours/broadcast UI and QR entry/promotions are outside that pilot. Login follows D091–D095: Google or email/password signup (verification/reset email), Apple after SDK setup, then one-time six-digit SMS for every user and admission by staff-pre-registered verified phone (D091–D095); magic links are dropped, with optional passkeys; see pilot/AUTHENTICATION.md. SMS delivery/provider/cost research is now a pilot dependency for that added path. No auth/native/passkey supplier is selected or proven.
 
 ## Options and recommendation
 
@@ -26,7 +26,7 @@ Start with one production API/database region pair. **Frankfurt** (`eu-central-1
 
 Use the pooled transaction connection for serverless API requests, short SQL transactions, a small application-side pool, and driver settings compatible with the pooler. Migration connections are a separate operational path. Supabase documents [connection methods and prepared-statement limitations](https://supabase.com/docs/guides/database/connecting-to-postgres). Complete a synthetic transaction/authorization proof before choosing between server-managed Drizzle transactions and narrowly scoped SQL functions; neither path may silently bypass tenant permissions.
 
-Maintain a transactional outbox in PostgreSQL. Timed/action phone notifications are now required. Propose a bounded retrying dispatcher for durable domain events and reminder jobs; exact channels and timing are still open. Decide scheduler/worker tooling later; commit the booking before attempting delivery and keep handlers idempotent. No initial Redis, Kubernetes, microservices, or per-branch server is justified by the currently known requirements.
+Maintain a transactional outbox in PostgreSQL. Timed/action phone notifications are now required. Propose a bounded retrying dispatcher for durable domain events and reminder jobs; pilot channels/timing/recipients are settled by D108–D112 (push plus inbox, 24 h/2 h reminders, overnight hold); operational expiry/retries remain open. Decide scheduler/worker tooling later; commit the booking before attempting delivery and keep handlers idempotent. No initial Redis, Kubernetes, microservices, or per-branch server is justified by the currently known requirements.
 
 ## Reliability proposal
 
@@ -36,7 +36,7 @@ Maintain a transactional outbox in PostgreSQL. Timed/action phone notifications 
 - Promotion images also need object recovery if uploaded media is used. Define this before publishing content, not only when customer photos are introduced.
 - Recovery is not continuous availability: the proposed Supabase project has one primary region. Vercel's default function region must be explicitly changed to match the selected database region; automatic function-region failover is an Enterprise feature. Do not promise API/database failover from Pro CDN resiliency. [Vercel region documentation](https://vercel.com/docs/regions).
 - Add external health checks, error reporting, database-connection/conflict metrics, outbox-age alarms, and a named human incident owner. Provider logs alone are not the complete audit trail.
-- Pilot email magic links are selected; plan a real production-capable SMTP sender before any real pilot login; Supabase's default sender is for testing rather than production delivery. [Supabase SMTP guidance](https://supabase.com/docs/guides/auth/auth-smtp).
+- D091 drops magic links; email/password verification/reset still needs a real production-capable SMTP sender before real pilot use; Supabase's default sender is for testing rather than production delivery. [Supabase SMTP guidance](https://supabase.com/docs/guides/auth/auth-smtp).
 - Separate production secrets from preview/staging; restrict migration credentials; protect staff/administrative access; enforce tenant/branch permissions and test QR replay/expiry. Neither a paid plan nor a vendor certification replaces application controls.
 - Record deploy and database migration rollback/recovery procedures. A frontend rollback must remain compatible with the migrated schema and supported mobile client versions.
 
@@ -58,4 +58,4 @@ Allow additional budget for selected SMTP, monitoring, domain registration, obje
 
 ## Open before provisioning
 
-Approve stack and region after reviewing the design; name the account/incident owners; confirm recovery targets and actual traffic; define pilot admission/activity/account linkage and staff grants; select email and SMS senders plus notification delivery/timing; validate bound Google/phone/passkey native fit and a stable domain; keep class membership source and gate protocol for their later phases; review provider access, staging isolation, and operational spend controls. Recheck current provider terms before purchasing.
+Approve stack and region after reviewing the design; name the account/incident owners; confirm recovery targets and actual traffic; specify remaining admission/linking mechanics and field-level grants under D090–D098; select email and SMS senders plus notification tooling under D108–D112; validate bound Google/phone/passkey native fit and a stable domain; keep class membership source and gate protocol for their later phases; review provider access, staging isolation, and operational spend controls. Recheck current provider terms before purchasing.

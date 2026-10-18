@@ -67,15 +67,15 @@ This earlier customer-channel block is superseded where it differs from later sc
 
 This later user clarification supersedes the earlier same-day customer/gate/content draft and the original group-class exclusion proposal. For now, build only the appointment system for personal trainers, consultants, other services/classes, and salespeople. Gym members can freely sign up for gym classes that follow an occasionally changing weekly schedule. Phone notifications must support time-based and action-based triggers. Build the platform for Israel first throughout the process.
 
-The appointment-only pilot admits specific users manually by email, and the user selected email magic link login. Future gym-member login uses six-digit SMS OTP and works only for phone numbers linked to gym members in the database. Israeli SMS packages, costs, and implementation will be researched for that future phase. Pilot email approval is distinct from membership/class eligibility; the authoritative member database remains to be identified.
+Current pilot: Google or email/password signup (verification/reset email), Apple after SDK setup, then one-time six-digit SMS for every user and admission by staff-pre-registered verified phone (D091–D095); magic links are dropped. International SMS delivery/cost/native fit remain current research dependencies; authoritative future membership/class eligibility remains separate.
 
-Numerical group-class capacities, editing/cancellation behavior, pilot class eligibility, notification timing/channel/preferences and staff powers remain open. Hebrew default and English secondary are confirmed; class capacity display is required. QR gate entry and gym promotions are preserved for the later roadmap under the latest appointment-only scope. Automatic exit and no website gate controls remain the recorded future gate direction.
+Numerical group-class capacities, editing/cancellation behavior, pilot class eligibility, later class notification timing/channel/preferences and class staff powers remain open; pilot notification policy follows D108–D112. Hebrew default and English secondary are confirmed; class capacity display is required. QR gate entry and gym promotions are preserved for the later roadmap under the latest appointment-only scope. Automatic exit and no website gate controls remain the recorded future gate direction.
 
 The user explicitly requires remaining in planning until they feel ready to build. No application building may start merely because documents exist. Current design: superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. Supporting notes: CLASSES_AND_NOTIFICATIONS.md and AUTH_AND_PILOT.md.
 
 ## Later staff/member flows, language and named pilot — October 11, 2026
 
-The latest user clarification supersedes customer-created individual appointments: **only staff create individual appointments** for specific members under appointment type/title. Company users have a calendar; members see their scheduled appointment/exercise list. Appointment types have distinct colors. Staff creation, moving and deletion notify the affected member in the app; logical cancellation with retained history is the proposed deletion behavior. Member cancellation/change rights remain open.
+D102 supersedes staff-only creation for assigned-trainer member self-booking; other creation follows D100/D103 for specific members under appointment type/title. Company users have a calendar; members see their scheduled appointment/exercise list. Appointment types have distinct colors. Staff creation, moving and deletion notify the affected member in the app; logical cancellation with retained history is the proposed deletion behavior. Members cannot move/cancel appointments (D104).
 
 Classes work through member self-enrollment: weekly schedule cards show class name, teacher, day/time and enrolled/total capacity. Teachers see upcoming assigned classes soonest first with full-name participant rosters and per-person WhatsApp reminder icons. WhatsApp Business API delivery is requested; prepared-message manual sending is acceptable for testing. Provider/configuration and messaging rules remain to be researched, with no integration created.
 
@@ -111,9 +111,9 @@ Use [docs/pilot](pilot/README.md) as the first-pilot index and [research](pilot/
 
 ## Latest authentication update — October 11, 2026
 
-The user explicitly selected **both** approved-email magic links and Google sign-in followed by SMS OTP for the appointment-only pilot. Offer optional passkey setup after successful sign-in. Known inactive members can log in with most member features restricted and a rejoin prompt. Pilot activity is managed manually; future activity comes from the authoritative membership backend. Identity, pilot admission, activity and staff permissions remain distinct.
+D091–D095 supersede the earlier dual-route proposal: Google or email/password signup (verification/reset email), Apple after SDK setup, then one-time six-digit SMS for every user and admission by staff-pre-registered verified phone (D091–D095); magic links are dropped. Offer optional passkey setup after successful sign-in. Known inactive members can log in with most member features restricted and a rejoin prompt. Pilot activity is managed manually; future activity comes from the authoritative membership backend. Identity, pilot admission, activity and staff permissions remain distinct.
 
-Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earlier email-only/future-only-SMS statements are superseded for this added pilot flow. Exact inactive feature rights, email-route phone verification, account linking, recovery and SMS supplier/costs remain unresolved. Current Supabase passkey support is experimental; provider/native fit is a research finding, not a selection or production approval. No authentication integration or SMS resource created.
+Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earlier email-only/future-only-SMS statements are superseded for this added pilot flow. D092/D097–D098 settle verified-phone linkage, manager in-person recovery and inactive access (existing records/notices, no new bookings by anyone). Safe method-linking mechanics and SMS supplier/costs remain unresolved. Current Supabase passkey support is experimental; provider/native fit is a research finding, not a selection or production approval. No authentication integration or SMS resource created.
 
 
 ## Latest research and common branch information
@@ -125,7 +125,7 @@ The appointment-only pilot remains individual appointments and notifications. Re
 
 ## Pilot audit reconciliation
 
-[End-to-end pilot audit](pilot/END_TO_END_AUDIT.md) distinguishes confirmed scope, corrected stale instructions and open decisions. Current pilot requires staff-only appointment creation and both email and Google/SMS login with optional user passkey setup; historical self-booking/email-only examples do not authorize implementation. Staff grants, identity linkage, inactive access, branch policies, notifications and operational ownership need explicit definition. This audit does not approve a build.
+[End-to-end pilot audit](pilot/END_TO_END_AUDIT.md) distinguishes confirmed scope, corrected stale instructions and open decisions. Current pilot follows role-specific creation including assigned-trainer member self-booking (D100–D103) and Google/email-password signup with verified-phone admission (D091–D095), optional user passkey setup; magic links are dropped. Historical examples do not authorize implementation. Remaining field grants, linking mechanics, branch policies, notification operations and launch ownership need definition; see the updated audit. This audit does not approve a build.
 
 
 ## Future main application — October 13, 2026

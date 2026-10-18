@@ -1,6 +1,6 @@
 # Staff and member experience — current planning requirements
 
-October 11, 2026. Explicit user requirements unless marked proposal/open. Planning only; no application or messaging integration has been built. D090–D107 now control pilot access and appointments; D102 supersedes the earlier staff-only trainer-session rule. Broader class/shift/content flows below remain later roadmap.
+October 11, 2026. Explicit user requirements unless marked proposal/open. Planning only; no application or messaging integration has been built. D090–D116 now control pilot access and appointments; D102 supersedes the earlier staff-only trainer-session rule. Broader class/shift/content flows below remain later roadmap.
 
 ## Pilot identity and presentation
 
@@ -14,19 +14,19 @@ The user supplied the logo below and explicitly requested its use. Preserve the 
 
 Source: user attachment codex-clipboard-794ba60d-1842-4665-9d39-72884189b461.png, October 11, 2026. This is the supplied logo, not a newly drawn or modified mark. Do not infer that it supplies official typography, a full brand guide or production artwork specifications.
 
-## Current pilot appointment rules — D090–D107
+## Current pilot appointment rules — D090–D116
 
 Roles: trainer, consultant, receptionist, manager; “provider” means trainer or consultant (D090). Managers maintain bilingual type names, colors and default durations; staff may change one appointment's duration (D099).
 
-Receptionists/managers book consultant meetings in consultant open availability (D100). Consultants record purchased workout counts and assign a trainer on the first-ever package or single workout (D101). Each trainer session uses one workout; booking stops at zero unless a manager overrides. This is a count record, not billing/POS or full workout management.
+Receptionists/managers book consultant meetings in consultant open availability (D100). Consultants record purchased workout counts and assign a trainer on the first-ever package or single workout (D101). Each trainer session uses one workout; booking stops at zero unless a manager overrides. This is a count record, not billing/POS or full workout management. Consultants may set an optional expiry date per package; expired workouts cannot be booked, and managers may extend expiry (D115).
 
-Active members self-book only their assigned trainer's open slots, within published periods and at least the manager-set hours ahead (D102, superseding D044 for trainer sessions). Staff are exempt from that minimum. Trainers book/move/delete their own trainees' sessions; consultants may book trainer sessions; receptionists do not handle trainer sessions; managers can do everything within authorized scope (D103). No new booking for inactive members by any actor until reactivated (D098).
+Active members self-book only their assigned trainer's open slots, within published periods and at least the trainer-set 6–36 h ahead, changeable only by that trainer (D102/D114, superseding D044 for trainer sessions). Staff are exempt from that minimum. Trainers book/move/delete their own trainees' sessions; consultants may book trainer sessions; receptionists do not handle trainer sessions; managers can do everything within authorized scope (D103). No new booking for inactive members by any actor until reactivated (D098).
 
 Members cannot move/cancel. Details offer “Message your trainer”: trainer WhatsApp if the trainer opts in, otherwise branch WhatsApp; consultant meetings use branch WhatsApp (D104). Trainer delete requires confirmation asking whether to return the workout, default yes, with the choice audited (D105). Cancelled appointments remain visible as cancelled; past appointments move to history without attendance/no-show tracking (D107).
 
-Trainers/consultants set default availability and period adjustments: weekly for trainers, two-weekly for consultants. Period changes lock two days before the period starts; only open availability is bookable, with no double-booking (D106). This is pilot booking availability, distinct from deferred employee availability/shift publishing. Exact period start day and lock-boundary interpretation still need specification; no shift constraint is inferred.
+Trainers/consultants set default availability and period adjustments: weekly for trainers, two-weekly for consultants. Only open availability is bookable, with no double-booking (D106). Weekly trainer and two-weekly consultant periods start Sunday in Asia/Jerusalem; availability locks and automatically publishes the Friday before, two days before start (D106/D112–D113). Staff may enter future availability ahead of time. Exact lock clock time and two-week cycle anchor remain to specify. This is pilot booking availability, distinct from deferred employee availability/shift publishing. No shift constraint is inferred.
 
-Company users have a scoped calendar with type colors/labels; members have their own upcoming/history list and assigned-trainer booking. Successful appointment creation/move/delete generates member notices, with transactional audit/outbox; delivery failure does not undo the booking. Timed reminders remain required.
+Company users have a scoped calendar with type colors/labels; members have their own upcoming/history list and assigned-trainer booking. Members receive reminders 24 h and 2 h before an appointment; offsets already passed at booking are skipped (D108). Reminders due 22:00–07:00 Asia/Jerusalem wait until 07:00; staff-caused change notices are immediate (D109). Use push plus an in-app notification inbox; SMS is only for sign-in codes (D110). Notify members when staff book/move/delete and at 1 workout left and 0; notify trainers when trainees self-book, and trainers/consultants before their availability lock (D111). On automatic publication, notify assigned trainees of trainer slots and receptionists of consultant availability (D112). Exact pre-lock reminder lead time, privacy and expiry/retry behavior remain to specify. Transactional audit/outbox keeps delivery failure independent of booking success.
 
 ```text
 MEMBER PHONE / WEB
@@ -59,15 +59,15 @@ Exact capacities, booking horizon, cancellations, waitlists, attendance and sche
 
 ## WhatsApp reminders: separate modes
 
-Confirmed direction: staff can send reminders through WhatsApp Business API; for testing, opening WhatsApp with a prepared message for manual sending is acceptable. Neither mode is integrated yet. Prefer the manual mode for pilot testing until the production sender, provider, account configuration and applicable messaging requirements are researched and chosen. No actual message has been sent.
+In the pilot, trainers have a per-appointment action opening WhatsApp with a prepared reminder to the trainee (D116). Opening is not sending or delivery; no WhatsApp Business API in the pilot. Business API remains a later production direction subject to supplier/account/messaging research. Neither mode is integrated; no actual message has been sent.
 
 In manual mode, the authorized staff member opens a prepared message and reviews/sends it in WhatsApp. Opening the link proves neither sending nor delivery; record preparation/opening only. The participant's destination phone number is exposed through the action even if its visual display is masked, so authorize contact access explicitly. Missing/unusable phone numbers disable the action with a clear explanation; do not fabricate one. Signup identity, verified admission phone and WhatsApp contact destination are distinct facts; they do not establish active membership or future class eligibility.
 
-Production mode needs a delivery adapter, recipient/contact authorization, sender identity, current provider rules, message/template and consent requirements, costs, retry/idempotency policy and receipt handling researched before implementation. No supplier, API pricing or template eligibility is claimed here. Decide whether WhatsApp supplements app reminders and how repeated manual clicks are handled. The roster icon requests a reminder for that participant; bulk messaging has not been requested.
+Production mode needs a delivery adapter, recipient/contact authorization, sender identity, current provider rules, message/template and consent requirements, costs, retry/idempotency policy and receipt handling researched before implementation. No supplier, API pricing or template eligibility is claimed here. Pilot manual WhatsApp supplements D108–D112 app notices; repeated-click handling and message wording remain to specify. The roster icon requests a reminder for that participant; bulk messaging has not been requested.
 
 ## Next consequential choices
 
-Resolve package expiry, trainer reassignment beyond managers, exact minimum-notice hours/period start day, remaining consultant-meeting move/delete grants and real type durations/buffers; actual class capacities and change/cancellation policies; member-data source and pilot class eligibility; authorized contact access and message wording; reminder timing; branch hours; bilingual title handling; recovery targets and infrastructure selection. The user controls readiness to build.
+Resolve trainer reassignment beyond managers, exact Friday lock clock time/two-week cycle anchor, expiry cutoff/existing-booking semantics, remaining consultant-meeting move/delete grants and real type durations/buffers; actual class capacities and change/cancellation policies; member-data source and pilot class eligibility; authorized contact access and message wording; pre-lock reminder lead time, privacy/expiry/retries and stale held reminders; branch hours; bilingual title handling; recovery targets and infrastructure selection. The user controls readiness to build.
 
 ## Employee app workspace added
 
@@ -81,4 +81,4 @@ Members can view manager-maintained gym opening hours accounting for Israeli hol
 
 ## Latest first-pilot filter
 
-This document preserves broader member/staff gym requirements. The latest [first pilot](pilot/README.md) is individual appointments and notifications only: role-scoped bookings, member assigned-trainer self-booking/lists/history, workout-count/trainer assignment, provider availability and verified-phone admission (D090–D107). Class rosters, shifts, hours/notices and gate are outside it. Refer to [pilot research](pilot/RESEARCH.md) before treating later navigation as a first-pilot task.
+This document preserves broader member/staff gym requirements. The latest [first pilot](pilot/README.md) is individual appointments and notifications only: role-scoped bookings, member assigned-trainer self-booking/lists/history, workout-count/trainer assignment, provider availability and verified-phone admission (D090–D116). Class rosters, shifts, hours/notices and gate are outside it. Refer to [pilot research](pilot/RESEARCH.md) before treating later navigation as a first-pilot task.

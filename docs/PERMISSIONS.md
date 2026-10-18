@@ -1,25 +1,32 @@
 # Permissions
 
-> Current pilot authority: D090–D107. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
+> Current pilot authority: D090–D116. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
 
 ## Pilot role capability matrix
 
 | Capability | Member | Trainer | Consultant | Receptionist | Manager |
 |---|---|---|---|---|---|
 | View appointments | Own existing/history, including inactive | Own trainees within scope | Authorized scope; detailed read fields still to specify | Authorized scope; detailed read fields still to specify | Managed scope |
-| Book trainer session | Own assigned trainer; credit, published/open period and minimum notice (D101–D102) | Own trainees (D103) | For member (D103) | No (D103) | Yes; credit override (D101/D103) |
+| Book trainer session | Own assigned trainer; unexpired credit, published/open period and trainer-set 6–36 h notice (D101–D102/D114–D115) | Own trainees (D103) | For member (D103) | No (D103) | Yes; credit override (D101/D103) |
 | Move/delete trainer session | No (D104) | Own trainees; confirm delete/credit choice (D103/D105) | No move/delete grant in D103 | No (D103) | Yes, within managed scope (D103) |
 | Book consultant meeting | No | No | No | Open consultant availability (D100) | Yes (D100) |
 | Enter purchased workout count / first trainer assignment | No | No | Yes (D101) | No | Yes (D103); reassignment beyond managers remains open |
 | Default/per-period provider availability | No | Own; weekly (D106) | Own; two-weekly (D106) | No | Managed scope; lock override not specified |
 | Register member phone | No | Yes | Yes | Yes | Yes (D094) |
 | Revoke admission / set active-inactive / in-person recovery | No | No | No | No | Yes; audited, revoke old sessions/passkeys on recovery (D094/D097) |
-| Manage type catalog / member minimum-notice hours | No | No | No | No | Yes (D099/D102) |
+| Manage type catalog | No | No | No | No | Yes (D099) |
+| Set trainee self-booking minimum notice | No | Own setting only, 6–36 h (D114) | No | No | No; only trainer changes it (D114) |
+| Set optional package expiry / extend expiry | No | No | Set optional expiry (D115) | No | Extend expiry (D115) |
+| Open prepared appointment WhatsApp reminder | No | Own trainee appointment; contact scope (D116) | No grant in D116 | No grant in D116 | No additional grant in D116 |
 | Change appointment duration | No | Authorized appointment | Authorized appointment | Authorized consultant appointment | Managed scope (D099) |
 
-No actor may create new bookings for inactive members (D098), including managers. Zero workout credit blocks trainer booking except manager override (D101). Staff have no D102 member minimum-notice restriction; open availability and no double-booking still apply. D100 specifies consultant-meeting creation; consultant-meeting move/delete grants beyond managers remain to clarify. “No grant” is not permission to infer one from provider category.
+No actor may create new bookings for inactive members (D098), including managers. Zero workout credit blocks trainer booking except manager override (D101). Expired workouts cannot be booked (D115); no expiry bypass is inferred from the zero-credit override. Weekly trainer and two-weekly consultant periods start Sunday in Asia/Jerusalem; availability locks and automatically publishes the Friday before, two days before start (D106/D112–D113). Staff may enter future availability ahead of time. Exact lock clock time and two-week cycle anchor remain to specify. Staff have no D102 member minimum-notice restriction; open availability and no double-booking still apply. D100 specifies consultant-meeting creation; consultant-meeting move/delete grants beyond managers remain to clarify. “No grant” is not permission to infer one from provider category.
 
 Members keep existing appointments/history/notices when inactive, cannot move/cancel, and contact the opted-in trainer WhatsApp or branch fallback; consultant meetings use branch WhatsApp (D098/D104). Trainer delete confirmation asks whether to return the workout, default yes, audited (D105). Past/cancelled records remain, without attendance tracking (D107). Staff SMS each sign-in or registered passkey follows D096; identity proof alone grants no staff role.
+
+## Pilot notification recipients and contact actions
+
+Members receive reminders 24 h and 2 h before an appointment; offsets already passed at booking are skipped (D108). Reminders due 22:00–07:00 Asia/Jerusalem wait until 07:00; staff-caused change notices are immediate (D109). Use push plus an in-app notification inbox; SMS is only for sign-in codes (D110). Notify members when staff book/move/delete and at 1 workout left and 0; notify trainers when trainees self-book, and trainers/consultants before their availability lock (D111). On automatic publication, notify assigned trainees of trainer slots and receptionists of consultant availability (D112). Exact pre-lock reminder lead time, privacy and expiry/retry behavior remain to specify. In the pilot, trainers have a per-appointment action opening WhatsApp with a prepared reminder to the trainee (D116). Opening is not sending or delivery; no WhatsApp Business API in the pilot. Authorize inbox reads, destinations and targets separately; receiving a notice grants no new record/contact permission.
 
 ## Earlier cross-branch proposal — superseded for pilot appointment capabilities
 
@@ -83,7 +90,7 @@ Class session/roster editing, enrollment, notification recipients/device registr
 
 ## Current experience authorization clarification — October 11, 2026
 
-D102 supersedes D044 for assigned-trainer self-booking; enforce credit, published open slots and manager-set notice on the backend. Other creation follows D100/D103. Members cannot move/cancel (D104). Staff calendars remain tenant/branch/capability scoped. Teachers see their assigned class sessions and necessary roster fields; assignment changes revoke access. Member weekly cards show counts, not other participants' identities. WhatsApp actions disclose a contact destination, requiring an explicit contact-use grant even if the number is visually hidden. Verified-phone admission does not grant staff or membership rights. See [current flows](STAFF_MEMBER_FLOWS.md).
+D102 supersedes D044 for assigned-trainer self-booking; enforce credit, published open slots and trainer-set 6–36 h notice, changeable only by the trainer (D114), and unexpired workouts (D115) on the backend. Other creation follows D100/D103. Members cannot move/cancel (D104). Staff calendars remain tenant/branch/capability scoped. Teachers see their assigned class sessions and necessary roster fields; assignment changes revoke access. Member weekly cards show counts, not other participants' identities. WhatsApp actions disclose a contact destination, requiring an explicit contact-use grant even if the number is visually hidden. Verified-phone admission does not grant staff or membership rights. See [current flows](STAFF_MEMBER_FLOWS.md).
 
 
 ## Employee work schedules — current added scope
