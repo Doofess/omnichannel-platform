@@ -18,11 +18,11 @@ Google/email-password/Apple establish an account identity; SMS proves possession
 
 All routes require the same initial phone/admission checks. Preserve an account with an unlisted phone without exposing member records. Do not auto-merge by matching names/emails or implement Google and SMS as independent logins that switch accounts. Safe method linking/unlinking, conflicting identities and recycled numbers still need technical rules.
 
-## Android, iOS and web flow
+## Android/iOS and staff Windows Electron flow — web revised by D146
 
 Sign up/sign in -> Google or verified email/password (Apple when ready) -> bound one-time six-digit phone verification -> registered-phone lookup -> admitted workspace or pending with WhatsApp/re-check. Subsequent staff sign-ins require SMS or a registered passkey (D096). Offer optional passkey setup on the established account. Recheck admission, activity and staff rights on protected operations, including existing sessions.
 
-Inactive users keep existing appointments/history/notices and see rejoin contact information. Unlisted phones, revoked admission and inactive members are distinct states. Unknown/unavailable status is not evidence of inactivity. Member activity must not silently revoke an unrelated employee workspace; apply its separate current staff grants.
+Inactive users keep existing appointments/history/notices and see rejoin contact information. Unlisted phones, revoked admission and inactive members are distinct states. Unknown/unavailable status is not evidence of inactivity. Member activity must not silently revoke an unrelated staff workspace (trainer, consultant, receptionist or manager); apply its separate current staff grants.
 
 Challenge TTL, resend/attempt limits, recent-authentication rules, stable passkey RP/domain/native associations, additional/removable credentials and detailed provider-session handling still require design. Manager recovery is settled by D097, while its implementation must prove session and credential revocation. Rejoin does not add billing.
 
@@ -50,10 +50,12 @@ Members receive reminders 24 h and 2 h before an appointment; offsets already pa
 
 ## Whole-branch onboarding and release — D118–D121
 
-Day one covers all branch staff and all members with packages, through public App Store/Google Play and web release. D121 imports existing member records, E.164 phones, remaining workouts, package expiry and assigned trainers from the gym system into a validated template before launch; staff fix leftovers manually. Import does not establish phone possession, active status or staff grants: retain bound SMS verification, admission checks and separate role administration. Proposed import review checks duplicate/existing phone collisions, unknown trainers and account-link conflicts without auto-merging by name/email; D140 assigns batch execution to developer/Claude and manager report approval before go-live; correction/merge/retention rules remain open. D137 gives managers staff/role administration with multiple roles. Real data stays out of Git and synthetic staging.
+Day one covers all branch staff and all members with packages, through public App Store/Google Play plus staff Windows Electron (D145); earlier public web release revised by D146. D121 imports existing member records, E.164 phones, remaining workouts, package expiry and assigned trainers from the gym system into a validated template before launch; staff fix leftovers manually. Import does not establish phone possession, active status or staff grants: retain bound SMS verification, admission checks and separate role administration. Proposed import review checks duplicate/existing phone collisions, unknown trainers and account-link conflicts without auto-merging by name/email; D140 assigns batch execution to developer/Claude and manager report approval before go-live; correction/merge/retention rules remain open. D137 gives managers staff/role administration with multiple roles. Real data stays out of Git and synthetic staging.
 
 Use [launch readiness](LAUNCH_READINESS.md) for store/reviewer access, ownership, account deletion, privacy/accessibility and operations blockers. Public distribution and business ownership are confirmed directions, not permission to create accounts, integrate or launch.
 
 ## D129–D140 planning authority
 
 For pilot booking, credits, availability, staff administration and import, read [pilot rules](README.md) and [model/API questions](DATA_MODEL_AND_API.md#8-decision-questions-resolved-partial-and-open). Staff may book drafts but cannot remove booked time; members reject overlaps; inclusive expiry, funding-preserving moves and confirmed trainer hand-off apply. Managers administer multiple staff roles. Import is an operator-run atomic batch with manager validation-report approval; no in-app import screen. D125/D132/D139 assumptions and remaining gaps are listed there. Planning only.
+
+D145–D146 add staff-only Windows Electron and remove the public/member web UI. Every role uses iOS/Android; all four staff roles may use Electron. Validate Electron system-browser OAuth/email callback binding, secure session storage, logout and optional passkey fit separately; browser WebAuthn evidence does not establish packaged Electron support. API/domain and necessary auth callback resources remain; their existence does not restore a public member UI.

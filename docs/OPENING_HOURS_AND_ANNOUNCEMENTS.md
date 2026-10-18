@@ -1,5 +1,7 @@
 # Gym opening hours and manager announcements — planning draft
 
+> Deferred roadmap: earlier web/client parity here is revised by D146 for the pilot. D145 Windows Electron is pilot-only for appointment workflows; this document does not commit these deferred features to that desktop app. Future main-app platform remains undecided.
+
 > Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); this document does not add its features to that pilot.
 
 October 11, 2026, Asia/Jerusalem. Planning only. The user added member-visible opening hours and manager-authored in-app broadcasts to the current feature scope. This does not activate the deferred gym-advertising/promotions system or authorize implementation.

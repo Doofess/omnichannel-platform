@@ -1,5 +1,7 @@
 # Customer channels and pilot infrastructure — design draft
 
+> Pilot client scope update: earlier public/member website and web app proposals in this document are revised by D146. D145 specifies iOS/Android for every role and pilot-only Windows Electron for all four staff roles; the API host remains without member UI. Historical proposal/source wording below is preserved.
+
 **Superseded by the later appointment/class/notification clarification.** Current draft: [appointments, classes, and notifications](2026-10-11-appointments-classes-notifications-design.md). QR entry and gym promotions remain future requirements; the current scope includes member group-class signup. The text below preserves the earlier planning state.
 
 Date: October 11, 2026, Asia/Jerusalem. **Status: draft for human review; not an approved implementation plan.**

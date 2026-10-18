@@ -1,6 +1,6 @@
 # Pilot product-quality plan — research recommendations
 
-October 11, 2026; scenarios updated October 19 for D090–D128. Quality recommendations are for human review, **not approved acceptance commitments and not tests already run**; cited D-numbers are confirmed business rules. Scope: individual appointments and notifications, including provider availability and workout-count support, Android/iOS/web. The [pilot index](README.md) is the scope boundary; [research](RESEARCH.md) and [sources](SOURCES.md) contain the supporting evidence.
+October 11, 2026; scenarios updated October 19 for D090–D128. Quality recommendations are for human review, **not approved acceptance commitments and not tests already run**; cited D-numbers are confirmed business rules. Scope: individual appointments and notifications, including provider availability and workout-count support, Android/iOS plus staff-only Windows Electron (D145; web target revised by D146). The [pilot index](README.md) is the scope boundary; [research](RESEARCH.md) and [sources](SOURCES.md) contain the supporting evidence.
 
 ## Priorities and choices
 
@@ -8,13 +8,13 @@ Latest baseline: D090–D128; [signup/verified-phone admission, optional passkey
 
 | Priority | Proposed quality requirement | Why / evidence | Reviewable outcome before implementation |
 |---|---|---|---|
-| P0 | Role-scoped staff bookings and member assigned-trainer self-booking on web/native (D100–D103) | User requirement; Acuity illustrates mobile staff tools | Annotated desktop and phone create/move/cancel/details wireframes |
+| P0 | Role-scoped staff bookings and member assigned-trainer self-booking on iOS/Android, plus Windows Electron for all four staff roles (D100–D103/D145; web revised by D146) | User requirement; Acuity illustrates mobile staff tools | Annotated desktop and phone create/move/cancel/details wireframes |
 | P0 | Hebrew RTL and readable type colors | User requirement; W3C bidi/color/target guidance | Hebrew-first screens with mixed email/phone/time examples and English variants |
 | P0 | Correct booking state, concurrency and rollback | Existing domain baseline; OWASP authorization | Explicit mutation/conflict/retry scenarios and confirmed permissions |
 | P0 | Google/email-password signup, Apple later, verified-phone admission, staff SMS/passkeys and current-access checks (D091–D096) | User requirement; iOS/Android verified-link docs | Handoff diagram for installed/missing app and expired/revoked access |
 | P0 | Honest notices and obsolete-reminder suppression | User requirement; Expo/APNs/FCM docs | Notification state model, payload/privacy choices and expiry/reminder rules |
 | P0 | Member data access independent of push consent | Platform behavior; Android/Apple permission docs | Denied-permission screen and account/device isolation cases |
-| P1 | Release-like Android/iOS and supported web test matrix | Expo/store guidance | Written device/browser/distribution plan, no provisioning yet |
+| P1 | Release-like Android/iOS and packaged Windows Electron test matrix (D145; web revised by D146) | Expo/store guidance | Written device/Windows version/distribution plan, no provisioning yet |
 | P1 | Operator support, bounded retries, recovery | Existing reliability priority | Chosen incident owner, sender/push visibility and measured recovery plan |
 | P1 | Trainer per-appointment manual WhatsApp reminder in pilot (D116) | User requirement; official click-to-chat | Contact permission, preview/missing-app states and honest action labels |
 | Later | Classes, shifts, hours/broadcast UI, gate, wider hubs | Latest pilot scope excludes them | Keep broader docs without pilot navigation/placeholders |
@@ -25,7 +25,7 @@ P0 indicates proposed release-blocking importance, not consent to start implemen
 
 ### Staff/member appointment flows
 
-1. Approved member opens their upcoming list on Android, iOS and web; only their records appear. An empty list offers assigned-trainer booking when eligible, with explicit zero-credit/inactive/no-assignment states (D098/D101–D102).
+1. Approved member opens their upcoming list on Android and iOS (store apps only, D146); only their records appear. An empty list offers assigned-trainer booking when eligible, with explicit zero-credit/inactive/no-assignment states (D098/D101–D102).
 2. Authorized trainer books an own trainee on phone/desktop; consultant may book trainer sessions, receptionist cannot. Only receptionist/manager books consultant meetings (D100/D103); receptionist, manager or the meeting's consultant may move/cancel with confirmation and member notification (D122). Service duration and provider identity are authoritative, not changed through manipulated client fields.
 3. Two staff race for the same provider interval: exactly one mutation succeeds; the losing form preserves input and explains the conflict. Different providers can book independently; overlapping appointments for the same member require a warning and booker confirmation (D123). D130 rejects member self-booking overlap with an explanation; staff keep D123 warn-and-confirm. Cross-branch provider overlap is denied.
 4. Moving an appointment shows the old/new local time. A conflicting move fails with the original appointment intact. Repeated taps/retries do not create extra appointments or logical notices.
@@ -35,7 +35,7 @@ P0 indicates proposed release-blocking importance, not consent to start implemen
 
 ### Login, links and reminders
 
-8. Google/email-password signup with verification/reset email (Apple when ready) works across native/web handoff. Every route requires bound phone verification and pre-registered-phone admission; no magic-link route. Wrong account, expired code and revoked admission cannot expose records (D091–D095).
+8. Google/email-password signup with verification/reset email (Apple when ready) works across mobile and staff Electron authentication handoff (earlier web flow revised by D146). Every route requires bound phone verification and pre-registered-phone admission; no magic-link route. Wrong account, expired code and revoked admission cannot expose records (D091–D095).
 9. Android/iOS notifications allowed, denied and later revoked all leave appointment data usable. Test foreground, background, locked/terminated state and multiple registered devices. Do not claim every state must deliver at an exact time.
 10. Appointment moved/cancelled before a due reminder: old job invalidated, current notice/reminder correct. Provider-accepted old pushes may still arrive; opening always retrieves authorized current state.
 11. Duplicate workers/retries, out-of-order notices and temporary provider outages: stable logical delivery keys; bounded expiry/retries; no promise of device exactly-once. Invalid destinations retired; failed delivery does not roll back a booking.
@@ -46,7 +46,7 @@ P0 indicates proposed release-blocking importance, not consent to start implemen
 
 14. Asia/Jerusalem DST boundaries, midnight/date rollover and device timezone different from gym timezone: displayed day/time stay consistent. No importing foreign default week/hours policies.
 15. Long Hebrew names mixed with Latin titles, email and international phone fields remain legible. Locale switching changes presentation rather than booking instant or permission.
-16. Keyboard-only web, VoiceOver, TalkBack, large text, reduced motion and one-handed phone: complete creation/move/cancel without drag, color discrimination or precision tapping. Past records remain readable.
+16. Keyboard-only Windows Electron with a screen reader, VoiceOver, TalkBack, large text, reduced motion and one-handed phone: complete creation/move/cancel without drag, color discrimination or precision tapping. Past records remain readable.
 17. Dense overlapping events for different providers, empty days and long lists do not freeze navigation or hide current filters. Measure actual pilot volume before selecting complex resource views.
 
 These will require meaningful domain/database and end-to-end tests when implementation is authorized. For planning, first walk the scenarios through synthetic annotated wireframes; do not write implementation-mirroring tests or claim a library passes them.
@@ -57,13 +57,13 @@ These will require meaningful domain/database and end-to-end tests when implemen
 |---|---|---|
 | Correctness/security | Zero known duplicate-booking, lost-original-reschedule or cross-user/tenant leaks in acceptance suite | Passing tests is not proof every production case is covered |
 | Human task success | Representative members understand their next appointment; staff complete core tasks unaided | Set numeric success/time thresholds after first observations, not from competitor marketing |
-| Web responsiveness | Reference p75 LCP <=2.5s, INP <=200ms, CLS <=0.1 | Web field metrics; small pilot sampling may need lab/device checks too; not native metrics |
+| Windows Electron responsiveness | Measure startup, calendar/list interaction, memory and hangs in the packaged app | Earlier public-web Core Web Vitals gate revised by D146; choose budgets from actual staff Windows devices |
 | Native quality | Record cold/warm startup, navigation jank, crash/hang rates by OS/device/build | Set budgets from actual devices; do not assert universal 60fps/crash-free performance |
 | Notice pipeline | Event-to-job and job-to-provider timing, overdue jobs, provider rejection rate | Provider acceptance is not human receipt; separate OS-disabled cases |
 | Usability friction | Wrong date/member/provider selections, repeated save attempts, login recovery failures | Use privacy-preserving counts; avoid raw user/session recording by default |
 | Support/recovery | Staff can diagnose failed notice vs failed booking; chosen restore drill succeeds | Recovery objectives/incident owner still need selection |
 
-Sources for performance reference: [web.dev thresholds](https://web.dev/articles/defining-core-web-vitals-thresholds), [React Native performance](https://reactnative.dev/docs/performance.md). Notification evidence: [Expo receipts](https://docs.expo.dev/push-notifications/sending-notifications/), [FCM lifetime](https://firebase.google.com/docs/cloud-messaging/customize-messages/setting-message-lifespan).
+Earlier [web.dev thresholds](https://web.dev/articles/defining-core-web-vitals-thresholds) are historical web research, revised by D146. Mobile performance reference: [React Native performance](https://reactnative.dev/docs/performance.md). Notification evidence: [Expo receipts](https://docs.expo.dev/push-notifications/sending-notifications/), [FCM lifetime](https://firebase.google.com/docs/cloud-messaging/customize-messages/setting-message-lifespan).
 
 ## Planned human research and launch preparation
 
@@ -108,7 +108,7 @@ Remaining policy values/mechanics are recorded in the [updated audit](END_TO_END
 
 ## Added D117–D128 scenarios for later validation
 
-These are proposed QA scenarios, not tests performed. Public whole-branch scope is confirmed: all staff and package-holding members from day one on Android/iOS/web (D118–D119). Use actual branch volume estimates for future load/recovery acceptance; numeric targets remain open. [Launch readiness](LAUNCH_READINESS.md) supplies release/operations blockers and required evidence.
+These are proposed QA scenarios, not tests performed. Public whole-branch scope is confirmed: all staff and package-holding members from day one on Android/iOS plus staff-only Windows Electron (D145; web target revised by D146) (D118–D119). Use actual branch volume estimates for future load/recovery acceptance; numeric targets remain open. [Launch readiness](LAUNCH_READINESS.md) supplies release/operations blockers and required evidence.
 
 - **SMS route (D117):** validate Twilio Verify through Supabase's native adapter for bound initial OTP and repeat staff sign-in, international destinations, resend/race/abuse limits and outages. Compare 019/Inforu quotes and plan Send SMS hook switching without changing verified identity/admission. No real SMS sent in planning.
 - **Business/public release (D119–D120):** verify the user's business owns store/Supabase/SMS/domain accounts; public reviewer journeys, privacy/deletion/accessibility evidence and operational recovery have owners. Public signup never bypasses phone admission or grants staff rights.
@@ -126,3 +126,10 @@ These are proposed QA scenarios, not tests performed. Public whole-branch scope 
 Additional future acceptance cases: authorized staff draft booking succeeds while member draft booking fails; template/period edits removing booked draft time roll back; publication preserves booking/credit without duplicate creation notices. A new provider receives only the regular Friday publication notice (D129/D134/D139). Hand-off rejects unpublished/occupied targets and rolls back; success notifies member/both trainers and preserves assignment (D136). Managers add/deactivate staff and grant/revoke several scoped roles; revoked roles lose current access while other roles are independently checked (D137). These are planned, not executed tests.
 
 For pilot booking, credits, availability, staff administration and import, read [pilot rules](README.md) and [model/API questions](DATA_MODEL_AND_API.md#8-decision-questions-resolved-partial-and-open). Staff may book drafts but cannot remove booked time; members reject overlaps; inclusive expiry, funding-preserving moves and confirmed trainer hand-off apply. Managers administer multiple staff roles. Import is an operator-run atomic batch with manager validation-report approval; no in-app import screen. D125/D132/D139 assumptions and remaining gaps are listed there. Planning only.
+
+## D143–D146 validation additions
+
+- Verify every role's authorized workflows on both Android and iOS, plus every trainer/consultant/receptionist/manager workflow in packaged Windows Electron. Members have no desktop/public web UI; the API host serves no member UI (D146).
+- Check mostly white light mode with black/yellow accents; yellow is never text on white. Check inverted white/black dark mode, retained yellow, system-following behavior and Account light/dark/system override, including restart, RTL and contrast. Exact tokens remain proposals.
+- Validate Electron auth/OTP/email callback and optional passkeys, logout and secure credential storage, external WhatsApp actions, inbox refresh and API compatibility. Renderer/IPC boundaries, navigation and external-link handling need a security design and packaged-runtime evidence.
+- Plan business-controlled Windows code signing certificate, installer install/uninstall/upgrade and auto-update channel checks, including signature verification, interrupted/failed updates and recovery. Supported Windows versions, tooling, distribution/update hosting and desktop notification transport remain open. No builds or tests have occurred.

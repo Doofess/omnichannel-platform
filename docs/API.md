@@ -6,7 +6,7 @@ Source: M022 booking contract and M016 future terminal adapter. Contracts below 
 
 ## Booking endpoint catalog
 
-Base path: `/api/v1`. Web and mobile use identical stable identifiers and contracts. Authenticate protected operations and evaluate tenant, branch, role, ownership, and field permissions on the server.
+Base path: `/api/v1`. iOS/Android and staff-only Windows Electron use identical stable identifiers and contracts (D145); the earlier public web client is revised by D146. Authenticate protected operations and evaluate tenant, branch, role, ownership, and field permissions on the server.
 
 | Method | Path under `/api/v1` | Purpose |
 |---|---|---|

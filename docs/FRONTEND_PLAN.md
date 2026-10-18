@@ -1,35 +1,30 @@
-# Desktop web and phone frontends — current planning baseline
+# Windows Electron and phone frontends — current planning baseline
 
-October 11, 2026, Asia/Jerusalem. **Planning only; no UI or product code built.** This document consolidates the broader gym-product role/channel design and supersedes earlier customer-only or staff-web-only sketches. **Latest pilot boundary: [individual appointments and notifications only](pilot/README.md)**; classes/shifts/hours/broadcast UI and gate do not enter the first pilot. Current targets Android/iOS/web; larger future channels platform undecided. Confirmed: the user wants all staff and manager workflows on both desktop web and the phone app. Layouts/navigation below are proposals for review, not finalized visual designs.
+October 11, 2026, Asia/Jerusalem. **Planning only; no UI or product code built.** This document consolidates the broader gym-product role/channel design and supersedes earlier customer-only or staff-web-only sketches. **Latest pilot boundary: [individual appointments and notifications only](pilot/README.md)**; classes/shifts/hours/broadcast UI and gate do not enter the first pilot. D145 confirms complete iOS/Android workflows for every role and Windows-only Electron for all four staff roles; earlier desktop/member web targets are revised by D146. Larger future channels platform remains undecided. Layouts/navigation below are proposals for review, not finalized visual designs.
 
-## Shared experience and channel boundaries
+## Shared experience and channel boundaries — D143–D146
 
-One platform with member, employee/provider/teacher and manager workspaces, available according to verified capabilities. Proposed: one native app with role-aware navigation and a corresponding responsive website, rather than separate member/staff apps. Someone with both member and staff rights can explicitly switch workspace; switching does not change backend authorization. Staff sign-in requires SMS each time or a registered passkey (D096); admission follows verified pre-registered phones (D092–D095); member login or department affiliation must not grant staff tools.
+Every role completes all authorized pilot workflows in the iOS/Android app. Trainers, consultants, receptionists and managers also use a Windows-only Electron desktop app (D145). Electron is pilot-only, in its own monorepo folder such as `apps/desktop`, sharing the booking domain, API client and Hebrew strings. Members use store apps only; the API host stays without a member UI. Earlier public/member web and responsive phone web promises are **revised by D146**. The future main application's platform remains undecided.
 
-All views use Hebrew by default with RTL layout and English as secondary with LTR. Language changes do not change business timezone: Asia/Jerusalem. The supplied Gold's Gym logo and proposed black/yellow pilot branding apply consistently across devices. Appointments retain distinct type colors and text labels; use yellow as a brand accent rather than making every status/type yellow. Typography, exact colors and final screen styling remain to be chosen.
+One role-aware phone app remains the navigation proposal. Member/staff workspace switching does not change backend permissions. Staff sign-in follows D096; admission follows D092–D095. No desktop member workspace is planned. Classes, employee shifts, hours and announcements below remain broader roadmap sketches, outside the pilot; their future channels need a separate decision and are not Electron commitments.
 
-Desktop web and native phone app support the same authorized business workflows. Responsive mobile web is proposed to support those web workflows too, using narrow-screen layouts; it does not become a native app or inherit native-only integrations. QR gate entry stays on the future native-phone roadmap and has no website flow. Phone app notifications are confirmed; web push is not requested or selected. Opening current records, hours and announcements never depends on successful push delivery.
+Hebrew/RTL is default, English/LTR secondary; schedules remain Asia/Jerusalem. Use the supplied logo unchanged. D143 confirms mostly white with black and yellow accents, replacing the older proposed black/yellow direction. Yellow is never text on white. D144 dark mode swaps white and black, retains yellow and follows the device; Account provides light/dark/system selection. Exact tokens await contrast checks in both modes. Appointment types keep distinct colors and text labels.
 
-| Role / workflow | Desktop web | Native phone app | Responsive phone browser |
-|---|---|---|---|
-| Member: own appointments | Upcoming/history, assigned-trainer booking/credit, detail/contact (D101–D104) | Same lists/detail and booking | Same web workflow, stacked layout |
-| Member: classes | Weekly schedule, session detail, self-signup, own enrollments | Day selector + weekly list, detail, signup, own enrollments | Same web workflow, narrow layout |
-| Member: hours/announcements | Current/next week and notices; proposed member parity | Hours popup/fade idea and notices | Same proposed web content |
-| Staff: appointments | Role-scoped calendar, member lookup, authorized booking/move/delete (D100/D103) | Same authorized operations through day agenda/forms | Same web workflow, day-first layout |
-| Provider: booking availability | Default/period editor; weekly trainer, two-weekly consultant; lock status (D106) | Same editor in dated interval forms | Same web workflow |
-| Consultant / manager: workout counts and trainer | Member record, purchased count, first trainer assignment (D101) | Same focused member forms | Same web workflow |
-| Teacher: own classes/rosters | Soonest-first sessions, participant names/WhatsApp action | Same ordered sessions, participant rows/WhatsApp action | Same web workflow |
-| Employee: availability/shifts | Own submission, deadline, own-team published roster | Same submission/deadline/team roster and my shifts | Same web workflow |
-| Manager: weekly shifts | Availability review, draft roster, all-department view, preview/publish | All same operations through compact screens | Same web workflow |
-| Authorized manager: hours/announcements | Regular/special hours, conflict review, announcement preview/publish | Same complete operations | Same web workflow |
-| Action/timed push delivery | Not required; current data remains visible | Required delivery direction; provider/settings open | Not required; browser push undecided |
-| Future QR entry | No | Later, display QR for reader; entry only | No |
+| Pilot role / workflow | Windows-only Electron | iOS / Android app |
+|---|---|---|
+| Member: own appointments | No member UI (D146) | Upcoming/history, assigned-trainer booking/credit, detail/contact, account and inbox |
+| Trainer | All authorized own-session, trainee, availability and manual WhatsApp actions | Same complete workflows via day agenda/forms |
+| Consultant | All authorized meeting/session, availability, package/count and assignment actions | Same complete workflows |
+| Receptionist | All authorized consultant meeting, member lookup and phone registration actions | Same complete workflows |
+| Manager | All authorized appointment, package, type, admission/recovery and multi-role staff administration | Same complete workflows; operator import has no app screen |
+| Notifications | Inbox/current data available; desktop delivery transport remains open | Required push plus inbox; denied push never hides current records |
+| Account appearance | Light/dark/system | Light/dark/system, device-following default |
 
-Confirmed member web parity covers appointments/classes; parity for newly added hours/announcements is recommended here. Staff/manager business-workflow parity across desktop/app is explicit. Class-schedule publishing belongs to an authorized management capability; which staff receive that grant remains open. No payment, membership billing, commercial advertisements or payroll screen is added.
+QR stays native-phone-only and later. D145 changes devices, not permissions: “everything” means each role's authorized operations. No payment, billing, shifts, class or broadcast screens enter the pilot.
 
-## Navigation proposals
+## Broader roadmap navigation proposals — earlier web channels revised by D146
 
-| Workspace | Desktop web | Phone app / narrow web |
+| Workspace | Earlier desktop sketch (web revised by D146) | Phone app sketch (broader roadmap) |
 |---|---|---|
 | Member | Sidebar: Home, My appointments, Classes, Hours & notices, Account | Bottom navigation: Home, My appointments, Classes, More; hours/notices accessible from Home and More |
 | Staff / teacher | Sidebar: Today, Appointments, My classes if assigned, Work schedule, Account | Bottom navigation: Today, Appointments, Work, More; assigned classes/rosters reachable from Today and More |
@@ -37,10 +32,10 @@ Confirmed member web parity covers appointments/classes; parity for newly added 
 
 Branch/organization context stays visible. Hide irrelevant capabilities rather than showing every employee manager controls. Team scheduling, provider appointments and gym opening hours have distinct labels; “calendar” must not ambiguously refer to all three. One notification destination may route to different authorized workspaces, but cannot reveal private data while switching accounts/roles.
 
-## Representative desktop and phone layouts
+## Representative layouts — broader roadmap context, not pilot scope
 
 ```text
-DESKTOP MEMBER — Hebrew layout places sidebar at the right
+EARLIER DESKTOP MEMBER — revised by D146; no pilot member desktop UI
 Main area                                      | Right sidebar
 Branch / dated week / language                 | Home
 Next appointment | Enrolled upcoming class     | My appointments
@@ -77,7 +72,7 @@ Add/edit shift -> validation/conflicts -> weekly preview -> Publish
 
 These are information-layout sketches, not rendered mockups. Phone users can complete every required operation without dragging tiny calendar cells or opening a desktop screen.
 
-## Essential journeys and screen states
+## Essential journeys and screen states — classes/shifts/hours/notices deferred
 
 1. **Pilot login:** Google/email-password signup with verification/reset email, Apple after SDK setup -> bound one-time six-digit phone verification -> registered-phone admission or pending with branch WhatsApp/re-check (D091–D095). Staff repeat SMS every sign-in unless a registered passkey replaces it (D096). Optional passkey enrollment; in-person manager recovery with audited session/passkey revocation (D097). Show wrong account/code, expiry/resend, revoked admission and verification-unavailable states; no magic-link route.
 2. **Member appointment booking/viewing:** upcoming/history -> detail -> provider/type/time/status and WhatsApp contact. Book trainer screen shows assigned trainer, remaining workouts, published open slots and trainer-set 6–36 h minimum notice (D101–D102/D114). Zero credit/expired package/inactive/no assignment/unpublished period/unavailable slot get explicit states and backend denial; members cannot move/cancel (D098/D104). Trainer WhatsApp requires opt-in, else branch fallback; consultant meetings use branch WhatsApp. Past/cancelled records remain; no attendance/no-show controls (D107).
@@ -98,7 +93,7 @@ Consultants open a scoped member record to enter purchased workout count and ass
 
 Only trainers edit their own 6–36 h member self-booking notice (D114), on desktop and phone. Managers maintain Hebrew/English type names and colors/default durations (D099), register/revoke admission, set activity and perform in-person recovery (D094/D097). All staff can register member phones. Staff forms allow authorized appointment duration changes (D099). Manager credit override cannot bypass inactive booking denial (D098).
 
-Pilot notifications: Members receive reminders 24 h and 2 h before an appointment; offsets already passed at booking are skipped (D108). Reminders due 22:00–07:00 Asia/Jerusalem wait until 07:00; drop a held reminder if it would arrive at or after the appointment start (D109/D127). Staff-caused change notices are immediate. Use push plus an in-app notification inbox; SMS is only for sign-in codes (D110). Notify members when staff book/move/delete and at 1 workout left and 0; notify trainers when trainees self-book, and trainers/consultants before their availability lock (D111). On automatic publication, notify assigned trainees of trainer slots and receptionists of consultant availability (D112). Trainers and consultants receive the pre-lock reminder Wednesday 18:00 Asia/Jerusalem (D126). Notification privacy and remaining expiry/retry behavior still need specification. Expose the inbox on web and phone; native push does not imply browser push. In the pilot, trainers have a per-appointment action opening WhatsApp with a prepared reminder to the trainee (D116). Opening is not sending or delivery; no WhatsApp Business API in the pilot.
+Pilot notifications: Members receive reminders 24 h and 2 h before an appointment; offsets already passed at booking are skipped (D108). Reminders due 22:00–07:00 Asia/Jerusalem wait until 07:00; drop a held reminder if it would arrive at or after the appointment start (D109/D127). Staff-caused change notices are immediate. Use push plus an in-app notification inbox; SMS is only for sign-in codes (D110). Notify members when staff book/move/delete and at 1 workout left and 0; notify trainers when trainees self-book, and trainers/consultants before their availability lock (D111). On automatic publication, notify assigned trainees of trainer slots and receptionists of consultant availability (D112). Trainers and consultants receive the pre-lock reminder Wednesday 18:00 Asia/Jerusalem (D126). Notification privacy and remaining expiry/retry behavior still need specification. Expose the inbox on the phone app and staff Windows Electron; desktop notification delivery remains open (D145); earlier web inbox revised by D146. In the pilot, trainers have a per-appointment action opening WhatsApp with a prepared reminder to the trainee (D116). Opening is not sending or delivery; no WhatsApp Business API in the pilot.
 
 Pilot navigation adds Book trainer to member appointments, My availability for trainers/consultants, and member count/assignment forms for consultants/managers. Broader navigation/layout sketches above include deferred features and are not pilot tabs. Member detail uses “Message your trainer”/branch contact; the common branch map placement remains open separately.
 
@@ -115,13 +110,13 @@ Pilot navigation adds Book trainer to member appointments, My availability for t
 
 ## Shared frontend foundation — proposal
 
-Share API contracts, validation, localization keys, semantic colors/tokens and business-state definitions between web and native. Use native controls and responsive web controls suited to their platforms; sharing domain logic does not require identical rendered widgets. Neither frontend owns capacity, deadline, membership or staff-scope authority. Both consume the same authorized current state and permissions.
+Share booking domain, API client, Hebrew strings, contracts, validation and semantic tokens between mobile and pilot Windows Electron (D145). Use native controls and Electron renderer controls suited to their platforms; earlier public web controls revised by D146; sharing domain logic does not require identical rendered widgets. Neither frontend owns capacity, deadline, membership or staff-scope authority. Both consume the same authorized current state and permissions.
 
-Technical framework/runtime choices remain the existing proposals, not approved implementation. One phone app with role switching versus separate distributions, safe account-linking mechanics, exact navigation names, typography/type-color palette, portrait/landscape/tablet behavior, popup triggers, announcement language fallback and final mutation/override policies remain open.
+D145 selects Windows Electron for pilot staff; other framework/runtime choices remain proposals, not approved implementation. One phone app with role switching versus separate distributions, safe account-linking mechanics, exact navigation names, typography/type-color palette, portrait/landscape/tablet behavior, popup triggers, announcement language fallback and final mutation/override policies remain open.
 
 ## Review outcome and readiness
 
-Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements on member web and one role-aware app remain explicit proposals.
+Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements remain deferred roadmap proposals; their earlier member web presentation is revised by D146. One role-aware phone app remains a proposal.
 
 Before implementation, walk through representative member/staff/teacher/manager scenarios on desktop and phone wireframes using synthetic data, including keyboard/RTL/reduced-motion behavior, permission denial, stale data and conflict recovery. Written plans and future visual mockups do not count as tested application flows. Readiness to build remains the user's decision.
 
@@ -134,7 +129,7 @@ Existing component/icon/font assets are compared in [UI_LIBRARIES_AND_ASSETS.md]
 
 ## D117–D128 pilot screen and release additions
 
-Whole-branch rollout includes all staff and package-holding members from day one, on public App Store, Google Play and web under the user's own business accounts (D118–D120). Distribution is settled; one role-aware app versus separate role distributions remains a design proposal. Twilio Verify via Supabase's native adapter is the planning route, with 019/Inforu quotes in parallel and Send SMS hook switch path (D117); native/passkey fit still needs proof.
+Whole-branch rollout includes all staff and package-holding members from day one, on public App Store and Google Play plus staff-only Windows Electron (D145; public web revised by D146), under the user's own business accounts (D118–D120). Distribution is settled; one role-aware app versus separate role distributions remains a design proposal. Twilio Verify via Supabase's native adapter is the planning route, with 019/Inforu quotes in parallel and Send SMS hook switch path (D117); native/passkey fit still needs proof.
 
 - **Import operator process (D121/D140):** no in-app upload/import screen on desktop or phone. Developer/Claude runs one atomic template batch after validation and manager review/approval of the report before go-live. Post-launch corrections use authorized manual member/package/staff forms. Exact report approval capture, mapping/cutover/re-import and retention safeguards remain open.
 - **Consultant meeting change (D122):** receptionist, manager or that meeting's consultant reviews old/new time or cancellation -> confirms -> saves -> member notified. Members remain unable to move/cancel.

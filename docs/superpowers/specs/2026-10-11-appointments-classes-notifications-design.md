@@ -1,14 +1,14 @@
 # Appointment system, gym classes, and phone notifications — design draft
 
-Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building until the user explicitly says they are ready.** This draft is for discussion, not an approved implementation plan. **It describes the broader gym product. Latest first-pilot scope is individual appointments and notifications only; use [the pilot index](../../pilot/README.md) to filter this design.** Classes, shifts, hours/broadcast UI and gate entry are not first-pilot features. Android/iOS/web applies to the current product; future larger channels platform remains undecided.
+Date: October 11, 2026, Asia/Jerusalem. **Planning only. Do not begin building until the user explicitly says they are ready.** This draft is for discussion, not an approved implementation plan. **It describes the broader gym product. Latest first-pilot scope is individual appointments and notifications only; use [the pilot index](../../pilot/README.md) to filter this design.** Classes, shifts, hours/broadcast UI and gate entry are not first-pilot features. Android/iOS plus staff-only Windows Electron (D145; web target revised by D146) applies to the current product; future larger channels platform remains undecided.
 
 ## Current intent and confirmed scope
 
-Build for **Israel first**, starting at Gold's Gym Landmark TLV, Israel, near Sarona Market (user-supplied pilot identity), then the chain, then independent chains. Keep customer phone and web channels simple and share their booking logic. Both Claude and Codex must leave readable project notes in the same repository.
+Build for **Israel first**, starting at Gold's Gym Landmark TLV, Israel, near Sarona Market (user-supplied pilot identity), then the chain, then independent chains. Keep pilot phone and staff Windows Electron clients simple and share booking domain, API client and Hebrew strings (D145); earlier customer web revised by D146. Both Claude and Codex must leave readable project notes in the same repository.
 
-The current planned scope includes staff-created individual appointments, member class signup, timed/action phone notifications, employee weekly availability/shifts, member opening hours and manager in-app announcements. All staff and manager workflows belong on both desktop web and phone app (explicit user choice). Members do not create individual appointments. This expands the earlier appointment-only scope; QR entry and commercial promotions remain later. See [current frontend plan](../../FRONTEND_PLAN.md) for the consolidated role/channel navigation and complete flows.
+The current planned scope includes staff-created individual appointments, member class signup, timed/action phone notifications, employee weekly availability/shifts, member opening hours and manager in-app announcements. All staff and manager workflows belong on both Windows Electron and iOS/Android app for pilot staff (D145; desktop web revised by D146) (explicit user choice). Members do not create individual appointments. This expands the earlier appointment-only scope; QR entry and commercial promotions remain later. See [current frontend plan](../../FRONTEND_PLAN.md) for the consolidated role/channel navigation and complete flows.
 
-| Capability | Current customer phone | Current customer website | Status |
+| Capability | Current customer phone | Earlier customer website (revised by D146; no pilot UI) | Status |
 |---|---|---|---|
 | View own individual appointments | Appointment list | Appointment list | Staff alone create appointments; member change/cancellation rights open |
 | Browse gym weekly class schedule and enroll | Yes | Yes | Explicit class clarification; member eligibility required |
@@ -34,27 +34,27 @@ Classes: weekly timetable -> session detail -> eligibility -> sign up
 My schedule: individual appointments + enrolled classes -> current detail; change powers open
 Notifications: notification state/preferences; open current booking detail
 
-CUSTOMER WEBSITE
+EARLIER CUSTOMER WEBSITE — revised by D146; no pilot UI
 Appointments | weekly classes | my schedule | account
 Same authoritative booking/enrollment data and customer permissions
 
-STAFF / MANAGER — DESKTOP WEB AND PHONE APP
+STAFF / MANAGER — PILOT WINDOWS ELECTRON AND PHONE APP (D145; web revised by D146)
 Branch calendars | authorized customer lookup | book on customer's behalf
 Provider hours/exceptions | offerings | booking policies
 Class weekly templates + dated sessions | roster | safe schedule changes; grants open
 ```
 
-These are sketches, not final navigation or UI designs. A salesperson can be the provider of a sales consultation. That classification does not grant receptionist/admin powers. Staff and managers have authorized workspaces on both web and phone app. Member navigation stays separate; one role-aware app is proposed, not yet a selected distribution strategy. Desktop uses calendars/grids; phone uses day views/lists and focused forms for the same workflows.
+These are sketches, not final navigation or UI designs. A salesperson can be the provider of a sales consultation. That classification does not grant receptionist/admin powers. Staff and managers have authorized pilot workspaces on Windows Electron and iOS/Android (D145; earlier web revised by D146). Member navigation stays separate; one role-aware app is proposed, not yet a selected distribution strategy. Desktop uses calendars/grids; phone uses day views/lists and focused forms for the same workflows.
 
 ## Recommended architecture
 
-Keep the existing managed proposal: TypeScript/pnpm monorepo, Next.js web and initial `/api/v1`, Expo customer mobile, Supabase PostgreSQL/Auth, Drizzle/SQL, Zod, versioned contracts, and framework-independent booking rules. Infrastructure options and costs remain in [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+Keep the existing managed proposal: TypeScript/pnpm monorepo, Next.js API host without member UI (earlier Next.js web revised by D146), Expo iOS/Android for every role and pilot-only Windows Electron for all four staff roles in `apps/desktop`, sharing booking domain, API client and Hebrew strings (D145), Supabase PostgreSQL/Auth, Drizzle/SQL, Zod, versioned contracts, and framework-independent booking rules. Infrastructure options and costs remain in [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
 
 ```mermaid
 flowchart LR
-  Phone[Customer phone] --> API[Shared versioned API]
-  Web[Customer website] --> API
-  Staff[Staff web] --> API
+  Phone[iOS Android - every role D145] --> API[API host - no member web UI D146]
+  Staff[Windows Electron - pilot staff only D145] --> API
+  %% Earlier customer and staff web nodes revised by D146
   API --> Appointment[Individual appointment domain]
   API --> Classes[Class sessions and enrollment]
   Classes --> Eligibility[Gym membership eligibility source: to identify]
@@ -135,7 +135,7 @@ See [staff/member flows and brand asset](../../STAFF_MEMBER_FLOWS.md) for the la
 
 ## Later scope addition: employee weekly work schedules
 
-The latest user adds employee-only app scheduling alongside the existing appointment/class features. Employees submit upcoming-week availability until a manager-defined cutoff; managers create and publish weekly shifts. Publication notifies employees with at least one shift in that week. Departments see their own colleagues' shifts; managers see all departments within their authorized scope; members cannot use this feature. See [employee scheduling draft and sketches](../../EMPLOYEE_SCHEDULING.md). The earlier customer-simple-app/staff-web-only sketches do not exclude this newly requested employee app workspace. Employee login remains open; full staff/manager web and app workflow parity is now confirmed.
+The latest user adds employee-only app scheduling alongside the existing appointment/class features. Employees submit upcoming-week availability until a manager-defined cutoff; managers create and publish weekly shifts. Publication notifies employees with at least one shift in that week. Departments see their own colleagues' shifts; managers see all departments within their authorized scope; members cannot use this feature. See [employee scheduling draft and sketches](../../EMPLOYEE_SCHEDULING.md). The earlier customer-simple-app/staff-web-only sketches do not exclude this newly requested employee app workspace. Employee login remains open; the earlier full staff/manager web/app parity is revised by D145–D146 for pilot appointments: Windows Electron plus phone; deferred shifts do not enter Electron scope.
 
 Trainers/consultants create appointments for members; members do not create individual appointments. Work shifts and booking availability remain separate in the working proposal; no shift restriction has been selected. Draft/published revisions, deadline enforcement, department privacy and publication notifications need final contracts before any future implementation. Planning-only readiness still applies.
 
@@ -147,4 +147,4 @@ Add Israeli holiday/special-date awareness, manager-editable opening hours visib
 
 ## Consolidated frontend baseline
 
-[FRONTEND_PLAN.md](../../FRONTEND_PLAN.md) supersedes the partial screen sketches above. It maps member/staff/teacher/employee/manager flows across desktop web and phone app, with proposed responsive browser layouts. Full staff/manager workflow parity is confirmed. Past-day greying was withdrawn (D087); use Asia/Jerusalem dates, retain readable history and treat permission rules separately. Navigation, one role-aware app and exact visuals remain proposals. No UI code/prototype built.
+[FRONTEND_PLAN.md](../../FRONTEND_PLAN.md) supersedes the partial screen sketches above. It maps member/staff/teacher/employee/manager flows across Windows Electron and iOS/Android app for pilot staff (D145; desktop web revised by D146), with earlier responsive browser layouts revised by D146 for the pilot. Full staff/manager workflow parity is confirmed. Past-day greying was withdrawn (D087); use Asia/Jerusalem dates, retain readable history and treat permission rules separately. Navigation, one role-aware app and exact visuals remain proposals. No UI code/prototype built.

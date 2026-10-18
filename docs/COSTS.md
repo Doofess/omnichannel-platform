@@ -1,5 +1,7 @@
 # Historical cost estimates and provider comparisons
 
+> Pilot client scope update: earlier public/member website and web app proposals in this document are revised by D146. D145 specifies iOS/Android for every role and pilot-only Windows Electron for all four staff roles; the API host remains without member UI. Historical proposal/source wording below is preserved.
+
 These are archived estimates from the original conversation, not newly verified current quotes or commitments. Preserve their assumptions and internal inconsistencies; verify prices and plan suitability before purchase. The 500–1,000 users were not clarified as registered users, monthly visitors, or businesses. Larger-platform budgets appear in M012.
 
 ## M001

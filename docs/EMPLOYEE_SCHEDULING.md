@@ -1,5 +1,7 @@
 # Employee availability and weekly shifts — planning draft
 
+> Deferred roadmap: earlier web/client parity here is revised by D146 for the pilot. D145 Windows Electron is pilot-only for appointment workflows; this document does not commit these deferred features to that desktop app. Future main-app platform remains undecided.
+
 > Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); this document does not add its features to that pilot.
 
 October 11, 2026, Asia/Jerusalem. The user added employee work scheduling to the planned app. No application or scheduling integration has been built. Later explicit scope includes this feature alongside appointments, member classes and notifications; the planning-only requirement still applies.

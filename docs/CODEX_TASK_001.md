@@ -1,5 +1,7 @@
 # First implementation task — preserved from M022
 
+> Pilot client scope update: earlier public/member website and web app proposals in this document are revised by D146. D145 specifies iOS/Android for every role and pilot-only Windows Electron for all four staff roles; the API host remains without member UI. Historical proposal/source wording below is preserved.
+
 Status: assistant-proposed implementation task; this handoff request does not authorize implementing the app.
 
 `````text

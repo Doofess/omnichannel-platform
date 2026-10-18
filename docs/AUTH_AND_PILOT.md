@@ -14,7 +14,7 @@ Authentication, admission, activity and staff grants remain distinct. Trainer, c
 
 ## Dependencies and future rollout
 
-Verify auth/native SDK fit for all selected routes, bound identity/phone verification and passkeys on Android/iOS/web. SMS supplier/delivery/costs including international numbers are pilot dependencies. Stable RP/domain/native associations, code TTL/resend/attempt limits, safe account linking and recycled-phone handling remain design work. No supplier capability is established by this plan.
+Verify auth/native SDK fit for all selected routes, bound identity/phone verification and passkeys on Android/iOS plus staff-only Windows Electron (D145; web target revised by D146). SMS supplier/delivery/costs including international numbers are pilot dependencies. Stable RP/domain/native associations, code TTL/resend/attempt limits, safe account linking and recycled-phone handling remain design work. No supplier capability is established by this plan.
 
 Future membership activity uses an authoritative backend. Class/entry eligibility, employee shifts, billing and gates remain deferred. Pilot workout counts and provider availability (D101/D106) support appointments without adding billing/POS.
 

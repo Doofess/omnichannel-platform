@@ -1,10 +1,10 @@
 # Existing UI libraries and reusable assets — research shortlist
 
-October 11, 2026. User preference: use high-quality existing free-to-use internet assets/open-source libraries for frontend/design rather than generating replacements. Current Android/iOS/web targets and Hebrew-first RTL govern evaluation. Planning only: no package installation, asset download, scaffold or selected production library.
+October 11, 2026. User preference: use high-quality existing free-to-use internet assets/open-source libraries for frontend/design rather than generating replacements. Current pilot Android/iOS and staff-only Windows Electron targets (D145; earlier web revised by D146) and Hebrew-first RTL govern evaluation; future main-app platform remains undecided. Planning only: no package installation, asset download, scaffold or selected production library.
 
 ## Proposed comparison
 
-Evaluate **React Aria for web + React Native Paper for native**, with shared design tokens, icons and fonts, against **Tamagui** if sharing components adds value. shadcn/Radix is a web alternative when editable styled component source is preferred. Choose one coherent component/overlay system per platform instead of combining every attractive library. These are recommendations to test after readiness, not final stack decisions.
+Evaluate **React Aria for the Electron renderer + React Native Paper for native** (earlier public web evaluation revised by D146), with shared design tokens, icons and fonts, against **Tamagui** if sharing components adds value. shadcn/Radix is a web alternative when editable styled component source is preferred. Choose one coherent component/overlay system per platform instead of combining every attractive library. These are recommendations to test after readiness, not final stack decisions.
 
 | Candidate | Inspected license / useful capability | Limit to verify |
 |---|---|---|
@@ -27,7 +27,7 @@ Evaluate **React Aria for web + React Native Paper for native**, with shared des
 | [unDraw](https://undraw.co/license) | Free commercial project use under custom terms, not MIT/public domain | Suitable sparse interface illustration candidate; restrictions cover redistribution/service replication and AI training. Select exact assets manually later. |
 | Supplied Gold's Gym logo | User explicitly supplied it for this project | Preserve supplied original; not an open-source asset or evidence of broader trademark rights. |
 
-Prefer a restrained black/yellow gym identity with readable neutral surfaces and semantic status colors. Appointment-type colors still need labels. A library's default theme is not our approved design. Reuse should improve hierarchy, consistency and interaction—not fill every screen with illustrations or animations. Forms, calendar density and workout logging deserve usability checks with real Hebrew.
+D143 replaces the proposed black/yellow gym identity: mostly white with black/yellow accents; yellow is never text on white. D144 swaps white and black in dark mode, keeps yellow and follows the device, with Account light/dark/system selection. Exact tokens require contrast checks; preserve semantic status colors. Appointment-type colors still need labels. A library's default theme is not our approved design. Reuse should improve hierarchy, consistency and interaction—not fill every screen with illustrations or animations. Forms, calendar density and workout logging deserve usability checks with real Hebrew.
 
 ## Exercise media is a separate rights problem
 

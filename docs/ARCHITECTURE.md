@@ -1,38 +1,40 @@
 # Architecture
 
-> Current first pilot: individual appointments and notifications on Android/iOS/web, role-specific creation including assigned-trainer member self-booking (D100–D103), Google/email-password signup with verified staff-pre-registered-phone admission (D091–D095; magic links dropped), optional passkeys and manual membership activity. Read [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). Classes/shifts/hours/broadcast UI/gates/CRM/workout management are broader or future scope. Stack choices remain proposals; auth/native fit has not been proven.
+> Current first pilot: individual appointments and notifications on Android/iOS plus staff-only Windows Electron (D145; web target revised by D146), role-specific creation including assigned-trainer member self-booking (D100–D103), Google/email-password signup with verified staff-pre-registered-phone admission (D091–D095; magic links dropped), optional passkeys and manual membership activity. Read [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). Classes/shifts/hours/broadcast UI/gates/CRM/workout management are broader or future scope. D145 selects Windows Electron for pilot staff; other stack choices remain proposals and auth/runtime fit has not been proven.
 
 Source: M012, M014, M016, M018, M020, M022, M024. All stack choices below remain assistant recommendations unless `DECISIONS.md` identifies an explicit user requirement.
 
 ## Latest proposed booking stack
 
-| Layer | Recommendation in M022 |
+| Layer | Current baseline (M022 proposals, D145 Electron decision) |
 |---|---|
 | Repository | TypeScript monorepo, pnpm workspaces |
 | Mobile | React Native / Expo, iOS and Android |
-| Web | Next.js / TypeScript |
+| Desktop staff client (D145) | Windows-only Electron, pilot-only `apps/desktop`; trainer, consultant, receptionist and manager workflows |
 | Initial shared HTTP API | Next.js Route Handlers, `/api/v1` |
 | Database and auth | Supabase PostgreSQL and Supabase Auth |
 | Data access | Drizzle ORM and SQL migrations |
 | Validation | Zod |
 | API specification | OpenAPI 3.1 |
-| Web hosting | Vercel |
+| API hosting | Vercel proposal; earlier public web UI revised by D146 |
 | Private images | Supabase Storage; S3 was an earlier alternative |
 | Tests | Vitest, API/database integration tests, end-to-end flows |
 | Later central API | NestJS or another Node.js backend if justified |
 
-Both clients consume the same HTTP API. The database is not an unofficial mobile API. The first version still needs a backend to safely authorize and commit bookings.
+The mobile and Electron clients share the booking domain, API client and Hebrew strings (D145), and consume the same HTTP API. The historical public web client is revised by D146; the API host remains without a member UI. The database is not an unofficial mobile API. The first version still needs a backend to safely authorize and commit bookings.
 
 ```text
 omnichannel-platform/
   apps/
-    web/                 # customer/staff UI and initial API routes
-    mobile/              # Expo app
+    api-host/            # proposed Next.js API host; member web UI revised by D146
+    mobile/              # Expo iOS/Android app, every role
+    desktop/             # pilot-only Windows Electron, all four staff roles
     api/                 # future central backend, when needed
   packages/
     booking-domain/      # framework-independent business rules
     api-contracts/       # validation schemas and public contracts
-    api-client/          # web/mobile HTTP client
+    api-client/          # shared mobile/Electron HTTP client
+    i18n/                # shared Hebrew strings (English secondary)
     shared-types/
   supabase/
     migrations/

@@ -12,7 +12,7 @@ The early expected size was **500–1,000 users** (M005). Whether this means reg
 
 ## Immediate booking MVP
 
-The user explicitly requested starting with a phone app and website, later connecting them as channels of the central backend (M019). The MVP must support **personal trainers and other appointment-based services** (M021), including the assistant's examples of massage, spa treatments, and consultations. Those examples are illustrative, not a fixed service catalog.
+The user originally requested a phone app and website (M019); the website direction is revised by D146 for the pilot: members use iOS/Android store apps only, all four staff roles additionally use Windows-only Electron (D145), and the API host remains without member UI. The MVP must support **personal trainers and other appointment-based services** (M021), including the assistant's examples of massage, spa treatments, and consultations. Those examples are illustrative, not a fixed service catalog.
 
 The latest proposed specification (M022) includes:
 
@@ -22,7 +22,7 @@ The latest proposed specification (M022) includes:
 - Provider eligibility, regular hours, exceptions, variable durations, preparation/cleanup buffers, and branch booking policies.
 - Branch administration and backend authorization for customers, reception, branch managers, area managers, and chain administrators.
 - One-to-one appointments with exactly one provider resource initially; a provider may work at multiple branches but cannot overlap across branches.
-- Shared stable API contracts for web and mobile, booking audit history, API idempotency, and transactional outbox events.
+- Shared stable API contracts for mobile and staff Windows Electron (D145; earlier web client revised by D146), booking audit history, API idempotency, and transactional outbox events.
 
 M022 excludes group classes, membership billing, EMV, POS, inventory, product catalog, recurring payments, packages, and advanced reporting from the first MVP. Earlier answers mentioned classes; retain that history, but use the latest one-to-one scope. The assistant labeled class exclusion confirmed, although no separate explicit user rejection of classes was captured; record that provenance rather than inventing an approval.
 
@@ -36,7 +36,7 @@ Payment design is retained even though payments are deferred. The user explicitl
 
 1. Foundation: monorepo, development environment, migrations, authentication, organization/branch schema, access policies.
 2. Booking engine: offerings, providers, schedules, availability, transactional creation/cancellation/rescheduling, audit events.
-3. Website: customer flows, login/history, staff calendars.
+3. Earlier website customer flows/login/history/staff calendars: revised by D146; store apps cover members, Windows Electron covers all staff roles (D145).
 4. Mobile: iOS/Android with Expo and the same API/shared validation.
 5. Branch pilot: real schedules, edge cases, permission checks, notifications, operational reliability, support workflows.
 6. Later: central omnichannel backend, memberships, payments, POS, catalog, inventory, CRM, reporting; subsequent chain and multi-chain rollout.
@@ -56,7 +56,7 @@ Source: current user messages and submitted answers, recorded in history/2026-10
 
 - The phone app is for customers: view/set appointments, see schedules, view gym promotions/commercials, and use a QR for gym entry.
 - The phone displays a QR code for the gate reader to scan. This is entry only; exit opens automatically. Supplier details will follow.
-- The customer website provides the same appointment/schedule/promotion capabilities, with no gate-opening flow. Staff booking tools remain a separate proposed web workspace.
+- Historical customer website and staff web workspace proposals are revised by D146 for the pilot; mobile serves all roles and Windows Electron all four staff roles (D145). Class/promotion/gate features remain broader/later scope.
 - Access eligibility and gate integration now need design, but POS, payment processing, membership billing, inventory, and advanced reporting remain deferred. Identify the existing gym's source of entry rights; do not infer it from appointments.
 - The precise meaning of schedule, promotion formats/publishing, login/onboarding, and the gate protocol remain open. No group-class booking requirement has been established by this clarification.
 - Reliability is the priority; infrastructure budget is flexible. Claude and Codex must both maintain shared readable notes. Current work is planning with Superpowers, with one assisting subagent requested.
@@ -98,14 +98,14 @@ This expands the current planned scope. It does not activate the deferred advert
 
 ## Consolidated desktop/phone frontend plan — October 11, 2026
 
-The user requested a review of both frontends and explicitly selected **all staff/manager workflows on desktop web and phone app**: appointments, weekly roster creation/publishing, hours and announcements. [FRONTEND_PLAN.md](FRONTEND_PLAN.md) is the current role/channel screen map, navigation proposal and journey/state checklist. Member appointment creation remains prohibited. Desktop calendars/grids and phone day/list/form layouts perform the same authorized operations. One role-aware native app, responsive mobile-browser parity and member-web hours/announcements are proposals; native push does not imply browser push. Future gate entry remains native-phone only, later scope.
+The user requested a review of both frontends and explicitly selected **all staff/manager workflows on Windows Electron and iOS/Android app for pilot staff (D145; desktop web revised by D146)** for appointments. The earlier desktop web parity for weekly rosters, hours and announcements is broader roadmap context, revised by D146 for the pilot; D145 does not extend the pilot Electron app to these features. [FRONTEND_PLAN.md](FRONTEND_PLAN.md) is the current role/channel screen map, navigation proposal and journey/state checklist. Member appointment creation remains prohibited. Desktop calendars/grids and phone day/list/form layouts perform the same authorized operations. One role-aware native app is proposed; responsive mobile-browser parity and member-web hours/announcements are revised by D146. Electron delivery transport remains open. Future gate entry remains native-phone only, later scope.
 
 The user withdrew the earlier **past days greyed out** requirement (D087). No replacement date-based styling is selected. Continue using Asia/Jerusalem dates and readable history; editing permissions remain a separate decision.
 
 
 ## Latest first-pilot scope and platform boundary — October 11, 2026
 
-The user explicitly reaffirms an **appointment-only pilot**, selecting individual appointments and notifications only, and separately excluding gate entry. Preserve previously requested classes, employee schedules, member hours/broadcasts and QR direction as later/broader requirements; do not treat them as first-pilot deliverables. Current product targets Android, iOS and web. The **future larger channels are not planned as web apps by default**; their platform/technology is deferred to a future decision.
+The user explicitly reaffirms an **appointment-only pilot**, selecting individual appointments and notifications only, and separately excluding gate entry. Preserve previously requested classes, employee schedules, member hours/broadcasts and QR direction as later/broader requirements; do not treat them as first-pilot deliverables. Current product targets Android/iOS for every role and Windows Electron for all staff roles (D145; earlier web target revised by D146). The **future larger channels are not planned as web apps by default**; their platform/technology is deferred to a future decision.
 
 Use [docs/pilot](pilot/README.md) as the first-pilot index and [research](pilot/RESEARCH.md)/[quality plan](pilot/QUALITY_PLAN.md) for evidence-informed recommendations. Pilot documentation stays on shared main; short-lived feature branches are proposed when building is authorized, not a long-lived divergent pilot branch now. Research does not approve frameworks, paid infrastructure, feature additions or implementation. The broad frontend map remains valuable but must be filtered by the pilot boundary.
 
