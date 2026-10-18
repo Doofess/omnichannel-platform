@@ -6,7 +6,7 @@ Status: **planning proposal for review**. Prepared 2026-10-19 for the Gold's Gym
 - Rules authority: [DECISIONS.md](../DECISIONS.md). If this document and a decision disagree, the decision wins and this document is fixed.
 - Data and API authority: [DATA_MODEL_AND_API.md](DATA_MODEL_AND_API.md). Error codes named here (for example `MEMBER_SELF_BOOKING_OVERLAP`) come from its error catalogue.
 
-Annotations are in English. All on-screen copy is Hebrew and is a draft for a native-speaker review. The copy addresses the user in gender-neutral or slash form (פנה/י).
+Annotations are in English. All on-screen copy is Hebrew and is a draft for a native-speaker review. Copy is gendered by the user's profile (D149). The user picks פנייה בלשון זכר / נקבה at sign-up; "prefer not to say" falls back to slash forms such as פנה/י (assumption). Strings in this document use slash forms to stand for both variants.
 
 ## 1. Clients and devices
 
@@ -77,7 +77,8 @@ ID prefixes: `S` shared, `M` member, `T` trainer, `C` consultant, `R` receptioni
 | S-03 | החשבון ממתין לאישור | Users whose phone isn't registered | "המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה כדי להשלים את ההרשמה." Buttons: שליחת הודעה לסניף בוואטסאפ, בדיקה חוזרת. The account is kept. | D093 | Re-check still pending; re-check admitted, which leads to M-01 or the staff home | 1, 3 |
 | S-04 | אימות כניסה לצוות | Staff, every sign-in | SMS code to the staff member's registered phone, or כניסה עם מפתח גישה if a passkey exists. | D096 | Passkey unavailable on the device; code expired | 2, 7 |
 | S-05 | התראות | Everyone | In-app inbox, newest first. Each item links to its appointment or screen. Unread items are marked. | D110, D111 | Empty "אין התראות חדשות"; the linked item no longer exists | 19, 22 |
-| S-06 | חשבון | Everyone | Name, verified phone (read-only), linked sign-in methods, מראה: בהיר / כהה / לפי המכשיר, שפה: עברית / English, התנתקות, מחיקת חשבון (with a confirmation that explains what is deleted and what the branch keeps). Staff also see role chips. Trainers also see their WhatsApp opt-in (D104) and minimum notice (T-08). | D144, D104 | Deleting with future appointments warns first | 6, 27 |
+| S-06 | חשבון | Everyone | Name, verified phone (read-only), linked sign-in methods, מראה: בהיר / כהה / לפי המכשיר, שפה: עברית / English, פנייה: זכר / נקבה / לא לציין (D149), התנתקות, מחיקת חשבון (with a confirmation that explains what is deleted and what the branch keeps). Staff also see role chips. Trainers also see their WhatsApp opt-in (D104) and minimum notice (T-08). | D144, D104 | Deleting with future appointments warns first | 6, 27 |
+| S-08 | איך לפנות אליך? | Everyone, once after S-02 | Choice: לשון זכר · לשון נקבה · מעדיף/ה לא לציין (slash forms). Only used to choose the Hebrew wording, never shown to others. Changeable later in S-06. | D149 | — | 5, 24 |
 | S-07 | אפליקציה לצוות בלבד | Member on the desktop app | "האפליקציה הזו מיועדת לצוות בלבד. להזמנת אימונים השתמש/י באפליקציה בטלפון." Store links. | D145, D146 | — | 9 |
 
 ### Member
@@ -100,7 +101,7 @@ ID prefixes: `S` shared, `M` member, `T` trainer, `C` consultant, `R` receptioni
 | T-03 | קביעה למתאמן | Pick trainee, then day, then slot. Draft time for next period is bookable and marked "טיוטה — טרם פורסם". Staff are not bound by the minimum notice. Overlap with the member's other appointment: a warning and "לקבוע בכל זאת" confirmation. Duration editable (D099). | D103, D123, D129 | Zero credit: blocked with "אין יתרה — מנהל יכול לאשר חריגה". Expired package: blocked. Inactive member: blocked. Provider double-booking: impossible, because the slot isn't shown. | 11–13 |
 | T-04 | הזזת תור | New time on my calendar, **or** העברה למאמן אחר: pick another trainer, then their open **published** slots. Confirmation lists who will be notified (member + both trainers on hand-off). The assigned trainer doesn't change. | D103, D136, D138 | Session already started: locked (D141); moving an inactive or expired-funded session is allowed and keeps its credit | 15 |
 | T-05 | מחיקת תור | Confirmation with the record context. Checkbox "להחזיר את האימון למתאמן" **ticked by default**. Member notified. | D105 | Past session: not allowed (D141) | 16 |
-| T-06 | הזמינות שלי | Two sections. **ברירת מחדל** (default weekly pattern, which starts as the full branch opening hours and is trimmed by the trainer, D139) and **תקופות** (upcoming weeks, each with a status chip: טיוטה / ננעל ופורסם). Shows the countdown "ננעל ומתפרסם ביום שישי 23.10 בשעה 12:00". | D106, D112, D113, D125, D139 | Locked week is read-only; removing time that holds a booking is blocked with "יש תור בשעה הזו"; "ניקית את כל השעות" warning | 10, 11 |
+| T-06 | הזמינות שלי | Two sections. **ברירת מחדל** (default weekly pattern, which starts as the branch opening hours, Sun–Thu 06:00–23:00, Fri 07:00–17:00, Sat 08:00–13:00 + 17:00–22:00, and is trimmed by the trainer, D139/D150; special dates from G-10 shrink it, D151) and **תקופות** (upcoming weeks, each with a status chip: טיוטה / ננעל ופורסם). Shows the countdown "ננעל ומתפרסם ביום שישי 23.10 בשעה 12:00". | D106, D112, D113, D125, D139 | Locked week is read-only; removing time that holds a booking is blocked with "יש תור בשעה הזו"; "ניקית את כל השעות" warning | 10, 11 |
 | T-07 | עריכת שבוע | Day columns (one column with a day picker on the phone). Add or remove intervals. שמירה saves the draft only. Clear "נשמר כטיוטה" success, never "פורסם". | D106, D129 | Stale version; past lock | 10 |
 | T-08 | הגדרת התראה מינימלית | Stepper 6–36 hours: "מתאמנים יוכלו לקבוע עד X שעות מראש". Only the trainer can edit it. | D114 | Out of range | 10 |
 
@@ -112,7 +113,7 @@ ID prefixes: `S` shared, `M` member, `T` trainer, `C` consultant, `R` receptioni
 | C-02 | כרטיס חבר | Member record (scoped): phone, active flag, packages with balance and expiry, assigned trainer, appointment list. | D101, D115 | Inactive banner | 3, 9 |
 | C-03 | הוספת חבילה | מספר אימונים שנרכשו (count), optional תוקף. On the member's **first-ever** package: שיוך מאמן is required. Then the button קביעת אימון ראשון goes to T-03 in consultant mode. | D101, D115, D121 | First package without a trainer: blocked | 10 |
 | C-04 | החלפת מאמן | Pick a new trainer. Info: "תורים קיימים עם המאמן הקודם נשארים עד שישונו". Both trainers notified. | D124, D133 | Same trainer chosen | 3 |
-| C-05 | הזמינות שלי (two-week) | Same as T-06 and T-07, with two-week periods anchored on the launch Sunday (D125 assumption). | D106, D125 | As T-06 | 10, 11 |
+| C-05 | הזמינות שלי (two-week) | Same as T-06 and T-07, with two-week periods anchored on the launch Sunday (D147). | D106, D125, D147 | As T-06 | 10, 11 |
 
 ### Receptionist
 
@@ -141,6 +142,7 @@ The manager can also open every screen above.
 | G-07 | הארכת תוקף | Extend a package's expiry date. | D115, D128 | — | 10 |
 | G-08 | ביטול תור (מנהל) | Same as T-05 with "להחזיר את האימון" ticked by default. Audited. | D131 | — | 16 |
 | G-09 | תיקון תור שעבר | The only path to change a past appointment. A reason is required, and the change is audited. | D141 | — | 15 |
+| G-10 | שעות פתיחה | **שעות קבועות** per weekday, allowing more than one window per day (Saturday 08:00–13:00 + 17:00–22:00). **תאריכים מיוחדים**: holiday or other dates with special hours or סגור, for example ערב חג or יום כיפור. Shows which providers' published hours fall outside a new special date. | D150, D151 | Overlapping windows rejected; a special date inside an already-locked period warns that existing bookings stay | 10, 11 |
 
 Import approval (D140) is not an app screen. The operator gives the manager a validation report (counts, rejected rows, phone collisions) and the manager signs off before go-live.
 
@@ -150,7 +152,7 @@ Each step names the actor, the device and the screen.
 
 **J1 — New member gets in**
 1. Receptionist (desktop) R-02 registers `‎+972 52-123-4567`.
-2. Member (phone) S-01 signs up with Google, then S-02 verifies the SMS code. The phone matches the record, so the member is admitted and lands on M-01 (no package yet).
+2. Member (phone) S-01 signs up with Google, then S-02 verifies the SMS code and S-08 picks the form of address. The phone matches the record, so the member is admitted and lands on M-01 (no package yet).
 3. Variant: the phone wasn't registered, so the member sees S-03 and messages the branch. Reception registers the phone, the member taps בדיקה חוזרת and is admitted.
 
 **J2 — First package and first session**
@@ -185,6 +187,6 @@ Each step names the actor, the device and the screen.
 
 - Typography (Hebrew and Latin pairing) and the final palette go through `frontend-design` and contrast checks.
 - Where the branch map and address appear (FRONTEND_PLAN, still open).
-- What exactly "maximum slots" means for D139 defaults (proposed: branch opening hours, which needs a `branch_opening_hours` setting).
-- Consultant two-week cycle anchor (D125 assumption).
-- Hebrew copy needs a native-speaker review, plus a gender-neutral style choice.
+- Whether booking outside branch hours warns or blocks staff (D151 assumption: warn).
+- "Prefer not to say" fallback and editability of the form of address (D149 assumptions).
+- Hebrew copy needs a native-speaker review, with masculine and feminine variants per D149.

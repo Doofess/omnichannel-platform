@@ -41,7 +41,7 @@ Both Claude and Codex start with root AGENTS.md and docs/STATUS.md, COLLABORATIO
 - [Source ledger](SOURCES.md): URLs, evidence type and limitations; research access date October 11, 2026.
 - [Launch readiness and operations blockers](LAUNCH_READINESS.md): public store and staff Windows Electron release (earlier web release revised by D146), privacy/accessibility review, account ownership, support, restore and whole-branch onboarding gates; evidence and applicability remain open.
 - [Proposed data model and API contract](DATA_MODEL_AND_API.md): 39 entities, database invariants, atomic booking/move/publish sequences, RLS outline, 82 versioned endpoints and open questions Q01–Q19. Proposal only.
-- [Screen journeys](SCREEN_JOURNEYS.md) and [clickable Hebrew mockup](mockups/screen-journeys.html): 40 phone/desktop screens with IDs, all-state annotations, visual tokens (D143/D144) and cross-role journeys J1–J7. Synthetic data; proposal only.
+- [Screen journeys](SCREEN_JOURNEYS.md) and [clickable Hebrew mockup](mockups/screen-journeys.html): 42 phone/desktop screens with IDs, all-state annotations, visual tokens (D143/D144) and cross-role journeys J1–J7. Synthetic data; proposal only.
 - [Pilot quality and validation plan](QUALITY_PLAN.md): proposed release gates, user-study scenarios and metrics.
 - [Broader frontend plan](../FRONTEND_PLAN.md): future role/channel coverage; filter against this pilot scope before implementing.
 - [Authentication](../AUTH_AND_PILOT.md), [architecture](../ARCHITECTURE.md), [permissions](../PERMISSIONS.md), [infrastructure options](../INFRASTRUCTURE.md).

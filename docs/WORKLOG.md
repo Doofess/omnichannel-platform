@@ -196,3 +196,11 @@ Verification: all D-numbers cited in SCREEN_JOURNEYS.md exist in DECISIONS.md; m
 Open: D125, D132 and D139 assumptions; Electron auth/passkeys, Windows signing and auto-update; palette contrast and typography sign-off; Hebrew copy review; English toggle in the mockup is a stub.
 
 Next: user walkthrough of the mockup; implementation plan only after the user says ready to build.
+
+## D147–D151 assumptions closed — October 19, 2026
+
+User answers: consultant cycle anchored on launch Sunday (D147); equal expiry uses the older purchase first and refunds return to the source package (D148); Hebrew copy gendered by profile, asked at sign-up (D149); Landmark TLV branch hours are the maximum slots: Sun–Thu 06:00–23:00, Fri 07:00–17:00, Sat 08:00–13:00 and 17:00–22:00 (D150); managers set per-date special hours or closures for Israeli holidays and other dates, and defaults shrink to them (D151). Hours source: user correction of the shift-sheet derivation; no personal data copied from the branch files.
+
+Codex propagated D147–D151 across 16 docs (merged). SCREEN_JOURNEYS.md and the mockup now have 42 screens: S-08 form of address, G-10 opening hours (regular plus special dates), a form-of-address control in the mockup toolbar, branch-hour defaults in T-06.
+
+Open: D149 prefer-not-to-say slash fallback and Account editability; D151 warn rather than block when staff book outside hours; hours-change reconciliation with booked/locked availability; actual launch date; imported purchase ordering; Electron auth/signing/update; palette and typography sign-off; Hebrew copy review.

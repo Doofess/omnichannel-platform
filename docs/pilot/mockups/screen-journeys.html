@@ -369,6 +369,8 @@ textarea.inp { min-block-size: 84px; resize: vertical; }
       <button type="button" data-dev="phone">טלפון</button><button type="button" data-dev="desktop" id="devDesk">מחשב</button></div></div>
     <div class="tg"><span class="lbl" id="l-theme">מראה</span><div class="seg" id="themeSeg" role="group" aria-labelledby="l-theme">
       <button type="button" data-theme-set="light">בהיר</button><button type="button" data-theme-set="dark">כהה</button><button type="button" data-theme-set="auto">לפי המכשיר</button></div></div>
+    <div class="tg"><span class="lbl" id="l-gen">פנייה</span><div class="seg" id="genSeg" role="group" aria-labelledby="l-gen">
+      <button type="button" data-gen="m">זכר</button><button type="button" data-gen="f">נקבה</button><button type="button" data-gen="x">לא לציין</button></div></div>
     <div class="tg"><label class="lbl" for="scrSel">מסך</label><select id="scrSel"></select></div>
     <div class="tg"><label class="lbl" for="jSel">מסלול</label>
       <div class="jgroup"><select id="jSel"></select>
@@ -440,7 +442,7 @@ const ROLES = {
     ['זמינות יועצים', 'clock', 'R-05', ['R-05']], NOTIF_TAB, ACCT_TAB] },
   manager: { label: 'מנהל/ת', pre: 'G', home: 'G-01', user: 'עמית', tabs: [
     ['יומן', 'cal', 'G-01', ['G-01', 'T-01', 'R-01']], ['חברים', 'users', 'G-03', ['G-03', 'C-02']], ['צוות', 'shield', 'G-02', ['G-02']],
-    ['ניהול', 'cog', 'G-05', ['G-04', 'G-05', 'G-06', 'G-07', 'G-08', 'G-09']], ACCT_TAB] },
+    ['ניהול', 'cog', 'G-05', ['G-04', 'G-05', 'G-06', 'G-07', 'G-08', 'G-09', 'G-10']], ACCT_TAB] },
 };
 const COMMON = { loading: 'טעינה', offline: 'לא מקוון', error: 'שגיאה', conflict: 'התנגשות (409)', perm: 'הרשאה אבדה' };
 
@@ -496,7 +498,7 @@ function calGrid({ cols, events, h0 = 8, h1 = 20, rowH = 46, todayCol = -1 }) {
 
 /* ---------- 2. state + navigation ---------- */
 const S = {
-  role: 'member', device: 'phone', theme: 'auto', screen: 'M-01', state: 'default',
+  role: 'member', device: 'phone', theme: 'auto', gen: 'x', screen: 'M-01', state: 'default',
   ui: {},                      /* per-screen transient UI, reset on navigation / state change */
   ctx: { m: 'shira', t: '10:00' },   /* the session a trainer picked on T-01 */
   pick: { day: 1, slot: '11:00' },   /* the slot a member picked on M-02 */
@@ -624,7 +626,16 @@ function render(opt = {}) {
   else if (S.overlay) $('.sheet')?.focus();
   else if (opt.nav) $('[data-h1]')?.focus({ preventScroll: true });
 }
-function phoneOrDesk() { const scr = SCREENS[curId()]; return S.device === 'phone' ? phoneHTML(scr) : deskHTML(scr); }
+/* D149 gendered copy: g(masculine, feminine, slash form) picks by S.gen (m / f / x). gx() rewrites the
+   imperative slash forms that address the viewer; nouns about other people (חבר/ה, מאמן/ת) keep the slash form. */
+const g = (m, f, x) => S.gen === 'm' ? m : S.gen === 'f' ? f : x;
+const GX = {
+  'פנה/י': ['פנה', 'פני'], 'נסה/י': ['נסה', 'נסי'], 'בדק/י': ['בדוק', 'בדקי'], 'תמחק/י': ['תמחק', 'תמחקי'], 'שנה/י': ['שנה', 'שני'],
+  'לחצ/י': ['לחץ', 'לחצי'], 'חפש/י': ['חפש', 'חפשי'], 'השתמש/י': ['השתמש', 'השתמשי'], 'העבר/י': ['העבר', 'העבירי'], 'בחר/י': ['בחר', 'בחרי'],
+};
+const GX_RE = new RegExp(Object.keys(GX).join('|'), 'g');
+const gx = html => S.gen === 'x' ? html : html.replace(GX_RE, k => g(...GX[k], k));
+function phoneOrDesk() { const scr = SCREENS[curId()]; return gx(S.device === 'phone' ? phoneHTML(scr) : deskHTML(scr)); }
 function fit() {
   const sb = $('#sbox'), phone = S.device === 'phone', W = phone ? 390 : 1280, H = phone ? 844 : 800;
   if (phone && matchMedia('(max-width:480px)').matches) { sb.removeAttribute('style'); sb.classList.add('fluid'); return; }
@@ -649,6 +660,7 @@ function syncToolbar() {
   $('#devDesk').disabled = S.role === 'member';
   $('#devDesk').title = S.role === 'member' ? 'האפליקציה למחשב מיועדת לצוות בלבד' : '';
   $$('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet === S.theme));
+  $$('#genSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.gen === S.gen));
   /* screen picker */
   const sel = $('#scrSel'), key = S.role, cur = curId();
   if (sel.dataset.role !== key) {
@@ -689,6 +701,7 @@ const ACTS = {
   rm(el) { const k = el.dataset.v; if (HOLD[k]) S.ui.blk = k; else { (S.ui.del ||= {})[k] = 1; S.ui.blk = null; } },
   addrange() { const d = S.ui.day ?? 0; (S.ui.add ||= []).push([d, $('#ar-from').value, $('#ar-to').value]); S.overlay = null; setToast('הטווח נוסף לטיוטה'); },
   dayc(el) { S.ui.day = +el.dataset.v; },
+  gen(el) { S.gen = el.dataset.v; S.ui.gsel = el.dataset.v; },
 };
 const TOG_DEFAULTS = { wa: true, active: true };
 
@@ -751,6 +764,7 @@ function initToolbar() {
   $('#roleSeg').addEventListener('click', e => { const b = e.target.closest('[data-role]'); if (b) { setRole(b.dataset.role); render({ nav: true }); } });
   $('#devSeg').addEventListener('click', e => { const b = e.target.closest('[data-dev]'); if (b && !b.disabled) { S.device = b.dataset.dev; render(); } });
   $('#themeSeg').addEventListener('click', e => { const b = e.target.closest('[data-theme-set]'); if (b) { setTheme(b.dataset.themeSet); render(); } });
+  $('#genSeg').addEventListener('click', e => { const b = e.target.closest('[data-gen]'); if (b) { S.gen = b.dataset.gen; render({ restore: true }); } });
   $('#scrSel').addEventListener('change', e => { pickScreen(e.target.value); render({ nav: true }); });
   $('#jSel').innerHTML = '<option value="">ללא מסלול</option>' + JOURNEYS.map((j, i) => `<option value="${i}">${j.id} · ${j.title}</option>`).join('');
   $('#jSel').addEventListener('change', e => { if (e.target.value === '') { S.j = null; render(); } else { S.j = +e.target.value; S.js = 0; jApply(); } });
@@ -817,7 +831,7 @@ def('S-02', 'אימות מספר טלפון', {
         <div class="field"><label for="s2k">קוד אימות</label>
           <input class="codeinp inp" id="s2k" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${st === 'wrong' ? '123456' : ''}" ${st === 'wrong' ? 'aria-invalid="true" aria-describedby="s2k-e"' : ''}>
           ${st === 'wrong' ? '<span class="err" id="s2k-e">הקוד שגוי. נסו שוב.</span>' : ''}</div>
-        ${btn('אימות', { go: ROLES[S.role].home, kind: 'primary', block: true, mut: true, disabled: st === 'locked' })}
+        ${btn('אימות', { go: 'S-08', kind: 'primary', block: true, mut: true, disabled: st === 'locked' })}
         <div class="row between">${btn(`שליחה חוזרת בעוד ${ltr('0:42')}`, { kind: 's', disabled: true })}${btn('שינוי מספר', { set: 'step:phone', kind: 's quiet' })}</div>
         <p class="hint center">הדגמה: ${btn('מספר שאינו רשום בסניף', { go: 'S-03', kind: 'link' })}</p>
       </div></div>`;
@@ -871,6 +885,9 @@ def('S-05', 'התראות', {
   },
 });
 
+const GEN_OPTS = [['m', 'לשון זכר'], ['f', 'לשון נקבה'], ['x', 'מעדיף/ה לא לציין']];
+const genChoice = (lbl, cur = S.gen) => `<div class="segc" role="group" aria-labelledby="${lbl}">${GEN_OPTS.map(([v, l]) =>
+  `<button type="button" aria-pressed="${v === cur}" data-act="gen" data-v="${v}">${l}</button>`).join('')}</div>`;
 def('S-06', 'חשבון', {
   chip: true,
   states: [['delwarn', 'מחיקה עם תורים עתידיים']],
@@ -883,6 +900,7 @@ def('S-06', 'חשבון', {
       <div class="field"><span class="lab" id="s6t">מראה</span><div class="segc" role="group" aria-labelledby="s6t">${th('light', 'בהיר')}${th('dark', 'כהה')}${th('auto', 'לפי המכשיר')}</div></div>
       <div class="field"><span class="lab" id="s6l">שפה</span>${segc('lang', [['he', 'עברית'], ['en', 'English']], lang)}
         ${lang === 'en' ? '<span class="hint">הדגמה: הממשק באנגלית מחוץ להיקף המוקאפ.</span>' : ''}</div>
+      <div class="field"><span class="lab" id="s6g">פנייה</span>${genChoice('s6g')}<span class="hint">משמש רק לבחירת הניסוח בעברית. לא מוצג לאחרים.</span></div>
       ${r === 'trainer' ? `<div class="card"><div class="row between"><div class="grow"><b>הודעות וואטסאפ מהמתאמנים</b><div class="hint">המתאמנים יראו את המספר שלך.</div></div>${swt('wa', S.ui.wa ?? true, 'הסכמה לוואטסאפ')}</div>
         ${btn('התראה מינימלית לקביעה', { go: 'T-08', kind: 's' })}</div>` : ''}
       <div class="stack">${btn('התנתקות', { go: 'S-01', block: true })}${btn('מחיקת חשבון', { ov: 'del-account', kind: 'danger', block: true })}</div>`);
@@ -894,6 +912,21 @@ def('S-07', 'אפליקציה לצוות בלבד', {
   render() {
     return `<div class="auth">${authTop('אפליקציה לצוות בלבד', 'האפליקציה הזו מיועדת לצוות בלבד. להזמנת אימונים השתמש/י באפליקציה בטלפון.')}
       <div class="stack">${btn('App Store', { toast: 'הדגמה: קישור לחנות', block: true })}${btn('Google Play', { toast: 'הדגמה: קישור לחנות', block: true })}</div></div>`;
+  },
+});
+
+def('S-08', 'איך לפנות אליך?', {
+  bare: true,
+  states: [['picked', 'נבחרה צורת פנייה']],
+  render({ st }) {
+    const cur = S.ui.gsel ?? (st === 'picked' ? 'f' : null);
+    const ex = { m: 'פנה לקבלה', f: 'פני לקבלה', x: 'פנה/י לקבלה' };
+    return `<div class="auth">${authTop('איך לפנות אליך?', 'נשתמש בזה רק כדי לבחור את הניסוח בעברית. זה לא מוצג לאחרים, ואפשר לשנות בכל עת בחשבון.')}
+      <div class="stack">
+        <div class="field"><span class="lab" id="s8g">צורת פנייה</span>${genChoice('s8g', cur)}</div>
+        ${cur ? `<p class="hint" role="status">כך תיראה ההודעה: &quot;${ex[cur]}&quot;</p>` : '<p class="hint">בחירה אחת מספיקה.</p>'}
+        ${btn('המשך', { go: ROLES[S.role].home, kind: 'primary', block: true, mut: true, disabled: !cur })}
+      </div></div>`;
   },
 });
 
@@ -1094,7 +1127,9 @@ function delBody({ st, back, audited }) {
 def('T-05', 'מחיקת תור', { states: [['past', 'אימון שעבר']], render: ({ st }) => delBody({ st, back: 'T-01' }) });
 
 /* availability (T-06 / C-05) */
-const DEFAULT_HRS = ['07:00–21:00', '07:00–21:00', '07:00–21:00', '07:00–21:00', '07:00–21:00', '07:00–14:00'];
+/* branch opening hours (D150): Sun-Thu 06-23, Fri 07-17, Sat 08-13 + 17-22 (two windows) */
+const BRANCH = [[['06:00', '23:00']], [['06:00', '23:00']], [['06:00', '23:00']], [['06:00', '23:00']], [['06:00', '23:00']], [['07:00', '17:00']], [['08:00', '13:00'], ['17:00', '22:00']]];
+const winsHTML = w => w.map(r => rng(r[0], r[1])).join(' · ');
 function periodCard(range, kind, first, two) {
   const lockedNow = kind === 'locked';
   return `<div class="card"><div class="row between"><b>${ltr(range)}</b>${lockedNow ? chip('ננעל ופורסם', 'ok') : chip('טיוטה', 'draft')}</div>
@@ -1108,18 +1143,17 @@ function availView(two, st) {
   const cleared = st === 'cleared';
   const pre = st === 'blocked' ? banner('bad', 'יש תור בשעה הזו', `אי אפשר להסיר את ראשון ${ltr('09:00–10:00')}: יש שם אימון של נועה.`) :
     cleared ? banner('warn', 'ניקית את כל השעות', 'בלי שעות פנויות אף אחד לא יוכל לקבוע איתך. לחצ/י שמירה רק אם זו הכוונה.') : '';
-  const def = sec('ברירת מחדל', `<div class="card">${DAY6().map((n, i) => `<div class="avail-day"><span>${n}</span><span>${cleared ? 'אין זמינות' : ltr(DEFAULT_HRS[i])}</span></div>`).join('')}
-    <p class="hint">ברירת המחדל מתחילה כשעות הפתיחה של הסניף, ואפשר לצמצם אותה.</p><div class="acts">${btn('עריכת ברירת מחדל', { go: 'T-07', kind: 's' })}</div></div>`);
+  const def = sec('ברירת מחדל', `<div class="card">${DAYN.map((n, i) => `<div class="avail-day"><span>${n}</span><span>${cleared ? 'אין זמינות' : winsHTML(BRANCH[i])}</span></div>`).join('')}
+    <p class="hint">ברירת המחדל מתחילה כשעות הפתיחה של הסניף, ואפשר לצמצם אותה. תאריכים מיוחדים שהמנהל קובע (ערב חג, יום סגור) מקצרים או מבטלים אותה באותו יום.</p><div class="acts">${btn('עריכת ברירת מחדל', { go: 'T-07', kind: 's' })}</div></div>`);
   const per = sec('תקופות', `<div class="cards">${P.map(([r, k], i) => periodCard(r, k, i === 1, two)).join('')}</div>`);
   return wrap(pre + def + per);
 }
-const DAY6 = () => DAYN.slice(0, 6);
 def('T-06', 'הזמינות שלי', {
   states: [['locked', 'אחרי הנעילה'], ['blocked', 'הסרה חסומה'], ['cleared', 'נוקו כל השעות']],
   render: ({ st }) => availView(false, st),
 });
 
-const BASE = [[['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['07:00', '14:00']]];
+const BASE = [[['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['07:00', '14:00']], [['08:00', '13:00']]];
 ACTS.addrange = () => {
   const d = +($('#ar-day')?.value ?? 0); (S.ui.add ||= []).push([d, $('#ar-from').value, $('#ar-to').value]);
   S.overlay = null; setToast('הטווח נוסף לטיוטה');
@@ -1133,12 +1167,12 @@ def('T-07', 'עריכת שבוע', {
       return `<div class="card"><h3>${DAYN[i]} ${ltr(dstr(7 + i))}</h3>${ivs.length ? ivs.map(x => `<div class="iv ${HOLD[x.key] ? 'hold' : ''}"><span>${rng(x.r[0], x.r[1])} ${HOLD[x.key] ? chip('יש תור') : ''}</span>
         ${btn('הסרה', { act: 'rm', v: x.key, kind: 's', mut: true, disabled: lock })}</div>`).join('') : '<p class="hint">אין שעות ביום הזה.</p>'}</div>`;
     };
-    const days = DAYN.slice(0, 6).map((n, i) => ({ d: n, n: dstr(7 + i) }));
+    const days = DAYN.map((n, i) => ({ d: n, n: dstr(7 + i) }));
     const pre = lock ? banner('bad', 'השבוע ננעל', `השבוע ננעל ביום שישי ${ltr('23.10')} בשעה ${ltr('12:00')} ואי אפשר לערוך אותו.`) :
       st === 'stale' ? banner('bad', 'הגרסה השתנתה בינתיים', 'מישהו עדכן את הזמינות. טענו את הגרסה העדכנית, בדק/י אותה ונסה/י שוב.', btn('טעינה מחדש', { go: 'T-07', kind: 's primary' })) : '';
     const blk = S.ui.blk ? banner('bad', 'יש תור בשעה הזו', 'אי אפשר להסיר זמן שיש בו תור. העבר/י קודם את התור.') : '';
     const saved = S.ui.saved ? banner('ok', 'נשמר כטיוטה', 'הזמינות עוד לא פורסמה. היא תינעל ותתפרסם ביום שישי.') : '';
-    const body = dev === 'desktop' ? `<div class="cards">${DAYN.slice(0, 6).map((_, i) => dayCard(i)).join('')}</div>` : sec('יום', dayStrip(days, cur, { act: 'dayc' })) + dayCard(cur);
+    const body = dev === 'desktop' ? `<div class="cards">${DAYN.map((_, i) => dayCard(i)).join('')}</div>` : sec('יום', dayStrip(days, cur, { act: 'dayc' })) + dayCard(cur);
     return pre + wrap(`<p class="muted">שבוע ${weekLabel(1)} ${lock ? chip('ננעל ופורסם', 'ok') : chip('טיוטה', 'draft')}</p>${blk}${saved}`) + body +
       wrap(`<div class="dock">${btn('הוספת טווח', { ov: 'add-range', block: true, disabled: lock })}${btn('שמירה', { set: 'saved:1', toast: 'נשמר כטיוטה', kind: 'primary', block: true, mut: true, disabled: lock })}</div>`);
   },
@@ -1326,7 +1360,7 @@ def('G-05', 'סוגי תורים', {
   render({ st }) {
     const T = [['pt', 'אימון אישי', 'Personal training', '60'], ['cons', 'פגישת יועץ', 'Consultation', '45'], ['duo', 'אימון זוגי', 'Duo training', '60'], ['scan', 'מדידת הרכב גוף', 'Body scan', '30']];
     return wrap(`${st === 'inuse' ? banner('warn', 'הסוג בשימוש', 'אי אפשר למחוק סוג תור שיש לו תורים. אפשר רק להשבית אותו.') : ''}
-      ${btn('הוספת סוג', { ov: 'add-type', kind: 's primary', mut: true })}
+      <div class="row">${btn('הוספת סוג', { ov: 'add-type', kind: 's primary', mut: true })}${btn('שעות פתיחה', { go: 'G-10', kind: 's' })}</div>
       ${T.map(([k, he, en, mins], i) => `<div class="card"><div class="row"><span class="swatch" style="--cat:var(--c-${k})" aria-hidden="true"></span><b>${he}</b><span class="muted" dir="ltr">${en}</span></div>
         <div class="row between"><span>משך ברירת מחדל: ${ltr(mins)} דקות</span><span class="row">${btn('השבתה', { toast: `${he} הושבת`, kind: 's', mut: true })}${btn('מחיקה', { toast: 'הסוג נמחק', kind: 's', mut: true, disabled: i < 3 })}</span></div>
         ${i < 3 ? '<span class="hint">בשימוש: אפשר רק להשבית</span>' : ''}</div>`).join('')}`);
@@ -1357,6 +1391,83 @@ def('G-09', 'תיקון תור שעבר', {
     <div class="dock">${btn('שמירת התיקון', { go: 'G-01', toast: 'התיקון נשמר ונרשם ביומן הביקורת', kind: 'primary', block: true, mut: true, req: '#g9r' })}</div>`),
 });
 
+/* G-10 opening hours (D150, D151): fixed weekly windows + special dates. State lives in S.ui and resets on navigation. */
+const SP_DEFAULT = [{ l: 'נר שמיני של חנוכה', d: '11.12', h: ['06:00', '21:00'] }, { l: 'ערב פסח', d: '21.04', h: ['06:00', '14:00'] }, { l: 'פסח', d: '22.04', closed: true }];
+const g10win = () => (S.ui.win ||= BRANCH.map(w => w.map(r => [...r])));
+const g10sp = () => (S.ui.sp ||= SP_DEFAULT.map(x => ({ ...x })));
+const HOURS = Array.from({ length: 18 }, (_, i) => pad(6 + i) + ':00');
+const spTimes = x => x.closed ? chip('סגור', 'bad') : chip(rng(x.h[0], x.h[1]));
+const outsideCard = (date, from, to) => `<div class="card"><h3>זמינות שפורסמה מחוץ לשעות</h3>
+  <div class="avail-day"><span>דנה · ${ltr(date)}</span><span>פורסם ${rng('09:00', '20:00')}</span></div>
+  <div class="avail-day"><span>יואב · ${ltr(date)}</span><span>פורסם ${rng('12:00', '18:00')}</span></div>
+  <p class="hint">${from === to ? 'הסניף סגור בתאריך הזה.' : `השעות החדשות: ${rng(from, to)}.`} התורים הקיימים נשארים, והמאמנים יקבלו התראה לעדכן את הזמינות.</p></div>`;
+def('G-10', 'שעות פתיחה', {
+  states: [['outside', 'אזהרה: זמינות מחוץ לשעות'], ['overlap', 'חלון חופף נדחה'], ['locked', 'תאריך בשבוע נעול']],
+  stateOv: { overlap: 'add-window' },
+  render({ st, dev }) {
+    const W = g10win(), SP = g10sp(), last = S.ui.lastSp || '11.12';
+    const lh = S.ui.lastH || ['06:00', '14:00'];
+    const out = st === 'outside' || S.ui.warnOut, lockd = st === 'locked' || S.ui.lockWarn;
+    const pre = (lockd ? banner('warn', `התאריך ${ltr(S.ui.lockWarn ? last : '22.10')} נמצא בשבוע שכבר ננעל`, 'תורים קיימים נשארים ולא יבוטלו. השינוי חל רק על קביעות חדשות.') : '') +
+      (out ? banner('warn', 'יש מאמנים עם זמינות שפורסמה מחוץ לשעות החדשות', 'בדקו את הרשימה לפני שממשיכים.') + outsideCard(last, lh[0], lh[1]) : '');
+    const day = i => `<div class="card"><div class="row between"><h3>${DAYN[i]}</h3>${btn('הוספת חלון', { act: 'winopen', v: i, ov: 'add-window', kind: 's', mut: true })}</div>
+      ${W[i].length ? W[i].map((r, k) => `<div class="iv"><span>${rng(r[0], r[1])}</span>${btn('הסרה', { act: 'winrm', v: `${i}-${k}`, kind: 's', mut: true })}</div>`).join('') : '<p class="hint">סגור ביום הזה.</p>'}</div>`;
+    const spc = (x, i) => `<div class="card"><div class="row between"><div><b>${x.l}</b> <span class="muted">${ltr(x.d)}</span></div>${spTimes(x)}</div>
+      <div class="acts">${btn('עריכה', { act: 'spopen', v: i, ov: 'special', kind: 's', mut: true })}${btn('הסרה', { act: 'spdel', v: i, kind: 's', mut: true })}</div></div>`;
+    const box = dev === 'desktop' ? 'cards' : 'stack';
+    return pre + wrap(`<p class="hint">השעות הקבועות הן ברירת המחדל לזמינות של כל המאמנים והיועצים. תאריך מיוחד גובר על היום הקבוע.</p>`) +
+      sec('שעות קבועות', `<div class="${box}">${DAYN.map((_, i) => day(i)).join('')}</div>`) +
+      sec('תאריכים מיוחדים', `<div class="${box}">${SP.length ? SP.map(spc).join('') : '<p class="hint">אין תאריכים מיוחדים.</p>'}</div>
+        ${btn('הוספת תאריך מיוחד', { act: 'spopen', v: -1, ov: 'special', kind: 'primary', block: true, mut: true })}`);
+  },
+});
+const OVL_MSG = () => `החלון ${rng('12:00', '15:00')} חופף לחלון קיים ביום ראשון (${rng('06:00', '23:00')}). חלונות באותו יום לא יכולים לחפוף.`;
+Object.assign(OVERLAYS, {
+  'add-window': () => {
+    const ovl = S.state === 'overlap' && S.ui.winerr == null, err = ovl ? OVL_MSG() : S.ui.winerr || '';
+    return { title: 'הוספת חלון', body: `${err ? `<p class="err" role="alert">${err}</p>` : ''}
+      ${field({ id: 'aw-day', label: 'יום', options: DAYN.map((n, i) => [String(i), n]), value: String(S.ui.wd ?? 0) })}
+      ${field({ id: 'aw-from', label: 'משעה', options: HOURS.map(t => [t, t]), value: ovl ? '12:00' : '08:00' })}${field({ id: 'aw-to', label: 'עד שעה', options: HOURS.map(t => [t, t]), value: ovl ? '15:00' : '12:00' })}`,
+      acts: btn('הוספה', { act: 'addwin', kind: 'primary' }) };
+  },
+  special: () => {
+    const SP = g10sp(), i = +(S.ui.spE ?? -1), x = i >= 0 ? SP[i] : { l: '', d: '', h: ['06:00', '14:00'] };
+    return { title: i >= 0 ? 'עריכת תאריך מיוחד' : 'הוספת תאריך מיוחד', body: `${S.ui.sperr ? `<p class="err" role="alert">${S.ui.sperr}</p>` : ''}
+      ${field({ id: 'sp-l', label: 'שם (למשל ערב חג)', value: x.l })}
+      ${field({ id: 'sp-d', label: 'תאריך (יום.חודש)', value: x.d, dir: 'ltr', mode: 'numeric', hint: 'למשל 12.04' })}
+      <label class="check"><input type="checkbox" id="sp-c" ${x.closed ? 'checked' : ''}><span>סגור כל היום<small class="hint" style="display:block">כשמסומן, השעות למטה לא נשמרות.</small></span></label>
+      ${field({ id: 'sp-f', label: 'משעה', options: HOURS.map(t => [t, t]), value: x.h ? x.h[0] : '06:00' })}${field({ id: 'sp-t', label: 'עד שעה', options: HOURS.map(t => [t, t]), value: x.h ? x.h[1] : '14:00' })}`,
+      acts: btn('שמירה', { act: 'spsave', kind: 'primary' }) };
+  },
+});
+Object.assign(ACTS, {
+  winopen(el) { S.ui.wd = +el.dataset.v; S.ui.winerr = ''; },
+  winrm(el) { const [d, k] = el.dataset.v.split('-').map(Number); g10win()[d].splice(k, 1); setToast('החלון הוסר'); },
+  addwin() {
+    const d = +$('#aw-day').value, a = $('#aw-from').value, b = $('#aw-to').value, W = g10win();
+    S.ui.wd = d;
+    if (a >= b) { S.ui.winerr = 'שעת הסיום חייבת להיות אחרי שעת ההתחלה.'; return; }
+    const hit = W[d].find(r => a < r[1] && r[0] < b);
+    if (hit) { S.ui.winerr = `החלון ${rng(a, b)} חופף לחלון קיים ביום ${DAYN[d]} (${rng(hit[0], hit[1])}). חלונות באותו יום לא יכולים לחפוף.`; return; }
+    W[d].push([a, b]); W[d].sort((p, q) => p[0] < q[0] ? -1 : 1);
+    S.overlay = null; S.ui.winerr = ''; setToast('החלון נוסף');
+  },
+  spopen(el) { S.ui.spE = +el.dataset.v; S.ui.sperr = ''; },
+  spdel(el) { g10sp().splice(+el.dataset.v, 1); setToast('התאריך הוסר'); },
+  spsave() {
+    const SP = g10sp(), i = +(S.ui.spE ?? -1), l = $('#sp-l').value.trim(), d = $('#sp-d').value.trim(), closed = $('#sp-c').checked, a = $('#sp-f').value, b = $('#sp-t').value;
+    const m = /^(\d{1,2})\.(\d{1,2})$/.exec(d);
+    if (!l) { S.ui.sperr = 'יש להזין שם לתאריך.'; return; }
+    if (!m || +m[1] < 1 || +m[1] > 31 || +m[2] < 1 || +m[2] > 12) { S.ui.sperr = 'יש להזין תאריך בפורמט יום.חודש, למשל 12.04'; return; }
+    if (!closed && a >= b) { S.ui.sperr = 'שעת הסיום חייבת להיות אחרי שעת ההתחלה.'; return; }
+    const x = { l, d: pad(+m[1]) + '.' + pad(+m[2]) }; if (closed) x.closed = true; else x.h = [a, b];
+    if (i >= 0) SP[i] = x; else SP.push(x);
+    S.ui.lastSp = x.d; S.ui.lastH = closed ? ['00:00', '00:00'] : [a, b]; S.ui.warnOut = true;
+    S.ui.lockWarn = +m[2] === 10 && +m[1] >= 18 && +m[1] <= 24;
+    S.overlay = null; S.ui.sperr = ''; setToast('התאריך נשמר');
+  },
+});
+
 /* ---------- 6. OVERLAYS + JOURNEYS ---------- */
 const waMsg = t => `<div class="quote" dir="rtl">${t}</div><p class="hint">פתיחת וואטסאפ לא אומרת שההודעה נשלחה.</p>`;
 const openWa = btn('פתיחת וואטסאפ', { close: 1, toast: 'וואטסאפ נפתח עם הודעה מוכנה', kind: 'primary' });
@@ -1377,7 +1488,7 @@ Object.assign(OVERLAYS, {
     <div class="quote"><b>מי יקבל הודעה</b><ul><li>${m.n} (החבר/ה)</li>${hand ? `<li>דנה (מאמן/ת מקורי/ת)</li><li>${S.ui.tr === 'gal' ? 'גל' : 'יואב'} (מאמן/ת מחליף/ה)</li>` : ''}</ul></div>
     ${hand ? '<p class="hint">המאמן/ת המשויך/ת נשאר/ת דנה.</p>' : ''}`,
     acts: btn('אישור והודעה', { go: 'T-01', toast: 'התור הועבר. נשלחו הודעות.', kind: 'primary' }) }; },
-  'add-range': () => ({ title: 'הוספת טווח', body: `${sheetOpts(DAYN.slice(0, 6).map((n, i) => [String(i), n]), 'ar-day', 'יום')}
+  'add-range': () => ({ title: 'הוספת טווח', body: `${sheetOpts(DAYN.map((n, i) => [String(i), n]), 'ar-day', 'יום')}
     ${sheetOpts(['07:00', '09:00', '12:00', '16:00'].map(t => [t, t]), 'ar-from', 'משעה')}${sheetOpts(['12:00', '14:00', '18:00', '21:00'].map(t => [t, t]), 'ar-to', 'עד שעה')}`,
     acts: btn('הוספה', { act: 'addrange', kind: 'primary' }) }),
   'cancel-meeting': () => ({ title: 'ביטול פגישה', body: `<p>הפגישה עם ${(MEM[S.ctx.m] || MEM.noa).n} תבוטל וההודעה תישלח לחבר/ה.</p>`,
@@ -1402,6 +1513,7 @@ J('J1', 'חבר/ה חדש/ה נכנס/ת', [
   { role: 'reception', dev: 'desktop', screen: 'R-02', text: `הקבלה רושמת את הטלפון ${ltr('+972 52-123-4567')}.` },
   { role: 'member', dev: 'phone', screen: 'S-01', text: 'החבר/ה נרשם/ת עם Google.' },
   { role: 'member', dev: 'phone', screen: 'S-02', st: 'code', text: 'אימות קוד SMS. הטלפון תואם לרשום בסניף.' },
+  { role: 'member', dev: 'phone', screen: 'S-08', ui: { gsel: 'f' }, text: 'החבר/ה בוחר/ת צורת פנייה בעברית (פעם אחת).' },
   { role: 'member', dev: 'phone', screen: 'M-01', st: 'nopkg', text: 'נכנס/ת לבית. עדיין אין חבילה.' },
   { role: 'member', dev: 'phone', screen: 'S-03', text: 'וריאנט: המספר לא היה רשום, והחבר/ה ממתין/ה לאישור.' },
   { role: 'reception', dev: 'desktop', screen: 'R-02', st: 'done', text: 'הקבלה רושמת את הטלפון אחרי פנייה בוואטסאפ.' },
