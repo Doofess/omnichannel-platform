@@ -184,3 +184,15 @@ Open gaps: exact appearance tokens/contrast; supported Windows versions/architec
 Unrelated pre-existing inconsistencies left visible: older PROJECT/spec paragraphs still prohibit all member appointment creation despite D102; the older pilot cancellation questions still mention unresolved override-return behavior despite newer D142, and some past-edit summaries may need D141 propagation. This pass covers D143–D146 only. D125/D132/D139 assumptions and earlier credit-policy interaction gaps remain recorded in the pilot model; no resolution inferred here.
 
 Next: coordinator reviews/commits the uncommitted documentation, handles D141–D142 consistency separately, and resolves the remaining planning gaps with the user. Build readiness remains with the user. The requested Remember destination is outside this sandbox's writable roots; this append-only repository handoff is the available continuation record.
+
+## P020 screen journeys — October 19, 2026
+
+Claude (main thread) with a Sonnet worker for the mockup and Codex workers for propagation. Planning only; no app code, accounts or provisioning.
+
+Done: user answers recorded as D129–D146 (pre-publication staff booking, member self-booking overlap blocked, manager cancel credit, funding order, old-trainer access, first notice, inclusive expiry, trainer hand-off, staff admin, edge moves, max-slot defaults, import operator, past appointments read-only, override cancel, white/black/yellow visual direction, dark mode, Electron staff desktop, no public web app). Codex propagated D129–D140, D143–D146 and a D102/D141/D142 consistency pass (merged). New: pilot/SCREEN_JOURNEYS.md and pilot/mockups/screen-journeys.html (self-contained, synthetic data).
+
+Verification: all D-numbers cited in SCREEN_JOURNEYS.md exist in DECISIONS.md; mockup checked in Playwright: dir=rtl, all 40 screen IDs present, no horizontal overflow at 390px, desktop disabled for members, no console errors, light phone and dark desktop screenshots reviewed. Bidi fix: times use "בשעה 12:00" rather than a maqaf prefix.
+
+Open: D125, D132 and D139 assumptions; Electron auth/passkeys, Windows signing and auto-update; palette contrast and typography sign-off; Hebrew copy review; English toggle in the mockup is a stub.
+
+Next: user walkthrough of the mockup; implementation plan only after the user says ready to build.

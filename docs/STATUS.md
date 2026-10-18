@@ -94,3 +94,7 @@ Current unresolved details are in Next planning choices and the pilot index. Nex
 ## D129–D140 planning authority
 
 For pilot booking, credits, availability, staff administration and import, read [pilot rules](pilot/README.md) and [model/API questions](pilot/DATA_MODEL_AND_API.md#8-decision-questions-resolved-partial-and-open). Staff may book drafts but cannot remove booked time; members reject overlaps; inclusive expiry, funding-preserving moves and confirmed trainer hand-off apply. Managers administer multiple staff roles. Import is an operator-run atomic batch with manager validation-report approval; no in-app import screen. D125/D132/D139 assumptions and remaining gaps are listed there. Planning only.
+
+## Screen journeys — October 19, 2026
+
+D129–D146 recorded and propagated. [SCREEN_JOURNEYS.md](pilot/SCREEN_JOURNEYS.md) specifies 40 Hebrew screens (iOS/Android for everyone, Windows Electron for staff; no public web app per D146) with all-state annotations, light/dark tokens (D143/D144) and journeys J1–J7; [the clickable mockup](pilot/mockups/screen-journeys.html) renders them with synthetic data. Open: D125 anchor, D132 tie-break/refund target, D139 meaning of maximum slots and actual branch hours, Electron auth/signing/update choices, typography/palette contrast sign-off, native-speaker copy review. Next: walk the mockup with the user and gym staff; an implementation plan only when the user says they are ready to build.

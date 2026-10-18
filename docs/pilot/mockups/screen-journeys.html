@@ -1,0 +1,1469 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>מסלולי מסכים — פיילוט</title>
+<meta name="color-scheme" content="light dark">
+<script>
+/* apply stored theme before first paint; storage may be blocked */
+try { var t = localStorage.getItem('sj-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+<style>
+/* ===== Tokens (SCREEN_JOURNEYS.md section 2) ===== */
+:root {
+  --bg: #FFFFFF;
+  --surface: #F5F5F3;
+  --text: #111111;
+  --muted: #595959;
+  --border: #E3E3E0;
+  --accent: #FFC800;
+  --on-accent: #111111;
+  --danger: #B42318;
+  --success: #067647;
+  /* mockup-only extras */
+  --on-danger: #FFFFFF;
+  --accent-text: #111111;      /* yellow is never text on white */
+  --field-line: #6F6F6F;       /* input borders need 3:1 */
+  --stage: #E2E2DD;
+  --bezel: #1B1B1B;
+  --c-pt: #2F6FED;
+  --c-cons: #8B3FD9;
+  --c-duo: #0E8A63;
+  --c-scan: #C75B12;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0B0B0B;
+  --surface: #171717;
+  --text: #F5F5F5;
+  --muted: #A6A6A6;
+  --border: #2C2C2C;
+  --accent: #FFC800;
+  --on-accent: #111111;
+  --danger: #F97066;
+  --success: #47CD89;
+  --on-danger: #111111;
+  --accent-text: #FFC800;
+  --field-line: #8A8A8A;
+  --stage: #050505;
+  --bezel: #2A2A2A;
+  --c-pt: #6D9BFF;
+  --c-cons: #B889F2;
+  --c-duo: #3FC79A;
+  --c-scan: #F29A5B;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B0B0B;
+    --surface: #171717;
+    --text: #F5F5F5;
+    --muted: #A6A6A6;
+    --border: #2C2C2C;
+    --accent: #FFC800;
+    --on-accent: #111111;
+    --danger: #F97066;
+    --success: #47CD89;
+    --on-danger: #111111;
+    --accent-text: #FFC800;
+    --field-line: #8A8A8A;
+    --stage: #050505;
+    --bezel: #2A2A2A;
+    --c-pt: #6D9BFF;
+    --c-cons: #B889F2;
+    --c-duo: #3FC79A;
+    --c-scan: #F29A5B;
+    color-scheme: dark;
+  }
+}
+
+/* ===== Base ===== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scrollbar-gutter: stable; }
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--stage);
+  color: var(--text);
+  font: 400 15px/1.5 system-ui, "Segoe UI", Arial, "Noto Sans Hebrew", sans-serif;
+  overflow-x: clip;
+}
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+bdi { unicode-bidi: isolate; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; box-shadow: 0 0 0 2px var(--accent); }
+.vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: clip; clip-path: inset(50%); white-space: nowrap; }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+.sm { font-size: 13px; }
+kbd { font: 600 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; padding: 2px 5px; border: 1px solid var(--field-line); border-radius: 4px; background: var(--bg); color: var(--text); direction: ltr; unicode-bidi: isolate; }
+
+/* ===== Toolbar (outside the device frame) ===== */
+.top { background: var(--bg); border-block-end: 1px solid var(--border); padding: 8px 14px 10px; display: grid; gap: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
+.tg { display: grid; gap: 2px; min-inline-size: 0; }
+.tg > .lbl { font-size: 11px; color: var(--muted); }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button, .tbtn, .toolbar select {
+  min-block-size: 36px; padding: 0 11px; border: 1.5px solid var(--field-line); border-radius: 8px;
+  background: var(--bg); font-size: 13px; font-weight: 600;
+}
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 800; }
+.seg button[disabled], .tbtn[disabled] { background: var(--surface); color: var(--muted); border-color: var(--border); cursor: not-allowed; }
+.toolbar select { max-inline-size: min(100%, 250px); }
+.brand { display: flex; align-items: center; gap: 8px; align-self: center; }
+.brand small { color: var(--muted); font-size: 11px; max-inline-size: 11ch; line-height: 1.2; }
+.wm { display: inline-block; background: var(--accent); color: var(--on-accent); font: 900 13px/1 system-ui, "Segoe UI", Arial, sans-serif; letter-spacing: .06em; padding: 6px 8px; border-radius: 3px; direction: ltr; white-space: nowrap; }
+.wm.lg { font-size: 22px; padding: 10px 14px; border-radius: 4px; }
+.jgroup { display: flex; flex-wrap: wrap; gap: 4px; align-items: end; }
+.cap { font-size: 13px; line-height: 1.45; min-block-size: 1.45em; border-inline-start: 5px solid var(--accent); padding-inline-start: 10px; }
+.cap b { font-weight: 800; }
+.cap .meta { color: var(--muted); }
+@media (pointer: coarse) {
+  .seg button, .tbtn, .toolbar select { min-block-size: 44px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .seg button:not([aria-pressed="true"]):not([disabled]):hover, .tbtn:not([disabled]):hover { background: var(--surface); }
+}
+.seg button:active, .tbtn:active { transform: scale(.97); }
+
+/* ===== Stage / scaling ===== */
+.stage { flex: 1; display: grid; justify-items: center; align-content: start; padding: 14px 12px 24px; }
+.sbox { position: relative; inline-size: calc(var(--w, 390px) * var(--s, 1)); block-size: calc(var(--h, 844px) * var(--s, 1)); }
+.frame { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: var(--w, 390px); block-size: var(--h, 844px); transform: scale(var(--s, 1)); transform-origin: top right; }
+@media (max-width: 480px) {
+  .stage { padding: 0; }
+  .sbox.fluid { inline-size: 100%; block-size: auto; }
+  .sbox.fluid .frame.phone { position: relative; inline-size: 100%; block-size: min(844px, calc(100dvh - 24px)); min-block-size: 640px; transform: none; border-radius: 0; padding: 0; }
+  .sbox.fluid .phone .screen { border-radius: 0; }
+}
+
+/* ===== Phone frame ===== */
+.phone { background: var(--bezel); border-radius: 48px; padding: 9px; box-shadow: 0 0 0 1px var(--border), 0 18px 40px #0004; }
+.screen { position: relative; block-size: 100%; display: flex; flex-direction: column; background: var(--bg); border-radius: 40px; overflow: clip; }
+.sbar { flex: none; block-size: 34px; display: flex; align-items: center; justify-content: space-between; padding-inline: 22px 14px; font-size: 13px; font-weight: 700; }
+.app { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+.hdr { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 16px 10px; border-block-end: 1px solid var(--border); }
+.hdr h1 { flex: 1; font-size: 21px; line-height: 1.25; font-weight: 800; min-inline-size: 0; }
+.hdr h1:focus { outline: none; }
+.iconbtn { flex: none; inline-size: 44px; block-size: 44px; display: grid; place-items: center; border: 0; background: transparent; border-radius: 12px; position: relative; }
+.iconbtn .dot { position: absolute; inset-block-start: 9px; inset-inline-start: 9px; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+.pane { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: grid; gap: 16px; align-content: start; scrollbar-width: thin; }
+.ic { inline-size: 24px; block-size: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic.sm { inline-size: 18px; block-size: 18px; }
+
+/* ===== Tab bar ===== */
+.tabs { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-block-start: 1px solid var(--border); background: var(--bg); padding-block-end: 14px; }
+.tab { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-block-size: 58px; padding: 6px 2px 2px; border: 0; background: transparent; color: var(--muted); font-size: 11px; line-height: 1.15; text-align: center; }
+.tab[aria-current="page"] { color: var(--text); font-weight: 800; }
+.tab[aria-current="page"]::before { content: ""; position: absolute; inset-block-start: 0; inset-inline: 22%; block-size: 4px; background: var(--accent); border-radius: 0 0 4px 4px; }
+.tab:active { background: var(--surface); }
+
+/* ===== Corner tag ===== */
+.ctag { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; background: var(--text); color: var(--bg); border-radius: 7px; padding: 2px 3px 2px 7px; }
+.ctag b { font: 800 11px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; direction: ltr; unicode-bidi: isolate; }
+.ctag label { display: flex; align-items: center; gap: 4px; }
+.ctag select { min-block-size: 24px; max-inline-size: 118px; font-size: 11px; border: 0; border-radius: 5px; background: var(--bg); color: var(--text); padding: 0 4px; }
+
+/* ===== Content primitives ===== */
+.stack { display: grid; gap: 12px; align-content: start; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 12px; align-content: start; }
+.sec { display: grid; gap: 10px; align-content: start; }
+.sec > h2 { font-size: 16px; font-weight: 800; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: grid; gap: 8px; align-content: start; }
+.card h3 { font-size: 15px; font-weight: 800; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row.between { justify-content: space-between; }
+.row.end { justify-content: flex-end; }
+.grow { flex: 1; min-inline-size: 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 600; }
+.li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-block-size: 48px; padding: 6px 0; border-block-end: 1px solid var(--border); }
+.li:last-child { border-block-end: 0; }
+
+.appt { position: relative; display: grid; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-inline-start: 7px solid var(--cat, var(--c-pt)); border-radius: 12px; padding: 12px 14px; }
+.appt-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.appt-title { font-size: 16px; font-weight: 800; }
+.appt-type { font-size: 13px; color: var(--muted); font-weight: 600; }
+.appt-time { font-size: 15px; font-weight: 700; }
+.appt.cancelled .appt-title, .appt.cancelled .appt-time { text-decoration: line-through; text-decoration-thickness: 1px; color: var(--muted); }
+.appt .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-block-start: 6px; }
+.appt-link { all: unset; display: block; cursor: pointer; border-radius: 12px; }
+.appt-link:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; box-shadow: 0 0 0 2px var(--accent); }
+
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; min-block-size: 24px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--border); background: var(--bg); color: var(--text); white-space: nowrap; }
+.chip.ok { color: var(--success); border-color: color-mix(in oklch, var(--success) 45%, var(--bg)); background: color-mix(in oklch, var(--success) 10%, var(--bg)); }
+.chip.bad { color: var(--danger); border-color: color-mix(in oklch, var(--danger) 45%, var(--bg)); background: color-mix(in oklch, var(--danger) 10%, var(--bg)); }
+.chip.draft { border-style: dashed; border-color: var(--field-line); }
+.chip.fill { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip.dark { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+.banner { display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); border-inline-start: 6px solid var(--text); background: var(--surface); font-size: 14px; }
+.banner b { font-weight: 800; }
+.banner.warn { border-inline-start-color: var(--accent); }
+.banner.bad { border-inline-start-color: var(--danger); background: color-mix(in oklch, var(--danger) 8%, var(--bg)); }
+.banner.ok { border-inline-start-color: var(--success); background: color-mix(in oklch, var(--success) 8%, var(--bg)); }
+.banner .row { margin-block-start: 2px; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding: 0 18px; border-radius: 12px; border: 2px solid var(--text); background: transparent; color: var(--text); font-weight: 700; font-size: 15px; text-align: center; line-height: 1.2; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 800; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 800; }
+.btn.quiet { border-color: var(--border); background: var(--surface); }
+.btn.block { inline-size: 100%; }
+.btn.s { min-block-size: 44px; padding: 0 12px; font-size: 14px; }
+.btn.link { border: 0; background: transparent; min-block-size: 44px; padding: 0 6px; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.btn[disabled] { background: var(--surface); border-color: var(--border); color: var(--muted); cursor: not-allowed; text-decoration: none; }
+.btn:active:not([disabled]) { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .btn:not([disabled]):not(.primary):not(.danger):hover { background: var(--surface); }
+  .btn.primary:not([disabled]):hover { background: color-mix(in oklch, var(--accent) 88%, black); }
+  .tab:hover { background: var(--surface); }
+  .iconbtn:hover { background: var(--surface); }
+}
+
+.segc { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.segc button { flex: 1; min-block-size: 44px; border: 0; border-radius: 9px; background: transparent; font-weight: 700; font-size: 14px; }
+.segc button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 800; }
+
+.field { display: grid; gap: 4px; }
+.field > label, .field > .lab { font-size: 14px; font-weight: 700; }
+.inp, select.inp, textarea.inp { inline-size: 100%; min-block-size: 48px; padding: 8px 12px; border: 1.5px solid var(--field-line); border-radius: 10px; background: var(--bg); color: var(--text); }
+textarea.inp { min-block-size: 84px; resize: vertical; }
+.inp[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
+.hint { font-size: 13px; color: var(--muted); }
+.err { font-size: 13px; color: var(--danger); font-weight: 700; }
+.codeinp { font: 800 28px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .5em; text-align: center; direction: ltr; min-block-size: 60px; }
+.phonerow { display: grid; grid-template-columns: 110px 1fr; gap: 8px; }
+.check { display: flex; align-items: flex-start; gap: 12px; min-block-size: 48px; padding: 8px 4px; font-weight: 600; }
+.check input { inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--text); flex: none; }
+
+.sw { inline-size: 56px; block-size: 44px; border: 0; background: transparent; padding: 0; display: grid; place-items: center; }
+.sw i { display: block; inline-size: 46px; block-size: 26px; border-radius: 13px; background: var(--field-line); position: relative; }
+.sw i::after { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; inline-size: 20px; block-size: 20px; border-radius: 50%; background: var(--bg); }
+.sw[aria-checked="true"] i { background: var(--accent); }
+.sw[aria-checked="true"] i::after { inset-inline-start: 23px; background: var(--on-accent); }
+
+.stepper { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.stepper button { inline-size: 56px; block-size: 56px; border-radius: 14px; border: 2px solid var(--text); background: transparent; font-size: 26px; font-weight: 800; }
+.stepper button[disabled] { border-color: var(--border); color: var(--muted); cursor: not-allowed; }
+.stepper output { min-inline-size: 3ch; text-align: center; font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+.days { display: flex; gap: 8px; overflow-x: auto; padding: 4px 4px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.day { flex: none; scroll-snap-align: start; min-inline-size: 72px; min-block-size: 64px; display: grid; gap: 0; place-items: center; align-content: center; padding: 4px 8px; border-radius: 12px; border: 1.5px solid var(--field-line); background: var(--bg); font-size: 12px; }
+.day b { font-size: 16px; }
+.day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.day.off:not([aria-pressed="true"]) { border-style: dashed; color: var(--muted); }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.slot { min-block-size: 48px; border-radius: 10px; border: 1.5px solid var(--field-line); background: var(--bg); font-weight: 700; display: grid; place-items: center; gap: 0; padding: 2px 6px; }
+.slot small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.slot[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.slot[aria-pressed="true"] small { color: var(--on-accent); }
+.slot.draft { border-style: dashed; }
+.slot.blocked { border-style: dashed; background: var(--surface); color: var(--muted); cursor: not-allowed; grid-column: 1 / -1; display: flex; justify-content: space-between; padding-inline: 14px; }
+.slot.blocked small { color: var(--danger); font-weight: 800; font-size: 13px; }
+
+.sk { block-size: 72px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.sk.h1 { block-size: 28px; inline-size: 55%; }
+.sk.short { inline-size: 70%; block-size: 44px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sk { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .sheet { animation: rise 220ms cubic-bezier(.2, .8, .2, 1); }
+  @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+  .toast:not(:empty) { animation: pop 200ms ease-out; }
+  @keyframes pop { from { transform: translateY(8px); opacity: 0; } }
+  .btn, .slot, .day, .tab { transition: background-color 120ms ease-out, transform 120ms ease-out; }
+}
+
+/* ===== Overlay / toast ===== */
+.ov { position: absolute; inset: 0; display: grid; align-items: end; z-index: 20; }
+.scrim { position: absolute; inset: 0; background: #0009; }
+.sheet { position: relative; max-block-size: 88%; overflow-y: auto; background: var(--bg); color: var(--text); border-start-start-radius: 24px; border-start-end-radius: 24px; padding: 20px 18px 24px; display: grid; gap: 12px; border-block-start: 6px solid var(--accent); }
+.sheet h2 { font-size: 19px; font-weight: 800; }
+.sheet:focus { outline: none; }
+.sheet .acts { display: grid; gap: 8px; margin-block-start: 4px; }
+.quote { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: 14px; }
+.toast { position: absolute; inset-inline: 16px; inset-block-end: 84px; z-index: 30; background: var(--text); color: var(--bg); border-radius: 12px; padding: 12px 16px; font-weight: 700; font-size: 14px; box-shadow: 0 6px 20px #0005; }
+.toast:empty { display: none; }
+.desk .toast { inset-block-end: 24px; inset-inline: auto; inset-inline-start: 50%; translate: 50% 0; min-inline-size: 280px; text-align: center; }
+
+/* ===== Auth / hero ===== */
+.auth { display: grid; gap: 22px; align-content: center; min-block-size: 100%; padding-block: 8px; }
+.auth h1 { font-size: 30px; font-weight: 900; line-height: 1.15; }
+.auth-top { display: grid; gap: 10px; justify-items: start; }
+.slab { background: var(--accent); color: var(--on-accent); border-radius: 18px; padding: 18px 20px; display: grid; gap: 4px; }
+.slab p { font-size: 20px; font-weight: 800; line-height: 1.15; }
+.slab .big { font-size: 76px; font-weight: 900; line-height: .95; font-variant-numeric: tabular-nums; padding-inline: 6px; vertical-align: -6px; }
+.slab small { font-size: 14px; font-weight: 700; }
+.slab.dim { background: var(--surface); color: var(--text); border: 2px dashed var(--field-line); }
+.dock { position: sticky; inset-block-end: -16px; margin-inline: -16px; margin-block-end: -16px; padding: 12px 16px 16px; background: var(--bg); border-block-start: 1px solid var(--border); display: grid; gap: 8px; }
+.code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.unread-dot { flex: none; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--text); }
+.notif { display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 64px; padding: 10px 14px; text-align: start; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); border-inline-start: 6px solid var(--border); }
+.notif.unread { border-inline-start-color: var(--accent); background: var(--surface); font-weight: 700; }
+.notif small { display: block; font-weight: 400; color: var(--muted); }
+.swatch { inline-size: 22px; block-size: 22px; border-radius: 6px; flex: none; background: var(--cat); }
+.avail-day { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-block-end: 1px dashed var(--border); font-size: 14px; }
+.iv { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 10px; border: 1.5px solid var(--field-line); border-radius: 10px; background: var(--bg); min-block-size: 48px; }
+.iv.hold { border-color: var(--text); }
+.otp-note { font-size: 13px; }
+
+/* ===== Desktop (Electron-style window) ===== */
+.desk { display: grid; grid-template-rows: 36px 1fr; background: var(--bg); border: 1px solid var(--field-line); border-radius: 10px; overflow: clip; box-shadow: 0 18px 40px #0004; }
+.tbar { direction: ltr; display: flex; align-items: center; gap: 10px; background: var(--surface); border-block-end: 1px solid var(--border); padding-inline-start: 12px; font-size: 12px; }
+.tapp { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.tapp .wm { font-size: 9px; padding: 3px 5px; }
+.tbar .ctag { margin-inline-start: auto; margin-inline-end: 14px; direction: rtl; }
+.wc { display: flex; }
+.wc span { inline-size: 46px; block-size: 36px; display: grid; place-items: center; font-size: 13px; color: var(--muted); }
+.dbody { display: grid; grid-template-columns: 208px minmax(0, 1fr) 300px; min-block-size: 0; }
+.dbody.single { grid-template-columns: minmax(0, 1fr); }
+.side { background: var(--surface); border-inline-end: 1px solid var(--border); padding: 14px 0; display: flex; flex-direction: column; gap: 4px; overflow: auto; }
+.side .wm { margin: 0 16px 14px; align-self: flex-start; }
+.snav { display: flex; align-items: center; gap: 12px; min-block-size: 46px; padding: 0 16px; border: 0; border-inline-start: 5px solid transparent; background: transparent; text-align: start; font-weight: 600; font-size: 14px; }
+.snav[aria-current="page"] { border-inline-start-color: var(--accent); background: var(--bg); font-weight: 800; }
+.snav .dot { inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--accent); margin-inline-start: auto; }
+.side .who { margin-block-start: auto; padding: 12px 16px; border-block-start: 1px solid var(--border); font-size: 13px; }
+.dmain { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; }
+.dtop { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-block-end: 1px solid var(--border); }
+.dtop h1 { font-size: 20px; font-weight: 800; margin-inline-end: auto; }
+.dtop h1:focus { outline: none; }
+.dtop .btn { min-block-size: 44px; padding: 0 12px; font-size: 14px; }
+.dcontent { flex: 1; min-block-size: 0; overflow: auto; padding: 16px; display: grid; gap: 16px; align-content: start; }
+.dcontent > * { min-inline-size: 0; }
+.dcontent > .stack, .dcontent > .sec { max-inline-size: 760px; }
+.dcontent .auth { max-inline-size: 420px; margin-inline: auto; }
+.panel { background: var(--surface); border-inline-start: 1px solid var(--border); padding: 16px; overflow: auto; display: grid; gap: 12px; align-content: start; }
+.panel h2 { font-size: 17px; font-weight: 800; }
+
+.cal { border: 1px solid var(--border); border-radius: 12px; overflow: auto; background: var(--bg); }
+.cal-head, .cal-body { display: grid; grid-template-columns: 52px repeat(var(--cols), minmax(88px, 1fr)); }
+.cal-head { position: sticky; inset-block-start: 0; z-index: 2; background: var(--surface); border-block-end: 1px solid var(--border); }
+.cal-ch { padding: 6px 4px; text-align: center; font-size: 13px; border-inline-start: 1px solid var(--border); display: grid; }
+.cal-ch.today { box-shadow: inset 0 -4px 0 var(--accent); }
+.cal-ch small { color: var(--muted); font-size: 11px; }
+.cal-hours > div { block-size: var(--rowh); font-size: 11px; color: var(--muted); text-align: center; padding-block-start: 2px; }
+.cal-col { position: relative; border-inline-start: 1px solid var(--border); block-size: calc(var(--rowh) * var(--rows)); background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rowh) - 1px), var(--border) calc(var(--rowh) - 1px), var(--border) var(--rowh)); }
+.cal-ev { position: absolute; inset-inline: 3px; display: grid; align-content: start; gap: 0; text-align: start; padding: 3px 7px; border: 1px solid var(--border); border-inline-start: 5px solid var(--cat, var(--c-pt)); border-radius: 7px; background: var(--surface); font-size: 12px; line-height: 1.25; overflow: clip; }
+.cal-ev b { font-size: 13px; }
+.cal-ev span { color: var(--muted); }
+.cal-ev[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--text); }
+.cal-ev[aria-pressed="true"] span { color: var(--on-accent); }
+
+@media (prefers-contrast: more) { :root { --border: #8A8A8A; } }
+</style>
+</head>
+<body>
+<header class="top" id="top">
+  <div class="toolbar" role="toolbar" aria-label="בקרות המוקאפ">
+    <div class="brand"><span class="wm" role="img" aria-label="GOLD'S GYM">GOLD'S GYM</span><small>מסלולי מסכים · פיילוט</small></div>
+    <div class="tg"><span class="lbl" id="l-role">תפקיד</span><div class="seg" id="roleSeg" role="group" aria-labelledby="l-role"></div></div>
+    <div class="tg"><span class="lbl" id="l-dev">מכשיר</span><div class="seg" id="devSeg" role="group" aria-labelledby="l-dev">
+      <button type="button" data-dev="phone">טלפון</button><button type="button" data-dev="desktop" id="devDesk">מחשב</button></div></div>
+    <div class="tg"><span class="lbl" id="l-theme">מראה</span><div class="seg" id="themeSeg" role="group" aria-labelledby="l-theme">
+      <button type="button" data-theme-set="light">בהיר</button><button type="button" data-theme-set="dark">כהה</button><button type="button" data-theme-set="auto">לפי המכשיר</button></div></div>
+    <div class="tg"><label class="lbl" for="scrSel">מסך</label><select id="scrSel"></select></div>
+    <div class="tg"><label class="lbl" for="jSel">מסלול</label>
+      <div class="jgroup"><select id="jSel"></select>
+        <button type="button" class="tbtn" id="jPrev">הקודם</button><button type="button" class="tbtn" id="jNext">הבא</button></div></div>
+  </div>
+  <p class="cap" id="cap" role="status" aria-live="polite"></p>
+</header>
+<main class="stage"><div class="sbox" id="sbox"></div></main>
+
+<script>
+'use strict';
+/* =====================================================================
+   Pilot screen journeys mockup. Source: docs/pilot/SCREEN_JOURNEYS.md
+   Synthetic data only. Structure:
+     1. constants + helpers   2. state + navigation   3. frames + render
+     4. events + toolbar      5. SCREENS registry     6. OVERLAYS + JOURNEYS
+   ===================================================================== */
+
+/* ---------- 1. constants + helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const pad = n => String(n).padStart(2, '0');
+const ltr = t => `<bdi dir="ltr">${t}</bdi>`;                       /* times, dates, phones, counts */
+const dt = (day, date, time) => `${day} ${ltr(date)}${time ? ` · ${ltr(time)}` : ''}`;
+const rng = (a, b) => ltr(`${a}–${b}`);
+const DAYN = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const dstr = off => { const d = new Date(2026, 9, 18 + off); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1); };  /* Sun 18.10.2026 + off */
+
+const ICONS = {
+  home: '<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  bell: '<path d="M6 17v-6a6 6 0 0112 0v6l2 2H4zM10 21h4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-5 7-5s7 1.5 7 5M16 5a3.5 3.5 0 010 7M18 15c2.5.5 4 2 4 5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  cog: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  back: '<path d="M9 5l7 7-7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[n]}</svg>`;
+
+/* appointment catalog (D099): colour is only a stripe, the text label always shows */
+const CAT = { pt: 'אימון אישי', cons: 'פגישת יועץ', duo: 'אימון זוגי', scan: 'מדידת הרכב גוף' };
+
+const MEM = {
+  noa:   { n: 'נועה', ph: '+972 52-123-4567', bal: 7, exp: '30.11', tr: 'דנה', next: dt('ראשון', '25.10', '09:00') },
+  shira: { n: 'שירה', ph: '+972 53-987-6543', bal: 5, exp: '31.01', tr: 'דנה', next: dt('רביעי', '21.10', '10:00') },
+  itay:  { n: 'איתי', ph: '+972 54-765-4321', bal: 3, exp: '15.12', tr: 'דנה', next: dt('רביעי', '21.10', '08:00') },
+  roei:  { n: 'רועי', ph: '+972 58-555-0101', bal: 1, exp: '30.11', tr: 'דנה', next: dt('שני', '26.10', '18:00') },
+  maya:  { n: 'מאיה', ph: '+972 50-222-3344', bal: 0, exp: '30.09', tr: 'יואב', next: dt('שבת', '24.10', '17:00') },
+};
+
+/* roles; tabs are [label, icon, home screen, screens that belong to the tab] (section 3, RTL order) */
+const NOTIF_TAB = ['התראות', 'bell', 'S-05', ['S-05']], ACCT_TAB = ['חשבון', 'user', 'S-06', ['S-06']];
+const ROLES = {
+  member: { label: 'חבר/ה', pre: 'M', home: 'M-01', user: 'נועה', tabs: [
+    ['בית', 'home', 'M-01', ['M-01', 'M-02', 'M-03', 'M-06']], ['התורים שלי', 'cal', 'M-04', ['M-04', 'M-05']], NOTIF_TAB, ACCT_TAB] },
+  trainer: { label: 'מאמן/ת', pre: 'T', home: 'T-01', user: 'דנה', tabs: [
+    ['היום', 'cal', 'T-01', ['T-01', 'T-04', 'T-05']], ['מתאמנים', 'users', 'T-02', ['T-02', 'T-03']],
+    ['זמינות', 'clock', 'T-06', ['T-06', 'T-07', 'T-08']], NOTIF_TAB, ACCT_TAB] },
+  consultant: { label: 'יועץ/ת', pre: 'C', home: 'C-01', user: 'מיכל', tabs: [
+    ['פגישות', 'cal', 'C-01', ['C-01']], ['חברים', 'users', 'C-02', ['C-02', 'C-03', 'C-04', 'T-03']],
+    ['זמינות', 'clock', 'C-05', ['C-05', 'T-07']], NOTIF_TAB, ACCT_TAB] },
+  reception: { label: 'קבלה', pre: 'R', home: 'R-01', user: 'הילה', tabs: [
+    ['יומן', 'cal', 'R-01', ['R-01', 'R-04']], ['חברים', 'users', 'R-02', ['R-02', 'R-03', 'C-02']],
+    ['זמינות יועצים', 'clock', 'R-05', ['R-05']], NOTIF_TAB, ACCT_TAB] },
+  manager: { label: 'מנהל/ת', pre: 'G', home: 'G-01', user: 'עמית', tabs: [
+    ['יומן', 'cal', 'G-01', ['G-01', 'T-01', 'R-01']], ['חברים', 'users', 'G-03', ['G-03', 'C-02']], ['צוות', 'shield', 'G-02', ['G-02']],
+    ['ניהול', 'cog', 'G-05', ['G-04', 'G-05', 'G-06', 'G-07', 'G-08', 'G-09']], ACCT_TAB] },
+};
+const COMMON = { loading: 'טעינה', offline: 'לא מקוון', error: 'שגיאה', conflict: 'התנגשות (409)', perm: 'הרשאה אבדה' };
+
+/* small HTML builders */
+const attrs = (o, extra = []) => [
+  o.go && `data-go="${o.go}"`, o.st && `data-st="${o.st}"`, o.ov && `data-ov="${o.ov}"`, o.set && `data-set="${o.set}"`,
+  o.act && `data-act="${o.act}"`, o.v != null && `data-v="${o.v}"`, o.toast && `data-toast="${o.toast}"`, o.mut && 'data-mut',
+  o.close && 'data-close', o.req && `data-req="${o.req}"`, o.m && `data-m="${o.m}"`, o.t && `data-t="${o.t}"`, o.id && `id="${o.id}"`, ...extra,
+].filter(Boolean).join(' ');
+const offline = () => S.state === 'offline';
+const btn = (label, o = {}) => {
+  const dis = o.disabled || (o.mut && offline()) || (o.req && !S.vals[o.req.slice(1)]);
+  return `<button type="button" class="btn ${o.kind || ''} ${o.block ? 'block' : ''}" ${attrs(o, dis ? ['disabled'] : [])}>${label}</button>`;
+};
+const banner = (kind, title, body = '', acts = '') =>
+  `<div class="banner ${kind}" role="${kind === 'bad' ? 'alert' : 'status'}"><b>${title}</b>${body ? `<span>${body}</span>` : ''}${acts ? `<div class="row">${acts}</div>` : ''}</div>`;
+const chip = (t, k = '') => `<span class="chip ${k}">${t}</span>`;
+const sec = (title, html) => `<section class="sec"><h2>${title}</h2>${html}</section>`;
+const field = (o) => {
+  const id = o.id, d = [o.hint && `${id}-h`, o.err && `${id}-e`].filter(Boolean).join(' ');
+  const ctl = o.options
+    ? `<select class="inp" id="${id}" ${o.dis ? 'disabled' : ''} ${d ? `aria-describedby="${d}"` : ''}>${o.options.map(([v, l]) => `<option value="${v}" ${v === o.value ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+    : o.area
+      ? `<textarea class="inp" id="${id}" rows="3" ${d ? `aria-describedby="${d}"` : ''}>${o.value || ''}</textarea>`
+      : `<input class="inp" id="${id}" type="${o.type || 'text'}" value="${o.value || ''}" ${o.dir ? `dir="${o.dir}"` : ''} ${o.mode ? `inputmode="${o.mode}"` : ''} ${o.ac ? `autocomplete="${o.ac}"` : ''} ${o.err ? 'aria-invalid="true"' : ''} ${d ? `aria-describedby="${d}"` : ''} ${o.attr || ''}>`;
+  return `<div class="field"><label for="${id}">${o.label}</label>${ctl}${o.hint ? `<span class="hint" id="${id}-h">${o.hint}</span>` : ''}${o.err ? `<span class="err" id="${id}-e">${o.err}</span>` : ''}</div>`;
+};
+const swt = (key, on, label) => `<button type="button" class="sw" role="switch" aria-checked="${!!on}" aria-label="${label}" data-act="tog" data-v="${key}"><i></i></button>`;
+const segc = (key, opts, cur) => `<div class="segc" role="group">${opts.map(([v, l]) => `<button type="button" aria-pressed="${v === cur}" data-set="${key}:${v}">${l}</button>`).join('')}</div>`;
+const skeleton = () => `<div class="stack" aria-busy="true"><span class="vh">טוען…</span><div class="sk h1"></div><div class="sk"></div><div class="sk"></div><div class="sk short"></div></div>`;
+const sw = (o, v) => o.act ? `data-act="${o.act}" data-v="${v}"` : `data-set="${o.set}:${v}"`;
+const dayStrip = (days, cur, o) => `<div class="days" role="group" aria-label="בחירת יום">${days.map((d, i) =>
+  `<button type="button" class="day ${d.off ? 'off' : ''}" aria-pressed="${i === cur}" ${sw(o, i)}><small>${d.d}</small><b>${ltr(d.n)}</b>${d.note ? `<small>${d.note}</small>` : ''}</button>`).join('')}</div>`;
+const slotBtn = (s, cur, o, draft, blocked) => blocked
+  ? `<div class="slot blocked" role="group" aria-label="חסום"><b>${ltr(s)}</b><small>${blocked}</small></div>`
+  : `<button type="button" class="slot ${draft ? 'draft' : ''}" aria-pressed="${s === cur}" ${sw(o, s)}><b>${ltr(s)}</b>${draft ? '<small>טיוטה</small>' : ''}</button>`;
+const appt = o => `<article class="appt ${o.cls || ''}" style="--cat:var(--c-${o.cat || 'pt'})">
+  <div class="appt-top"><div><h3 class="appt-title">${o.title}</h3><div class="appt-type">${CAT[o.cat || 'pt']}${o.sub ? ` · ${o.sub}` : ''}</div></div>${o.chips || ''}</div>
+  <div class="appt-time">${o.time}</div>${o.body || ''}${o.acts ? `<div class="acts">${o.acts}</div>` : ''}</article>`;
+const apptLink = (inner, go, o = {}) => `<button type="button" class="appt-link" data-go="${go}" ${o.st ? `data-st="${o.st}"` : ''}>${inner}</button>`;
+const memberRow = (id, extra = '') => { const m = MEM[id]; return `<div class="li"><div><b>${m.n}</b><div class="sm muted">${ltr(m.ph)}</div></div>${extra}</div>`; };
+
+/* calendar grid used by T-01, R-01, G-01 desktop. events: {c,s,d,title,sub,cat,m,id} */
+function calGrid({ cols, events, h0 = 8, h1 = 20, rowH = 46, todayCol = -1 }) {
+  const hours = Array.from({ length: h1 - h0 }, (_, i) => h0 + i);
+  return `<div class="cal" style="--cols:${cols.length};--rowh:${rowH}px;--rows:${hours.length}">
+    <div class="cal-head"><div></div>${cols.map((c, i) => `<div class="cal-ch ${i === todayCol ? 'today' : ''}"><b>${c.label}</b>${c.sub ? `<small>${c.sub}</small>` : ''}</div>`).join('')}</div>
+    <div class="cal-body"><div class="cal-hours">${hours.map(h => `<div>${ltr(pad(h) + ':00')}</div>`).join('')}</div>
+    ${cols.map((c, i) => `<div class="cal-col">${events.filter(e => e.c === i).map(e =>
+      `<button type="button" class="cal-ev" style="--cat:var(--c-${e.cat || 'pt'});inset-block-start:${(e.s - h0) * rowH + 1}px;block-size:${e.d * rowH - 3}px" data-act="sel" data-v="${e.m}" aria-pressed="${S.ui.sel === e.m}"><b>${MEM[e.m] ? MEM[e.m].n : e.title}</b><span>${CAT[e.cat || 'pt']} ${ltr(pad(e.s) + ':00')}</span></button>`).join('')}</div>`).join('')}
+    </div></div>`;
+}
+
+/* ---------- 2. state + navigation ---------- */
+const S = {
+  role: 'member', device: 'phone', theme: 'auto', screen: 'M-01', state: 'default',
+  ui: {},                      /* per-screen transient UI, reset on navigation / state change */
+  ctx: { m: 'shira', t: '10:00' },   /* the session a trainer picked on T-01 */
+  pick: { day: 1, slot: '11:00' },   /* the slot a member picked on M-02 */
+  overlay: null, openerIdx: -1, toast: '', j: null, js: 0, vals: {}, scrollTop: 0, opts: '',
+};
+const SCREENS = {}, OVERLAYS = {}, JOURNEYS = [];
+function def(id, title, o) {
+  SCREENS[id] = { id, title, states: [], stateOv: {}, common: ['loading', 'offline', 'error', 'conflict', 'perm'], ...o };
+}
+const curId = () => (S.role === 'member' && S.device === 'desktop') ? 'S-07' : S.screen;
+function go(id, st) {
+  if (!SCREENS[id]) return;
+  S.screen = id; S.state = st || 'default'; S.ui = {}; S.vals = {}; S.overlay = null;
+  autoOv();
+}
+function setState(st) { S.state = st; S.ui = {}; S.vals = {}; S.overlay = null; autoOv(); }
+function autoOv() { const o = SCREENS[curId()].stateOv[S.state]; if (o) S.overlay = o; }
+function setToast(msg) {
+  S.toast = msg; clearTimeout(setToast.t);
+  setToast.t = setTimeout(() => { S.toast = ''; const t = $('.toast'); if (t) t.textContent = ''; }, 4200);
+}
+function setRole(r) {
+  S.role = r; if (r === 'member' && S.device === 'desktop') S.device = 'phone';
+  go(ROLES[r].home);
+}
+function pickScreen(id) {
+  if (id === 'S-07') { S.role = 'member'; S.device = 'desktop'; }
+  go(id);
+}
+function ownIds(r) {
+  const ids = Object.keys(SCREENS), pre = ROLES[r].pre;
+  const own = ids.filter(i => i.startsWith(pre + '-'));
+  const extra = r === 'consultant' ? ['T-03'] : r === 'reception' ? ['C-02'] : r === 'manager' ? ids.filter(i => /^[TCR]-/.test(i)) : [];
+  return { own, extra, shared: ids.filter(i => i.startsWith('S-')) };
+}
+
+/* ---------- 3. frames + render ---------- */
+function titleOf(scr) { return typeof scr.title === 'function' ? scr.title() : scr.title; }
+function contentHTML(scr) {
+  const st = S.state;
+  if (st === 'loading') return skeleton();
+  if (st === 'error') return `<div class="stack">${banner('bad', 'משהו השתבש ולא הצלחנו לטעון את המסך', 'בדק/י את החיבור ונסה/י שוב. אם זה חוזר, פנה/י אלינו בוואטסאפ.',
+    btn('ניסיון חוזר', { go: scr.id, kind: 's primary' }) + btn('תמיכה בוואטסאפ', { ov: 'wa-support', kind: 's' }))}</div>`;
+  if (st === 'perm') return `<div class="stack">${banner('bad', 'ההרשאות שלך השתנו', 'סיימנו את הסשן ומחקנו מהמכשיר נתונים פרטיים שנשמרו. מחזירים אותך למסך הבית של התפקיד.',
+    btn('למסך הבית', { go: ROLES[S.role].home, kind: 's primary' }))}</div>`;
+  let pre = '';
+  if (st === 'offline') pre = banner('warn', 'אין חיבור — לא ניתן לשמור', `מוצג המידע השמור. עודכן לאחרונה ${ltr('08:42')}`);
+  if (st === 'conflict') pre = banner('bad', 'התור השתנה בינתיים', 'הנתונים למטה עודכנו. בדק/י אותם ונסה/י שוב.', btn('ניסיון חוזר', { go: scr.id, kind: 's primary' }));
+  const eff = (st === 'offline' || st === 'conflict') ? 'default' : st;
+  return pre + scr.render({ st: eff, dev: S.device, role: S.role });
+}
+function ctagHTML(scr) {
+  const opts = [['default', 'רגיל'], ...scr.states, ...scr.common.map(k => [k, COMMON[k]])];
+  return `<div class="ctag"><b>${scr.id}</b><label>מצב<select data-statesel aria-label="מצב">${opts.map(([v, l]) => `<option value="${v}" ${v === S.state ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
+}
+function tabInfo(id) {
+  const tabs = ROLES[S.role].tabs, i = tabs.findIndex(t => t[3].includes(id));
+  return { tabs, i };
+}
+function phoneHTML(scr) {
+  const id = scr.id, { tabs, i } = tabInfo(id), bare = scr.bare;
+  const home = ROLES[S.role].home;
+  const backTo = bare ? null : (i >= 0 ? (tabs[i][2] !== id ? tabs[i][2] : null) : (id !== home ? home : null));
+  const bell = S.role === 'manager' ? `<button type="button" class="iconbtn" data-go="S-05" aria-label="התראות">${ic('bell')}<span class="dot"></span></button>` : '';
+  const hdr = bare ? '' : `<header class="hdr">${backTo ? `<button type="button" class="iconbtn" data-go="${backTo}" aria-label="חזרה">${ic('back')}</button>` : ''}<h1 tabindex="-1" data-h1>${titleOf(scr)}</h1>${scr.chip ? chip(ROLES[S.role].label, 'dark') : ''}${bell}</header>`;
+  const tb = bare ? '' : `<nav class="tabs" aria-label="ניווט ראשי">${tabs.map((t, k) =>
+    `<button type="button" class="tab" data-go="${t[2]}" ${k === i ? 'aria-current="page"' : ''}>${ic(t[1])}<span>${t[0]}</span></button>`).join('')}</nav>`;
+  return `<div class="frame phone" id="frame"><div class="screen">
+    <div class="sbar"><span>${ltr('08:42')}</span>${ctagHTML(scr)}</div>
+    <div class="app" ${S.overlay ? 'inert' : ''}>${hdr}<main class="pane" data-pane tabindex="0" aria-label="תוכן המסך">${bare ? '' : ''}${contentHTML(scr)}</main>${tb}</div>
+    ${overlayHTML()}<div class="toast" role="status" aria-live="polite">${S.toast}</div></div></div>`;
+}
+function panelHTML(scr) {
+  if (S.ui.panelClosed) return `<aside class="panel" aria-label="לוח חבר"><p class="muted">הלוח סגור.</p>${btn('פתיחת לוח חבר', { set: 'panelClosed:', kind: 's' })}</aside>`;
+  const id = S.ui.sel ?? (scr.cal ? 'noa' : null);
+  if (!id) return `<aside class="panel" aria-label="לוח חבר"><h2>לוח חבר</h2><p class="muted">בחר/י חבר/ה ביומן, או חפש/י עם <kbd>Ctrl+K</kbd>.</p>${btn('חיפוש חבר', { ov: 'search', kind: 's' })}</aside>`;
+  const m = MEM[id], r = S.role;
+  const acts = [
+    (r === 'trainer' || r === 'manager') && btn('הזזה', { go: 'T-04', m: id, kind: 's' }),
+    (r === 'trainer' || r === 'manager') && btn('מחיקה', { go: 'T-05', m: id, kind: 's' }),
+    r === 'trainer' && btn('תזכורת בוואטסאפ', { ov: 'wa', m: id, kind: 's' }),
+    btn('כרטיס חבר', { go: 'C-02', kind: 's' }),
+  ].filter(Boolean).join('');
+  return `<aside class="panel" aria-label="לוח חבר"><div class="row between"><h2>${m.n}</h2>${btn('סגירה', { set: 'panelClosed:1', kind: 's quiet' })}</div>
+    <dl class="kv"><dt>טלפון</dt><dd>${ltr(m.ph)}</dd><dt>יתרה</dt><dd>נותרו ${ltr(m.bal)} אימונים</dd><dt>תוקף</dt><dd>${ltr(m.exp)}</dd><dt>מאמן</dt><dd>${m.tr}</dd><dt>תור הבא</dt><dd>${m.next}</dd></dl>
+    <div class="row">${acts}</div><p class="hint">הלוח נסגר גם עם <kbd>Esc</kbd></p></aside>`;
+}
+function deskHTML(scr) {
+  const forced = S.role === 'member', single = forced || scr.bare, id = scr.id;
+  const { tabs, i } = tabInfo(id);
+  const wk = S.ui.wk || 0;
+  const nav = tabs.map((t, k) => `<button type="button" class="snav" data-go="${t[2]}" ${k === i ? 'aria-current="page"' : ''}>${ic(t[1], 'sm')}<span>${t[0]}</span></button>`).join('')
+    + (S.role === 'manager' ? `<button type="button" class="snav" data-go="S-05" ${id === 'S-05' ? 'aria-current="page"' : ''}>${ic('bell', 'sm')}<span>התראות</span><i class="dot"></i></button>` : '');
+  const calTools = scr.cal ? `${btn('→ שבוע קודם', { act: 'wk', v: -1 })}${btn(`היום <kbd>T</kbd>`, { act: 'today' })}${btn('שבוע הבא ←', { act: 'wk', v: 1 })}` : '';
+  const top = single ? '' : `<div class="dtop"><h1 tabindex="-1" data-h1>${titleOf(scr)}</h1>${scr.chip ? chip(ROLES[S.role].label, 'dark') : ''}${calTools}
+    ${btn(`${ic('search', 'sm')} חיפוש חבר <kbd>Ctrl+K</kbd>`, { ov: 'search' })}${btn(`${ic('plus', 'sm')} תור חדש <kbd>N</kbd>`, { act: 'newappt', kind: 'primary' })}</div>`;
+  return `<div class="frame desk" id="frame">
+    <div class="tbar" dir="ltr"><span class="tapp"><span class="wm">GOLD'S GYM</span><span dir="rtl">Gold's Gym — צוות</span></span>${ctagHTML(scr)}<span class="wc" aria-hidden="true"><span>&#x2500;</span><span>&#x25A1;</span><span>&#x2715;</span></span></div>
+    <div class="dbody ${single ? 'single' : ''}" ${S.overlay ? 'inert' : ''}>
+      ${single ? '' : `<nav class="side" aria-label="ניווט ראשי"><span class="wm">GOLD'S GYM</span>${nav}<div class="who">${ROLES[S.role].user} · ${ROLES[S.role].label}</div></nav>`}
+      <div class="dmain">${top}<main class="dcontent" data-pane tabindex="0" aria-label="תוכן המסך">${single ? `<h1 class="vh" tabindex="-1" data-h1>${titleOf(scr)}</h1>` : ''}${contentHTML(scr)}</main></div>
+      ${single ? '' : panelHTML(scr)}
+    </div>${overlayHTML()}<div class="toast" role="status" aria-live="polite">${S.toast}</div></div>`;
+}
+function overlayHTML() {
+  if (!S.overlay) return '';
+  const o = OVERLAYS[S.overlay]();
+  return `<div class="ov"><div class="scrim" data-close></div><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="ovt" tabindex="-1">
+    <h2 id="ovt">${o.title}</h2>${o.body}<div class="acts">${o.acts || ''}${btn('סגירה', { close: 1, kind: 'quiet' })}</div></section></div>`;
+}
+const focusables = () => $$('#sbox button, #sbox select, #sbox input, #sbox textarea, #sbox [tabindex="0"]');
+function render(opt = {}) {
+  const active = document.activeElement, fl = focusables();
+  const idx = opt.restore && fl.includes(active) ? fl.indexOf(active) : -1;
+  const pane = $('[data-pane]'); const keepScroll = !opt.nav && pane ? pane.scrollTop : 0;
+  $$('[data-pane] [id]').forEach(el => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) S.vals[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
+  $('#sbox').innerHTML = phoneOrDesk();
+  $$('[data-pane] [id]').forEach(el => { if (el.id in S.vals && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) { if (el.type === 'checkbox') el.checked = S.vals[el.id]; else el.value = S.vals[el.id]; } });
+  const np = $('[data-pane]'); if (np && keepScroll) np.scrollTop = keepScroll;
+  syncToolbar(); fit();
+  const nfl = focusables();
+  if (opt.openOv) $('.sheet')?.focus();
+  else if (opt.closeTo != null && nfl[opt.closeTo]) nfl[opt.closeTo].focus();
+  else if (idx >= 0 && nfl[idx]) nfl[idx].focus();
+  else if (S.overlay) $('.sheet')?.focus();
+  else if (opt.nav) $('[data-h1]')?.focus({ preventScroll: true });
+}
+function phoneOrDesk() { const scr = SCREENS[curId()]; return S.device === 'phone' ? phoneHTML(scr) : deskHTML(scr); }
+function fit() {
+  const sb = $('#sbox'), phone = S.device === 'phone', W = phone ? 390 : 1280, H = phone ? 844 : 800;
+  if (phone && matchMedia('(max-width:480px)').matches) { sb.removeAttribute('style'); sb.classList.add('fluid'); return; }
+  sb.classList.remove('fluid');
+  const availW = document.documentElement.clientWidth - 24;
+  const availH = innerHeight - $('#top').offsetHeight - 40;
+  const s = Math.min(1, availW / W, Math.max(availH, 620) / H);
+  sb.style.cssText = `--w:${W}px;--h:${H}px;--s:${s.toFixed(4)}`;
+}
+
+/* ---------- 4. events + toolbar ---------- */
+function setTheme(t) {
+  S.theme = t; const r = document.documentElement;
+  if (t === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+  try { localStorage.setItem('sj-theme', t); } catch (e) { /* storage may be blocked */ }
+}
+function syncToolbar() {
+  const roleSeg = $('#roleSeg');
+  if (!roleSeg.children.length) roleSeg.innerHTML = Object.entries(ROLES).map(([k, r]) => `<button type="button" data-role="${k}">${r.label}</button>`).join('');
+  $$('#roleSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.role === S.role));
+  $$('#devSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.dev === S.device));
+  $('#devDesk').disabled = S.role === 'member';
+  $('#devDesk').title = S.role === 'member' ? 'האפליקציה למחשב מיועדת לצוות בלבד' : '';
+  $$('#themeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeSet === S.theme));
+  /* screen picker */
+  const sel = $('#scrSel'), key = S.role, cur = curId();
+  if (sel.dataset.role !== key) {
+    const { own, extra, shared } = ownIds(S.role), o = i => `<option value="${i}">${i} · ${typeof SCREENS[i].title === 'function' ? SCREENS[i].title() : SCREENS[i].title}</option>`;
+    sel.innerHTML = `<optgroup label="מסכי התפקיד">${own.map(o).join('')}</optgroup>${extra.length ? `<optgroup label="מסכי תפקידים אחרים">${extra.map(o).join('')}</optgroup>` : ''}<optgroup label="מסכים משותפים">${shared.map(o).join('')}</optgroup>`;
+    sel.dataset.role = key;
+  }
+  sel.value = cur;
+  $('#jSel').value = S.j == null ? '' : String(S.j);
+  $('#jPrev').disabled = S.j == null || S.js === 0;
+  $('#jNext').disabled = S.j == null || S.js >= JOURNEYS[S.j].steps.length - 1;
+  const cap = $('#cap');
+  if (S.j == null) cap.innerHTML = '<span class="meta">בחר/י מסלול (J1–J7) כדי לעבור על המסכים שלב אחר שלב, או שנה/י תפקיד, מכשיר ומסך ידנית.</span>';
+  else {
+    const j = JOURNEYS[S.j], st = j.steps[S.js];
+    cap.innerHTML = `<b>${j.id} · ${j.title}</b> <span class="meta">שלב ${ltr(S.js + 1 + '/' + j.steps.length)} · ${ROLES[st.role].label} · ${st.dev === 'phone' ? 'טלפון' : 'מחשב'} · ${ltr(st.screen)}</span><br>${st.text}`;
+  }
+}
+function jApply() {
+  const st = JOURNEYS[S.j].steps[S.js];
+  S.role = st.role; S.device = st.dev; if (st.ctx) Object.assign(S.ctx, st.ctx); go(st.screen, st.st);
+  if (st.ui) S.ui = { ...st.ui };
+  if (st.ov) S.overlay = st.ov;
+  if (st.toast) setToast(st.toast);
+  render({ nav: true });
+}
+const jStep = d => { if (S.j == null) return; S.js = Math.max(0, Math.min(JOURNEYS[S.j].steps.length - 1, S.js + d)); jApply(); };
+
+const ACTS = {
+  sel(el) { S.ui.sel = el.dataset.v; S.ui.panelClosed = ''; },
+  tog(el) { const k = el.dataset.v; S.ui[k] = !(S.ui[k] ?? TOG_DEFAULTS[k]); },
+  step(el) { const cur = S.ui.hrs ?? (S.state === 'range' ? 48 : 12); S.ui.hrs = Math.max(6, Math.min(36, cur + (+el.dataset.v))); },
+  wk(el) { S.ui.wk = (S.ui.wk || 0) + (+el.dataset.v); },
+  today() { S.ui.wk = 0; },
+  m2day(el) { S.ui.d = +el.dataset.v; S.ui.s = null; },
+  m2slot(el) { S.ui.s = el.dataset.v; },
+  newappt() { const t = { trainer: 'T-03', consultant: 'T-03', reception: 'R-03', manager: 'T-03', member: 'M-02' }[S.role]; go(t); },
+  rm(el) { const k = el.dataset.v; if (HOLD[k]) S.ui.blk = k; else { (S.ui.del ||= {})[k] = 1; S.ui.blk = null; } },
+  addrange() { const d = S.ui.day ?? 0; (S.ui.add ||= []).push([d, $('#ar-from').value, $('#ar-to').value]); S.overlay = null; setToast('הטווח נוסף לטיוטה'); },
+  dayc(el) { S.ui.day = +el.dataset.v; },
+};
+const TOG_DEFAULTS = { wa: true, active: true };
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-theme-set],[data-go],[data-ov],[data-close],[data-set],[data-act],[data-toast]');
+  if (!el || el.disabled || !el.closest('#sbox,#themeSeg')) return;
+  if (el.dataset.themeSet) { setTheme(el.dataset.themeSet); render({ restore: true }); return; }
+  const fl = focusables(), idx = fl.indexOf(el);
+  if (el.dataset.m) S.ctx.m = el.dataset.m;
+  if (el.dataset.t) S.ctx.t = el.dataset.t;
+  let o = { restore: true };
+  const wasOv = !!S.overlay;
+  if (el.hasAttribute('data-close')) { S.overlay = null; o = { closeTo: S.openerIdx }; }
+  if (el.dataset.set) { const [k, ...r] = el.dataset.set.split(':'); S.ui[k] = r.join(':'); }
+  if (el.dataset.act) { ACTS[el.dataset.act]?.(el); if (wasOv && !S.overlay) o = { closeTo: S.openerIdx }; if (el.dataset.act === 'newappt') o = { nav: true }; }
+  if (el.dataset.go) { go(el.dataset.go, el.dataset.st); o = { nav: true }; }
+  else if (el.dataset.ov) { S.overlay = el.dataset.ov; S.openerIdx = idx; o = { openOv: true }; }
+  if (el.dataset.toast) setToast(el.dataset.toast);
+  render(o);
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('[data-statesel]')) { setState(t.value); render({ restore: true }); }
+  else if (t.dataset.setsel) { S.ui[t.dataset.setsel] = t.value; render({ restore: true }); }
+});
+const normPhone = v => {
+  let d = v.replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('972')) d = d.slice(3); else if (d.startsWith('0')) d = d.slice(1);
+  const ok = d.length === 9 && d[0] === '5';
+  const f = d.length > 5 ? `${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}` : d.length > 2 ? `${d.slice(0, 2)}-${d.slice(2)}` : d;
+  return { ok, text: `+972 ${f}` };
+};
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.filter) { const q = t.value.trim(); $$(`${t.dataset.filter} [data-fi]`).forEach(n => { n.hidden = !!q && !n.textContent.includes(q); }); }
+  if (t.dataset.phone !== undefined) {
+    const r = normPhone(t.value), p = $('#r2prev'); if (p) p.innerHTML = ltr(r.text);
+    const m = $('#r2msg'); if (m) { m.textContent = r.ok ? 'המספר תקין. אין כפילות.' : 'מספר לא תקין — נדרשות 9 ספרות אחרי הקידומת.'; m.className = r.ok ? 'hint' : 'err'; }
+    const b = $('#r2go'); if (b && !offline()) b.disabled = !r.ok;
+  }
+  if (t.id) $$(`[data-req="#${t.id}"]`).forEach(b => { b.disabled = !(t.type === 'checkbox' ? t.checked : t.value.trim()); });
+});
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+  if (e.key === 'Escape') {
+    if (S.overlay) { S.overlay = null; render({ closeTo: S.openerIdx }); }
+    else if (S.device === 'desktop' && !S.ui.panelClosed) { S.ui.panelClosed = '1'; render(); }
+    return;
+  }
+  if (S.device !== 'desktop' || S.role === 'member') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); S.overlay = 'search'; S.openerIdx = -1; render({ openOv: true }); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || S.overlay) return;
+  const k = e.key.toLowerCase();
+  if (k === 'n') { ACTS.newappt(); render({ nav: true }); }
+  else if (k === 't' && SCREENS[curId()].cal) { ACTS.today(); render(); }
+  else if (e.key === 'ArrowLeft' && SCREENS[curId()].cal) { ACTS.wk({ dataset: { v: 1 } }); render(); }    /* RTL: left = next week */
+  else if (e.key === 'ArrowRight' && SCREENS[curId()].cal) { ACTS.wk({ dataset: { v: -1 } }); render(); }
+});
+function initToolbar() {
+  $('#roleSeg').addEventListener('click', e => { const b = e.target.closest('[data-role]'); if (b) { setRole(b.dataset.role); render({ nav: true }); } });
+  $('#devSeg').addEventListener('click', e => { const b = e.target.closest('[data-dev]'); if (b && !b.disabled) { S.device = b.dataset.dev; render(); } });
+  $('#themeSeg').addEventListener('click', e => { const b = e.target.closest('[data-theme-set]'); if (b) { setTheme(b.dataset.themeSet); render(); } });
+  $('#scrSel').addEventListener('change', e => { pickScreen(e.target.value); render({ nav: true }); });
+  $('#jSel').innerHTML = '<option value="">ללא מסלול</option>' + JOURNEYS.map((j, i) => `<option value="${i}">${j.id} · ${j.title}</option>`).join('');
+  $('#jSel').addEventListener('change', e => { if (e.target.value === '') { S.j = null; render(); } else { S.j = +e.target.value; S.js = 0; jApply(); } });
+  $('#jPrev').addEventListener('click', () => jStep(-1));
+  $('#jNext').addEventListener('click', () => jStep(1));
+  addEventListener('resize', fit);
+}
+</script>
+<script>
+'use strict';
+/* ---------- 5a. shared + member screens ---------- */
+const HOLD = { '0-0': true };      /* availability interval that holds a booking (T-07) */
+Object.assign(TOG_DEFAULTS, { act_noa: true, act_shira: true, act_itay: true, act_roei: true, act_maya: false });
+const wrap = h => `<div class="stack">${h}</div>`;
+const isDesk = () => S.device === 'desktop';
+const authTop = (title, sub) => `<div class="auth-top"><span class="wm lg" role="img" aria-label="GOLD'S GYM">GOLD'S GYM</span>${
+  isDesk() ? `<h2 style="font-size:30px;font-weight:900;line-height:1.15">${title}</h2>` : `<h1 tabindex="-1" data-h1>${title}</h1>`}<p class="muted">${sub}</p></div>`;
+const inactiveBanner = () => banner('warn', 'המנוי אינו פעיל', 'התורים הקיימים נשמרים. לחידוש פנה/י לסניף', btn('הודעה לסניף בוואטסאפ', { ov: 'wa-branch', kind: 's' }));
+const memPick = () => `<div class="segc" role="group" aria-label="בחירת חבר/ה">${['noa', 'shira', 'itay', 'roei', 'maya'].map(id =>
+  `<button type="button" aria-pressed="${S.ctx.m === id}" data-m="${id}" data-set="pm:${id}">${MEM[id].n}</button>`).join('')}</div>`;
+const notif = (title, when, goTo, unread) => `<button type="button" class="notif ${unread ? 'unread' : ''}" data-go="${goTo}"><span class="grow">${title}<small>${when}</small></span>${unread ? chip('חדש', 'fill') : ''}</button>`;
+
+/* ===== Shared ===== */
+def('S-01', 'כניסה', {
+  bare: true,
+  states: [['noapple', 'בלי כפתור Apple'], ['wrongpw', 'סיסמה שגויה'], ['unverified', 'אימייל לא מאומת']],
+  render({ st }) {
+    const form = S.ui.email || st === 'wrongpw' || st === 'unverified';
+    return `<div class="auth">${authTop('כניסה לגולדס', 'התחברו כדי לקבוע אימונים ולראות את החבילה שלכם.')}
+      <div class="stack">
+        ${btn('המשך עם Google', { go: 'S-02', kind: 'primary', block: true })}
+        ${st === 'noapple' ? '<p class="hint">כפתור Apple מוסתר עד שה־SDK יוגדר.</p>' : btn('המשך עם Apple', { go: 'S-02', block: true })}
+        ${form ? '' : btn('כניסה עם אימייל וסיסמה', { set: 'email:1', block: true })}
+        ${form ? `<form class="stack" onsubmit="return false">
+          ${st === 'unverified' ? banner('warn', 'האימייל עדיין לא אומת', 'שלחנו אליך קישור אימות. אחרי האימות אפשר להיכנס.', btn('שליחת קישור חוזרת', { toast: 'קישור האימות נשלח שוב', kind: 's' })) : ''}
+          ${field({ id: 's1e', label: 'אימייל', type: 'email', dir: 'ltr', mode: 'email', ac: 'username', value: 'noa@example.com' })}
+          ${field({ id: 's1p', label: 'סיסמה', type: 'password', ac: 'current-password', value: st === 'wrongpw' ? 'x1y2z3' : '', err: st === 'wrongpw' ? 'האימייל או הסיסמה שגויים. נסו שוב.' : '' })}
+          ${btn('כניסה', { go: 'S-02', kind: 'primary', block: true, mut: true })}</form>` : ''}
+        <p class="center">אין לכם חשבון עדיין? ${btn('הרשמה', { go: 'S-02', kind: 'link' })}</p>
+      </div></div>`;
+  },
+});
+
+def('S-02', 'אימות מספר טלפון', {
+  bare: true,
+  states: [['code', 'הזנת קוד'], ['wrong', 'קוד שגוי'], ['locked', 'יותר מדי ניסיונות'], ['linked', 'מספר מקושר לחשבון אחר'], ['intl', 'מספר בינלאומי']],
+  render({ st }) {
+    const code = S.ui.step ? S.ui.step === 'code' : ['code', 'wrong', 'locked'].includes(st);
+    if (!code) {
+      const intl = st === 'intl', linked = st === 'linked';
+      return `<div class="auth">${authTop('אימות מספר טלפון', 'נשלח קוד ב־SMS כדי לוודא שהמספר שלכם.')}
+        <div class="stack"><div class="field"><span class="lab" id="s2l">מספר טלפון</span>
+          <div class="phonerow" role="group" aria-labelledby="s2l">
+            <select class="inp" id="s2c" aria-label="קידומת מדינה" dir="ltr">${[['+972', 'IL +972'], ['+44', 'UK +44'], ['+1', 'US +1']].map(([v, l]) => `<option value="${v}" ${v === (intl ? '+44' : '+972') ? 'selected' : ''}>${l}</option>`).join('')}</select>
+            <input class="inp" id="s2p" type="tel" inputmode="tel" autocomplete="tel-national" dir="ltr" value="${intl ? '7700 900123' : '52-123-4567'}" aria-label="מספר" ${linked ? 'aria-invalid="true" aria-describedby="s2e"' : ''}>
+          </div>
+          ${linked ? `<span class="err" id="s2e">המספר כבר מקושר לחשבון אחר. פנה/י לקבלה.</span>` : ''}
+          ${intl ? '<span class="hint">מספר בינלאומי: הקוד יישלח ב־SMS וייתכנו עלויות אצל הספק שלך.</span>' : ''}</div>
+          ${btn('שליחת קוד', { set: 'step:code', kind: 'primary', block: true, mut: true, disabled: linked })}</div></div>`;
+    }
+    return `<div class="auth">${authTop('הזנת קוד', `שלחנו קוד בן 6 ספרות אל ${ltr('+972 52-…')}`)}
+      <div class="stack">
+        ${st === 'locked' ? banner('bad', 'יותר מדי ניסיונות', `נסו שוב בעוד ${ltr('15')} דקות או פנו לקבלה.`) : ''}
+        <div class="field"><label for="s2k">קוד אימות</label>
+          <input class="codeinp inp" id="s2k" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${st === 'wrong' ? '123456' : ''}" ${st === 'wrong' ? 'aria-invalid="true" aria-describedby="s2k-e"' : ''}>
+          ${st === 'wrong' ? '<span class="err" id="s2k-e">הקוד שגוי. נסו שוב.</span>' : ''}</div>
+        ${btn('אימות', { go: ROLES[S.role].home, kind: 'primary', block: true, mut: true, disabled: st === 'locked' })}
+        <div class="row between">${btn(`שליחה חוזרת בעוד ${ltr('0:42')}`, { kind: 's', disabled: true })}${btn('שינוי מספר', { set: 'step:phone', kind: 's quiet' })}</div>
+        <p class="hint center">הדגמה: ${btn('מספר שאינו רשום בסניף', { go: 'S-03', kind: 'link' })}</p>
+      </div></div>`;
+  },
+});
+
+def('S-03', 'החשבון ממתין לאישור', {
+  bare: true,
+  states: [['recheck', 'בדיקה חוזרת: עדיין ממתין'], ['admitted', 'בדיקה חוזרת: אושר']],
+  render({ st }) {
+    if (st === 'admitted') return `<div class="auth">${authTop('הכניסה אושרה', 'הקבלה רשמה את המספר שלך.')}
+      ${banner('ok', 'המספר נמצא בסניף', 'אפשר להמשיך לאפליקציה.')}${btn('המשך', { go: 'M-01', kind: 'primary', block: true })}</div>`;
+    return `<div class="auth">${authTop('החשבון ממתין לאישור', 'המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה כדי להשלים את ההרשמה.')}
+      <div class="stack">
+        ${st === 'recheck' ? banner('warn', 'עדיין ממתין', `בדקנו שוב בשעה ${ltr('08:44')} והמספר לא נמצא. החשבון נשמר.`) : ''}
+        ${btn('שליחת הודעה לסניף בוואטסאפ', { ov: 'wa-branch', kind: 'primary', block: true })}
+        ${btn('בדיקה חוזרת', { go: 'S-03', st: 'recheck', block: true, mut: true })}
+        <p class="hint center">החשבון נשמר גם אם תסגרו את האפליקציה.</p></div></div>`;
+  },
+});
+
+def('S-04', 'אימות כניסה לצוות', {
+  bare: true, chip: false,
+  states: [['nopasskey', 'מפתח גישה לא זמין'], ['expired', 'הקוד פג']],
+  render({ st }) {
+    return `<div class="auth">${authTop('אימות כניסה לצוות', 'בכל כניסה של צוות נדרש אימות נוסף.')}
+      <div class="stack">
+        ${st === 'expired' ? banner('bad', 'הקוד פג', 'הקוד תקף לחמש דקות. בקשו קוד חדש.', btn('שליחת קוד חדש', { toast: 'נשלח קוד חדש', kind: 's primary' })) : ''}
+        ${btn('כניסה עם מפתח גישה', { go: ROLES[S.role].home, kind: 'primary', block: true, disabled: st === 'nopasskey' })}
+        ${st === 'nopasskey' ? '<p class="hint">מפתח גישה לא זמין במכשיר הזה. אפשר להשתמש בקוד SMS.</p>' : ''}
+        <div class="field"><label for="s4k">קוד SMS לטלפון הרשום</label>
+          <input class="codeinp inp" id="s4k" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="${st === 'expired' ? '482913' : ''}"></div>
+        ${btn('אימות', { go: ROLES[S.role].home, block: true, mut: true, disabled: st === 'expired' })}
+      </div></div>`;
+  },
+});
+
+def('S-05', 'התראות', {
+  states: [['empty', 'ריק'], ['gone', 'הפריט המקושר נמחק']],
+  render({ st }) {
+    const L = {
+      member: [['נקבע לך אימון ראשון עם דנה: ראשון 25.10 · 09:00', 'M-05'], ['המאמן פרסם זמינות לשבוע הבא', 'M-02'], ['אימון הוחזר לחשבון שלך (נותרו 8)', 'M-01']],
+      trainer: [['נועה קבעה אימון: שני 26.10 · 11:00', 'T-01'], ['תזכורת: הזמינות לשבוע הבא ממתינה לעריכה', 'T-06'], ['אימון הועבר אליך מיואב: ראשון 25.10 · 10:00', 'T-01']],
+      consultant: [['פגישה חדשה: שירה, שלישי 27.10 · 14:00', 'C-01'], ['שויך מאמן לחבר/ה: נועה', 'C-02']],
+      reception: [['נרשם טלפון חדש: ‎+972 52-123-4567', 'R-02'], ['פגישת יועץ בוטלה: רביעי 28.10 · 15:00', 'R-01']],
+      manager: [['חריגת יתרה ממתינה: מאיה', 'G-06'], ['הוסף איש צוות חדש: יואב', 'G-02']],
+    }[S.role];
+    if (st === 'empty') return wrap(`<div class="card center"><b>אין התראות חדשות</b><span class="muted">כשיהיה משהו חדש, תראו אותו כאן.</span></div>`);
+    return wrap((st === 'gone' ? banner('warn', 'הפריט כבר לא קיים', 'התור שההתראה הראשונה מקשרת אליו נמחק או הוזז.') : '') +
+      L.map(([t, g], i) => notif(t, `לפני ${ltr(12 + i * 47)} דקות`, st === 'gone' && i === 0 ? S.screen : g, i === 0)).join(''));
+  },
+});
+
+def('S-06', 'חשבון', {
+  chip: true,
+  states: [['delwarn', 'מחיקה עם תורים עתידיים']],
+  stateOv: { delwarn: 'del-account' },
+  render() {
+    const r = S.role, staff = r !== 'member', lang = S.ui.lang || 'he';
+    const th = (v, l) => `<button type="button" aria-pressed="${S.theme === v}" data-theme-set="${v}">${l}</button>`;
+    return wrap(`<div class="card"><h3>פרטים</h3><dl class="kv"><dt>שם</dt><dd>${ROLES[r].user}</dd><dt>טלפון מאומת</dt><dd>${ltr('+972 52-123-4567')}</dd><dt>התחברות</dt><dd>Google${staff ? ' · מפתח גישה' : ''}</dd></dl>
+      ${staff ? `<div class="row">${chip(ROLES[r].label, 'dark')}${r === 'manager' ? chip('יועץ/ת') : ''}</div>` : ''}</div>
+      <div class="field"><span class="lab" id="s6t">מראה</span><div class="segc" role="group" aria-labelledby="s6t">${th('light', 'בהיר')}${th('dark', 'כהה')}${th('auto', 'לפי המכשיר')}</div></div>
+      <div class="field"><span class="lab" id="s6l">שפה</span>${segc('lang', [['he', 'עברית'], ['en', 'English']], lang)}
+        ${lang === 'en' ? '<span class="hint">הדגמה: הממשק באנגלית מחוץ להיקף המוקאפ.</span>' : ''}</div>
+      ${r === 'trainer' ? `<div class="card"><div class="row between"><div class="grow"><b>הודעות וואטסאפ מהמתאמנים</b><div class="hint">המתאמנים יראו את המספר שלך.</div></div>${swt('wa', S.ui.wa ?? true, 'הסכמה לוואטסאפ')}</div>
+        ${btn('התראה מינימלית לקביעה', { go: 'T-08', kind: 's' })}</div>` : ''}
+      <div class="stack">${btn('התנתקות', { go: 'S-01', block: true })}${btn('מחיקת חשבון', { ov: 'del-account', kind: 'danger', block: true })}</div>`);
+  },
+});
+
+def('S-07', 'אפליקציה לצוות בלבד', {
+  bare: true,
+  render() {
+    return `<div class="auth">${authTop('אפליקציה לצוות בלבד', 'האפליקציה הזו מיועדת לצוות בלבד. להזמנת אימונים השתמש/י באפליקציה בטלפון.')}
+      <div class="stack">${btn('App Store', { toast: 'הדגמה: קישור לחנות', block: true })}${btn('Google Play', { toast: 'הדגמה: קישור לחנות', block: true })}</div></div>`;
+  },
+});
+
+/* ===== Member ===== */
+function m01body(st, scrId) {
+  const none = st === 'nopkg', zero = st === 'zero', exp = st === 'expired', inact = st === 'inactive', after = st === 'after';
+  const bal = after ? 9 : 7;
+  const next = none ? '' : sec('התור הבא', apptLink(appt({ title: 'אימון עם דנה', cat: 'pt', time: dt('ראשון', '25.10', '09:00'), chips: chip('מאושר', 'ok') }), 'M-05'));
+  const slab = none ? `<div class="slab dim"><p>אין אימונים זמינים — פנה/י לקבלה</p></div>`
+    : zero ? `<div class="slab dim"><p>נותרו <span class="big">${ltr(0)}</span> אימונים</p><small>החבילה נוצלה במלואה</small></div>`
+    : exp ? `<div class="slab dim"><p>נותרו <span class="big">${ltr(7)}</span> אימונים</p><small>החבילה פגה</small></div>`
+    : `<div class="slab"><p>נותרו <span class="big">${ltr(bal)}</span> אימונים</p><small>בתוקף עד ${ltr('30.11')}</small></div>`;
+  const why = zero ? 'נגמרו האימונים בחבילה. פנה/י לקבלה לרכישת חבילה חדשה.' : exp ? '' : none ? 'אין חבילה פעילה, ולכן אי אפשר לקבוע אימון.' : '';
+  const book = inact ? '' : `<div class="dock">${exp ? banner('bad', `החבילה פגה בתאריך ${ltr('30.09')}`, 'אי אפשר לקבוע אימון חדש. פנה/י לקבלה להארכה.') : ''}
+    ${why ? `<span class="hint" id="m01why">${why}</span>` : ''}
+    ${btn('קביעת אימון', { go: 'M-02', kind: 'primary', block: true, mut: true, disabled: zero || exp || none })}</div>`;
+  return (inact ? inactiveBanner() : '') + slab + next + book;
+}
+def('M-01', 'בית', {
+  states: [['nopkg', 'אין חבילה'], ['zero', 'נגמרו האימונים'], ['expired', 'חבילה שפגה'], ['inactive', 'מנוי לא פעיל'], ['after', 'אחרי קביעת מאמן (9)']],
+  render: ({ st }) => `<div class="stack">${m01body(st)}</div>`,
+});
+
+const MD = [{ d: 'ראשון', n: '25.10' }, { d: 'שני', n: '26.10' }, { d: 'שלישי', n: '27.10' }, { d: 'רביעי', n: '28.10' }, { d: 'חמישי', n: '29.10' }];
+const MS = [['10:00', '12:00', '16:00'], ['08:00', '09:00', '11:00', '12:00', '16:00', '17:00'], ['08:00', '10:00', '11:00', '17:00'], ['09:00', '10:00', '16:00'], ['08:00', '12:00', '13:00']];
+ACTS.m2pick = el => { const [d, s] = el.dataset.v.split('|'); S.pick = { day: +d, slot: s }; };
+def('M-02', 'קביעת אימון עם דנה', {
+  states: [['unpublished', 'עוד לא פורסם'], ['full', 'אין שעות פנויות'], ['overlap', 'חפיפה עם תור אחר']],
+  render({ st }) {
+    if (st === 'unpublished') return wrap(banner('warn', 'עוד לא פורסמה זמינות', `המאמן עוד לא פרסם זמינות לשבוע הבא. הזמינות מתפרסמת ביום שישי בשעה ${ltr('12:00')}`) +
+      btn('חזרה לדף הבית', { go: 'M-01', block: true }));
+    const d = S.ui.d ?? (st === 'overlap' ? 1 : S.pick.day), s = S.ui.s !== undefined ? S.ui.s : (S.ui.d == null ? S.pick.slot : null);
+    const times = st === 'full' ? [] : [...MS[d], ...(st === 'overlap' && d === 1 ? ['10:00'] : [])].sort();
+    const list = times.map(t => slotBtn(t, s, { act: 'm2slot' }, false, st === 'overlap' && d === 1 && t === '10:00' ? 'יש לך כבר תור בשעה הזו' : '')).join('');
+    return wrap(`${sec('בחירת יום', dayStrip(MD, d, { act: 'm2day' }))}
+      ${sec('שעות פנויות', times.length ? `<div class="slots">${list}</div>` : '<div class="card center"><b>אין שעות פנויות ביום הזה</b><span class="muted">נסו יום אחר.</span></div>')}
+      <p class="hint">מוצגות רק שעות שנותרו להן לפחות ${ltr(12)} שעות.</p>
+      <div class="dock">${btn('המשך לאישור', { act: 'm2pick', go: 'M-03', v: `${d}|${s}`, kind: 'primary', block: true, mut: true, disabled: !s || (st === 'full') })}</div>`);
+  },
+});
+
+def('M-03', 'אישור קביעה', {
+  states: [['taken', 'השעה נתפסה (409)'], ['zero', 'היתרה נגמרה בינתיים']],
+  render({ st }) {
+    const p = S.pick, day = MD[p.day] || MD[1];
+    const sum = `<div class="card"><h3>סיכום</h3><dl class="kv"><dt>מאמן/ת</dt><dd>דנה</dd><dt>סוג</dt><dd>${CAT.pt}</dd><dt>תאריך</dt><dd>${day.d} ${ltr(day.n)}</dd><dt>שעה</dt><dd>${ltr(p.slot)}</dd></dl>
+      <p><b>ינוכה אימון אחד (נותרו ${ltr(6)})</b></p></div>`;
+    const pre = st === 'taken' ? banner('bad', 'התור השתנה בינתיים', `השעה ${ltr(p.slot)} כבר נתפסה. חזרו לבחירה כדי לראות שעות מעודכנות.`) :
+      st === 'zero' ? banner('bad', 'האימונים נגמרו בינתיים', 'כבר אין יתרה בחבילה. פנה/י לקבלה.') : '';
+    const bad = st === 'taken' || st === 'zero';
+    return wrap(pre + sum + `<div class="dock">${btn('אישור', { go: 'M-04', toast: 'האימון נקבע. נשלחה הודעה למאמן.', kind: 'primary', block: true, mut: true, disabled: bad })}
+      ${btn(st === 'taken' ? 'בחירת שעה אחרת' : 'חזרה', { go: 'M-02', block: true })}</div>`);
+  },
+});
+
+def('M-04', 'התורים שלי', {
+  states: [['empty', 'אין תורים'], ['inactive', 'מנוי לא פעיל']],
+  render({ st }) {
+    const tab = S.ui.tab || 'up';
+    const up = st === 'empty' ? `<div class="card center"><b>אין תורים קרובים</b><span class="muted">קבעו אימון ראשון עם המאמן שלכם.</span>${st === 'inactive' ? '' : btn('קביעת אימון', { go: 'M-02', kind: 'primary', mut: true })}</div>` :
+      [apptLink(appt({ title: 'אימון עם דנה', cat: 'pt', time: dt('ראשון', '25.10', '09:00') }), 'M-05'),
+       apptLink(appt({ title: 'פגישה עם מיכל', cat: 'cons', time: dt('שלישי', '27.10', '14:00') }), 'M-05', { st: 'consult' }),
+       apptLink(appt({ title: 'אימון עם דנה', cat: 'pt', time: dt('שני', '26.10', '11:00') }), 'M-05')].join('');
+    const past = [apptLink(appt({ title: 'אימון עם דנה', cat: 'pt', time: dt('רביעי', '14.10', '09:00'), chips: chip('הושלם', 'ok') }), 'M-05', { st: 'past' }),
+      apptLink(appt({ cls: 'cancelled', title: 'אימון עם דנה', cat: 'pt', time: dt('חמישי', '08.10', '10:00'), chips: chip('בוטל', 'bad') }), 'M-05', { st: 'cancelled' })].join('');
+    return wrap((st === 'inactive' ? inactiveBanner() : '') + segc('tab', [['up', 'קרובים'], ['past', 'היסטוריה']], tab) +
+      `<div class="cards">${tab === 'up' ? up : past}</div>`);
+  },
+});
+
+def('M-05', 'פרטי תור', {
+  states: [['consult', 'פגישת יועץ'], ['cancelled', 'בוטל'], ['past', 'תור שעבר']],
+  render({ st }) {
+    const cons = st === 'consult';
+    const card = appt({ cls: st === 'cancelled' ? 'cancelled' : '', title: cons ? 'פגישה עם מיכל' : 'אימון עם דנה', cat: cons ? 'cons' : 'pt',
+      time: st === 'past' ? dt('רביעי', '14.10', '09:00') : dt('ראשון', '25.10', '09:00'), chips: st === 'cancelled' ? chip('בוטל', 'bad') : st === 'past' ? chip('הושלם', 'ok') : '' });
+    const live = st === 'default' || cons;
+    return wrap(card + `<div class="card"><dl class="kv"><dt>סוג</dt><dd>${cons ? CAT.cons : CAT.pt}</dd><dt>${cons ? 'יועץ/ת' : 'מאמן/ת'}</dt><dd>${cons ? 'מיכל' : 'דנה'}</dd>
+      <dt>מועד</dt><dd>${st === 'past' ? dt('רביעי', '14.10', '09:00') : dt('ראשון', '25.10', '09:00')}</dd><dt>מקום</dt><dd>סניף גולדס, אולם אימונים</dd></dl></div>
+      ${live ? banner('warn', cons ? 'לשינוי או ביטול יש לפנות לסניף' : 'לשינוי או ביטול יש לפנות למאמן') : ''}
+      ${live ? btn(cons ? 'שליחת הודעה לסניף' : 'שליחת הודעה למאמן', { ov: cons ? 'wa-branch' : 'wa-trainer', kind: 'primary', block: true }) : ''}`);
+  },
+});
+
+def('M-06', 'מנוי לא פעיל', {
+  render: () => wrap(inactiveBanner() + `<p class="hint">רכיב זה מוצג בראש M-01 ו־M-04. כפתור קביעת האימון מוסתר.</p>` + sec('התור הבא',
+    apptLink(appt({ title: 'אימון עם דנה', cat: 'pt', time: dt('ראשון', '25.10', '09:00') }), 'M-05'))),
+});
+</script>
+<script>
+'use strict';
+/* ---------- 5b. trainer + consultant screens ---------- */
+Object.assign(MEM, {
+  omer: { n: 'עומר', ph: '+972 52-444-1212', bal: 0, exp: '31.12', tr: 'דנה', next: dt('חמישי', '22.10', '16:00') },
+  tal: { n: 'טל', ph: '+972 54-909-0707', bal: 4, exp: '31.12', tr: 'דנה', next: dt('שני', '26.10', '12:00') },
+});
+const PEOPLE = ['noa', 'shira', 'itay', 'roei', 'omer', 'maya', 'tal'];
+const weekLabel = wk => `${rng(dstr(wk * 7), dstr(wk * 7 + 6))}`;
+const weekCols = wk => Array.from({ length: 6 }, (_, i) => ({ label: DAYN[i], sub: dstr(wk * 7 + i) }));
+const TEV = [{ c: 0, s: 9, m: 'noa' }, { c: 0, s: 11, m: 'roei' }, { c: 1, s: 8, m: 'itay' }, { c: 1, s: 16, m: 'shira' }, { c: 2, s: 10, m: 'shira' },
+  { c: 3, s: 8, m: 'itay' }, { c: 3, s: 10, m: 'shira' }, { c: 3, s: 17, m: 'roei', cat: 'duo' }, { c: 4, s: 9, m: 'noa' }, { c: 4, s: 12, m: 'tal' }, { c: 5, s: 8, m: 'itay' }];
+const TODAY = [['08:00', 'itay', 'pt'], ['10:00', 'shira', 'pt'], ['17:00', 'roei', 'duo']];
+const calIntro = wk => `<p class="muted">שבוע ${weekLabel(wk)}${wk === 0 ? ' · השבוע הנוכחי' : ''}</p>`;
+
+/* shared booking form for T-03 (trainer / consultant mode) and R-03 */
+const TDAYS = [{ d: 'חמישי', n: '22.10' }, { d: 'שישי', n: '23.10' }, { d: 'ראשון', n: '25.10', note: 'טיוטה', draft: true }, { d: 'שני', n: '26.10', note: 'טיוטה', draft: true }];
+const TSL = [['09:00', '10:00', '12:00'], ['08:00', '11:00'], ['08:00', '09:00', '10:00', '12:00', '16:00'], ['09:00', '11:00', '16:00', '17:00']];
+ACTS.bday = el => { S.ui.bd = +el.dataset.v; S.ui.bs = null; };
+ACTS.bslot = el => { S.ui.bs = el.dataset.v; };
+function bookForm({ st, cat, provider, done, doneToast }) {
+  const who = { zero: 'omer', expired: 'maya', inactive: 'tal' }[st] || (PEOPLE.includes(S.ctx.m) ? S.ctx.m : 'noa'), m = MEM[who];
+  const d = S.ui.bd ?? (st === 'draft' ? 2 : 0), s = S.ui.bs !== undefined ? S.ui.bs : '09:00', day = TDAYS[d];
+  const blocked = { zero: 'אין יתרה — מנהל יכול לאשר חריגה', expired: `החבילה פגה בתאריך ${ltr('30.09')} — אי אפשר לקבוע`, inactive: 'החבר/ה לא פעיל/ה — אי אפשר לקבוע' }[st];
+  const pre = blocked ? banner('bad', 'אי אפשר לקבוע', blocked, st === 'zero' && S.role === 'manager' ? btn('לקבוע בכל זאת (חריגת מנהל)', { go: 'G-06', kind: 's danger' }) : '') : '';
+  const over = st === 'overlap' ? banner('warn', 'חפיפה עם תור אחר', `לחבר/ה יש כבר פגישת יועץ בשעה ${ltr('09:00')}. אפשר לקבוע בכל זאת אחרי אישור.`) : '';
+  const consMode = S.role === 'consultant' && cat === 'pt' ? banner('ok', 'מצב יועץ', 'קביעת אימון ראשון בשם המאמן דנה, גם בשבוע שעדיין טיוטה.') : '';
+  const go = st === 'overlap' ? { ov: 'confirm-overlap' } : { go: done, toast: doneToast };
+  return wrap(`${pre}${consMode}${over}
+    ${field({ id: 'bfm', label: cat === 'cons' ? 'חבר/ה' : 'מתאמן/ת', options: PEOPLE.map(id => [id, MEM[id].n]), value: who })}
+    <dl class="kv"><dt>יתרה</dt><dd>נותרו ${ltr(m.bal)}</dd><dt>תוקף</dt><dd>${ltr(m.exp)}</dd>${provider}</dl>
+    ${sec('יום', dayStrip(TDAYS, d, { act: 'bday' }))}
+    ${sec('שעה', `<div class="slots">${TSL[d].map(t => slotBtn(t, s, { act: 'bslot' }, day.draft)).join('')}</div>`)}
+    ${day.draft ? `<p>${chip('טיוטה — טרם פורסם', 'draft')} <span class="hint">אפשר לקבוע גם בשבוע טיוטה. המתאמן/ת ימשיך/תמשיך לראות אותו רק אחרי הפרסום.</span></p>` : ''}
+    <p class="hint">לצוות אין הגבלת התראה מינימלית.</p>
+    ${field({ id: 'bfd', label: 'משך', options: [['30', '30 דקות'], ['45', '45 דקות'], ['60', '60 דקות']], value: cat === 'cons' ? '45' : '60' })}
+    <div class="dock">${btn('קביעה', { ...go, kind: 'primary', block: true, mut: true, disabled: !!blocked || !s })}</div>`);
+}
+
+def('T-01', 'היום', {
+  cal: true, chip: true,
+  states: [['empty', 'יום ריק']],
+  render({ st, dev }) {
+    if (dev === 'desktop') {
+      const wk = S.ui.wk || 0;
+      return calIntro(wk) + calGrid({ cols: weekCols(wk), events: st === 'empty' ? [] : TEV, todayCol: wk === 0 ? 3 : -1 });
+    }
+    const view = S.ui.view || 'day';
+    const cards = st === 'empty' ? `<div class="card center"><b>אין אימונים היום</b><span class="muted">היום פנוי. אפשר לבדוק את השבוע.</span></div>` :
+      TODAY.map(([t, id, cat]) => appt({ title: MEM[id].n, cat, time: dt('רביעי', '21.10', t),
+        acts: btn('תזכורת בוואטסאפ', { ov: 'wa', m: id, t, kind: 's' }) + btn('הזזה', { go: 'T-04', m: id, t, kind: 's' }) + btn('מחיקה', { go: 'T-05', m: id, t, kind: 's' }) })).join('');
+    const week = DAYN.slice(0, 6).map((n, i) => `<div class="li"><div><b>${n}</b> ${ltr(dstr(i))}</div>${chip(`${ltr(TEV.filter(e => e.c === i).length)} אימונים`)}</div>`).join('');
+    return wrap(segc('view', [['day', 'היום'], ['week', 'שבוע']], view) + (view === 'day' ? `<div class="cards">${cards}</div>` : `<div class="card">${week}</div>`));
+  },
+});
+
+def('T-02', 'מתאמנים', {
+  states: [['empty', 'אין מתאמנים'], ['reassigned', 'אחרי החלפת מאמן']],
+  render({ st }) {
+    if (st === 'empty') return wrap(`<div class="card center"><b>אין לך מתאמנים עדיין</b><span class="muted">אחרי ששויך מתאמן אליך, הוא יופיע כאן.</span></div>`);
+    const row = (id, note) => `<div class="li" data-fi><div class="grow"><b>${MEM[id].n}</b><div class="sm muted">${note || `נותרו ${ltr(MEM[id].bal)} · בתוקף עד ${ltr(MEM[id].exp)} · הבא ${MEM[id].next}`}</div></div>${note ? '' : btn('קביעה', { go: 'T-03', m: id, kind: 's' })}</div>`;
+    const re = st === 'reassigned';
+    const mine = ['noa', 'shira', 'itay', 'roei'].filter(id => !(re && id === 'noa')).map(id => row(id)).join('');
+    return wrap(`<div class="field"><label for="t2q">חיפוש מתאמן/ת</label><input class="inp" id="t2q" type="search" placeholder="שם או טלפון" data-filter="#t2list"></div>
+      <div id="t2list"><div class="card">${mine}</div>
+      ${re ? `<section class="sec"><h2>תורים קיימים בלבד</h2><div class="card">${row('noa', `הוחלף למאמן יואב. נשארו איתך: ${dt('ראשון', '25.10', '09:00')}`)}</div>
+        <p class="hint">התורים נשארים עד שיועברו (D124/D133).</p></section>` : ''}</div>`);
+  },
+});
+
+def('T-03', 'קביעה למתאמן', {
+  states: [['draft', 'שבוע טיוטה'], ['overlap', 'חפיפה (אישור)'], ['zero', 'אין יתרה'], ['expired', 'חבילה שפגה'], ['inactive', 'חבר/ה לא פעיל/ה']],
+  render: ({ st }) => bookForm({ st, cat: 'pt', provider: '<dt>מאמן/ת</dt><dd>דנה</dd>', done: S.role === 'consultant' ? 'C-02' : 'T-01', doneToast: 'האימון נקבע. נשלחה הודעה לחבר/ה.' }),
+});
+
+const TD_PUB = [{ d: 'חמישי', n: '22.10' }, { d: 'שישי', n: '23.10' }];
+function ownDay() {
+  const d = S.ui.bd ?? 0, s = S.ui.bs ?? null;
+  return sec('יום', dayStrip(TD_PUB, d, { act: 'bday' })) + sec('שעה פנויה', `<div class="slots">${TSL[d].map(t => slotBtn(t, s, { act: 'bslot' })).join('')}</div>`);
+}
+def('T-04', 'הזזת תור', {
+  states: [['started', 'התור כבר התחיל'], ['inactive', 'חבר/ה לא פעיל/ה']],
+  render({ st }) {
+    const m = MEM[S.ctx.m] || MEM.shira, mode = S.ui.mode || 'mine', tr = S.ui.tr || 'yoav', s = S.ui.bs ?? null, lock = st === 'started';
+    const card = appt({ title: m.n, cat: 'pt', time: dt('רביעי', '21.10', S.ctx.t), chips: lock ? chip('התחיל', 'bad') : '' });
+    const pre = lock ? banner('bad', 'התור כבר התחיל', 'אי אפשר להזיז אימון שהתחיל או שעבר (נעול).') :
+      st === 'inactive' ? banner('ok', 'אפשר להזיז', 'החבר/ה לא פעיל/ה, אבל תורים קיימים אפשר להזיז. האימון נשאר מחויב.') : '';
+    const body = mode === 'mine' ? ownDay() :
+      sec('מאמן/ת מחליף/ה', segc('tr', [['yoav', 'יואב'], ['gal', 'גל']], tr)) +
+      sec(`שעות פנויות של ${tr === 'yoav' ? 'יואב' : 'גל'} (פורסמו)`, `<div class="slots">${['08:00', '10:00', '12:00', '16:00'].map(t => slotBtn(t, s, { act: 'bslot' })).join('')}</div>`) +
+      '<p class="hint">המתאמן/ת נשאר/ת משויך/ת לדנה.</p>';
+    return wrap(card + pre + segc('mode', [['mine', 'בלוח שלי'], ['handoff', 'העברה למאמן אחר']], mode) + body +
+      `<div class="dock">${btn('המשך לאישור', { ov: 'confirm-move', kind: 'primary', block: true, mut: true, disabled: lock || !s })}</div>`);
+  },
+});
+
+ACTS.del5 = () => {
+  const m = MEM[S.ctx.m] || MEM.shira, ret = $('#t5ret')?.checked;
+  setToast(ret ? `התור נמחק והאימון הוחזר (נותרו ${ltr(m.bal + 1)}). נשלחה הודעה ל${m.n}.` : `התור נמחק בלי להחזיר אימון. נשלחה הודעה ל${m.n}.`);
+};
+function delBody({ st, back, audited }) {
+  const m = MEM[S.ctx.m] || MEM.shira, past = st === 'past';
+  return wrap(appt({ title: m.n, cat: 'pt', time: past ? dt('רביעי', '14.10', '09:00') : dt('רביעי', '21.10', S.ctx.t), sub: `יתרה ${ltr(m.bal)}`, chips: past ? chip('עבר', 'bad') : '' }) +
+    (past ? banner('bad', 'אי אפשר למחוק אימון שעבר', 'תיקון של תור שעבר מתבצע אצל מנהל/ת (G-09).', btn('למסך התיקון', { go: 'G-09', kind: 's' })) : '') +
+    `<label class="check"><input type="checkbox" id="t5ret" checked ${past ? 'disabled' : ''}><span>להחזיר את האימון למתאמן<small class="hint" style="display:block">היתרה תעלה מ־${ltr(m.bal)} ל־${ltr(m.bal + 1)}</small></span></label>
+     <p class="hint">${m.n} יקבל/תקבל הודעה על המחיקה.${audited ? ' הפעולה נרשמת ביומן הביקורת.' : ''}</p>
+     <div class="dock">${btn('מחיקת התור', { act: 'del5', go: back, kind: 'danger', block: true, mut: true, disabled: past })}${btn('חזרה', { go: back, block: true })}</div>`);
+}
+def('T-05', 'מחיקת תור', { states: [['past', 'אימון שעבר']], render: ({ st }) => delBody({ st, back: 'T-01' }) });
+
+/* availability (T-06 / C-05) */
+const DEFAULT_HRS = ['07:00–21:00', '07:00–21:00', '07:00–21:00', '07:00–21:00', '07:00–21:00', '07:00–14:00'];
+function periodCard(range, kind, first, two) {
+  const lockedNow = kind === 'locked';
+  return `<div class="card"><div class="row between"><b>${ltr(range)}</b>${lockedNow ? chip('ננעל ופורסם', 'ok') : chip('טיוטה', 'draft')}</div>
+    ${lockedNow ? '<p class="hint">השבוע נעול וקריאה בלבד. המתאמנים רואים אותו.</p>'
+      : `<p>ננעל ומתפרסם ביום שישי ${ltr(first ? '23.10' : two ? '06.11' : '30.10')} בשעה ${ltr('12:00')}</p>${first ? `<p class="hint">בעוד ${ltr(2)} ימים ו־${ltr(3)} שעות</p>` : ''}`}
+    <div class="acts">${btn(lockedNow ? 'צפייה' : 'עריכה', { go: 'T-07', st: lockedNow ? 'locked' : undefined, kind: 's' })}</div></div>`;
+}
+function availView(two, st) {
+  const P = two ? [['11.10–24.10', 'locked'], ['25.10–07.11', st === 'locked' ? 'locked' : 'draft'], ['08.11–21.11', 'draft']] :
+    [['18.10–24.10', 'locked'], ['25.10–31.10', st === 'locked' ? 'locked' : 'draft'], ['01.11–07.11', 'draft']];
+  const cleared = st === 'cleared';
+  const pre = st === 'blocked' ? banner('bad', 'יש תור בשעה הזו', `אי אפשר להסיר את ראשון ${ltr('09:00–10:00')}: יש שם אימון של נועה.`) :
+    cleared ? banner('warn', 'ניקית את כל השעות', 'בלי שעות פנויות אף אחד לא יוכל לקבוע איתך. לחצ/י שמירה רק אם זו הכוונה.') : '';
+  const def = sec('ברירת מחדל', `<div class="card">${DAY6().map((n, i) => `<div class="avail-day"><span>${n}</span><span>${cleared ? 'אין זמינות' : ltr(DEFAULT_HRS[i])}</span></div>`).join('')}
+    <p class="hint">ברירת המחדל מתחילה כשעות הפתיחה של הסניף, ואפשר לצמצם אותה.</p><div class="acts">${btn('עריכת ברירת מחדל', { go: 'T-07', kind: 's' })}</div></div>`);
+  const per = sec('תקופות', `<div class="cards">${P.map(([r, k], i) => periodCard(r, k, i === 1, two)).join('')}</div>`);
+  return wrap(pre + def + per);
+}
+const DAY6 = () => DAYN.slice(0, 6);
+def('T-06', 'הזמינות שלי', {
+  states: [['locked', 'אחרי הנעילה'], ['blocked', 'הסרה חסומה'], ['cleared', 'נוקו כל השעות']],
+  render: ({ st }) => availView(false, st),
+});
+
+const BASE = [[['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['09:00', '13:00'], ['16:00', '20:00']], [['07:00', '14:00']]];
+ACTS.addrange = () => {
+  const d = +($('#ar-day')?.value ?? 0); (S.ui.add ||= []).push([d, $('#ar-from').value, $('#ar-to').value]);
+  S.overlay = null; setToast('הטווח נוסף לטיוטה');
+};
+def('T-07', 'עריכת שבוע', {
+  states: [['locked', 'שבוע נעול'], ['stale', 'גרסה ישנה (409)']],
+  render({ st, dev }) {
+    const lock = st === 'locked', del = S.ui.del || {}, add = S.ui.add || [], cur = S.ui.day ?? 0;
+    const dayCard = i => {
+      const ivs = BASE[i].map((r, k) => ({ key: `${i}-${k}`, r })).filter(x => !del[x.key]).concat(add.map((a, k) => ({ key: `a${k}`, r: [a[1], a[2]], d: a[0] })).filter(x => x.d === i && !del[x.key]));
+      return `<div class="card"><h3>${DAYN[i]} ${ltr(dstr(7 + i))}</h3>${ivs.length ? ivs.map(x => `<div class="iv ${HOLD[x.key] ? 'hold' : ''}"><span>${rng(x.r[0], x.r[1])} ${HOLD[x.key] ? chip('יש תור') : ''}</span>
+        ${btn('הסרה', { act: 'rm', v: x.key, kind: 's', mut: true, disabled: lock })}</div>`).join('') : '<p class="hint">אין שעות ביום הזה.</p>'}</div>`;
+    };
+    const days = DAYN.slice(0, 6).map((n, i) => ({ d: n, n: dstr(7 + i) }));
+    const pre = lock ? banner('bad', 'השבוע ננעל', `השבוע ננעל ביום שישי ${ltr('23.10')} בשעה ${ltr('12:00')} ואי אפשר לערוך אותו.`) :
+      st === 'stale' ? banner('bad', 'הגרסה השתנתה בינתיים', 'מישהו עדכן את הזמינות. טענו את הגרסה העדכנית, בדק/י אותה ונסה/י שוב.', btn('טעינה מחדש', { go: 'T-07', kind: 's primary' })) : '';
+    const blk = S.ui.blk ? banner('bad', 'יש תור בשעה הזו', 'אי אפשר להסיר זמן שיש בו תור. העבר/י קודם את התור.') : '';
+    const saved = S.ui.saved ? banner('ok', 'נשמר כטיוטה', 'הזמינות עוד לא פורסמה. היא תינעל ותתפרסם ביום שישי.') : '';
+    const body = dev === 'desktop' ? `<div class="cards">${DAYN.slice(0, 6).map((_, i) => dayCard(i)).join('')}</div>` : sec('יום', dayStrip(days, cur, { act: 'dayc' })) + dayCard(cur);
+    return pre + wrap(`<p class="muted">שבוע ${weekLabel(1)} ${lock ? chip('ננעל ופורסם', 'ok') : chip('טיוטה', 'draft')}</p>${blk}${saved}`) + body +
+      wrap(`<div class="dock">${btn('הוספת טווח', { ov: 'add-range', block: true, disabled: lock })}${btn('שמירה', { set: 'saved:1', toast: 'נשמר כטיוטה', kind: 'primary', block: true, mut: true, disabled: lock })}</div>`);
+  },
+});
+
+def('T-08', 'הגדרת התראה מינימלית', {
+  states: [['range', 'מחוץ לטווח']],
+  render({ st }) {
+    const h = S.ui.hrs ?? (st === 'range' ? 48 : 12), bad = h < 6 || h > 36, ro = S.role !== 'trainer';
+    return wrap(`${ro ? banner('warn', 'קריאה בלבד', 'רק המאמן/ת עצמו/ה יכול/ה לשנות את ההגדרה.') : ''}
+      <p>מתאמנים יוכלו לקבוע עד <b>${ltr(h)}</b> שעות מראש</p>
+      <div class="stepper"><button type="button" data-act="step" data-v="-1" aria-label="פחות שעה" ${h <= 6 || ro ? 'disabled' : ''}>−</button><output aria-live="polite">${ltr(h)}</output><button type="button" data-act="step" data-v="1" aria-label="עוד שעה" ${h >= 36 || ro ? 'disabled' : ''}>+</button></div>
+      <p class="hint center">טווח מותר: ${rng(6, 36)} שעות</p>
+      ${bad ? `<p class="err center" role="alert">הערך מחוץ לטווח. הקטינו ל־${ltr(36)} או פחות.</p>${btn('החזרה ל־36', { act: 'step', v: 36 - h, kind: 's', block: true })}` : ''}
+      <div class="dock">${btn('שמירה', { go: 'S-06', toast: 'נשמר. ההגדרה תחול על קביעות חדשות.', kind: 'primary', block: true, mut: true, disabled: bad || ro })}</div>`);
+  },
+});
+
+/* ===== Consultant ===== */
+def('C-01', 'פגישות', {
+  chip: true,
+  states: [['empty', 'אין פגישות']],
+  render({ st }) {
+    const view = S.ui.view || 'day';
+    const list = st === 'empty' ? `<div class="card center"><b>אין פגישות היום</b><span class="muted">אפשר לעבור לתצוגת שבוע.</span></div>` :
+      [['10:00', 'noa'], ['14:00', 'shira']].map(([t, id]) => appt({ title: MEM[id].n, cat: 'cons', time: dt('רביעי', '21.10', t),
+        acts: btn('הזזה', { ov: 'move-meeting', m: id, t, kind: 's' }) + btn('ביטול', { ov: 'cancel-meeting', m: id, t, kind: 's' }) })).join('');
+    const week = DAYN.slice(0, 6).map((n, i) => `<div class="li"><div><b>${n}</b> ${ltr(dstr(i))}</div>${chip(`${ltr(i % 3)} פגישות`)}</div>`).join('');
+    return wrap(segc('view', [['day', 'יום'], ['week', 'שבוע']], view) + (view === 'day' ? `<div class="cards">${list}</div>` : `<div class="card">${week}</div>`));
+  },
+});
+
+def('C-02', 'כרטיס חבר', {
+  states: [['inactive', 'חבר/ה לא פעיל/ה']],
+  render({ st }) {
+    const id = S.ctx.m, m = MEM[id] || MEM.noa, ro = S.role === 'reception', inact = st === 'inactive';
+    return wrap(`${memPick()}${inact ? inactiveBanner() : ''}
+      <div class="card"><div class="row between"><h3>${m.n}</h3>${inact ? chip('לא פעיל/ה', 'bad') : chip('פעיל/ה', 'ok')}</div>
+        <dl class="kv"><dt>טלפון</dt><dd>${ltr(m.ph)}</dd><dt>חבילה</dt><dd>נותרו ${ltr(m.bal)} אימונים</dd><dt>תוקף</dt><dd>${ltr(m.exp)}</dd><dt>מאמן/ת</dt><dd>${m.tr}</dd></dl></div>
+      ${ro ? '<p class="hint">קריאה בלבד: הקבלה רושמת טלפונים בלבד.</p>' : `<div class="row">${btn('הוספת חבילה', { go: 'C-03', kind: 's' })}${btn('החלפת מאמן', { go: 'C-04', kind: 's' })}${btn('קביעת אימון', { go: 'T-03', kind: 's primary', disabled: inact })}</div>`}
+      ${sec('תורים', `<div class="cards">${apptLink(appt({ title: 'אימון עם ' + m.tr, cat: 'pt', time: m.next }), 'M-05')}${appt({ title: 'פגישה עם מיכל', cat: 'cons', time: dt('שלישי', '13.10', '14:00'), chips: chip('הושלם', 'ok') })}</div>`)}`);
+  },
+});
+
+def('C-03', 'הוספת חבילה', {
+  states: [['first', 'חבילה ראשונה (חובה מאמן)']],
+  render({ st }) {
+    if (S.ui.done) return wrap(banner('ok', 'החבילה נוספה', `נותרו ${ltr(10)} אימונים, בתוקף עד ${ltr('31.01')}.`) + btn('קביעת אימון ראשון', { go: 'T-03', kind: 'primary', block: true }));
+    const first = st === 'first';
+    return wrap(`${memPick()}
+      ${field({ id: 'c3n', label: 'מספר אימונים שנרכשו', type: 'number', mode: 'numeric', dir: 'ltr', value: '10' })}
+      ${field({ id: 'c3e', label: 'תוקף (אופציונלי)', dir: 'ltr', value: '31.01', hint: 'אם משאירים ריק, החבילה בלי תאריך תפוגה.' })}
+      ${field({ id: 'c3t', label: first ? 'שיוך מאמן (חובה בחבילה הראשונה)' : 'שיוך מאמן', options: [['', 'בחירת מאמן/ת'], ['dana', 'דנה'], ['yoav', 'יואב']], value: first ? '' : 'dana', err: first ? 'חבילה ראשונה חייבת להיות משויכת למאמן/ת.' : '' })}
+      <div class="dock">${btn('הוספת חבילה', { set: 'done:1', toast: 'החבילה נוספה', kind: 'primary', block: true, mut: true, req: first ? '#c3t' : '' })}</div>`);
+  },
+});
+
+def('C-04', 'החלפת מאמן', {
+  states: [['same', 'אותו מאמן']],
+  render({ st }) {
+    const nt = S.ui.nt ?? (st === 'same' ? 'dana' : 'yoav'), same = nt === 'dana';
+    return wrap(`${memPick()}<p>מאמן/ת נוכחי/ת: <b>דנה</b></p>${sec('מאמן/ת חדש/ה', segc('nt', [['dana', 'דנה'], ['yoav', 'יואב']], nt))}
+      ${same ? '<p class="err" role="alert">בחרת את המאמן/ת הנוכחי/ת. בחר/י מאמן/ת אחר/ת.</p>' : ''}
+      ${banner('ok', 'תורים קיימים', 'תורים קיימים עם המאמן הקודם נשארים עד שישונו. שני המאמנים יקבלו הודעה.')}
+      <div class="dock">${btn('החלפת מאמן', { go: 'C-02', toast: 'המאמן הוחלף. נשלחה הודעה לשני המאמנים.', kind: 'primary', block: true, mut: true, disabled: same })}</div>`);
+  },
+});
+
+def('C-05', 'הזמינות שלי', { states: [['locked', 'אחרי הנעילה'], ['blocked', 'הסרה חסומה'], ['cleared', 'נוקו כל השעות']], render: ({ st }) => availView(true, st) });
+
+/* ===== Receptionist ===== */
+const CONS = ['מיכל', 'ליאור', 'אורי'];
+const REV = [{ c: 0, s: 10, m: 'noa', cat: 'cons' }, { c: 0, s: 14, m: 'shira', cat: 'cons' }, { c: 1, s: 9, m: 'roei', cat: 'cons' }, { c: 1, s: 15, m: 'itay', cat: 'cons' }, { c: 2, s: 11, m: 'maya', cat: 'cons' }];
+def('R-01', 'יומן', {
+  cal: true, chip: true,
+  render({ dev }) {
+    if (dev === 'desktop') return `<p class="muted">היום ${ltr('21.10')} · עמודה לכל יועץ/ת</p>` + calGrid({ cols: CONS.map(c => ({ label: c, sub: 'יועץ/ת' })), events: REV, todayCol: -1, rowH: 48 });
+    return wrap(CONS.map((c, i) => sec(c, REV.filter(e => e.c === i).map(e => apptLink(appt({ title: MEM[e.m].n, cat: 'cons', time: dt('רביעי', '21.10', pad(e.s) + ':00') }), 'R-04')).join('') || '<p class="hint">אין פגישות</p>')).join(''));
+  },
+});
+
+def('R-02', 'רישום טלפון', {
+  states: [['dup', 'הטלפון כבר רשום'], ['invalid', 'מספר לא תקין'], ['done', 'נרשם']],
+  render({ st }) {
+    if (st === 'done') return wrap(banner('ok', 'הטלפון נרשם', `${ltr('+972 52-123-4567')} נרשם בסניף. המשתמש/ת יכול/ה להיכנס.`) + btn('קביעת פגישת יועץ', { go: 'R-03', kind: 'primary', block: true }));
+    const v = st === 'invalid' ? '052-12' : st === 'dup' ? '052-987-6543' : '052-123-4567', bad = st === 'invalid';
+    const n = normPhone(v);
+    return wrap(`${st === 'dup' ? banner('warn', 'הטלפון כבר רשום', 'המספר שייך לחבר/ה קיים/ת. אין צורך לרשום שוב.', btn('פתיחת הכרטיס', { go: 'C-02', m: 'shira', kind: 's' })) + `<div class="card"><b>${MEM.shira.n}</b> ${ltr(MEM.shira.ph)}</div>` : ''}
+      ${field({ id: 'r2n', label: 'שם', value: 'נועה' })}
+      <div class="field"><span class="lab" id="r2l">טלפון</span><div class="phonerow" role="group" aria-labelledby="r2l">
+        <select class="inp" id="r2c" aria-label="קידומת מדינה" dir="ltr"><option value="+972">IL +972</option><option value="+44">UK +44</option><option value="+1">US +1</option></select>
+        <input class="inp" id="r2p" type="tel" inputmode="tel" dir="ltr" data-phone="" value="${v}" aria-label="מספר" ${bad ? 'aria-invalid="true"' : ''} aria-describedby="r2msg"></div>
+        <span class="${bad ? 'err' : 'hint'}" id="r2msg">${bad ? 'מספר לא תקין — נדרשות 9 ספרות אחרי הקידומת.' : 'המספר תקין. אין כפילות.'}</span></div>
+      <p>יישמר כ־<b id="r2prev">${ltr(n.text)}</b></p>
+      <div class="dock">${btn('רישום', { go: 'R-02', st: 'done', id: 'r2go', kind: 'primary', block: true, mut: true, disabled: bad || st === 'dup' })}</div>`);
+  },
+});
+
+def('R-03', 'קביעת פגישת יועץ', {
+  states: [['overlap', 'חפיפה (אישור)'], ['inactive', 'חבר/ה לא פעיל/ה']],
+  render: ({ st }) => {
+    const co = S.ui.co || 'michal';
+    return bookForm({ st, cat: 'cons', provider: `<dt>יועץ/ת</dt><dd>${co === 'michal' ? 'מיכל' : 'ליאור'}</dd>`, done: 'R-01', doneToast: 'הפגישה נקבעה. נשלחה הודעה לחבר/ה.' })
+      .replace('<dl class="kv">', `${segc('co', [['michal', 'מיכל'], ['lior', 'ליאור']], co)}<dl class="kv">`);
+  },
+});
+
+def('R-04', 'הזזה / ביטול פגישה', {
+  chip: true,
+  states: [['past', 'פגישה שעברה']],
+  render({ st }) {
+    const m = MEM[S.ctx.m] || MEM.noa, past = st === 'past', act = S.ui.act || 'move';
+    return wrap(appt({ title: m.n, cat: 'cons', time: past ? dt('שני', '19.10', '10:00') : dt('רביעי', '21.10', '10:00'), chips: past ? chip('עבר', 'bad') : '' }) +
+      (past ? banner('bad', 'הפגישה נעולה', 'אי אפשר לשנות פגישה שעברה.') : '') +
+      segc('act', [['move', 'הזזה'], ['cancel', 'ביטול']], act) +
+      (act === 'move' ? sec('שעה חדשה', `<div class="slots">${TSL[0].map(t => slotBtn(t, S.ui.bs ?? null, { act: 'bslot' })).join('')}</div>`) : '<p>הפגישה תבוטל והחבר/ה יקבל/תקבל הודעה.</p>') +
+      `<div class="dock">${btn(act === 'move' ? 'המשך לאישור' : 'ביטול הפגישה', { ov: 'confirm-meeting', kind: act === 'move' ? 'primary' : 'danger', block: true, mut: true, disabled: past || (act === 'move' && !S.ui.bs) })}</div>`);
+  },
+});
+
+def('R-05', 'זמינות יועצים', {
+  render: () => wrap(`<p class="hint">תצוגה לקריאה בלבד: תקופות ומצב פרסום.</p>` + CONS.map((c, i) => `<div class="card"><h3>${c}</h3>
+    <div class="li"><span>${ltr('11.10–24.10')}</span>${chip('ננעל ופורסם', 'ok')}</div>
+    <div class="li"><span>${ltr('25.10–07.11')}</span>${i === 2 ? chip('טיוטה', 'draft') : chip('ננעל ופורסם', 'ok')}</div>
+    <div class="li"><span>${ltr('08.11–21.11')}</span>${chip('טיוטה', 'draft')}</div></div>`).join('')),
+});
+</script>
+<script>
+'use strict';
+/* ---------- 5c. manager screens ---------- */
+const PROV = [['דנה', 'מאמן/ת', 'trainer'], ['יואב', 'מאמן/ת', 'trainer'], ['מיכל', 'יועץ/ת', 'consultant'], ['ליאור', 'יועץ/ת', 'consultant']];
+const GEV = [{ c: 0, s: 9, m: 'noa', cat: 'pt' }, { c: 0, s: 10, m: 'shira', cat: 'pt' }, { c: 0, s: 17, m: 'roei', cat: 'duo' }, { c: 1, s: 8, m: 'maya', cat: 'pt' },
+  { c: 1, s: 10, m: 'itay', cat: 'pt' }, { c: 2, s: 10, m: 'noa', cat: 'cons' }, { c: 2, s: 14, m: 'shira', cat: 'cons' }, { c: 2, s: 12, m: 'omer', cat: 'scan' }, { c: 3, s: 9, m: 'roei', cat: 'cons' }];
+const sel = (key, label, opts, cur) => `<select class="inp" aria-label="${label}" data-setsel="${key}">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+def('G-01', 'יומן הסניף', {
+  cal: true, chip: true,
+  render({ dev }) {
+    const fr = S.ui.fr || 'all', ft = S.ui.ft || 'all', fp = S.ui.fp || 'all';
+    const idx = PROV.map((_, i) => i).filter(i => (fr === 'all' || PROV[i][2] === fr) && (fp === 'all' || String(i) === fp));
+    const events = GEV.filter(e => idx.includes(e.c) && (ft === 'all' || e.cat === ft)).map(e => ({ ...e, c: idx.indexOf(e.c) }));
+    const filters = `<div class="row" role="group" aria-label="סינון יומן">${sel('fr', 'תפקיד', [['all', 'כל התפקידים'], ['trainer', 'מאמנים'], ['consultant', 'יועצים']], fr)}
+      ${sel('ft', 'סוג תור', [['all', 'כל הסוגים'], ...Object.entries(CAT)], ft)}${sel('fp', 'נותן שירות', [['all', 'כל הצוות'], ...PROV.map((p, i) => [String(i), p[0]])], fp)}</div>`;
+    if (dev === 'desktop') return filters + calGrid({ cols: idx.map(i => ({ label: PROV[i][0], sub: PROV[i][1] })), events, rowH: 40, todayCol: -1 });
+    return wrap(filters + (events.length ? events.map(e => appt({ title: MEM[e.m].n, cat: e.cat, sub: PROV[idx[e.c]][0], time: dt('רביעי', '21.10', pad(e.s) + ':00') })).join('') : '<div class="card center"><b>אין תורים לפי הסינון</b></div>'));
+  },
+});
+
+def('G-02', 'צוות והרשאות', {
+  states: [['lastmanager', 'הסרת המנהל האחרון']],
+  render({ st }) {
+    const staff = [['עמית', ['מנהל/ת']], ['דנה', ['מאמן/ת']], ['יואב', ['מאמן/ת']], ['מיכל', ['יועץ/ת', 'מאמן/ת']], ['הילה', ['קבלה']]];
+    return wrap(`${st === 'lastmanager' || S.ui.lm ? banner('bad', 'אי אפשר להסיר את המנהל/ת האחרון/ה', 'חייב/ת להישאר לפחות מנהל/ת אחד/ת פעיל/ה בסניף.') : ''}
+      <div class="row between"><h2>${ltr(staff.length)} אנשי צוות</h2>${btn('הוספת איש צוות', { ov: 'add-staff', kind: 's primary', mut: true })}</div>
+      ${staff.map(([n, roles], i) => `<div class="card"><div class="row between"><b>${n}</b><span class="row">${roles.map(r => chip(r, 'dark')).join('')}</span></div>
+        <div class="acts">${btn('תפקידים', { ov: 'roles', kind: 's' })}${i === 0 ? btn('הסרת תפקיד מנהל', { set: 'lm:1', kind: 's' }) : ''}${btn('השבתה', { toast: `${n} הושבת/ה`, kind: 's', mut: true })}</div></div>`).join('')}`);
+  },
+});
+
+def('G-03', 'גישה ופעילות', {
+  states: [['revoke', 'אישור ביטול גישה']],
+  stateOv: { revoke: 'revoke' },
+  render() {
+    return wrap(['noa', 'shira', 'itay', 'roei', 'maya'].map(id => {
+      const k = 'act_' + id, on = S.ui[k] ?? TOG_DEFAULTS[k];
+      return `<div class="card"><div class="row between"><div class="grow"><b>${MEM[id].n}</b> ${on ? chip('פעיל/ה', 'ok') : chip('לא פעיל/ה', 'bad')}<div class="sm muted">${ltr(MEM[id].ph)}</div></div>${swt(k, on, `פעיל/ה: ${MEM[id].n}`)}</div>
+        ${on ? '' : `<div class="field"><label for="g3r-${id}">סיבה</label><select class="inp" id="g3r-${id}"><option>החבילה לא חודשה</option><option>בקשת החבר/ה</option><option>אחר</option></select></div>
+          <p class="hint">תורים קיימים נשמרים והצוות יכול להזיז אותם. אי אפשר לקבוע חדשים.</p>`}
+        <div class="acts">${btn('ביטול גישה', { ov: 'revoke', kind: 's' })}</div></div>`;
+    }).join(''));
+  },
+});
+
+def('G-04', 'שחזור חשבון', {
+  render: () => wrap(`<p class="hint">שחזור הנעשה פנים אל פנים. הפעולה נרשמת ביומן הביקורת.</p>
+    ${field({ id: 'g4m', label: 'חבר/ה', options: ['noa', 'shira', 'itay', 'roei'].map(id => [id, MEM[id].n]), value: 'noa' })}
+    <label class="check"><input type="checkbox" id="g4id"><span>בדקתי תעודה מזהה</span></label>
+    ${field({ id: 'g4p', label: 'טלפון חדש', dir: 'ltr', mode: 'tel', value: '+972 52-123-4567' })}
+    ${field({ id: 'g4e', label: 'אימייל חדש', type: 'email', dir: 'ltr', value: 'noa@example.com' })}
+    <label class="check"><input type="checkbox" id="g4r" checked><span>ביטול כל ההתחברויות ומפתחות הגישה הישנים</span></label>
+    <div class="dock">${btn('שחזור חשבון', { toast: 'החשבון שוחזר ונרשם ביומן', go: 'G-03', kind: 'primary', block: true, mut: true, req: '#g4id' })}</div>`),
+});
+
+def('G-05', 'סוגי תורים', {
+  states: [['inuse', 'סוג בשימוש']],
+  render({ st }) {
+    const T = [['pt', 'אימון אישי', 'Personal training', '60'], ['cons', 'פגישת יועץ', 'Consultation', '45'], ['duo', 'אימון זוגי', 'Duo training', '60'], ['scan', 'מדידת הרכב גוף', 'Body scan', '30']];
+    return wrap(`${st === 'inuse' ? banner('warn', 'הסוג בשימוש', 'אי אפשר למחוק סוג תור שיש לו תורים. אפשר רק להשבית אותו.') : ''}
+      ${btn('הוספת סוג', { ov: 'add-type', kind: 's primary', mut: true })}
+      ${T.map(([k, he, en, mins], i) => `<div class="card"><div class="row"><span class="swatch" style="--cat:var(--c-${k})" aria-hidden="true"></span><b>${he}</b><span class="muted" dir="ltr">${en}</span></div>
+        <div class="row between"><span>משך ברירת מחדל: ${ltr(mins)} דקות</span><span class="row">${btn('השבתה', { toast: `${he} הושבת`, kind: 's', mut: true })}${btn('מחיקה', { toast: 'הסוג נמחק', kind: 's', mut: true, disabled: i < 3 })}</span></div>
+        ${i < 3 ? '<span class="hint">בשימוש: אפשר רק להשבית</span>' : ''}</div>`).join('')}`);
+  },
+});
+
+def('G-06', 'חריגה: קביעה ללא יתרה', {
+  render: () => wrap(`${banner('warn', 'אין יתרה', 'לעומר אין אימונים בחבילה. מנהל/ת יכול/ה לאשר חריגה.')}
+    ${appt({ title: MEM.omer.n, cat: 'pt', time: dt('חמישי', '22.10', '16:00'), sub: `יתרה ${ltr(0)}` })}
+    ${field({ id: 'g6r', label: 'סיבה (אופציונלי)', area: true, value: '' })}
+    <p class="hint">אם התור יבוטל בהמשך, לא יתווסף אימון.</p>
+    <div class="dock">${btn('לקבוע בכל זאת (חריגת מנהל)', { go: 'G-01', toast: 'התור נקבע בחריגת מנהל', kind: 'danger', block: true, mut: true })}${btn('חזרה', { go: 'T-03', block: true })}</div>`),
+});
+
+def('G-07', 'הארכת תוקף', {
+  render: () => wrap(`<div class="card"><h3>${MEM.maya.n}</h3><dl class="kv"><dt>חבילה</dt><dd>נותרו ${ltr(3)} אימונים</dd><dt>תוקף נוכחי</dt><dd>${ltr('30.09')} ${chip('פג', 'bad')}</dd></dl></div>
+    ${field({ id: 'g7d', label: 'תוקף חדש', dir: 'ltr', value: '31.12', hint: 'אימון בתאריך התוקף עדיין אפשר לקבוע. מהיום שאחריו הקביעה חסומה עד הארכה.' })}
+    <div class="dock">${btn('הארכה', { go: 'G-03', toast: 'התוקף הוארך עד 31.12', kind: 'primary', block: true, mut: true })}</div>`),
+});
+
+def('G-08', 'ביטול תור (מנהל)', { chip: true, render: ({ st }) => delBody({ st, back: 'G-01', audited: true }) });
+
+def('G-09', 'תיקון תור שעבר', {
+  render: () => wrap(`<p class="hint">זו הדרך היחידה לשנות תור שעבר. כל שינוי נרשם ביומן הביקורת.</p>
+    ${appt({ title: MEM.noa.n, cat: 'pt', time: dt('רביעי', '14.10', '09:00'), chips: chip('הושלם', 'ok') })}
+    ${field({ id: 'g9s', label: 'סטטוס חדש', options: [['done', 'הושלם'], ['noshow', 'לא הגיע/ה'], ['cancel', 'בוטל']], value: 'done' })}
+    ${field({ id: 'g9r', label: 'סיבה (חובה)', area: true, value: '' })}
+    <div class="dock">${btn('שמירת התיקון', { go: 'G-01', toast: 'התיקון נשמר ונרשם ביומן הביקורת', kind: 'primary', block: true, mut: true, req: '#g9r' })}</div>`),
+});
+
+/* ---------- 6. OVERLAYS + JOURNEYS ---------- */
+const waMsg = t => `<div class="quote" dir="rtl">${t}</div><p class="hint">פתיחת וואטסאפ לא אומרת שההודעה נשלחה.</p>`;
+const openWa = btn('פתיחת וואטסאפ', { close: 1, toast: 'וואטסאפ נפתח עם הודעה מוכנה', kind: 'primary' });
+const sheetOpts = (arr, id, lbl) => field({ id, label: lbl, options: arr });
+Object.assign(OVERLAYS, {
+  'wa-support': () => ({ title: 'תמיכה בוואטסאפ', body: waMsg('שלום, האפליקציה לא נטענת אצלי. אפשר עזרה?'), acts: openWa }),
+  'wa-branch': () => ({ title: 'הודעה לסניף', body: waMsg(S.screen === 'S-03' ? `שלום, הטלפון שלי ${ltr('+972 52-123-4567')} עדיין לא רשום. אפשר להשלים הרשמה?` : 'שלום, אשמח לעזרה עם המנוי שלי.'), acts: openWa }),
+  'wa-trainer': () => ({ title: 'הודעה למאמן', body: waMsg('שלום דנה, רציתי לשאול לגבי האימון שלנו ביום ראשון.') + '<p class="hint">נשלח למספר של המאמן/ת אם הסכים/ה לוואטסאפ, ואחרת לסניף.</p>', acts: openWa }),
+  wa: () => { const m = MEM[S.ctx.m] || MEM.noa; return { title: 'תזכורת בוואטסאפ', body: waMsg(`שלום ${m.n}, תזכורת לאימון היום בשעה ${ltr(S.ctx.t)}. נתראה!`), acts: openWa }; },
+  search: () => ({ title: 'חיפוש חבר/ה', body: `<div class="field"><label for="sq">שם או טלפון</label><input class="inp" id="sq" type="search" data-filter="#sres"></div>
+    <div id="sres">${PEOPLE.map(id => `<button type="button" class="btn quiet block" style="justify-content:space-between;margin-block-end:6px" data-fi data-m="${id}" data-go="C-02"><span>${MEM[id].n}</span>${ltr(MEM[id].ph)}</button>`).join('')}</div>` }),
+  'del-account': () => ({ title: 'מחיקת חשבון', body: `${banner('warn', 'יש לך תורים עתידיים', `אם תמחק/י את החשבון, ${ltr(2)} התורים הבאים יבוטלו (למשל ראשון ${ltr('25.10')} · ${ltr('09:00')}).`)}
+    <p>נמחקים: שם, אימייל וההתחברויות. הסניף ממשיך לשמור את רישומי החבילות והתשלומים.</p>`, acts: btn('מחיקת החשבון', { go: 'S-01', toast: 'החשבון נמחק', kind: 'danger' }) }),
+  'confirm-overlap': () => ({ title: 'חפיפה עם תור אחר', body: `<p>לחבר/ה יש כבר פגישת יועץ בשעה ${ltr('09:00–09:45')}. לקבוע בכל זאת?</p>`,
+    acts: btn('לקבוע בכל זאת', { go: S.screen === 'R-03' ? 'R-01' : 'T-01', toast: 'התור נקבע למרות החפיפה', kind: 'primary' }) }),
+  'confirm-move': () => { const hand = S.ui.mode === 'handoff', m = MEM[S.ctx.m] || MEM.shira; return { title: 'אישור הזזה',
+    body: `<p>${m.n}: ${dt('רביעי', '21.10', S.ctx.t)} &larr; ${ltr(S.ui.bs || '')}${hand ? ` אצל ${S.ui.tr === 'gal' ? 'גל' : 'יואב'}` : ''}</p>
+    <div class="quote"><b>מי יקבל הודעה</b><ul><li>${m.n} (החבר/ה)</li>${hand ? `<li>דנה (מאמן/ת מקורי/ת)</li><li>${S.ui.tr === 'gal' ? 'גל' : 'יואב'} (מאמן/ת מחליף/ה)</li>` : ''}</ul></div>
+    ${hand ? '<p class="hint">המאמן/ת המשויך/ת נשאר/ת דנה.</p>' : ''}`,
+    acts: btn('אישור והודעה', { go: 'T-01', toast: 'התור הועבר. נשלחו הודעות.', kind: 'primary' }) }; },
+  'add-range': () => ({ title: 'הוספת טווח', body: `${sheetOpts(DAYN.slice(0, 6).map((n, i) => [String(i), n]), 'ar-day', 'יום')}
+    ${sheetOpts(['07:00', '09:00', '12:00', '16:00'].map(t => [t, t]), 'ar-from', 'משעה')}${sheetOpts(['12:00', '14:00', '18:00', '21:00'].map(t => [t, t]), 'ar-to', 'עד שעה')}`,
+    acts: btn('הוספה', { act: 'addrange', kind: 'primary' }) }),
+  'cancel-meeting': () => ({ title: 'ביטול פגישה', body: `<p>הפגישה עם ${(MEM[S.ctx.m] || MEM.noa).n} תבוטל וההודעה תישלח לחבר/ה.</p>`,
+    acts: btn('ביטול הפגישה', { close: 1, toast: 'הפגישה בוטלה. נשלחה הודעה.', kind: 'danger' }) }),
+  'move-meeting': () => ({ title: 'הזזת פגישה', body: sheetOpts(TSL[0].map(t => [t, t]), 'mm-t', 'שעה חדשה'),
+    acts: btn('הזזה', { close: 1, toast: 'הפגישה הוזזה. נשלחה הודעה.', kind: 'primary' }) }),
+  'confirm-meeting': () => { const mv = (S.ui.act || 'move') === 'move'; return { title: mv ? 'אישור הזזה' : 'אישור ביטול', body: `<p>החבר/ה יקבל/תקבל הודעה על ${mv ? `השעה החדשה ${ltr(S.ui.bs || '')}` : 'הביטול'}.</p>`,
+    acts: btn(mv ? 'אישור' : 'ביטול הפגישה', { go: 'R-01', toast: mv ? 'הפגישה הוזזה' : 'הפגישה בוטלה', kind: mv ? 'primary' : 'danger' }) }; },
+  revoke: () => ({ title: 'ביטול גישה', body: banner('bad', 'הפעולה תנתק את החבר/ה', 'החבר/ה לא יוכל/תוכל להיכנס עד שהקבלה תרשום מחדש את הטלפון.'),
+    acts: btn('ביטול גישה', { close: 1, toast: 'הגישה בוטלה ונרשמה ביומן', kind: 'danger' }) }),
+  'add-staff': () => ({ title: 'הוספת איש צוות', body: `${field({ id: 'as-n', label: 'שם', value: '' })}${field({ id: 'as-p', label: 'טלפון', dir: 'ltr', mode: 'tel', value: '' })}${sheetOpts(Object.values(ROLES).map(r => [r.label, r.label]), 'as-r', 'תפקיד')}`,
+    acts: btn('הוספה', { close: 1, toast: 'איש הצוות נוסף', kind: 'primary' }) }),
+  roles: () => ({ title: 'תפקידים', body: Object.values(ROLES).map((r, i) => `<label class="check"><input type="checkbox" ${i === 1 ? 'checked' : ''}><span>${r.label}</span></label>`).join(''),
+    acts: btn('שמירה', { close: 1, toast: 'התפקידים עודכנו', kind: 'primary' }) }),
+  'add-type': () => ({ title: 'הוספת סוג תור', body: `${field({ id: 'at-h', label: 'שם בעברית', value: '' })}${field({ id: 'at-e', label: 'שם באנגלית', dir: 'ltr', value: '' })}${sheetOpts([['30', '30 דקות'], ['45', '45 דקות'], ['60', '60 דקות']], 'at-d', 'משך ברירת מחדל')}`,
+    acts: btn('הוספה', { close: 1, toast: 'הסוג נוסף', kind: 'primary' }) }),
+});
+
+/* each step: role, dev, screen, st, optional ctx / ui / ov / toast; text shows in the caption */
+const J = (id, title, steps) => JOURNEYS.push({ id, title, steps });
+J('J1', 'חבר/ה חדש/ה נכנס/ת', [
+  { role: 'reception', dev: 'desktop', screen: 'R-02', text: `הקבלה רושמת את הטלפון ${ltr('+972 52-123-4567')}.` },
+  { role: 'member', dev: 'phone', screen: 'S-01', text: 'החבר/ה נרשם/ת עם Google.' },
+  { role: 'member', dev: 'phone', screen: 'S-02', st: 'code', text: 'אימות קוד SMS. הטלפון תואם לרשום בסניף.' },
+  { role: 'member', dev: 'phone', screen: 'M-01', st: 'nopkg', text: 'נכנס/ת לבית. עדיין אין חבילה.' },
+  { role: 'member', dev: 'phone', screen: 'S-03', text: 'וריאנט: המספר לא היה רשום, והחבר/ה ממתין/ה לאישור.' },
+  { role: 'reception', dev: 'desktop', screen: 'R-02', st: 'done', text: 'הקבלה רושמת את הטלפון אחרי פנייה בוואטסאפ.' },
+  { role: 'member', dev: 'phone', screen: 'S-03', st: 'admitted', text: 'בדיקה חוזרת: הכניסה אושרה.' },
+]);
+J('J2', 'חבילה ראשונה ואימון ראשון', [
+  { role: 'reception', dev: 'desktop', screen: 'R-03', text: 'הקבלה קובעת פגישת יועץ.' },
+  { role: 'consultant', dev: 'phone', screen: 'C-02', ctx: { m: 'noa' }, text: 'היועץ/ת פותח/ת את כרטיס החבר/ה.' },
+  { role: 'consultant', dev: 'phone', screen: 'C-03', st: 'first', ctx: { m: 'noa' }, text: `חבילה ראשונה: ${ltr(10)} אימונים, תוקף ${ltr('31.01')}, שיוך חובה למאמן דנה.` },
+  { role: 'consultant', dev: 'phone', screen: 'C-03', st: 'first', ui: { done: 1 }, text: 'החבילה נוספה, ועכשיו אפשר לקבוע אימון ראשון.' },
+  { role: 'consultant', dev: 'phone', screen: 'T-03', st: 'draft', ctx: { m: 'noa' }, ui: { bd: 2, bs: '09:00' }, text: `קביעה בשבוע טיוטה: ראשון ${ltr('25.10')} · ${ltr('09:00')}.` },
+  { role: 'member', dev: 'phone', screen: 'S-05', text: 'החבר/ה מקבל/ת התראה על האימון.' },
+  { role: 'member', dev: 'phone', screen: 'M-01', st: 'after', text: `הבית מציג את האימון ו"נותרו ${ltr(9)} אימונים".` },
+  { role: 'member', dev: 'phone', screen: 'M-02', ui: { d: 1, s: '11:00' }, text: `אחרי הפרסום ביום שישי ${ltr('12:00')} אפשר לקבוע עוד.` },
+  { role: 'member', dev: 'phone', screen: 'M-03', text: 'אישור הקביעה. ינוכה אימון אחד.' },
+  { role: 'trainer', dev: 'phone', screen: 'S-05', text: 'המאמנת דנה מקבלת התראה על קביעה עצמית.' },
+]);
+J('J3', 'מחזור זמינות שבועי', [
+  { role: 'trainer', dev: 'phone', screen: 'T-06', text: `תזכורת ביום רביעי ${ltr('18:00')}. השבוע הבא מופיע כטיוטה.` },
+  { role: 'trainer', dev: 'phone', screen: 'T-07', ui: { del: { '2-1': 1 } }, text: 'הסרת ערב שלישי מהטיוטה.' },
+  { role: 'trainer', dev: 'phone', screen: 'T-07', ui: { del: { '2-1': 1 }, saved: '1' }, text: 'שמירה: "נשמר כטיוטה", לא "פורסם".' },
+  { role: 'trainer', dev: 'phone', screen: 'T-06', st: 'locked', text: `ביום שישי ${ltr('12:00')} השבוע ננעל ומתפרסם.` },
+  { role: 'member', dev: 'phone', screen: 'S-05', text: 'המתאמנים מקבלים: "המאמן פרסם זמינות לשבוע הבא".' },
+]);
+J('J4', 'המאמן חולה: העברה', [
+  { role: 'trainer', dev: 'phone', screen: 'T-01', ctx: { m: 'shira', t: '10:00' }, text: 'המאמנת בוחרת אימון מהיום.' },
+  { role: 'trainer', dev: 'phone', screen: 'T-04', ctx: { m: 'shira', t: '10:00' }, text: 'הזזת תור, עם אפשרות העברה למאמן אחר.' },
+  { role: 'trainer', dev: 'phone', screen: 'T-04', ctx: { m: 'shira', t: '10:00' }, ui: { mode: 'handoff', tr: 'yoav', bs: '10:00' }, text: `יואב, באותה שעה ${ltr('10:00')}.` },
+  { role: 'trainer', dev: 'phone', screen: 'T-04', ctx: { m: 'shira', t: '10:00' }, ui: { mode: 'handoff', tr: 'yoav', bs: '10:00' }, ov: 'confirm-move', text: 'האישור מפרט מי יקבל הודעה. המאמנת המשויכת נשארת דנה.' },
+]);
+J('J5', 'המאמן מוחק אימון', [
+  { role: 'trainer', dev: 'phone', screen: 'T-01', text: 'בחירת אימון מהיום.' },
+  { role: 'trainer', dev: 'phone', screen: 'T-05', ctx: { m: 'shira', t: '10:00' }, text: 'התיבה "להחזיר את האימון" מסומנת כברירת מחדל.' },
+  { role: 'trainer', dev: 'phone', screen: 'T-01', toast: `התור נמחק והאימון הוחזר (נותרו ${ltr(6)}). נשלחה הודעה לשירה.`, text: 'היתרה עולה באחד והחבר/ה מקבל/ת הודעה.' },
+]);
+J('J6', 'החלפת מאמן', [
+  { role: 'consultant', dev: 'phone', screen: 'C-04', ctx: { m: 'noa' }, ui: { nt: 'yoav' }, text: 'היועץ/ת מחליף/ה את נועה מדנה ליואב.' },
+  { role: 'trainer', dev: 'phone', screen: 'T-02', st: 'reassigned', text: 'אצל דנה נועה עוברת ל"תורים קיימים בלבד".' },
+]);
+J('J7', 'מקרי קצה', [
+  { role: 'member', dev: 'phone', screen: 'M-02', st: 'overlap', text: 'שעה שחופפת לפגישה אחרת חסומה, בלי אפשרות עקיפה.' },
+  { role: 'manager', dev: 'phone', screen: 'G-03', ui: { act_noa: false }, text: 'המנהל/ת מעביר/ה את נועה ללא פעילה.' },
+  { role: 'member', dev: 'phone', screen: 'M-06', text: 'התורים נשמרים אבל קביעה חדשה מוסתרת.' },
+  { role: 'manager', dev: 'phone', screen: 'T-04', st: 'inactive', ctx: { m: 'noa', t: '09:00' }, text: 'הצוות עדיין יכול להזיז תורים קיימים.' },
+  { role: 'member', dev: 'phone', screen: 'M-01', st: 'expired', text: 'החבילה פגה: אי אפשר לקבוע מהיום שאחרי התוקף.' },
+  { role: 'manager', dev: 'phone', screen: 'G-07', text: 'המנהל/ת מאריך/ה את התוקף.' },
+  { role: 'trainer', dev: 'phone', screen: 'T-03', st: 'zero', text: 'יתרה אפס: המאמן חסום.' },
+  { role: 'manager', dev: 'phone', screen: 'G-06', text: 'המנהל/ת מאשר/ת חריגה.' },
+]);
+</script>
+<script>
+'use strict';
+/* ---------- init ---------- */
+Object.assign(window, { SCREENS, ROLES, JOURNEYS, S, go, render, setRole, pickScreen });
+(function init() {
+  try { const t = localStorage.getItem('sj-theme'); if (t === 'light' || t === 'dark' || t === 'auto') S.theme = t; } catch (e) { /* ignore */ }
+  const r = document.documentElement;
+  if (S.theme === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', S.theme);
+  initToolbar();
+  go(ROLES[S.role].home);
+  render({});
+})();
+</script>
+</body>
+</html>
