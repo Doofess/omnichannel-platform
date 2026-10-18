@@ -1,66 +1,32 @@
 # Pilot authentication and membership access — latest design draft
 
-October 11, 2026, Asia/Jerusalem. **Planning only.** Latest explicit requirements supersede earlier statements that all SMS work is future-only. The appointment-only pilot still excludes classes, gate entry, shifts and hours/broadcast UI.
+Updated October 18, 2026, Asia/Jerusalem. **Planning only.** D091–D098 supersede the approved-email/magic-link pilot. Classes, gate entry, employee shifts and hours/broadcast UI remain deferred; D106 provider booking availability is in pilot scope.
 
-## Confirmed user choices
+## Confirmed user choices — D090–D098
 
-- Offer **both** the existing approved-email magic-link option and **Google sign-in followed by SMS OTP verification** in the pilot.
-- After successful sign-in, suggest creating a passkey for future logins. This is optional enrollment, not a forced prerequisite.
-- Users who are no longer active gym members can still sign in, but most member features are restricted and the app prompts them to rejoin.
-- Pilot active-member status is set manually by authorized operators. In the future, it comes from the authoritative membership backend.
+- Anyone may sign up using Google or email + password with verification and reset email; Apple follows once its SDK is set up. Magic-link login is dropped (D091).
+- Every user verifies a phone once with six-digit SMS. Admission requires staff to have registered that phone; link the account to the member by verified phone, never by name/email (D092).
+- Keep an unlisted account on a pending screen with branch WhatsApp and a re-check action (D093). Any staff member may register member phones; managers revoke admission and set active/inactive in the app. Seed the first manager directly and audit changes (D094).
+- Store E.164 numbers and support non-Israeli numbers/international delivery. One member per phone; no shared phones or profile switching (D095).
+- Staff complete SMS on every sign-in; a registered passkey may replace it (D096). Offer optional passkey enrollment after sign-in; optional enrollment does not remove the product capability.
+- Lost phone/all credentials: manager verifies ID in person and updates the record in the app, revokes old sessions/passkeys and audits the recovery. No self-service recovery for that case (D097). Ordinary password-reset email remains part of D091.
+- Inactive members retain existing appointments/history and notices, with a rejoin prompt. Nobody may make new bookings for them until reactivated; existing appointments are not auto-cancelled (D098). Pilot activity is manually maintained; later use the authoritative membership backend.
 
-Six-digit SMS format carries forward from the user's earlier requirement; final challenge expiry/resend/attempt values remain open. Manually approved pilot admission and manually set active-member status are separate facts. The latest choice adds Google/SMS; it does not automatically admit every Google account or turn social signup into gym membership.
+## Identity, admission and grants
 
-## Separate identity, admission, membership and staff grants
+Google/email-password/Apple establish an account identity; SMS proves possession of the bound phone. Neither grants activity or staff privileges. Verified phone links to a staff-registered member record; customer identity remains distinct from authentication and organization/branch-scoped staff grants. Roles are trainer, consultant, receptionist and manager (D090).
 
-| Fact | What it establishes | What it does not establish |
-|---|---|---|
-| Google identity | Successfully verified provider account identity | Owns a member phone, pilot approval or paid membership |
-| Email magic link | Email possession under the selected admission flow | Membership activity or staff authority |
-| SMS OTP | Proof of phone possession for a bound verification attempt | That a phone maps to this member or the member is active/paying |
-| Passkey | A server-verified credential for an existing linked platform account | Permanent member/staff rights or current phone possession |
-| Pilot approval | Trusted authorization to participate in this pilot | Active membership or provider/manager grants |
-| Active membership | Trusted manually maintained pilot flag, later authoritative membership status | Identity proof or staff privileges |
-| Staff capabilities | Explicit current booking/contact/admin scope | Granted by Google, department name or member active flag |
+All routes require the same initial phone/admission checks. Preserve an account with an unlisted phone without exposing member records. Do not auto-merge by matching names/emails or implement Google and SMS as independent logins that switch accounts. Safe method linking/unlinking, conflicting identities and recycled numbers still need technical rules.
 
-The backend must link the verified identity/phone to an existing approved pilot/customer record deliberately. Google email matching or a client-submitted member ID is insufficient as the sole linking rule. Keep account identity and organization-wide business member/customer records distinct. A member's inactive status should not automatically disable an unrelated authorized employee workspace; employment/staff grants require their own policy.
+## Android, iOS and web flow
 
-## Proposed flow across Android, iOS and web
+Sign up/sign in -> Google or verified email/password (Apple when ready) -> bound one-time six-digit phone verification -> registered-phone lookup -> admitted workspace or pending with WhatsApp/re-check. Subsequent staff sign-ins require SMS or a registered passkey (D096). Offer optional passkey setup on the established account. Recheck admission, activity and staff rights on protected operations, including existing sessions.
 
-```mermaid
-flowchart TD
-  Start[Sign in] --> Email[Approved email magic link]
-  Start --> Google[Google identity verification]
-  Google --> SMS[SMS OTP bound to this identity and phone]
-  Start --> Key[Previously enrolled passkey]
-  Email --> Account[Trusted linked platform account]
-  SMS --> Account
-  Key --> Account
-  Account --> Rights[Current pilot admission and membership check]
-  Rights --> Active[Active: authorized appointment features]
-  Rights --> Limited[Inactive: restricted member area and rejoin prompt]
-  Rights --> Pending[Unlinked or unapproved: restricted pending access]
-  Active --> Offer[Optional passkey setup after sign-in]
-  Limited --> Offer
-```
+Inactive users keep existing appointments/history/notices and see rejoin contact information. Unlisted phones, revoked admission and inactive members are distinct states. Unknown/unavailable status is not evidence of inactivity. Member activity must not silently revoke an unrelated employee workspace; apply its separate current staff grants.
 
-Pending/unapproved screen behavior and whether it constitutes a limited provider session or platform account need final definition. An inactive **known/admitted** member is distinct from an unknown phone or unapproved Google account. Do not interpret inactive-login allowance as authorization to browse the pilot's records.
+Challenge TTL, resend/attempt limits, recent-authentication rules, stable passkey RP/domain/native associations, additional/removable credentials and detailed provider-session handling still require design. Manager recovery is settled by D097, while its implementation must prove session and credential revocation. Rejoin does not add billing.
 
-Proposed Google sequence: validate the provider response, maintain a bounded pending verification session, collect/normalize the phone, issue/verify its OTP, bind the result to that same account/attempt, then resolve trusted customer/pilot linkage and current rights. Never implement this as two independent sign-in calls that accidentally switch to a different phone-only account. Exactly how the auth provider supports bound phone verification or step-up authentication must be verified before selecting it.
-
-The email option remains available because the user selected both. Whether email-only users must verify/link a phone before particular features or passkey enrollment is still open; do not silently make email a bypass around a required phone-linking policy. All options perform the same backend admission/activity/record-access checks.
-
-Future passkey login is intended to avoid redoing the initial sign-in steps, while current membership access is still checked. Whether SMS is repeated for risky recovery, phone changes or sensitive operations remains open; no requirement to send SMS on every passkey login is inferred. Passkey enrollment requires an established verified account and explicit consent, with recent-authentication checks before account/security changes.
-
-## Inactive access and rejoining
-
-Confirmed: inactive members can authenticate, most features do not work and a rejoin prompt appears. Exact feature matrix is unresolved. Proposed retained access: account/security settings, support/contact/rejoin information and clearly defined permitted history. Appointment list/detail/change access and notifications for existing future appointments need an explicit policy; do not erase bookings, history or push destinations as a side effect of flipping the membership flag.
-
-Membership-dependent APIs check trusted current status on every operation, including after email, Google/SMS or passkey login and after a status change during an existing session. Do not trust cached token claims or a frontend boolean as the final authority. Operator changes are tenant-scoped, audited and versioned. Backend status unavailable/unknown is not the same as inactive; show a verification-unavailable state and safely restrict dependent actions without falsely claiming membership ended.
-
-Rejoin prompt is a user requirement, not approval for payments/membership billing. Proposed pilot action: contact the gym/authorized operator. A future integrated renewal flow can be decided when billing work is requested. Account deletion/security revocation and membership lapse are distinct lifecycles.
-
-## Primary research findings and proposed-provider fit
+## Earlier primary research and proposed-provider fit — not re-verified October 18
 
 Google documentation recommends validating ID-token signatures/audience/issuer/expiry and using stable provider `sub` identity rather than email as the account key. It also distinguishes authority over Gmail/Workspace email from third-party email ownership. Our application still needs its own membership/admission link. [Google verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), [OIDC identity](https://developers.google.com/identity/openid-connect/reference).
 
@@ -70,10 +36,10 @@ The previously proposed Supabase Auth documents Google and phone sign-in, and no
 
 Google's Firebase phone-auth guidance notes that phone possession can transfer between users; this is a useful phone-recycling/recovery risk to test, not a selection of Firebase. SMS abuse/rate limits, consent wording, Israeli delivery and sender costs need current validation before provider selection. No SMS supplier, country tariff or live project selected. [Phone guidance](https://firebase.google.com/docs/auth/android/phone-auth), [limits](https://firebase.google.com/docs/auth/limits).
 
-Apple App Review 4.8 applies conditions to third-party primary-account login such as Google and lists exceptions. Our app is not automatically exempt merely because a gym is a business. Evaluate the actual login design and equivalent privacy-preserving login requirement before iOS release; don't claim either that Apple login is automatically required or that email links satisfy every condition. No extra login method is selected through this note. [Apple review](https://developer.apple.com/app-store/review/guidelines/).
+Apple App Review 4.8 applies conditions to third-party primary-account login such as Google and lists exceptions. Our app is not automatically exempt merely because a gym is a business. Evaluate the actual login design and equivalent privacy-preserving login requirement before iOS release; don't claim either that Apple login is automatically required or that email links satisfy every condition. Apple is selected for later SDK setup by D091; re-verify release requirements before iOS submission. This older research is not a current policy certification. [Apple review](https://developer.apple.com/app-store/review/guidelines/).
 
 ## Required planning/validation additions
 
-Test identity linking across existing email and new Google accounts without duplicate members or account takeover; Google cancellation/wrong account; wrong/expired/replayed OTP; resend/attempt limits and phone changes; completion on a different device; passkey enrolment dismissed/failed, wrong origin/challenge, synced/new device and recovery; inactive login and active-to-inactive mid-session; manual operator activity changes; unknown source state; staff/member separation; all platforms and Apple login-policy classification. These are planned checks, not tests already passed.
+Validate all sign-up routes and registered-phone admission, pending/re-check, international E.164 uniqueness, wrong/expired/replayed OTP, bounded resend/attempts and direct-provider endpoint enforcement. Cover staff SMS at every sign-in/passkey replacement, optional enrollment, manager in-person recovery and revocation, inactive retained records/notices and denied new bookings by every actor. Test tenant/account/device isolation and account-link conflicts without automatic name/email merges. These are planned checks, not tests already passed.
 
-Open: exact inactive-feature/notification policy, staff authentication, phone requirement on the email route, Google/phone/member linking authority, repeat-SMS policy, rejoin destination, passkey recovery/removal, RP domain and supplier/SDK maturity. Keep this design draft distinct from implementation readiness.
+Open: SMS/email/auth supplier and international delivery/costs, native SDK/passkey maturity, stable RP/domain ownership, challenge limits, recycled phones and safe account-link/unlink conflicts. No provider or resource selected; planning is not implementation readiness.

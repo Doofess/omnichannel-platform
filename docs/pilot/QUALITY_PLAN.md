@@ -1,17 +1,17 @@
 # Pilot product-quality plan — research recommendations
 
-October 11, 2026. Recommendations for human review, **not approved acceptance commitments and not tests already run**. Scope: individual appointments and notifications only, Android/iOS/web. The [pilot index](README.md) is the scope boundary; [research](RESEARCH.md) and [sources](SOURCES.md) contain the supporting evidence.
+October 11, 2026; scenarios updated October 18 for D090–D107. Quality recommendations are for human review, **not approved acceptance commitments and not tests already run**; cited D-numbers are confirmed business rules. Scope: individual appointments and notifications, including provider availability and workout-count support, Android/iOS/web. The [pilot index](README.md) is the scope boundary; [research](RESEARCH.md) and [sources](SOURCES.md) contain the supporting evidence.
 
 ## Priorities and choices
 
-Latest authentication baseline: [both approved login options, optional passkeys and inactive-member access](AUTHENTICATION.md). Earlier email-only rows must be read with this update.
+Latest baseline: D090–D107; [signup/verified-phone admission, optional passkeys, staff SMS and inactive access](AUTHENTICATION.md). Scenarios below incorporate member trainer self-booking, counts and provider availability; no tests have run.
 
 | Priority | Proposed quality requirement | Why / evidence | Reviewable outcome before implementation |
 |---|---|---|---|
-| P0 | Staff create/move/cancel on web and native; member lists only | User requirement; Acuity illustrates mobile staff tools | Annotated desktop and phone create/move/cancel/details wireframes |
+| P0 | Role-scoped staff bookings and member assigned-trainer self-booking on web/native (D100–D103) | User requirement; Acuity illustrates mobile staff tools | Annotated desktop and phone create/move/cancel/details wireframes |
 | P0 | Hebrew RTL and readable type colors | User requirement; W3C bidi/color/target guidance | Hebrew-first screens with mixed email/phone/time examples and English variants |
 | P0 | Correct booking state, concurrency and rollback | Existing domain baseline; OWASP authorization | Explicit mutation/conflict/retry scenarios and confirmed permissions |
-| P0 | Both approved login paths, passkey capability and current-access checks across native/web | User requirement; iOS/Android verified-link docs | Handoff diagram for installed/missing app and expired/revoked access |
+| P0 | Google/email-password signup, Apple later, verified-phone admission, staff SMS/passkeys and current-access checks (D091–D096) | User requirement; iOS/Android verified-link docs | Handoff diagram for installed/missing app and expired/revoked access |
 | P0 | Honest notices and obsolete-reminder suppression | User requirement; Expo/APNs/FCM docs | Notification state model, payload/privacy choices and expiry/reminder rules |
 | P0 | Member data access independent of push consent | Platform behavior; Android/Apple permission docs | Denied-permission screen and account/device isolation cases |
 | P1 | Release-like Android/iOS and supported web test matrix | Expo/store guidance | Written device/browser/distribution plan, no provisioning yet |
@@ -25,17 +25,17 @@ P0 indicates proposed release-blocking importance, not consent to start implemen
 
 ### Staff/member appointment flows
 
-1. Approved member opens their upcoming list on Android, iOS and web; only their records appear. A no-appointment screen explains staff scheduling without Book/Create.
-2. Authorized trainer creates an appointment for a specific member/type/time on phone and desktop. Service duration and provider identity are authoritative, not changed through manipulated client fields.
+1. Approved member opens their upcoming list on Android, iOS and web; only their records appear. An empty list offers assigned-trainer booking when eligible, with explicit zero-credit/inactive/no-assignment states (D098/D101–D102).
+2. Authorized trainer books an own trainee on phone/desktop; consultant may book trainer sessions, receptionist cannot. Only receptionist/manager books consultant meetings (D100/D103). Service duration and provider identity are authoritative, not changed through manipulated client fields.
 3. Two staff race for the same provider interval: exactly one mutation succeeds; the losing form preserves input and explains the conflict. Different providers can book independently. Cross-branch provider overlap is denied.
 4. Moving an appointment shows the old/new local time. A conflicting move fails with the original appointment intact. Repeated taps/retries do not create extra appointments or logical notices.
-5. Cancel preserves audit and an explicit cancelled state; one logical cancellation event targets the member. A failed mutation emits no success notice. Member change/cancellation capability remains a business decision.
+5. Cancel preserves audit and an explicit cancelled state; one logical cancellation event targets the member. A failed mutation emits no success notice. Members cannot move/cancel; trainer delete confirms audited credit return, default yes (D104–D105). Past/cancelled records stay visible, without attendance/no-show tracking (D107).
 6. Permission revoked or account/branch changed while a detail form is open: save is denied, private caches cleared and no unrelated record is shown. Manipulated record IDs and staff-private fields do not bypass scope.
 7. A network timeout after save cannot lead to blind duplicate creation: recover the idempotent request/result and show the current appointment. Online/offline/loading/error states have distinct text.
 
 ### Login, links and reminders
 
-8. Approved email magic link works in app installed/not installed, cold/warm start and browser fallback. Expired/used links, wrong account, unauthorized email and approval revoked between send/verify are handled without exposing the approval list.
+8. Google/email-password signup with verification/reset email (Apple when ready) works across native/web handoff. Every route requires bound phone verification and pre-registered-phone admission; no magic-link route. Wrong account, expired code and revoked admission cannot expose records (D091–D095).
 9. Android/iOS notifications allowed, denied and later revoked all leave appointment data usable. Test foreground, background, locked/terminated state and multiple registered devices. Do not claim every state must deliver at an exact time.
 10. Appointment moved/cancelled before a due reminder: old job invalidated, current notice/reminder correct. Provider-accepted old pushes may still arrive; opening always retrieves authorized current state.
 11. Duplicate workers/retries, out-of-order notices and temporary provider outages: stable logical delivery keys; bounded expiry/retries; no promise of device exactly-once. Invalid destinations retired; failed delivery does not roll back a booking.
@@ -69,18 +69,30 @@ Sources for performance reference: [web.dev thresholds](https://web.dev/articles
 
 Proposed initial participants: staff who actually arrange trainer/consultant appointments, a manager/admission operator and members using both Android and iPhone; include varied Hebrew/English confidence and accessibility needs. This is a sampling recommendation, not a fixed statistical study or people already contacted.
 
-Observe: staff booking on behalf of a member while conversing; move to another day; failed move; member login from email; next-appointment lookup; notification permission denial; stale reminder; optional manual WhatsApp. Ask participants to explain what changed, what they believe is confirmed and whom to contact. Record synthetic-task completion/errors/time and anonymized feedback with consent. Avoid leading questions such as “Was that easy?”
+Observe: staff booking on behalf of a member while conversing; move to another day; failed move; member signup/phone admission and assigned-trainer self-booking; next-appointment lookup; notification permission denial; stale reminder; optional manual WhatsApp. Ask participants to explain what changed, what they believe is confirmed and whom to contact. Record synthetic-task completion/errors/time and anonymized feedback with consent. Avoid leading questions such as “Was that easy?”
 
 Before a real pilot: confirm staff admission/contact scope, service rules, cancellation policy, reminder timing, exact branch calendar constraints, distribution ownership, reviewer access, current store/privacy requirements, chosen infrastructure and support owner. Do not activate accounts, provision services, contact users or send messages during this planning phase.
 
 ## Added authentication scenarios for later validation
 
-- Both approved login paths reach the same intended identity; unknown/unapproved identities do not gain admission or staff privileges.
+- All selected signup paths link to the member by verified staff-pre-registered phone, never names/emails; public signup alone grants no record or staff access (D091–D092).
 - Google-to-SMS challenge cannot be replayed or reassigned; wrong account/phone, expired code, retries and resend limits have explicit recovery.
 - Passkey setup can be declined; challenge/origin/RP verification, multiple credentials, lost-device recovery and credential revocation are planned.
 - Membership deactivation is enforced on fresh login and protected requests, including existing sessions; an unavailable membership backend is not automatically interpreted as inactive.
-- Known inactive users see permitted account/rejoin flows. Resolve access to existing appointments/history/notifications without automatically deleting bookings.
-- Research real Israeli SMS sender/delivery/cost constraints, selected auth/native fit and applicable Apple sign-in requirements before integration.
+- Known inactive users retain existing appointments/history/notices and a rejoin prompt. Every actor, including manager, is denied new bookings for them; no automatic cancellation (D098).
+- Research real Israeli/international SMS sender/delivery/cost constraints, selected auth/native fit and applicable Apple sign-in requirements before integration.
 
 
 [End-to-end audit](END_TO_END_AUDIT.md) adds admission/record administration, trusted identity linking, inactive notices, member-overlap policy, provider/service deactivation with future bookings, same-appointment overlapping moves, account/data lifecycle and launch ownership to planning coverage. Final policies and measurable release gates remain unchosen; these cases are not tests already passed.
+
+## Added D090–D107 scenarios for later validation
+
+- Active member books only their assigned trainer, within a published open period and at least manager-set notice hours ahead. Reject other trainers, unpublished periods and short notice; authorized staff are exempt from member minimum notice (D102).
+- At zero workouts, member/trainer/consultant booking fails; only an authorized manager can override (D101). Race two last-credit bookings: one consumes the available workout; a rejected/conflicting/rolled-back booking consumes none. No inactive booking even with a manager override (D098).
+- Trainer delete confirmation defaults workout return to yes; declining retains consumption, audit records the choice, and retries cannot return credit twice (D105). Failed moves preserve original appointment and credit state. Consultants record count and first-ever trainer assignment without creating billing/POS records.
+- Weekly trainer and two-weekly consultant availability allow default/per-period edits before lock, reject period changes after lock, and test the exact two-day boundary once start-day/time semantics are agreed (D106). Existing sessions, stale clients and manager actions cannot silently bypass the chosen lock policy. Published open slots remain indicative until atomic booking confirms no overlap.
+- Unregistered verified phone keeps its signed-up account pending, shows branch WhatsApp/re-check and cannot read member records. After any staff registers that phone, re-check links only to the matching member (D092–D094). Test international E.164 normalization and deny shared-phone/profile switching (D095).
+- Staff SMS on each sign-in, or registered passkey replacement; optional enrollment can be declined. Lost-phone/all-credential recovery requires in-person manager verification, audit, record update and revocation of old sessions/passkeys (D096–D097).
+- Member details cannot move/cancel even through direct API calls. Trainer opt-in selects trainer WhatsApp; otherwise branch fallback, and consultant meetings always branch (D104). Opening WhatsApp does not imply sending/delivery.
+
+Remaining policy values/mechanics are recorded in the [updated audit](END_TO_END_AUDIT.md); these scenarios are planning coverage, not application behavior already verified.

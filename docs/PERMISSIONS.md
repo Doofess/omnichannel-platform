@@ -1,6 +1,27 @@
 # Permissions
 
-> Current first pilot: staff-created individual appointments and notifications only. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [end-to-end audit](pilot/END_TO_END_AUDIT.md). Role rows below are proposals unless explicitly sourced; trainer/consultant/salesperson grants and member change rights remain unresolved.
+> Current pilot authority: D090–D107. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
+
+## Pilot role capability matrix
+
+| Capability | Member | Trainer | Consultant | Receptionist | Manager |
+|---|---|---|---|---|---|
+| View appointments | Own existing/history, including inactive | Own trainees within scope | Authorized scope; detailed read fields still to specify | Authorized scope; detailed read fields still to specify | Managed scope |
+| Book trainer session | Own assigned trainer; credit, published/open period and minimum notice (D101–D102) | Own trainees (D103) | For member (D103) | No (D103) | Yes; credit override (D101/D103) |
+| Move/delete trainer session | No (D104) | Own trainees; confirm delete/credit choice (D103/D105) | No move/delete grant in D103 | No (D103) | Yes, within managed scope (D103) |
+| Book consultant meeting | No | No | No | Open consultant availability (D100) | Yes (D100) |
+| Enter purchased workout count / first trainer assignment | No | No | Yes (D101) | No | Yes (D103); reassignment beyond managers remains open |
+| Default/per-period provider availability | No | Own; weekly (D106) | Own; two-weekly (D106) | No | Managed scope; lock override not specified |
+| Register member phone | No | Yes | Yes | Yes | Yes (D094) |
+| Revoke admission / set active-inactive / in-person recovery | No | No | No | No | Yes; audited, revoke old sessions/passkeys on recovery (D094/D097) |
+| Manage type catalog / member minimum-notice hours | No | No | No | No | Yes (D099/D102) |
+| Change appointment duration | No | Authorized appointment | Authorized appointment | Authorized consultant appointment | Managed scope (D099) |
+
+No actor may create new bookings for inactive members (D098), including managers. Zero workout credit blocks trainer booking except manager override (D101). Staff have no D102 member minimum-notice restriction; open availability and no double-booking still apply. D100 specifies consultant-meeting creation; consultant-meeting move/delete grants beyond managers remain to clarify. “No grant” is not permission to infer one from provider category.
+
+Members keep existing appointments/history/notices when inactive, cannot move/cancel, and contact the opted-in trainer WhatsApp or branch fallback; consultant meetings use branch WhatsApp (D098/D104). Trainer delete confirmation asks whether to return the workout, default yes, audited (D105). Past/cancelled records remain, without attendance tracking (D107). Staff SMS each sign-in or registered passkey follows D096; identity proof alone grants no staff role.
+
+## Earlier cross-branch proposal — superseded for pilot appointment capabilities
 
 Sources: explicit cross-branch user example M013; proposed matrices and enforcement M014, M018, M022. Separate role capability from organization/branch scope and customer ownership. The table consolidates assistant defaults; sensitive-field and override rules remain to be confirmed.
 
@@ -14,8 +35,8 @@ The explicit user example: a reception salesperson can view customer cards from 
 |---|---|---|---|---|---|
 | View customer card | Own permitted fields | Authorized chain view | Authorized chain view | Authorized chain view | Authorized organization |
 | View own appointments | Own | Staff calendar within granted scope | Managed scope | Managed scope | Authorized organization |
-| Create booking | **No: staff only (D044/D056)** | Assigned branch, on behalf of customer | Managed branch | Assigned managed branches | Authorized organization |
-| Cancel/reschedule | **Unresolved; no member grant assumed** | Assigned branch | Managed branch | Assigned managed branches | Authorized organization |
+| Create booking | Superseded by pilot trainer-session self-booking (D102) | Assigned branch, on behalf of customer | Managed branch | Assigned managed branches | Authorized organization |
+| Cancel/reschedule | No member move/cancel (D104) | Assigned branch | Managed branch | Assigned managed branches | Authorized organization |
 | Edit customer information | Own permitted fields | Assigned branch | Managed branch | Assigned managed branches | Authorized organization |
 | Manage provider schedule | No | No by default | Managed branch | Assigned managed branches | Authorized organization |
 
@@ -33,7 +54,7 @@ M022 displayed a dash for staff under “view own appointments”; the staff-cal
 
 ## Open policy questions
 
-The shared profile has no single branch owner for every field. Define whether editing a customer is based on home branch, managed relationship, current booking branch, or field ownership; the historical example gives the intent but not a complete predicate. Define how receptionist chain-wide read access is assigned versus `staff_branch_access.can_view`, permitted sensitive fields, customer self-edit fields, manager override authority, and trainer-specific access. No trainer permission role or platform-support role was fully specified.
+The shared profile has no single branch owner for every field. Define whether editing a customer is based on home branch, managed relationship, current booking branch, or field ownership; the historical example gives the intent but not a complete predicate. Define how receptionist chain-wide read access is assigned versus `staff_branch_access.can_view`, permitted sensitive fields, customer self-edit fields, field-level manager override authority and read/contact fields beyond the pilot matrix. D090/D103 now specify the pilot trainer role and own-trainee powers; platform-support access remains unspecified.
 
 ## Test matrix
 
@@ -56,13 +77,13 @@ Earlier scope included mobile-displayed entry QR and gym promotions; both are la
 
 ## Broader classes and notifications — outside first-pilot class scope
 
-Later scope defers gate/content work and includes class enrollment plus phone notifications. Pilot admission is manually approved; both email magic links and Google followed by six-digit SMS verification are current requirements. Optional passkeys and manual activity status are covered in pilot/AUTHENTICATION.md. Real membership-backed class rights are later. Authentication/approval never automatically grants staff powers, cross-tenant rights, class membership eligibility, or future entry rights. Existing member source and pilot class-eligibility rules remain to be clarified.
+Later scope defers gate/content work and includes class enrollment plus phone notifications. Pilot admission uses staff-pre-registered verified phones after Google/email-password signup, Apple later (D091–D095); magic links are dropped. Optional passkeys and manual activity status are covered in pilot/AUTHENTICATION.md. Real membership-backed class rights are later. Authentication/approval never automatically grants staff powers, cross-tenant rights, class membership eligibility, or future entry rights. Existing member source and pilot class-eligibility rules remain to be clarified.
 
 Class session/roster editing, enrollment, notification recipients/device registration, pilot approval/revocation, and weekly changes require organization/branch/customer/capability enforcement. Bookable salesperson classification is not a reception/admin grant. Full contracts and policies remain in planning; no app behavior has been implemented.
 
 ## Current experience authorization clarification — October 11, 2026
 
-Only authorized staff create individual appointments; customer self-creation must be denied on the backend as well as absent in the UI. Member change/cancellation capabilities are unchosen. Staff calendars remain tenant/branch/capability scoped. Teachers see their assigned class sessions and necessary roster fields; assignment changes revoke access. Member weekly cards show counts, not other participants' identities. WhatsApp actions disclose a contact destination, requiring an explicit contact-use grant even if the number is visually hidden. Pilot email approval does not grant staff or membership rights. See [current flows](STAFF_MEMBER_FLOWS.md).
+D102 supersedes D044 for assigned-trainer self-booking; enforce credit, published open slots and manager-set notice on the backend. Other creation follows D100/D103. Members cannot move/cancel (D104). Staff calendars remain tenant/branch/capability scoped. Teachers see their assigned class sessions and necessary roster fields; assignment changes revoke access. Member weekly cards show counts, not other participants' identities. WhatsApp actions disclose a contact destination, requiring an explicit contact-use grant even if the number is visually hidden. Verified-phone admission does not grant staff or membership rights. See [current flows](STAFF_MEMBER_FLOWS.md).
 
 
 ## Employee work schedules — current added scope
