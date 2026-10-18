@@ -10,6 +10,18 @@ October 11, 2026. Explicit user-supplied facts and feature request. Planning onl
 | Normalized international number | +972547109495 | Formatting normalization, not verification of number ownership |
 | Click-to-chat | https://wa.me/972547109495 | Number-formatted link; not opened/tested or a sent message |
 
+## Regular and special-date hours — D150/D151
+
+User-supplied Landmark TLV regular hours, **Asia/Jerusalem**:
+
+| Days | Opening windows |
+|---|---|
+| Sunday–Thursday | 06:00–23:00 |
+| Friday | 07:00–17:00 |
+| Saturday | 08:00–13:00 and 17:00–22:00 |
+
+Saturday has two windows; 13:00–17:00 is closed. D150 confirms these branch hours as the maximum provider-default availability. Managers maintain regular hours and special hours/closures for individual Israeli holidays and other dates (D151); no holiday label automatically supplies hours or closure. Provider defaults shrink to special hours on those dates. Actual dated values remain manager input. Warning staff rather than blocking an outside-hours booking is a D151 assumption pending confirmation; provider availability and conflict checks remain. Manager booking-hours maintenance supports the pilot; member-facing hours/popup and announcements remain later. See [hours planning](OPENING_HOURS_AND_ANNOUNCEMENTS.md) and [pilot model](pilot/DATA_MODEL_AND_API.md).
+
 ## Requested experience and proposed placement
 
 User requests a location item in a menu, small map preview and buttons for Google Maps, Apple Maps and Waze. Also a WhatsApp button for members to contact the branch. Proposed menu: “Gym information / מידע על הסניף,” containing branch name/address, compact destination map preview, navigation-provider buttons and “Contact us on WhatsApp / צרו קשר בוואטסאפ.” Phone/web parity is proposed for this common information screen.

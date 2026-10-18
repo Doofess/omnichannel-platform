@@ -2,7 +2,7 @@
 
 > Deferred roadmap: earlier web/client parity here is revised by D146 for the pilot. D145 Windows Electron is pilot-only for appointment workflows; this document does not commit these deferred features to that desktop app. Future main-app platform remains undecided.
 
-> Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); this document does not add its features to that pilot.
+> Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); member-facing hours/popup and broadcasts remain later. D150/D151 add manager-maintained booking-hours settings to pilot support; these do not bring member display or announcements into the pilot.
 
 October 11, 2026, Asia/Jerusalem. Planning only. The user added member-visible opening hours and manager-authored in-app broadcasts to the current feature scope. This does not activate the deferred gym-advertising/promotions system or authorize implementation.
 
@@ -16,11 +16,11 @@ October 11, 2026, Asia/Jerusalem. Planning only. The user added member-visible o
 - Managers can manually author in-app announcements about topics of their choosing.
 - When changed hours conflict with existing appointments/classes, flag the conflicts for staff review (explicit submitted answer).
 
-Holiday/date information is context, not evidence that the gym closes. The exact Landmark TLV opening hours, holiday policy and operational calendar have not been supplied. No actual holiday dates or legal closure requirements are asserted in this draft.
+Holiday/date information is context, not evidence that the gym closes. D150 supplies Landmark TLV regular hours in Asia/Jerusalem: Sunday–Thursday 06:00–23:00; Friday 07:00–17:00; Saturday 08:00–13:00 **and** 17:00–22:00 (two separate windows). Managers maintain regular hours in the app. D151 confirms managers set special hours or a closure per date for Israeli holidays and other dates; actual special-date values and a calendar context source remain to supply/verify. No actual holiday dates or legal closure requirements are asserted in this draft.
 
 ## Proposed opening-hours model
 
-Keep regular weekly branch hours, dated special-hours overrides and calendar annotations separate. Support explicit closed days and, if the branch needs them, multiple opening intervals and overnight hours. A holiday label without confirmed special hours uses regular hours and remains visibly a calendar annotation; it must not invent an opening interval or closure.
+Keep regular weekly branch hours, dated special-hours overrides and calendar annotations separate. Support explicit closed dates and multiple opening intervals (Saturday requires two under D150); overnight handling remains a technical policy to specify. A holiday label without confirmed special hours uses regular hours and remains visibly a calendar annotation; it must not invent an opening interval or closure.
 
 Recommended precedence: a published manager override for a specific date replaces that day's regular intervals. A holiday-source suggestion is a draft requiring manager confirmation before it becomes a published exception. Removing an override restores the regular schedule through an explicit, auditable action. Editing a dated exception must not change the permanent weekly template unintentionally. Manager preview should show the resolved daily hours, exception reason and publication scope.
 
@@ -52,7 +52,9 @@ The popup/fade is the user's design idea; automatic launch frequency, transition
 
 Confirmed: changing hours flags affected existing appointments/classes for staff review. Preserve those bookings/enrollments; do not automatically cancel or notify cancellation merely because branch hours changed. Show the affected records and new hours to authorized staff, who resolve them using the existing booking/class change policies. Draft-edit versus publication conflict timing and whether unresolved conflicts block publication are still open; do not assume either rule.
 
-Branch opening hours, employee shifts and provider appointment availability are separate concepts. Flagging existing booking conflicts does not decide whether new appointments/classes outside opening hours are forbidden or manager-overridable; that policy still needs a decision. Employee shifts outside member opening hours can have a legitimate purpose, so no shift cancellation or automatic shift restriction is inferred.
+D150 confirms branch hours as the maximum-slot source for provider defaults. D151 shrinks provider defaults to special hours on the affected date; a closure yields no default slots. Preserve provider trims and existing bookings, flagging conflicts for staff review; reconciliation with locked snapshots, booked time and explicit period replacements remains to specify.
+
+Branch opening hours, employee shifts and provider appointment availability are separate concepts. D151 proposes warning staff rather than blocking when booking outside branch hours, **a Claude assumption pending confirmation**. It does not bypass provider availability or overlap checks; exact staff exception handling remains open. Later class outside-hours policy is not decided. Employee shifts outside member opening hours can have a legitimate purpose, so no shift cancellation or automatic shift restriction is inferred.
 
 ## In-app announcements and scope
 
@@ -64,6 +66,6 @@ Holiday-hours messages should reference the relevant published hours revision/da
 
 ## Open choices and future verification
 
-Resolve real weekly hours/week boundary, holiday/date source and labels, manager override permissions, popup trigger/frequency/fade behavior, announcement audience/expiry/language policy, conflict review and publish-blocking behavior, and future bookings outside hours. Member-web presentation is proposed for shared customer parity, not newly confirmed by the app-specific request.
+Regular weekly hours are supplied (D150) and managers maintain dated special hours/closures (D151). Resolve special-date values/calendar source and labels, scoped edit/conflict-reconciliation details, popup trigger/frequency/fade behavior, announcement audience/expiry/language policy, conflict review and publish-blocking behavior, and future bookings outside hours. Member-web presentation is proposed for shared customer parity, not newly confirmed by the app-specific request.
 
 Future acceptance cases: tenant/branch publish/read isolation, member denial of editing, regular/exception precedence and explicit closure, split/overnight intervals, holiday eves and year rollover, Asia/Jerusalem DST, current/next-week boundaries, concurrent hours revisions, existing booking/class conflict identification without cancellation, linked notice staleness, manager content/audience safety, Hebrew/English direction, popup dismissal and reduced motion. These are planned scenarios; no application tests have been implemented or run.

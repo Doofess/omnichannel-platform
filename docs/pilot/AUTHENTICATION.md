@@ -1,10 +1,11 @@
 # Pilot authentication and membership access — latest design draft
 
-Updated October 19, 2026, Asia/Jerusalem. **Planning only.** D091–D098 supersede the approved-email/magic-link pilot. Classes, gate entry, employee shifts and hours/broadcast UI remain deferred; D106 provider booking availability is in pilot scope.
+Updated October 19, 2026, Asia/Jerusalem. **Planning only.** D091–D098 supersede the approved-email/magic-link pilot. Classes, gate entry, employee shifts and member hours display/broadcast UI remain deferred; manager booking-hours maintenance is pilot support (D150/D151); D106 provider booking availability is in pilot scope.
 
 ## Confirmed user choices — D090–D098
 
 - Anyone may sign up using Google or email + password with verification and reset email; Apple follows once its SDK is set up. Magic-link login is dropped (D091).
+- D149: all sign-up routes ask members and staff how they want to be addressed in Hebrew; masculine/feminine copy follows that profile setting. Staff-facing copy about a member uses the member’s preference. Prefer-not-to-say/slash fallback and editing in Account are assumptions pending confirmation. This preference grants no admission, membership or staff permissions.
 - Every user verifies a phone once with six-digit SMS. Admission requires staff to have registered that phone; link the account to the member by verified phone, never by name/email (D092).
 - Keep an unlisted account on a pending screen with branch WhatsApp and a re-check action (D093). Any staff member may register member phones; managers revoke admission and set active/inactive in the app. Seed the first manager directly and audit changes (D094).
 - Store E.164 numbers and support non-Israeli numbers/international delivery. One member per phone; no shared phones or profile switching (D095).
@@ -56,6 +57,6 @@ Use [launch readiness](LAUNCH_READINESS.md) for store/reviewer access, ownership
 
 ## D129–D140 planning authority
 
-For pilot booking, credits, availability, staff administration and import, read [pilot rules](README.md) and [model/API questions](DATA_MODEL_AND_API.md#8-decision-questions-resolved-partial-and-open). Staff may book drafts but cannot remove booked time; members reject overlaps; inclusive expiry, funding-preserving moves and confirmed trainer hand-off apply. Managers administer multiple staff roles. Import is an operator-run atomic batch with manager validation-report approval; no in-app import screen. D125/D132/D139 assumptions and remaining gaps are listed there. Planning only.
+For pilot booking, credits, availability, staff administration and import, read [pilot rules](README.md) and [model/API questions](DATA_MODEL_AND_API.md#8-decision-questions-resolved-partial-and-open). Staff may book drafts but cannot remove booked time; members reject overlaps; inclusive expiry, funding-preserving moves and confirmed trainer hand-off apply. Managers administer multiple staff roles. Import is an operator-run atomic batch with manager validation-report approval; no in-app import screen. D147/D148 confirm the shared launch-Sunday consultant anchor, older-purchase tie-break and refund-to-source; D150/D151 confirm branch hours as maximum slots and manager-maintained dated exceptions. Remaining gaps and D149/D151 assumptions are listed there. Planning only.
 
 D145–D146 add staff-only Windows Electron and remove the public/member web UI. Every role uses iOS/Android; all four staff roles may use Electron. Validate Electron system-browser OAuth/email callback binding, secure session storage, logout and optional passkey fit separately; browser WebAuthn evidence does not establish packaged Electron support. API/domain and necessary auth callback resources remain; their existence does not restore a public member UI.
