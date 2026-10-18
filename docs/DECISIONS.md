@@ -261,3 +261,17 @@ Claude session with the user resolving audit group 4. All entries are explicit u
 | D114 | Member minimum booking notice | Explicit user answer; refines D102 | Each trainer sets their own minimum notice for trainee self-booking, between 6 and 36 hours; only the trainer can change it |
 | D115 | Package expiry | Explicit user answer; refines D101 | Consultant may set an optional expiry date per package; expired workouts cannot be booked; a manager can extend |
 | D116 | Manual WhatsApp reminders | Explicit user answer; resolves the open pilot question | In pilot: trainers get a per-appointment action that opens WhatsApp with a prepared reminder to the trainee. Opening WhatsApp is not delivery; no Business API |
+
+
+## Pilot release direction — October 19, 2026
+
+Claude session with the user resolving audit groups 5–6 (partial). All entries are explicit user answers.
+
+| ID | Topic | Status and source | Effect |
+|---|---|---|---|
+| D117 | SMS supplier route | Explicit user answer; based on pilot/SMS_AND_SIGNIN_RESEARCH.md | Plan around Twilio Verify via Supabase's native adapter; request Israeli quotes (019, Inforu) in parallel; the Send SMS hook remains the switch path. No account created |
+| D118 | Pilot size | Explicit user answer | Whole Landmark TLV branch from day one: all staff and all members with packages |
+| D119 | Distribution | Explicit user answer | Public App Store and Google Play release, plus public web app; requires store listings, privacy labels/data-safety forms and full review |
+| D120 | Account ownership | Explicit user answer | Apple Developer, Google Play, Supabase, SMS supplier and domain are registered to the user's own business; the gym is a customer |
+
+Consequences (Claude analysis, not user decisions): D118 + D119 put real member personal data in a public release from day one, so the privacy review (Israeli Privacy Protection Law and its 2024 Amendment 13), accessibility review (Israeli service-accessibility regulations / IS 5568 for the web app), store privacy disclosures, account deletion in-app (an App Store requirement for apps with sign-up), support/incident owner, backup/restore drill and onboarding plan for the whole branch become launch blockers rather than later items. A business-owned D-U-N-S number is needed for an organization Apple Developer account. These need verification against current primary sources before launch.
