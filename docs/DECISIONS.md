@@ -216,3 +216,31 @@ D064 records the former requirement historically, not an active instruction. Ear
 | D089 | Existing Voicenter and outbound calls | Explicit user answer | Gym uses Voicenter; staff can call from inside POS/CRM app. Provider/account/API/media capabilities unverified; exact calling mode and inbound workflows remain open |
 
 See MAIN_APPLICATION.md. Larger main-app platform is still undecided (D067). No supplier replacement, softphone technology, recording/transcription feature, provisioning, live call or build authorized. Main-app CTI is distinct from member WhatsApp contact and staff WhatsApp reminders.
+
+
+## Pilot access, identity and appointment rules — October 18, 2026
+
+Claude session with the user resolving audit groups 1–3 (END_TO_END_AUDIT.md "Highest-priority choices"). All entries are explicit user answers unless marked otherwise.
+
+| ID | Topic | Status and source | Effect |
+|---|---|---|---|
+| D090 | Pilot roles | Explicit user answers | Pilot staff roles are **trainer**, **consultant**, **receptionist** and **manager**; "provider" in older docs means a trainer or consultant |
+| D091 | Self sign-up | Explicit user answer; supersedes D040 and D072's magic link | Anyone may create an account with Google, email + password (with verification and reset email), or Apple once its SDK is set up. Magic-link login is dropped from the pilot |
+| D092 | Phone-based admission | Explicit user answer; refines D071 | After sign-up every user verifies a phone once by six-digit SMS. The account is admitted only if staff already registered that phone; the login links to that member record by verified phone, never by matching names or emails |
+| D093 | Unlisted phone | Explicit user answer | Signed-up users whose phone is not registered see a pending screen with the branch WhatsApp link and a re-check action; the account is kept |
+| D094 | Who registers phones | Explicit user answer | Any staff member may register member phone numbers. Managers revoke admission and set active/inactive status in the app; first manager is seeded directly. All changes audited |
+| D095 | One member per phone | Explicit user answer, conditional | No shared phones/profile switching. Rationale: members are 16/18+, and non-Israeli numbers are supported. Requires an SMS supplier that delivers internationally; phones stored in E.164 |
+| D096 | Staff login | Explicit user answer | Staff complete the SMS step on every sign-in; a registered passkey may replace it |
+| D097 | Recovery | Explicit user answer | Lost phone/all credentials: manager verifies ID in person and updates the record in the app; old sessions and passkeys revoked; audited. No self-service recovery in pilot |
+| D098 | Inactive members | Explicit user answer; resolves D074 matrix | Inactive members see existing appointments/history and keep receiving notices, with a rejoin prompt. No new bookings for them (by anyone) until reactivated; existing ones are not auto-cancelled |
+| D099 | Appointment type catalog | Explicit user answer | Managers maintain types in the app: Hebrew/English name, color, default duration. Staff may change one appointment's duration |
+| D100 | Consultant meetings | Explicit user answer | Only receptionists (and managers) book consultant meetings, into consultants' open availability |
+| D101 | Packages and trainer assignment | Explicit user answer | Consultant enters the purchased workout count on the member's record; on a member's first package or single workout ever, the consultant assigns a trainer. Each trainer session uses one workout; booking stops at zero; a manager can override |
+| D102 | Member self-booking of trainer sessions | Explicit user answer; **supersedes D044** for trainer sessions | Members with workouts left book their assigned trainer's open slots themselves. Only within already-published periods and at least a manager-set number of hours ahead; staff are not bound by that minimum |
+| D103 | Staff booking of trainer sessions | Explicit user answer | Trainers book, move and delete their own trainees' sessions (delete needs confirmation). Consultants may also book trainer sessions for a member. Receptionists do not handle trainer sessions; managers can do everything |
+| D104 | Member changes | Explicit user answer | Members cannot move or cancel appointments; the appointment detail offers "Message your trainer" via WhatsApp (trainer's number if the trainer opts in, else branch WhatsApp). Consultant meetings use branch WhatsApp |
+| D105 | Workout credit on delete | Explicit user answer | Trainer's delete confirmation asks whether to return the workout, defaulting to yes; choice audited |
+| D106 | Provider availability | Explicit user answer | Trainers and consultants set default availability and may adjust it per period: weekly for trainers, two-weekly for consultants. Changes to a period lock 2 days before it starts. Only open availability slots are bookable; no provider double-booking |
+| D107 | After an appointment | Explicit user answer | Past appointments simply move to history; no attendance/no-show tracking in pilot. Cancelled appointments stay visible as cancelled |
+
+Notes: Sign in with Apple is effectively required for the iOS release once Google sign-in is offered (App Store guideline 4.8) — a Claude finding, not yet re-verified against the current guideline text. Booking availability (D106) is distinct from the deferred employee shift feature (EMPLOYEE_SCHEDULING.md). Package counts are a pilot record, not billing/POS. Still open: package expiry, trainer reassignment authority beyond managers, exact minimum-notice hours, period start day.
