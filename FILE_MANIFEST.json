@@ -94,11 +94,6 @@
       "sha256": "08fee21d80f1712f4856832851d2c9465f54efead16e91de0b1e6d40425d14cc"
     },
     {
-      "path": "docs/history/browser-capture.json",
-      "bytes": 754865,
-      "sha256": "4880ce3ecf89fb5f0c6f8d9ae8fc9305e8def1f4d69eaab2283d8a5d465417fc"
-    },
-    {
       "path": "docs/history/browser-capture-first.json",
       "bytes": 594804,
       "sha256": "5d85812beac1441d0d1862a138508b42a04617aa40e098ef04fb6fd64053678b"
@@ -107,6 +102,11 @@
       "path": "docs/history/browser-capture-latest.json",
       "bytes": 127067,
       "sha256": "7e528aeab35d72821c3d2cac85b229204486542948dc7ac80b642e931aac288f"
+    },
+    {
+      "path": "docs/history/browser-capture.json",
+      "bytes": 754865,
+      "sha256": "4880ce3ecf89fb5f0c6f8d9ae8fc9305e8def1f4d69eaab2283d8a5d465417fc"
     },
     {
       "path": "docs/history/current-handoff-request.md",
@@ -214,6 +214,11 @@
       "sha256": "5287a119089ea95d6c16c00f6f4d39188c3910349282e42f43ba4ddcaf71ea56"
     },
     {
+      "path": "docs/pilot/DATA_MODEL_AND_API.md",
+      "bytes": 110105,
+      "sha256": "7001bb67190ff2e65b03bf1607b880c12a068342f37478c4295b25d02c03e43c"
+    },
+    {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
       "bytes": 22181,
       "sha256": "813b383716ebcf1165729eaa85325ee807cface2d69d979d631ae155e9628bf1"
@@ -230,8 +235,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 13026,
-      "sha256": "f17598740ba6925c33c8b28d4466da101ca70eb329ce0fb3c0f12d66d492eabe"
+      "bytes": 13245,
+      "sha256": "19ee4ed7fe9cca1e24e2b7c7a1006ea55c2cf3a3a69e335c4d7556df8bc2691a"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -325,8 +330,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 25773,
-      "sha256": "1a9f1538ab857a7b97b89b16ff8840cb754e00990111a386a3bc9aaf7a9f0e3c"
+      "bytes": 28477,
+      "sha256": "b5afdf1a233a4dc579992bf3042fecd85ef06dd6b9152477c089f930d2f31cfe"
     },
     {
       "path": "README.md",

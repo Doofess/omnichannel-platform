@@ -39,6 +39,7 @@ Both Claude and Codex start with root AGENTS.md and docs/STATUS.md, COLLABORATIO
 - [Product-quality research](RESEARCH.md): competitor patterns, primary platform constraints, recommendations and tradeoffs.
 - [Source ledger](SOURCES.md): URLs, evidence type and limitations; research access date October 11, 2026.
 - [Launch readiness and operations blockers](LAUNCH_READINESS.md): public store/web release, privacy/accessibility review, account ownership, support, restore and whole-branch onboarding gates; evidence and applicability remain open.
+- [Proposed data model and API contract](DATA_MODEL_AND_API.md): 39 entities, database invariants, atomic booking/move/publish sequences, RLS outline, 82 versioned endpoints and open questions Q01–Q19. Proposal only.
 - [Pilot quality and validation plan](QUALITY_PLAN.md): proposed release gates, user-study scenarios and metrics.
 - [Broader frontend plan](../FRONTEND_PLAN.md): future role/channel coverage; filter against this pilot scope before implementing.
 - [Authentication](../AUTH_AND_PILOT.md), [architecture](../ARCHITECTURE.md), [permissions](../PERMISSIONS.md), [infrastructure options](../INFRASTRUCTURE.md).
