@@ -4,7 +4,7 @@ October 11, 2026, Asia/Jerusalem. **Planning only; no UI or product code built.*
 
 ## Shared experience and channel boundaries
 
-One platform with member, employee/provider/teacher and manager workspaces, available according to verified capabilities. Proposed: one native app with role-aware navigation and a corresponding responsive website, rather than separate member/staff apps. Someone with both member and staff rights can explicitly switch workspace; switching does not change backend authorization. Staff sign-in/admission is still unresolved; member login or department affiliation must not grant staff tools.
+One platform with member, employee/provider/teacher and manager workspaces, available according to verified capabilities. Proposed: one native app with role-aware navigation and a corresponding responsive website, rather than separate member/staff apps. Someone with both member and staff rights can explicitly switch workspace; switching does not change backend authorization. Staff sign-in requires SMS each time or a registered passkey (D096); admission follows verified pre-registered phones (D092–D095); member login or department affiliation must not grant staff tools.
 
 All views use Hebrew by default with RTL layout and English as secondary with LTR. Language changes do not change business timezone: Asia/Jerusalem. The supplied Gold's Gym logo and proposed black/yellow pilot branding apply consistently across devices. Appointments retain distinct type colors and text labels; use yellow as a brand accent rather than making every status/type yellow. Typography, exact colors and final screen styling remain to be chosen.
 
@@ -12,10 +12,12 @@ Desktop web and native phone app support the same authorized business workflows.
 
 | Role / workflow | Desktop web | Native phone app | Responsive phone browser |
 |---|---|---|---|
-| Member: own appointments | Upcoming/history lists and detail; no creation | Same lists/detail; no creation | Same web workflow, stacked layout |
+| Member: own appointments | Upcoming/history, assigned-trainer booking/credit, detail/contact (D101–D104) | Same lists/detail and booking | Same web workflow, stacked layout |
 | Member: classes | Weekly schedule, session detail, self-signup, own enrollments | Day selector + weekly list, detail, signup, own enrollments | Same web workflow, narrow layout |
 | Member: hours/announcements | Current/next week and notices; proposed member parity | Hours popup/fade idea and notices | Same proposed web content |
-| Staff: appointments | Calendar, authorized member lookup, create/move/cancel, reminder action | Day agenda/calendar, same mutations and reminder action | Same web workflow, day-first layout |
+| Staff: appointments | Role-scoped calendar, member lookup, authorized booking/move/delete (D100/D103) | Same authorized operations through day agenda/forms | Same web workflow, day-first layout |
+| Provider: booking availability | Default/period editor; weekly trainer, two-weekly consultant; lock status (D106) | Same editor in dated interval forms | Same web workflow |
+| Consultant / manager: workout counts and trainer | Member record, purchased count, first trainer assignment (D101) | Same focused member forms | Same web workflow |
 | Teacher: own classes/rosters | Soonest-first sessions, participant names/WhatsApp action | Same ordered sessions, participant rows/WhatsApp action | Same web workflow |
 | Employee: availability/shifts | Own submission, deadline, own-team published roster | Same submission/deadline/team roster and my shifts | Same web workflow |
 | Manager: weekly shifts | Availability review, draft roster, all-department view, preview/publish | All same operations through compact screens | Same web workflow |
@@ -77,16 +79,26 @@ These are information-layout sketches, not rendered mockups. Phone users can com
 
 ## Essential journeys and screen states
 
-1. **Pilot login:** approved email magic link OR Google followed by bound six-digit SMS verification -> current admission/activity/staff checks -> authorized or inactive-limited workspace. Offer optional passkey setup after sign-in, and an existing-passkey login route. Include expired/used links, wrong account, OTP resend/expiry, revoked approval, unavailable verification and recovery states. No automatic public pilot admission. [Current authentication](pilot/AUTHENTICATION.md) controls; staff login/grants remain open.
-2. **Member appointment viewing:** upcoming list -> appointment detail -> current provider/title/time/status. No Book appointment action. Member cancellation/change powers remain open; do not add editable controls until selected. Proposed past/cancelled grouping preserves history.
+1. **Pilot login:** Google/email-password signup with verification/reset email, Apple after SDK setup -> bound one-time six-digit phone verification -> registered-phone admission or pending with branch WhatsApp/re-check (D091–D095). Staff repeat SMS every sign-in unless a registered passkey replaces it (D096). Optional passkey enrollment; in-person manager recovery with audited session/passkey revocation (D097). Show wrong account/code, expiry/resend, revoked admission and verification-unavailable states; no magic-link route.
+2. **Member appointment booking/viewing:** upcoming/history -> detail -> provider/type/time/status and WhatsApp contact. Book trainer screen shows assigned trainer, remaining workouts, published open slots and manager-set minimum notice (D101–D102). Zero credit/inactive/no assignment/unpublished period/unavailable slot get explicit states and backend denial; members cannot move/cancel (D098/D104). Trainer WhatsApp requires opt-in, else branch fallback; consultant meetings use branch WhatsApp. Past/cancelled records remain; no attendance/no-show controls (D107).
 3. **Member class signup:** week/day -> class/teacher/time/enrolled-capacity -> session detail -> signup -> authoritative enrolled state. Show full, already enrolled, eligibility unavailable/denied, cancelled/changed and a seat taken by another member before confirmation. Do not expose participant names to members. Unenrollment/cutoffs remain policy choices.
-4. **Staff appointment creation:** authorized member lookup -> type/title -> provider -> date/time -> review -> save -> success with current detail. Availability is a preview; handle last-moment conflicts, revoked scope and repeated taps without duplicate appointments. Moving preserves the original appointment if it fails. Cancellation is the proposed delete interpretation, with audit retained. WhatsApp opens a prepared message for manual testing, not a fake delivery receipt.
+4. **Staff appointment creation:** authorized member lookup -> type/title -> provider -> date/time -> review -> save -> success with current detail. Availability is a preview; handle last-moment conflicts, revoked scope and repeated taps without duplicate appointments. Moving preserves the original appointment if it fails. Trainers handle own trainees, consultants may book trainer sessions, receptionists/managers book consultants; receptionists do not handle trainer sessions (D100/D103). Trainer delete confirmation asks whether to return the workout, default yes, with audited choice (D105); retain cancelled history (D107). WhatsApp opens a prepared message for manual testing, not a fake delivery receipt.
 5. **Teacher roster:** upcoming assigned session -> participant full-name rows -> individual WhatsApp action if contact use is permitted. Missing number or unavailable WhatsApp gets a clear state. Reassignment/access revocation refreshes the screen and prevents contact actions; no general member directory is inferred.
 6. **Employee availability:** dated target week + deadline -> own intervals -> save/update -> submission state. Show deadline passed, no submission, unpublished roster and published my/team shifts distinctly. Colleagues' private availability and other departments stay hidden.
 7. **Manager roster publication:** week/department -> availability review -> draft shifts -> conflicts/validation -> preview -> publish -> published revision. Concurrent edit/publish returns a refresh/review path. Draft errors do not appear as published shifts. Publication failure preserves the draft; success remains success even if notification delivery is delayed. Multi-team scope and corrections/removal notices need policy.
 8. **Manager gym hours:** regular hours/date exception -> resolved-week preview -> affected appointment/class list -> publish/change handling. Staff review resolves flagged bookings separately; hours changes do not silently cancel them. Publication blocking on unresolved conflicts is open.
 9. **Manager announcement:** audience/context -> localized content -> member/staff preview -> publish -> active item. Scope/lifecycle/expiry and optional push remain open. Hours notices link to structured published hours rather than maintaining a second schedule in free text.
 10. **Notification entry:** tap -> authenticate if needed -> resolve account/workspace/branch -> fetch current authorized record. Handle cancelled/deleted/reassigned/expired targets without exposing another member's data. Future gate notification/link behavior is not planned as current scope.
+
+## Pilot availability, counts and management screens — D099–D106
+
+On desktop and phone, providers edit default availability and dated periods: trainer week or consultant two-week period. Show exact dates, publication state, open intervals and the lock two days before start (D106). Phone interval forms provide the complete editor without dragging. Locked/error/conflicting edits retain input without claiming success; publication mechanics, period start day and exact lock-time interpretation still need specification. This editor is separate from deferred employee shift availability/rosters.
+
+Consultants open a scoped member record to enter purchased workout count and assign a trainer on the first-ever package/single workout (D101). Show remaining count and current trainer; zero-credit booking denial and manager override are explicit states. Package expiry and reassignment authority beyond managers remain open. No billing/POS or exercise-prescription screens are implied.
+
+Managers maintain Hebrew/English type names, colors/default durations and member advance-notice hours (D099/D102), register/revoke admission, set activity and perform in-person recovery (D094/D097). All staff can register member phones. Staff forms allow authorized appointment duration changes (D099). Manager credit override cannot bypass inactive booking denial (D098).
+
+Pilot navigation adds Book trainer to member appointments, My availability for trainers/consultants, and member count/assignment forms for consultants/managers. Broader navigation/layout sketches above include deferred features and are not pilot tabs. Member detail uses “Message your trainer”/branch contact; the common branch map placement remains open separately.
 
 ## Responsive, RTL and accessibility design requirements proposed for review
 
@@ -103,17 +115,17 @@ These are information-layout sketches, not rendered mockups. Phone users can com
 
 Share API contracts, validation, localization keys, semantic colors/tokens and business-state definitions between web and native. Use native controls and responsive web controls suited to their platforms; sharing domain logic does not require identical rendered widgets. Neither frontend owns capacity, deadline, membership or staff-scope authority. Both consume the same authorized current state and permissions.
 
-Technical framework/runtime choices remain the existing proposals, not approved implementation. One phone app with role switching versus separate distributions, account recovery/staff login, exact navigation names, typography/type-color palette, portrait/landscape/tablet behavior, popup triggers, announcement language fallback and final mutation/override policies remain open.
+Technical framework/runtime choices remain the existing proposals, not approved implementation. One phone app with role switching versus separate distributions, safe account-linking mechanics, exact navigation names, typography/type-color palette, portrait/landscape/tablet behavior, popup triggers, announcement language fallback and final mutation/override policies remain open.
 
 ## Review outcome and readiness
 
-Resolved this review: full staff/manager workflows on desktop and phone; member appointment lists with no self-creation; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements on member web and one role-aware app remain explicit proposals.
+Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements on member web and one role-aware app remain explicit proposals.
 
 Before implementation, walk through representative member/staff/teacher/manager scenarios on desktop and phone wireframes using synthetic data, including keyboard/RTL/reduced-motion behavior, permission denial, stale data and conflict recovery. Written plans and future visual mockups do not count as tested application flows. Readiness to build remains the user's decision.
 
 
 ## Additional planning references
 
-Common branch-information menu proposal: small destination map, supplied address, Google Maps/Apple Maps/Waze links and member WhatsApp contact; see [BRANCH_INFORMATION.md](BRANCH_INFORMATION.md). Exact pilot placement remains open. Use Hebrew-first labels with text beside icons and external-app/browser fallbacks. Member-initiated WhatsApp contact is distinct from staff reminder actions.
+Common branch-information menu proposal: small destination map, supplied address, Google Maps/Apple Maps/Waze links and member WhatsApp contact; see [BRANCH_INFORMATION.md](BRANCH_INFORMATION.md). Common-info pilot placement remains open; pending and appointment-detail WhatsApp actions are already required by D093/D104. Use Hebrew-first labels with text beside icons and external-app/browser fallbacks. Member-initiated WhatsApp contact is distinct from staff reminder actions.
 
 Existing component/icon/font assets are compared in [UI_LIBRARIES_AND_ASSETS.md](research/UI_LIBRARIES_AND_ASSETS.md); no final component stack chosen. Future workout-manager and weekly-layout screens are documented in [research](research/README.md), outside the appointment-only pilot. Do not add a full-program generator to the explicitly requested layout suggestion.

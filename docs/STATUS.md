@@ -1,13 +1,14 @@
 # Current project status
 
-Updated October 11, 2026, Asia/Jerusalem. **Planning only until the user explicitly says they are ready to build.**
+Updated October 18, 2026, Asia/Jerusalem. **Planning only until the user explicitly says they are ready to build.**
 
 - Private repo: https://github.com/Doofess/omnichannel-platform. Initial documentation/history commit `f0d8515` was successfully pushed to `main`.
 - Local root: `C:\dev\omnichannel-platform`; read shared root instructions even when starting under `apps`.
 - No app implementation, scaffold, product dependencies, migrations, cloud projects, deployment, login integration, or SMS account has been created.
-- **First pilot: individual appointments and their notifications only**, on Android, iOS and web. Staff create appointments; members view their own lists. Approved-email magic links or Google/SMS, optional passkeys. Classes, employee shifts, hours/broadcast UI and gate entry are outside this first pilot; preserve them in the broader gym-product plan.
+- **First pilot: individual appointments and their notifications only**, on Android, iOS and web. Member assigned-trainer self-booking, staff booking by role, workout counts/trainer assignment and provider availability are included (D099–D106). Google/email-password signup, Apple later, verified-phone admission and optional passkeys (D091–D096). Classes, employee shifts, hours/broadcast UI and gate entry are outside this first pilot; preserve them in the broader gym-product plan.
 - Pilot member web/app share own-appointment lists; staff and managers have all authorized pilot appointment workflows on desktop web and phone app. Broader class/schedule parity is preserved for later in FRONTEND_PLAN.md.
-- **Pilot login: offer both approved-email magic links and Google followed by six-digit SMS verification; suggest optional passkeys after sign-in.** Pilot activity is set manually; known inactive members can log in with restricted features/rejoin prompt. Admission, activity and staff grants are distinct; see pilot/AUTHENTICATION.md. Future membership status comes from the authoritative backend; SMS supplier/costs remain to research.
+- **Pilot login:** Google or email + password (verification/reset email), Apple once its SDK is ready; one-time six-digit SMS for every user and admission by staff-pre-registered phone (D091–D095). Optional passkeys; staff SMS at every sign-in unless replaced by a registered passkey (D096). Any staff register phones; managers revoke admission/manage activity and perform audited in-person recovery revoking old sessions/passkeys (D094/D097). Inactive members keep appointments/history/notices and rejoin prompt; no new bookings by anyone (D098). SMS supplier/international costs remain open.
+
 - Israel-first throughout. `Asia/Jerusalem` schedules/DST and ILS are the existing baseline; Hebrew/RTL is the default frontend; English/LTR is secondary. Pilot: Gold's Gym Landmark TLV near Sarona Market (user supplied).
 - QR entry and gym promotions are preserved for later. Phone displays entry QR for reader scanning; exit is automatic; website has no gate flow. Gate supplier details will follow.
 - Reliability first; budget flexible. Managed stack, regions, recovery targets, suppliers, and about $160 core infrastructure estimate remain proposals, not purchases.
@@ -16,7 +17,7 @@ Updated October 11, 2026, Asia/Jerusalem. **Planning only until the user explici
 
 - [Current design and sketches](superpowers/specs/2026-10-11-appointments-classes-notifications-design.md)
 - [Class and notification boundaries](CLASSES_AND_NOTIFICATIONS.md)
-- [Pilot email and future SMS authentication](AUTH_AND_PILOT.md)
+- [Pilot signup and phone admission](AUTH_AND_PILOT.md)
 - [Infrastructure options](INFRASTRUCTURE.md)
 - [Shared Claude/Codex workflow](COLLABORATION.md), [decisions](DECISIONS.md), and [work log](WORKLOG.md)
 
@@ -24,16 +25,16 @@ The earlier customer-channels draft is marked superseded. The original history a
 
 ## Next planning choices
 
-For the appointment-only pilot, settle staff authentication/capabilities, admission and manual activity administration, identity linking/recovery, inactive feature rights, real service/provider durations/buffers/operating constraints, member change rights, reminder offsets/privacy/expiry, SMS/email/auth/native fit, stable domain ownership, support/recovery targets and full contracts. Class membership/capacity policies are later backlog, not pilot blockers. Keep sketching and refining these requirements with the user. Do not transition to implementation without their explicit readiness instruction.
+D090–D107 settle roles, admission/activity, linking/recovery authority, inactive rights and core appointment rules. Still settle package expiry, trainer reassignment beyond managers, exact member minimum-notice hours, period start day, buffers/operating constraints, notification timing/privacy/expiry, supplier/native fit, domain ownership, contracts and launch/support targets. Continue planning until explicit readiness.
 
 ## Latest experience requirements
 
-Only staff create individual appointments. Company users get a calendar with appointment-type colors; members get their appointment list. Creation/moving/cancellation triggers app notices. Members browse weekly class cards with class/teacher/time and enrolled/capacity; teachers get soonest-first classes and participant rosters with individual WhatsApp reminder actions. Manual prepared-message WhatsApp testing and later Business API delivery are separate planned modes. [Current staff/member flows and supplied pilot logo](STAFF_MEMBER_FLOWS.md) records these requirements. No code/integrations have been built.
+Members self-book assigned-trainer sessions with credit in published open periods and manager-set advance notice (D101–D102). Receptionists/managers book consultants; trainers manage own trainees and consultants may book trainer sessions (D100/D103). Members cannot move/cancel; WhatsApp contact follows D104. Deleted sessions offer audited credit return default yes (D105); past/cancelled records remain, without attendance tracking (D107). Company users get a calendar with appointment-type colors; members get their appointment list. Creation/moving/cancellation triggers app notices. Members browse weekly class cards with class/teacher/time and enrolled/capacity; teachers get soonest-first classes and participant rosters with individual WhatsApp reminder actions. Manual prepared-message WhatsApp testing and later Business API delivery are separate planned modes. [Current staff/member flows and supplied pilot logo](STAFF_MEMBER_FLOWS.md) records these requirements. No code/integrations have been built.
 
 
 ## Employee scheduling added
 
-[Employee scheduling draft](EMPLOYEE_SCHEDULING.md): manager-set availability deadline, weekly draft/publish, app notification for employees with at least one shift, department-only employee views and all-department manager views. Members excluded. Employee app workspace is now requested, superseding staff-web-only sketches. Staff authentication, publication/edit policy, department assignments and exact deadline/week rules remain open. Member appointment creation remains prohibited; shifts and booking availability are proposed separately.
+[Employee scheduling draft](EMPLOYEE_SCHEDULING.md): manager-set availability deadline, weekly draft/publish, app notification for employees with at least one shift, department-only employee views and all-department manager views. Members excluded. Employee app workspace is now requested, superseding staff-web-only sketches. Shift publication/edit policy, department assignments and exact shift deadline/week rules remain open. Pilot staff authentication follows D096. D106 provider booking availability is in pilot; deferred employee shifts remain separate.
 
 
 ## Member hours and manager announcements added
@@ -52,12 +53,9 @@ Start with [docs/pilot](pilot/README.md). The user explicitly selected individua
 
 Android, iOS and web are confirmed for the current product. Future larger channels are not assumed to be web apps; platform choice is deferred. Organize pilot docs on shared main rather than a permanent divergent pilot branch; short-lived implementation branches are recommended only after readiness. User interviews, visual wireframes, actual device tests and final stack/policy approval remain next planning/validation work. No build or resource provisioning occurred.
 
-## Latest authentication update — October 11, 2026
+## Latest authentication update — October 18, 2026
 
-The user explicitly selected **both** approved-email magic links and Google sign-in followed by SMS OTP for the appointment-only pilot. Offer optional passkey setup after successful sign-in. Known inactive members can log in with most member features restricted and a rejoin prompt. Pilot activity is managed manually; future activity comes from the authoritative membership backend. Identity, pilot admission, activity and staff permissions remain distinct.
-
-Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earlier email-only/future-only-SMS statements are superseded for this added pilot flow. Exact inactive feature rights, email-route phone verification, account linking, recovery and SMS supplier/costs remain unresolved. Current Supabase passkey support is experimental; provider/native fit is a research finding, not a selection or production approval. No authentication integration or SMS resource created.
-
+D091 drops magic links in favor of Google/email-password signup, Apple later. D092–D095 establish verified-phone admission and pending/re-check; D096–D098 settle staff SMS/passkeys, manager recovery and inactive rights. Read [the controlling authentication plan](pilot/AUTHENTICATION.md). Provider/native fit, international SMS delivery and costs still need validation. No integration created.
 
 ## Future research and branch contact recorded
 
@@ -66,7 +64,7 @@ Read [the controlling pilot authentication draft](pilot/AUTHENTICATION.md). Earl
 
 ## End-to-end pilot audit
 
-[END_TO_END_AUDIT.md](pilot/END_TO_END_AUDIT.md) covers 28 journey/operating stages and records 11 stale or misleading instruction findings with corrections/status. Main gaps: staff grants, trusted dual-login linking/recovery, inactive appointment/notice access, real branch appointment policy, notification policy and delivery operations, current schema/contracts, and named launch/support owners. The core journey is described, but business choices and feasibility remain unresolved; no claim of implementation readiness or passing product tests. Existing historical examples are reference only. Next: resolve the first four decision groups, then annotate Hebrew phone/desktop journeys before an implementation plan.
+[END_TO_END_AUDIT.md](pilot/END_TO_END_AUDIT.md) covers 28 journey/operating stages and records 11 stale or misleading instruction findings with corrections/status. D090–D107 resolve audit groups 1–3 in substantial part; the audit records stage-specific resolutions and remaining details. Main gaps: remaining branch/package/availability details, safe method-linking mechanics, notification policy/operations, current contracts and named launch/support owners. The core journey is described, but business choices and feasibility remain unresolved; no claim of implementation readiness or passing product tests. Existing historical examples are reference only. Next: resolve remaining details and notification group 4, then annotate Hebrew phone/desktop journeys before an implementation plan.
 
 
 Latest user change: D087 withdraws D064 past-day greying. Active frontend/pilot/research plans updated; no replacement styling chosen. Planning only.

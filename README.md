@@ -2,7 +2,7 @@
 
 Private project repository: [Doofess/omnichannel-platform](https://github.com/Doofess/omnichannel-platform). Working name; public brand is undecided.
 
-We are planning an Israel-first gym product for Android, iOS and web. **The first pilot is individual appointments and notifications only**: staff create appointments, members view their own appointment lists, and manually approved users can use email magic links or Google followed by SMS verification, with optional passkey setup. Start with [the pilot scope and research](docs/pilot/README.md). Classes, employee scheduling, opening-hours UI and manager broadcasts remain broader planned features outside the first pilot. QR entry and commercial promotions remain later; the pilot has no gate feature. Larger future channels are not assumed to be web apps; their platform is undecided.
+We are planning an Israel-first gym product for Android, iOS and web. **The first pilot is individual appointments and notifications only**: members self-book their assigned trainer with workout credit in published open slots (D101–D102); receptionists/managers book consultant meetings (D100), and authorized staff handle trainer sessions (D103). Provider availability is in scope (D106). Account signup uses Google or email/password, Apple later, then verified-phone admission (D091–D095); magic links are dropped. Start with [the pilot scope and research](docs/pilot/README.md). Classes, employee scheduling, opening-hours UI and manager broadcasts remain broader planned features outside the first pilot. QR entry and commercial promotions remain later; the pilot has no gate feature. Larger future channels are not assumed to be web apps; their platform is undecided.
 
 Current phase: **planning and written-design review**. The user explicitly requires staying in planning until they say they are ready to build. There is no application implementation or cloud deployment. Reliability is the priority and the infrastructure budget is flexible; provider choices and purchases still need review.
 
@@ -19,7 +19,7 @@ Both agents leave decisions, open questions, task ownership, and verification in
 
 ## Proposed direction
 
-One TypeScript/pnpm monorepo, Next.js customer/staff web and initial versioned API, Expo customer mobile, Supabase PostgreSQL/Auth, Drizzle, and a framework-independent booking domain. Separate individual appointments, dated class sessions/enrollments, eligibility, and notification delivery. Review docs/CLASSES_AND_NOTIFICATIONS.md and docs/AUTH_AND_PILOT.md. Future gym-member login uses a six-digit SMS OTP only for member-linked phone numbers; Israeli SMS pricing and implementation research are future planning work. Pilot email approval does not automatically grant real-gym membership/class rights.
+One TypeScript/pnpm monorepo, Next.js customer/staff web and initial versioned API, Expo customer mobile, Supabase PostgreSQL/Auth, Drizzle, and a framework-independent booking domain. Separate individual appointments, dated class sessions/enrollments, eligibility, and notification delivery. Review docs/CLASSES_AND_NOTIFICATIONS.md and docs/AUTH_AND_PILOT.md. Pilot phone admission and international SMS delivery/costs are current planning dependencies (D092–D095). Future membership activity uses the authoritative backend. Identity proof does not grant staff/class/entry rights.
 
 Membership billing, POS, payments/EMV integration, inventory, and advanced reporting remain later work. The existing [first foundation task](docs/CODEX_TASK_001.md) is historical proposal text and does not authorize starting implementation in this planning session.
 
@@ -34,7 +34,7 @@ The historical source is preserved without rewriting wording. Earlier suggestion
 
 ## Current pilot presentation
 
-Gold's Gym Landmark TLV near Sarona Market, Israel, is the user-named first branch. Hebrew is the default frontend language; English is secondary. Only staff create individual appointments. [Staff/member flows, calendar/class sketches and the supplied logo](docs/STAFF_MEMBER_FLOWS.md) captures the latest requirements for both Claude and Codex. Everything remains planning-only.
+Gold's Gym Landmark TLV near Sarona Market, Israel, is the user-named first branch. Hebrew is the default frontend language; English is secondary. Members self-book assigned-trainer sessions under D101–D102; staff booking powers follow D100/D103. Members cannot move/cancel (D104). Workout counts are pilot records, without billing/POS. [Staff/member flows, calendar/class sketches and the supplied logo](docs/STAFF_MEMBER_FLOWS.md) captures the latest requirements for both Claude and Codex. Everything remains planning-only.
 
 
 The planned scope also includes [employee-only availability and weekly work schedules](docs/EMPLOYEE_SCHEDULING.md), with manager publishing, department views and app notifications. This remains documentation-only planning.
@@ -48,12 +48,12 @@ Review the [current desktop and phone frontend plan](docs/FRONTEND_PLAN.md) for 
 
 ## Latest shared planning references
 
-- [Pilot authentication: both email magic link and Google/SMS, optional passkeys](docs/pilot/AUTHENTICATION.md)
+- [Pilot authentication: signup, verified-phone admission and optional passkeys](docs/pilot/AUTHENTICATION.md)
 - [Calendly and Square Appointments benchmark notes](docs/pilot/BENCHMARKS.md)
 - [Future gym platforms, workout science and existing UI assets](docs/research/README.md)
 - [Branch map and member WhatsApp contact](docs/BRANCH_INFORMATION.md)
 
-The latest pilot Google/SMS requirement supersedes earlier email-only/future-only-SMS wording. Future workout/CRM features remain outside the appointment-only pilot. All artifacts are planning documentation.
+D090–D107 supersede earlier magic-link and staff-only trainer-session instructions. Workout counts/trainer assignment and provider availability support pilot appointments; full workout management/CRM remain later. All artifacts are planning documentation.
 
 
 [End-to-end pilot audit and remaining decisions](docs/pilot/END_TO_END_AUDIT.md): current cross-document consistency/readiness review, with stale instructions corrected and open business rules preserved.
