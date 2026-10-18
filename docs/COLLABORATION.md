@@ -82,3 +82,5 @@ P016 past-day greying withdrawal: Codex, complete documentation-only update. Aff
 
 
 P017 main-app/Voicenter scope clarification, October 13, 2026: Codex; complete documentation only. Files: MAIN_APPLICATION, shared requirements/architecture/status/decisions/index, selected history, worklog/inventory. No agent delegation, integration or live call; ownership released.
+
+P019 D129–D140 propagation, October 19, 2026: Codex in `C:\dev\omni-wt-d129`, user-assigned documentation task. Scope: pilot model/API, audit, permissions/flows, contradictory current summaries, worklog and inventory. DECISIONS.md and historical captures excluded; no commit or product work. No active overlapping claim found; no delegation. Uncommitted handoff and verification recorded in WORKLOG.md; ownership released for coordinator review.
