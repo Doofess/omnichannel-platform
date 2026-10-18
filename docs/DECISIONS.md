@@ -244,3 +244,16 @@ Claude session with the user resolving audit groups 1–3 (END_TO_END_AUDIT.md "
 | D107 | After an appointment | Explicit user answer | Past appointments simply move to history; no attendance/no-show tracking in pilot. Cancelled appointments stay visible as cancelled |
 
 Notes: Sign in with Apple is effectively required for the iOS release once Google sign-in is offered (App Store guideline 4.8) — a Claude finding, not yet re-verified against the current guideline text. Booking availability (D106) is distinct from the deferred employee shift feature (EMPLOYEE_SCHEDULING.md). Package counts are a pilot record, not billing/POS. Still open: package expiry, trainer reassignment authority beyond managers, exact minimum-notice hours, period start day.
+
+
+## Pilot notifications — October 18, 2026
+
+Claude session with the user resolving audit group 4. All entries are explicit user answers.
+
+| ID | Topic | Status and source | Effect |
+|---|---|---|---|
+| D108 | Reminder offsets | Explicit user answer | Members get reminders 24 h and 2 h before an appointment; a reminder whose time has already passed at booking is skipped |
+| D109 | Quiet hours | Explicit user answer | Reminders due 22:00–07:00 Asia/Jerusalem are held until 07:00; change notices caused by staff are sent immediately |
+| D110 | Delivery channel | Explicit user answer | Push notifications plus an in-app notification inbox; SMS is used only for sign-in codes |
+| D111 | Change and package notices | Explicit user answer | Member: notified when staff book, move or delete their appointment; notified at 1 workout left and at 0. Trainer: notified when a trainee self-books. Trainers/consultants: reminded before their period's availability lock |
+| D112 | Availability publication | Explicit user answer; refines D106 | Staff may enter availability ahead of time; a period's availability **publishes automatically** at its lock (2 days before start). On publish, a trainer's assigned trainees are notified that new slots are open, and receptionists are notified when a consultant's availability publishes |
