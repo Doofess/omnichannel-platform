@@ -1400,16 +1400,20 @@ const spTimes = x => x.closed ? chip('סגור', 'bad') : chip(rng(x.h[0], x.h[1
 const outsideCard = (date, from, to) => `<div class="card"><h3>זמינות שפורסמה מחוץ לשעות</h3>
   <div class="avail-day"><span>דנה · ${ltr(date)}</span><span>פורסם ${rng('09:00', '20:00')}</span></div>
   <div class="avail-day"><span>יואב · ${ltr(date)}</span><span>פורסם ${rng('12:00', '18:00')}</span></div>
-  <p class="hint">${from === to ? 'הסניף סגור בתאריך הזה.' : `השעות החדשות: ${rng(from, to)}.`} התורים הקיימים נשארים, והמאמנים יקבלו התראה לעדכן את הזמינות.</p></div>`;
+  <p class="hint">${from === to ? 'הסניף סגור בתאריך הזה.' : `השעות החדשות: ${rng(from, to)}.`} אי אפשר לקבוע תורים חדשים מחוץ לשעות, והמאמנים יקבלו התראה לעדכן את הזמינות.</p></div>
+  <div class="card"><h3>תורים שנקבעו בשעות שהוסרו</h3>
+  <div class="avail-day"><span>מיכל ל. עם דנה · ${ltr(date)} בשעה ${ltr('19:00')}</span>${chip('לטיפול', 'fill')}</div>
+  <div class="avail-day"><span>אורי ש. עם יואב · ${ltr(date)} בשעה ${ltr('16:30')}</span>${chip('לטיפול', 'fill')}</div>
+  <p class="hint">התורים נשארים ומסומנים למאמן ולמנהלים. צריך להזיז או לבטל אותם ידנית; שום תור לא מתבטל ושום אימון לא מוחזר אוטומטית.</p></div>`;
 def('G-10', 'שעות פתיחה', {
-  states: [['outside', 'אזהרה: זמינות מחוץ לשעות'], ['overlap', 'חלון חופף נדחה'], ['locked', 'תאריך בשבוע נעול']],
+  states: [['outside', 'אזהרה: זמינות ותורים מחוץ לשעות'], ['overlap', 'חלון חופף נדחה'], ['locked', 'תאריך בשבוע נעול']],
   stateOv: { overlap: 'add-window' },
   render({ st, dev }) {
     const W = g10win(), SP = g10sp(), last = S.ui.lastSp || '11.12';
     const lh = S.ui.lastH || ['06:00', '14:00'];
     const out = st === 'outside' || S.ui.warnOut, lockd = st === 'locked' || S.ui.lockWarn;
     const pre = (lockd ? banner('warn', `התאריך ${ltr(S.ui.lockWarn ? last : '22.10')} נמצא בשבוע שכבר ננעל`, 'תורים קיימים נשארים ולא יבוטלו. השינוי חל רק על קביעות חדשות.') : '') +
-      (out ? banner('warn', 'יש מאמנים עם זמינות שפורסמה מחוץ לשעות החדשות', 'בדקו את הרשימה לפני שממשיכים.') + outsideCard(last, lh[0], lh[1]) : '');
+      (out ? banner('warn', 'יש זמינות ותורים מחוץ לשעות החדשות', 'התורים מסומנים לטיפול. בדקו את הרשימה לפני שממשיכים.') + outsideCard(last, lh[0], lh[1]) : '');
     const day = i => `<div class="card"><div class="row between"><h3>${DAYN[i]}</h3>${btn('הוספת חלון', { act: 'winopen', v: i, ov: 'add-window', kind: 's', mut: true })}</div>
       ${W[i].length ? W[i].map((r, k) => `<div class="iv"><span>${rng(r[0], r[1])}</span>${btn('הסרה', { act: 'winrm', v: `${i}-${k}`, kind: 's', mut: true })}</div>`).join('') : '<p class="hint">סגור ביום הזה.</p>'}</div>`;
     const spc = (x, i) => `<div class="card"><div class="row between"><div><b>${x.l}</b> <span class="muted">${ltr(x.d)}</span></div>${spTimes(x)}</div>
