@@ -57,20 +57,44 @@ function problem(code: ErrorCode, detail: string, requestId: string, extra: Reco
   });
 }
 
-export function toProblem(err: unknown, requestId: string): Response {
+export interface ProblemOptions {
+  operationId?: string;
+  retryAfterSeconds?: number;
+}
+
+export function toProblem(err: unknown, requestId: string, opts: ProblemOptions = {}): Response {
+  const extra: Record<string, unknown> = {};
+  if (opts.operationId !== undefined) extra.operation_id = opts.operationId;
+  if (opts.retryAfterSeconds !== undefined) extra.retry_after_seconds = opts.retryAfterSeconds;
+  const res = toProblemBody(err, requestId, extra);
+  if (opts.retryAfterSeconds !== undefined) res.headers.set('retry-after', String(opts.retryAfterSeconds));
+  return res;
+}
+
+/** Rebuilds a stored problem for a replay, with the current request id (a replay is a new request). */
+export function replayProblem(stored: Record<string, unknown>, requestId: string, operationId: string): Response {
+  const status = typeof stored.status === 'number' ? stored.status : 500;
+  const body = { ...stored, request_id: requestId, operation_id: operationId };
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...PROBLEM_HEADERS, 'x-request-id': requestId },
+  });
+}
+
+function toProblemBody(err: unknown, requestId: string, extra: Record<string, unknown>): Response {
   if (err instanceof DomainError) {
-    return problem(err.code, err.message === err.code ? 'Request failed.' : err.message, requestId);
+    return problem(err.code, err.message === err.code ? 'Request failed.' : err.message, requestId, extra);
   }
   if (err instanceof ZodError) {
     const field_errors = err.issues.map((i) => ({ field: i.path.join('.'), message: i.message }));
-    return problem('INVALID_REQUEST', 'Request validation failed.', requestId, { field_errors });
+    return problem('INVALID_REQUEST', 'Request validation failed.', requestId, { ...extra, field_errors });
   }
   if (err instanceof HTTPException) {
-    if (err.status === 404) return problem('NOT_FOUND', 'Not found.', requestId);
-    if (err.status === 400) return problem('INVALID_REQUEST', 'Malformed request.', requestId);
-    if (err.status === 401) return problem('UNAUTHENTICATED', 'Authentication required.', requestId);
-    if (err.status === 403) return problem('FORBIDDEN', 'Forbidden.', requestId);
+    if (err.status === 404) return problem('NOT_FOUND', 'Not found.', requestId, extra);
+    if (err.status === 400) return problem('INVALID_REQUEST', 'Malformed request.', requestId, extra);
+    if (err.status === 401) return problem('UNAUTHENTICATED', 'Authentication required.', requestId, extra);
+    if (err.status === 403) return problem('FORBIDDEN', 'Forbidden.', requestId, extra);
   }
   const mapped = mapPgError(err);
-  return problem(mapped.code, mapped.code === 'TEMPORARILY_UNAVAILABLE' ? 'Temporarily unavailable.' : 'Request failed.', requestId);
+  return problem(mapped.code, mapped.code === 'TEMPORARILY_UNAVAILABLE' ? 'Temporarily unavailable.' : 'Request failed.', requestId, extra);
 }

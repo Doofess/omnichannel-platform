@@ -100,5 +100,5 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     ok(c, { session: c.get('session'), actor: c.get('actor') }),
   );
   app.get('/api/v1/me/_whoami', ...guard, (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
-  return { app, db: deps.db, verify, signToken };
+  return { app, db: deps.db, deps, verify, signToken };
 }
