@@ -28,3 +28,6 @@ supabase/.branches/
 Thumbs.db
 /.repo-bootstrap/
 /apps/.repo-bootstrap/
+
+# Agent working files
+.superpowers/
