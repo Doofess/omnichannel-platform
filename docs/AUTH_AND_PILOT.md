@@ -1,6 +1,6 @@
 # Authentication phases — controlling pilot update
 
-Updated October 19, 2026. **Planning only until the user explicitly says they are ready to build.** D090–D098 supersede the earlier approved-email/magic-link and future-only SMS proposals; the historical decisions remain in the ledger. [pilot/AUTHENTICATION.md](pilot/AUTHENTICATION.md) controls the detailed flow.
+Updated October 19, 2026. **Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.** D090–D098 supersede the earlier approved-email/magic-link and future-only SMS proposals; the historical decisions remain in the ledger. [pilot/AUTHENTICATION.md](pilot/AUTHENTICATION.md) controls the detailed flow.
 
 ## Current pilot access
 

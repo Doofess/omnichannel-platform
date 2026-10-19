@@ -6,7 +6,7 @@ Research access/pricing-check date: **2026-10-18**, Asia/Jerusalem. Pilot: Gold'
 
 [DECISIONS.md D090–D107](../DECISIONS.md#pilot-access-identity-and-appointment-rules--october-18-2026) was read first. D091 replaces approved-email magic links with Google, verified email/password and Apple once configured. D092 requires a six-digit SMS-verified phone after every signup route; staff registration of that phone controls admission. D093 keeps unlisted accounts pending, with branch WhatsApp/re-check. D095 requires E.164, one member per phone and international delivery. D096 requires staff SMS at every sign-in unless a registered passkey replaces it; D097 requires audited manager recovery and revocation. Identity proof, member admission/activity and staff authorization remain separate.
 
-Older pilot/index/auth documents contain superseded magic-link and staff-only-booking statements; this research does not repeat those as current rules or reconcile unrelated files. Supplier choice, rollout countries, budgets and readiness to build remain undecided. D098–D107 appointment rules are unchanged by this research.
+Older pilot/index/auth documents contain superseded magic-link and staff-only-booking statements; this research does not repeat those as current rules or reconcile unrelated files. D117 selects the Twilio-first route and D155 authorizes pilot building; international tariffs, rollout countries and budgets still need validation. D098–D107 appointment rules are unchanged by this research.
 
 ## SMS suppliers: what is established
 

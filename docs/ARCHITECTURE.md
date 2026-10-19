@@ -1,23 +1,24 @@
 # Architecture
 
-> Current first pilot: individual appointments and notifications on Android/iOS plus staff-only Windows Electron (D145; web target revised by D146), role-specific creation including assigned-trainer member self-booking (D100–D103), Google/email-password signup with verified staff-pre-registered-phone admission (D091–D095; magic links dropped), optional passkeys and manual membership activity. Read [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). Classes/shifts/hours/broadcast UI/gates/CRM/workout management are broader or future scope. D145 selects Windows Electron for pilot staff; other stack choices remain proposals and auth/runtime fit has not been proven.
+> Current first pilot: individual appointments and notifications on Android/iOS plus staff-only Windows Electron (D145; web target revised by D146), role-specific creation including assigned-trainer member self-booking (D100–D103), Google/email-password signup with verified staff-pre-registered-phone admission (D091–D095; magic links dropped), optional passkeys and manual membership activity. Read [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). Classes/shifts/hours/broadcast UI/gates/CRM/workout management are broader or future scope. D145 selects Windows Electron for pilot staff; D157–D159 select the transaction mechanism, hosting and local stack; auth/runtime fit still needs validation.
 
 Source: M012, M014, M016, M018, M020, M022, M024. All stack choices below remain assistant recommendations unless `DECISIONS.md` identifies an explicit user requirement.
 
-## Latest proposed booking stack
+## Current booking stack
 
-| Layer | Current baseline (M022 proposals, D145 Electron decision) |
+| Layer | Current baseline (M022 proposals, D145/D157–D159 decisions) |
 |---|---|
 | Repository | TypeScript monorepo, pnpm workspaces |
 | Mobile | React Native / Expo, iOS and Android |
 | Desktop staff client (D145) | Windows-only Electron, pilot-only `apps/desktop`; trainer, consultant, receptionist and manager workflows |
 | Initial shared HTTP API | Next.js Route Handlers, `/api/v1` |
-| Database and auth | Supabase PostgreSQL and Supabase Auth |
-| Data access | Drizzle ORM and SQL migrations |
+| Database and auth | Selected Supabase PostgreSQL/Auth, Frankfurt eu-central-1; production Pro with seven-day PITR, staging Free (D158) |
+| Data access | Drizzle ORM and SQL migrations; server-managed API transactions run domain rules (D157) |
 | Validation | Zod |
 | API specification | OpenAPI 3.1 |
-| API hosting | Vercel proposal; earlier public web UI revised by D146 |
+| API hosting | Selected Vercel Frankfurt fra1; production Pro, staging preview (D158); no member web UI (D146) |
 | Private images | Supabase Storage; S3 was an earlier alternative |
+| Local database/tests | Supabase CLI local stack in Docker for development and automated database tests; no cloud resources (D159) |
 | Tests | Vitest, API/database integration tests, end-to-end flows |
 | Later central API | NestJS or another Node.js backend if justified |
 
@@ -47,6 +48,8 @@ omnichannel-platform/
   AGENTS.md
 ```
 
+Code lives in this repository beside docs/ (D156). Building follows one plan per subsystem, starting with the monorepo scaffold, booking-domain package and PostgreSQL schema/invariants tested locally (D155); API, mobile, desktop, notifications and import follow separately. Cloud provisioning/purchasing remain unauthorized.
+
 The earlier layout used `shared`, `booking-sdk`, and `ui`; the later booking specification refined those into the packages above. Preserve domain boundaries rather than treating both layouts as required duplicate packages.
 
 ## Tenant and module boundaries
@@ -59,7 +62,7 @@ Earlier M012 recommendations used NestJS immediately and Prisma or Drizzle. M020
 
 ## Transaction boundary
 
-Appointment mutation, resource reservation mutation, appointment event, idempotency result, and outbox record must commit together. Database exclusion constraints provide final overlap protection. Shared domain logic has no React or framework dependency. Database functions/RPC are a possible implementation for data-intensive atomic operations; privileged functions require restricted execution grants, privileges, and search path. The exact transaction execution mechanism remains to be chosen.
+Appointment mutation, resource reservation mutation, appointment event, idempotency result, and outbox record must commit together. Database exclusion constraints provide final overlap protection. Shared domain logic has no React or framework dependency. Multi-step writes (book, move, cancel with credit return) run TypeScript domain rules inside one server-managed Drizzle transaction in the API (D157). PostgreSQL constraints, including provider-overlap exclusion, ledger checks and branch-hours containment, are the final guard. Postgres functions are not the primary mechanism. Prove rollback, concurrent writes and tenant authorization locally using the Supabase CLI Docker stack (D159).
 
 Use UUIDs, integer minor units for money, `timestamptz` for actual instants, and each branch's IANA timezone for recurring local schedules and display. Initially that timezone is `Asia/Jerusalem`. An appointment's booked price is a snapshot.
 
@@ -67,7 +70,7 @@ Use UUIDs, integer minor units for money, `timestamptz` for actual instants, and
 
 M012 discussed managed workers, queues, caching, monitoring, autoscaling, and potentially ECS/Fargate, Cloud Run, or Azure Container Apps. Branch-count bands were illustrative, not scaling thresholds. Load depends on concurrency, transaction rates, queries, integrations, and uptime. Avoid unnecessary multi-provider complexity. Split development, staging, and production before real customers; those environments are not separate product repositories.
 
-Private object storage with authorized access or short-lived signed URLs was proposed for photos. Monitor actual usage and maintain backup/recovery procedures; exact SLOs, retention, cloud regions, disaster recovery, and production plan are unresolved.
+Private object storage with authorized access or short-lived signed URLs was proposed for photos. Monitor actual usage and maintain backup/recovery procedures; D158 selects Supabase/Vercel Frankfurt and production Pro plans with seven-day PITR; exact SLOs, other retention and disaster-recovery procedures still need validation.
 
 ## Offline and payments
 
@@ -88,7 +91,7 @@ Both Claude and Codex follow root AGENTS.md and COLLABORATION.md. Keep one share
 
 Current scope is the appointment system, member class signup from editable weekly schedules, and time/action phone notifications. QR entry and promotions move to the later roadmap. Israel-first is explicit. Extend the old one-to-one reservation/schema/API proposal to dated class sessions and enrollment deliberately; a group instructor is reserved once, not once per member. Share conflicts across individual appointments/classes, enforce capacity if configured, and keep membership eligibility separate from authentication and billing.
 
-Pilot auth follows D091–D095: Google/email-password signup, Apple later, and one-time six-digit SMS with verified staff-pre-registered-phone admission (magic links dropped), with optional passkeys and manually maintained activity; pilot/AUTHENTICATION.md supersedes earlier email-only/future-only-SMS wording. Real gym membership linking remains a later source integration, but pilot Google/SMS delivery/provider/cost fit needs current planning. Do not claim a selected provider/hook can enforce these rules without validation. See AUTH_AND_PILOT.md and CLASSES_AND_NOTIFICATIONS.md. The current written draft is superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. No product implementation may start until the user explicitly says they are ready.
+Pilot auth follows D091–D095: Google/email-password signup, Apple later, and one-time six-digit SMS with verified staff-pre-registered-phone admission (magic links dropped), with optional passkeys and manually maintained activity; pilot/AUTHENTICATION.md supersedes earlier email-only/future-only-SMS wording. Real gym membership linking remains a later source integration, but pilot Google/SMS delivery/provider/cost fit needs current planning. Do not claim a selected provider/hook can enforce these rules without validation. See AUTH_AND_PILOT.md and CLASSES_AND_NOTIFICATIONS.md. The current written draft is superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.
 
 ## Employee scheduling planning addition
 

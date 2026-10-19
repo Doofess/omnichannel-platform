@@ -31,7 +31,7 @@ Use Markdown and ordinary repository-relative links. Keep one shared decision le
 | P001 | Repository setup and shared planning handoff | Codex | Complete; initial publication f0d8515 | Root instructions, maintained docs, Git setup |
 | P002 | Review customer-channel and infrastructure draft | Unassigned | Ready for review | Current spec, infrastructure, decisions |
 | P003 | Confirm future gate supplier and entry source | User | Future phase; supplier details will follow | Gate roadmap notes |
-| P004 | Continue planning and resolve pilot business rules | User + agents | Planning only; user controls readiness to build | Current spec and decision ledger |
+| P004 | Continue planning and resolve pilot business rules | User + agents | Build authorized; one plan per subsystem, local foundation first (D155–D156) | Current spec and decision ledger |
 | P005 | Identify class membership source and pilot email approval process | Unassigned | Open planning question | AUTH_AND_PILOT.md, class/notification notes |
 | P006 | Record staff/member flows, Hebrew-first UI and named pilot branch | Codex | Complete; documentation and supplied logo only | Current spec, STAFF_MEMBER_FLOWS.md, maintained requirements, decisions, history, status, worklog, inventory |
 | P007 | Plan employee availability and published weekly shifts | Codex | Complete; documentation only | EMPLOYEE_SCHEDULING.md, maintained scope/spec/permissions, decisions, history, status, worklog, inventory |
@@ -66,12 +66,12 @@ Release completed task ownership. Keep secrets, actual customer data, QR entry c
 
 ## Current user workflow preference
 
-Continue authorized repository/document work without repeatedly asking for permission. Ask for consequential missing requirements, not renewed consent for steps already requested. Platform-enforced filesystem/network access controls still apply. The user explicitly reserves the decision to leave planning and begin building; no agent should start product implementation or provisioning merely because an infrastructure recommendation or sketch exists.
+Continue authorized repository/document work without repeatedly asking for permission. Ask for consequential missing requirements, not renewed consent for steps already requested. Platform-enforced filesystem/network access controls still apply. Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.
 
 
 ## Pilot research organization
 
-The latest pilot scope and source-backed quality artifacts live under docs/pilot on shared main. Read its README before assigning a pilot task; the broader frontend/domain documents include later gym features. Future larger channels platform is undecided. Use short-lived task branches after building is authorized rather than maintaining an independent permanent pilot branch; do not create a separate data tenant or application solely for documentation organization. Research/supplier/library recommendations remain proposals. No additional Git branch or app scaffold created in this research session.
+The latest pilot scope and source-backed quality artifacts live under docs/pilot on shared main. Read its README before assigning a pilot task; the broader frontend/domain documents include later gym features. Future larger channels platform is undecided. Use short-lived task branches for authorized subsystem plans (D155) rather than maintaining an independent permanent pilot branch; do not create a separate data tenant or application solely for documentation organization. Research/supplier/library recommendations remain proposals. No additional Git branch or app scaffold created in this research session.
 
 
 ## Completed research ownership

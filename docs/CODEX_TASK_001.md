@@ -2,7 +2,7 @@
 
 > Pilot client scope update: earlier public/member website and web app proposals in this document are revised by D146. D145 specifies iOS/Android for every role and pilot-only Windows Electron for all four staff roles; the API host remains without member UI. Historical proposal/source wording below is preserved.
 
-Status: assistant-proposed implementation task; this handoff request does not authorize implementing the app.
+Status: historical assistant-proposed implementation task. D155 now authorizes building under one plan per subsystem; the first covers the monorepo scaffold, booking domain and PostgreSQL schema/invariants tested locally. Code lives in this repository (D156); use the current plan under docs/superpowers/plans/ once written. Cloud provisioning/purchasing remain unauthorized.
 
 `````text
 Codex Task 001 — Booking Platform Foundation
