@@ -82,9 +82,23 @@ describe('problem+json mapping', () => {
     expect(mapPgError({ code: '23P01' }).code).toBe('SLOT_UNAVAILABLE');
   });
 
-  it('mapPgError maps LEDGER_MISMATCH to TEMPORARILY_UNAVAILABLE', () => {
-    expect(mapPgError({ code: 'P0001', message: 'LEDGER_MISMATCH' }).code).toBe('TEMPORARILY_UNAVAILABLE');
-    expect(errorLog).toHaveBeenCalled();
+  it('mapPgError maps LEDGER_MISMATCH to INTERNAL_ERROR (an internal guard, never exposed)', () => {
+    expect(mapPgError({ code: 'P0001', message: 'LEDGER_MISMATCH' }).code).toBe('INTERNAL_ERROR');
+    expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('internal_guard_violation'));
+  });
+
+  it('mapPgError maps FUNDING_MISMATCH to INTERNAL_ERROR (500) and hides its name', async () => {
+    expect(mapPgError({ code: 'P0001', message: 'FUNDING_MISMATCH' }).code).toBe('INTERNAL_ERROR');
+    expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('internal_guard_violation'));
+    const app = createApp(testDeps());
+    app.get('/_funding', () => {
+      throw Object.assign(new Error('FUNDING_MISMATCH'), { code: 'P0001' });
+    });
+    const res = await app.request('/_funding');
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(JSON.parse(text).code).toBe('INTERNAL_ERROR');
+    expect(text).not.toContain('FUNDING');
   });
 
   it('unknown P0001 message → TEMPORARILY_UNAVAILABLE', () => {

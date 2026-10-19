@@ -5,7 +5,7 @@ import { ZodError } from 'zod';
 // Integrity alarms raised by triggers: logged, never shown.
 const INTEGRITY_ALARMS = new Set(['LEDGER_MISMATCH', 'FUNDING_MISMATCH', 'APPEND_ONLY']);
 // Guards only an API defect can trip: the client gets INTERNAL_ERROR (500), the cause stays in the log.
-const INTERNAL_GUARDS = new Set(['SMS_CHALLENGE_IMMUTABLE']);
+const INTERNAL_GUARDS = new Set(['SMS_CHALLENGE_IMMUTABLE', 'FUNDING_MISMATCH', 'LEDGER_MISMATCH']);
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 
 function isErrorCode(value: unknown): value is ErrorCode {
