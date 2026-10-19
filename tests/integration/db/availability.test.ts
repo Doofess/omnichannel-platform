@@ -92,14 +92,16 @@ describe('availability periods', () => {
   });
 
   it('overlapping_periods_rejected', async () => {
+    // D106 ties the kind to the provider, so after H1 an overlap between two periods of one provider
+    // is only reachable as a same-start duplicate; the exclusion constraint stays as defense in depth.
     const b = await seedBranch();
     const { profileId } = await seedProvider(b, 'consultant');
     await setAnchor(b, '2026-11-01');
-    await seedPeriod(b, profileId, '2026-11-01', { kind: 'two_weekly' }); // 11-01 .. 11-15
+    await seedPeriod(b, profileId, '2026-11-01'); // two-weekly 11-01 .. 11-15
     await expectSqlState(
-      seedPeriod(b, profileId, '2026-11-08'), // weekly 11-08 .. 11-15 overlaps
-      '23P01',
-      'availability_periods_no_overlap',
+      seedPeriod(b, profileId, '2026-11-01'),
+      '23505',
+      'availability_periods_profile_start_key',
     );
     await expect(seedPeriod(b, profileId, '2026-11-15')).resolves.toBeDefined(); // adjacent is fine
   });

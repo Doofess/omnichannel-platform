@@ -190,7 +190,9 @@ export async function seedPeriod(
   startsOn: string,
   opts: { kind?: 'weekly' | 'two_weekly'; state?: 'draft' | 'published_locked' } = {},
 ): Promise<string> {
-  const kind = opts.kind ?? 'weekly';
+  // D106: the kind follows the provider (trainers weekly, consultants two-weekly) unless a test overrides it
+  const [pp] = await owner`select provider_kind from app.provider_profiles where id = ${profileId}`;
+  const kind = opts.kind ?? (pp?.['provider_kind'] === 'consultant' ? 'two_weekly' : 'weekly');
   const [s] = await owner`
     select consultant_anchor_sunday::text as anchor from app.branch_pilot_settings
     where organization_id = ${b.orgId} and branch_id = ${b.branchId}`;
@@ -212,6 +214,14 @@ export async function seedPeriod(
             ${opts.state ?? 'draft'}, ${published ? new Date().toISOString() : null},
             ${published ? randomUUID() : null})`;
   return id;
+}
+
+/** Publishes a draft period: state, timestamp and publication event in one update. */
+export async function publishPeriod(_b: Branch, periodId: string): Promise<void> {
+  await owner`
+    update app.availability_periods
+    set state = 'published_locked', published_at = now(), publication_event_id = ${randomUUID()}
+    where id = ${periodId}`;
 }
 
 /** Another provider profile for an existing staff member (for example in a second branch). */
@@ -281,6 +291,8 @@ export type MeetingArgs = {
   startsAt: string;
   minutes: number;
   accountId: string;
+  /** Published window the booking is bound to (null for a staff draft booking). */
+  windowId?: string;
 };
 export type BookingArgs = MeetingArgs & { packageId: string };
 
@@ -294,13 +306,13 @@ export async function insertAppointment(
   await sql`
     insert into app.appointments
       (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id,
-       appointment_type_id, kind, starts_at, ends_at, availability_period_id,
+       appointment_type_id, kind, starts_at, ends_at, availability_period_id, availability_window_id,
        type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
        created_by_account_id, created_by_staff_id, created_by_role)
     select ${id}, ${b.orgId}, ${b.branchId}, ${a.memberId}, ${a.staffId}, ${a.profileId},
            t.id, t.kind, ${a.startsAt}::timestamptz,
            ${a.startsAt}::timestamptz + ${a.minutes}::int * interval '1 minute',
-           ${a.periodId}, t.name_he, t.name_en, t.color, ${a.minutes}::int,
+           ${a.periodId}, ${a.windowId ?? null}, t.name_he, t.name_en, t.color, ${a.minutes}::int,
            ${a.accountId}, ${a.staffId}, ${a.role}
     from app.appointment_types t
     where t.organization_id = ${b.orgId} and t.branch_id = ${b.branchId} and t.id = ${a.typeId}`;
