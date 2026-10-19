@@ -178,6 +178,9 @@ importers:
       supabase:
         specifier: ^2.121.0
         version: 2.121.0
+      temporal-polyfill:
+        specifier: ^1.0.6
+        version: 1.0.6
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

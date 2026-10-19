@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { Temporal } from 'temporal-polyfill';
+import { periodSchedule } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
 import { owner } from './db.js';
 
@@ -166,5 +168,47 @@ export async function seedType(
     insert into app.appointment_types
       (id, organization_id, branch_id, kind, name_he, name_en, color, default_duration_minutes, enabled)
     values (${id}, ${b.orgId}, ${b.branchId}, ${kind}, 'סוג בדיקה', 'Test type', '#3366CC', ${minutes}, true)`;
+  return id;
+}
+
+/** Sets the consultant anchor Sunday on the branch settings (two-weekly period alignment). */
+export async function setAnchor(b: Branch, anchorSunday: string | null): Promise<void> {
+  await owner`
+    update app.branch_pilot_settings set consultant_anchor_sunday = ${anchorSunday}
+    where organization_id = ${b.orgId} and branch_id = ${b.branchId}`;
+}
+
+/**
+ * Inserts an availability period whose lock and reminder instants come from the domain's
+ * periodSchedule, so the SQL CHECKs are compared against the TypeScript twin. A two-weekly
+ * period reads the branch anchor Sunday (see setAnchor).
+ */
+export async function seedPeriod(
+  b: Branch,
+  profileId: string,
+  startsOn: string,
+  opts: { kind?: 'weekly' | 'two_weekly'; state?: 'draft' | 'published_locked' } = {},
+): Promise<string> {
+  const kind = opts.kind ?? 'weekly';
+  const [s] = await owner`
+    select consultant_anchor_sunday::text as anchor from app.branch_pilot_settings
+    where organization_id = ${b.orgId} and branch_id = ${b.branchId}`;
+  const anchor = s?.['anchor'] as string | null | undefined;
+  const sched = periodSchedule({
+    startsOn: Temporal.PlainDate.from(startsOn),
+    kind,
+    anchorSunday: anchor ? Temporal.PlainDate.from(anchor) : null,
+    timeZone: 'Asia/Jerusalem',
+  });
+  const id = randomUUID();
+  const published = opts.state === 'published_locked';
+  await owner`
+    insert into app.availability_periods
+      (id, organization_id, branch_id, provider_profile_id, period_kind, starts_on, ends_on,
+       locks_at, lock_reminder_at, state, published_at, publication_event_id)
+    values (${id}, ${b.orgId}, ${b.branchId}, ${profileId}, ${kind}, ${sched.startsOn.toString()},
+            ${sched.endsOn.toString()}, ${sched.locksAt.toString()}, ${sched.lockReminderAt.toString()},
+            ${opts.state ?? 'draft'}, ${published ? new Date().toISOString() : null},
+            ${published ? randomUUID() : null})`;
   return id;
 }

@@ -14,11 +14,12 @@
     "db:reset": "supabase db reset"
   },
   "devDependencies": {
+    "@omni/booking-domain": "workspace:*",
     "@types/node": "^26.6.5",
     "postgres": "^3.4.9",
     "supabase": "^2.121.0",
+    "temporal-polyfill": "^1.0.6",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5",
-    "@omni/booking-domain": "workspace:*"
+    "vitest": "^5.0.5"
   }
 }
