@@ -38,9 +38,19 @@ export async function asApiRaw<T>(fn: (tx: postgres.TransactionSql) => Promise<T
   })) as T;
 }
 
-/** Asserts the promise rejects with the given SQLSTATE. */
-export async function expectSqlState(p: Promise<unknown>, state: string): Promise<void> {
-  await expect(p).rejects.toMatchObject({ code: state });
+/**
+ * Asserts the promise rejects with the given SQLSTATE and, when given, the named constraint.
+ * Always pass `constraint` for generic codes (23503, 23505, 23514, 23P01) so that a different
+ * constraint failing cannot make a test pass for the wrong reason.
+ */
+export async function expectSqlState(
+  p: Promise<unknown>,
+  state: string,
+  constraint?: string,
+): Promise<void> {
+  await expect(p).rejects.toMatchObject(
+    constraint === undefined ? { code: state } : { code: state, constraint_name: constraint },
+  );
 }
 
 /** Asserts a business-rule trigger error: SQLSTATE P0001 with exactly this message. */
