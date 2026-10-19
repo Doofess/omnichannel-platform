@@ -13,7 +13,7 @@
 **Tech Stack:** The plan 2 stack unchanged (Hono 4.13.13, drizzle-orm 0.45.4, postgres 3.4.9, zod 4.6.7, temporal-polyfill 1.0.6, Vitest 5, Supabase CLI 2.121.0). No new dependencies.
 
 **Spec:**
-- `docs/DECISIONS.md` D098–D142, D147–D154, D157 and D166–D169 (plan 3 scope, staff step-up phone, duration edits, 30-minute grid).
+- `docs/DECISIONS.md` D098–D142, D147–D154, D157 and D166–D171 (plan 3 scope, staff step-up phone, duration edits, 30-minute grid).
 - `docs/pilot/DATA_MODEL_AND_API.md` §3.1 (actor matrix), §4.1–§4.3 (book, cancel, move sequences), §5.2 (`Appointment`, `CreateAppointment`, `MoveAppointment`, `Availability`, `Type`), §5.4 (endpoints) and §6 (errors).
 - Plan 2 ledger rulings carried forward: consultants booking trainer sessions need read-back of the row they created; receptionists see all consultant meetings; consultants see only their own meetings.
 
@@ -256,9 +256,9 @@
 
 ## Rulings this plan makes beyond D166–D169
 
-- Off-grid starts are rejected for every actor, including staff bookings, moves and duration-shifted starts (D169 only fixes *offered* starts).
+- Off-grid starts are rejected for every actor, including staff bookings, moves and duration-shifted starts (confirmed as D170).
 - Staff duration overrides are positive multiples of 15 minutes, at most 240.
-- Retained-session access (D133) is read-only: no move, duration change or cancel by a trainer who is no longer assigned (§4.2 step 2).
+- Retained-session access (D133) is read-only: no move, duration change or cancel by a trainer who is no longer assigned (confirmed as D171).
 - Notifications are recorded as `outbox_events` only; nothing is delivered in this plan.
 - Existing staff get their step-up phone backfilled from their verified account phone; later staff phones are set by operator SQL until staff administration exists.
 
