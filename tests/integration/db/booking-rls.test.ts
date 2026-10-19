@@ -240,12 +240,17 @@ const eventRow = (w: World, actor: Actor, appointmentId: string, operationId: st
             ${actor.accountId}, ${isMember ? null : actor.staffId!}, ${actor.role}, ${actor.sessionId}, ${operationId})`;
 };
 
-const outboxRow = (w: World, aggregateKind: string, aggregateId: string) => (tx: Tx) => tx`
+const outboxRow = (
+  w: World,
+  aggregateKind: string,
+  aggregateId: string,
+  over: { eventKind?: string; state?: string; attempts?: number } = {},
+) => (tx: Tx) => tx`
   insert into app.outbox_events
     (organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
-     payload, dedup_key, occurred_at, available_at)
-  values (${w.b.orgId}, ${w.b.branchId}, ${aggregateKind}, ${aggregateId}, 1, 'appointment.created', 1,
-          '{}'::jsonb, ${'dedup-' + randomUUID()}, now(), now())`;
+     payload, dedup_key, occurred_at, available_at, state, attempts)
+  values (${w.b.orgId}, ${w.b.branchId}, ${aggregateKind}, ${aggregateId}, 1, ${over.eventKind ?? 'appointment.created'}, 1,
+          '{}'::jsonb, ${'dedup-' + randomUUID()}, now(), now(), ${over.state ?? 'pending'}, ${over.attempts ?? 0})`;
 
 describe('app.actor_assigned_trainer', () => {
   it('returns the live assigned trainer to a member, nothing to others or after the assignment ended', async () => {
@@ -1138,5 +1143,202 @@ describe('booking RLS: credit_ledger, remaining predicates', () => {
       }),
       '42501',
     );
+  });
+});
+
+// ---- security hardening: returns tied to a cancellation, pinned actor attribution, narrow outbox ----
+
+/** Commits a trainer transaction that (optionally) cancels the session, takes the credit back and writes a return. */
+async function trainerReturn(
+  w: World,
+  funded: { appointmentId: string; consumeId: string },
+  p: { cancel?: { returnCredit: boolean }; reverses?: string },
+): Promise<void> {
+  const operationId = await seedOperation(w.b);
+  await asApi(ctxOf(w.b, w.trainer), async (tx) => {
+    if (p.cancel) {
+      await tx`
+        update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
+          cancel_return_credit = ${p.cancel.returnCredit} where id = ${funded.appointmentId}`;
+    }
+    await tx`update app.workout_packages set used = used - 1 where id = ${w.packageId} and used > 0`;
+    await ledgerRow(w, w.trainer, {
+      entryKind: 'return', appointmentId: funded.appointmentId, operationId,
+      packageId: w.packageId, reverses: p.reverses ?? funded.consumeId,
+    })(tx);
+  });
+}
+
+describe('booking RLS: credit returns are bound to a cancellation', () => {
+  it('a return against a confirmed appointment is refused at commit', async () => {
+    const w = await world();
+    const funded = await fundedSession(w, 'trainer');
+    await expectRule(trainerReturn(w, funded, {}), 'LEDGER_MISMATCH');
+  });
+
+  it('a return is refused when the cancellation did not give the credit back', async () => {
+    const w = await world();
+    const funded = await fundedSession(w, 'trainer');
+    await expectRule(trainerReturn(w, funded, { cancel: { returnCredit: false } }), 'LEDGER_MISMATCH');
+  });
+
+  it('a second return for the same appointment is refused, the first one stays committed', async () => {
+    const w = await world();
+    const funded = await fundedSession(w, 'trainer');
+    const second = await fundedSession(w, 'trainer', LATER);
+    await trainerReturn(w, funded, { cancel: { returnCredit: true } });
+    // reverses a different debit; the reversal mirror check (own appointment, own consume) already refuses it
+    await expectRule(trainerReturn(w, funded, { reverses: second.consumeId }), 'LEDGER_MISMATCH');
+    const [row] = await owner`
+      select count(*)::int as n from app.credit_ledger where appointment_id = ${funded.appointmentId} and entry_kind = 'return'`;
+    expect(row?.['n']).toBe(1);
+  });
+
+  it('a trainee trainer who is not the provider cannot write a return, but still writes a consume', async () => {
+    const w = await world();
+    const other = await otherTrainer(w);
+    const operationId = await seedOperation(w.b);
+    // a session handed off to another trainer: this trainer still trains the member but is not the provider
+    const handedOff = await owner.begin(async (tx) => {
+      const id = await rawInsert(tx, w.b, sessionAs(w, {
+        providerStaffId: other.staffId, profileId: other.profileId, periodId: other.periodId,
+        accountId: w.trainer.accountId, createdByStaffId: w.trainer.staffId!, role: 'trainer' }));
+      await tx`update app.workout_packages set used = used + 1 where id = ${w.packageId}`;
+      const [l] = await tx`
+        insert into app.credit_ledger
+          (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason,
+           actor_staff_id, actor_role, operation_id)
+        values (${w.b.orgId}, ${w.b.branchId}, ${w.member.memberId}, ${w.packageId}, ${id}, 'consume', -1, 'booking',
+                ${w.trainer.staffId!}, 'trainer', ${operationId})
+        returning id`;
+      return { appointmentId: id, consumeId: l!['id'] as string };
+    });
+    await expectSqlState(
+      dry(w.b, w.trainer, ledgerRow(w, w.trainer, {
+        entryKind: 'return', appointmentId: handedOff.appointmentId, operationId, packageId: w.packageId,
+        reverses: handedOff.consumeId,
+      })),
+      '42501',
+    );
+    await dry(w.b, w.trainer, async (tx) => {
+      const mine = await rawInsert(tx, w.b, sessionAs(w, {
+        startsAt: LATER, accountId: w.trainer.accountId, createdByStaffId: w.trainer.staffId!, role: 'trainer' }));
+      await ledgerRow(w, w.trainer, { entryKind: 'consume', appointmentId: mine, operationId, packageId: w.packageId })(tx);
+    });
+  });
+});
+
+describe('booking RLS: actor attribution is pinned to the verified context', () => {
+  type Forge = { actor_user_id?: string; actor_staff_id?: string | null; actor_operator_id?: string | null; actor_role?: string };
+  const asTrainer = (w: World, over: Forge) => ({
+    actor_user_id: w.trainer.accountId,
+    actor_staff_id: w.trainer.staffId! as string | null,
+    actor_operator_id: null as string | null,
+    actor_role: 'trainer',
+    ...over,
+  });
+
+  it('appointment_events: a forged role, user, staff or operator id is refused', async () => {
+    const w = await world();
+    const funded = await fundedSession(w, 'trainer');
+    const operationId = await seedOperation(w.b);
+    const stranger = await seedStaffActor(w.b, 'trainer', { write: true });
+    const event = (over: Forge) => (tx: Tx) => {
+      const r = asTrainer(w, over);
+      return tx`
+        insert into app.appointment_events
+          (organization_id, branch_id, appointment_id, appointment_version, event_kind, after_redacted,
+           actor_user_id, actor_staff_id, actor_operator_id, actor_role, operation_id)
+        values (${w.b.orgId}, ${w.b.branchId}, ${funded.appointmentId}, 2, 'moved', '{}'::jsonb,
+                ${r.actor_user_id}, ${r.actor_staff_id}, ${r.actor_operator_id}, ${r.actor_role}, ${operationId})`;
+    };
+    await dry(w.b, w.trainer, async (tx) => { await event({})(tx); });
+    for (const over of [
+      { actor_role: 'manager' },
+      { actor_user_id: stranger.accountId },
+      { actor_staff_id: stranger.staffId! },
+      { actor_staff_id: null },
+      { actor_operator_id: randomUUID() },
+    ] satisfies Forge[]) {
+      await expectRule(dry(w.b, w.trainer, event(over)), 'FORBIDDEN');
+    }
+  });
+
+  it('credit_ledger: a forged role, user, staff or operator id is refused', async () => {
+    const w = await world();
+    const operationId = await seedOperation(w.b);
+    const stranger = await seedStaffActor(w.b, 'trainer', { write: true });
+    const consume = (over: Forge) =>
+      dry(w.b, w.trainer, async (tx) => {
+        const id = await rawInsert(tx, w.b, sessionAs(w, {
+          accountId: w.trainer.accountId, createdByStaffId: w.trainer.staffId!, role: 'trainer' }));
+        const r = asTrainer(w, over);
+        await tx`
+          insert into app.credit_ledger
+            (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason,
+             actor_user_id, actor_staff_id, actor_operator_id, actor_role, operation_id)
+          values (${w.b.orgId}, ${w.b.branchId}, ${w.member.memberId}, ${w.packageId}, ${id}, 'consume', -1, 'test',
+                  ${r.actor_user_id}, ${r.actor_staff_id}, ${r.actor_operator_id}, ${r.actor_role}, ${operationId})`;
+      });
+    await consume({});
+    for (const over of [
+      { actor_role: 'manager' },
+      { actor_user_id: stranger.accountId },
+      { actor_staff_id: stranger.staffId! },
+      { actor_operator_id: randomUUID() },
+    ] satisfies Forge[]) {
+      await expectRule(consume(over), 'FORBIDDEN');
+    }
+  });
+
+  it('appointments: a forged creator account, role or staff id is refused', async () => {
+    const w = await world();
+    const stranger = await seedStaffActor(w.b, 'trainer', { write: true });
+    // the member policy lets any account id through, so only the pin catches it
+    await expectRule(
+      dry(w.b, w.member, (tx) => rawInsert(tx, w.b, sessionAs(w, { accountId: stranger.accountId }))),
+      'FORBIDDEN',
+    );
+    const trainerInsert = (over: Partial<RawAppt>) =>
+      dry(w.b, w.trainer, (tx) => rawInsert(tx, w.b, sessionAs(w, {
+        accountId: w.trainer.accountId, createdByStaffId: w.trainer.staffId!, role: 'trainer', ...over })));
+    await trainerInsert({});
+    await expectRule(trainerInsert({ createdByStaffId: stranger.staffId! }), 'FORBIDDEN');
+    await expectRule(trainerInsert({ createdByStaffId: null }), 'FORBIDDEN');
+    await expectRule(trainerInsert({ accountId: stranger.accountId }), 'FORBIDDEN');
+    // the manager policy admits any non-member creator role, so only the pin catches a forged one
+    const m = await seedStaffActor(w.b, 'manager', { write: true });
+    await expectRule(
+      dry(w.b, m, (tx) => rawInsert(tx, w.b, sessionAs(w, { accountId: m.accountId, createdByStaffId: m.staffId!, role: 'trainer' }))),
+      'FORBIDDEN',
+    );
+  });
+});
+
+describe('booking RLS: outbox_events insert is narrow', () => {
+  it('a member may only queue appointment.created', async () => {
+    const w = await world();
+    const mine = await fundedSession(w, 'member');
+    await expectSqlState(
+      dry(w.b, w.member, outboxRow(w, 'appointment', mine.appointmentId, { eventKind: 'appointment.cancelled' })),
+      '42501',
+    );
+    await dry(w.b, w.member, async (tx) => { await outboxRow(w, 'appointment', mine.appointmentId)(tx); });
+  });
+
+  it('only pending rows with no attempts and a known appointment event kind pass', async () => {
+    const w = await world();
+    const funded = await fundedSession(w, 'trainer');
+    for (const state of ['leased', 'processed', 'failed']) {
+      await expectSqlState(dry(w.b, w.trainer, outboxRow(w, 'appointment', funded.appointmentId, { state })), '42501');
+    }
+    await expectSqlState(dry(w.b, w.trainer, outboxRow(w, 'appointment', funded.appointmentId, { attempts: 1 })), '42501');
+    await expectSqlState(
+      dry(w.b, w.trainer, outboxRow(w, 'appointment', funded.appointmentId, { eventKind: 'appointment.deleted' })),
+      '42501',
+    );
+    for (const eventKind of ['appointment.created', 'appointment.moved', 'appointment.cancelled', 'appointment.duration_changed']) {
+      await dry(w.b, w.trainer, async (tx) => { await outboxRow(w, 'appointment', funded.appointmentId, { eventKind })(tx); });
+    }
   });
 });

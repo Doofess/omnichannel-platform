@@ -251,8 +251,96 @@ CREATE POLICY credit_ledger_insert ON app.credit_ledger FOR INSERT TO app_api
           AND appointment_id IS NOT NULL
           AND (SELECT app.actor_may_write_appointment(appointment_id))
           AND (app.ctx_role() <> 'member' OR (entry_kind = 'consume' AND member_id = (SELECT app.actor_member_id())))
-          AND (app.ctx_role() <> 'trainer' OR (SELECT app.actor_trains_member(member_id))))
+          -- a trainer consumes for a current trainee, but takes a credit back only as the session's provider
+          -- (the same rule as the trainer USING of appointments_update)
+          AND (app.ctx_role() <> 'trainer'
+               OR ((SELECT app.actor_trains_member(member_id))
+                   AND (entry_kind = 'consume'
+                        OR EXISTS (SELECT 1 FROM app.appointments a
+                                   WHERE a.id = credit_ledger.appointment_id
+                                     AND a.provider_staff_id = (SELECT app.actor_staff_id()))))))
     ));
+
+-- A `return` entry needs a cancellation that gives the credit back: the appointment is cancelled with
+-- cancel_return_credit = true, checked at commit so the cancel, the package decrement and the entry may come in
+-- any order. The reversal check already ties a return to its own appointment's consume and the unique indexes
+-- allow one consume per appointment and one reversal per consume; the partial unique index states the
+-- one-return-per-appointment rule directly. SECURITY DEFINER so the check does not depend on what the actor can read.
+CREATE FUNCTION app.appointment_credit_returned(p_appointment uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM app.appointments a
+    WHERE a.id = p_appointment AND a.status = 'cancelled' AND a.cancel_return_credit IS TRUE
+  )
+$$;
+
+CREATE UNIQUE INDEX credit_ledger_one_return_per_appointment_key
+  ON app.credit_ledger (appointment_id) WHERE entry_kind = 'return';
+
+-- The deferred trigger fires at commit, so it also covers an API transaction that left the app_api role
+-- (RESET ROLE) before COMMIT: such a session still logs in as app_api_authenticator. Operator sessions and
+-- the owner (migrations, seeding) are not checked.
+CREATE FUNCTION app.check_ledger_return_cancelled() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF (current_user = 'app_api' OR session_user = 'app_api_authenticator')
+     AND session_user <> 'app_operator'
+     AND NOT app.appointment_credit_returned(NEW.appointment_id) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'LEDGER_MISMATCH';
+  END IF;
+  RETURN NULL;
+END
+$$;
+CREATE CONSTRAINT TRIGGER credit_ledger_return_cancelled AFTER INSERT ON app.credit_ledger
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.entry_kind = 'return')
+  EXECUTE FUNCTION app.check_ledger_return_cancelled();
+
+-- Actor attribution ---------------------------------------------------------------------------
+-- The actor columns of the audit rows come from the verified context, never from the client. AFTER INSERT on
+-- purpose (like the identity guard above): the insert policies run first, so a row a policy refuses still
+-- reports 42501 and the pin only catches what the policy admits. API sessions only (current_user = 'app_api'
+-- and not an operator session); the owner and the operator are not pinned.
+
+CREATE FUNCTION app.guard_event_actor() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'app_api' AND session_user <> 'app_operator'
+     AND (NEW.actor_role IS DISTINCT FROM app.ctx_role()
+          OR NEW.actor_user_id IS DISTINCT FROM app.ctx_account()
+          OR NEW.actor_staff_id IS DISTINCT FROM app.actor_staff_id()
+          OR NEW.actor_operator_id IS NOT NULL) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
+  END IF;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER appointment_events_actor_guard AFTER INSERT ON app.appointment_events
+  FOR EACH ROW EXECUTE FUNCTION app.guard_event_actor();
+CREATE TRIGGER credit_ledger_actor_guard AFTER INSERT ON app.credit_ledger
+  FOR EACH ROW EXECUTE FUNCTION app.guard_event_actor();
+
+CREATE FUNCTION app.guard_appointment_creator() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'app_api' AND session_user <> 'app_operator'
+     AND (NEW.created_by_account_id IS DISTINCT FROM app.ctx_account()
+          OR NEW.created_by_role IS DISTINCT FROM app.ctx_role()
+          OR NEW.created_by_staff_id IS DISTINCT FROM app.actor_staff_id()) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
+  END IF;
+  RETURN NULL;
+END
+$$;
+CREATE TRIGGER appointments_creator_guard AFTER INSERT ON app.appointments
+  FOR EACH ROW EXECUTE FUNCTION app.guard_appointment_creator();
 
 -- appointment_events and outbox_events --------------------------------------------------------
 
@@ -269,7 +357,12 @@ CREATE POLICY outbox_events_insert ON app.outbox_events FOR INSERT TO app_api
     organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
     AND (
       session_user = 'app_operator'
-      OR (aggregate_kind = 'appointment' AND (SELECT app.actor_may_write_appointment(aggregate_id)))
+      OR (aggregate_kind = 'appointment'
+          AND state = 'pending' AND attempts = 0
+          AND event_kind IN ('appointment.created', 'appointment.moved', 'appointment.cancelled',
+                             'appointment.duration_changed')
+          AND (app.ctx_role() <> 'member' OR event_kind = 'appointment.created')
+          AND (SELECT app.actor_may_write_appointment(aggregate_id)))
     ));
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA app FROM PUBLIC;

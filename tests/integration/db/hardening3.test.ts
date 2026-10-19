@@ -119,23 +119,24 @@ async function insertOverride(tx: Tx, w: World, appointmentId: string): Promise<
 const consumeEntry = (tx: Tx, w: World, appointmentId: string, opId: string) => tx`
   insert into app.credit_ledger
     (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason,
-     actor_role, operation_id)
+     actor_user_id, actor_staff_id, actor_role, operation_id)
   values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${appointmentId}, 'consume', -1,
-          'booking', 'trainer', ${opId})`;
+          'booking', app.ctx_account(), app.actor_staff_id(), coalesce(app.ctx_role(), 'trainer'), ${opId})`;
 
 const returnEntry = (tx: Tx, w: World, appointmentId: string, reversesId: string, opId: string) => tx`
   insert into app.credit_ledger
     (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
-     reverses_entry_id, reason, actor_role, operation_id)
+     reverses_entry_id, reason, actor_user_id, actor_staff_id, actor_role, operation_id)
   values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${appointmentId}, 'return', 1,
-          ${reversesId}, 'cancelled', 'trainer', ${opId})`;
+          ${reversesId}, 'cancelled', app.ctx_account(), app.actor_staff_id(), coalesce(app.ctx_role(), 'trainer'), ${opId})`;
 
 const overrideConsumeEntry = (tx: Tx, w: World, overrideId: string, appointmentId: string, opId: string) => tx`
   insert into app.credit_ledger
     (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta, reason,
-     actor_staff_id, actor_role, operation_id)
+     actor_user_id, actor_staff_id, actor_role, operation_id)
   values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${overrideId}, ${appointmentId}, 'override_consume',
-          -1, 'manager exception', ${w.managerId}, 'manager', ${opId})`;
+          -1, 'manager exception', app.ctx_account(), coalesce(app.actor_staff_id(), ${w.managerId}),
+          coalesce(app.ctx_role(), 'manager'), ${opId})`;
 
 const bumpUsed = (tx: Tx, w: World, by: 1 | -1) =>
   tx`update app.workout_packages set used = used + ${by} where id = ${w.packageId}`;
@@ -219,6 +220,10 @@ describe('credit entries never reference a consultant meeting', () => {
     const opId = await seedOperation(w.b);
     await expect(
       asApi(ctxOf(w.b, w.actor), async (tx) => {
+        // a return needs a cancellation that gives the credit back (booking_rls)
+        await tx`
+          update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
+            cancel_return_credit = true where id = ${sessionId}`;
         await bumpUsed(tx, w, -1);
         await returnEntry(tx, w, sessionId, debit?.['id'] as string, opId);
       }),
