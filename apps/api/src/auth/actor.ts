@@ -1,0 +1,108 @@
+import { DomainError } from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
+import type { MiddlewareHandler } from 'hono';
+import type { AppDeps, AppEnv } from '../app.js';
+import { withAccount, withActor, type ActingRole, type ActorContext, type Db } from '../db/client.js';
+import { resolveSession } from './session.js';
+
+export type { ActorContext } from '../db/client.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const BEARER = /^Bearer +(\S+)$/i;
+const BRANCH_ROUTE = /^\/api\/v1\/branches\/([^/]+)(?:\/|$)/;
+
+type BranchRole = Exclude<ActingRole, 'account'>;
+const BRANCH_ROLES: ReadonlySet<string> = new Set<BranchRole>([
+  'member',
+  'trainer',
+  'consultant',
+  'receptionist',
+  'manager',
+]);
+
+/** While recovery locks an account, only reading `/me` and signing out are allowed. */
+export function isRecoveryAllowed(method: string, path: string): boolean {
+  return (
+    (method === 'GET' && path === '/api/v1/me') || (method === 'POST' && path === '/api/v1/auth/signout')
+  );
+}
+
+/**
+ * Verifies the bearer token, applies the session fence and sets `c.var.session`. Mount it on every
+ * authenticated route (everything except `/auth/configuration`).
+ */
+export function authMiddleware(deps: Pick<AppDeps, 'db' | 'verifyJwt'>): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const match = BEARER.exec(c.req.header('authorization') ?? '');
+    if (match?.[1] === undefined) throw new DomainError('UNAUTHENTICATED');
+    const verified = await deps.verifyJwt(match[1]);
+    const session = await resolveSession(deps.db, verified);
+    if (session.accessState === 'recovery_locked' && !isRecoveryAllowed(c.req.method, c.req.path)) {
+      throw new DomainError('RECOVERY_IN_PROGRESS');
+    }
+    c.set('session', session);
+    await next();
+  };
+}
+
+async function branchOrg(db: Db, accountId: string, branchId: string): Promise<string | null> {
+  return withAccount(db, accountId, async (tx) => {
+    const rows = await tx.execute<{ org: string | null }>(sql`select app.branch_org(${branchId}::uuid) as org`);
+    return rows[0]?.org ?? null;
+  });
+}
+
+/**
+ * The allow decision is the Task 2 helpers (`actor_has_role`, `actor_member_id`). The extra read only
+ * picks the error code for a denied staff role.
+ */
+async function assertRole(db: Db, ctx: ActorContext & { role: BranchRole }): Promise<void> {
+  const role = ctx.role;
+  await withActor(db, ctx, async (tx) => {
+    if (role === 'member') {
+      const rows = await tx.execute<{ ok: boolean }>(sql`select app.actor_member_id() is not null as ok`);
+      if (rows[0]?.ok !== true) throw new DomainError('ADMISSION_REQUIRED');
+      return;
+    }
+    const allowed = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_has_role(${role}) as ok`);
+    if (allowed[0]?.ok === true) return;
+    const why = await tx.execute<{ has_grant: boolean; assurance: string | null }>(sql`
+      select exists (
+               select 1 from app.staff_role_grants g
+               where g.staff_id = app.actor_staff_id()
+                 and g.organization_id = app.ctx_org() and g.branch_id = app.ctx_branch()
+                 and g.role = ${role} and g.revoked_at is null and g.can_read
+             ) as has_grant,
+             (select s.staff_assurance from app.session_access s where s.id = app.ctx_session()) as assurance`);
+    if (why[0]?.has_grant === true && why[0].assurance === 'none') {
+      throw new DomainError('STAFF_STEP_UP_REQUIRED');
+    }
+    throw new DomainError('STAFF_GRANT_REQUIRED');
+  });
+}
+
+/**
+ * Sets `c.var.actor`. Account routes act as `account` with no org or branch. Branch routes need exactly
+ * one `X-Acting-Role`; the org comes from the branch, never from a header. Run after `authMiddleware`.
+ */
+export function actingRoleMiddleware(deps: Pick<AppDeps, 'db'>): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const { accountId, sessionId } = c.get('session');
+    const branch = BRANCH_ROUTE.exec(c.req.path);
+    if (branch?.[1] === undefined) {
+      c.set('actor', { accountId, sessionId, role: 'account' });
+      return next();
+    }
+    const claimed = c.req.header('x-acting-role');
+    if (claimed === undefined || !BRANCH_ROLES.has(claimed)) throw new DomainError('ACTING_ROLE_REQUIRED');
+    const role = claimed as BranchRole;
+    const branchId = branch[1];
+    if (!UUID.test(branchId)) throw new DomainError('NOT_FOUND');
+    const orgId = await branchOrg(deps.db, accountId, branchId);
+    if (orgId === null) throw new DomainError('NOT_FOUND');
+    const actor = { accountId, sessionId, role, orgId, branchId };
+    await assertRole(deps.db, actor);
+    c.set('actor', actor);
+    return next();
+  };
+}

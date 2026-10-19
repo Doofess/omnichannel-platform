@@ -1,51 +1,53 @@
 import { randomUUID } from 'node:crypto';
-import { DomainError } from '@omni/booking-domain';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey, type JWK } from 'jose';
 import { createApp, type AppDeps, type SupabaseVerifyClient } from '../../src/app.js';
+import { actingRoleMiddleware, authMiddleware } from '../../src/auth/actor.js';
+import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
 import { createDb } from '../../src/db/client.js';
 import type { Env } from '../../src/env.js';
-import { seedAccount, seedAuthSession } from '../../../../tests/integration/db/support/fixtures.js';
+import { ok } from '../../src/http/respond.js';
+import { owner } from '../../../../tests/integration/db/support/db.js';
+import {
+  seedAccount,
+  seedAuthSession,
+  type Actor,
+} from '../../../../tests/integration/db/support/fixtures.js';
+
+export type { SupabaseClaims } from '../../src/auth/jwt.js';
 
 export const API_DATABASE_URL =
   'postgresql://app_api_authenticator:local-only-app-api@127.0.0.1:54322/postgres';
 
-const SUPABASE_URL = 'http://127.0.0.1:54321';
-const KID = 'test-es256';
-
-// Placeholder claim shape; Task 5 moves the real SupabaseClaims next to the verifier.
-export interface SupabaseClaims {
-  sub: string;
-  session_id: string;
-  iss: string;
-  aud: string;
-  role: string;
-  exp: number;
-  iat: number;
-}
+export const SUPABASE_URL = 'http://127.0.0.1:54321';
+export const ISSUER = `${SUPABASE_URL}/auth/v1`;
+export const KID = 'test-es256';
 
 const { publicKey, privateKey } = await generateKeyPair('ES256');
-const publicJwk: JWK = { ...(await exportJWK(publicKey)), kid: KID, alg: 'ES256', use: 'sig' };
+export const publicJwk: JWK = { ...(await exportJWK(publicKey)), kid: KID, alg: 'ES256', use: 'sig' };
 
-/** Local JWKS holding the harness public key (Task 5 verifies against it). */
+/** Local JWKS holding the harness public key. */
 export const localJwks = createLocalJWKSet({ keys: [publicJwk] });
 
+/** A claim set where a key set to `undefined` is left out of the token. */
+export type ClaimOverrides = { [K in keyof SupabaseClaims]?: SupabaseClaims[K] | undefined };
+
 export async function signToken(
-  claims: Partial<SupabaseClaims> = {},
-  opts: { alg?: string; key?: CryptoKey | Uint8Array } = {},
+  claims: ClaimOverrides = {},
+  opts: { alg?: string; key?: CryptoKey | Uint8Array; kid?: string } = {},
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  const full: SupabaseClaims = {
+  const full: Record<string, unknown> = {
     sub: randomUUID(),
     session_id: randomUUID(),
-    iss: `${SUPABASE_URL}/auth/v1`,
+    iss: ISSUER,
     aud: 'authenticated',
     role: 'authenticated',
     iat: now,
     exp: now + 3600,
     ...claims,
   };
-  return new SignJWT({ ...full })
-    .setProtectedHeader({ alg: opts.alg ?? 'ES256', kid: KID })
+  return new SignJWT(full)
+    .setProtectedHeader({ alg: opts.alg ?? 'ES256', kid: opts.kid ?? KID })
     .sign(opts.key ?? privateKey);
 }
 
@@ -57,27 +59,46 @@ export async function newUser(): Promise<{ userId: string; sessionId: string; to
   return { userId, sessionId, token };
 }
 
-const testEnv: Env = {
+/** A Supabase Auth user and session the API has never seen: no app_accounts or session_access row yet. */
+export async function newUnregisteredUser(): Promise<{ userId: string; sessionId: string; token: string }> {
+  const userId = randomUUID();
+  await owner`insert into auth.users (id, email) values (${userId}, ${'test+' + userId + '@example.invalid'})`;
+  const sessionId = await seedAuthSession(userId);
+  const token = await signToken({ sub: userId, session_id: sessionId });
+  return { userId, sessionId, token };
+}
+
+/** A token for a seeded actor (its account id and session id). */
+export function tokenFor(actor: Actor): Promise<string> {
+  return signToken({ sub: actor.accountId, session_id: actor.sessionId });
+}
+
+export const testEnv: Env = {
   API_DATABASE_URL,
   SUPABASE_URL,
-  SUPABASE_JWT_ISSUER: `${SUPABASE_URL}/auth/v1`,
+  SUPABASE_JWT_ISSUER: ISSUER,
   SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
   REQUEST_DIGEST_KEY: 'k'.repeat(32),
   VERIFY_MODE: 'fake',
   APPLE_ENABLED: false,
 };
 
-// Task 5 replaces the verifier and Task 7 the SMS client; until then the ports are placeholders.
+// Task 7 replaces the SMS client placeholder with FakeVerifyClient.
 export function testApp(overrides: Partial<AppDeps> = {}) {
   const verify: SupabaseVerifyClient = {};
   const deps: AppDeps = {
     env: testEnv,
-    db: createDb(API_DATABASE_URL),
-    verifyJwt: async () => {
-      throw new DomainError('UNAUTHENTICATED');
-    },
+    db: createDb(API_DATABASE_URL, { max: 4 }),
+    verifyJwt: createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks: localJwks }),
     verify,
     ...overrides,
   };
-  return { app: createApp(deps), db: deps.db, verify, signToken };
+  const app = createApp(deps);
+  // Test-only routes: they echo the resolved session and actor.
+  const guard = [authMiddleware(deps), actingRoleMiddleware(deps)] as const;
+  app.get('/api/v1/branches/:branch_id/whoami', ...guard, (c) =>
+    ok(c, { session: c.get('session'), actor: c.get('actor') }),
+  );
+  app.get('/api/v1/me/_whoami', ...guard, (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
+  return { app, db: deps.db, verify, signToken };
 }

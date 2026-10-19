@@ -3,9 +3,13 @@ import { Hono } from 'hono';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { toProblem } from './http/problem.js';
+import type { ActorContext } from './db/client.js';
+import type { JwtVerifier } from './auth/jwt.js';
+import type { SessionInfo } from './auth/session.js';
 
-// Placeholders: Tasks 5 and 7 replace these with the real ports.
-export type JwtVerifier = (token: string) => Promise<unknown>;
+export type { JwtVerifier } from './auth/jwt.js';
+
+// Placeholder: Task 7 replaces this with the real port.
 export type SupabaseVerifyClient = object;
 
 export interface AppDeps {
@@ -16,7 +20,7 @@ export interface AppDeps {
   now?: () => Date;
 }
 
-export type AppEnv = { Variables: { requestId: string } };
+export type AppEnv = { Variables: { requestId: string; session: SessionInfo; actor: ActorContext } };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
