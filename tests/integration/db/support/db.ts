@@ -1,5 +1,6 @@
 import postgres from 'postgres';
 import { expect } from 'vitest';
+import type { Actor } from './fixtures.js';
 
 export const DATABASE_URL =
   process.env['DATABASE_URL'] ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres';
@@ -14,18 +15,46 @@ export function connect(): postgres.Sql {
   return postgres(DATABASE_URL, { ...options, max: 1 });
 }
 
-export type ApiContext = { orgId: string; branchId: string; accountId?: string };
+/** Connection URL for a login role (local-only passwords are set by global-setup). */
+export function roleUrl(user: string, password: string): string {
+  const u = new URL(DATABASE_URL);
+  u.username = user;
+  u.password = password;
+  return u.toString();
+}
 
-/** Runs `fn` in a transaction as `app_api` with transaction-local actor context. */
+let operatorPool: postgres.Sql | undefined;
+/** Pool for the import operator login (`app_operator`); created on first use. */
+function operator(): postgres.Sql {
+  operatorPool ??= postgres(roleUrl('app_operator', 'local-only-operator'), { ...options, max: 4 });
+  return operatorPool;
+}
+
+/** There is no default actor: a missing one is a type error, so no test silently gets branch-wide access. */
+export type ApiContext = { orgId: string; branchId: string; actor: Actor };
+
+/** Sets the transaction-local actor context GUCs (the caller has already switched to `app_api`). */
+export async function applyApiContext(tx: postgres.TransactionSql, ctx: ApiContext): Promise<void> {
+  await tx`select set_config('app.org_id', ${ctx.orgId}, true)`;
+  await tx`select set_config('app.branch_id', ${ctx.branchId}, true)`;
+  await tx`select set_config('app.account_id', ${ctx.actor.accountId}, true)`;
+  await tx`select set_config('app.session_id', ${ctx.actor.sessionId}, true)`;
+  await tx`select set_config('app.acting_role', ${ctx.actor.role}, true)`;
+  await tx`select set_config('app.operator_id', ${ctx.actor.operatorId ?? ''}, true)`;
+}
+
+/**
+ * Runs `fn` in a transaction as `app_api` with the actor's transaction-local context. Operator actors
+ * connect as `app_operator` (the policies check `session_user`); everyone else uses the owner pool.
+ */
 export async function asApi<T>(
   ctx: ApiContext,
   fn: (tx: postgres.TransactionSql) => Promise<T>,
 ): Promise<T> {
-  return (await owner.begin(async (tx) => {
+  const pool = ctx.actor.role === 'operator' ? operator() : owner;
+  return (await pool.begin(async (tx) => {
     await tx`SET LOCAL ROLE app_api`;
-    await tx`select set_config('app.org_id', ${ctx.orgId}, true)`;
-    await tx`select set_config('app.branch_id', ${ctx.branchId}, true)`;
-    await tx`select set_config('app.account_id', ${ctx.accountId ?? ''}, true)`;
+    await applyApiContext(tx, ctx);
     return fn(tx);
   })) as T;
 }

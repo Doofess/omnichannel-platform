@@ -3,8 +3,11 @@ import type postgres from 'postgres';
 import { afterEach, describe, expect, it } from 'vitest';
 import { asApi, connect, expectRule, owner, type ApiContext } from './support/db.js';
 import {
+  type Actor,
   type Branch,
   bookTrainerSession,
+  managerActor,
+  operatorActor,
   randomPhone,
   seedAccount,
   seedBranch,
@@ -24,7 +27,7 @@ import {
 // 2027-01-03 is a Sunday; January is standard time in Asia/Jerusalem (+02:00).
 const SUN = '2027-01-03';
 
-const ctxOf = (b: Branch): ApiContext => ({ orgId: b.orgId, branchId: b.branchId });
+const ctxOf = (b: Branch, actor: Actor): ApiContext => ({ orgId: b.orgId, branchId: b.branchId, actor });
 
 type Runner = postgres.Sql | postgres.TransactionSql;
 
@@ -66,7 +69,7 @@ describe('import rows are frozen once the batch is approved', () => {
     const w = await approvedBatch();
     await expectRule(insertRowVia(owner, w.b, w.batchId, 2), 'IMPORT_APPROVAL_REQUIRED');
     await expectRule(
-      asApi(ctxOf(w.b), (tx) => insertRowVia(tx, w.b, w.batchId, 2)),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => insertRowVia(tx, w.b, w.batchId, 2)),
       'IMPORT_APPROVAL_REQUIRED',
     );
   });
@@ -83,7 +86,7 @@ describe('import rows are frozen once the batch is approved', () => {
     for (const edit of edits) {
       await expectRule(edit(owner), 'IMPORT_APPROVAL_REQUIRED');
       await expectRule(
-        asApi(ctxOf(w.b), (tx) => edit(tx)),
+        asApi(ctxOf(w.b, operatorActor()), (tx) => edit(tx)),
         'IMPORT_APPROVAL_REQUIRED',
       );
     }
@@ -117,7 +120,7 @@ describe('import rows are frozen once the batch is approved', () => {
       owner`update app.import_rows set display_name = 'edited' where id = ${rowId}`,
     ).resolves.toBeDefined();
     await expect(
-      asApi(ctxOf(b), (tx) => tx`update app.import_rows set remaining_workouts = 3 where id = ${rowId}`),
+      asApi(ctxOf(b, operatorActor()), (tx) => tx`update app.import_rows set remaining_workouts = 3 where id = ${rowId}`),
     ).resolves.toBeDefined();
     await expect(owner`delete from app.import_rows where id = ${rowId}`).resolves.toBeDefined();
   });
@@ -141,7 +144,7 @@ describe('import rows are frozen once the batch is approved', () => {
       'IMPORT_APPROVAL_REQUIRED',
     );
     await expect(
-      asApi(ctxOf(w.b), (tx) => applyRow(tx, w.rowId, memberId, packageId)),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => applyRow(tx, w.rowId, memberId, packageId)),
     ).resolves.toBeDefined();
     const [row] = await owner`select state, member_id, package_id from app.import_rows where id = ${w.rowId}`;
     expect(row).toMatchObject({ state: 'applied', member_id: memberId, package_id: packageId });
@@ -164,7 +167,7 @@ describe('an applied import batch is terminal', () => {
     const w = await appliedBatch();
     await expectRule(insertRowVia(owner, w.b, w.batchId, 2), 'IMPORT_ALREADY_EXISTS');
     await expectRule(
-      asApi(ctxOf(w.b), (tx) => insertRowVia(tx, w.b, w.batchId, 2)),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => insertRowVia(tx, w.b, w.batchId, 2)),
       'IMPORT_ALREADY_EXISTS',
     );
     await expectRule(
@@ -172,7 +175,7 @@ describe('an applied import batch is terminal', () => {
       'IMPORT_ALREADY_EXISTS',
     );
     await expectRule(
-      asApi(ctxOf(w.b), (tx) => applyRow(tx, w.rowId, w.memberId)),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => applyRow(tx, w.rowId, w.memberId)),
       'IMPORT_ALREADY_EXISTS',
     );
     await expectRule(owner`delete from app.import_rows where id = ${w.rowId}`, 'IMPORT_ALREADY_EXISTS');
@@ -185,11 +188,11 @@ describe('an applied import batch is terminal', () => {
       'IMPORT_ALREADY_EXISTS',
     );
     await expectRule(
-      asApi(ctxOf(w.b), (tx) => tx`update app.import_batches set state = 'validated' where id = ${w.batchId}`),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => tx`update app.import_batches set state = 'validated' where id = ${w.batchId}`),
       'IMPORT_ALREADY_EXISTS',
     );
     await expectRule(
-      asApi(ctxOf(w.b), (tx) => tx`update app.import_batches set applied_at = now() where id = ${w.batchId}`),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => tx`update app.import_batches set applied_at = now() where id = ${w.batchId}`),
       'IMPORT_ALREADY_EXISTS',
     );
     await expectRule(owner`delete from app.import_batches where id = ${w.batchId}`, 'IMPORT_ALREADY_EXISTS');
@@ -203,7 +206,7 @@ describe('an applied import batch is terminal', () => {
     await applyRow(owner, w.rowId, memberId);
     await expect(
       asApi(
-        ctxOf(w.b),
+        ctxOf(w.b, operatorActor()),
         (tx) => tx`update app.import_batches set state = 'applied', applied_at = now() where id = ${w.batchId}`,
       ),
     ).resolves.toBeDefined();
@@ -219,13 +222,13 @@ describe('validated_digest is immutable after approval', () => {
       'IMPORT_APPROVAL_REQUIRED',
     );
     await expectRule(
-      asApi(ctxOf(w.b), (tx) => tx`update app.import_batches set validated_digest = null where id = ${w.batchId}`),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => tx`update app.import_batches set validated_digest = null where id = ${w.batchId}`),
       'IMPORT_APPROVAL_REQUIRED',
     );
     // an update that leaves the digest alone is fine
     await expect(
       asApi(
-        ctxOf(w.b),
+        ctxOf(w.b, operatorActor()),
         (tx) => tx`update app.import_batches set source_object_path = 'tmp/x' where id = ${w.batchId}`,
       ),
     ).resolves.toBeDefined();
@@ -238,7 +241,7 @@ describe('validated_digest is immutable after approval', () => {
     const batchId = await seedImportBatch(b);
     await expect(
       asApi(
-        ctxOf(b),
+        ctxOf(b, operatorActor()),
         (tx) => tx`update app.import_batches set validated_digest = ${randomBytes(32)} where id = ${batchId}`,
       ),
     ).resolves.toBeDefined();
@@ -343,7 +346,7 @@ describe('provider_kind cannot change under rows whose checks depend on it', () 
     await expectRule(changeKind(trainer.profileId, 'consultant'), 'INVALID_REQUEST');
     await expectRule(
       asApi(
-        ctxOf(b),
+        ctxOf(b, await managerActor(b)),
         (tx) => tx`update app.provider_profiles set provider_kind = 'consultant' where id = ${trainer.profileId}`,
       ),
       'INVALID_REQUEST',
@@ -393,7 +396,7 @@ describe('provider_kind cannot change under rows whose checks depend on it', () 
     const { memberId } = await seedMember(b);
     await assign(b, memberId, trainer.staffId, null);
     await expect(
-      asApi(ctxOf(b), (tx) => tx`update app.provider_profiles set enabled = false where id = ${trainer.profileId}`),
+      asApi(ctxOf(b, await managerActor(b)), (tx) => tx`update app.provider_profiles set enabled = false where id = ${trainer.profileId}`),
     ).resolves.toBeDefined();
   });
 });
