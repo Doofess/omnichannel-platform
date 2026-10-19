@@ -150,3 +150,24 @@ GRANT EXECUTE ON FUNCTION app.member_provider_directory() TO app_api;
 GRANT EXECUTE ON FUNCTION app.actor_branches() TO app_api;
 REVOKE ALL ON FUNCTION app.lock_booking_scope(uuid, uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.lock_booking_scope(uuid, uuid, uuid) TO app_api;
+
+-- Cancelled appointments are terminal for the API (plan 3, Task 6; security review of Task 1). A cancel is the last
+-- write app_api makes to a row: without this a trainer who chose "no return" could flip cancel_return_credit later and
+-- then write the return ledger row. BEFORE UPDATE so nothing else on the row (reason, version, range) can change either.
+-- Gated like the other guards: API sessions only; the owner (migrations, repair) and operator sessions are not checked.
+CREATE FUNCTION app.guard_appointment_terminal() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF current_user = 'app_api' AND session_user <> 'app_operator' THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'APPOINTMENT_CANCELLED';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER appointments_terminal_guard BEFORE UPDATE ON app.appointments
+  FOR EACH ROW WHEN (OLD.status = 'cancelled')
+  EXECUTE FUNCTION app.guard_appointment_terminal();
+REVOKE ALL ON FUNCTION app.guard_appointment_terminal() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.guard_appointment_terminal() TO app_api;

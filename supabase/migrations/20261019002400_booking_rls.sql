@@ -239,7 +239,7 @@ CREATE TRIGGER workout_packages_booking_guard BEFORE UPDATE ON app.workout_packa
 
 DROP POLICY IF EXISTS credit_ledger_insert ON app.credit_ledger;
 -- Opening balances keep the old staff set (any non-trainer staff with a write grant). Booking entries need an
--- appointment the actor may write: a member only `consume`, a trainer `consume` or `return`, a consultant and a
+-- appointment the actor may write: a member only `consume`, a trainer `consume`, `return` or (for an override-funded session) `override_return`, a consultant and a
 -- receptionist their own appointments. The manager keeps every entry, override_* entries are manager only.
 CREATE POLICY credit_ledger_insert ON app.credit_ledger FOR INSERT TO app_api
   WITH CHECK (
@@ -259,6 +259,17 @@ CREATE POLICY credit_ledger_insert ON app.credit_ledger FOR INSERT TO app_api
                         OR EXISTS (SELECT 1 FROM app.appointments a
                                    WHERE a.id = credit_ledger.appointment_id
                                      AND a.provider_staff_id = (SELECT app.actor_staff_id()))))))
+      -- cancelling an override-funded session reverses the override (D142); the session's provider trainer may do it
+      -- for a current trainee exactly as they may take a package credit back. Every other override_* entry stays
+      -- manager only.
+      OR (entry_kind = 'override_return'
+          AND appointment_id IS NOT NULL
+          AND app.ctx_role() = 'trainer'
+          AND (SELECT app.actor_may_write_appointment(appointment_id))
+          AND (SELECT app.actor_trains_member(member_id))
+          AND EXISTS (SELECT 1 FROM app.appointments a
+                      WHERE a.id = credit_ledger.appointment_id
+                        AND a.provider_staff_id = (SELECT app.actor_staff_id())))
     ));
 
 -- A `return` entry needs a cancellation that gives the credit back: the appointment is cancelled with

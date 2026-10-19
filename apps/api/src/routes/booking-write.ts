@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { AppDeps, AppEnv } from '../app.js';
 import { INSTANT } from '../booking/assemble.js';
 import { bookAppointment } from '../booking/book.js';
+import { cancelAppointment } from '../booking/cancel.js';
 import { loadViewer } from '../booking/load.js';
 import { toAppointment } from '../booking/project.js';
 import { UUID, jsonObject, parseBody } from '../http/body.js';
@@ -26,6 +27,13 @@ const CreateAppointment = z.strictObject({
   overlap_confirmation: z.string().min(1).max(256).optional(),
 });
 
+const CancelAppointment = z.strictObject({
+  expected_version: z.number().int().min(1),
+  confirmed: z.literal(true),
+  reason: z.string().trim().min(1).max(500),
+  return_credit: z.boolean().optional(),
+});
+
 export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
@@ -38,6 +46,24 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
         const row = await bookAppointment(tx, actor, body, now, operationId, deps.env.REQUEST_DIGEST_KEY);
         const viewer = await loadViewer(tx, actor);
         return { status: 201, data: toAppointment(row, viewer, now) };
+      } catch (err) {
+        throw err instanceof DomainError ? err : mapPgError(err);
+      }
+    });
+  });
+
+  routes.post('/branches/:branch_id/appointments/:id/cancel', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) throw new DomainError('NOT_FOUND');
+    const body = parseBody(await jsonObject(c), CancelAppointment);
+    const actor = c.get('actor');
+    // The id is part of the idempotent request: the same key on another appointment is a different request.
+    return runIdempotent(c, 'appointment.cancel', { id, ...body }, async (tx, operationId) => {
+      const now = Temporal.Instant.fromEpochMilliseconds((deps.now?.() ?? new Date()).getTime());
+      try {
+        const row = await cancelAppointment(tx, actor, id, body, now, operationId);
+        const viewer = await loadViewer(tx, actor);
+        return { status: 200, data: toAppointment(row, viewer, now) };
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
