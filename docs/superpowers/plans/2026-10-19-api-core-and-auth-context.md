@@ -11,7 +11,8 @@
   2. Open one Drizzle/postgres.js transaction as `app_api_authenticator`.
   3. `SET LOCAL ROLE app_api` and set the `app.*` GUCs.
   4. Run the command inside that transaction.
-- RLS policies never trust the GUCs alone. They call private `SECURITY DEFINER` helpers that re-check the live session, epoch, grant and binding rows.
+- RLS policies never trust the GUCs alone. They call private `SECURITY DEFINER` helpers that re-check the live session, epoch, grant and binding rows. Operator-only policies also require `session_user = 'app_operator'`, a separate login that the API never uses.
+- Policies call helpers as `(select app.actor_...())` so each is evaluated once per statement.
 - Postgres constraints stay the final guard (D157).
 
 **Tech Stack:** All versions verified on the npm registry on 2026-10-19.
@@ -41,7 +42,7 @@ Do not add `@supabase/supabase-js` to the API. Clients use it for Google, Apple 
   - Through Supavisor, the user name is `app_api_authenticator.<project_ref>`.
 - All paths are under `/api/v1`. JSON is `snake_case`.
 - Responses use `{data, operation_id?, request_id}`. Errors use `application/problem+json` with `{type:"about:blank", title, status, code, detail, request_id, operation_id?, field_errors?, current_version?, retry_after_seconds?}` (§5.1).
-- HTTP status comes only from `ERROR_HTTP_STATUS` in `@omnichannel/booking-domain`. Postgres `P0001` messages equal §6 codes.
+- HTTP status comes only from `ERROR_HTTP_STATUS` in `@omni/booking-domain`. Postgres `P0001` messages equal §6 codes.
   - `23P01` maps to `SLOT_UNAVAILABLE`.
   - `LEDGER_MISMATCH`, `FUNDING_MISMATCH`, `APPEND_ONLY`, any unknown `P0001` message and any other SQLSTATE map to `TEMPORARILY_UNAVAILABLE` with an error log line, and never leak SQL text.
 - Every response carries `Cache-Control: private, no-store`.
@@ -53,7 +54,7 @@ Do not add `@supabase/supabase-js` to the API. Clients use it for Google, Apple 
   - They rely on their owner `postgres` having `BYPASSRLS`. This was verified locally with `pg_roles`, and Task 2 asserts it.
 - Migrations are named `<14-digit>_<name>.sql`, sort after `20261019001200`, and apply cleanly with `pnpm exec supabase db reset`.
 - Secrets in requests (SMS codes, tokens) are never logged, never stored raw, and never part of an idempotency hash. Codes are stored as an HMAC-SHA256 under `SMS_CODE_PEPPER`.
-- Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Commits end with the attribution trailer the executing session specifies.
 - Package manager pnpm. Use the Supabase CLI and Docker CLI only, with no MCP database tools.
 
 ## Review Focus
@@ -74,7 +75,7 @@ Do not add `@supabase/supabase-js` to the API. Clients use it for Google, Apple 
 
 ```
 apps/api/
-  package.json              @omnichannel/api; deps pinned above; scripts dev/test/typecheck
+  package.json              @omni/api; deps pinned above; scripts dev/test/typecheck
   tsconfig.json             extends ../../tsconfig.base.json
   vercel.json               {"regions":["fra1"]}
   src/index.ts              export default createApp(depsFromEnv())  (Vercel entry)
@@ -162,6 +163,8 @@ Vitest gets a third project, `api` (`apps/api/test/**/*.test.ts`, `fileParalleli
 
 **Interfaces:**
 - Produces the role `app_api_authenticator`: `LOGIN NOINHERIT NOBYPASSRLS`, with no table or function privileges, and `GRANT app_api TO app_api_authenticator`.
+- Produces the role `app_operator`, also `LOGIN NOINHERIT NOBYPASSRLS`, granted `app_api`, for the import operator only. Local password `local-only-operator`, set in global-setup.
+- Produces `app.branch_org(p_branch uuid) → uuid`, `SECURITY DEFINER`, which returns the branch's org or null.
 - New GUC readers. Like the existing `ctx_*`, these use `nullif(current_setting(...,true),'')`:
   - `app.ctx_session() → uuid` reads `app.session_id`.
   - `app.ctx_role() → text` reads `app.acting_role`, with values `account|member|trainer|consultant|receptionist|manager|operator`.
@@ -182,19 +185,21 @@ Vitest gets a third project, `api` (`apps/api/test/**/*.test.ts`, `fileParalleli
     - a live grant (`revoked_at IS NULL`, `can_read`, and `can_write` when `p_write`) for `actor_staff_id()` in `ctx_org()`/`ctx_branch()`
   - `app.actor_is_staff(p_write boolean DEFAULT false) → boolean`: `actor_has_role(ctx_role(), p_write)` when `ctx_role()` is one of the four staff roles, else false.
   - `app.actor_member_id() → uuid`. Requires `ctx_role() = 'member'`, `actor_session_ok()` and a live (`revoked_at IS NULL`) `member_auth_bindings` row for `ctx_account()` in `ctx_org()`/`ctx_branch()`. Returns its `member_id`.
-  - `app.auth_session_is_live(p_session uuid, p_user uuid) → boolean` reads `auth.sessions` (`id`, `user_id`, `not_after IS NULL OR not_after > now()`).
+  - `app.auth_session_is_live(p_session uuid, p_user uuid) → boolean` reads `auth.sessions` (`id`, `user_id`, `not_after IS NULL OR not_after > now()`). `postgres` has SELECT/INSERT/DELETE on `auth.sessions`; only `id` and `user_id` are NOT NULL.
 - New fixtures:
-  - `type ActingRole = 'account'|'member'|'trainer'|'consultant'|'receptionist'|'manager'|'operator'`
-  - `type Actor = { accountId: string; sessionId: string; role: ActingRole; staffId?: string; memberId?: string; operatorId?: string }`
-  - `seedSession(accountId, opts?: {staffAssurance?: 'none'|'sms'|'passkey'}) → Promise<string>`: inserts a valid `session_access` at the account's current epoch and proof revision. The executor checks whether `seedAccount` must also insert an `auth.sessions` row with the same id.
+  - `type TestRole = ActingRole | 'operator'` (`ActingRole` is defined once, in Task 4, and the API never uses `operator`)
+  - `type Actor = { accountId: string; sessionId: string; role: TestRole; staffId?: string; memberId?: string; operatorId?: string }`
+  - `seedAuthSession(userId) → Promise<string>`: inserts `auth.sessions (id, user_id)` and returns the id.
+  - `seedSession(accountId, opts?: {staffAssurance?: 'none'|'sms'|'passkey'}) → Promise<string>`: calls `seedAuthSession`, then inserts a valid `session_access` with the same id at the account's current epoch and proof revision.
   - `seedStaffActor(b, role, opts?: {write?: boolean; assurance?: 'none'|'sms'}) → Promise<Actor>`: seeds an account, a staff member with `account_id` set and `state 'active'`, a grant and a session (default `sms`).
   - `seedMemberActor(b) → Promise<Actor & {memberId: string}>`: seeds an account, a member, a registered phone, a live binding and a session.
   - `managerActor(b) = seedStaffActor(b, 'manager', {write: true})`
-  - `operatorActor(accountId?) → Actor` with role `operator` and a random `operatorId`.
+  - `operatorActor() → Actor` with role `operator` and a random `operatorId`. `asApi` connects as `app_operator` for this role.
 
 - [ ] **Step 1: Write failing tests in `actor-context.test.ts`**
   - `postgres owner has BYPASSRLS` (guards the SECURITY DEFINER assumption).
   - `authenticator cannot read app tables without SET ROLE`: connect with the authenticator URL, `select from app.customers`, expect `42501`.
+  - `branch_org returns org for known branch and null otherwise`.
   - `actor_has_role true for live assured manager` and `false when ctx_role differs`.
   - `actor_has_role false when grant revoked`, `... when staff_assurance='none'`, `... when session revoked`, `... when epoch bumped`, `... when access_state='recovery_locked'`.
   - `actor_member_id null after binding revoked`.
@@ -226,16 +231,23 @@ Vitest gets a third project, `api` (`apps/api/test/**/*.test.ts`, `fileParalleli
 | `app_accounts` | `id = ctx_account()` (no session check: bootstrap and revocation reporting need it) | INSERT `id = ctx_account()`; UPDATE `id = ctx_account() AND actor_session_ok()` |
 | `session_access` | `account_id = ctx_account()` (Task 5 must read a revoked row to report it) | INSERT and UPDATE `account_id = ctx_account()` |
 | `account_auth_methods`, `auth_flow_contexts`, `device_push_tokens`, `api_operations` | `account_id = ctx_account() AND actor_session_ok()` | same |
-| `member_records`, `phone_registry`, `workout_packages`, `credit_ledger`, `trainer_assignments` | `T AND (actor_is_staff() OR member_id = actor_member_id())` | `T AND actor_is_staff(true)` |
-| `customers` | `T AND (actor_is_staff() OR EXISTS (member_records m WHERE m.customer_id = id AND m.id = actor_member_id()))` | `T AND actor_is_staff(true)` |
+| `member_records` | `T AND (staff_sees_member(id) OR id = actor_member_id())` | `T AND actor_is_staff(true) AND ctx_role() <> 'trainer'` |
+| `phone_registry`, `workout_packages`, `credit_ledger`, `trainer_assignments` | `T AND (staff_sees_member(member_id) OR member_id = actor_member_id())` | `T AND actor_is_staff(true) AND ctx_role() <> 'trainer'` |
+| `customers` | `T AND EXISTS (member_records m WHERE m.customer_id = id AND (staff_sees_member(m.id) OR m.id = actor_member_id()))` | `T AND actor_is_staff(true) AND ctx_role() <> 'trainer'` |
 | `member_auth_bindings`, `admission_events`, `recovery_requests` | `T AND (actor_has_role('manager') OR account_id = ctx_account() AND actor_session_ok())` | `T AND actor_has_role('manager', true)`; account-driven inserts go only through `app.admit_account` (Task 8) |
 | `staff_members`, `staff_role_grants`, `trainer_settings`, provider profiles | `T AND (actor_is_staff() OR <own staff row via account_id = ctx_account()> AND actor_session_ok())` | `T AND actor_has_role('manager', true)` |
 | `appointments`, `appointment_events` | `T AND (actor_is_staff() OR member_id = actor_member_id())` | `T AND actor_is_staff(true)` (per-role booking predicates are Plan 3) |
 | Config and availability (hours, types, periods, windows, published windows, pilot settings) | `T AND (actor_is_staff() OR actor_member_id() IS NOT NULL)` | `T AND actor_is_staff(true)` |
 | `notification_inbox` | `T AND (recipient_member_id = actor_member_id() OR recipient_staff_id = actor_staff_id() AND actor_is_staff())` | UPDATE same as SELECT; no INSERT policy (the worker credential is a later plan) |
 | `audit_log` | `T AND actor_has_role('manager')` | INSERT `T AND (actor_is_staff(true) OR actor_member_id() IS NOT NULL)` |
-| Outbox, notification jobs, push attempts | existing tenant/account predicate `AND ctx_role() = 'operator'` until a worker credential exists | same |
-| `import_batches`, `import_rows`, `import_source_links` | `T AND (actor_has_role('manager') OR ctx_role() = 'operator' AND ctx_operator() IS NOT NULL)` | `T AND ctx_role() = 'operator' AND ctx_operator() IS NOT NULL`, plus UPDATE on `import_batches` for `actor_has_role('manager', true)` (Task 10 limits the columns) |
+| Outbox, notification jobs, push attempts | existing tenant/account predicate `AND session_user = 'app_operator'` until a worker credential exists | same |
+| `import_batches`, `import_rows`, `import_source_links` | `T AND (actor_has_role('manager') OR actor_is_operator())` | `T AND actor_is_operator()`, plus UPDATE on `import_batches` for `actor_has_role('manager', true)` (Task 10 limits the columns) |
+
+Two more helpers go in this migration:
+- `app.staff_sees_member(p_member uuid) → boolean`. It is true when `actor_is_staff()` holds and either `ctx_role() <> 'trainer'`, or the member has a live `trainer_assignments` row naming `actor_staff_id()`, or the member has an appointment with `provider_staff_id = actor_staff_id()` (§3.1, D133).
+- `app.actor_is_operator() → boolean`: `session_user = 'app_operator' AND ctx_role() = 'operator' AND ctx_operator() IS NOT NULL`.
+
+Consultant and receptionist field-level narrowing (§3.1, Q05) is projection work for the Plan 3 endpoints. Here they see the branch's member rows, as today.
 
 The executor matches each existing table in `20261019000900_rls_grants.sql` to exactly one row. A table that fits no row stops the task and is reported. The migration ends with the same "every app table has forced RLS" `DO` block as `0900`.
 
@@ -244,6 +256,8 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - `member cannot read phone_registry of another member`
   - `pending account (role account, no binding) sees zero member_records`
   - `trainer without step-up (staff_assurance none) sees zero member_records`
+  - `trainer sees assigned trainee but not an unassigned member`
+  - `operator role over an app_api_authenticator connection sees zero import rows` (only `app_operator` qualifies)
   - `forged acting role sees nothing`: an account with only a member binding sets `acting_role='manager'` and gets 0 rows from `member_records`, and an INSERT into `workout_packages` fails `42501`.
   - `stale epoch sees nothing`: bump `app_accounts.security_epoch`, and the member then reads 0 of its own rows.
   - `manager in branch A sees zero rows in branch B`
@@ -262,19 +276,22 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
 **Interfaces:**
 - Produces:
   - `createDb(url: string, opts?: { max?: number }): Db`, with `Db = PostgresJsDatabase` from `drizzle-orm/postgres-js`. It is built as `drizzle({ client: postgres(url, { prepare: false, max }) })`. `prepare:false` is required for the Supavisor transaction pooler.
+  - `type ActingRole = 'account'|'member'|'trainer'|'consultant'|'receptionist'|'manager'` (the single definition; `operator` is not an API role)
   - `ActorContext = { accountId: string; sessionId: string; role: ActingRole; orgId?: string; branchId?: string }`
   - `withActor<T>(db: Db, ctx: ActorContext, fn: (tx: Tx) => Promise<T>): Promise<T>`. Inside `db.transaction`, it first runs `set local role app_api`. It then runs one parameterized `select set_config('app.account_id',$1,true), set_config('app.session_id',$2,true), set_config('app.acting_role',$3,true), set_config('app.org_id',$4,true), set_config('app.branch_id',$5,true)`, with `''` for absent values. Then it calls `fn`.
   - `withAccount<T>(db, accountId, fn)` is for first-sight bootstrap only. It sets the role and `app.account_id`, nothing else.
   - `harness.ts`:
     - `testApp(overrides?: Partial<AppDeps>) → { app, db, sms: FakeSmsSender, signToken }`
     - `signToken(claims: Partial<SupabaseClaims>, opts?: {alg?: string; key?: KeyLike}) → Promise<string>`, signed ES256 with a key from `jose.generateKeyPair('ES256')`; `createLocalJWKSet` is built from the public JWK.
+    - `newUser() → Promise<{ userId; sessionId; token }>`: runs `seedAccount` and `seedAuthSession`, then signs a token whose `sub` and `session_id` are those real ids.
     - `API_DATABASE_URL = postgresql://app_api_authenticator:local-only-app-api@127.0.0.1:54322/postgres`
 
 - [ ] **Step 1: Write failing tests**
   - `runs as app_api with context`: inside `withActor`, `current_user = 'app_api'` and `app.ctx_session()` equals the input.
-  - `context does not survive the transaction`: with `createDb(url, {max: 1})`, a following plain `db.execute(sql\`select current_user, app.ctx_account()\`)` returns `app_api_authenticator` and `null`.
+  - `context does not survive the transaction`: with `createDb(url, {max: 1})`, a following plain `select current_user, current_setting('app.account_id', true)` returns `app_api_authenticator` and an empty or null value. Avoid `app.ctx_account()` here, because the authenticator cannot call it.
   - `rollback on throw leaves no context and no rows`.
   - `values are bound, not interpolated`: `role = "member'; drop table x;--"` leaves the GUC at that literal string, and `app.actor_member_id()` is null.
+  - `withActor rejects role operator`: the call throws before opening a transaction.
 - [ ] **Step 2: Run the tests and see them fail.** `pnpm exec vitest run --project api db-client` should FAIL with a missing module.
 - [ ] **Step 3: Implement `client.ts`** with the signatures above, using `sql` template parameters from `drizzle-orm` only.
 - [ ] **Step 4: Run the tests and see them pass.** The same command should PASS.
@@ -304,12 +321,11 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - `actingRoleMiddleware` sets `c.var.actor: ActorContext`.
     - Account routes (`/me*`, `/auth/*`, `/operations/*`) use `role = 'account'`, no org or branch, and need no `X-Acting-Role`.
     - Branch routes (`/branches/:branch_id/*`) require `X-Acting-Role` with exactly one value from `member|trainer|consultant|receptionist|manager`; otherwise `ACTING_ROLE_REQUIRED`.
-    - The org is derived from `app.branches` (owner-free lookup through a `SECURITY DEFINER` `app.branch_org(p_branch uuid) → uuid`), never from a header. An unknown branch gives `NOT_FOUND`.
+    - The org is derived through `app.branch_org` (Task 2), never from a header. An unknown branch gives `NOT_FOUND`.
     - The role is then validated with the Task 2 helpers in a `withActor` probe:
       - a staff role without a grant gives `STAFF_GRANT_REQUIRED`
       - a grant with `staff_assurance = 'none'` gives `STAFF_STEP_UP_REQUIRED`
       - `member` without a binding gives `ADMISSION_REQUIRED`
-    - `app.branch_org` is added to `20261019001300_api_actor_context.sql` if Task 2 is unmerged, else to a new `20261019001350_branch_org.sql`.
 
 - [ ] **Step 1: Write failing tests.** Mount a test-only `GET /api/v1/branches/:branch_id/whoami` route in the harness. It returns `c.var.actor`.
   - `auth.test.ts`:
@@ -338,8 +354,8 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
 - Create: `apps/api/src/ops/{idempotency.ts,routes.ts}`, `apps/api/test/operations.test.ts`
 
 **Interfaces:**
-- Produces `runIdempotent<T>(c, kind: string, body: unknown, fn: (tx: Tx, operationId: string) => Promise<{ status: number; data: T }>, opts?: { secretFields?: string[] }): Promise<Response>`. It works as follows:
-  - **Key and hash.** `Idempotency-Key` must match `/^[\x21-\x7e]{16,128}$/`, or the request gets `IDEMPOTENCY_KEY_REQUIRED`. `request_hash` is the SHA-256 of `kind` + canonical JSON (sorted keys) of the body without `secretFields`. Routes pass `code`, `sms_code` and `passkey_assertion`.
+- Produces `runIdempotent<T>(c, kind: string, body: unknown, fn: (tx: Tx, operationId: string) => Promise<{ status: number; data: T }>, opts?: { secretFields?: string[]; onReject?: (tx: Tx, err: DomainError) => Promise<void> }): Promise<Response>`. It works as follows:
+  - **Key and hash.** `Idempotency-Key` must match `/^[\x21-\x7e]{16,128}$/`, or the request gets `IDEMPOTENCY_KEY_REQUIRED`. `request_hash` is the SHA-256 of `kind` + canonical JSON (sorted keys) of the body, after each `secretFields` value is replaced by `HMAC-SHA256(SMS_CODE_PEPPER, value)` (a keyed digest per §5.3). Routes pass `code`, `sms_code` and `passkey_assertion`.
   - **Transaction 1 (claim).** `insert ... on conflict (request_principal_id, operation_kind, idempotency_key) do nothing returning id`, with `request_principal_id = account_id`, `state = 'processing'`, `lease_until = now() + 30s` and `replay_until = now() + 24h`.
     - When an existing row is found:
       - a hash mismatch gives `IDEMPOTENCY_CONFLICT`
@@ -349,7 +365,7 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
       - `processing` after its lease expired gets re-claimed by `update ... where lease_until < now()`
       - `replay_until` passed gives `OPERATION_EXPIRED`
   - **Transaction 2 (run).** Run `fn` and set `state = 'succeeded'`, `http_status`, `result_reference = data` and `finished_at` in the same transaction (§5.1 mutation boundary).
-  - **Known rejection.** On a `DomainError` the transaction rolls back. In a fresh transaction, set `state = 'rejected'` and `safe_problem`.
+  - **Known rejection.** On a `DomainError` the transaction rolls back. In a fresh transaction, set `state = 'rejected'` and `safe_problem`, then call `opts.onReject?.(tx, err)` in that same transaction. Side effects that must survive a rejection, such as the challenge attempt counter, go there.
   - **Other errors** leave the row `processing`, so the lease expires and the request can be retried.
 - Produces `GET /api/v1/operations/:id`. It returns `{id, state, http_status?, result?}`. A foreign or unknown id is a 404; RLS already hides it.
 - `api_operations` RLS is not widened: under D164 every in-scope mutation is authenticated, so `request_principal_id = account_id`.
@@ -361,7 +377,8 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - `concurrent duplicate key runs once`: `Promise.all` of two identical requests. The counter is incremented once, and the statuses are within `{200, 409 OPERATION_IN_PROGRESS}` with the same `operation_id`.
   - `rejected result replays the same problem`.
   - `other account GET /operations/:id → 404`.
-  - `secret field excluded from hash`: the same key with a different `code` is not a conflict.
+  - `secret field is hashed, not stored`: the same key with a different `code` gives 409 `IDEMPOTENCY_CONFLICT`, and no `api_operations` column contains the raw code.
+  - `onReject side effect commits`: the test route throws `DomainError('CHALLENGE_INVALID')` with an `onReject` that bumps the counter; the counter is 1 afterwards.
 - [ ] **Step 2: Run the tests and see them fail.**
 - [ ] **Step 3: Implement** as specified above.
 - [ ] **Step 4: Run the tests and see them pass.** `pnpm exec vitest run --project api operations` should PASS.
@@ -387,7 +404,7 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - `CHALLENGE_TTL_MS = 5 min`
   - `RESEND_AFTER_MS = 60 s`
   - `MAX_ATTEMPTS = 5`
-  - `MAX_PER_HOUR = 5` per account, after which the response is `RATE_LIMITED`
+  - `MAX_PER_HOUR = 5` per account and 5 per phone number, after which the response is `RATE_LIMITED`. RLS hides other sessions' rows, so the count goes through `app.sms_issue_allowed(p_phone text, p_max int) → boolean`, a `SECURITY DEFINER` function that counts the last hour across all sessions for both the account and the phone.
 - `interface SmsSender { send(toE164: string, text: string, ref: string): Promise<{ providerReference: string }> }`
   - `FakeSmsSender` records the messages in `.sent[]`.
   - `DisabledSmsSender` throws `DomainError('SMS_UNAVAILABLE')`.
@@ -400,7 +417,7 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - A wrong code increments `attempts` and gives `CHALLENGE_INVALID`. Reaching `max_attempts` sets the state to `failed`.
   - A challenge past `expires_at` or not `open` gives `CHALLENGE_EXPIRED`.
   - A challenge on another session is invisible under RLS, so the response is `NOT_FOUND`.
-  - The attempt increment must commit even though the request fails. It is written in its own transaction before throwing.
+  - The attempt increment must commit even though the request fails. On a wrong code, `verifyChallenge` throws `CHALLENGE_INVALID`, and the verify routes pass `onReject: (tx) => recordFailedAttempt(tx, challengeId)` to `runIdempotent` (Task 6). `recordFailedAttempt` increments `attempts` and sets `failed` at `max_attempts`.
 - Routes, all with K through `runIdempotent`:
   - `POST /auth/phone-challenges {phone_e164}` returns 201 `{challenge_id, expires_at, resend_after}`.
     - It validates E.164 with `/^\+[1-9]\d{7,14}$/`, otherwise `PHONE_INVALID`.
@@ -422,6 +439,7 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
     - `wrong code 5 times → CHALLENGE_INVALID then challenge failed`.
     - `expired → 401 CHALLENGE_EXPIRED` (inject `now`).
     - `second issue before resend_after → 429 RATE_LIMITED with Retry-After`.
+    - `sixth challenge to one phone across two accounts within an hour → 429 RATE_LIMITED`.
     - `other session cannot verify → 404`.
     - `DisabledSmsSender → 503 SMS_UNAVAILABLE`.
     - `phone bound to another account → 409 PHONE_ALREADY_BOUND`.
@@ -550,7 +568,7 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
 - Modify: `docs/WORKLOG.md` (append-only entry), `docs/STATUS.md`
 
 - [ ] **Step 1: Run the full suite.** Run `pnpm typecheck && pnpm test && pnpm exec supabase db reset && pnpm test:db && pnpm test:api`. All of them should pass. Quote the summary lines.
-- [ ] **Step 2: Manual smoke test.** Run `pnpm --filter @omnichannel/api dev`, then `curl -si localhost:3000/api/v1/auth/configuration`. The result should be 200 with the configuration JSON and `x-request-id`.
+- [ ] **Step 2: Manual smoke test.** Run `pnpm --filter @omni/api dev`, then `curl -si localhost:3000/api/v1/auth/configuration`. The result should be 200 with the configuration JSON and `x-request-id`.
 - [ ] **Step 3: Append a WORKLOG handoff entry.** It records the changed files, verification output, the open questions below and the deferred items (per-role booking RLS for Plan 3, worker credential, the real SMS adapter, passkeys).
 - [ ] **Step 4: Commit** with `docs: plan 2 handoff`.
 
