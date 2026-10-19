@@ -49,6 +49,15 @@ const APPEND_ONLY = [
   'published_availability_windows',
 ] as const;
 
+// Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
+const CONFIG_DELETABLE = [
+  'branch_opening_hours',
+  'branch_special_hours',
+  'branch_special_hour_windows',
+  'availability_override_windows',
+  'availability_template_windows',
+] as const;
+
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
 const SCOPE_SELF_BRANCH = ['branches'] as const; // organization_id = ctx_org and id = ctx_branch
@@ -554,7 +563,7 @@ describe('roles and grants', () => {
         sel: true,
         ins: true,
         upd: !appendOnly,
-        del: false,
+        del: (CONFIG_DELETABLE as readonly string[]).includes(t),
         trunc: false,
         refs: false,
         trg: false,

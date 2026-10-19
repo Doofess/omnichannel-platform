@@ -53,4 +53,6 @@ export const BRANCH_HOURS_CASES: readonly BranchHoursCase[] = [
   },
   { name: 'fall-back day', startsAt: '2026-10-25T09:00+02:00', endsAt: '2026-10-25T10:00+02:00', expected: true },
   { name: 'day before fall-back', startsAt: '2026-10-24T08:00+03:00', endsAt: '2026-10-24T09:00+03:00', expected: true },
+  { name: 'spring-forward friday 07:00-08:00 fits at open', startsAt: '2027-03-26T07:00+03:00', endsAt: '2027-03-26T08:00+03:00', expected: true },
+  { name: 'spring-forward friday 06:30-07:30 starts before open', startsAt: '2027-03-26T06:30+03:00', endsAt: '2027-03-26T07:30+03:00', expected: false },
 ];
