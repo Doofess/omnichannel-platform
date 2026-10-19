@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Stand up `apps/api` (Hono on Vercel). Every request runs as the non-owner role `app_api` under a verified, transaction-local actor context. Per-actor RLS, idempotent operations, Supabase JWT verification, the API's own SMS challenge, phone admission and staff step-up all sit behind that boundary. This plan adds no booking endpoints.
+**Goal:** Stand up `apps/api` (Hono on Vercel). Every request runs as the non-owner role `app_api` under a verified, transaction-local actor context. Per-actor RLS, idempotent operations, Supabase JWT verification, the SMS step (code sent and checked by Supabase Auth with Twilio Verify, challenge state owned by the API), phone admission, staff step-up and manager import approval all sit behind that boundary. This plan adds no booking endpoints.
 
 **Architecture:**
 - A Hono app exports `app`, and tests drive it with plain `Request` objects through `app.request(...)`.
@@ -25,10 +25,10 @@
 - vercel 64.5.0 (CLI, dev dependency)
 - The existing toolchain: TypeScript 7, Vitest 5, pnpm 12, Supabase CLI 2.121.0 and Node 26.
 
-Do not add `@supabase/supabase-js` to the API. Clients use it for Google, Apple and email sessions (D164), but the API only verifies the JWT.
+Do not add `@supabase/supabase-js` to the API. Clients use it for Google, Apple and email sessions (D164). The API verifies the JWT and calls the Supabase Auth REST endpoints for the SMS step with plain `fetch` (D165).
 
 **Spec:**
-- `docs/DECISIONS.md` D155–D164. D162 scope, D163 Hono/Vercel and D164 auth split govern.
+- `docs/DECISIONS.md` D155–D165. D162 scope, D163 Hono/Vercel, D164 auth split and D165 SMS challenge ownership govern. User answers of 2026-10-19: manager import approval is an API endpoint behind staff step-up (Q19), and one SMS step-up per sign-in covers all of a staff member's branches (D096).
 - `docs/pilot/DATA_MODEL_AND_API.md` §3.1 (RLS actors), §4.6 (phone admission), §5.1 (wire rules), §5.2 `Me`, §5.3 (auth/account endpoints) and §6 (errors).
 - `docs/pilot/AUTHENTICATION.md`
 - Plan-1 deferred list in `docs/WORKLOG.md` (the plan-1 handoff entry).
@@ -53,7 +53,7 @@ Do not add `@supabase/supabase-js` to the API. Clients use it for Google, Apple 
 - `SECURITY DEFINER` functions set `search_path = ''`, schema-qualify everything, and re-check the actor themselves (§3.1: elevation is not a fix for a denied policy).
   - They rely on their owner `postgres` having `BYPASSRLS`. This was verified locally with `pg_roles`, and Task 2 asserts it.
 - Migrations are named `<14-digit>_<name>.sql`, sort after `20261019001200`, and apply cleanly with `pnpm exec supabase db reset`.
-- Secrets in requests (SMS codes, tokens) are never logged, never stored raw, and never part of an idempotency hash. Codes are stored as an HMAC-SHA256 under `SMS_CODE_PEPPER`.
+- Secrets in requests and responses (SMS codes, Supabase session tokens) are never logged, never stored, and never part of an idempotency hash or a replayed result. The API never generates or stores SMS codes (D165).
 - Commits end with the attribution trailer the executing session specifies.
 - Package manager pnpm. Use the Supabase CLI and Docker CLI only, with no MCP database tools.
 
@@ -90,13 +90,14 @@ apps/api/
   src/auth/actor.ts         authMiddleware, actingRoleMiddleware, ActorContext
   src/ops/idempotency.ts    runIdempotent(...)
   src/ops/routes.ts         GET /operations/:id
-  src/sms/sender.ts         SmsSender port; FakeSmsSender; DisabledSmsSender
-  src/sms/challenges.ts     issueChallenge / verifyChallenge
+  src/sms/verify-client.ts  SupabaseVerifyClient port; GoTrueVerifyClient; FakeVerifyClient; DisabledVerifyClient
+  src/sms/challenges.ts     startChallenge / completeChallenge (API-side state and limits)
   src/routes/phone.ts       /auth/phone-challenges[...]
   src/routes/staff.ts       /auth/staff-challenges[...]
   src/routes/admission.ts   /me/admission-checks
   src/routes/me.ts          /me, /me/signup-profile, /me/preferences, /auth/signout, /auth/configuration
   src/routes/passkey.ts     passkey stub boundary
+  src/routes/imports.ts     manager import review and approval
   test/support/harness.ts   testApp(), signToken(), local JWKS; reuses tests/integration fixtures
   test/*.test.ts
 supabase/migrations/
@@ -124,7 +125,7 @@ Vitest gets a third project, `api` (`apps/api/test/**/*.test.ts`, `fileParalleli
 
 **Interfaces:**
 - Produces:
-  - `createApp(deps: AppDeps): Hono`, with `AppDeps = { env: Env; db: Db; verifyJwt: JwtVerifier; sms: SmsSender; now?: () => Date }`. Later tasks fill in the types.
+  - `createApp(deps: AppDeps): Hono`, with `AppDeps = { env: Env; db: Db; verifyJwt: JwtVerifier; verify: SupabaseVerifyClient; now?: () => Date }`. Later tasks fill in the types.
   - `toProblem(err: unknown, requestId: string): Response`
   - `mapPgError(err: unknown): DomainError`
   - `ok(c, data, opts?: { status?: number; operationId?: string }): Response`
@@ -133,8 +134,9 @@ Vitest gets a third project, `api` (`apps/api/test/**/*.test.ts`, `fileParalleli
   - `API_DATABASE_URL`
   - `SUPABASE_URL`
   - `SUPABASE_JWT_ISSUER` (default `${SUPABASE_URL}/auth/v1`)
-  - `SMS_CODE_PEPPER` (min length 32)
-  - `SMS_MODE` (`fake|disabled`; no live mode yet)
+  - `SUPABASE_PUBLISHABLE_KEY` (the `apikey` header for Auth REST calls)
+  - `REQUEST_DIGEST_KEY` (min length 32; keys the idempotency digest of secret fields)
+  - `VERIFY_MODE` (`supabase|fake|disabled`)
   - `APPLE_ENABLED` (boolean, default false)
 
 - [ ] **Step 1: Write failing tests in `apps/api/test/problem.test.ts`**
@@ -281,7 +283,7 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - `withActor<T>(db: Db, ctx: ActorContext, fn: (tx: Tx) => Promise<T>): Promise<T>`. Inside `db.transaction`, it first runs `set local role app_api`. It then runs one parameterized `select set_config('app.account_id',$1,true), set_config('app.session_id',$2,true), set_config('app.acting_role',$3,true), set_config('app.org_id',$4,true), set_config('app.branch_id',$5,true)`, with `''` for absent values. Then it calls `fn`.
   - `withAccount<T>(db, accountId, fn)` is for first-sight bootstrap only. It sets the role and `app.account_id`, nothing else.
   - `harness.ts`:
-    - `testApp(overrides?: Partial<AppDeps>) → { app, db, sms: FakeSmsSender, signToken }`
+    - `testApp(overrides?: Partial<AppDeps>) → { app, db, verify: FakeVerifyClient, signToken }`
     - `signToken(claims: Partial<SupabaseClaims>, opts?: {alg?: string; key?: KeyLike}) → Promise<string>`, signed ES256 with a key from `jose.generateKeyPair('ES256')`; `createLocalJWKSet` is built from the public JWK.
     - `newUser() → Promise<{ userId; sessionId; token }>`: runs `seedAccount` and `seedAuthSession`, then signs a token whose `sub` and `session_id` are those real ids.
     - `API_DATABASE_URL = postgresql://app_api_authenticator:local-only-app-api@127.0.0.1:54322/postgres`
@@ -354,8 +356,8 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
 - Create: `apps/api/src/ops/{idempotency.ts,routes.ts}`, `apps/api/test/operations.test.ts`
 
 **Interfaces:**
-- Produces `runIdempotent<T>(c, kind: string, body: unknown, fn: (tx: Tx, operationId: string) => Promise<{ status: number; data: T }>, opts?: { secretFields?: string[]; onReject?: (tx: Tx, err: DomainError) => Promise<void> }): Promise<Response>`. It works as follows:
-  - **Key and hash.** `Idempotency-Key` must match `/^[\x21-\x7e]{16,128}$/`, or the request gets `IDEMPOTENCY_KEY_REQUIRED`. `request_hash` is the SHA-256 of `kind` + canonical JSON (sorted keys) of the body, after each `secretFields` value is replaced by `HMAC-SHA256(SMS_CODE_PEPPER, value)` (a keyed digest per §5.3). Routes pass `code`, `sms_code` and `passkey_assertion`.
+- Produces `runIdempotent<T>(c, kind: string, body: unknown, fn: (tx: Tx, operationId: string) => Promise<{ status: number; data: T; transient?: Record<string, unknown> }>, opts?: { secretFields?: string[]; onReject?: (tx: Tx, err: DomainError) => Promise<void> }): Promise<Response>`. It works as follows:
+  - **Key and hash.** `Idempotency-Key` must match `/^[\x21-\x7e]{16,128}$/`, or the request gets `IDEMPOTENCY_KEY_REQUIRED`. `request_hash` is the SHA-256 of `kind` + canonical JSON (sorted keys) of the body, after each `secretFields` value is replaced by `HMAC-SHA256(REQUEST_DIGEST_KEY, value)` (a keyed digest per §5.3). Routes pass `code`, `sms_code` and `passkey_assertion`. `fn` may return a `transient` part (Supabase session tokens) that is sent once and never stored in `result_reference`, so a replay never mints a session (§5.1).
   - **Transaction 1 (claim).** `insert ... on conflict (request_principal_id, operation_kind, idempotency_key) do nothing returning id`, with `request_principal_id = account_id`, `state = 'processing'`, `lease_until = now() + 30s` and `replay_until = now() + 24h`.
     - When an existing row is found:
       - a hash mismatch gives `IDEMPOTENCY_CONFLICT`
@@ -384,75 +386,101 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
 - [ ] **Step 4: Run the tests and see them pass.** `pnpm exec vitest run --project api operations` should PASS.
 - [ ] **Step 5: Commit** with `feat(api): idempotent operations and GET /operations/{id}`.
 
-### Task 7: SMS challenges (phone attach and staff step-up)
+### Task 7: SMS step through Supabase Verify (phone attach and staff step-up)
+
+D165: Supabase Auth with the Twilio Verify provider generates, sends and checks the six-digit code. The API requests the send, checks the result, and owns the challenge state, attempt and rate counters, the admission evidence and the step-up flag.
 
 **Files:**
-- Create: `supabase/migrations/20261019001500_sms_challenges_admission.sql` (challenge part), `apps/api/src/sms/{sender.ts,challenges.ts}`, `apps/api/src/routes/{phone.ts,staff.ts}`, `apps/api/test/{phone-challenge.test.ts,staff-step-up.test.ts}`
+- Create: `supabase/migrations/20261019001500_sms_challenges_admission.sql` (challenge part), `apps/api/src/sms/{verify-client.ts,challenges.ts}`, `apps/api/src/routes/{phone.ts,staff.ts}`, `apps/api/test/{verify-client.test.ts,phone-challenge.test.ts,staff-step-up.test.ts}`
+- Modify: `supabase/config.toml`:
+  - `[auth.sms] enable_confirmations = true`
+  - `[auth.mfa.phone] enroll_enabled = true, verify_enabled = true`
+  - a commented `[auth.sms.twilio_verify]` block whose secrets come from `env(...)`
+  - `[auth.sms.test_otp]` for one synthetic `+97250000xxxx` number, for manual local runs only
 
 **Interfaces:**
+- `SessionTokens = { access_token: string; refresh_token: string; expires_in: number }`
+- `interface SupabaseVerifyClient`. Each method takes the caller's own Supabase access token as `userJwt`:
+  - `requestPhoneChange(userJwt, phoneE164): Promise<void>`: `PUT /auth/v1/user {phone}`. Supabase sends the code.
+  - `verifyPhoneChange(userJwt, phoneE164, code): Promise<SessionTokens>`: `POST /auth/v1/verify {type:'phone_change', phone, token}`.
+  - `ensurePhoneFactor(userJwt, phoneE164): Promise<{ factorId: string }>`. It reuses the user's phone MFA factor for that number, found via `GET /auth/v1/user`, or else enrolls one with `POST /auth/v1/factors {factor_type:'phone', phone}`.
+  - `challengePhoneFactor(userJwt, factorId): Promise<{ providerChallengeId: string; expiresAt: string }>`: `POST /auth/v1/factors/{id}/challenge`. Supabase sends the code.
+  - `verifyPhoneFactor(userJwt, factorId, providerChallengeId, code): Promise<SessionTokens>`: `POST /auth/v1/factors/{id}/verify`. It returns an `aal2` token for the same session.
+- Error mapping (Supabase Auth `error_code`, status as fallback):
+  - `otp_expired`, `mfa_challenge_expired` → `CHALLENGE_EXPIRED`
+  - `otp_invalid`, `mfa_verification_failed` → `CHALLENGE_INVALID`
+  - `mfa_verification_rejected` → `CHALLENGE_EXPIRED` and the challenge is set to `failed`
+  - `phone_exists` → `PHONE_ALREADY_BOUND`
+  - `over_sms_send_rate_limit`, or a 429 → `RATE_LIMITED`
+  - any other error, 5xx or network failure → `SMS_UNAVAILABLE`; the outcome is unknown, so nothing is resent automatically (§5.1)
+- Implementations:
+  - `GoTrueVerifyClient({ supabaseUrl, publishableKey, fetch })` sends `apikey` and `Authorization: Bearer <userJwt>`.
+  - `FakeVerifyClient` accepts code `'123456'`, records calls in `.calls[]`, and takes `failNext(errorCode)`.
+  - `DisabledVerifyClient` throws `SMS_UNAVAILABLE`.
 - Table `app.sms_challenges`:
   - `id`, `account_id` (FK `app_accounts`), `session_id` (FK `session_access`)
   - `purpose` in `phone_attach|staff_step_up`
-  - `organization_id`, `branch_id` (null for `phone_attach`, required for `staff_step_up` by CHECK)
-  - `phone_e164`, `code_hmac bytea`
+  - `branch_id` (the branch that was checked for a grant; required for `staff_step_up`)
+  - `phone_e164`, `provider_factor_id`, `provider_challenge_id`
   - `attempts int DEFAULT 0`, `max_attempts int DEFAULT 5`
   - `expires_at`, `resend_after`
   - `state` in `open|verified|failed`
-  - `provider_reference`, `created_at`, `updated_at`, `version`
+  - `created_at`, `updated_at`, `version`
+  - There is no code column.
   - RLS: `account_id = ctx_account() AND session_id = ctx_session() AND actor_session_ok()`. Grants are SELECT, INSERT and UPDATE to `app_api`. Forced RLS.
-- Pilot constants in `challenges.ts`, commented as Q02/Q17 placeholders:
+- API-side pilot limits in `challenges.ts`, commented as Q02/Q17 placeholders and aligned with Supabase `SMS_MAX_FREQUENCY` and OTP expiry:
   - `CHALLENGE_TTL_MS = 5 min`
   - `RESEND_AFTER_MS = 60 s`
   - `MAX_ATTEMPTS = 5`
-  - `MAX_PER_HOUR = 5` per account and 5 per phone number, after which the response is `RATE_LIMITED`. RLS hides other sessions' rows, so the count goes through `app.sms_issue_allowed(p_phone text, p_max int) → boolean`, a `SECURITY DEFINER` function that counts the last hour across all sessions for both the account and the phone.
-- `interface SmsSender { send(toE164: string, text: string, ref: string): Promise<{ providerReference: string }> }`
-  - `FakeSmsSender` records the messages in `.sent[]`.
-  - `DisabledSmsSender` throws `DomainError('SMS_UNAVAILABLE')`.
-  - The message text is Hebrew and English with the 6-digit code only, and no names.
-- `issueChallenge(tx, actor, { purpose, phoneE164, orgId?, branchId? }) → { challengeId, expiresAt, resendAfter, code }`
-  - The code comes from `crypto.randomInt(0, 1_000_000)`, zero-padded to 6 digits.
-  - The returned `code` goes only to the sender, never into an HTTP response.
-- `verifyChallenge(tx, actor, challengeId, code) → SmsChallengeRow`:
-  - It compares HMACs with `crypto.timingSafeEqual`.
-  - A wrong code increments `attempts` and gives `CHALLENGE_INVALID`. Reaching `max_attempts` sets the state to `failed`.
-  - A challenge past `expires_at` or not `open` gives `CHALLENGE_EXPIRED`.
-  - A challenge on another session is invisible under RLS, so the response is `NOT_FOUND`.
-  - The attempt increment must commit even though the request fails. On a wrong code, `verifyChallenge` throws `CHALLENGE_INVALID`, and the verify routes pass `onReject: (tx) => recordFailedAttempt(tx, challengeId)` to `runIdempotent` (Task 6). `recordFailedAttempt` increments `attempts` and sets `failed` at `max_attempts`.
-- Routes, all with K through `runIdempotent`:
+  - `MAX_PER_HOUR = 5` per account and 5 per phone number. These are counted across sessions by `app.sms_issue_allowed(p_phone text, p_max int) → boolean`, `SECURITY DEFINER`; over the limit the response is `RATE_LIMITED`.
+- `startChallenge(tx, actor, { purpose, phoneE164, branchId? })` writes the `open` row after the limit checks and before calling Supabase. A Supabase failure marks the row `failed` in the `onReject` hook.
+- `completeChallenge(...)` requires the row to be `open`, not expired, and `attempts < max_attempts`, otherwise `CHALLENGE_EXPIRED`. A challenge on another session is invisible, so the response is `NOT_FOUND`. A `CHALLENGE_INVALID` from Supabase goes through `onReject: (tx) => recordFailedAttempt(tx, id)` (Task 6), which increments `attempts` and sets `failed` at `max_attempts`.
+- Routes, all K:
   - `POST /auth/phone-challenges {phone_e164}` returns 201 `{challenge_id, expires_at, resend_after}`.
     - It validates E.164 with `/^\+[1-9]\d{7,14}$/`, otherwise `PHONE_INVALID`.
-    - A live binding to another account for that phone gives `PHONE_ALREADY_BOUND`, checked by a `SECURITY DEFINER` `app.phone_bound_elsewhere(p_phone text) → boolean`.
-    - The SMS is sent after the challenge row commits. A send failure marks the challenge `failed` and returns `SMS_UNAVAILABLE`; it is never retried blindly (§5.1).
-  - `POST /auth/phone-challenges/:id/verify {code}` (`/^\d{6}$/`) returns `{verified: true, next: 'admission'}`.
-    - In the same transaction it sets `app_accounts.phone_verified_at`, `verified_phone_e164` and `phone_proof_revision + 1`, and copies the new revision onto the current `session_access`.
-    - It re-checks `phone_bound_elsewhere`.
+    - It checks `app.phone_bound_elsewhere(p_phone text) → boolean` (`SECURITY DEFINER`), and a live binding elsewhere gives `PHONE_ALREADY_BOUND`.
+    - It then calls `requestPhoneChange`.
+  - `POST /auth/phone-challenges/:id/verify {code}` (`/^\d{6}$/`) returns `{verified: true, next: 'admission', session?: SessionTokens}`. It calls `verifyPhoneChange`, then:
+    1. Reads the trusted evidence server-side through `app.auth_user_phone(p_user uuid) → table(phone text, phone_confirmed_at timestamptz)` (`SECURITY DEFINER` over `auth.users`; §4.6 step 2). It never trusts the client or the response body.
+    2. Requires that phone to equal the challenge phone with `phone_confirmed_at` set. Supabase stores the number without the `+`, so compare normalized.
+    3. Sets `app_accounts.phone_verified_at`, `verified_phone_e164` and `phone_proof_revision + 1`, and copies the revision onto the current `session_access`.
+    - `session` is the `transient` part of the response.
+    - Executor check on the local stack: if `/verify` mints a new Supabase session, the client switches to it, and that session registers with the new revision (Task 5).
   - `POST /auth/staff-challenges {branch_id, method}` returns 201 `{challenge_id, method, expires_at}`.
     - `method = 'passkey'` gives `AUTH_METHOD_UNAVAILABLE`.
-    - It needs an active staff row and any live grant in the branch (through `app.account_staff_grants(p_branch uuid)`, a SECURITY DEFINER function returning the roles), else `STAFF_GRANT_REQUIRED`.
-    - It sends to `app_accounts.verified_phone_e164`, else `PHONE_NOT_VERIFIED`.
-  - `POST /auth/staff-challenges/:id/verify {sms_code}` re-checks the grant, sets `session_access.staff_assurance = 'sms'` and `assured_at = now()`, and returns `{staff_assured: true}`.
+    - It requires an active staff row with a live grant in `branch_id` (via `app.account_staff_grants(p_branch uuid)`, `SECURITY DEFINER`), else `STAFF_GRANT_REQUIRED`.
+    - It requires `verified_phone_e164`, else `PHONE_NOT_VERIFIED`.
+    - It then calls `ensurePhoneFactor` and `challengePhoneFactor`.
+  - `POST /auth/staff-challenges/:id/verify {sms_code}` calls `verifyPhoneFactor`, re-checks the grant, and sets `session_access.staff_assurance = 'sms'` and `assured_at = now()`. It returns `{staff_assured: true, session?: SessionTokens}`.
+    - Assurance is per session, so one step-up covers every branch where the account holds a live grant (D096, user answer of 2026-10-19). Each branch's grant is still checked per request (Task 5).
 
 - [ ] **Step 1: Write failing tests**
-  - Phone challenges:
-    - `issue sends one SMS to the phone and never returns the code`: the body has no 6-digit code field.
-    - `verify with right code sets phone_verified_at and bumps revision`.
-    - `wrong code 5 times → CHALLENGE_INVALID then challenge failed`.
-    - `expired → 401 CHALLENGE_EXPIRED` (inject `now`).
-    - `second issue before resend_after → 429 RATE_LIMITED with Retry-After`.
-    - `sixth challenge to one phone across two accounts within an hour → 429 RATE_LIMITED`.
-    - `other session cannot verify → 404`.
-    - `DisabledSmsSender → 503 SMS_UNAVAILABLE`.
-    - `phone bound to another account → 409 PHONE_ALREADY_BOUND`.
-    - `code_hmac is not the code`: as owner, `length(code_hmac) = 32` and it does not equal `sha256(code)`.
-  - Staff step-up:
-    - `no grant → 403 STAFF_GRANT_REQUIRED`.
+  - `verify-client.test.ts`, with a stubbed `fetch`:
+    - `requestPhoneChange sends PUT /auth/v1/user with apikey and bearer`
+    - `verifyPhoneChange posts type phone_change`
+    - `ensurePhoneFactor reuses existing phone factor`
+    - `maps otp_expired, otp_invalid, phone_exists, over_sms_send_rate_limit, 500` to `CHALLENGE_EXPIRED`, `CHALLENGE_INVALID`, `PHONE_ALREADY_BOUND`, `RATE_LIMITED` and `SMS_UNAVAILABLE`
+  - `phone-challenge.test.ts`, with `FakeVerifyClient`:
+    - `issue calls Supabase once and returns no code`
+    - `verify with right code sets phone_verified_at from auth.users evidence and bumps revision` (the test sets `auth.users.phone` and `phone_confirmed_at` as owner, as Supabase would)
+    - `verify succeeds at Supabase but auth.users phone differs → PHONE_NOT_VERIFIED`
+    - `wrong code 5 times → CHALLENGE_INVALID, then CHALLENGE_EXPIRED on the sixth`
+    - `second issue before resend_after → 429 RATE_LIMITED with Retry-After`
+    - `sixth challenge to one phone across two accounts within an hour → 429 RATE_LIMITED`
+    - `other session cannot verify → 404`
+    - `DisabledVerifyClient → 503 SMS_UNAVAILABLE and challenge failed`
+    - `replayed verify returns no session tokens`
+    - `sms_challenges has no code column` (via `information_schema`)
+  - `staff-step-up.test.ts`:
+    - `no grant → 403 STAFF_GRANT_REQUIRED`
     - `step-up then manager branch route allowed`: the Task 5 whoami route returns 200.
-    - `new session needs step-up again (D160)`.
-    - `passkey method → 422 AUTH_METHOD_UNAVAILABLE`.
+    - `one step-up covers a second granted branch`
+    - `new session needs step-up again (D160)`
+    - `passkey method → 422 AUTH_METHOD_UNAVAILABLE`
 - [ ] **Step 2: Run the tests and see them fail.**
-- [ ] **Step 3: Write the migration part, the sender, the service and the routes.**
-- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm exec vitest run --project api phone-challenge staff-step-up`. It should PASS.
-- [ ] **Step 5: Commit** with `feat(api): own SMS challenge for phone attach and staff step-up (D160, D164)`.
+- [ ] **Step 3: Write the migration part, the verify client, the challenge service, the routes and the `config.toml` changes.**
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm exec vitest run --project api verify-client phone-challenge staff-step-up`. It should PASS.
+- [ ] **Step 5: Commit** with `feat(api): SMS step through Supabase Verify with API-owned challenge state (D165)`.
 
 ### Task 8: Phone admission (`POST /me/admission-checks`)
 
@@ -525,10 +553,12 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
 - [ ] **Step 4: Run the tests and see them pass.** `pnpm exec vitest run --project api me passkey` should PASS.
 - [ ] **Step 5: Commit** with `feat(api): /me, preferences, signout, configuration, passkey boundary`.
 
-### Task 10: Import approval grant check and actor capture (plan-1 deferrals)
+### Task 10: Manager import approval endpoint, grant check and actor capture
+
+The user resolved Q19 on 2026-10-19: a manager approves the validation report through an API endpoint behind staff step-up, and the API records the approver and the validation digest. Applying the import stays an operator command (D140).
 
 **Files:**
-- Create: `supabase/migrations/20261019001600_import_approval_capture.sql`, `tests/integration/db/import-approval.test.ts`
+- Create: `supabase/migrations/20261019001600_import_approval_capture.sql`, `tests/integration/db/import-approval.test.ts`, `apps/api/src/routes/imports.ts`, `apps/api/test/import-approval.test.ts`
 
 **Interfaces:**
 - `app.check_import_approver()` is a BEFORE INSERT OR UPDATE trigger on `import_batches`. It fires when `approved_by_staff_id` is set or changes, and mirrors `app.check_override_manager`:
@@ -545,6 +575,9 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - the approved digest hex in the redacted change
   - When `approved_at` goes from set to null, it writes action `import_approval_withdrawn`.
   - The executor uses `audit_log`'s actual column names and its allowed `actor_role` values.
+- Routes, with `X-Acting-Role: manager` (Task 5 enforces the live grant and step-up):
+  - `GET /branches/:branch_id/import-batches/:id` returns `{id, state, validated_digest (hex), row_counts: {valid, error, pending}, issues_sample: up to 50 rows {row_number, issues}, approved_digest?, approved_at?, approved_by_staff_id?, version}`. No phone numbers or names are returned.
+  - `POST /branches/:branch_id/import-batches/:id/approval {approved_digest, expected_version}` (K) requires a write grant. It locks the row, checks `expected_version` (`VERSION_CONFLICT`), and returns `IMPORT_NOT_VALIDATED` when `validated_digest` is null. It sets `approved_digest`, `approved_by_staff_id = app.actor_staff_id()` and `approved_at = now()`. A digest that differs from `validated_digest` hits the existing guard's `IMPORT_APPROVAL_REQUIRED`. It returns 200 with the batch.
 - CHECK constraints on `import_batches`. First count the violating rows and stop if any exist:
   - `actor_role = 'operator'` implies `actor_operator_id IS NOT NULL`.
   - A staff `actor_role` implies `actor_staff_id IS NOT NULL`.
@@ -557,10 +590,18 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
   - `withdrawal writes import_approval_withdrawn`
   - `operator batch without operator id → 23514`
   - The existing hardening3 import tests still pass.
+  - API `import-approval.test.ts`:
+    - `manager with step-up approves validated digest → 200, audit row has session`
+    - `manager without step-up → 403 STAFF_STEP_UP_REQUIRED`
+    - `trainer → 403 STAFF_GRANT_REQUIRED`
+    - `stale digest → 409 IMPORT_APPROVAL_REQUIRED`
+    - `unvalidated batch → 409 IMPORT_NOT_VALIDATED`
+    - `batch in another branch → 404`
+    - `GET returns no phone or name fields`
 - [ ] **Step 2: Run the tests and see them fail.**
-- [ ] **Step 3: Write the migration.**
-- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm test:db`. It should PASS.
-- [ ] **Step 5: Commit** with `feat(db): manager-grant check and audit capture for import approval`.
+- [ ] **Step 3: Write the migration and the routes.**
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm test:db && pnpm exec vitest run --project api import-approval`. It should PASS.
+- [ ] **Step 5: Commit** with `feat: manager import approval endpoint with grant check and audit capture (Q19)`.
 
 ### Task 11: Full verification and handoff
 
@@ -569,13 +610,10 @@ The executor matches each existing table in `20261019000900_rls_grants.sql` to e
 
 - [ ] **Step 1: Run the full suite.** Run `pnpm typecheck && pnpm test && pnpm exec supabase db reset && pnpm test:db && pnpm test:api`. All of them should pass. Quote the summary lines.
 - [ ] **Step 2: Manual smoke test.** Run `pnpm --filter @omni/api dev`, then `curl -si localhost:3000/api/v1/auth/configuration`. The result should be 200 with the configuration JSON and `x-request-id`.
-- [ ] **Step 3: Append a WORKLOG handoff entry.** It records the changed files, verification output, the open questions below and the deferred items (per-role booking RLS for Plan 3, worker credential, the real SMS adapter, passkeys).
+- [ ] **Step 3: Append a WORKLOG handoff entry.** It records the changed files, verification output, the open questions below and the deferred items (per-role booking RLS for Plan 3, worker credential, Twilio Verify credentials in the hosted Supabase project, passkeys).
 - [ ] **Step 4: Commit** with `docs: plan 2 handoff`.
 
 ## Open Questions (not decided by this plan)
 
-- **SMS supplier.** D117 named Twilio Verify through Supabase, but D164 makes the API own the code. Plan 2 ships only the Fake and Disabled adapters. The real supplier, sender ID and cost cap still need a decision.
-- **Challenge numbers.** The TTL, resend interval, attempt and hourly limits (Q02/Q17), and the 24 h operation replay lifetime (Q17), are placeholders.
-- **Import approval channel.** Plan 2 enforces the grant and records the actor, but not how a manager's approval reaches the DB (Q19): an API endpoint with step-up, or an operator recording it.
+- **Challenge numbers.** The TTL, resend interval, attempt and hourly limits (Q02/Q17), and the 24 h operation replay lifetime (Q17), are placeholders. Keep them in line with the Supabase SMS and OTP settings.
 - **Local asymmetric JWTs.** `supabase/config.toml` has `signing_keys_path` commented out, so the local stack may issue HS256 tokens, which this API rejects by design. Tests inject a local JWKS. Manual end-to-end needs `supabase gen signing-key` plus `signing_keys_path`, and the hosted project must use asymmetric signing keys.
-- **Step-up scope.** Staff with grants in several branches assert one branch per request through the URL. Step-up is recorded per session, not per branch; confirm that one SMS step-up covers all of that account's branches for the sign-in.
