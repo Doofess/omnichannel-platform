@@ -23,7 +23,8 @@ interface SessionRow extends Record<string, unknown> {
  * Registers the account and session on first sight, then applies the session fence. The Supabase Auth
  * session is checked first (through `app.auth_session_is_live`, which also pins it to the token user),
  * so a deleted, expired or foreign session never creates rows. `SESSION_REVOKED` covers a revoked or
- * expired `session_access` row, an epoch mismatch, a dead Auth session and a disabled account.
+ * expired `session_access` row, an epoch mismatch, a dead Auth session, a disabled account, a first-seen session
+ * created before the account's last epoch bump, and a first-seen session on a recovery-locked account.
  */
 export async function resolveSession(db: Db, token: VerifiedToken): Promise<SessionInfo> {
   const accountId = token.sub;
@@ -37,13 +38,21 @@ export async function resolveSession(db: Db, token: VerifiedToken): Promise<Sess
     await tx.execute(
       sql`insert into app.app_accounts (id) values (${accountId}::uuid) on conflict (id) do nothing`,
     );
+    // Register a session only if it is new to a live account AND was created after the account's last epoch
+    // bump. A session created before a bump or recovery lock that the API never saw would otherwise take the
+    // post-bump epoch and become valid. Already registered sessions keep their row (on conflict do nothing)
+    // and are judged by the epoch comparison below. signed_in_at is the Auth session's creation time; the
+    // token iat moves with every refresh and cannot date the sign-in.
     await tx.execute(sql`
       insert into app.session_access
         (id, account_id, security_epoch, signed_in_at, phone_proof_revision, expires_at)
-      select ${sessionId}::uuid, a.id, a.security_epoch, to_timestamp(${token.iat}::double precision),
+      select ${sessionId}::uuid, a.id, a.security_epoch, s.created_at,
              a.phone_proof_revision, now() + interval '30 days'
       from app.app_accounts a
+      cross join (select app.auth_session_created_at(${sessionId}::uuid, ${accountId}::uuid) as created_at) s
       where a.id = ${accountId}::uuid
+        and a.access_state = 'enabled'
+        and s.created_at >= a.security_epoch_changed_at
       on conflict (id) do nothing`);
 
     const rows = await tx.execute<SessionRow>(sql`

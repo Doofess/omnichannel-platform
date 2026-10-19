@@ -426,7 +426,8 @@ export type Actor = {
 /** Inserts an auth.sessions row for an existing auth user and returns its id. */
 export async function seedAuthSession(userId: string): Promise<string> {
   const id = randomUUID();
-  await owner`insert into auth.sessions (id, user_id) values (${id}, ${userId})`;
+  // auth.sessions.created_at has no default and GoTrue always sets it; the API fences on it.
+  await owner`insert into auth.sessions (id, user_id, created_at) values (${id}, ${userId}, now())`;
   return id;
 }
 
