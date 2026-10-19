@@ -234,3 +234,13 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Deferred (not blocking plan 2):** approval-event and actor capture; manager-grant check on `approved_by_staff_id`; special-hours write skew (H6); `credit_overrides` appointment/member immutability; kind/type change checks after funding; INSERT-time import approval rules; DELETE of an approved batch; `hours_revision` never advanced; per-actor RLS predicates (plan 2).
 
 **Next:** CI confirmation on the PR (`supabase db start` applying migrations, pnpm 12 with `pnpm/action-setup` v6), whole-branch review, merge, then plan 2 (API).
+
+## October 19, 2026 — Claude — plan 2 handoff (API core and auth context)
+
+**Done:** Tasks 1–10 on `feat/api-core`: Hono API on Vercel Node `fra1`; JWT verification (JWKS) with session registration and security-epoch fencing; transaction-local actor context and per-role RLS; idempotent operations; SMS step through Supabase Verify with API-owned challenge state (D165); phone admission; `/me`, preferences, signout (revokes `session_access` and deletes `auth.sessions`), public `/auth/configuration`, passkey stubs returning 422; manager import approval with grant check and audit capture (Q19). Migrations 20261019001300–002200.
+
+**Verification:** `pnpm typecheck` clean; domain 56, db 350, api 321 tests pass after `supabase db reset`. Smoke: `GET /api/v1/auth/configuration` returns 200 with `x-request-id`; `GET /api/v1/me` without a token returns 401.
+
+**Deferred:** per-role booking RLS and consultant/receptionist limits (plan 3; a consultant booking trainer sessions needs a SECURITY DEFINER command); worker credential; Twilio Verify credentials in the hosted Supabase project; passkeys; rate limit on `pending_check` events; H6 special-hours write skew; `credit_overrides` immutability; D129 draft-window containment; `hours_revision`.
+
+**Open:** challenge numbers (Q02/Q17: TTL, resend, attempts, hourly caps, 24 h replay) are placeholders in `apps/api/src/sms/limits.ts`; local stack may issue HS256 tokens, so manual end-to-end needs `supabase gen signing-key` plus `signing_keys_path`; confirm no violating `import_batches` rows on any hosted DB before applying 002200; unverified phone factor challenge not tested against the local GoTrue.
