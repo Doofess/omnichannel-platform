@@ -43,14 +43,21 @@ async function expectProblem(res: Response, status: number, code: string) {
   expect((await json(res)).code).toBe(code);
 }
 
-/** A manager (live grant, write) whose session has NOT done a step-up yet, with a verified phone. */
-async function staff(b: Branch, opts: { phone?: boolean } = {}): Promise<Actor & { phone: string }> {
-  const actor = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+/**
+ * A manager (live grant, write) whose session has NOT done a step-up yet, with a verified phone that equals
+ * the staff phone the manager recorded (D167) unless `staffPhone` says otherwise (null: none recorded).
+ */
+async function staff(
+  b: Branch,
+  opts: { phone?: boolean; staffPhone?: string | null } = {},
+): Promise<Actor & { phone: string }> {
   const phone = randomPhone();
-  if (opts.phone !== false) {
-    await owner`update app.app_accounts set verified_phone_e164 = ${phone}, phone_verified_at = now(),
-      phone_proof_revision = 1 where id = ${actor.accountId}`;
-  }
+  const actor = await seedStaffActor(b, 'manager', {
+    write: true,
+    assurance: 'none',
+    phone: opts.phone === false ? null : phone,
+    ...(opts.staffPhone !== undefined ? { staffPhone: opts.staffPhone } : {}),
+  });
   return { ...actor, phone };
 }
 
@@ -120,6 +127,35 @@ describe('POST /auth/staff-challenges', () => {
     const s = await staff(b, { phone: false });
     await expectProblem(await issue(s, b.branchId), 403, 'PHONE_NOT_VERIFIED');
     expect(fake.calls).toHaveLength(0);
+  });
+
+  it('step-up with no recorded staff phone → 403 STAFF_PHONE_MISMATCH, no SMS sent', async () => {
+    const b = await seedBranch();
+    const s = await staff(b, { staffPhone: null });
+    await expectProblem(await issue(s, b.branchId), 403, 'STAFF_PHONE_MISMATCH');
+    expect(fake.calls).toHaveLength(0);
+    expect(await owner`select 1 from app.sms_challenges where account_id = ${s.accountId}`).toHaveLength(0);
+  });
+
+  it('verified phone differs from staff phone → 403, no SMS', async () => {
+    const b = await seedBranch();
+    const s = await staff(b, { staffPhone: randomPhone() });
+    await expectProblem(await issue(s, b.branchId), 403, 'STAFF_PHONE_MISMATCH');
+    expect(fake.calls).toHaveLength(0);
+    expect(await owner`select 1 from app.sms_challenges where account_id = ${s.accountId}`).toHaveLength(0);
+  });
+
+  it('matching phone → 201 and verify → 200, and the SMS goes to the recorded staff phone', async () => {
+    const b = await seedBranch();
+    const s = await staff(b);
+    const [rec] = await owner`select phone_e164 from app.staff_members where id = ${s.staffId!}`;
+    expect(rec?.['phone_e164']).toBe(s.phone);
+    const id = await issued(s, b.branchId);
+    expect(fake.calls[0]?.args[1]).toBe(s.phone);
+    const res = await verifyWith(s, id, '123456');
+    expect(res.status).toBe(200);
+    expect((await json(res)).data?.['staff_assured']).toBe(true);
+    expect((await assurance(s.sessionId)).staff_assurance).toBe('sms');
   });
 
   it('passkey is AUTH_METHOD_UNAVAILABLE before anything else happens', async () => {

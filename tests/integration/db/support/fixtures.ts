@@ -99,12 +99,12 @@ export async function registerPhone(b: Branch, memberId: string, phone?: string)
   return id;
 }
 
-/** An active staff member (no linked account) in the organization. */
-export async function seedStaff(orgId: string): Promise<string> {
+/** An active staff member (no linked account) in the organization, with a recorded phone (D167). */
+export async function seedStaff(orgId: string, phone: string | null = randomPhone()): Promise<string> {
   const id = randomUUID();
   await owner`
-    insert into app.staff_members (id, organization_id, display_name, state)
-    values (${id}, ${orgId}, ${'staff-' + id}, 'active')`;
+    insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+    values (${id}, ${orgId}, ${'staff-' + id}, 'active', ${phone})`;
   return id;
 }
 
@@ -472,25 +472,35 @@ export async function seedSession(
 /**
  * An account that is an active staff member of the organization with a live grant for `role`
  * in the branch, and a valid session (staff assurance 'sms' unless `assurance: 'none'`).
+ * D167: the account's verified phone and the staff member's recorded phone are the same random phone unless
+ * `phone` (the account's, null for none) or `staffPhone` (the recorded one, null for none) say otherwise.
  */
 export async function seedStaffActor(
   b: Branch,
   role: 'trainer' | 'consultant' | 'receptionist' | 'manager',
-  opts: { write?: boolean; assurance?: 'none' | 'sms' } = {},
-): Promise<Actor> {
+  opts: { write?: boolean; assurance?: 'none' | 'sms'; phone?: string | null; staffPhone?: string | null } = {},
+): Promise<Actor & { phone: string | null }> {
   const accountId = await seedAccount();
   const staffId = randomUUID();
+  const phone = opts.phone === undefined ? randomPhone() : opts.phone;
+  const staffPhone = opts.staffPhone === undefined ? phone : opts.staffPhone;
   await owner.begin(async (tx) => {
+    if (phone !== null) {
+      await tx`
+        update app.app_accounts
+        set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1
+        where id = ${accountId}`;
+    }
     await tx`
-      insert into app.staff_members (id, organization_id, account_id, display_name, state)
-      values (${staffId}, ${b.orgId}, ${accountId}, ${'staff-' + staffId}, 'active')`;
+      insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
+      values (${staffId}, ${b.orgId}, ${accountId}, ${'staff-' + staffId}, 'active', ${staffPhone})`;
     await tx`
       insert into app.staff_role_grants
         (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${staffId}, ${role}, true, ${opts.write ?? false})`;
   });
   const sessionId = await seedSession(accountId, { staffAssurance: opts.assurance ?? 'sms' });
-  return { accountId, sessionId, role, staffId };
+  return { accountId, sessionId, role, staffId, phone };
 }
 
 /**
