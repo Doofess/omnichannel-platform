@@ -281,7 +281,7 @@ async function approvedBatch(): Promise<Approved> {
   const b = await seedBranch();
   const batchId = await seedImportBatch(b);
   const rowId = await seedImportRow(b, batchId, 1);
-  const approver = await seedStaff(b.orgId);
+  const approver = await seedManager(b);
   const digest = randomBytes(32);
   await owner`update app.import_rows set state = 'valid' where id = ${rowId}`;
   await owner`
@@ -461,7 +461,7 @@ describe('approving an import batch needs all three approval columns', () => {
     await owner`
       update app.import_batches
       set state = 'validated', validated_digest = ${digest} where id = ${batchId}`;
-    return { b, batchId, digest, staffId: await seedStaff(b.orgId) };
+    return { b, batchId, digest, staffId: await seedManager(b) };
   }
 
   it('digest_without_staff_or_time_is_rejected', async () => {

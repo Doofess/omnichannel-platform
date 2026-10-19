@@ -6,6 +6,7 @@ import { toProblem } from './http/problem.js';
 import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
+import { importRoutes } from './routes/imports.js';
 import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
@@ -71,6 +72,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   for (const path of accountPaths) app.use(path, authMiddleware(deps), actingRoleMiddleware(deps));
   app.route('/api/v1', accountRoutes(deps));
   app.route('/api/v1', passkeyRoutes(deps));
+  app.use('/api/v1/branches/:branch_id/import-batches/*', authMiddleware(deps), actingRoleMiddleware(deps));
+  app.route('/api/v1', importRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

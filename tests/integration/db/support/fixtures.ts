@@ -387,9 +387,10 @@ export async function seedImportBatch(b: Branch): Promise<string> {
   await owner`
     insert into app.import_batches
       (id, organization_id, branch_id, source_system, source_checksum, source_cutover_at,
-       template_version, trainer_mappings, state, row_count, valid_count, error_count, actor_role)
+       template_version, trainer_mappings, state, row_count, valid_count, error_count, actor_role,
+       actor_operator_id)
     values (${id}, ${b.orgId}, ${b.branchId}, 'test-sheet', ${randomBytes(32)}, now(),
-            1, '{}'::jsonb, 'uploaded', 0, 0, 0, 'operator')`;
+            1, '{}'::jsonb, 'uploaded', 0, 0, 0, 'operator', ${randomUUID()})`;
   return id;
 }
 

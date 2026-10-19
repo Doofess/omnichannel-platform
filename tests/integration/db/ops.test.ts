@@ -18,6 +18,7 @@ import {
   seedPeriod,
   seedProvider,
   seedRegularHours,
+  seedManager,
   seedStaff,
   seedType,
 } from './support/fixtures.js';
@@ -441,9 +442,9 @@ describe('import tables', () => {
     const insertBatch = (source: string, branch: Branch = b) => owner`
       insert into app.import_batches
         (organization_id, branch_id, source_system, source_checksum, source_cutover_at, template_version,
-         trainer_mappings, state, row_count, valid_count, error_count, actor_role)
+         trainer_mappings, state, row_count, valid_count, error_count, actor_role, actor_operator_id)
       values (${branch.orgId}, ${branch.branchId}, ${source}, ${checksum}, now(), 1, '{}'::jsonb,
-              'uploaded', 0, 0, 0, 'operator')`;
+              'uploaded', 0, 0, 0, 'operator', ${randomUUID()})`;
     await insertBatch('sheet-a');
     await expectSqlState(
       Promise.resolve(insertBatch('sheet-a')),
@@ -459,9 +460,9 @@ describe('import tables', () => {
     const insertCounts = (state: string, rows: number, valid: number, errors: number) => owner`
       insert into app.import_batches
         (organization_id, branch_id, source_system, source_checksum, source_cutover_at, template_version,
-         trainer_mappings, state, row_count, valid_count, error_count, actor_role)
+         trainer_mappings, state, row_count, valid_count, error_count, actor_role, actor_operator_id)
       values (${b.orgId}, ${b.branchId}, 'sheet', ${randomBytes(32)}, now(), 1, '{}'::jsonb,
-              ${state}, ${rows}, ${valid}, ${errors}, 'operator')`;
+              ${state}, ${rows}, ${valid}, ${errors}, 'operator', ${randomUUID()})`;
     await expectSqlState(Promise.resolve(insertCounts('uploaded', -1, 0, 0)), '23514', 'import_batches_counts_check');
     await expectSqlState(Promise.resolve(insertCounts('uploaded', 3, 2, 2)), '23514', 'import_batches_counts_check');
     await expectSqlState(Promise.resolve(insertCounts('validated', 3, 2, 0)), '23514', 'import_batches_reconciled_check');
@@ -471,16 +472,16 @@ describe('import tables', () => {
 
   it('applied_batch_needs_a_bound_manager_approval', async () => {
     const b = await seedBranch();
-    const staffId = await seedStaff(b.orgId);
+    const staffId = await seedManager(b);
     const digest = randomBytes(32);
     const insertApplied = (v: { approvedDigest: Buffer | null; errors?: number; approver?: string | null }) => owner`
       insert into app.import_batches
         (organization_id, branch_id, source_system, source_checksum, source_cutover_at, template_version,
          trainer_mappings, state, row_count, valid_count, error_count, validated_digest,
-         approved_by_staff_id, approved_at, approved_digest, applied_at, actor_role)
+         approved_by_staff_id, approved_at, approved_digest, applied_at, actor_role, actor_operator_id)
       values (${b.orgId}, ${b.branchId}, 'sheet', ${randomBytes(32)}, now(), 1, '{}'::jsonb, 'applied',
               2, ${2 - (v.errors ?? 0)}, ${v.errors ?? 0}, ${digest}, ${v.approver === undefined ? staffId : v.approver},
-              now(), ${v.approvedDigest}, now(), 'operator')`;
+              now(), ${v.approvedDigest}, now(), 'operator', ${randomUUID()})`;
     await expectSqlState(Promise.resolve(insertApplied({ approvedDigest: null })), '23514', 'import_batches_applied_check');
     await expectSqlState(
       Promise.resolve(insertApplied({ approvedDigest: randomBytes(32) })),

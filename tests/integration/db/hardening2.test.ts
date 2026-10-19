@@ -18,6 +18,7 @@ import {
   seedPeriod,
   seedProvider,
   seedRegularHours,
+  seedManager,
   seedStaff,
   seedType,
 } from './support/fixtures.js';
@@ -41,7 +42,7 @@ async function approvedBatch(): Promise<ApprovedBatch> {
   const b = await seedBranch();
   const batchId = await seedImportBatch(b);
   const rowId = await seedImportRow(b, batchId, 1);
-  const approver = await seedStaff(b.orgId);
+  const approver = await seedManager(b);
   const digest = randomBytes(32);
   await owner`update app.import_rows set state = 'valid' where id = ${rowId}`;
   await owner`
@@ -303,7 +304,7 @@ describe('approval versus a concurrent row insert', () => {
   it('row_insert_waits_for_an_in_flight_approval_and_is_rejected', async () => {
     const b = await seedBranch();
     const batchId = await seedImportBatch(b);
-    const approver = await seedStaff(b.orgId);
+    const approver = await seedManager(b);
     const digest = randomBytes(32);
 
     const approve = await session();
