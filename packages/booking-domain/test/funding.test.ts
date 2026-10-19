@@ -1,0 +1,91 @@
+import { describe, it, expect } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
+import { selectFundingPackage, type FundingPackage } from '../src/index.js';
+
+const SESSION = Temporal.PlainDate.from('2026-11-10');
+
+function pkg(
+  id: string,
+  o: { count?: number; used?: number; expiresOn?: string | null; purchasedAt?: string | null } = {},
+): FundingPackage {
+  return {
+    id,
+    count: o.count ?? 10,
+    used: o.used ?? 0,
+    expiresOn: o.expiresOn ? Temporal.PlainDate.from(o.expiresOn) : null,
+    purchasedAt: o.purchasedAt ? Temporal.Instant.from(o.purchasedAt) : null,
+  };
+}
+
+describe('selectFundingPackage', () => {
+  it('earliest_expiry_first', () => {
+    const r = selectFundingPackage(
+      [pkg('A', { expiresOn: '2026-12-31' }), pkg('B', { expiresOn: '2026-11-30' })],
+      SESSION,
+    );
+    expect(r).toEqual({ ok: true, packageId: 'B' });
+  });
+  it('no_expiry_last', () => {
+    const r = selectFundingPackage([pkg('A'), pkg('B', { expiresOn: '2027-06-01' })], SESSION);
+    expect(r).toEqual({ ok: true, packageId: 'B' });
+  });
+  it('inclusive_expiry_day', () => {
+    const p = [pkg('A', { expiresOn: '2026-11-10' })];
+    expect(selectFundingPackage(p, SESSION)).toEqual({ ok: true, packageId: 'A' });
+    expect(selectFundingPackage(p, Temporal.PlainDate.from('2026-11-11'))).toEqual({
+      ok: false,
+      code: 'PACKAGE_EXPIRED',
+    });
+  });
+  it('older_purchase_breaks_equal_expiry', () => {
+    const r = selectFundingPackage(
+      [
+        pkg('A', { expiresOn: '2026-12-31', purchasedAt: '2026-09-02T10:00:00Z' }),
+        pkg('B', { expiresOn: '2026-12-31', purchasedAt: '2026-09-01T10:00:00Z' }),
+      ],
+      SESSION,
+    );
+    expect(r).toEqual({ ok: true, packageId: 'B' });
+  });
+  it('older_purchase_breaks_two_no_expiry', () => {
+    const r = selectFundingPackage(
+      [pkg('A', { purchasedAt: '2026-09-02T10:00:00Z' }), pkg('B', { purchasedAt: '2026-09-01T10:00:00Z' })],
+      SESSION,
+    );
+    expect(r).toEqual({ ok: true, packageId: 'B' });
+  });
+  it('uuid_breaks_identical_purchase_time', () => {
+    const hi = '00000000-0000-4000-8000-000000000002';
+    const lo = '00000000-0000-4000-8000-000000000001';
+    const o = { expiresOn: '2026-12-31', purchasedAt: '2026-09-01T10:00:00Z' };
+    expect(selectFundingPackage([pkg(hi, o), pkg(lo, o)], SESSION)).toEqual({ ok: true, packageId: lo });
+  });
+  it('unknown_purchase_order_is_unresolved', () => {
+    const r = selectFundingPackage(
+      [pkg('A', { expiresOn: '2026-12-31' }), pkg('B', { expiresOn: '2026-12-31', purchasedAt: '2026-09-01T10:00:00Z' })],
+      SESSION,
+    );
+    expect(r).toEqual({ ok: false, code: 'POLICY_UNRESOLVED' });
+  });
+  it('null_purchase_without_tie_is_fine', () => {
+    const r = selectFundingPackage(
+      [pkg('A', { expiresOn: '2026-12-31', purchasedAt: '2026-09-01T10:00:00Z' }), pkg('B', { expiresOn: '2026-11-30' })],
+      SESSION,
+    );
+    expect(r).toEqual({ ok: true, packageId: 'B' });
+  });
+  it('exhausted_packages_skipped', () => {
+    const r = selectFundingPackage(
+      [pkg('A', { count: 5, used: 5, expiresOn: '2026-11-15' }), pkg('B', { expiresOn: '2026-12-31' })],
+      SESSION,
+    );
+    expect(r).toEqual({ ok: true, packageId: 'B' });
+  });
+  it('no_packages_or_all_exhausted_is_no_credit', () => {
+    expect(selectFundingPackage([], SESSION)).toEqual({ ok: false, code: 'NO_CREDIT' });
+    expect(selectFundingPackage([pkg('A', { count: 3, used: 3 })], SESSION)).toEqual({
+      ok: false,
+      code: 'NO_CREDIT',
+    });
+  });
+});

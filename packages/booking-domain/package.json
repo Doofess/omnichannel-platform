@@ -1,0 +1,12 @@
+{
+  "name": "@omni/booking-domain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "temporal-polyfill": "^1.0.6"
+  }
+}

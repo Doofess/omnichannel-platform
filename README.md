@@ -77,3 +77,20 @@ For pilot booking, credits, availability, staff administration and import, read 
 D143–D146 control the pilot experience: mostly white with black/yellow accents; yellow is never text on white. Dark mode swaps white and black, retains yellow and follows the device, with Account light/dark/system selection. Every role completes all authorized work on iOS/Android; trainers, consultants, receptionists and managers also use Windows-only Electron, pilot-only in its own monorepo folder (such as apps/desktop), sharing booking domain, API client and Hebrew strings. Earlier public/member web promises are revised by D146: store apps only for members, API host retained without member UI. Future main-app technology remains undecided. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.
 
 Latest technical decisions: server-managed Drizzle API transactions run domain rules; PostgreSQL constraints are the final guard, with Postgres functions not the primary mechanism (D157). Pilot hosting is selected: Supabase + Vercel Frankfurt, production Pro with seven-day PITR, staging Supabase Free + Vercel preview (D158). Local development/database tests use Supabase CLI in Docker, without cloud resources (D159). Prompt staff to register an optional passkey at first sign-in so SMS becomes the fallback; D096 remains (D160).
+
+## Development
+
+Prerequisites: Node 26 (see `.nvmrc`), pnpm 12 (via Corepack), and Docker Desktop.
+
+```sh
+pnpm install
+pnpm test
+pnpm typecheck
+pnpm db:start
+pnpm db:reset
+pnpm test:db
+pnpm db:stop
+```
+
+The local Supabase stack uses public demo keys; nothing from it goes in the repo.
+The app schema is not exposed through the Data API.

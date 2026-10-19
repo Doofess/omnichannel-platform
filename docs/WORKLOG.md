@@ -226,3 +226,11 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Gaps/next action:** docs/superpowers/plans/ and the first implementation plan are absent in this worktree. Write the first plan there, then execute it as the next step (D155); this propagation does not create a plan or product code. Native/passkey fit, actual SMS spend, counsel's residency assessment and restore/recovery evidence remain to validate; hosting selection does not close those gates.
 
 **Repository state:** branch codex/propagate-d155 in C:\dev\omni-wt-d155; all edits uncommitted, no commit run. No product scaffold, dependency, migration, resource, purchase, deployment or external message created. Protected ledger, manifest and history remain byte-identical. Handoff is recorded here within the authorized repository scope.
+
+## October 19, 2026 — Claude — plan 1 handoff (pilot foundation)
+
+**Done:** Tasks 1–14 on `feat/pilot-foundation`: monorepo, booking domain (54 tests), 11 migrations (schema, availability, appointments and credits, RLS, three hardening passes), 212 DB integration tests, CI workflow, README Development section, D161 default package expiry helper. Final local check: `pnpm test:db` 212 passed, `pnpm test` 54 passed, `pnpm typecheck` clean.
+
+**Deferred (not blocking plan 2):** approval-event and actor capture; manager-grant check on `approved_by_staff_id`; special-hours write skew (H6); `credit_overrides` appointment/member immutability; kind/type change checks after funding; INSERT-time import approval rules; DELETE of an approved batch; `hours_revision` never advanced; per-actor RLS predicates (plan 2).
+
+**Next:** CI confirmation on the PR (`supabase db start` applying migrations, pnpm 12 with `pnpm/action-setup` v6), whole-branch review, merge, then plan 2 (API).
