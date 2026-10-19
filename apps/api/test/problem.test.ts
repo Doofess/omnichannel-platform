@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { DomainError } from '@omni/booking-domain';
 import { createApp, type AppDeps } from '../src/app.js';
+import type { Db } from '../src/db/client.js';
 import { mapPgError } from '../src/http/problem.js';
 
 function testDeps(): AppDeps {
@@ -14,7 +15,7 @@ function testDeps(): AppDeps {
       VERIFY_MODE: 'fake',
       APPLE_ENABLED: false,
     },
-    db: {},
+    db: {} as Db,
     verifyJwt: async () => {
       throw new DomainError('UNAUTHENTICATED');
     },

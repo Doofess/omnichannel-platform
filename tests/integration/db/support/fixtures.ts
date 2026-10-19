@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { periodSchedule } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
+import type { ActingRole } from '../../../../apps/api/src/db/client.js';
 import { owner } from './db.js';
 
 export type Branch = { orgId: string; branchId: string };
@@ -411,15 +412,7 @@ export async function seedImportRow(
 // Actors (plan 2): a verified account, its Supabase Auth session and the staff or member record behind it.
 
 /** The roles an actor can act as. `operator` is test-only: the API never uses it. */
-// TODO(task 4): replace the literal union with `ActingRole | 'operator'` imported from the API (single definition).
-export type TestRole =
-  | 'account'
-  | 'member'
-  | 'trainer'
-  | 'consultant'
-  | 'receptionist'
-  | 'manager'
-  | 'operator';
+export type TestRole = ActingRole | 'operator';
 
 export type Actor = {
   accountId: string;

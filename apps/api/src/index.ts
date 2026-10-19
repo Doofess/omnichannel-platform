@@ -1,11 +1,14 @@
 import { DomainError } from '@omni/booking-domain';
 import { createApp } from './app.js';
+import { createDb } from './db/client.js';
 import { parseEnv } from './env.js';
 
-// Vercel entry. Tasks 4, 5 and 7 replace the placeholder deps with the real ones.
+const env = parseEnv(process.env);
+
+// Vercel entry. Tasks 5 and 7 replace the placeholder verifier and SMS client with the real ones.
 export default createApp({
-  env: parseEnv(process.env),
-  db: {},
+  env,
+  db: createDb(env.API_DATABASE_URL),
   verifyJwt: async () => {
     throw new DomainError('UNAUTHENTICATED');
   },

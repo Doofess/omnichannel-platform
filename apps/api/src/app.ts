@@ -1,10 +1,10 @@
 import { DomainError } from '@omni/booking-domain';
 import { Hono } from 'hono';
+import type { Db } from './db/client.js';
 import type { Env } from './env.js';
 import { toProblem } from './http/problem.js';
 
-// Placeholders: Tasks 4, 5 and 7 replace these with the real ports.
-export type Db = object;
+// Placeholders: Tasks 5 and 7 replace these with the real ports.
 export type JwtVerifier = (token: string) => Promise<unknown>;
 export type SupabaseVerifyClient = object;
 
