@@ -78,6 +78,12 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
           throw new DomainError('PHONE_NOT_VERIFIED');
         }
 
+        const held = await tx.execute<{ phone: string | null }>(
+          sql`select verified_phone_e164 as phone from app.app_accounts where id = app.ctx_account()`,
+        );
+        const current = held[0]?.phone;
+        if (current != null && current !== attempt.phoneE164) throw new DomainError('PHONE_CHANGE_NOT_ALLOWED');
+
         await markVerified(tx, attempt.id);
         const account = await tx.execute<{ revision: string }>(sql`
           update app.app_accounts

@@ -141,12 +141,34 @@ describe('POST /auth/phone-challenges', () => {
     expect(fake.calls).toHaveLength(0);
   });
 
-  it('a number held by another account is PHONE_ALREADY_BOUND', async () => {
+  it('sending to a number another account holds is not distinguishable at send time', async () => {
     const holder = await seedMemberActor(await seedBranch());
     const [row] = await owner`select verified_phone_e164 as p from app.app_accounts where id = ${holder.accountId}`;
     const u = await newUser();
-    await expectProblem(await issue(u, row?.['p'] as string), 409, 'PHONE_ALREADY_BOUND');
-    expect(fake.calls).toHaveLength(0);
+    const res = await issue(u, row?.['p'] as string);
+    expect(res.status).toBe(201);
+  });
+
+  it('an account with a verified number cannot start a change to a different one', async () => {
+    const u = await newUser();
+    const first = await issued(u);
+    await setEvidence(u.userId, first.phone);
+    expect((await verify(u, first.id, '123456')).status).toBe(200);
+    await clearResend(u.userId);
+    const calls = fake.calls.length;
+    await expectProblem(await issue(u, randomPhone()), 409, 'PHONE_CHANGE_NOT_ALLOWED');
+    expect(fake.calls).toHaveLength(calls);
+    expect((await issue(u, first.phone)).status).toBe(201);
+  });
+
+  it('verify refuses a change when the account gained a different verified number meanwhile', async () => {
+    const u = await newUser();
+    const { id, phone } = await issued(u);
+    const other = randomPhone();
+    await owner`update app.app_accounts set verified_phone_e164 = ${other}, phone_verified_at = now() where id = ${u.userId}`;
+    await setEvidence(u.userId, phone);
+    await expectProblem(await verify(u, id, '123456'), 409, 'PHONE_CHANGE_NOT_ALLOWED');
+    expect((await account(u.userId)).verified_phone_e164).toBe(other);
   });
 
   it('Supabase reporting phone_exists is PHONE_ALREADY_BOUND and fails the challenge', async () => {

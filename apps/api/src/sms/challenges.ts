@@ -30,18 +30,21 @@ const iso = (ts: string): string => new Date(ts).toISOString();
 
 /**
  * The send gate and the new challenge row, in one transaction (the gate holds advisory locks until commit, so
- * two concurrent senders cannot both pass). Throws RATE_LIMITED with the wait, or PHONE_ALREADY_BOUND for an
- * attach to a number another account holds. Supabase is not called here.
+ * two concurrent senders cannot both pass). Throws RATE_LIMITED with the wait, or PHONE_CHANGE_NOT_ALLOWED when the
+ * account already holds a different verified number. Whether another account holds the number is not answered here
+ * (it would be an unmetered lookup); verify answers PHONE_ALREADY_BOUND. Supabase is not called here.
  */
 export async function startChallenge(
   tx: Tx,
   input: { purpose: Purpose; phoneE164: string; branchId?: string },
 ): Promise<Issued> {
   if (input.purpose === 'phone_attach') {
-    const bound = await tx.execute<{ bound: boolean }>(
-      sql`select app.phone_bound_elsewhere(${input.phoneE164}) as bound`,
+    // A verified number is also where staff step-up codes go, so a session cannot swap it (recovery, D097).
+    const held = await tx.execute<{ phone: string | null }>(
+      sql`select verified_phone_e164 as phone from app.app_accounts where id = app.ctx_account()`,
     );
-    if (bound[0]?.bound === true) throw new DomainError('PHONE_ALREADY_BOUND');
+    const current = held[0]?.phone;
+    if (current != null && current !== input.phoneE164) throw new DomainError('PHONE_CHANGE_NOT_ALLOWED');
   }
   const gate = await tx.execute<{ wait: number }>(
     sql`select app.sms_issue_wait(${input.purpose}, ${input.phoneE164}, ${MAX_PER_HOUR}) as wait`,
