@@ -244,11 +244,13 @@ describe('actor RLS fix: appointment writes need a current trainee', () => {
     const periodId = await seedPeriod(b, trainer.profileId, '2027-01-03');
     const manager = await seedStaffActor(b, 'manager', { write: true });
     const consultant = await seedStaffActor(b, 'consultant', { write: true });
-    const cases: [Actor, string][] = [
-      [manager, '2027-01-03T10:00:00+02:00'],
-      [consultant, '2027-01-03T12:00:00+02:00'],
+    // appointments_select scoping (20261019001600): a consultant still inserts a trainer session (matrix: books
+    // trainer sessions) but, not being the provider of a consultant meeting, cannot see or update the row.
+    const cases: [Actor, string, number][] = [
+      [manager, '2027-01-03T10:00:00+02:00', 1],
+      [consultant, '2027-01-03T12:00:00+02:00', 0],
     ];
-    for (const [actor, start] of cases) {
+    for (const [actor, start, updated] of cases) {
       const seen = await dry(ctxOf(b, actor), async (tx) => {
         const id = await insertAppointment(tx, b, {
           memberId: member, staffId: trainer.staffId, profileId: trainer.profileId, typeId, periodId,
@@ -257,7 +259,7 @@ describe('actor RLS fix: appointment writes need a current trainee', () => {
         const upd = await tx`update app.appointments set updated_at = now() where id = ${id} returning id`;
         return { updated: upd.length, members: await memberIds(tx) };
       });
-      expect(seen).toEqual({ updated: 1, members: [member] });
+      expect(seen).toEqual({ updated, members: [member] });
     }
   });
 });
