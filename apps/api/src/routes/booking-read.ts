@@ -1,0 +1,488 @@
+import {
+  DomainError,
+  PILOT_TIME_ZONE,
+  effectiveDraftWindows,
+  freeWindows,
+  localDateOf,
+  offeredStarts,
+  selectFundingPackage,
+  type Window,
+} from '@omni/booking-domain';
+import { sql, type SQL } from 'drizzle-orm';
+import { Hono } from 'hono';
+import { Temporal } from 'temporal-polyfill';
+import type { AppDeps, AppEnv } from '../app.js';
+import {
+  CURSOR_NAME_ID,
+  CURSOR_TS_ID,
+  accountBranches,
+  branchHours,
+  busyRanges,
+  currentTrainer,
+  decodeCursor,
+  getAppointment,
+  loadBranch,
+  loadMember,
+  loadProfile,
+  loadType,
+  loadViewer,
+  memberDirectory,
+  memberPackages,
+  overrideWindows,
+  paginate,
+  parseLimit,
+  periodsOverlapping,
+  publishedWindows,
+  selectAppointments,
+  selectStaffProviders,
+  selectTypes,
+  templateWindows,
+  type BranchRow,
+  type TypeRow,
+  type Viewer,
+} from '../booking/load.js';
+import { toAppointment } from '../booking/project.js';
+import { withActor, type Tx } from '../db/client.js';
+import { UUID, idParam } from '../http/body.js';
+import { InvalidRequestError } from '../http/problem.js';
+import { ok, okList } from '../http/respond.js';
+
+// Booking read endpoints (plan 3, Task 4). Everything is read through withActor, so RLS decides visibility; the three
+// definer helpers (provider_busy, member_provider_directory, actor_branches) cover what RLS withholds on purpose.
+
+const MAX_RANGE_DAYS = 31;
+const RANGE_NS = BigInt(MAX_RANGE_DAYS) * 86_400n * 1_000_000_000n;
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/i;
+const KINDS = ['trainer', 'consultant'] as const;
+const TYPE_KINDS = ['trainer_session', 'consultant_meeting'] as const;
+const VIEWS = ['upcoming', 'history', 'all'] as const;
+const STATUSES = ['confirmed', 'cancelled'] as const;
+
+type Query = Record<string, string>;
+
+function invalid(field: string, message: string): never {
+  throw new InvalidRequestError([{ field, message }]);
+}
+function uuidParam(q: Query, name: string): string | undefined {
+  const v = q[name];
+  if (v === undefined) return undefined;
+  if (!UUID.test(v)) invalid(name, 'Must be a UUID.');
+  return v;
+}
+function requiredUuid(q: Query, name: string): string {
+  return uuidParam(q, name) ?? invalid(name, 'Required.');
+}
+function enumParam<T extends string>(q: Query, name: string, allowed: readonly T[]): T | undefined {
+  const v = q[name];
+  if (v === undefined) return undefined;
+  if (!(allowed as readonly string[]).includes(v)) invalid(name, `Must be one of ${allowed.join(', ')}.`);
+  return v as T;
+}
+function boolParam(q: Query, name: string): boolean | undefined {
+  const v = q[name];
+  if (v === undefined) return undefined;
+  if (v !== 'true' && v !== 'false') invalid(name, 'Must be true or false.');
+  return v === 'true';
+}
+/** An RFC 3339 instant with an explicit offset; a bare local time is not an instant. */
+function instantParam(q: Query, name: string, required: boolean): Temporal.Instant | undefined {
+  const v = q[name];
+  if (v === undefined) return required ? invalid(name, 'Required.') : undefined;
+  if (!INSTANT.test(v)) invalid(name, 'Must be an RFC 3339 timestamp with an offset.');
+  try {
+    return Temporal.Instant.from(v);
+  } catch {
+    return invalid(name, 'Must be an RFC 3339 timestamp with an offset.');
+  }
+}
+/** `from < to`, and a span of at most 31 days when `capped` (X12: TIME_RANGE_INVALID). */
+function assertRange(from: Temporal.Instant, to: Temporal.Instant, capped: boolean): void {
+  if (Temporal.Instant.compare(from, to) >= 0) throw new DomainError('TIME_RANGE_INVALID');
+  if (capped && to.epochNanoseconds - from.epochNanoseconds > RANGE_NS) throw new DomainError('TIME_RANGE_INVALID');
+}
+function nowOf(deps: Pick<AppDeps, 'now'>): Temporal.Instant {
+  return Temporal.Instant.fromEpochMilliseconds((deps.now?.() ?? new Date()).getTime());
+}
+function ts(i: Temporal.Instant): string {
+  return i.toString();
+}
+const later = (a: Temporal.Instant, b: Temporal.Instant): Temporal.Instant => (Temporal.Instant.compare(a, b) >= 0 ? a : b);
+const earlier = (a: Temporal.Instant, b: Temporal.Instant): Temporal.Instant => (Temporal.Instant.compare(a, b) <= 0 ? a : b);
+
+function branchProjection(b: BranchRow): Record<string, unknown> {
+  const out: Record<string, unknown> = { id: b.id, name_he: b.name_he };
+  if (b.name_en !== null) out['name_en'] = b.name_en;
+  out['timezone'] = b.timezone;
+  // wa.me takes the number without the leading plus
+  out['whatsapp_contact_url'] = b.whatsapp_phone_e164 === null ? null : `https://wa.me/${b.whatsapp_phone_e164.replace(/^\+/, '')}`;
+  return out;
+}
+
+function typeProjection(t: TypeRow): Record<string, unknown> {
+  return {
+    id: t.id,
+    branch_id: t.branch_id,
+    kind: t.kind,
+    name_he: t.name_he,
+    name_en: t.name_en,
+    color: t.color,
+    default_duration_minutes: t.default_duration_minutes,
+    enabled: t.enabled,
+    version: t.version,
+  };
+}
+
+type Eligibility = { bookable: boolean; reason_codes: string[]; min_notice_hours?: number | null };
+
+export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
+
+  // ------------------------------------------------------------------------------------------------ branches (X8)
+  routes.get('/branches', async (c) => {
+    const q = c.req.query();
+    const limit = parseLimit(q['limit']);
+    const after = decodeCursor(q['cursor'], CURSOR_NAME_ID);
+    const asOf = nowOf(deps);
+    const all = await withActor(deps.db, c.get('actor'), (tx) => accountBranches(tx));
+    const start =
+      after === null ? 0 : all.findIndex((b) => b.name_he > after[0]! || (b.name_he === after[0]! && b.id > after[1]!));
+    const rest = start < 0 ? [] : all.slice(start, start + limit + 1);
+    const p = paginate(rest, limit, (b) => [b.name_he, b.id]);
+    return okList(c, p.rows.map(branchProjection), { next_cursor: p.next_cursor, has_more: p.has_more, as_of: ts(asOf) });
+  });
+
+  routes.get('/branches/:branch_id', async (c) => {
+    const actor = c.get('actor');
+    const branchId = c.req.param('branch_id');
+    if (branchId === undefined || actor.branchId !== branchId) throw new DomainError('NOT_FOUND');
+    const row = await withActor(deps.db, actor, (tx) => loadBranch(tx, branchId));
+    if (row === undefined) throw new DomainError('NOT_FOUND');
+    return ok(c, branchProjection(row));
+  });
+
+  // ---------------------------------------------------------------------------------- appointment types (X11)
+  routes.get('/branches/:branch_id/appointment-types', async (c) => {
+    const actor = c.get('actor');
+    const q = c.req.query();
+    const limit = parseLimit(q['limit']);
+    const after = decodeCursor(q['cursor'], CURSOR_NAME_ID);
+    const kind = enumParam(q, 'kind', TYPE_KINDS);
+    const enabled = boolParam(q, 'enabled');
+    const asOf = nowOf(deps);
+    const result = await withActor(deps.db, actor, async (tx) => {
+      const viewer = await loadViewer(tx, actor);
+      // a member is offered only the enabled trainer-session types; its filters can narrow that, never widen it
+      const member = viewer.role === 'member';
+      if (member && ((kind !== undefined && kind !== 'trainer_session') || enabled === false)) {
+        return { rows: [], next_cursor: null, has_more: false };
+      }
+      const rows = await selectTypes(tx, {
+        kind: member ? 'trainer_session' : kind,
+        enabled: member ? true : enabled,
+        after,
+        limit: limit + 1,
+      });
+      return paginate(rows, limit, (t) => [t.name_he, t.id]);
+    });
+    return okList(c, result.rows.map(typeProjection), {
+      next_cursor: result.next_cursor,
+      has_more: result.has_more,
+      as_of: ts(asOf),
+    });
+  });
+
+  // ---------------------------------------------------------------------------------------- providers (X7)
+  routes.get('/branches/:branch_id/providers', async (c) => {
+    const actor = c.get('actor');
+    const branchId = actor.branchId!;
+    const q = c.req.query();
+    let kind = enumParam(q, 'kind', KINDS);
+    const typeId = uuidParam(q, 'appointment_type_id');
+    const memberId = uuidParam(q, 'member_id');
+    const asOf = nowOf(deps);
+
+    const data = await withActor(deps.db, actor, async (tx) => {
+      const viewer = await loadViewer(tx, actor);
+      if (typeId !== undefined) {
+        const type = await loadType(tx, typeId);
+        if (type === undefined || (viewer.role === 'member' && (!type.enabled || type.kind !== 'trainer_session'))) {
+          throw new DomainError('NOT_FOUND');
+        }
+        const implied = type.kind === 'trainer_session' ? 'trainer' : 'consultant';
+        if (kind !== undefined && kind !== implied) return [];
+        kind = implied;
+      }
+      if (viewer.role === 'member') {
+        // a member sees its assigned trainer and nobody else
+        if (kind === 'consultant') return [];
+        const dir = (await memberDirectory(tx)).filter(
+          (r) => r.assigned && r.profile_id !== null && r.provider_kind === 'trainer' && r.enabled === true,
+        );
+        return dir.map((r) => ({
+          id: r.staff_id,
+          display_name: r.display_name,
+          provider_profiles: [{ id: r.profile_id, branch_id: branchId, kind: 'trainer', enabled: true }],
+        }));
+      }
+      let trainerOnlyFor: string | null | undefined;
+      if (memberId !== undefined) {
+        if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
+        trainerOnlyFor = (await currentTrainer(tx, memberId)) ?? '00000000-0000-0000-0000-000000000000';
+      }
+      const rows = await selectStaffProviders(tx, branchId, { kind, trainerOnlyFor });
+      const byStaff = new Map<string, Record<string, unknown>>();
+      for (const r of rows) {
+        let entry = byStaff.get(r.id);
+        if (entry === undefined) {
+          entry = { id: r.id, display_name: r.display_name };
+          if (r.form_of_address !== null) entry['form_of_address'] = r.form_of_address;
+          entry['state'] = r.state;
+          entry['version'] = r.version;
+          entry['provider_profiles'] = [];
+          byStaff.set(r.id, entry);
+        }
+        (entry['provider_profiles'] as unknown[]).push({
+          id: r.profile_id,
+          branch_id: branchId,
+          kind: r.provider_kind,
+          enabled: r.enabled,
+        });
+      }
+      return [...byStaff.values()];
+    });
+    return okList(c, data, { next_cursor: null, has_more: false, as_of: ts(asOf) });
+  });
+
+  // ------------------------------------------------------------------------------------------ availability
+  routes.get('/branches/:branch_id/availability', async (c) => {
+    const actor = c.get('actor');
+    const branchId = actor.branchId!;
+    const q = c.req.query();
+    const providerId = requiredUuid(q, 'provider_staff_id');
+    const typeId = requiredUuid(q, 'appointment_type_id');
+    const memberParam = uuidParam(q, 'member_id');
+    const from = instantParam(q, 'from', true)!;
+    const to = instantParam(q, 'to', true)!;
+    let durationParam: number | undefined;
+    if (q['duration_minutes'] !== undefined) {
+      const n = /^[0-9]{1,5}$/.test(q['duration_minutes']) ? Number(q['duration_minutes']) : NaN;
+      if (!Number.isInteger(n) || n < 1 || n > 1440) invalid('duration_minutes', 'Must be an integer from 1 to 1440.');
+      durationParam = n;
+    }
+    assertRange(from, to, true);
+    const now = nowOf(deps);
+
+    const data = await withActor(deps.db, actor, async (tx) => {
+      const viewer = await loadViewer(tx, actor);
+      const isMember = viewer.role === 'member';
+      const type = await loadType(tx, typeId);
+      if (type === undefined || !type.enabled || (isMember && type.kind !== 'trainer_session')) {
+        throw new DomainError('NOT_FOUND');
+      }
+      const providerKind = type.kind === 'trainer_session' ? 'trainer' : 'consultant';
+      const duration = isMember ? type.default_duration_minutes : (durationParam ?? type.default_duration_minutes);
+      const head = {
+        provider_staff_id: providerId,
+        appointment_type_id: typeId,
+        duration_minutes: duration,
+        timezone: PILOT_TIME_ZONE,
+        from: ts(from),
+        to: ts(to),
+      };
+
+      let profileId: string;
+      let targetMemberId: string | null;
+      let minNotice: number | null = null;
+      if (isMember) {
+        targetMemberId = viewer.memberId;
+        const assigned = (await memberDirectory(tx)).find((r) => r.assigned && r.provider_kind === 'trainer');
+        if (assigned === undefined || assigned.staff_id !== providerId) {
+          // Any other provider looks the same whether it exists or not: no windows, no detail.
+          return { ...head, free_windows: [], eligibility: { bookable: false, reason_codes: ['TRAINER_NOT_ASSIGNED'] } };
+        }
+        if (assigned.profile_id === null || assigned.enabled !== true) throw new DomainError('PROVIDER_UNAVAILABLE');
+        profileId = assigned.profile_id;
+        minNotice = assigned.min_notice_hours;
+      } else {
+        const profile = await loadProfile(tx, branchId, providerId, providerKind);
+        if (profile === undefined || !profile.enabled || profile.state !== 'active') {
+          throw new DomainError('PROVIDER_UNAVAILABLE');
+        }
+        profileId = profile.profile_id;
+        targetMemberId = memberParam ?? null;
+      }
+
+      const reasons: string[] = [];
+      let fundingCode: string | null = null;
+      if (targetMemberId !== null) {
+        const member = await loadMember(tx, targetMemberId);
+        if (member === undefined) throw new DomainError('NOT_FOUND');
+        if (!member.active) reasons.push('MEMBER_INACTIVE');
+        if (type.kind === 'trainer_session') {
+          if (!isMember && (await currentTrainer(tx, targetMemberId)) !== providerId) reasons.push('TRAINER_NOT_ASSIGNED');
+          const funding = selectFundingPackage(await memberPackages(tx, targetMemberId), localDateOf(now, PILOT_TIME_ZONE));
+          if (!funding.ok) fundingCode = funding.code; // NO_CREDIT, PACKAGE_EXPIRED or POLICY_UNRESOLVED, as the booking command reports them
+        }
+      }
+      if (isMember && minNotice === null) reasons.push('NOTICE_NOT_CONFIGURED');
+
+      // Periods overlapping the range, by local date (ends_on is exclusive).
+      const fromDate = localDateOf(from, PILOT_TIME_ZONE);
+      const toDate = localDateOf(to.subtract({ nanoseconds: 1 }), PILOT_TIME_ZONE);
+      const periods = await periodsOverlapping(tx, branchId, profileId, fromDate, toDate);
+      const published = periods.filter((p) => p.state === 'published_locked');
+      if (isMember ? published.length === 0 : periods.length === 0) reasons.push('PERIOD_UNPUBLISHED');
+      if (fundingCode !== null) reasons.push(fundingCode);
+
+      const eligibility: Eligibility = { bookable: reasons.length === 0, reason_codes: reasons };
+      if (isMember) eligibility.min_notice_hours = minNotice;
+
+      // Without a configured notice a member has nothing to book against.
+      if (isMember && minNotice === null) return { ...head, free_windows: [], eligibility };
+
+      // Candidate windows: published rows for every viewer, draft periods (template, override or branch hours) for staff.
+      const windows: Window[] = await publishedWindows(tx, branchId, providerId, from, to);
+      if (!isMember) {
+        const drafts = periods.filter((p) => p.state === 'draft');
+        if (drafts.length > 0) {
+          const hours = await branchHours(tx, branchId, fromDate, toDate);
+          const template = await templateWindows(tx, profileId);
+          for (const p of drafts) {
+            windows.push(
+              ...effectiveDraftWindows({
+                period: {
+                  id: p.id,
+                  version: p.version,
+                  startsOn: Temporal.PlainDate.from(p.starts_on),
+                  endsOn: Temporal.PlainDate.from(p.ends_on),
+                  overrideMode: p.override_mode,
+                },
+                templateWindows: template,
+                overrideWindows: p.override_mode === 'replace' ? await overrideWindows(tx, p.id) : [],
+                regular: hours.regular,
+                specials: hours.specials,
+                timeZone: PILOT_TIME_ZONE,
+              }),
+            );
+          }
+        }
+      }
+
+      const clipped = windows
+        .map((w) => ({ ...w, startsAt: later(w.startsAt, from), endsAt: earlier(w.endsAt, to) }))
+        .filter((w) => Temporal.Instant.compare(w.startsAt, w.endsAt) < 0)
+        .sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
+      const busy = await busyRanges(tx, providerId, from, to);
+      // Nothing earlier than now (plus the member's notice) is offered; offeredStarts does not drop the past by itself
+      // when no notice applies (staff), so starts at or before now are removed here for everyone.
+      const lower = isMember ? now.add({ hours: minNotice! }) : now;
+      const free = freeWindows(clipped, busy)
+        .map((w) => ({ ...w, startsAt: later(w.startsAt, lower) }))
+        .filter((w) => Temporal.Instant.compare(w.startsAt, w.endsAt) < 0);
+      const offered = offeredStarts(free, duration, {
+        now,
+        minNoticeHours: isMember ? minNotice : null,
+        gridMinutes: 30,
+        timeZone: PILOT_TIME_ZONE,
+      }).filter((o) => Temporal.Instant.compare(o.startsAt, now) > 0);
+      const usable = new Set(offered.map((o) => o.window));
+      const free_windows = free
+        .filter((w) => usable.has(w))
+        .map((w) => ({
+          period_id: w.periodId,
+          state: w.state,
+          ...(w.windowId === null ? {} : { window_id: w.windowId }),
+          period_version: w.periodVersion,
+          starts_at: ts(w.startsAt),
+          ends_at: ts(w.endsAt),
+        }));
+      return { ...head, free_windows, eligibility };
+    });
+    return ok(c, data);
+  });
+
+  // ---------------------------------------------------------------------------------- appointments and calendar
+  routes.get('/branches/:branch_id/appointments', async (c) => {
+    const actor = c.get('actor');
+    const q = c.req.query();
+    const limit = parseLimit(q['limit']);
+    const after = decodeCursor(q['cursor'], CURSOR_TS_ID);
+    const view = enumParam(q, 'view', VIEWS) ?? 'upcoming';
+    const status = enumParam(q, 'status', STATUSES);
+    const providerId = uuidParam(q, 'provider_staff_id');
+    const memberId = uuidParam(q, 'member_id');
+    const from = instantParam(q, 'from', false);
+    const to = instantParam(q, 'to', false);
+    if ((from === undefined) !== (to === undefined)) invalid(from === undefined ? 'from' : 'to', 'from and to go together.');
+    if (from !== undefined && to !== undefined) assertRange(from, to, false);
+    const now = nowOf(deps);
+
+    const result = await withActor(deps.db, actor, async (tx) => {
+      const viewer = await loadViewer(tx, actor);
+      const where: SQL[] = [];
+      const asOf = ts(now);
+      if (view === 'upcoming') where.push(sql`a.status = 'confirmed' and a.ends_at > ${asOf}::timestamptz`);
+      if (view === 'history') where.push(sql`(a.status = 'cancelled' or a.ends_at <= ${asOf}::timestamptz)`);
+      if (status !== undefined) where.push(sql`a.status = ${status}`);
+      if (providerId !== undefined) where.push(sql`a.provider_staff_id = ${providerId}::uuid`);
+      // a member's member_id filter cannot reach anyone else: RLS already limits it to its own rows
+      if (memberId !== undefined && viewer.role !== 'member') where.push(sql`a.member_id = ${memberId}::uuid`);
+      if (from !== undefined && to !== undefined) {
+        where.push(sql`a.starts_at < ${ts(to)}::timestamptz and a.ends_at > ${ts(from)}::timestamptz`);
+      }
+      const rows = await selectAppointments(tx, {
+        asOf: now,
+        where,
+        order: view === 'history' ? 'desc' : 'asc',
+        after,
+        limit: limit + 1,
+      });
+      const p = paginate(rows, limit, (r) => [r.starts_at, r.id]);
+      return { ...p, items: p.rows.map((r) => toAppointment(r, viewer, now)) };
+    });
+    return okList(c, result.items, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  routes.get('/branches/:branch_id/calendar', async (c) => {
+    const actor = c.get('actor');
+    if (actor.role === 'member') throw new DomainError('STAFF_GRANT_REQUIRED');
+    const q = c.req.query();
+    const limit = parseLimit(q['limit']);
+    const after = decodeCursor(q['cursor'], CURSOR_TS_ID);
+    const from = instantParam(q, 'from', true)!;
+    const to = instantParam(q, 'to', true)!;
+    assertRange(from, to, true);
+    const providerId = uuidParam(q, 'provider_staff_id');
+    const typeId = uuidParam(q, 'appointment_type_id');
+    const now = nowOf(deps);
+
+    const result = await withActor(deps.db, actor, async (tx) => {
+      const viewer = await loadViewer(tx, actor);
+      const where: SQL[] = [
+        sql`a.status = 'confirmed'`,
+        sql`a.starts_at < ${ts(to)}::timestamptz and a.ends_at > ${ts(from)}::timestamptz`,
+      ];
+      if (providerId !== undefined) where.push(sql`a.provider_staff_id = ${providerId}::uuid`);
+      if (typeId !== undefined) where.push(sql`a.appointment_type_id = ${typeId}::uuid`);
+      const rows = await selectAppointments(tx, { asOf: now, where, order: 'asc', after, limit: limit + 1 });
+      const p = paginate(rows, limit, (r) => [r.starts_at, r.id]);
+      return { ...p, items: p.rows.map((r) => toAppointment(r, viewer, now)) };
+    });
+    return okList(c, result.items, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  routes.get('/branches/:branch_id/appointments/:id', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    const now = nowOf(deps);
+    const item = await withActor(deps.db, actor, async (tx: Tx) => {
+      const viewer: Viewer = await loadViewer(tx, actor);
+      const row = await getAppointment(tx, id, now);
+      if (row === undefined) throw new DomainError('NOT_FOUND');
+      return toAppointment(row, viewer, now);
+    });
+    return ok(c, item);
+  });
+
+  return routes;
+}

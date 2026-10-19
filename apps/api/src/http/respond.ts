@@ -13,3 +13,14 @@ export function ok(c: Context<AppEnv>, data: unknown, opts: OkOptions = {}): Res
   body.request_id = c.get('requestId');
   return c.json(body, (opts.status ?? 200) as 200);
 }
+
+export interface PageInfo {
+  next_cursor: string | null;
+  has_more: boolean;
+  as_of: string;
+}
+
+// List envelope (§5.1): {data: [...], page: {next_cursor, has_more, as_of}, request_id}.
+export function okList(c: Context<AppEnv>, data: readonly unknown[], page: PageInfo): Response {
+  return c.json({ data, page, request_id: c.get('requestId') }, 200);
+}
