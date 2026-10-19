@@ -1,0 +1,109 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { DomainError } from '@omni/booking-domain';
+import { createApp, type AppDeps } from '../src/app.js';
+import { mapPgError } from '../src/http/problem.js';
+
+function testDeps(): AppDeps {
+  return {
+    env: {
+      API_DATABASE_URL: 'postgres://localhost/test',
+      SUPABASE_URL: 'http://127.0.0.1:54321',
+      SUPABASE_JWT_ISSUER: 'http://127.0.0.1:54321/auth/v1',
+      SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
+      REQUEST_DIGEST_KEY: 'k'.repeat(32),
+      VERIFY_MODE: 'fake',
+      APPLE_ENABLED: false,
+    },
+    db: {},
+    verifyJwt: async () => {
+      throw new DomainError('UNAUTHENTICATED');
+    },
+    verify: {},
+  };
+}
+
+describe('problem+json mapping', () => {
+  let errorLog: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    errorLog.mockRestore();
+  });
+
+  it('unknown route → 404 problem+json', async () => {
+    const app = createApp(testDeps());
+    const res = await app.request('/api/v1/nope');
+    expect(res.status).toBe(404);
+    expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.code).toBe('NOT_FOUND');
+    expect(body.type).toBe('about:blank');
+    expect(body.status).toBe(404);
+    expect(body.request_id).toBe(res.headers.get('x-request-id'));
+  });
+
+  it('echoes a valid inbound x-request-id and replaces an invalid one', async () => {
+    const app = createApp(testDeps());
+    const id = crypto.randomUUID();
+    const echoed = await app.request('/api/v1/nope', { headers: { 'x-request-id': id } });
+    expect(echoed.headers.get('x-request-id')).toBe(id);
+    const replaced = await app.request('/api/v1/nope', { headers: { 'x-request-id': 'not-a-uuid' } });
+    expect(replaced.headers.get('x-request-id')).not.toBe('not-a-uuid');
+  });
+
+  it("DomainError('VERSION_CONFLICT') thrown in a route → 409", async () => {
+    const app = createApp(testDeps());
+    app.get('/api/v1/_boom', () => {
+      throw new DomainError('VERSION_CONFLICT');
+    });
+    const res = await app.request('/api/v1/_boom');
+    expect(res.status).toBe(409);
+    expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+    expect(((await res.json()) as { code: string }).code).toBe('VERSION_CONFLICT');
+  });
+
+  it('success responses carry request id and no-store', async () => {
+    const app = createApp(testDeps());
+    app.get('/api/v1/_ok', (c) => c.json({ ok: true }));
+    const res = await app.request('/api/v1/_ok');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('mapPgError maps P0001 messages equal to §6 codes', () => {
+    expect(mapPgError({ code: 'P0001', message: 'NO_CREDIT' }).code).toBe('NO_CREDIT');
+  });
+
+  it('mapPgError maps 23P01 to SLOT_UNAVAILABLE', () => {
+    expect(mapPgError({ code: '23P01' }).code).toBe('SLOT_UNAVAILABLE');
+  });
+
+  it('mapPgError maps LEDGER_MISMATCH to TEMPORARILY_UNAVAILABLE', () => {
+    expect(mapPgError({ code: 'P0001', message: 'LEDGER_MISMATCH' }).code).toBe('TEMPORARILY_UNAVAILABLE');
+    expect(errorLog).toHaveBeenCalled();
+  });
+
+  it('unknown P0001 message → TEMPORARILY_UNAVAILABLE', () => {
+    expect(mapPgError({ code: 'P0001', message: 'SOMETHING_NEW' }).code).toBe('TEMPORARILY_UNAVAILABLE');
+  });
+
+  it('42501 permission denied → TEMPORARILY_UNAVAILABLE and does not leak SQL text', async () => {
+    const app = createApp(testDeps());
+    app.get('/api/v1/_pg', () => {
+      throw Object.assign(new Error('permission denied for table appointments'), { code: '42501' });
+    });
+    const res = await app.request('/api/v1/_pg');
+    expect(res.status).toBe(503);
+    const text = await res.text();
+    expect(JSON.parse(text).code).toBe('TEMPORARILY_UNAVAILABLE');
+    expect(text).not.toContain('permission');
+    expect(text).not.toContain('appointments');
+  });
+
+  it('finds the SQLSTATE on a wrapped cause (drizzle wraps driver errors)', () => {
+    const wrapped = new Error('Failed query', { cause: { code: '23P01' } });
+    expect(mapPgError(wrapped).code).toBe('SLOT_UNAVAILABLE');
+  });
+});

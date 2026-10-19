@@ -15,6 +15,14 @@ export default defineConfig({
           include: ['tests/integration/db/**/*.test.ts'],
           fileParallelism: false,
           globalSetup: ['tests/integration/db/support/global-setup.ts'],
+          testTimeout: 30000,
+        },
+      },
+      {
+        test: {
+          name: 'api',
+          include: ['apps/api/test/**/*.test.ts'],
+          fileParallelism: false,
           globalSetup: ['tests/integration/db/support/global-setup.ts'],
           testTimeout: 30000,
         },

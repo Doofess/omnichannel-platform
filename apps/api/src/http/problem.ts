@@ -1,0 +1,76 @@
+import { DomainError, ERROR_HTTP_STATUS, type ErrorCode } from '@omni/booking-domain';
+import { HTTPException } from 'hono/http-exception';
+import { ZodError } from 'zod';
+
+// Integrity alarms raised by triggers: logged, never shown.
+const INTEGRITY_ALARMS = new Set(['LEDGER_MISMATCH', 'FUNDING_MISMATCH', 'APPEND_ONLY']);
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+
+function isErrorCode(value: unknown): value is ErrorCode {
+  return typeof value === 'string' && Object.hasOwn(ERROR_HTTP_STATUS, value);
+}
+
+// Driver errors reach us bare (postgres.js) or wrapped (drizzle puts them in `cause`).
+function findPgError(err: unknown): { code: string; message?: unknown } | undefined {
+  let cur: unknown = err;
+  for (let depth = 0; depth < 5 && typeof cur === 'object' && cur !== null; depth += 1) {
+    const code = (cur as { code?: unknown }).code;
+    if (typeof code === 'string' && SQLSTATE.test(code)) {
+      return { code, message: (cur as { message?: unknown }).message };
+    }
+    cur = (cur as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+// Maps a database error to a §6 code. Anything that is not a known
+// business code becomes TEMPORARILY_UNAVAILABLE; the SQL text stays in the log.
+export function mapPgError(err: unknown): DomainError {
+  const pg = findPgError(err);
+  if (pg?.code === 'P0001' && isErrorCode(pg.message) && !INTEGRITY_ALARMS.has(pg.message)) {
+    return new DomainError(pg.message);
+  }
+  if (pg?.code === '23P01') return new DomainError('SLOT_UNAVAILABLE');
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      event: 'unmapped_pg_error',
+      sqlstate: pg?.code ?? null,
+      // P0001 text is our own code or an alarm name; other messages may carry SQL text.
+      pg_message: pg?.code === 'P0001' ? String(pg.message) : undefined,
+    }),
+  );
+  return new DomainError('TEMPORARILY_UNAVAILABLE');
+}
+
+const PROBLEM_HEADERS = {
+  'content-type': 'application/problem+json',
+  'cache-control': 'private, no-store',
+} as const;
+
+function problem(code: ErrorCode, detail: string, requestId: string, extra: Record<string, unknown> = {}): Response {
+  const status = ERROR_HTTP_STATUS[code];
+  const body = { type: 'about:blank', title: code, status, code, detail, request_id: requestId, ...extra };
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...PROBLEM_HEADERS, 'x-request-id': requestId },
+  });
+}
+
+export function toProblem(err: unknown, requestId: string): Response {
+  if (err instanceof DomainError) {
+    return problem(err.code, err.message === err.code ? 'Request failed.' : err.message, requestId);
+  }
+  if (err instanceof ZodError) {
+    const field_errors = err.issues.map((i) => ({ field: i.path.join('.'), message: i.message }));
+    return problem('INVALID_REQUEST', 'Request validation failed.', requestId, { field_errors });
+  }
+  if (err instanceof HTTPException) {
+    if (err.status === 404) return problem('NOT_FOUND', 'Not found.', requestId);
+    if (err.status === 400) return problem('INVALID_REQUEST', 'Malformed request.', requestId);
+    if (err.status === 401) return problem('UNAUTHENTICATED', 'Authentication required.', requestId);
+    if (err.status === 403) return problem('FORBIDDEN', 'Forbidden.', requestId);
+  }
+  const mapped = mapPgError(err);
+  return problem(mapped.code, mapped.code === 'TEMPORARILY_UNAVAILABLE' ? 'Temporarily unavailable.' : 'Request failed.', requestId);
+}

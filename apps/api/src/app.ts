@@ -1,0 +1,42 @@
+import { DomainError } from '@omni/booking-domain';
+import { Hono } from 'hono';
+import type { Env } from './env.js';
+import { toProblem } from './http/problem.js';
+
+// Placeholders: Tasks 4, 5 and 7 replace these with the real ports.
+export type Db = object;
+export type JwtVerifier = (token: string) => Promise<unknown>;
+export type SupabaseVerifyClient = object;
+
+export interface AppDeps {
+  env: Env;
+  db: Db;
+  verifyJwt: JwtVerifier;
+  verify: SupabaseVerifyClient;
+  now?: () => Date;
+}
+
+export type AppEnv = { Variables: { requestId: string } };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function createApp(deps: AppDeps): Hono<AppEnv> {
+  void deps; // route modules receive deps as later tasks mount them
+  const app = new Hono<AppEnv>();
+
+  app.use('*', async (c, next) => {
+    const inbound = c.req.header('x-request-id');
+    const requestId = inbound !== undefined && UUID.test(inbound) ? inbound : crypto.randomUUID();
+    c.set('requestId', requestId);
+    c.header('x-request-id', requestId);
+    c.header('Cache-Control', 'private, no-store');
+    await next();
+  });
+
+  // Sub-apps are mounted under /api/v1 by later tasks.
+
+  app.onError((err, c) => toProblem(err, c.get('requestId')));
+  app.notFound((c) => toProblem(new DomainError('NOT_FOUND'), c.get('requestId')));
+
+  return app;
+}
