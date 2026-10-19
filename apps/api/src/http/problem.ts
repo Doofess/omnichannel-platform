@@ -4,6 +4,8 @@ import { ZodError } from 'zod';
 
 // Integrity alarms raised by triggers: logged, never shown.
 const INTEGRITY_ALARMS = new Set(['LEDGER_MISMATCH', 'FUNDING_MISMATCH', 'APPEND_ONLY']);
+// Guards only an API defect can trip: the client gets INTERNAL_ERROR (500), the cause stays in the log.
+const INTERNAL_GUARDS = new Set(['SMS_CHALLENGE_IMMUTABLE']);
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 
 function isErrorCode(value: unknown): value is ErrorCode {
@@ -29,6 +31,10 @@ export function mapPgError(err: unknown): DomainError {
   const pg = findPgError(err);
   if (pg?.code === 'P0001' && isErrorCode(pg.message) && !INTEGRITY_ALARMS.has(pg.message)) {
     return new DomainError(pg.message);
+  }
+  if (pg?.code === 'P0001' && typeof pg.message === 'string' && INTERNAL_GUARDS.has(pg.message)) {
+    console.error(JSON.stringify({ level: 'error', event: 'internal_guard_violation', guard: pg.message }));
+    return new DomainError('INTERNAL_ERROR');
   }
   if (pg?.code === '23P01') return new DomainError('SLOT_UNAVAILABLE');
   console.error(

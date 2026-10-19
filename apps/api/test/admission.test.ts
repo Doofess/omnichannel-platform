@@ -118,9 +118,64 @@ describe('POST /me/admission-checks', () => {
     expect(((await res.json()) as Body).data).toEqual({ state: 'revoked', branch_whatsapp_url: 'https://wa.me/972500000001' });
   });
 
-  it('an unknown branch is 404 NOT_FOUND', async () => {
+  it('an unknown branch answers 200 pending, like a branch that does not know the phone (no 404 oracle)', async () => {
     const u = await user();
-    await expectProblem(await check(u.token, { branch_id: randomUUID() }), 404, 'NOT_FOUND');
+    const res = await check(u.token, { branch_id: randomUUID() });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Body).data).toEqual({ state: 'pending', branch_whatsapp_url: null });
+  });
+
+  it('an unknown branch hits the same preconditions as a real one', async () => {
+    const u = await user();
+    await owner`update app.app_accounts set verified_phone_e164 = null, phone_verified_at = null where id = ${u.accountId}`;
+    await expectProblem(await check(u.token, { branch_id: randomUUID() }), 403, 'PHONE_NOT_VERIFIED');
+    const locked = await user();
+    await owner`update app.app_accounts set access_state = 'recovery_locked' where id = ${locked.accountId}`;
+    await expectProblem(await check(locked.token, { branch_id: randomUUID() }), 409, 'RECOVERY_IN_PROGRESS');
+  });
+
+  it('checks are rate limited per account whether the branch is known or not', async () => {
+    const b = await seedBranch();
+    const u = await user();
+    const other = await user();
+    let limited = 0;
+    for (let i = 0; i < 14; i += 1) {
+      const res = await check(u.token, { branch_id: i % 2 === 0 ? randomUUID() : b.branchId });
+      if (res.status === 429) {
+        limited += 1;
+        expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+      }
+    }
+    expect(limited).toBeGreaterThan(0);
+    // another account is not affected
+    expect((await check(other.token, { branch_id: randomUUID() })).status).toBe(200);
+    // and the limited account is limited for a real branch too
+    expect((await check(u.token, { branch_id: b.branchId })).status).toBe(429);
+  });
+
+  it('known and unknown branches reach 429 at the same request (no cap oracle)', async () => {
+    const b = await seedBranch();
+    const statuses = async (pick: () => string) => {
+      const u = await user();
+      const out: number[] = [];
+      for (let i = 0; i < 13; i += 1) out.push((await check(u.token, { branch_id: pick() })).status);
+      return out;
+    };
+    const known = await statuses(() => b.branchId);
+    const unknown = await statuses(() => randomUUID());
+    expect(known).toEqual(unknown);
+    expect(known.indexOf(429)).toBeGreaterThan(0);
+  });
+
+  it('an unknown branch replays under its idempotency key and still needs one', async () => {
+    const u = await user();
+    const branch_id = randomUUID();
+    const key = randomUUID();
+    const first = await check(u.token, { branch_id }, key);
+    const replay = await check(u.token, { branch_id }, key);
+    expect(first.status).toBe(200);
+    expect(await replay.json()).toMatchObject({ data: { state: 'pending' } });
+    await expectProblem(await check(u.token, { branch_id }, null), 400, 'IDEMPOTENCY_KEY_REQUIRED');
   });
 
   it('rejects a bad body: missing, malformed or unknown fields, and extra actor fields', async () => {

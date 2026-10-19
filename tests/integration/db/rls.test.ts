@@ -283,7 +283,8 @@ describe('rls structure: every app table', () => {
       const ps = forTable(t);
       expect(ps.length, `${t} has no policy`).toBeGreaterThan(0);
       // D162: these tables also let the acting account see its own rows, so ctx_account is expected there
-      const accountAware = ['member_auth_bindings', 'admission_events', 'recovery_requests'].includes(t);
+      // audit_log_insert binds the acting account to the row it writes
+      const accountAware = ['member_auth_bindings', 'admission_events', 'recovery_requests', 'audit_log'].includes(t);
       const [must, scoped] = scopeOf(t);
       const mustNot = accountAware ? scoped.filter((m) => m !== 'ctx_account') : scoped;
       for (const p of ps) {
@@ -514,8 +515,11 @@ describe('tenant isolation', () => {
         values (${randomUUID()}, ${y}, 0, now(), 0, now() + interval '1 day')`),
       '42501',
     );
-    const upd = await asApi(ctx(x), (tx) => tx`update app.session_access set state = 'revoked' where account_id = ${y}`);
-    expect(upd.count).toBe(0);
+    // session_access has no UPDATE grant for the API at all: another account's row is refused outright
+    await expectSqlState(
+      asApi(ctx(x), (tx) => tx`update app.session_access set state = 'revoked' where account_id = ${y}`),
+      '42501',
+    );
     await expectSqlState(
       asApi(ctx(x), (tx) => tx`update app.device_push_tokens set account_id = ${y} where account_id = ${x}`),
       '42501',
@@ -551,6 +555,8 @@ describe('roles and grants', () => {
     expect(await statusOf(id)).toBe('confirmed');
   });
 
+  const SECURITY_STATE_TABLES = ['session_access', 'app_accounts'];
+
   it('privilege_matrix_per_table_class', async () => {
     const rows = await asApiRaw(
       (tx) => tx`
@@ -571,8 +577,10 @@ describe('roles and grants', () => {
       const appendOnly = (APPEND_ONLY as readonly string[]).includes(t);
       expect(r, t).toMatchObject({
         sel: true,
-        ins: true,
-        upd: !appendOnly,
+        // session and account rows are created by app.register_session only: no INSERT privilege at all
+        ins: !SECURITY_STATE_TABLES.includes(t),
+        // session_access takes no UPDATE at all; app_accounts only on two columns (asserted below)
+        upd: !appendOnly && !SECURITY_STATE_TABLES.includes(t),
         del: (CONFIG_DELETABLE as readonly string[]).includes(t),
         trunc: false,
         refs: false,
@@ -667,13 +675,15 @@ describe('roles and grants', () => {
             or has_table_privilege('service_role', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))`,
     );
     expect(tables.map((r) => r['t'])).toEqual([]);
-    // no column-level grants at all (they would sidestep the table-level matrix)
+    // no column-level grants except the two preference columns of app_accounts (they would sidestep the
+    // table-level matrix); security state is written by SECURITY DEFINER functions only
     const cols = await asApiRaw(
-      (tx) => tx`select count(*)::int as n from pg_attribute a join pg_class c on c.oid = a.attrelid
+      (tx) => tx`select c.relname::text || '.' || a.attname::text as col
+                 from pg_attribute a join pg_class c on c.oid = a.attrelid
                  join pg_namespace n on n.oid = c.relnamespace
-                 where n.nspname = 'app' and a.attacl is not null`,
+                 where n.nspname = 'app' and a.attacl is not null order by 1`,
     );
-    expect(cols[0]?.['n']).toBe(0);
+    expect(cols.map((r) => r['col'])).toEqual(['app_accounts.form_of_address', 'app_accounts.preferred_language']);
     // the Data API is configured without the app schema
     const config = readFileSync(new URL('../../../supabase/config.toml', import.meta.url), 'utf8');
     const m = /^schemas\s*=\s*\[([^\]]*)\]/m.exec(config);

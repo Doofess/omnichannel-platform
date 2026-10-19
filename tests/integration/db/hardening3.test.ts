@@ -403,14 +403,12 @@ describe('un-approving an import batch', () => {
     ).resolves.toBeDefined();
     const fresh = randomBytes(32);
     await expect(
-      asApi(
-        ctxOf(w.b, operatorActor()),
-        (tx) => tx`
+      // owner write: an operator may no longer set the approver (FORBIDDEN), the column-set guard is the point here
+      owner`
           update app.import_batches
           set state = 'validated', validated_digest = ${fresh}, approved_by_staff_id = ${w.approver},
               approved_at = now(), approved_digest = ${fresh}
           where id = ${w.batchId}`,
-      ),
     ).resolves.toBeDefined();
   });
 
@@ -515,13 +513,11 @@ describe('approving an import batch needs all three approval columns', () => {
   it('all_three_set_with_a_matching_digest_is_accepted', async () => {
     const v = await validated();
     await expect(
-      asApi(
-        ctxOf(v.b, operatorActor()),
-        (tx) => tx`
+      // owner write: an operator may no longer set the approver (FORBIDDEN), the column-set guard is the point here
+      owner`
           update app.import_batches
           set approved_digest = ${v.digest}, approved_by_staff_id = ${v.staffId}, approved_at = now()
           where id = ${v.batchId}`,
-      ),
     ).resolves.toBeDefined();
     const [r] = await owner`select approved_by_staff_id from app.import_batches where id = ${v.batchId}`;
     expect(r?.['approved_by_staff_id']).toBe(v.staffId);

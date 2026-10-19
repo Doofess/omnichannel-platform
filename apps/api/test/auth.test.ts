@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK } from 'jose';
-import { afterAll, describe, expect, it } from 'vitest';
+import { createLocalJWKSet, errors, exportJWK, generateKeyPair, type JWK } from 'jose';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { isRecoveryAllowed } from '../src/auth/actor.js';
 import { createJwtVerifier } from '../src/auth/jwt.js';
 import { owner } from '../../../tests/integration/db/support/db.js';
@@ -314,5 +314,86 @@ describe('session fence', () => {
     expect(isRecoveryAllowed('GET', '/api/v1/me/')).toBe(false);
     expect(isRecoveryAllowed('GET', '/api/v1/auth/signout')).toBe(false);
     expect(isRecoveryAllowed('GET', '/api/v1/branches/x/whoami')).toBe(false);
+  });
+});
+
+describe('JWKS unavailable is a retry, not a rejection', () => {
+  const failing = (err: unknown) => {
+    const calls = { n: 0 };
+    const jwks = (async () => {
+      calls.n += 1;
+      throw err;
+    }) as unknown as Parameters<typeof createJwtVerifier>[0]['jwks'];
+    return { jwks, calls };
+  };
+
+  const causes: [string, () => unknown][] = [
+    ['a JWKS timeout', () => new errors.JWKSTimeout()],
+    ['a non-2xx answer', () => new errors.JOSEError('Expected 200 OK from the JSON Web Key Set HTTP response')],
+    ['an unusable JWKS document', () => new errors.JWKSInvalid('JSON Web Key Set malformed')],
+    ['a network failure', () => new TypeError('fetch failed')],
+    ['an aborted fetch', () => new DOMException('This operation was aborted', 'AbortError')],
+    ['a fetch timeout', () => new DOMException('The operation timed out', 'TimeoutError')],
+  ];
+
+  it.each(causes)('%s → 503 TEMPORARILY_UNAVAILABLE with Retry-After', async (_name, make) => {
+    const { jwks } = failing(make());
+    const flaky = testApp({ verifyJwt: createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks }) });
+    try {
+      const { userId, sessionId } = await newUnregisteredUser();
+      const token = await signToken({ sub: userId, session_id: sessionId });
+      const res = await flaky.app.request(WHOAMI, { headers: { authorization: `Bearer ${token}` } });
+      await expectProblem(res, 503, 'TEMPORARILY_UNAVAILABLE');
+      expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+      // nothing was registered for a request that could not be judged
+      expect(await count(owner`select count(*)::int as n from app.app_accounts where id = ${userId}`)).toBe(0);
+    } finally {
+      await flaky.db.$client.end({ timeout: 1 });
+    }
+  });
+
+  it.each([
+    ['a plain Error', () => new Error('resolver bug')],
+    ['a RangeError', () => new RangeError('bad index')],
+    ['a generic JOSE error that is not the non-2xx answer', () => new errors.JOSEError('something else')],
+    ['a thrown string', () => 'oops'],
+  ] as [string, () => unknown][])('%s from the key resolver → 500 INTERNAL_ERROR, logged, never 401 or 503', async (_n, make) => {
+    const { jwks } = failing(make());
+    const flaky = testApp({ verifyJwt: createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks }) });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { userId, sessionId } = await newUnregisteredUser();
+      const token = await signToken({ sub: userId, session_id: sessionId });
+      const res = await flaky.app.request(WHOAMI, { headers: { authorization: `Bearer ${token}` } });
+      await expectProblem(res, 500, 'INTERNAL_ERROR');
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('jwks_resolver_error'));
+      expect(await count(owner`select count(*)::int as n from app.app_accounts where id = ${userId}`)).toBe(0);
+    } finally {
+      log.mockRestore();
+      await flaky.db.$client.end({ timeout: 1 });
+    }
+  });
+
+  it('an unknown key id stays 401 (JWKSNoMatchingKey)', async () => {
+    const { jwks } = failing(new errors.JWKSNoMatchingKey());
+    const verify = createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks });
+    const token = await signToken({ sub: randomUUID(), session_id: randomUUID() });
+    await expect(verify(token)).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+  });
+
+  it('a bad signature, an expired token and wrong claims stay 401 with the key set healthy', async () => {
+    const verify = createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks: localJwks });
+    const sub = randomUUID();
+    const session_id = randomUUID();
+    const now = Math.floor(Date.now() / 1000);
+    const good = await signToken({ sub, session_id });
+    const tampered = `${good.slice(0, -4)}AAAA`;
+    const bad = [
+      tampered,
+      await signToken({ sub, session_id, exp: now - 60 }),
+      await signToken({ sub, session_id, iss: 'https://evil.example.invalid' }),
+      await signToken({ sub, session_id, role: 'anon' }),
+    ];
+    for (const t of bad) await expect(verify(t)).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
   });
 });

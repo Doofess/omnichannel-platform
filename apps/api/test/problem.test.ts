@@ -35,7 +35,7 @@ describe('problem+json mapping', () => {
 
   it('unknown route → 404 problem+json', async () => {
     const app = createApp(testDeps());
-    const res = await app.request('/api/v1/nope');
+    const res = await app.request('/nope');
     expect(res.status).toBe(404);
     expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
@@ -49,18 +49,18 @@ describe('problem+json mapping', () => {
   it('echoes a valid inbound x-request-id and replaces an invalid one', async () => {
     const app = createApp(testDeps());
     const id = crypto.randomUUID();
-    const echoed = await app.request('/api/v1/nope', { headers: { 'x-request-id': id } });
+    const echoed = await app.request('/nope', { headers: { 'x-request-id': id } });
     expect(echoed.headers.get('x-request-id')).toBe(id);
-    const replaced = await app.request('/api/v1/nope', { headers: { 'x-request-id': 'not-a-uuid' } });
+    const replaced = await app.request('/nope', { headers: { 'x-request-id': 'not-a-uuid' } });
     expect(replaced.headers.get('x-request-id')).not.toBe('not-a-uuid');
   });
 
   it("DomainError('VERSION_CONFLICT') thrown in a route → 409", async () => {
     const app = createApp(testDeps());
-    app.get('/api/v1/_boom', () => {
+    app.get('/_boom', () => {
       throw new DomainError('VERSION_CONFLICT');
     });
-    const res = await app.request('/api/v1/_boom');
+    const res = await app.request('/_boom');
     expect(res.status).toBe(409);
     expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
     expect(((await res.json()) as { code: string }).code).toBe('VERSION_CONFLICT');
@@ -68,8 +68,8 @@ describe('problem+json mapping', () => {
 
   it('success responses carry request id and no-store', async () => {
     const app = createApp(testDeps());
-    app.get('/api/v1/_ok', (c) => c.json({ ok: true }));
-    const res = await app.request('/api/v1/_ok');
+    app.get('/_ok', (c) => c.json({ ok: true }));
+    const res = await app.request('/_ok');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(res.headers.get('x-request-id')).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -91,12 +91,26 @@ describe('problem+json mapping', () => {
     expect(mapPgError({ code: 'P0001', message: 'SOMETHING_NEW' }).code).toBe('TEMPORARILY_UNAVAILABLE');
   });
 
+  it('an internal guard code becomes INTERNAL_ERROR (500), is logged, and never shows its name', async () => {
+    expect(mapPgError({ code: 'P0001', message: 'SMS_CHALLENGE_IMMUTABLE' }).code).toBe('INTERNAL_ERROR');
+    expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('internal_guard_violation'));
+    const app = createApp(testDeps());
+    app.get('/_guard', () => {
+      throw Object.assign(new Error('SMS_CHALLENGE_IMMUTABLE'), { code: 'P0001' });
+    });
+    const res = await app.request('/_guard');
+    expect(res.status).toBe(500);
+    const text = await res.text();
+    expect(JSON.parse(text).code).toBe('INTERNAL_ERROR');
+    expect(text).not.toContain('IMMUTABLE');
+  });
+
   it('42501 permission denied → TEMPORARILY_UNAVAILABLE and does not leak SQL text', async () => {
     const app = createApp(testDeps());
-    app.get('/api/v1/_pg', () => {
+    app.get('/_pg', () => {
       throw Object.assign(new Error('permission denied for table appointments'), { code: '42501' });
     });
-    const res = await app.request('/api/v1/_pg');
+    const res = await app.request('/_pg');
     expect(res.status).toBe(503);
     const text = await res.text();
     expect(JSON.parse(text).code).toBe('TEMPORARILY_UNAVAILABLE');

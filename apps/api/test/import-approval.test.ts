@@ -332,6 +332,41 @@ describe('GET /branches/:branch_id/import-batches/:id', () => {
     expect(body.data?.issues_sample[0]).toEqual({ row_number: 1, issues: [{ field: 'phone_e164', code: 'duplicate' }] });
   });
 
+  it('issues_sample carries issue codes and field names only, never values', async () => {
+    const b = await seedBranch();
+    const batchId = await seedImportBatch(b);
+    const id = await seedImportRow(b, batchId, 1);
+    await owner`
+      update app.import_rows set state = 'error', issues = ${owner.json([
+        { field: 'phone_e164', code: 'duplicate', value: '+972500000042', message: 'Dana Levi is listed twice' },
+        { field: '+972500000043', code: 'Dana Levi' },
+        'free text +972500000044',
+        { field: 'display_name', code: 'missing' },
+        { field: 'dana.levi', code: 'dana.levi' },
+        { field: 'display_name', code: 'dana_levi' },
+        { field: 'phone_e164', code: 'zero_credit' },
+      ])}::jsonb
+      where id = ${id}`;
+    await owner`update app.import_batches set row_count = 1, valid_count = 0, error_count = 1 where id = ${batchId}`;
+    const m = await managerActor(b);
+    const res = await show(m, b, batchId);
+    const text = await res.text();
+    expect(text).not.toContain('972500000');
+    expect(text).not.toContain('Dana');
+    expect((JSON.parse(text) as Body).data?.issues_sample[0]).toEqual({
+      row_number: 1,
+      issues: [
+        { field: 'phone_e164', code: 'duplicate' },
+        { field: 'unknown', code: 'unknown' },
+        { field: 'unknown', code: 'unknown' },
+        { field: 'display_name', code: 'missing' },
+        { field: 'unknown', code: 'unknown' },
+        { field: 'display_name', code: 'unknown' },
+        { field: 'phone_e164', code: 'zero_credit' },
+      ],
+    });
+  });
+
   it('GET needs a manager with step-up', async () => {
     const v = await validated();
     const t = await seedStaffActor(v.b, 'trainer');

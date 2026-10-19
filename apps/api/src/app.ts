@@ -34,6 +34,15 @@ export type AppEnv = { Variables: { requestId: string; session: SessionInfo; act
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The public surface: GET /auth/configuration reads no token and returns only what a sign-in screen needs. */
+export const PUBLIC_ROUTES: readonly { method: string; path: string }[] = [
+  { method: 'GET', path: '/api/v1/auth/configuration' },
+];
+
+function isPublicRoute(method: string, path: string): boolean {
+  return PUBLIC_ROUTES.some((r) => r.method === method && r.path === path);
+}
+
 export function createApp(deps: AppDeps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
@@ -47,32 +56,26 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     await next();
   });
 
-  app.use('/api/v1/operations/*', authMiddleware(deps), actingRoleMiddleware(deps));
+  // One guard in front of everything under /api/v1: a route mounted later is authenticated by default.
+  // The only way out is the explicit allowlist below; adding to it is a deliberate act.
+  const authenticate = authMiddleware(deps);
+  const resolveActor = actingRoleMiddleware(deps);
+  app.use('/api/v1/*', async (c, next) => {
+    if (isPublicRoute(c.req.method, c.req.path)) {
+      await next();
+      return;
+    }
+    await authenticate(c, async () => {
+      await resolveActor(c, next);
+    });
+  });
   app.route('/api/v1/operations', operationsRoutes(deps));
-  for (const base of ['/api/v1/auth/phone-challenges', '/api/v1/auth/staff-challenges']) {
-    app.use(base, authMiddleware(deps), actingRoleMiddleware(deps));
-    app.use(`${base}/*`, authMiddleware(deps), actingRoleMiddleware(deps));
-  }
   app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
   app.route('/api/v1/auth/staff-challenges', staffChallengeRoutes(deps));
-  app.use('/api/v1/me/admission-checks', authMiddleware(deps), actingRoleMiddleware(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
-  // GET /auth/configuration is the only public route: no token is read, so it is mounted without the guards.
   app.route('/api/v1', configurationRoutes(deps));
-  const accountPaths = [
-    '/api/v1/me',
-    '/api/v1/me/signup-profile',
-    '/api/v1/me/preferences',
-    '/api/v1/auth/signout',
-    '/api/v1/me/passkey-enrollments',
-    '/api/v1/me/passkey-enrollments/*',
-    '/api/v1/auth/passkey-signin-challenges',
-    '/api/v1/auth/passkey-signin-challenges/*',
-  ];
-  for (const path of accountPaths) app.use(path, authMiddleware(deps), actingRoleMiddleware(deps));
   app.route('/api/v1', accountRoutes(deps));
   app.route('/api/v1', passkeyRoutes(deps));
-  app.use('/api/v1/branches/:branch_id/import-batches/*', authMiddleware(deps), actingRoleMiddleware(deps));
   app.route('/api/v1', importRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 

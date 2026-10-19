@@ -35,25 +35,12 @@ export async function resolveSession(db: Db, token: VerifiedToken): Promise<Sess
     );
     if (live[0]?.live !== true) throw new DomainError('SESSION_REVOKED');
 
-    await tx.execute(
-      sql`insert into app.app_accounts (id) values (${accountId}::uuid) on conflict (id) do nothing`,
-    );
-    // Register a session only if it is new to a live account AND was created after the account's last epoch
-    // bump. A session created before a bump or recovery lock that the API never saw would otherwise take the
-    // post-bump epoch and become valid. Already registered sessions keep their row (on conflict do nothing)
-    // and are judged by the epoch comparison below. signed_in_at is the Auth session's creation time; the
-    // token iat moves with every refresh and cannot date the sign-in.
-    await tx.execute(sql`
-      insert into app.session_access
-        (id, account_id, security_epoch, signed_in_at, phone_proof_revision, expires_at)
-      select ${sessionId}::uuid, a.id, a.security_epoch, s.created_at,
-             a.phone_proof_revision, now() + interval '30 days'
-      from app.app_accounts a
-      cross join (select app.auth_session_created_at(${sessionId}::uuid, ${accountId}::uuid) as created_at) s
-      where a.id = ${accountId}::uuid
-        and a.access_state = 'enabled'
-        and s.created_at >= a.security_epoch_changed_at
-      on conflict (id) do nothing`);
+    // Registration runs inside app.register_session: the API role cannot insert session or account rows itself,
+    // so every security column takes its canonical value there. The function registers a session only if it is
+    // new to a live, enabled account AND was created after the account's last epoch bump (a session from before
+    // a bump or recovery lock that the API never saw would otherwise take the post-bump epoch and become valid).
+    // Already registered sessions keep their row and are judged by the epoch comparison below.
+    await tx.execute(sql`select app.register_session(${sessionId}::uuid)`);
 
     const rows = await tx.execute<SessionRow>(sql`
       select s.state, s.security_epoch::text as session_epoch, a.security_epoch::text as account_epoch,

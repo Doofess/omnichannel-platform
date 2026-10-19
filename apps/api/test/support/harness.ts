@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey, type JWK } from 'jose';
 import { createApp, type AppDeps, type SupabaseVerifyClient } from '../../src/app.js';
-import { actingRoleMiddleware, authMiddleware } from '../../src/auth/actor.js';
 import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
 import { createDb } from '../../src/db/client.js';
 import type { Env } from '../../src/env.js';
@@ -96,11 +95,9 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     ...overrides,
   };
   const app = createApp(deps);
-  // Test-only routes: they echo the resolved session and actor.
-  const guard = [authMiddleware(deps), actingRoleMiddleware(deps)] as const;
-  app.get('/api/v1/branches/:branch_id/whoami', ...guard, (c) =>
-    ok(c, { session: c.get('session'), actor: c.get('actor') }),
-  );
-  app.get('/api/v1/me/_whoami', ...guard, (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
+  // Test-only routes: they echo the resolved session and actor. They carry no guard of their own,
+  // so they also show that the app-wide guard covers a route added after createApp.
+  app.get('/api/v1/branches/:branch_id/whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
+  app.get('/api/v1/me/_whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
   return { app, db: deps.db, deps, verify, fake, signToken };
 }

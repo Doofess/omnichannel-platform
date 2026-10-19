@@ -34,6 +34,42 @@ function asJson(value: unknown): unknown {
   return typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
 }
 
+// An issue names the problem (`code`) and the field it is about, never the offending value. The stored JSON
+// may carry more (values, messages), and a free-text or identifier-shaped value could sit in either key, so
+// only the importer's own vocabulary passes (fields: the import_rows columns it validates; codes: the checks of
+// DATA_MODEL_AND_API.md section 5, "Validate import") and everything else is dropped to `unknown`.
+export const ISSUE_FIELDS: ReadonlySet<string> = new Set([
+  'external_member_key',
+  'display_name',
+  'phone_e164',
+  'remaining_workouts',
+  'expires_on',
+  'trainer_external_key',
+  'mapped_trainer_staff_id',
+  'active',
+]);
+export const ISSUE_CODES: ReadonlySet<string> = new Set([
+  'duplicate',
+  'missing',
+  'foreign',
+  'invalid',
+  'malformed',
+  'negative',
+  'zero_credit',
+  'collision',
+]);
+
+function issueNames(value: unknown): { field: string; code: string }[] {
+  const list = asJson(value);
+  if (!Array.isArray(list)) return [];
+  return list.map((issue) => {
+    const o = typeof issue === 'object' && issue !== null ? (issue as Record<string, unknown>) : {};
+    const pick = (v: unknown, allowed: ReadonlySet<string>): string =>
+      typeof v === 'string' && allowed.has(v) ? v : 'unknown';
+    return { field: pick(o['field'], ISSUE_FIELDS), code: pick(o['code'], ISSUE_CODES) };
+  });
+}
+
 /**
  * The batch as the manager reviews it: state, digests, counts and a sample of issues. Never a phone number, a
  * name or the organization; rows are named by their row number only. Reads through RLS, so a batch outside the
@@ -62,7 +98,7 @@ async function loadBatch(tx: Tx, id: string): Promise<Record<string, unknown> | 
       error: b.error_count,
       pending: b.row_count - b.valid_count - b.error_count,
     },
-    issues_sample: issues.map((r) => ({ row_number: r.row_number, issues: asJson(r.issues) })),
+    issues_sample: issues.map((r) => ({ row_number: r.row_number, issues: issueNames(r.issues) })),
   };
   if (b.approved_digest !== null) data['approved_digest'] = b.approved_digest;
   if (b.approved_at !== null) data['approved_at'] = b.approved_at;

@@ -47,7 +47,7 @@ const approveStmt = (v: Validated, staffId: string) => (tx: postgres.Transaction
 
 const audit = (v: Validated) =>
   owner`
-    select action, actor_role, actor_staff_id, actor_session_id, actor_operator_id, operation_id,
+    select action, actor_role, actor_user_id, actor_staff_id, actor_session_id, actor_operator_id, operation_id,
            before_redacted, after_redacted, subject_kind
     from app.audit_log where subject_id = ${v.batchId} order by created_at, id`;
 
@@ -80,8 +80,24 @@ describe('app.check_import_approver: the approving staff member', () => {
     const m = await managerActor(v.b);
     await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${m.staffId!}`;
     await expectRule(approveAs(m.staffId!, v), 'STAFF_GRANT_REQUIRED');
-    // the same through the API role: the grant lookup does not depend on the caller's RLS view
-    await expectRule(asApi(ctxOf(v.b, operatorActor()), approveStmt(v, m.staffId!)), 'STAFF_GRANT_REQUIRED');
+    // the same through the API role: an operator may never set approval, whatever the grant says
+    await expectRule(asApi(ctxOf(v.b, operatorActor()), approveStmt(v, m.staffId!)), 'FORBIDDEN');
+  });
+
+  it('an operator forging approval in the name of a live manager → FORBIDDEN', async () => {
+    const v = await validatedBatch();
+    const staffId = await seedManager(v.b);
+    await expectRule(asApi(ctxOf(v.b, operatorActor()), approveStmt(v, staffId)), 'FORBIDDEN');
+    const [r] = await owner`select approved_by_staff_id from app.import_batches where id = ${v.batchId}`;
+    expect(r?.['approved_by_staff_id']).toBeNull();
+  });
+
+  it('a manager with a read-only grant cannot approve as themselves (RLS hides the row)', async () => {
+    const v = await validatedBatch();
+    const reader = await seedStaffActor(v.b, 'manager', { write: false });
+    await asApi(ctxOf(v.b, reader), approveStmt(v, reader.staffId!));
+    const [r] = await owner`select approved_by_staff_id from app.import_batches where id = ${v.batchId}`;
+    expect(r?.['approved_by_staff_id']).toBeNull();
   });
 
   it('a live manager write grant is accepted', async () => {
@@ -158,6 +174,7 @@ describe('import approval audit', () => {
       action: 'import_approved',
       subject_kind: 'import_batch',
       actor_role: 'manager',
+      actor_user_id: me.accountId,
       actor_staff_id: me.staffId,
       actor_session_id: me.sessionId,
       actor_operator_id: null,
@@ -178,6 +195,7 @@ describe('import approval audit', () => {
     expect(rows[0]).toMatchObject({
       action: 'import_approved',
       actor_role: 'system',
+      actor_user_id: null,
       actor_staff_id: staffId,
       actor_session_id: null,
     });
@@ -197,6 +215,7 @@ describe('import approval audit', () => {
     expect(rows.map((r) => r['action'])).toEqual(['import_approved', 'import_approval_withdrawn']);
     expect(rows[1]).toMatchObject({
       actor_role: 'operator',
+      actor_user_id: null,
       actor_operator_id: op.operatorId,
       actor_staff_id: null,
       operation_id: null,

@@ -13,7 +13,7 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.INVALID_LOCAL_TIME).toBe(400);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(69);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(70);
   });
   it('DomainError carries its code', () => {
     const e = new DomainError('NO_CREDIT');

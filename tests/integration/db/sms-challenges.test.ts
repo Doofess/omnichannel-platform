@@ -120,7 +120,16 @@ describe('app.sms_challenges table', () => {
     const a = { actor: await plainActor() };
     await expectSqlState(insertChallenge(a, { purpose: 'login' }), '23514', 'sms_challenges_purpose_check');
     await expectSqlState(insertChallenge(a, { phone: '0501234567' }), '23514', 'sms_challenges_phone_e164');
-    await expectSqlState(insertChallenge(a, { attempts: 6 }), '23514', 'sms_challenges_attempts_check');
+    // the API can only insert attempts = 0 (policy); the bounds check still holds for any other writer
+    await expectSqlState(insertChallenge(a, { attempts: 6 }), '42501');
+    await expectSqlState(
+      owner`
+        insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, attempts, expires_at, resend_after)
+        values (${a.actor.accountId}, ${a.actor.sessionId}, 'phone_attach', ${randomPhone()}, 6,
+                now() + interval '5 minutes', now() + interval '1 minute')`,
+      '23514',
+      'sms_challenges_attempts_check',
+    );
     await expectSqlState(
       insertChallenge(a, { purpose: 'staff_step_up' }),
       '23514',
@@ -132,7 +141,8 @@ describe('app.sms_challenges table', () => {
 
   it('state moves only open to verified or failed; attempts never decrease; identity is immutable', async () => {
     const a = { actor: await plainActor() };
-    const id = await insertChallenge(a, { attempts: 2 });
+    const id = await insertChallenge(a);
+    await inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 2 where id = ${id}`);
     await expect(inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 1 where id = ${id}`)).rejects.toThrow(
       /SMS_CHALLENGE_IMMUTABLE/,
     );

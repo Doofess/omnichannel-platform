@@ -95,9 +95,7 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
           code,
         );
         await markVerified(tx, attempt.id);
-        await tx.execute(sql`
-          update app.session_access set staff_assurance = 'sms', assured_at = now()
-          where id = app.ctx_session()`);
+        await tx.execute(sql`select app.complete_staff_step_up(${attempt.id}::uuid)`);
         return { status: 200, data: { staff_assured: true }, transient: { session } };
       },
       { secretFields: ['sms_code'], prepare: (tx) => beginAttempt(tx, id, 'staff_step_up'), onReject: failVerify },

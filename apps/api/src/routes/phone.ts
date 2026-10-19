@@ -85,19 +85,10 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
         const current = held[0]?.phone;
         if (current != null && current !== attempt.phoneE164) throw new DomainError('PHONE_CHANGE_NOT_ALLOWED');
 
+        // One DEFINER function re-checks the held phone, binds the new one and moves the proof revision
+        // for this session; the API role cannot write those columns itself.
         await markVerified(tx, attempt.id);
-        const account = await tx.execute<{ revision: string }>(sql`
-          update app.app_accounts
-          set verified_phone_e164 = ${attempt.phoneE164}, phone_verified_at = now(),
-              phone_proof_revision = phone_proof_revision + 1
-          where id = app.ctx_account()
-          returning phone_proof_revision::text as revision`);
-        const revision = account[0]?.revision;
-        if (revision === undefined) throw new DomainError('PHONE_NOT_VERIFIED');
-        // The signed-in session keeps working; other sessions fall behind the new revision.
-        await tx.execute(
-          sql`update app.session_access set phone_proof_revision = ${revision}::bigint where id = app.ctx_session()`,
-        );
+        await tx.execute(sql`select app.complete_phone_attach(${attempt.id}::uuid) as revision`);
         return { status: 200, data: { verified: true, next: 'admission' }, transient: { session } };
       },
       { secretFields: ['code'], prepare: (tx) => beginAttempt(tx, id, 'phone_attach'), onReject: failVerify },

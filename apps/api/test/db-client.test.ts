@@ -78,9 +78,11 @@ describe('withActor', () => {
     const db = pooled(1);
     const userId = randomUUID();
     await owner`insert into auth.users (id, email) values (${userId}, ${'test+' + userId + '@example.invalid'})`;
+    const sessionId = randomUUID();
+    await owner`insert into auth.sessions (id, user_id, created_at) values (${sessionId}, ${userId}, now())`;
     await expect(
       withAccount(db, userId, async (tx) => {
-        await tx.execute(sql`insert into app.app_accounts (id) values (${userId})`);
+        await tx.execute(sql`select app.register_session(${sessionId}::uuid)`);
         throw new Error('boom');
       }),
     ).rejects.toThrow('boom');
