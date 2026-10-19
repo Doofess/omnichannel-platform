@@ -5,14 +5,16 @@ import type { Env } from './env.js';
 import { toProblem } from './http/problem.js';
 import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
+import { phoneChallengeRoutes } from './routes/phone.js';
+import { staffChallengeRoutes } from './routes/staff.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionInfo } from './auth/session.js';
+import type { SupabaseVerifyClient } from './sms/verify-client.js';
 
 export type { JwtVerifier } from './auth/jwt.js';
 
-// Placeholder: Task 7 replaces this with the real port.
-export type SupabaseVerifyClient = object;
+export type { SupabaseVerifyClient } from './sms/verify-client.js';
 
 export interface AppDeps {
   env: Env;
@@ -41,6 +43,12 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
 
   app.use('/api/v1/operations/*', authMiddleware(deps), actingRoleMiddleware(deps));
   app.route('/api/v1/operations', operationsRoutes(deps));
+  for (const base of ['/api/v1/auth/phone-challenges', '/api/v1/auth/staff-challenges']) {
+    app.use(base, authMiddleware(deps), actingRoleMiddleware(deps));
+    app.use(`${base}/*`, authMiddleware(deps), actingRoleMiddleware(deps));
+  }
+  app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
+  app.route('/api/v1/auth/staff-challenges', staffChallengeRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

@@ -44,9 +44,9 @@ export async function seedBranchIn(orgId: string): Promise<Branch> {
   return { orgId, branchId };
 }
 
-/** Synthetic test phone: +97250000 followed by four random digits. */
+/** Synthetic test phone: +972500 followed by seven random digits (the local database keeps phones across runs). */
 export function randomPhone(): string {
-  return '+97250000' + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+  return '+972500' + String(Math.floor(Math.random() * 10_000_000)).padStart(7, '0');
 }
 
 /** Inserts an auth.users row (synthetic email) and the matching app.app_accounts row. */

@@ -1,0 +1,13 @@
+// SMS challenge limits. Every number here is a PILOT PLACEHOLDER for the unresolved owner questions Q02
+// (code lifetime, attempts and resend wait) and Q17 (hourly send caps). Change them here and nowhere else.
+// Keep them aligned with the Supabase Auth settings: SMS_MAX_FREQUENCY (>= RESEND_AFTER_MS) and the OTP
+// expiry (>= CHALLENGE_TTL_MS) in supabase/config.toml.
+
+/** How long a challenge accepts a code. */
+export const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+/** Earliest next send for the same account and purpose. */
+export const RESEND_AFTER_MS = 60 * 1000;
+/** Code checks allowed per challenge; the check after the last one answers CHALLENGE_EXPIRED. */
+export const MAX_ATTEMPTS = 5;
+/** Sends per rolling hour, counted separately per account and per phone number (across all sessions). */
+export const MAX_PER_HOUR = 5;

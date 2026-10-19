@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DomainError } from '@omni/booking-domain';
+import { RetryableError } from '../src/http/problem.js';
 import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -43,6 +44,9 @@ function gate(): Gate {
 
 const gates = new Map<string, Gate>();
 const runs = new Map<string, number>();
+const fnSawPrepared = new Map<string, unknown>();
+const prepareCalls = new Map<string, number>();
+const rejectSawPrepared = new Map<string, unknown>();
 const SESSION_SECRET = 'sb-session-token-should-never-be-stored';
 
 type Harness = ReturnType<typeof testApp>;
@@ -50,7 +54,8 @@ let h: Harness;
 
 interface EchoBody {
   counter: string;
-  mode?: 'ok' | 'gate' | 'reject' | 'boom' | 'transient' | 'unavailable';
+  mode?: 'ok' | 'gate' | 'reject' | 'boom' | 'transient' | 'unavailable' | 'ratelimited' | 'smsdown';
+  prepare?: 'ok' | 'reject' | 'ratelimited';
   gate?: string;
   code?: string;
 }
@@ -63,13 +68,16 @@ function mountEcho(t: Harness): void {
       tx.execute<{ n: number }>(sql`
         insert into public.api_test_counters (k, n) values (${body.counter}, 1)
         on conflict (k) do update set n = api_test_counters.n + 1 returning n`);
-    return runIdempotent(
+    return runIdempotent<unknown, { marker: string }>(
       c,
       'test.echo',
       body,
-      async (tx, operationId) => {
+      async (tx, operationId, prepared) => {
         runs.set(body.counter, (runs.get(body.counter) ?? 0) + 1);
+        fnSawPrepared.set(body.counter, prepared);
         if (body.mode === 'reject') throw new DomainError('CHALLENGE_INVALID');
+        if (body.mode === 'ratelimited') throw new RetryableError('RATE_LIMITED', 7);
+        if (body.mode === 'smsdown') throw new DomainError('SMS_UNAVAILABLE');
         if (body.mode === 'unavailable') throw new DomainError('TEMPORARILY_UNAVAILABLE');
         const rows = await bump(tx);
         const value = rows[0]?.n ?? -1;
@@ -84,7 +92,20 @@ function mountEcho(t: Harness): void {
       },
       {
         secretFields: ['code'],
-        onReject: async (tx) => {
+        recordCodes: ['SMS_UNAVAILABLE'],
+        prepare: async (tx) => {
+          await tx.execute(sql`
+            insert into public.api_test_counters (k, n) values (${'prep:' + body.counter}, 1)
+            on conflict (k) do update set n = api_test_counters.n + 1`);
+          const calls = (prepareCalls.get(body.counter) ?? 0) + 1;
+          prepareCalls.set(body.counter, calls);
+          if (body.prepare === 'reject') throw new DomainError('CHALLENGE_EXPIRED');
+          // rate limited on the first call only, so the same key and body can be retried
+          if (body.prepare === 'ratelimited' && calls === 1) throw new RetryableError('RATE_LIMITED', 9);
+          return { marker: 'prepared-' + body.counter };
+        },
+        onReject: async (tx, _err, prepared) => {
+          rejectSawPrepared.set(body.counter, prepared);
           await bump(tx);
         },
       },
@@ -789,5 +810,93 @@ describe('actor scope', () => {
     const first = await firstRun(token, b1);
     await owner`update app.api_operations set replay_until = now() - interval '1 second' where id = ${first.operation_id}`;
     expect((await branchGet(token, b2, 'manager', first.operation_id)).status).toBe(404);
+  });
+});
+
+describe('prepare, recordCodes and RATE_LIMITED release', () => {
+  it('prepare commits before fn: its write survives a rejecting fn and onReject sees the prepared value', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const res = await post(u.token, newKey(), { counter: counterKey, mode: 'reject' });
+    expect(res.status).toBe(401);
+    expect(await counter('prep:' + counterKey)).toBe(1);
+    expect(fnSawPrepared.get(counterKey)).toEqual({ marker: 'prepared-' + counterKey });
+    expect(rejectSawPrepared.get(counterKey)).toEqual({ marker: 'prepared-' + counterKey });
+  });
+
+  it('prepare runs once on replay of a success', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const key = newKey();
+    expect((await post(u.token, key, { counter: counterKey })).status).toBe(200);
+    expect((await post(u.token, key, { counter: counterKey })).status).toBe(200);
+    expect(await counter('prep:' + counterKey)).toBe(1);
+  });
+
+  it('a known rejection from prepare is pinned, fn never runs and onReject runs without a prepared value', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const key = newKey();
+    const first = await post(u.token, key, { counter: counterKey, prepare: 'reject' });
+    expect(first.status).toBe(401);
+    expect(((await first.json()) as Problem).code).toBe('CHALLENGE_EXPIRED');
+    expect(runs.get(counterKey)).toBeUndefined();
+    expect(rejectSawPrepared.has(counterKey)).toBe(true);
+    expect(rejectSawPrepared.get(counterKey)).toBeUndefined();
+    expect((await opRow(u.userId, key))?.state).toBe('rejected');
+    expect((await post(u.token, key, { counter: counterKey, prepare: 'reject' })).status).toBe(401);
+    expect(prepareCalls.get(counterKey)).toBe(1);
+    expect(await counter(counterKey)).toBe(1);
+  });
+
+  it('a 5xx code listed in recordCodes is pinned: replay does not run fn again, onReject ran once', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const key = newKey();
+    const body = { counter: counterKey, mode: 'smsdown' };
+    const first = await post(u.token, key, body);
+    expect(first.status).toBe(503);
+    expect(((await first.json()) as Problem).code).toBe('SMS_UNAVAILABLE');
+    expect((await opRow(u.userId, key))?.state).toBe('rejected');
+    const second = await post(u.token, key, body);
+    expect(second.status).toBe(503);
+    expect(((await second.json()) as Problem).code).toBe('SMS_UNAVAILABLE');
+    expect(runs.get(counterKey)).toBe(1);
+    expect(await counter(counterKey)).toBe(1);
+  });
+
+  it('RATE_LIMITED from fn answers 429 with Retry-After, runs onReject, and is not pinned', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const key = newKey();
+    const body = { counter: counterKey, mode: 'ratelimited' };
+    const first = await post(u.token, key, body);
+    expect(first.status).toBe(429);
+    expect(first.headers.get('retry-after')).toBe('7');
+    const p = (await first.json()) as Problem;
+    expect(p.code).toBe('RATE_LIMITED');
+    expect(p.retry_after_seconds).toBe(7);
+    expect(await counter(counterKey)).toBe(1);
+    expect((await opRow(u.userId, key))?.state).toBe('processing');
+    // the same key can be retried at once: fn runs again
+    const second = await post(u.token, key, body);
+    expect(second.status).toBe(429);
+    expect(runs.get(counterKey)).toBe(2);
+    expect(await counter(counterKey)).toBe(2);
+  });
+
+  it('RATE_LIMITED from prepare answers 429 with Retry-After and frees the key', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const key = newKey();
+    const body = { counter: counterKey, prepare: 'ratelimited' };
+    const first = await post(u.token, key, body);
+    expect(first.status).toBe(429);
+    expect(first.headers.get('retry-after')).toBe('9');
+    expect(runs.get(counterKey)).toBeUndefined();
+    // after the wait, the same key succeeds
+    const second = await post(u.token, key, body);
+    expect(second.status).toBe(200);
+    expect(runs.get(counterKey)).toBe(1);
   });
 });

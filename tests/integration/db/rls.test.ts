@@ -74,6 +74,7 @@ const SCOPE_ACCOUNT = [
   'device_push_tokens',
   'push_attempts',
   'api_operations',
+  'sms_challenges',
 ] as const;
 const SCOPE_BRANCH = [
   'admission_events',

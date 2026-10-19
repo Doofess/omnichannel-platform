@@ -6,6 +6,7 @@ import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
 import { createDb } from '../../src/db/client.js';
 import type { Env } from '../../src/env.js';
 import { ok } from '../../src/http/respond.js';
+import { FakeVerifyClient } from '../../src/sms/verify-client.js';
 import { owner } from '../../../../tests/integration/db/support/db.js';
 import {
   seedAccount,
@@ -83,9 +84,10 @@ export const testEnv: Env = {
   APPLE_ENABLED: false,
 };
 
-// Task 7 replaces the SMS client placeholder with FakeVerifyClient.
+/** `fake` is the FakeVerifyClient behind `verify` unless the caller passes its own `verify`. */
 export function testApp(overrides: Partial<AppDeps> = {}) {
-  const verify: SupabaseVerifyClient = {};
+  const fake = new FakeVerifyClient();
+  const verify: SupabaseVerifyClient = overrides.verify ?? fake;
   const deps: AppDeps = {
     env: testEnv,
     db: createDb(API_DATABASE_URL, { max: 4 }),
@@ -100,5 +102,5 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     ok(c, { session: c.get('session'), actor: c.get('actor') }),
   );
   app.get('/api/v1/me/_whoami', ...guard, (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
-  return { app, db: deps.db, deps, verify, signToken };
+  return { app, db: deps.db, deps, verify, fake, signToken };
 }

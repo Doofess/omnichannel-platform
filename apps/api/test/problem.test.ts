@@ -3,6 +3,7 @@ import { DomainError } from '@omni/booking-domain';
 import { createApp, type AppDeps } from '../src/app.js';
 import type { Db } from '../src/db/client.js';
 import { mapPgError } from '../src/http/problem.js';
+import { DisabledVerifyClient } from '../src/sms/verify-client.js';
 
 function testDeps(): AppDeps {
   return {
@@ -19,7 +20,7 @@ function testDeps(): AppDeps {
     verifyJwt: async () => {
       throw new DomainError('UNAUTHENTICATED');
     },
-    verify: {},
+    verify: new DisabledVerifyClient(),
   };
 }
 

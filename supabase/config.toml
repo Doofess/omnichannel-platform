@@ -258,16 +258,16 @@ otp_expiry = 3600
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
 enable_signup = false
-# If enabled, users need to confirm their phone number before signing in.
-enable_confirmations = false
+# Users must confirm a phone number with the code Supabase sends before it is attached (D165).
+enable_confirmations = true
 # Template for sending OTP to users
 template = "Your code is {{ .Code }}"
-# Controls the minimum amount of time that must pass before sending another sms otp.
-max_frequency = "5s"
+# Minimum time between SMS sends. Keep it at or above RESEND_AFTER_MS in apps/api/src/sms/limits.ts.
+max_frequency = "60s"
 
-# Use pre-defined map of phone number to OTP for testing.
-# [auth.sms.test_otp]
-# 4152127777 = "123456"
+# Fixed code for one synthetic number, so the local stack never sends a real SMS (no provider is configured here).
+[auth.sms.test_otp]
+972500009999 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
@@ -285,6 +285,13 @@ max_frequency = "5s"
 # [auth.hook.custom_access_token]
 # enabled = true
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
+
+# Production sends through Twilio Verify; the secrets come from the environment, never from this file.
+# [auth.sms.twilio_verify]
+# enabled = true
+# account_sid = "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_ACCOUNT_SID)"
+# message_service_sid = "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_MESSAGE_SERVICE_SID)"
+# auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_AUTH_TOKEN)"
 
 # Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
 [auth.sms.twilio]
@@ -306,11 +313,12 @@ verify_enabled = false
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
-enroll_enabled = false
-verify_enabled = false
+# Staff step-up uses a phone factor on the account's verified number.
+enroll_enabled = true
+verify_enabled = true
 otp_length = 6
 template = "Your code is {{ .Code }}"
-max_frequency = "5s"
+max_frequency = "60s"
 
 # Configure MFA via WebAuthn
 # [auth.mfa.web_authn]

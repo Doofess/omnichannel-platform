@@ -57,6 +57,17 @@ function problem(code: ErrorCode, detail: string, requestId: string, extra: Reco
   });
 }
 
+/** A DomainError that tells the client when to retry (sent as Retry-After). */
+export class RetryableError extends DomainError {
+  readonly retryAfterSeconds: number;
+
+  constructor(code: ErrorCode, retryAfterSeconds: number, message?: string) {
+    super(code, message);
+    this.name = 'RetryableError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export interface ProblemOptions {
   operationId?: string;
   retryAfterSeconds?: number;
@@ -64,10 +75,11 @@ export interface ProblemOptions {
 
 export function toProblem(err: unknown, requestId: string, opts: ProblemOptions = {}): Response {
   const extra: Record<string, unknown> = {};
+  const retryAfter = opts.retryAfterSeconds ?? (err instanceof RetryableError ? err.retryAfterSeconds : undefined);
   if (opts.operationId !== undefined) extra.operation_id = opts.operationId;
-  if (opts.retryAfterSeconds !== undefined) extra.retry_after_seconds = opts.retryAfterSeconds;
+  if (retryAfter !== undefined) extra.retry_after_seconds = retryAfter;
   const res = toProblemBody(err, requestId, extra);
-  if (opts.retryAfterSeconds !== undefined) res.headers.set('retry-after', String(opts.retryAfterSeconds));
+  if (retryAfter !== undefined) res.headers.set('retry-after', String(retryAfter));
   return res;
 }
 

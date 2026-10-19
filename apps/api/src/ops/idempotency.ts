@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { DomainError, ERROR_HTTP_STATUS } from '@omni/booking-domain';
+import { DomainError, ERROR_HTTP_STATUS, type ErrorCode } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { AppEnv } from '../app.js';
@@ -18,11 +18,21 @@ export interface IdempotentResult<T> {
   transient?: Record<string, unknown>;
 }
 
-export interface IdempotentOptions {
+export interface IdempotentOptions<P = undefined> {
   /** Top-level body fields replaced by a keyed digest before hashing, so a code is never stored. */
   secretFields?: string[];
-  /** Runs in the same transaction that records the rejection, so its writes survive the rollback of `fn`. */
-  onReject?: (tx: Tx, err: DomainError) => Promise<void>;
+  /**
+   * Runs in its own transaction after the claim and before `fn`; what it commits survives a failing `fn`.
+   * Its result is handed to `fn` and to `onReject`. A DomainError it throws is handled like one from `fn`.
+   */
+  prepare?: (tx: Tx, operationId: string) => Promise<P>;
+  /** 5xx codes that are still recorded as a rejection (the outcome is unknown and must not be retried by itself). */
+  recordCodes?: readonly ErrorCode[];
+  /**
+   * Runs in the transaction that records a rejection (or releases a RATE_LIMITED key), so its writes survive the
+   * rollback of `fn`. `prepared` is undefined when `prepare` itself failed.
+   */
+  onReject?: (tx: Tx, err: DomainError, prepared: P | undefined) => Promise<void>;
 }
 
 /** JSON with sorted keys and without `undefined` members, so equal payloads hash equally. */
@@ -106,12 +116,12 @@ class LeaseLost extends Error {}
  * runs the command and records the result atomically, and a known rejection is recorded in a third.
  * Other failures leave the row `processing`, so the lease expires and the request can be retried.
  */
-export async function runIdempotent<T>(
+export async function runIdempotent<T, P = undefined>(
   c: Context<AppEnv>,
   kind: string,
   body: unknown,
-  fn: (tx: Tx, operationId: string) => Promise<IdempotentResult<T>>,
-  opts: IdempotentOptions = {},
+  fn: (tx: Tx, operationId: string, prepared: P) => Promise<IdempotentResult<T>>,
+  opts: IdempotentOptions<P> = {},
 ): Promise<Response> {
   const key = c.req.header('idempotency-key');
   if (key === undefined || !KEY.test(key)) throw new DomainError('IDEMPOTENCY_KEY_REQUIRED');
@@ -199,7 +209,11 @@ export async function runIdempotent<T>(
 
   const { id, lease } = claim;
   let result: IdempotentResult<T>;
+  let prepared: P | undefined;
   try {
+    // Committed on its own, so what it writes (a challenge row, an attempt count) survives a failing `fn`.
+    const prepare = opts.prepare;
+    if (prepare !== undefined) prepared = await withActor(db, actor, (tx) => prepare(tx, id));
     result = await withActor(db, actor, async (tx) => {
       // Holding the row lock for the whole run keeps a lease take-over away from a live worker.
       const mine = await tx.execute<{ id: string }>(sql`
@@ -207,7 +221,7 @@ export async function runIdempotent<T>(
         where id = ${id}::uuid and state = 'processing' and lease_until = ${lease}::timestamptz
         for update`);
       if (mine[0] === undefined) throw new LeaseLost();
-      const out = await fn(tx, id);
+      const out = await fn(tx, id, prepared as P);
       await tx.execute(sql`
         update app.api_operations
         set state = 'succeeded', http_status = ${out.status},
@@ -217,9 +231,14 @@ export async function runIdempotent<T>(
     });
   } catch (err) {
     if (err instanceof LeaseLost) return inProgress(requestId, id);
-    // 5xx codes are transient: pinning one would replay an outage for a day.
-    if (err instanceof DomainError && ERROR_HTTP_STATUS[err.code] < 500) {
-      return reject(c, id, lease, err, opts);
+    if (err instanceof DomainError) {
+      // A rate limit is not a verdict on the request: pinning it would replay "too many" for a day.
+      if (err.code === 'RATE_LIMITED') return reject(c, id, lease, err, opts, prepared, true);
+      // Other 5xx codes are transient and also stay unpinned, unless the caller lists the code: an SMS send
+      // with an unknown outcome must not be repeated under the same key.
+      if (ERROR_HTTP_STATUS[err.code] < 500 || opts.recordCodes?.includes(err.code) === true) {
+        return reject(c, id, lease, err, opts, prepared, false);
+      }
     }
     throw err;
   }
@@ -238,13 +257,18 @@ function inProgress(requestId: string, operationId: string): Response {
   });
 }
 
-/** Records a known rejection in a fresh transaction (fn's own writes are already rolled back). */
-async function reject(
+/**
+ * Records a known rejection in a fresh transaction (fn's own writes are already rolled back). With `release`
+ * the key is not pinned: its lease is ended instead, so the same key can run again after the wait.
+ */
+async function reject<P>(
   c: Context<AppEnv>,
   id: string,
   lease: string,
   err: DomainError,
-  opts: IdempotentOptions,
+  opts: IdempotentOptions<P>,
+  prepared: P | undefined,
+  release: boolean,
 ): Promise<Response> {
   const requestId = c.get('requestId');
   const response = toProblem(err, requestId, { operationId: id });
@@ -252,14 +276,19 @@ async function reject(
   delete safe.request_id; // a replay is a new request
   delete safe.operation_id;
   const recorded = await withActor(c.get('deps').db, c.get('actor'), async (tx) => {
-    const updated = await tx.execute<{ id: string }>(sql`
-      update app.api_operations
-      set state = 'rejected', http_status = ${response.status},
-          safe_problem = (${JSON.stringify(safe)})::text::jsonb, finished_at = now()
-      where id = ${id}::uuid and state = 'processing' and lease_until = ${lease}::timestamptz
-      returning id`);
+    const updated = release
+      ? await tx.execute<{ id: string }>(sql`
+          update app.api_operations set lease_until = now() - interval '1 second'
+          where id = ${id}::uuid and state = 'processing' and lease_until = ${lease}::timestamptz
+          returning id`)
+      : await tx.execute<{ id: string }>(sql`
+          update app.api_operations
+          set state = 'rejected', http_status = ${response.status},
+              safe_problem = (${JSON.stringify(safe)})::text::jsonb, finished_at = now()
+          where id = ${id}::uuid and state = 'processing' and lease_until = ${lease}::timestamptz
+          returning id`);
     if (updated[0] === undefined) return false;
-    await opts.onReject?.(tx, err);
+    await opts.onReject?.(tx, err, prepared);
     return true;
   });
   return recorded ? response : inProgress(requestId, id);
