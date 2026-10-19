@@ -204,3 +204,11 @@ User answers: consultant cycle anchored on launch Sunday (D147); equal expiry us
 Codex propagated D147–D151 across 16 docs (merged). SCREEN_JOURNEYS.md and the mockup now have 42 screens: S-08 form of address, G-10 opening hours (regular plus special dates), a form-of-address control in the mockup toolbar, branch-hour defaults in T-06.
 
 Open: D149 prefer-not-to-say slash fallback and Account editability; D151 warn rather than block when staff book outside hours; hours-change reconciliation with booked/locked availability; actual launch date; imported purchase ordering; Electron auth/signing/update; palette and typography sign-off; Hebrew copy review.
+
+## D152–D154 — October 19, 2026
+
+User answers: "prefer not to say" uses slash forms and everyone edits their form of address in Account (D152, confirms D149); "if the place is closed they can't train anyone", so no role, managers included, can book, move or hand off outside branch hours or on a closed date; a manager changes that date's hours first (D153, replaces the D151 warn assumption); shrinking hours keeps already-booked appointments and flags them for the provider and managers, with no automatic cancel or refund (D154).
+
+SCREEN_JOURNEYS: T-03/R-03 never offer out-of-hours times, G-01 shows the "מחוץ לשעות — לטיפול" flag, G-10 lists flagged appointments; open points for D149/D151 removed. Mockup G-10 "outside" state now lists flagged appointments; checked in Playwright (42 screens, no overflow at 390px, 0 console errors). Codex propagated D152–D154 to the other docs.
+
+Open: actual launch date; imported purchase ordering; Electron auth/signing/update; palette and typography sign-off; Hebrew copy review.
