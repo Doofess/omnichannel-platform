@@ -6,3 +6,4 @@ export * from './reminders.js';
 export * from './periods.js';
 export * from './notice.js';
 export * from './overlap.js';
+export * from './package-expiry.js';
