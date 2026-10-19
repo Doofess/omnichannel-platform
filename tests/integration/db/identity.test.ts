@@ -8,6 +8,7 @@ import {
   seedBranch,
   seedBranchIn,
   seedMember,
+  seedStaff,
 } from './support/fixtures.js';
 
 describe('identity and admission', () => {
@@ -52,12 +53,13 @@ describe('identity and admission', () => {
     await expect(registerPhone(b, memberId)).resolves.toBeDefined();
 
     const other = await seedMember(b);
+    const staffId = await seedStaff(b.orgId);
     let insertedBeforeCommit = false;
     const attempt = owner.begin(async (tx) => {
       await tx`
         insert into app.phone_registry
           (organization_id, branch_id, member_id, phone_e164, registered_by_staff_id)
-        values (${b.orgId}, ${b.branchId}, ${other.memberId}, ${randomPhone()}, ${randomUUID()})`;
+        values (${b.orgId}, ${b.branchId}, ${other.memberId}, ${randomPhone()}, ${staffId})`;
       insertedBeforeCommit = true; // the deferred FK did not fire at the statement
     });
     await expectSqlState(attempt, '23503', 'phone_registry_member_phone_fk');

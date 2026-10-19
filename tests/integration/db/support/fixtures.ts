@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
 import { owner } from './db.js';
 
 export type Branch = { orgId: string; branchId: string };
@@ -75,20 +76,95 @@ export async function seedMember(
   return { customerId, memberId };
 }
 
+
 /**
  * Registers a phone for a member in the phone registry (one transaction, so the deferred
  * composite FK is checked at COMMIT). The phone defaults to the member's phone.
- * Task 8 replaces the placeholder staff id with a seeded staff member.
  */
 export async function registerPhone(b: Branch, memberId: string, phone?: string): Promise<string> {
   const id = randomUUID();
+  const staffId = await seedStaff(b.orgId);
   await owner.begin(async (tx) => {
     const [m] = await tx`select phone_e164 from app.member_records where id = ${memberId}`;
     await tx`
       insert into app.phone_registry
         (id, organization_id, branch_id, member_id, phone_e164, registered_by_staff_id)
       values (${id}, ${b.orgId}, ${b.branchId}, ${memberId},
-              ${phone ?? (m?.['phone_e164'] as string)}, ${randomUUID()})`;
+              ${phone ?? (m?.['phone_e164'] as string)}, ${staffId})`;
   });
+  return id;
+}
+
+/** An active staff member (no linked account) in the organization. */
+export async function seedStaff(orgId: string): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.staff_members (id, organization_id, display_name, state)
+    values (${id}, ${orgId}, ${'staff-' + id}, 'active')`;
+  return id;
+}
+
+/** Inserts the D150 regular hours (Sun-Thu 06-23, Fri 07-17, Sat 08-13 and 17-22). */
+export async function seedRegularHours(b: Branch): Promise<void> {
+  await owner.begin(async (tx) => {
+    for (const row of PILOT_REGULAR_HOURS) {
+      await tx`
+        insert into app.branch_opening_hours (organization_id, branch_id, weekday, local_start, local_end)
+        values (${b.orgId}, ${b.branchId}, ${row.weekday}, ${row.start.toString()}, ${row.end.toString()})`;
+    }
+  });
+}
+
+/** Inserts one special-hours date and its windows in a single transaction. */
+export async function seedSpecialHours(
+  b: Branch,
+  special: { date: string; closed: boolean; windows: readonly (readonly [string, string])[] },
+): Promise<string> {
+  const id = randomUUID();
+  await owner.begin(async (tx) => {
+    await tx`
+      insert into app.branch_special_hours (id, organization_id, branch_id, local_date, closed)
+      values (${id}, ${b.orgId}, ${b.branchId}, ${special.date}, ${special.closed})`;
+    for (const [start, end] of special.windows) {
+      await tx`
+        insert into app.branch_special_hour_windows
+          (organization_id, branch_id, special_hours_id, local_start, local_end)
+        values (${b.orgId}, ${b.branchId}, ${id}, ${start}, ${end})`;
+    }
+  });
+  return id;
+}
+
+/** Staff member, active role grant and provider profile for one provider kind. */
+export async function seedProvider(
+  b: Branch,
+  kind: 'trainer' | 'consultant',
+): Promise<{ staffId: string; profileId: string }> {
+  const staffId = await seedStaff(b.orgId);
+  const profileId = randomUUID();
+  await owner.begin(async (tx) => {
+    await tx`
+      insert into app.staff_role_grants
+        (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, ${kind}, true, true)`;
+    await tx`
+      insert into app.provider_profiles
+        (id, organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
+      values (${profileId}, ${b.orgId}, ${b.branchId}, ${staffId}, ${kind}, true, false)`;
+  });
+  return { staffId, profileId };
+}
+
+/** An enabled appointment type of the given kind. */
+export async function seedType(
+  b: Branch,
+  kind: 'trainer_session' | 'consultant_meeting',
+  minutes = 60,
+): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.appointment_types
+      (id, organization_id, branch_id, kind, name_he, name_en, color, default_duration_minutes, enabled)
+    values (${id}, ${b.orgId}, ${b.branchId}, ${kind}, 'סוג בדיקה', 'Test type', '#3366CC', ${minutes}, true)`;
   return id;
 }
