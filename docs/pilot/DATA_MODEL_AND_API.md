@@ -1,6 +1,6 @@
 # Proposed pilot data model and API contract
 
-Status: **proposal for review; planning only**. Prepared 2026-10-19 for `codex/pilot-data-model`, starting revision `4a5dcb5`; updated for D129–D154. No database, schema, application, integration or launch approval is created. Section 9 preserves the original task handoff; the D152–D154 propagation handoff is in COLLABORATION.md; earlier handoffs remain in WORKLOG.md. No commit requested or made.
+Status: **pilot building authorized under subsystem plans (D155)**. Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized. Prepared 2026-10-19 for `codex/pilot-data-model`, starting revision `4a5dcb5`; updated for D129–D154. No database, schema, application, integration or launch approval is created. Section 9 preserves the original task handoff; the D152–D154 propagation handoff is in COLLABORATION.md; earlier handoffs remain in WORKLOG.md. No commit requested or made.
 
 ## 1. Authority, scope and conventions
 

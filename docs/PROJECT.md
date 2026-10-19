@@ -71,7 +71,7 @@ Current pilot: Google or email/password signup (verification/reset email), Apple
 
 Numerical group-class capacities, editing/cancellation behavior, pilot class eligibility, later class notification timing/channel/preferences and class staff powers remain open; pilot notification policy follows D108–D112. Hebrew default and English secondary are confirmed; class capacity display is required. QR gate entry and gym promotions are preserved for the later roadmap under the latest appointment-only scope. Automatic exit and no website gate controls remain the recorded future gate direction.
 
-The user explicitly requires remaining in planning until they feel ready to build. No application building may start merely because documents exist. Current design: superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. Supporting notes: CLASSES_AND_NOTIFICATIONS.md and AUTH_AND_PILOT.md.
+Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized. Current design: superpowers/specs/2026-10-11-appointments-classes-notifications-design.md. Supporting notes: CLASSES_AND_NOTIFICATIONS.md and AUTH_AND_PILOT.md.
 
 ## Later staff/member flows, language and named pilot — October 11, 2026
 
@@ -79,7 +79,7 @@ D102 supersedes staff-only creation for assigned-trainer member self-booking; ot
 
 Classes work through member self-enrollment: weekly schedule cards show class name, teacher, day/time and enrolled/total capacity. Teachers see upcoming assigned classes soonest first with full-name participant rosters and per-person WhatsApp reminder icons. WhatsApp Business API delivery is requested; prepared-message manual sending is acceptable for testing. Provider/configuration and messaging rules remain to be researched, with no integration created.
 
-Frontend language is **Hebrew first/default, English secondary**, superseding earlier language uncertainty. The pilot is **Gold's Gym Landmark TLV, Israel, near Sarona Market**, identified by the user. The supplied Gold's Gym logo is a preserved planning asset. See [current flows, sketches and logo](STAFF_MEMBER_FLOWS.md). Branch operational details and numerical class capacities remain open. Planning-only readiness still applies.
+Frontend language is **Hebrew first/default, English secondary**, superseding earlier language uncertainty. The pilot is **Gold's Gym Landmark TLV, Israel, near Sarona Market**, identified by the user. The supplied Gold's Gym logo is a preserved planning asset. See [current flows, sketches and logo](STAFF_MEMBER_FLOWS.md). Branch operational details and numerical class capacities remain open. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.
 
 
 ## Employee weekly scheduling added — October 11, 2026
@@ -107,7 +107,7 @@ The user withdrew the earlier **past days greyed out** requirement (D087). No re
 
 The user explicitly reaffirms an **appointment-only pilot**, selecting individual appointments and notifications only, and separately excluding gate entry. Preserve previously requested classes, employee schedules, member hours/broadcasts and QR direction as later/broader requirements; do not treat them as first-pilot deliverables. Current product targets Android/iOS for every role and Windows Electron for all staff roles (D145; earlier web target revised by D146). The **future larger channels are not planned as web apps by default**; their platform/technology is deferred to a future decision.
 
-Use [docs/pilot](pilot/README.md) as the first-pilot index and [research](pilot/RESEARCH.md)/[quality plan](pilot/QUALITY_PLAN.md) for evidence-informed recommendations. Pilot documentation stays on shared main; short-lived feature branches are proposed when building is authorized, not a long-lived divergent pilot branch now. Research does not approve frameworks, paid infrastructure, feature additions or implementation. The broad frontend map remains valuable but must be filtered by the pilot boundary.
+Use [docs/pilot](pilot/README.md) as the first-pilot index and [research](pilot/RESEARCH.md)/[quality plan](pilot/QUALITY_PLAN.md) for evidence-informed recommendations. Pilot documentation stays on shared main; short-lived feature branches support authorized building (D155), not a long-lived divergent pilot branch now. Research does not approve frameworks, paid infrastructure, feature additions or implementation. The broad frontend map remains valuable but must be filtered by the pilot boundary.
 
 ## Latest authentication update — October 11, 2026
 
@@ -125,9 +125,9 @@ The appointment-only pilot remains individual appointments and notifications. Re
 
 ## Pilot audit reconciliation
 
-[End-to-end pilot audit](pilot/END_TO_END_AUDIT.md) distinguishes confirmed scope, corrected stale instructions and open decisions. Current pilot follows role-specific creation including assigned-trainer member self-booking (D100–D103) and Google/email-password signup with verified-phone admission (D091–D095), optional user passkey setup; magic links are dropped. Historical examples do not authorize implementation. Remaining field grants, linking mechanics, branch policies, notification operations and launch ownership need definition; see the updated audit. This audit does not approve a build.
+[End-to-end pilot audit](pilot/END_TO_END_AUDIT.md) distinguishes confirmed scope, corrected stale instructions and open decisions. Current pilot follows role-specific creation including assigned-trainer member self-booking (D100–D103) and Google/email-password signup with verified-phone admission (D091–D095), optional user passkey setup; magic links are dropped. Historical examples do not authorize implementation. Remaining field grants, linking mechanics, branch policies, notification operations and launch ownership need definition; see the updated audit. D155 separately authorizes pilot building under subsystem plans.
 
 
 ## Future main application — October 13, 2026
 
-The user clarified the main application combines POS, CRM, all appointment-application capabilities and CTI telephony. The gym uses Voicenter; staff must be able to initiate calls from inside the main POS/CRM app. [MAIN_APPLICATION.md](MAIN_APPLICATION.md) separates confirmed scope from unchosen inbound/calling workflows and integration proposals. Main-app technology remains undecided; the appointment-only pilot is unchanged. Planning only.
+The user clarified the main application combines POS, CRM, all appointment-application capabilities and CTI telephony. The gym uses Voicenter; staff must be able to initiate calls from inside the main POS/CRM app. [MAIN_APPLICATION.md](MAIN_APPLICATION.md) separates confirmed scope from unchosen inbound/calling workflows and integration proposals. Main-app technology remains undecided; the appointment-only pilot is unchanged. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.

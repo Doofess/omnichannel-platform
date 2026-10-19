@@ -4,7 +4,7 @@
 
 > Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); member-facing hours/popup and broadcasts remain later. D150/D151 add manager-maintained booking-hours settings to pilot support; these do not bring member display or announcements into the pilot.
 
-October 11, 2026, Asia/Jerusalem. Planning only. The user added member-visible opening hours and manager-authored in-app broadcasts to the current feature scope. This does not activate the deferred gym-advertising/promotions system or authorize implementation.
+October 11, 2026, Asia/Jerusalem. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized. The user added member-visible opening hours and manager-authored in-app broadcasts to the current feature scope. This does not activate the deferred gym-advertising/promotions system or authorize implementation.
 
 ## Confirmed requirements
 

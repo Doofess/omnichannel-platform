@@ -2,7 +2,7 @@
 
 > Later/broader gym-product planning. The latest first pilot is [individual appointments and notifications only](pilot/README.md); this document does not add its features to that pilot.
 
-October 11, 2026. Status: proposal supporting the current written design. No code, SQL migrations, contracts, jobs, or integrations have been implemented. Israel-first is a confirmed project requirement. Broader planned scope is appointments/class signup and phone notifications; the first pilot excludes classes; building must wait until the user explicitly says they are ready.
+October 11, 2026. Status: proposal supporting the current written design. No code, SQL migrations, contracts, jobs, or integrations have been implemented. Israel-first is a confirmed project requirement. Broader planned scope is appointments/class signup and phone notifications; the first pilot excludes classes; Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.
 
 ## Confirmed versus open
 

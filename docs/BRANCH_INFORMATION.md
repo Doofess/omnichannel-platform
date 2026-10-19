@@ -1,6 +1,6 @@
 # Branch location and member WhatsApp contact — planning
 
-October 11, 2026. Explicit user-supplied facts and feature request. Planning only; no map, live integration, chat or message created. This is common app information; exact first-pilot release placement remains open and does not add gate/classes/commerce.
+October 11, 2026. Explicit user-supplied facts and feature request. Pilot building is authorized (D155); no map, live integration, chat or message has been created. This is common app information; exact first-pilot release placement remains open and does not add gate/classes/commerce.
 
 | Field | User-supplied value | Status |
 |---|---|---|

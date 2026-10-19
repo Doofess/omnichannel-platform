@@ -1,6 +1,6 @@
 # Staff and member experience — current planning requirements
 
-October 11, 2026. Explicit user requirements unless marked proposal/open. Planning only; no application or messaging integration has been built. D090–D128 now control pilot access and appointments; D102 supersedes the earlier staff-only trainer-session rule. Broader class/shift/content flows below remain later roadmap.
+October 11, 2026. Explicit user requirements unless marked proposal/open. Pilot building is authorized under subsystem plans (D155); no application or messaging integration has been built. D090–D128 now control pilot access and appointments; D102 supersedes the earlier staff-only trainer-session rule. Broader class/shift/content flows below remain later roadmap.
 
 ## Pilot identity and presentation
 
@@ -68,7 +68,7 @@ Production mode needs a delivery adapter, recipient/contact authorization, sende
 
 ## Next consequential choices
 
-D147/D148 confirm the common launch-Sunday consultant anchor, older-purchase ties and source refunds; D150/D151 confirm branch-hour defaults and manager-set dated exceptions. D152 confirms prefer-not-to-say/slash fallback and self-service Account editing. D153 blocks booking, moving and hand-off outside effective branch hours or on closed dates for every role, including managers; a manager first changes that date's hours. D154 retains affected appointments and flags them for the provider and scoped managers to move or cancel, without automatic cancellation/refund. Current hours cap locked/published snapshots and explicit provider replacements, so removed time is no longer bookable. Still settle actual launch date, purchase-order import gaps, real type durations/buffers and remaining field-edit/contact/notification details. D141 resolves manager-only audited moves/cancellations after start; D142 resolves override cancellation without adding a workout. Broader class capacities/eligibility remain later. The user controls readiness to build.
+D147/D148 confirm the common launch-Sunday consultant anchor, older-purchase ties and source refunds; D150/D151 confirm branch-hour defaults and manager-set dated exceptions. D152 confirms prefer-not-to-say/slash fallback and self-service Account editing. D153 blocks booking, moving and hand-off outside effective branch hours or on closed dates for every role, including managers; a manager first changes that date's hours. D154 retains affected appointments and flags them for the provider and scoped managers to move or cancel, without automatic cancellation/refund. Current hours cap locked/published snapshots and explicit provider replacements, so removed time is no longer bookable. Still settle actual launch date, purchase-order import gaps, real type durations/buffers and remaining field-edit/contact/notification details. D141 resolves manager-only audited moves/cancellations after start; D142 resolves override cancellation without adding a workout. Broader class capacities/eligibility remain later. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.
 
 ## Employee app workspace added
 
