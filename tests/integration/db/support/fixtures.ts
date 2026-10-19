@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { periodSchedule } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
@@ -211,4 +212,131 @@ export async function seedPeriod(
             ${opts.state ?? 'draft'}, ${published ? new Date().toISOString() : null},
             ${published ? randomUUID() : null})`;
   return id;
+}
+
+/** Another provider profile for an existing staff member (for example in a second branch). */
+export async function seedProviderProfile(
+  b: Branch,
+  staffId: string,
+  kind: 'trainer' | 'consultant',
+): Promise<string> {
+  const profileId = randomUUID();
+  await owner.begin(async (tx) => {
+    await tx`
+      insert into app.staff_role_grants
+        (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, ${kind}, true, true)`;
+    await tx`
+      insert into app.provider_profiles
+        (id, organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
+      values (${profileId}, ${b.orgId}, ${b.branchId}, ${staffId}, ${kind}, true, false)`;
+  });
+  return profileId;
+}
+
+/** A staff member with a live manager grant in the branch. */
+export async function seedManager(b: Branch): Promise<string> {
+  const staffId = await seedStaff(b.orgId);
+  await owner`
+    insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+    values (${b.orgId}, ${b.branchId}, ${staffId}, 'manager', true, true)`;
+  return staffId;
+}
+
+/**
+ * A consultant-entered package plus its opening ledger entry, in one transaction (the deferred
+ * reconciliation is checked at COMMIT). Returns the package id.
+ */
+export async function seedPackage(
+  b: Branch,
+  memberId: string,
+  opts: { count: number; expiresOn?: string; purchasedAt?: string },
+): Promise<string> {
+  const id = randomUUID();
+  const staffId = await seedStaff(b.orgId);
+  await owner.begin(async (tx) => {
+    await tx`
+      insert into app.workout_packages
+        (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at,
+         source, entered_by_staff_id)
+      values (${id}, ${b.orgId}, ${b.branchId}, ${memberId}, ${opts.count}, 0,
+              ${opts.expiresOn ?? null}, ${opts.purchasedAt ?? null}, 'consultant_entry', ${staffId})`;
+    await tx`
+      insert into app.credit_ledger
+        (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason,
+         actor_staff_id, actor_role, operation_id)
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${id}, 'opening', ${opts.count},
+              'opening balance', ${staffId}, 'consultant', ${randomUUID()})`;
+  });
+  return id;
+}
+
+export type MeetingArgs = {
+  memberId: string;
+  staffId: string;
+  profileId: string;
+  typeId: string;
+  periodId: string;
+  /** ISO instant with explicit offset, for example 2027-01-03T10:00:00+02:00. */
+  startsAt: string;
+  minutes: number;
+  accountId: string;
+};
+export type BookingArgs = MeetingArgs & { packageId: string };
+
+/** Inserts one confirmed draft-booking appointment row (no funding). The type supplies kind and snapshots. */
+export async function insertAppointment(
+  sql: postgres.Sql | postgres.TransactionSql,
+  b: Branch,
+  a: MeetingArgs & { role: 'trainer' | 'consultant' },
+): Promise<string> {
+  const id = randomUUID();
+  await sql`
+    insert into app.appointments
+      (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id,
+       appointment_type_id, kind, starts_at, ends_at, availability_period_id,
+       type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
+       created_by_account_id, created_by_staff_id, created_by_role)
+    select ${id}, ${b.orgId}, ${b.branchId}, ${a.memberId}, ${a.staffId}, ${a.profileId},
+           t.id, t.kind, ${a.startsAt}::timestamptz,
+           ${a.startsAt}::timestamptz + ${a.minutes}::int * interval '1 minute',
+           ${a.periodId}, t.name_he, t.name_en, t.color, ${a.minutes}::int,
+           ${a.accountId}, ${a.staffId}, ${a.role}
+    from app.appointment_types t
+    where t.organization_id = ${b.orgId} and t.branch_id = ${b.branchId} and t.id = ${a.typeId}`;
+  return id;
+}
+
+/**
+ * In one transaction: inserts the appointment, increments the package with the guarded
+ * `used < count` update (throws NO_CREDIT when it matches no row), and inserts the consume ledger row.
+ */
+export async function bookTrainerSession(
+  sql: postgres.Sql,
+  b: Branch,
+  a: BookingArgs,
+): Promise<string> {
+  return (await sql.begin(async (tx) => {
+    const id = await insertAppointment(tx, b, { ...a, role: 'trainer' });
+    const bumped = await tx`
+      update app.workout_packages set used = used + 1
+      where id = ${a.packageId} and used < count returning id`;
+    if (bumped.length === 0) throw new Error('NO_CREDIT');
+    await tx`
+      insert into app.credit_ledger
+        (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
+         reason, actor_user_id, actor_staff_id, actor_role, operation_id)
+      values (${b.orgId}, ${b.branchId}, ${a.memberId}, ${a.packageId}, ${id}, 'consume', -1,
+              'booking', ${a.accountId}, ${a.staffId}, 'trainer', ${randomUUID()})`;
+    return id;
+  })) as string;
+}
+
+/** A consultant meeting: one transaction, no funding. */
+export async function bookConsultantMeeting(
+  sql: postgres.Sql,
+  b: Branch,
+  a: MeetingArgs,
+): Promise<string> {
+  return (await sql.begin((tx) => insertAppointment(tx, b, { ...a, role: 'consultant' }))) as string;
 }
