@@ -5,6 +5,7 @@ import type { Env } from './env.js';
 import { toProblem } from './http/problem.js';
 import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
+import { admissionRoutes } from './routes/admission.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
 import { staffChallengeRoutes } from './routes/staff.js';
 import type { ActorContext } from './db/client.js';
@@ -49,6 +50,8 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   }
   app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
   app.route('/api/v1/auth/staff-challenges', staffChallengeRoutes(deps));
+  app.use('/api/v1/me/admission-checks', authMiddleware(deps), actingRoleMiddleware(deps));
+  app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

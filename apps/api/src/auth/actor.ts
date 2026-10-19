@@ -45,7 +45,8 @@ export function authMiddleware(deps: Pick<AppDeps, 'db' | 'verifyJwt'>): Middlew
   };
 }
 
-async function branchOrg(db: Db, accountId: string, branchId: string): Promise<string | null> {
+/** The organization of a branch, or null. Never sent to a client. */
+export async function branchOrg(db: Db, accountId: string, branchId: string): Promise<string | null> {
   return withAccount(db, accountId, async (tx) => {
     const rows = await tx.execute<{ org: string | null }>(sql`select app.branch_org(${branchId}::uuid) as org`);
     return rows[0]?.org ?? null;

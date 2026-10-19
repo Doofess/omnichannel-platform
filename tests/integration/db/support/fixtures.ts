@@ -509,3 +509,17 @@ export function managerActor(b: Branch): Promise<Actor> {
 export function operatorActor(): Actor {
   return { accountId: '', sessionId: '', role: 'operator', operatorId: randomUUID() };
 }
+
+/**
+ * An account whose phone is verified (proof revision 1) and a valid session at that revision, with no
+ * binding yet: the state in which the admission check runs.
+ */
+export async function seedVerifiedActor(phone: string = randomPhone()): Promise<Actor & { phone: string }> {
+  const accountId = await seedAccount();
+  await owner`
+    update app.app_accounts
+    set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1
+    where id = ${accountId}`;
+  const sessionId = await seedSession(accountId);
+  return { accountId, sessionId, role: 'account', phone };
+}
