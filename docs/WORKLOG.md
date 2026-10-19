@@ -239,7 +239,7 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 
 **Done:** Tasks 1–10 on `feat/api-core`: Hono API on Vercel Node `fra1`; JWT verification (JWKS) with session registration and security-epoch fencing; transaction-local actor context and per-role RLS; idempotent operations; SMS step through Supabase Verify with API-owned challenge state (D165); phone admission; `/me`, preferences, signout (revokes `session_access` and deletes `auth.sessions`), public `/auth/configuration`, passkey stubs returning 422; manager import approval with grant check and audit capture (Q19). Migrations 20261019001300–002200.
 
-**Verification:** `pnpm typecheck` clean; domain 56, db 350, api 321 tests pass after `supabase db reset`. Smoke: `GET /api/v1/auth/configuration` returns 200 with `x-request-id`; `GET /api/v1/me` without a token returns 401.
+**Verification:** `pnpm typecheck` clean; domain 56, db 385, api 366 tests pass after `supabase db reset` (includes the whole-branch review fix passes: approver forgery, SECURITY DEFINER session registration and security-state writes, manager-only hours, audit actor binding, JWKS 503, global auth guard, admission cap, import issue allowlists). Smoke: `GET /api/v1/auth/configuration` returns 200 with `x-request-id`; `GET /api/v1/me` without a token returns 401.
 
 **Deferred:** per-role booking RLS and consultant/receptionist limits (plan 3; a consultant booking trainer sessions needs a SECURITY DEFINER command); worker credential; Twilio Verify credentials in the hosted Supabase project; passkeys; rate limit on `pending_check` events; H6 special-hours write skew; `credit_overrides` immutability; D129 draft-window containment; `hours_revision`.
 
