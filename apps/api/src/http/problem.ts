@@ -68,6 +68,33 @@ export class RetryableError extends DomainError {
   }
 }
 
+/** VERSION_CONFLICT with the version the row has now, so the client can reload and retry. */
+export class VersionConflictError extends DomainError {
+  readonly currentVersion: number;
+
+  constructor(currentVersion: number) {
+    super('VERSION_CONFLICT');
+    this.name = 'VersionConflictError';
+    this.currentVersion = currentVersion;
+  }
+}
+
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
+/** INVALID_REQUEST that names the offending fields (section 5.1 field_errors). */
+export class InvalidRequestError extends DomainError {
+  readonly fieldErrors: FieldError[];
+
+  constructor(fieldErrors: FieldError[]) {
+    super('INVALID_REQUEST');
+    this.name = 'InvalidRequestError';
+    this.fieldErrors = fieldErrors;
+  }
+}
+
 export interface ProblemOptions {
   operationId?: string;
   retryAfterSeconds?: number;
@@ -94,6 +121,15 @@ export function replayProblem(stored: Record<string, unknown>, requestId: string
 }
 
 function toProblemBody(err: unknown, requestId: string, extra: Record<string, unknown>): Response {
+  if (err instanceof VersionConflictError) {
+    return problem(err.code, 'The resource changed; reload it and retry.', requestId, {
+      ...extra,
+      current_version: err.currentVersion,
+    });
+  }
+  if (err instanceof InvalidRequestError) {
+    return problem(err.code, 'Request validation failed.', requestId, { ...extra, field_errors: err.fieldErrors });
+  }
   if (err instanceof DomainError) {
     return problem(err.code, err.message === err.code ? 'Request failed.' : err.message, requestId, extra);
   }

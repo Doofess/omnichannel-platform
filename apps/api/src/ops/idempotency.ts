@@ -33,6 +33,11 @@ export interface IdempotentOptions<P = undefined> {
    * rollback of `fn`. `prepared` is undefined when `prepare` itself failed.
    */
   onReject?: (tx: Tx, err: DomainError, prepared: P | undefined) => Promise<void>;
+  /**
+   * Runs in the transaction of `fn`, after the operation row is marked succeeded. For a command that ends the
+   * session it runs as (sign-out): the row policies need a live session, so the revoke has to come last.
+   */
+  afterRecord?: (tx: Tx) => Promise<void>;
 }
 
 /** JSON with sorted keys and without `undefined` members, so equal payloads hash equally. */
@@ -227,6 +232,7 @@ export async function runIdempotent<T, P = undefined>(
         set state = 'succeeded', http_status = ${out.status},
             result_reference = (${JSON.stringify(out.data ?? null)})::text::jsonb, finished_at = now()
         where id = ${id}::uuid`);
+      await opts.afterRecord?.(tx);
       return out;
     });
   } catch (err) {

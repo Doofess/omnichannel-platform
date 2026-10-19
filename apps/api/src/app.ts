@@ -6,6 +6,8 @@ import { toProblem } from './http/problem.js';
 import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
+import { accountRoutes, configurationRoutes } from './routes/me.js';
+import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
 import { staffChallengeRoutes } from './routes/staff.js';
 import type { ActorContext } from './db/client.js';
@@ -23,6 +25,8 @@ export interface AppDeps {
   verifyJwt: JwtVerifier;
   verify: SupabaseVerifyClient;
   now?: () => Date;
+  /** The passkey boundary; without one every passkey route answers AUTH_METHOD_UNAVAILABLE. */
+  passkey?: PasskeyProvider;
 }
 
 export type AppEnv = { Variables: { requestId: string; session: SessionInfo; actor: ActorContext; deps: AppDeps } };
@@ -52,6 +56,21 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1/auth/staff-challenges', staffChallengeRoutes(deps));
   app.use('/api/v1/me/admission-checks', authMiddleware(deps), actingRoleMiddleware(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
+  // GET /auth/configuration is the only public route: no token is read, so it is mounted without the guards.
+  app.route('/api/v1', configurationRoutes(deps));
+  const accountPaths = [
+    '/api/v1/me',
+    '/api/v1/me/signup-profile',
+    '/api/v1/me/preferences',
+    '/api/v1/auth/signout',
+    '/api/v1/me/passkey-enrollments',
+    '/api/v1/me/passkey-enrollments/*',
+    '/api/v1/auth/passkey-signin-challenges',
+    '/api/v1/auth/passkey-signin-challenges/*',
+  ];
+  for (const path of accountPaths) app.use(path, authMiddleware(deps), actingRoleMiddleware(deps));
+  app.route('/api/v1', accountRoutes(deps));
+  app.route('/api/v1', passkeyRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

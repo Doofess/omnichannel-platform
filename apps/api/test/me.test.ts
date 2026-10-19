@@ -1,0 +1,502 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, describe, expect, it } from 'vitest';
+import { owner } from '../../../tests/integration/db/support/db.js';
+import {
+  randomPhone,
+  registerPhone,
+  seedAccount,
+  seedBranch,
+  seedMember,
+  seedMemberActor,
+  seedSession,
+  seedStaffActor,
+  seedVerifiedActor,
+  type Actor,
+} from '../../../tests/integration/db/support/fixtures.js';
+import { newUser, testApp, testEnv, tokenFor } from './support/harness.js';
+
+const { app, db } = testApp();
+afterAll(async () => {
+  await db.$client.end({ timeout: 1 });
+});
+
+interface Problem {
+  code?: string;
+  current_version?: number;
+  field_errors?: { field: string; message: string }[];
+}
+interface Envelope<T = Record<string, unknown>> {
+  data?: T;
+  request_id?: string;
+}
+
+function call(method: string, path: string, token: string | null, body?: unknown, key: string | null = randomUUID()) {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token !== null) headers['authorization'] = `Bearer ${token}`;
+  if (key !== null && method !== 'GET') headers['idempotency-key'] = key;
+  return app.request(`/api/v1${path}`, {
+    method,
+    headers,
+    ...(body === undefined || method === 'GET' ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+  });
+}
+async function expectProblem(res: Response, status: number, code: string): Promise<Problem> {
+  expect(res.status).toBe(status);
+  expect(res.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+  const p = (await res.json()) as Problem;
+  expect(p.code).toBe(code);
+  return p;
+}
+async function me(token: string): Promise<Record<string, unknown>> {
+  const res = await call('GET', '/me', token);
+  expect(res.status).toBe(200);
+  return ((await res.json()) as Envelope).data ?? {};
+}
+function actorToken(a: Actor): Promise<string> {
+  return tokenFor(a);
+}
+
+describe('GET /auth/configuration', () => {
+  it('is public and omits apple by default', async () => {
+    const res = await call('GET', '/auth/configuration', null);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(((await res.json()) as Envelope).data).toEqual({
+      signup_methods: ['google', 'email_password'],
+      passkey_supported: false,
+      phone_code_digits: 6,
+    });
+  });
+
+  it('lists apple when APPLE_ENABLED, and never an auth_context_id', async () => {
+    const withApple = testApp({ env: { ...testEnv, APPLE_ENABLED: true } });
+    const res = await withApple.app.request('/api/v1/auth/configuration');
+    const data = ((await res.json()) as Envelope).data ?? {};
+    expect(data['signup_methods']).toEqual(['google', 'email_password', 'apple']);
+    expect(data).not.toHaveProperty('auth_context_id');
+    await withApple.db.$client.end({ timeout: 1 });
+  });
+
+  it('ignores a bad Authorization header (no token is checked)', async () => {
+    const res = await call('GET', '/auth/configuration', 'not-a-jwt');
+    expect(res.status).toBe(200);
+  });
+
+  it('every other account route needs a token', async () => {
+    for (const [method, path] of [
+      ['GET', '/me'],
+      ['PUT', '/me/signup-profile'],
+      ['PATCH', '/me/preferences'],
+      ['POST', '/auth/signout'],
+    ] as const) {
+      await expectProblem(await call(method, path, null, {}), 401, 'UNAUTHENTICATED');
+    }
+  });
+});
+
+describe('GET /me', () => {
+  it('a new account needs profile completion and phone verification', async () => {
+    const u = await newUser();
+    const data = await me(u.token);
+    expect(data).toEqual({
+      account_id: u.userId,
+      account_version: 1,
+      language: 'he',
+      profile_completion_required: true,
+      phone_verification_required: true,
+      branches: [],
+      capabilities: [],
+      passkey_enrollment_available: false,
+    });
+  });
+
+  it('flags clear once a form of address is set and the phone is verified', async () => {
+    const u = await seedVerifiedActor();
+    await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${u.accountId}`;
+    const data = await me(await actorToken(u));
+    expect(data['profile_completion_required']).toBe(false);
+    expect(data['phone_verification_required']).toBe(false);
+    expect(data['form_of_address']).toBe('feminine');
+  });
+
+  it('after admission lists the branch as admitted with member_id', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const data = await me(await actorToken(m));
+    expect(data['branches']).toEqual([
+      {
+        branch_id: b.branchId,
+        admission: 'admitted',
+        member_id: m.memberId,
+        member_active: true,
+        staff_roles: [],
+        staff_step_up_required: false,
+      },
+    ]);
+  });
+
+  it('shows an inactive member as admitted with member_active false', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    await owner`update app.member_records set active = false where id = ${m.memberId}`;
+    const data = await me(await actorToken(m));
+    expect((data['branches'] as { member_active: boolean }[])[0]?.member_active).toBe(false);
+  });
+
+  it('lists a pending branch after a pending admission check, with nothing about the registry', async () => {
+    const b = await seedBranch();
+    const u = await seedVerifiedActor();
+    const token = await actorToken(u);
+    const check = await call('POST', '/me/admission-checks', token, { branch_id: b.branchId });
+    expect(((await check.json()) as Envelope).data?.['state']).toBe('pending');
+    const data = await me(token);
+    expect(data['branches']).toEqual([
+      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_step_up_required: false },
+    ]);
+  });
+
+  it('a revoked binding lists the branch as revoked, with no member', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
+    const data = await me(await actorToken(m));
+    expect(data['branches']).toEqual([
+      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_step_up_required: false },
+    ]);
+  });
+
+  it('for staff lists roles and step_up_required true until step-up', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
+    const before = await me(await actorToken(s));
+    expect(before['branches']).toEqual([
+      { branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_step_up_required: true },
+    ]);
+    await owner`update app.session_access set staff_assurance = 'sms', assured_at = now() where id = ${s.sessionId}`;
+    const after = await me(await actorToken(s));
+    expect((after['branches'] as { staff_step_up_required: boolean }[])[0]?.staff_step_up_required).toBe(false);
+  });
+
+  it('omits revoked grants and disabled staff', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'trainer');
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${s.staffId ?? null}`;
+    expect((await me(await actorToken(s)))['branches']).toEqual([]);
+    const t = await seedStaffActor(b, 'trainer');
+    await owner`update app.staff_members set state = 'disabled' where id = ${t.staffId ?? null}`;
+    expect((await me(await actorToken(t)))['branches']).toEqual([]);
+  });
+
+  it('a member and staff in one branch share one entry', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const staffId = randomUUID();
+    await owner`
+      insert into app.staff_members (id, organization_id, account_id, display_name, state)
+      values (${staffId}, ${b.orgId}, ${m.accountId}, 'both', 'active')`;
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, 'receptionist', true, false)`;
+    const rows = (await me(await actorToken(m)))['branches'] as Record<string, unknown>[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      admission: 'admitted',
+      member_id: m.memberId,
+      staff_roles: ['receptionist'],
+      staff_step_up_required: true,
+    });
+  });
+
+  it('never exposes the organization, other accounts or registry contents', async () => {
+    const b = await seedBranch();
+    const other = await seedBranch();
+    const mine = await seedMemberActor(b);
+    const theirs = await seedMemberActor(b);
+    const elsewhere = await seedMemberActor(other);
+    const listed = await seedMember(b, { phone: randomPhone() });
+    await registerPhone(b, listed.memberId);
+    const text = JSON.stringify(await me(await actorToken(mine)));
+    for (const secret of [
+      b.orgId,
+      other.orgId,
+      other.branchId,
+      theirs.accountId,
+      theirs.memberId,
+      elsewhere.memberId,
+      listed.memberId,
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+    expect(text).not.toMatch(/organization|org_id|registry|phone_e164|972500/i);
+  });
+
+  it('is allowed while the account is recovery-locked', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    await owner`update app.app_accounts set access_state = 'recovery_locked' where id = ${m.accountId}`;
+    const data = await me(await actorToken(m));
+    expect((data['branches'] as unknown[]).length).toBe(1);
+  });
+});
+
+describe('PATCH /me/preferences', () => {
+  it('updates language and form of address and returns the new version', async () => {
+    const u = await newUser();
+    const res = await call('PATCH', '/me/preferences', u.token, {
+      language: 'en',
+      form_of_address: 'masculine',
+      expected_version: 1,
+    });
+    expect(res.status).toBe(200);
+    const data = ((await res.json()) as Envelope).data ?? {};
+    expect(data).toMatchObject({ language: 'en', form_of_address: 'masculine', version: 2 });
+    expect(typeof data['updated_at']).toBe('string');
+    const [row] = await owner`select preferred_language, form_of_address, version::int as v from app.app_accounts where id = ${u.userId}`;
+    expect(row).toMatchObject({ preferred_language: 'en', form_of_address: 'masculine', v: 2 });
+  });
+
+  it('changes only the fields given', async () => {
+    const u = await newUser();
+    await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${u.userId}`;
+    const res = await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 2 });
+    expect(((await res.json()) as Envelope).data).toMatchObject({ language: 'en', form_of_address: 'feminine', version: 3 });
+  });
+
+  it('stale version → 409 VERSION_CONFLICT with current_version', async () => {
+    const u = await newUser();
+    await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 });
+    const p = await expectProblem(
+      await call('PATCH', '/me/preferences', u.token, { language: 'he', expected_version: 1 }),
+      409,
+      'VERSION_CONFLICT',
+    );
+    expect(p.current_version).toBe(2);
+    const [row] = await owner`select preferred_language as l from app.app_accounts where id = ${u.userId}`;
+    expect(row?.['l']).toBe('en');
+  });
+
+  it('unknown field → 400 INVALID_REQUEST with field_errors, and nothing changes', async () => {
+    const u = await newUser();
+    for (const extra of ['phone_verified_at', 'security_epoch', 'account_id', 'access_state']) {
+      const p = await expectProblem(
+        await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1, [extra]: 'x' }),
+        400,
+        'INVALID_REQUEST',
+      );
+      expect(p.field_errors?.map((e) => e.field)).toContain(extra);
+    }
+    const [row] = await owner`select preferred_language as l, version::int as v from app.app_accounts where id = ${u.userId}`;
+    expect(row).toMatchObject({ l: 'he', v: 1 });
+  });
+
+  it('rejects bad values, a missing version and an empty change', async () => {
+    const u = await newUser();
+    const bad = await expectProblem(
+      await call('PATCH', '/me/preferences', u.token, { language: 'fr', expected_version: 1 }),
+      400,
+      'INVALID_REQUEST',
+    );
+    expect(bad.field_errors?.map((e) => e.field)).toContain('language');
+    await expectProblem(await call('PATCH', '/me/preferences', u.token, { form_of_address: 'x', expected_version: 1 }), 400, 'INVALID_REQUEST');
+    await expectProblem(await call('PATCH', '/me/preferences', u.token, { language: 'en' }), 400, 'INVALID_REQUEST');
+    await expectProblem(await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: '1' }), 400, 'INVALID_REQUEST');
+    await expectProblem(await call('PATCH', '/me/preferences', u.token, { expected_version: 1 }), 400, 'INVALID_REQUEST');
+    await expectProblem(await call('PATCH', '/me/preferences', u.token, '[]'), 400, 'INVALID_REQUEST');
+  });
+
+  it('needs an Idempotency-Key; the same key replays without a second increment', async () => {
+    const u = await newUser();
+    await expectProblem(
+      await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 }, null),
+      400,
+      'IDEMPOTENCY_KEY_REQUIRED',
+    );
+    const key = randomUUID();
+    const first = await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 }, key);
+    const replay = await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 }, key);
+    expect(replay.status).toBe(200);
+    expect(((await replay.json()) as Envelope).data).toEqual(((await first.json()) as Envelope).data);
+    const [row] = await owner`select version::int as v from app.app_accounts where id = ${u.userId}`;
+    expect(row?.['v']).toBe(2);
+  });
+
+  it('two writers with the same expected version: one wins, one gets VERSION_CONFLICT', async () => {
+    const u = await newUser();
+    const [a, b] = await Promise.all([
+      call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 }),
+      call('PATCH', '/me/preferences', u.token, { form_of_address: 'feminine', expected_version: 1 }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const [row] = await owner`select version::int as v from app.app_accounts where id = ${u.userId}`;
+    expect(row?.['v']).toBe(2);
+  });
+
+  it("only ever touches the caller's own account", async () => {
+    const a = await newUser();
+    const b = await newUser();
+    await call('PATCH', '/me/preferences', a.token, { language: 'en', expected_version: 1 });
+    const [row] = await owner`select preferred_language as l, version::int as v from app.app_accounts where id = ${b.userId}`;
+    expect(row).toMatchObject({ l: 'he', v: 1 });
+  });
+});
+
+describe('PUT /me/signup-profile', () => {
+  it('sets the form of address and completes the profile', async () => {
+    const u = await newUser();
+    const res = await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'prefer_not_to_say', expected_version: 1 });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Envelope).data).toMatchObject({
+      form_of_address: 'prefer_not_to_say',
+      language: 'he',
+      version: 2,
+    });
+    expect((await me(u.token))['profile_completion_required']).toBe(false);
+  });
+
+  it('stale version → 409 with current_version; bad or extra fields → 400', async () => {
+    const u = await newUser();
+    await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'masculine', expected_version: 1 });
+    const p = await expectProblem(
+      await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'feminine', expected_version: 1 }),
+      409,
+      'VERSION_CONFLICT',
+    );
+    expect(p.current_version).toBe(2);
+    await expectProblem(await call('PUT', '/me/signup-profile', u.token, { expected_version: 2 }), 400, 'INVALID_REQUEST');
+    await expectProblem(await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'other', expected_version: 2 }), 400, 'INVALID_REQUEST');
+    const extra = await expectProblem(
+      await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'feminine', expected_version: 2, language: 'en' }),
+      400,
+      'INVALID_REQUEST',
+    );
+    expect(extra.field_errors?.map((e) => e.field)).toContain('language');
+  });
+
+  it('needs an Idempotency-Key', async () => {
+    const u = await newUser();
+    await expectProblem(
+      await call('PUT', '/me/signup-profile', u.token, { form_of_address: 'masculine', expected_version: 1 }, null),
+      400,
+      'IDEMPOTENCY_KEY_REQUIRED',
+    );
+  });
+});
+
+describe('POST /auth/signout', () => {
+  async function sessionState(sessionId: string) {
+    const [s] = await owner`select state from app.session_access where id = ${sessionId}`;
+    const [a] = await owner`select count(*)::int as n from auth.sessions where id = ${sessionId}`;
+    return { state: s?.['state'] as string | undefined, authRows: a?.['n'] as number };
+  }
+  async function device(accountId: string, installationId: string): Promise<string> {
+    const id = randomUUID();
+    await owner`
+      insert into app.device_push_tokens
+        (id, account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state)
+      values (${id}, ${accountId}, ${installationId}, 'ios', 'expo', ${Buffer.from('c')}, ${Buffer.from(id)}, 'granted')`;
+    return id;
+  }
+  async function deviceState(id: string) {
+    const [r] = await owner`select state, revoked_at is not null as revoked from app.device_push_tokens where id = ${id}`;
+    return r as unknown as { state: string; revoked: boolean };
+  }
+
+  it('signout then any request → 401 SESSION_REVOKED', async () => {
+    const u = await newUser();
+    await me(u.token);
+    const res = await call('POST', '/auth/signout', u.token, {});
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Envelope).data).toEqual({ signed_out: true, device_binding_revoked: false });
+    await expectProblem(await call('GET', '/me', u.token), 401, 'SESSION_REVOKED');
+    await expectProblem(await call('PATCH', '/me/preferences', u.token, { language: 'en', expected_version: 1 }), 401, 'SESSION_REVOKED');
+    await expectProblem(await call('POST', '/auth/signout', u.token, {}), 401, 'SESSION_REVOKED');
+  });
+
+  it('revokes the session_access row and deletes the auth.sessions row, and only that session', async () => {
+    const u = await newUser();
+    const other = await seedSession(u.userId);
+    await me(u.token);
+    expect(await sessionState(u.sessionId)).toEqual({ state: 'valid', authRows: 1 });
+    await call('POST', '/auth/signout', u.token, {});
+    expect(await sessionState(u.sessionId)).toEqual({ state: 'revoked', authRows: 0 });
+    expect(await sessionState(other)).toEqual({ state: 'valid', authRows: 1 });
+  });
+
+  it('records the operation as succeeded in the same transaction', async () => {
+    const u = await newUser();
+    const key = randomUUID();
+    await call('POST', '/auth/signout', u.token, {}, key);
+    const [op] = await owner`select state, http_status from app.api_operations where account_id = ${u.userId} and idempotency_key = ${key}`;
+    expect(op).toMatchObject({ state: 'succeeded', http_status: 200 });
+  });
+
+  it('a key used on one session does not sign out another session of the account', async () => {
+    const u = await newUser();
+    const secondSession = await seedSession(u.userId);
+    const second = await tokenFor({ accountId: u.userId, sessionId: secondSession, role: 'account' });
+    const key = randomUUID();
+    await call('POST', '/auth/signout', u.token, {}, key);
+    const res = await call('POST', '/auth/signout', second, {}, key);
+    expect(res.status).toBe(200);
+    expect(await sessionState(secondSession)).toEqual({ state: 'revoked', authRows: 0 });
+  });
+
+  it('revokes the device binding of the named installation for this account only', async () => {
+    const u = await newUser();
+    const other = await newUser();
+    const installation = randomUUID();
+    const mine = await device(u.userId, installation);
+    const theirs = await device(other.userId, installation);
+    const unrelated = await device(u.userId, randomUUID());
+    const res = await call('POST', '/auth/signout', u.token, { installation_id: installation });
+    expect(((await res.json()) as Envelope).data).toEqual({ signed_out: true, device_binding_revoked: true });
+    expect(await deviceState(mine)).toEqual({ state: 'revoked', revoked: true });
+    expect(await deviceState(theirs)).toEqual({ state: 'active', revoked: false });
+    expect(await deviceState(unrelated)).toEqual({ state: 'active', revoked: false });
+  });
+
+  it('an installation the account does not own revokes nothing', async () => {
+    const u = await newUser();
+    const other = await newUser();
+    const installation = randomUUID();
+    const theirs = await device(other.userId, installation);
+    const res = await call('POST', '/auth/signout', u.token, { installation_id: installation });
+    expect(((await res.json()) as Envelope).data).toEqual({ signed_out: true, device_binding_revoked: false });
+    expect(await deviceState(theirs)).toEqual({ state: 'active', revoked: false });
+  });
+
+  it('rejects unknown fields and a malformed installation_id without signing out', async () => {
+    const u = await newUser();
+    await me(u.token);
+    const p = await expectProblem(
+      await call('POST', '/auth/signout', u.token, { installation_id: randomUUID(), account_id: randomUUID() }),
+      400,
+      'INVALID_REQUEST',
+    );
+    expect(p.field_errors?.map((e) => e.field)).toContain('account_id');
+    await expectProblem(await call('POST', '/auth/signout', u.token, { installation_id: 'nope' }), 400, 'INVALID_REQUEST');
+    expect(await sessionState(u.sessionId)).toEqual({ state: 'valid', authRows: 1 });
+  });
+
+  it('accepts an empty body, needs a key and a token', async () => {
+    const u = await newUser();
+    await expectProblem(await call('POST', '/auth/signout', u.token, {}, null), 400, 'IDEMPOTENCY_KEY_REQUIRED');
+    await expectProblem(await call('POST', '/auth/signout', null, {}), 401, 'UNAUTHENTICATED');
+    const res = await app.request('/api/v1/auth/signout', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${u.token}`, 'idempotency-key': randomUUID() },
+    });
+    expect(res.status).toBe(200);
+  });
+
+  it('works for an account whose session_access row already exists (never registered through /me)', async () => {
+    const accountId = await seedAccount();
+    const sessionId = await seedSession(accountId);
+    const token = await tokenFor({ accountId, sessionId, role: 'account' });
+    await call('POST', '/auth/signout', token, {});
+    await expectProblem(await call('GET', '/me', token), 401, 'SESSION_REVOKED');
+  });
+});
