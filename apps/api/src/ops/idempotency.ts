@@ -3,7 +3,7 @@ import { DomainError, ERROR_HTTP_STATUS } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { AppEnv } from '../app.js';
-import { withActor, type Tx } from '../db/client.js';
+import { withActor, type ActorContext, type Tx } from '../db/client.js';
 import { replayProblem, toProblem } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 
@@ -40,7 +40,18 @@ function canonical(value: unknown): string | undefined {
   return JSON.stringify(value);
 }
 
-function requestHash(digestKey: string, kind: string, body: unknown, secretFields: readonly string[]): Buffer {
+/** Who the request acts as. The same key under another org, branch or acting role is another request. */
+function scopeOf(actor: ActorContext): string {
+  return JSON.stringify([actor.role, actor.orgId ?? null, actor.branchId ?? null]);
+}
+
+function requestHash(
+  digestKey: string,
+  kind: string,
+  actor: ActorContext,
+  body: unknown,
+  secretFields: readonly string[],
+): Buffer {
   let material = body;
   if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
     const copy: Record<string, unknown> = { ...(body as Record<string, unknown>) };
@@ -54,6 +65,8 @@ function requestHash(digestKey: string, kind: string, body: unknown, secretField
   }
   return createHash('sha256')
     .update(kind)
+    .update('\n')
+    .update(scopeOf(actor))
     .update('\n')
     .update(canonical(material) ?? 'null')
     .digest();
@@ -74,6 +87,8 @@ type Claim =
 
 interface ExistingRow extends Record<string, unknown> {
   id: string;
+  organization_id: string | null;
+  branch_id: string | null;
   hash: string;
   state: string;
   http_status: number | null;
@@ -104,7 +119,7 @@ export async function runIdempotent<T>(
   const { db, env } = c.get('deps');
   const actor = c.get('actor');
   const requestId = c.get('requestId');
-  const hash = requestHash(env.REQUEST_DIGEST_KEY, kind, body, opts.secretFields ?? []);
+  const hash = requestHash(env.REQUEST_DIGEST_KEY, kind, actor, body, opts.secretFields ?? []);
 
   const claim = await withActor(db, actor, async (tx): Promise<Claim> => {
     const inserted = await tx.execute<{ id: string; lease: string }>(sql`
@@ -119,7 +134,7 @@ export async function runIdempotent<T>(
     if (inserted[0] !== undefined) return { kind: 'run', id: inserted[0].id, lease: inserted[0].lease };
 
     const rows = await tx.execute<ExistingRow>(sql`
-      select id, encode(request_hash, 'hex') as hash, state, http_status,
+      select id, organization_id, branch_id, encode(request_hash, 'hex') as hash, state, http_status,
              result_reference::text as result, safe_problem::text as problem,
              replay_until < now() as past_replay, lease_until < now() as lease_expired
       from app.api_operations
@@ -127,6 +142,10 @@ export async function runIdempotent<T>(
     const row = rows[0];
     if (row === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
 
+    // The hash binds the actor scope; the stored scope is checked too, so a row is never served across it.
+    if (row.organization_id !== (actor.orgId ?? null) || row.branch_id !== (actor.branchId ?? null)) {
+      return { kind: 'conflict' };
+    }
     if (!sameHash(hash, row.hash)) return { kind: 'conflict' };
 
     if (row.past_replay || row.state === 'expired') {

@@ -1,12 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
+import type { Context } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { AppEnv } from '../src/app.js';
+import { operationsRoutes } from '../src/ops/routes.js';
 import { actingRoleMiddleware, authMiddleware } from '../src/auth/actor.js';
 import { createDb, type Tx } from '../src/db/client.js';
 import { runIdempotent } from '../src/ops/idempotency.js';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { API_DATABASE_URL, newUser, testApp } from './support/harness.js';
+import {
+  seedBranch,
+  seedBranchIn,
+  seedStaffActor,
+  type Actor,
+  type Branch,
+} from '../../../tests/integration/db/support/fixtures.js';
+import { API_DATABASE_URL, newUser, testApp, tokenFor } from './support/harness.js';
 
 // A test-only counter table: the route bumps a row so a double run is visible.
 beforeAll(async () => {
@@ -47,7 +57,7 @@ interface EchoBody {
 
 function mountEcho(t: Harness): void {
   const { app, deps } = t;
-  app.post('/api/v1/test/echo', authMiddleware(deps), actingRoleMiddleware(deps), async (c) => {
+  const handler = async (c: Context<AppEnv>) => {
     const body = (await c.req.json()) as EchoBody;
     const bump = (tx: Tx) =>
       tx.execute<{ n: number }>(sql`
@@ -79,7 +89,12 @@ function mountEcho(t: Harness): void {
         },
       },
     );
-  });
+  };
+  app.post('/api/v1/test/echo', authMiddleware(deps), actingRoleMiddleware(deps), handler);
+  // Branch-scoped copies: the actor carries org, branch and the X-Acting-Role.
+  app.post('/api/v1/branches/:branch_id/test/echo', authMiddleware(deps), actingRoleMiddleware(deps), handler);
+  app.use('/api/v1/branches/:branch_id/operations/*', authMiddleware(deps), actingRoleMiddleware(deps));
+  app.route('/api/v1/branches/:branch_id/operations', operationsRoutes(deps));
 }
 
 beforeEach(() => {
@@ -645,5 +660,134 @@ describe('GET /operations/:id', () => {
   it('requires authentication', async () => {
     const res = await h.app.request(`/api/v1/operations/${randomUUID()}`);
     expect(res.status).toBe(401);
+  });
+});
+
+// Actor-bound idempotency: one account acting under a different branch or role is a different request.
+describe('actor scope', () => {
+  async function grant(a: Actor, b: Branch, role: string): Promise<void> {
+    await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+                values (${b.orgId}, ${b.branchId}, ${a.staffId ?? ''}, ${role}, true, true)`;
+  }
+  async function staffIn(b: Branch, role: 'manager' | 'receptionist' = 'manager') {
+    const a = await seedStaffActor(b, role, { write: true });
+    return { a, token: await tokenFor(a) };
+  }
+  const branchPost = (token: string, b: Branch, role: string, key: string, body: unknown) =>
+    Promise.resolve(
+      h.app.request(`/api/v1/branches/${b.branchId}/test/echo`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'x-acting-role': role,
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      }),
+    );
+  const branchGet = (token: string, b: Branch, role: string, id: string) =>
+    h.app.request(`/api/v1/branches/${b.branchId}/operations/${id}`, {
+      headers: { authorization: `Bearer ${token}`, 'x-acting-role': role },
+    });
+  const firstRun = async (token: string, b: Branch) =>
+    (await (await branchPost(token, b, 'manager', newKey(), { counter: randomUUID() })).json()) as Envelope;
+
+  it('replay under the same actor still works and does not run twice', async () => {
+    const b = await seedBranch();
+    const { token } = await staffIn(b);
+    const key = newKey();
+    const body = { counter: randomUUID() };
+    const first = await branchPost(token, b, 'manager', key, body);
+    expect(first.status).toBe(200);
+    const second = await branchPost(token, b, 'manager', key, body);
+    expect(second.status).toBe(200);
+    expect(((await second.json()) as Envelope).operation_id).toBe(((await first.json()) as Envelope).operation_id);
+    expect(await counter(body.counter)).toBe(1);
+  });
+
+  it('same key and body under a different branch → 409 IDEMPOTENCY_CONFLICT', async () => {
+    const b1 = await seedBranch();
+    const b2 = await seedBranchIn(b1.orgId);
+    const { a, token } = await staffIn(b1);
+    await grant(a, b2, 'manager');
+    const key = newKey();
+    const body = { counter: randomUUID() };
+    expect((await branchPost(token, b1, 'manager', key, body)).status).toBe(200);
+    const res = await branchPost(token, b2, 'manager', key, body);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as Problem).code).toBe('IDEMPOTENCY_CONFLICT');
+    expect(await counter(body.counter)).toBe(1);
+  });
+
+  it('same key and body under a different acting role → 409 IDEMPOTENCY_CONFLICT', async () => {
+    const b = await seedBranch();
+    const { a, token } = await staffIn(b, 'manager');
+    await grant(a, b, 'receptionist');
+    const key = newKey();
+    const body = { counter: randomUUID() };
+    expect((await branchPost(token, b, 'manager', key, body)).status).toBe(200);
+    const res = await branchPost(token, b, 'receptionist', key, body);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as Problem).code).toBe('IDEMPOTENCY_CONFLICT');
+    expect(await counter(body.counter)).toBe(1);
+  });
+
+  it('a stored row whose branch or organization differs from the actor conflicts even if the hash matches', async () => {
+    const b1 = await seedBranch();
+    const b2 = await seedBranchIn(b1.orgId);
+    const { token } = await staffIn(b1);
+    const key = newKey();
+    const body = { counter: randomUUID() };
+    const first = (await (await branchPost(token, b1, 'manager', key, body)).json()) as Envelope;
+    await owner`update app.api_operations set branch_id = ${b2.branchId} where id = ${first.operation_id}`;
+    const res = await branchPost(token, b1, 'manager', key, body);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as Problem).code).toBe('IDEMPOTENCY_CONFLICT');
+    await owner`update app.api_operations set organization_id = null, branch_id = null where id = ${first.operation_id}`;
+    expect((await branchPost(token, b1, 'manager', key, body)).status).toBe(409);
+    expect(await counter(body.counter)).toBe(1);
+  });
+
+  it('GET /operations/:id from the same branch actor returns the result', async () => {
+    const b = await seedBranch();
+    const { token } = await staffIn(b);
+    const first = await firstRun(token, b);
+    const res = await branchGet(token, b, 'manager', first.operation_id);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { data: { result: unknown } }).data.result).toEqual(first.data);
+  });
+
+  it('GET from an actor in a different branch → 404 NOT_FOUND without a result', async () => {
+    const b1 = await seedBranch();
+    const b2 = await seedBranchIn(b1.orgId);
+    const { a, token } = await staffIn(b1);
+    await grant(a, b2, 'manager');
+    const first = await firstRun(token, b1);
+    const res = await branchGet(token, b2, 'manager', first.operation_id);
+    expect(res.status).toBe(404);
+    const text = await res.text();
+    expect((JSON.parse(text) as Problem).code).toBe('NOT_FOUND');
+    expect(text).not.toContain('"result"');
+  });
+
+  it('GET of a branch operation from the account route (no branch context) → 404', async () => {
+    const b = await seedBranch();
+    const { a, token } = await staffIn(b);
+    const first = await firstRun(token, b);
+    const res = await h.app.request(`/api/v1/operations/${first.operation_id}`, {
+      headers: { authorization: `Bearer ${await tokenFor(a)}` },
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it('GET of an expired branch operation from a different branch is 404, not "expired"', async () => {
+    const b1 = await seedBranch();
+    const b2 = await seedBranchIn(b1.orgId);
+    const { a, token } = await staffIn(b1);
+    await grant(a, b2, 'manager');
+    const first = await firstRun(token, b1);
+    await owner`update app.api_operations set replay_until = now() - interval '1 second' where id = ${first.operation_id}`;
+    expect((await branchGet(token, b2, 'manager', first.operation_id)).status).toBe(404);
   });
 });
