@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { asApi, asApiRaw, expectRule, expectSqlState, owner } from './support/db.js';
+import { type ApiContext, asApi, asApiRaw, expectRule, expectSqlState, owner } from './support/db.js';
 import {
   type Branch,
   bookConsultantMeeting,
   bookTrainerSession,
+  managerActor,
   publishPeriod,
   seedAccount,
   seedBranch,
@@ -24,7 +25,7 @@ const at = (day: string, hhmm: string): string => `${day}T${hhmm}:00+02:00`;
 
 type World = {
   b: Branch;
-  ctx: { orgId: string; branchId: string; accountId: string };
+  ctx: ApiContext;
   accountId: string;
   memberId: string;
   packageId: string;
@@ -43,7 +44,7 @@ async function world(): Promise<World> {
   const { memberId } = await seedMember(b);
   return {
     b,
-    ctx: { orgId: b.orgId, branchId: b.branchId, accountId },
+    ctx: { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) },
     accountId,
     memberId,
     packageId: await seedPackage(b, memberId, { count: 5 }),

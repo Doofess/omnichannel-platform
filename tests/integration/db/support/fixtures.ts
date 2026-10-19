@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { periodSchedule } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
+import type { ActingRole } from '../../../../apps/api/src/db/client.js';
 import { owner } from './db.js';
 
 export type Branch = { orgId: string; branchId: string };
@@ -43,9 +44,9 @@ export async function seedBranchIn(orgId: string): Promise<Branch> {
   return { orgId, branchId };
 }
 
-/** Synthetic test phone: +97250000 followed by four random digits. */
+/** Synthetic test phone: +972500 followed by seven random digits (the local database keeps phones across runs). */
 export function randomPhone(): string {
-  return '+97250000' + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+  return '+972500' + String(Math.floor(Math.random() * 10_000_000)).padStart(7, '0');
 }
 
 /** Inserts an auth.users row (synthetic email) and the matching app.app_accounts row. */
@@ -386,9 +387,10 @@ export async function seedImportBatch(b: Branch): Promise<string> {
   await owner`
     insert into app.import_batches
       (id, organization_id, branch_id, source_system, source_checksum, source_cutover_at,
-       template_version, trainer_mappings, state, row_count, valid_count, error_count, actor_role)
+       template_version, trainer_mappings, state, row_count, valid_count, error_count, actor_role,
+       actor_operator_id)
     values (${id}, ${b.orgId}, ${b.branchId}, 'test-sheet', ${randomBytes(32)}, now(),
-            1, '{}'::jsonb, 'uploaded', 0, 0, 0, 'operator')`;
+            1, '{}'::jsonb, 'uploaded', 0, 0, 0, 'operator', ${randomUUID()})`;
   return id;
 }
 
@@ -406,4 +408,119 @@ export async function seedImportRow(
     values (${id}, ${b.orgId}, ${b.branchId}, ${batchId}, ${rowNumber}, ${'ext-' + id},
             ${'row-' + id}, ${randomPhone()}, 0, 'pending')`;
   return id;
+}
+
+// Actors (plan 2): a verified account, its Supabase Auth session and the staff or member record behind it.
+
+/** The roles an actor can act as. `operator` is test-only: the API never uses it. */
+export type TestRole = ActingRole | 'operator';
+
+export type Actor = {
+  accountId: string;
+  sessionId: string;
+  role: TestRole;
+  staffId?: string;
+  memberId?: string;
+  operatorId?: string;
+};
+
+/** Inserts an auth.sessions row for an existing auth user and returns its id. */
+export async function seedAuthSession(userId: string): Promise<string> {
+  const id = randomUUID();
+  // auth.sessions.created_at has no default and GoTrue always sets it; the API fences on it.
+  await owner`insert into auth.sessions (id, user_id, created_at) values (${id}, ${userId}, now())`;
+  return id;
+}
+
+/**
+ * A Supabase Auth session plus a valid session_access row with the same id, at the account's
+ * current security epoch and phone proof revision (staff_assurance defaults to 'none').
+ */
+export async function seedSession(
+  accountId: string,
+  opts: { staffAssurance?: 'none' | 'sms' | 'passkey' } = {},
+): Promise<string> {
+  const id = await seedAuthSession(accountId);
+  const assurance = opts.staffAssurance ?? 'none';
+  await owner`
+    insert into app.session_access
+      (id, account_id, security_epoch, signed_in_at, phone_proof_revision, staff_assurance,
+       assured_at, state, expires_at)
+    select ${id}, a.id, a.security_epoch, now(), a.phone_proof_revision, ${assurance},
+           case when ${assurance} = 'none' then null else now() end, 'valid',
+           now() + interval '1 day'
+    from app.app_accounts a where a.id = ${accountId}`;
+  return id;
+}
+
+/**
+ * An account that is an active staff member of the organization with a live grant for `role`
+ * in the branch, and a valid session (staff assurance 'sms' unless `assurance: 'none'`).
+ */
+export async function seedStaffActor(
+  b: Branch,
+  role: 'trainer' | 'consultant' | 'receptionist' | 'manager',
+  opts: { write?: boolean; assurance?: 'none' | 'sms' } = {},
+): Promise<Actor> {
+  const accountId = await seedAccount();
+  const staffId = randomUUID();
+  await owner.begin(async (tx) => {
+    await tx`
+      insert into app.staff_members (id, organization_id, account_id, display_name, state)
+      values (${staffId}, ${b.orgId}, ${accountId}, ${'staff-' + staffId}, 'active')`;
+    await tx`
+      insert into app.staff_role_grants
+        (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, ${role}, true, ${opts.write ?? false})`;
+  });
+  const sessionId = await seedSession(accountId, { staffAssurance: opts.assurance ?? 'sms' });
+  return { accountId, sessionId, role, staffId };
+}
+
+/**
+ * An account bound to a member of the branch: member, registered phone, live binding (the account
+ * carries the verified phone and proof revision) and a valid session.
+ */
+export async function seedMemberActor(b: Branch): Promise<Actor & { memberId: string }> {
+  const accountId = await seedAccount();
+  const phone = randomPhone();
+  const { memberId } = await seedMember(b, { phone });
+  await registerPhone(b, memberId);
+  await owner.begin(async (tx) => {
+    await tx`
+      update app.app_accounts
+      set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1
+      where id = ${accountId}`;
+    await tx`
+      insert into app.member_auth_bindings
+        (organization_id, branch_id, member_id, account_id, verified_phone_e164,
+         phone_proof_revision, registry_revision, bound_at)
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${accountId}, ${phone}, 1, 1, now())`;
+  });
+  const sessionId = await seedSession(accountId);
+  return { accountId, sessionId, role: 'member', memberId };
+}
+
+/** A manager with a write grant and an SMS-assured session. */
+export function managerActor(b: Branch): Promise<Actor> {
+  return seedStaffActor(b, 'manager', { write: true });
+}
+
+/** The import operator: no account or session, only an operator id (connects as app_operator). */
+export function operatorActor(): Actor {
+  return { accountId: '', sessionId: '', role: 'operator', operatorId: randomUUID() };
+}
+
+/**
+ * An account whose phone is verified (proof revision 1) and a valid session at that revision, with no
+ * binding yet: the state in which the admission check runs.
+ */
+export async function seedVerifiedActor(phone: string = randomPhone()): Promise<Actor & { phone: string }> {
+  const accountId = await seedAccount();
+  await owner`
+    update app.app_accounts
+    set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1
+    where id = ${accountId}`;
+  const sessionId = await seedSession(accountId);
+  return { accountId, sessionId, role: 'account', phone };
 }

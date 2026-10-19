@@ -1,0 +1,99 @@
+import { DomainError } from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
+import { Hono } from 'hono';
+import type { AppDeps, AppEnv } from '../app.js';
+import { bearerToken, idParam, jsonObject, stringField } from '../http/body.js';
+import { runIdempotent } from '../ops/idempotency.js';
+import {
+  bare,
+  beginAttempt,
+  failIssue,
+  failVerify,
+  markVerified,
+  startChallenge,
+  type Attempt,
+  type Issued,
+} from '../sms/challenges.js';
+
+const PHONE = /^\+[1-9]\d{7,14}$/;
+const CODE = /^\d{6}$/;
+
+/**
+ * Attaching a phone number to the account. Supabase Auth sends and checks the code (a phone change on the
+ * signed-in user); the API owns the challenge row, the attempt cap, the resend and hourly limits, and the
+ * account's verified phone. Mounted behind the auth and acting-role middleware.
+ */
+export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
+
+  routes.post('/', async (c) => {
+    const body = await jsonObject(c);
+    const phone = stringField(body, 'phone_e164');
+    if (!PHONE.test(phone)) throw new DomainError('PHONE_INVALID');
+    const token = bearerToken(c);
+    return runIdempotent<unknown, Issued>(
+      c,
+      'phone_challenge.issue',
+      { phone_e164: phone },
+      async (_tx, _op, issued) => {
+        await deps.verify.requestPhoneChange(token, phone);
+        return {
+          status: 201,
+          data: { challenge_id: issued.id, expires_at: issued.expiresAt, resend_after: issued.resendAfter },
+        };
+      },
+      {
+        prepare: (tx) => startChallenge(tx, { purpose: 'phone_attach', phoneE164: phone }),
+        // A send whose outcome is unknown is not repeated under the same key.
+        recordCodes: ['SMS_UNAVAILABLE'],
+        onReject: failIssue,
+      },
+    );
+  });
+
+  routes.post('/:id/verify', async (c) => {
+    const id = idParam(c);
+    const body = await jsonObject(c);
+    const code = stringField(body, 'code');
+    if (!CODE.test(code)) throw new DomainError('INVALID_REQUEST');
+    const token = bearerToken(c);
+    const accountId = c.get('actor').accountId;
+    return runIdempotent<unknown, Attempt>(
+      c,
+      'phone_challenge.verify',
+      { challenge_id: id, code },
+      async (tx, _op, attempt) => {
+        const session = await deps.verify.verifyPhoneChange(token, attempt.phoneE164, code);
+
+        // Only a caller who proved the code (so controls the number) learns whether another account holds it.
+        const bound = await tx.execute<{ bound: boolean }>(
+          sql`select app.phone_bound_elsewhere(${attempt.phoneE164}) as bound`,
+        );
+        if (bound[0]?.bound === true) throw new DomainError('PHONE_ALREADY_BOUND');
+
+        // The admission evidence is what Supabase Auth itself recorded, never what the client says.
+        const evidence = await tx.execute<{ phone: string | null; confirmed: boolean }>(sql`
+          select phone, phone_confirmed_at is not null as confirmed from app.auth_user_phone(${accountId}::uuid)`);
+        const seen = evidence[0];
+        if (seen?.phone == null || seen.confirmed !== true || bare(seen.phone) !== bare(attempt.phoneE164)) {
+          throw new DomainError('PHONE_NOT_VERIFIED');
+        }
+
+        const held = await tx.execute<{ phone: string | null }>(
+          sql`select verified_phone_e164 as phone from app.app_accounts where id = app.ctx_account()`,
+        );
+        const current = held[0]?.phone;
+        if (current != null && current !== attempt.phoneE164) throw new DomainError('PHONE_CHANGE_NOT_ALLOWED');
+
+        // One DEFINER function re-checks the held phone, binds the new one and moves the proof revision
+        // for this session; the API role cannot write those columns itself.
+        await markVerified(tx, attempt.id);
+        await tx.execute(sql`select app.complete_phone_attach(${attempt.id}::uuid) as revision`);
+        return { status: 200, data: { verified: true, next: 'admission' }, transient: { session } };
+      },
+      { secretFields: ['code'], prepare: (tx) => beginAttempt(tx, id, 'phone_attach'), onReject: failVerify },
+    );
+  });
+
+  return routes;
+}

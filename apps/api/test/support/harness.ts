@@ -1,0 +1,103 @@
+import { randomUUID } from 'node:crypto';
+import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey, type JWK } from 'jose';
+import { createApp, type AppDeps, type SupabaseVerifyClient } from '../../src/app.js';
+import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
+import { createDb } from '../../src/db/client.js';
+import type { Env } from '../../src/env.js';
+import { ok } from '../../src/http/respond.js';
+import { FakeVerifyClient } from '../../src/sms/verify-client.js';
+import { owner } from '../../../../tests/integration/db/support/db.js';
+import {
+  seedAccount,
+  seedAuthSession,
+  type Actor,
+} from '../../../../tests/integration/db/support/fixtures.js';
+
+export type { SupabaseClaims } from '../../src/auth/jwt.js';
+
+export const API_DATABASE_URL =
+  'postgresql://app_api_authenticator:local-only-app-api@127.0.0.1:54322/postgres';
+
+export const SUPABASE_URL = 'http://127.0.0.1:54321';
+export const ISSUER = `${SUPABASE_URL}/auth/v1`;
+export const KID = 'test-es256';
+
+const { publicKey, privateKey } = await generateKeyPair('ES256');
+export const publicJwk: JWK = { ...(await exportJWK(publicKey)), kid: KID, alg: 'ES256', use: 'sig' };
+
+/** Local JWKS holding the harness public key. */
+export const localJwks = createLocalJWKSet({ keys: [publicJwk] });
+
+/** A claim set where a key set to `undefined` is left out of the token. */
+export type ClaimOverrides = { [K in keyof SupabaseClaims]?: SupabaseClaims[K] | undefined };
+
+export async function signToken(
+  claims: ClaimOverrides = {},
+  opts: { alg?: string; key?: CryptoKey | Uint8Array; kid?: string } = {},
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const full: Record<string, unknown> = {
+    sub: randomUUID(),
+    session_id: randomUUID(),
+    iss: ISSUER,
+    aud: 'authenticated',
+    role: 'authenticated',
+    iat: now,
+    exp: now + 3600,
+    ...claims,
+  };
+  return new SignJWT(full)
+    .setProtectedHeader({ alg: opts.alg ?? 'ES256', kid: opts.kid ?? KID })
+    .sign(opts.key ?? privateKey);
+}
+
+/** A real account and Supabase Auth session, with a token whose `sub` and `session_id` are those ids. */
+export async function newUser(): Promise<{ userId: string; sessionId: string; token: string }> {
+  const userId = await seedAccount();
+  const sessionId = await seedAuthSession(userId);
+  const token = await signToken({ sub: userId, session_id: sessionId });
+  return { userId, sessionId, token };
+}
+
+/** A Supabase Auth user and session the API has never seen: no app_accounts or session_access row yet. */
+export async function newUnregisteredUser(): Promise<{ userId: string; sessionId: string; token: string }> {
+  const userId = randomUUID();
+  await owner`insert into auth.users (id, email) values (${userId}, ${'test+' + userId + '@example.invalid'})`;
+  const sessionId = await seedAuthSession(userId);
+  const token = await signToken({ sub: userId, session_id: sessionId });
+  return { userId, sessionId, token };
+}
+
+/** A token for a seeded actor (its account id and session id). */
+export function tokenFor(actor: Actor): Promise<string> {
+  return signToken({ sub: actor.accountId, session_id: actor.sessionId });
+}
+
+export const testEnv: Env = {
+  API_DATABASE_URL,
+  SUPABASE_URL,
+  SUPABASE_JWT_ISSUER: ISSUER,
+  SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
+  REQUEST_DIGEST_KEY: 'k'.repeat(32),
+  VERIFY_MODE: 'fake',
+  APPLE_ENABLED: false,
+};
+
+/** `fake` is the FakeVerifyClient behind `verify` unless the caller passes its own `verify`. */
+export function testApp(overrides: Partial<AppDeps> = {}) {
+  const fake = new FakeVerifyClient();
+  const verify: SupabaseVerifyClient = overrides.verify ?? fake;
+  const deps: AppDeps = {
+    env: testEnv,
+    db: createDb(API_DATABASE_URL, { max: 4 }),
+    verifyJwt: createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks: localJwks }),
+    verify,
+    ...overrides,
+  };
+  const app = createApp(deps);
+  // Test-only routes: they echo the resolved session and actor. They carry no guard of their own,
+  // so they also show that the app-wide guard covers a route added after createApp.
+  app.get('/api/v1/branches/:branch_id/whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
+  app.get('/api/v1/me/_whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
+  return { app, db: deps.db, deps, verify, fake, signToken };
+}

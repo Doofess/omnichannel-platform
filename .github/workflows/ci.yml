@@ -29,3 +29,4 @@ jobs:
           version: 2.121.0
       - run: supabase db start
       - run: pnpm test:db
+      - run: pnpm test:api

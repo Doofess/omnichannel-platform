@@ -1,12 +1,14 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
-import { asApi, expectRule, owner } from './support/db.js';
+import { type ApiContext, asApi, expectRule, owner } from './support/db.js';
 import {
+  type Actor,
   type Branch,
   bookConsultantMeeting,
   bookTrainerSession,
   insertAppointment,
+  managerActor,
   seedAccount,
   seedBranch,
   seedImportBatch,
@@ -20,6 +22,7 @@ import {
   seedRegularHours,
   seedStaff,
   seedType,
+  operatorActor,
   setAnchor,
 } from './support/fixtures.js';
 
@@ -32,7 +35,7 @@ const at = (day: string, hhmm: string): string => `${day}T${hhmm}:00+02:00`;
 type Tx = postgres.TransactionSql;
 type Runner = postgres.Sql | Tx;
 type Edit = (r: Runner) => PromiseLike<unknown>;
-const ctxOf = (b: Branch) => ({ orgId: b.orgId, branchId: b.branchId });
+const ctxOf = (b: Branch, actor: Actor): ApiContext => ({ orgId: b.orgId, branchId: b.branchId, actor });
 
 // ---------------------------------------------------------------------------------------------
 // Credit ledger versus appointment kind and override
@@ -42,6 +45,7 @@ type World = {
   accountId: string;
   memberId: string;
   managerId: string;
+  actor: Actor;
   packageId: string;
   trainer: { staffId: string; profileId: string };
   consultant: { staffId: string; profileId: string };
@@ -64,6 +68,7 @@ async function world(): Promise<World> {
     accountId,
     memberId,
     managerId: await seedManager(b),
+    actor: await managerActor(b),
     packageId: await seedPackage(b, memberId, { count: 5 }),
     trainer,
     consultant,
@@ -145,7 +150,7 @@ describe('credit entries never reference a consultant meeting', () => {
       await consumeEntry(tx, w, meetingId, opId);
     };
     await expectRule(owner.begin(debit), 'FUNDING_MISMATCH');
-    await expectRule(asApi(ctxOf(w.b), debit), 'FUNDING_MISMATCH');
+    await expectRule(asApi(ctxOf(w.b, w.actor), debit), 'FUNDING_MISMATCH');
     const [r] = await owner`select used from app.workout_packages where id = ${w.packageId}`;
     expect(r?.['used']).toBe(0);
     const [n] = await owner`select count(*)::int as n from app.credit_ledger where appointment_id = ${meetingId}`;
@@ -160,7 +165,7 @@ describe('credit entries never reference a consultant meeting', () => {
       select id from app.credit_ledger where appointment_id = ${sessionId} and entry_kind = 'consume'`;
     const opId = await seedOperation(w.b);
     await expectRule(
-      asApi(ctxOf(w.b), async (tx) => {
+      asApi(ctxOf(w.b, w.actor), async (tx) => {
         await bumpUsed(tx, w, -1);
         await returnEntry(tx, w, meetingId, debit?.['id'] as string, opId);
       }),
@@ -173,7 +178,7 @@ describe('credit entries never reference a consultant meeting', () => {
     const meetingId = await bookConsultantMeeting(owner, w.b, meetingArgs(w, '10:00'));
     const opId = await seedOperation(w.b);
     await expectRule(
-      asApi(ctxOf(w.b), async (tx) => {
+      asApi(ctxOf(w.b, w.actor), async (tx) => {
         const overrideId = await insertOverride(tx, w, meetingId);
         await overrideConsumeEntry(tx, w, overrideId, meetingId, opId);
       }),
@@ -196,7 +201,7 @@ describe('credit entries never reference a consultant meeting', () => {
       select id from app.credit_ledger where override_id = ${overrideId as string} and entry_kind = 'override_consume'`;
     const opId2 = await seedOperation(w.b);
     await expectRule(
-      asApi(ctxOf(w.b), (tx) => tx`
+      asApi(ctxOf(w.b, w.actor), (tx) => tx`
         insert into app.credit_ledger
           (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta,
            reverses_entry_id, reason, actor_role, operation_id)
@@ -213,7 +218,7 @@ describe('credit entries never reference a consultant meeting', () => {
       select id from app.credit_ledger where appointment_id = ${sessionId} and entry_kind = 'consume'`;
     const opId = await seedOperation(w.b);
     await expect(
-      asApi(ctxOf(w.b), async (tx) => {
+      asApi(ctxOf(w.b, w.actor), async (tx) => {
         await bumpUsed(tx, w, -1);
         await returnEntry(tx, w, sessionId, debit?.['id'] as string, opId);
       }),
@@ -237,7 +242,7 @@ describe('override_consume names the appointment of its override', () => {
       await overrideConsumeEntry(tx, w, overrideId, b, opB); // ... but its debit funds B
     };
     await expectRule(owner.begin(run), 'LEDGER_MISMATCH');
-    await expectRule(asApi(ctxOf(w.b), run), 'LEDGER_MISMATCH');
+    await expectRule(asApi(ctxOf(w.b, w.actor), run), 'LEDGER_MISMATCH');
   });
 
   it('override_for_a_meeting_cannot_fund_a_session', async () => {
@@ -250,14 +255,14 @@ describe('override_consume names the appointment of its override', () => {
       await overrideConsumeEntry(tx, w, overrideId, b, opId);
     };
     await expectRule(owner.begin(run), 'LEDGER_MISMATCH');
-    await expectRule(asApi(ctxOf(w.b), run), 'LEDGER_MISMATCH');
+    await expectRule(asApi(ctxOf(w.b, w.actor), run), 'LEDGER_MISMATCH');
   });
 
   it('an_override_funds_its_own_appointment', async () => {
     const w = await world();
     const opId = await seedOperation(w.b);
     await expect(
-      asApi(ctxOf(w.b), async (tx) => {
+      asApi(ctxOf(w.b, w.actor), async (tx) => {
         const a = await insertSession(tx, w, '10:00');
         const overrideId = await insertOverride(tx, w, a);
         await overrideConsumeEntry(tx, w, overrideId, a, opId);
@@ -276,7 +281,7 @@ async function approvedBatch(): Promise<Approved> {
   const b = await seedBranch();
   const batchId = await seedImportBatch(b);
   const rowId = await seedImportRow(b, batchId, 1);
-  const approver = await seedStaff(b.orgId);
+  const approver = await seedManager(b);
   const digest = randomBytes(32);
   await owner`update app.import_rows set state = 'valid' where id = ${rowId}`;
   await owner`
@@ -290,7 +295,7 @@ async function approvedBatch(): Promise<Approved> {
 /** The same edit runs as the owner and as app_api, so the trigger (not a privilege) is what rejects it. */
 async function expectRejected(b: Branch, edit: Edit): Promise<void> {
   await expectRule(Promise.resolve(edit(owner)), 'IMPORT_APPROVAL_REQUIRED');
-  await expectRule(asApi(ctxOf(b), (tx) => Promise.resolve(edit(tx))), 'IMPORT_APPROVAL_REQUIRED');
+  await expectRule(asApi(ctxOf(b, operatorActor()), (tx) => Promise.resolve(edit(tx))), 'IMPORT_APPROVAL_REQUIRED');
 }
 
 describe('an approved import batch is frozen', () => {
@@ -356,7 +361,7 @@ describe('an approved import batch is frozen', () => {
     await owner`update app.import_rows set state = 'applied', member_id = ${memberId} where id = ${w.rowId}`;
     await expect(
       asApi(
-        ctxOf(w.b),
+        ctxOf(w.b, operatorActor()),
         (tx) => tx`update app.import_batches set state = 'applied', applied_at = now() where id = ${id}`,
       ),
     ).resolves.toBeDefined();
@@ -367,7 +372,7 @@ describe('an approved import batch is frozen', () => {
   it('source_object_path_stays_writable_for_retention', async () => {
     const w = await approvedBatch();
     await expect(
-      asApi(ctxOf(w.b), (tx) => tx`update app.import_batches set source_object_path = 'tmp/x' where id = ${w.batchId}`),
+      asApi(ctxOf(w.b, operatorActor()), (tx) => tx`update app.import_batches set source_object_path = 'tmp/x' where id = ${w.batchId}`),
     ).resolves.toBeDefined();
   });
 });
@@ -381,7 +386,7 @@ describe('un-approving an import batch', () => {
 
   it('clearing_the_approval_and_validation_together_is_allowed_and_validation_reruns', async () => {
     const w = await approvedBatch();
-    await expect(asApi(ctxOf(w.b), (tx) => unapprove(tx, w.batchId))).resolves.toBeDefined();
+    await expect(asApi(ctxOf(w.b, operatorActor()), (tx) => unapprove(tx, w.batchId))).resolves.toBeDefined();
     const [r] = await owner`
       select state, validated_digest, approved_digest, approved_by_staff_id, approved_at
       from app.import_batches where id = ${w.batchId}`;
@@ -398,14 +403,12 @@ describe('un-approving an import batch', () => {
     ).resolves.toBeDefined();
     const fresh = randomBytes(32);
     await expect(
-      asApi(
-        ctxOf(w.b),
-        (tx) => tx`
+      // owner write: an operator may no longer set the approver (FORBIDDEN), the column-set guard is the point here
+      owner`
           update app.import_batches
           set state = 'validated', validated_digest = ${fresh}, approved_by_staff_id = ${w.approver},
               approved_at = now(), approved_digest = ${fresh}
           where id = ${w.batchId}`,
-      ),
     ).resolves.toBeDefined();
   });
 
@@ -456,7 +459,7 @@ describe('approving an import batch needs all three approval columns', () => {
     await owner`
       update app.import_batches
       set state = 'validated', validated_digest = ${digest} where id = ${batchId}`;
-    return { b, batchId, digest, staffId: await seedStaff(b.orgId) };
+    return { b, batchId, digest, staffId: await seedManager(b) };
   }
 
   it('digest_without_staff_or_time_is_rejected', async () => {
@@ -510,13 +513,11 @@ describe('approving an import batch needs all three approval columns', () => {
   it('all_three_set_with_a_matching_digest_is_accepted', async () => {
     const v = await validated();
     await expect(
-      asApi(
-        ctxOf(v.b),
-        (tx) => tx`
+      // owner write: an operator may no longer set the approver (FORBIDDEN), the column-set guard is the point here
+      owner`
           update app.import_batches
           set approved_digest = ${v.digest}, approved_by_staff_id = ${v.staffId}, approved_at = now()
           where id = ${v.batchId}`,
-      ),
     ).resolves.toBeDefined();
     const [r] = await owner`select approved_by_staff_id from app.import_batches where id = ${v.batchId}`;
     expect(r?.['approved_by_staff_id']).toBe(v.staffId);

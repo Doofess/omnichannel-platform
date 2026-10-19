@@ -1,0 +1,53 @@
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { sql } from 'drizzle-orm';
+import postgres from 'postgres';
+
+export type Db = PostgresJsDatabase & { $client: postgres.Sql };
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
+/** The roles a request can act as. `operator` is not an API role: it belongs to the `app_operator` login. */
+export type ActingRole = 'account' | 'member' | 'trainer' | 'consultant' | 'receptionist' | 'manager';
+
+export interface ActorContext {
+  accountId: string;
+  sessionId: string;
+  role: ActingRole;
+  orgId?: string;
+  branchId?: string;
+}
+
+/** `prepare: false` is required for the Supavisor transaction pooler. */
+export function createDb(url: string, opts: { max?: number } = {}): Db {
+  return drizzle({ client: postgres(url, { prepare: false, max: opts.max ?? 10 }) });
+}
+
+/**
+ * Runs `fn` in one transaction as `app_api` with the verified actor context. Every setting is
+ * transaction-local (`set local role`, `set_config(..., true)`), so nothing outlives the commit or
+ * rollback on a pooled connection. Values are bound parameters, never interpolated.
+ */
+export async function withActor<T>(db: Db, ctx: ActorContext, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  // The type already excludes it; this guards a cast or an unchecked caller before any SQL is sent.
+  if ((ctx.role as string) === 'operator') {
+    throw new Error('withActor: the operator role is not an API role');
+  }
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set local role app_api`);
+    await tx.execute(sql`
+      select set_config('app.account_id', ${ctx.accountId}, true),
+             set_config('app.session_id', ${ctx.sessionId}, true),
+             set_config('app.acting_role', ${ctx.role}, true),
+             set_config('app.org_id', ${ctx.orgId ?? ''}, true),
+             set_config('app.branch_id', ${ctx.branchId ?? ''}, true)`);
+    return fn(tx);
+  });
+}
+
+/** First-sight bootstrap only: sets the role and `app.account_id`, nothing else. */
+export async function withAccount<T>(db: Db, accountId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set local role app_api`);
+    await tx.execute(sql`select set_config('app.account_id', ${accountId}, true)`);
+    return fn(tx);
+  });
+}

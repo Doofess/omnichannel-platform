@@ -1,0 +1,86 @@
+import { DomainError } from '@omni/booking-domain';
+import { Hono } from 'hono';
+import type { Db } from './db/client.js';
+import type { Env } from './env.js';
+import { toProblem } from './http/problem.js';
+import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
+import { operationsRoutes } from './ops/routes.js';
+import { admissionRoutes } from './routes/admission.js';
+import { importRoutes } from './routes/imports.js';
+import { accountRoutes, configurationRoutes } from './routes/me.js';
+import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
+import { phoneChallengeRoutes } from './routes/phone.js';
+import { staffChallengeRoutes } from './routes/staff.js';
+import type { ActorContext } from './db/client.js';
+import type { JwtVerifier } from './auth/jwt.js';
+import type { SessionInfo } from './auth/session.js';
+import type { SupabaseVerifyClient } from './sms/verify-client.js';
+
+export type { JwtVerifier } from './auth/jwt.js';
+
+export type { SupabaseVerifyClient } from './sms/verify-client.js';
+
+export interface AppDeps {
+  env: Env;
+  db: Db;
+  verifyJwt: JwtVerifier;
+  verify: SupabaseVerifyClient;
+  now?: () => Date;
+  /** The passkey boundary; without one every passkey route answers AUTH_METHOD_UNAVAILABLE. */
+  passkey?: PasskeyProvider;
+}
+
+export type AppEnv = { Variables: { requestId: string; session: SessionInfo; actor: ActorContext; deps: AppDeps } };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The public surface: GET /auth/configuration reads no token and returns only what a sign-in screen needs. */
+export const PUBLIC_ROUTES: readonly { method: string; path: string }[] = [
+  { method: 'GET', path: '/api/v1/auth/configuration' },
+];
+
+function isPublicRoute(method: string, path: string): boolean {
+  return PUBLIC_ROUTES.some((r) => r.method === method && r.path === path);
+}
+
+export function createApp(deps: AppDeps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+
+  app.use('*', async (c, next) => {
+    const inbound = c.req.header('x-request-id');
+    const requestId = inbound !== undefined && UUID.test(inbound) ? inbound : crypto.randomUUID();
+    c.set('requestId', requestId);
+    c.set('deps', deps);
+    c.header('x-request-id', requestId);
+    c.header('Cache-Control', 'private, no-store');
+    await next();
+  });
+
+  // One guard in front of everything under /api/v1: a route mounted later is authenticated by default.
+  // The only way out is the explicit allowlist below; adding to it is a deliberate act.
+  const authenticate = authMiddleware(deps);
+  const resolveActor = actingRoleMiddleware(deps);
+  app.use('/api/v1/*', async (c, next) => {
+    if (isPublicRoute(c.req.method, c.req.path)) {
+      await next();
+      return;
+    }
+    await authenticate(c, async () => {
+      await resolveActor(c, next);
+    });
+  });
+  app.route('/api/v1/operations', operationsRoutes(deps));
+  app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
+  app.route('/api/v1/auth/staff-challenges', staffChallengeRoutes(deps));
+  app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
+  app.route('/api/v1', configurationRoutes(deps));
+  app.route('/api/v1', accountRoutes(deps));
+  app.route('/api/v1', passkeyRoutes(deps));
+  app.route('/api/v1', importRoutes(deps));
+  // Later tasks mount the remaining sub-apps under /api/v1.
+
+  app.onError((err, c) => toProblem(err, c.get('requestId')));
+  app.notFound((c) => toProblem(new DomainError('NOT_FOUND'), c.get('requestId')));
+
+  return app;
+}

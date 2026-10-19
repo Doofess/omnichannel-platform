@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { periodSchedule } from '../../../packages/booking-domain/src/periods.js';
 import {
   type ApiContext,
+  applyApiContext,
   asApi,
   asApiRaw,
   connect,
@@ -14,10 +15,12 @@ import {
   owner,
 } from './support/db.js';
 import {
+  type Actor,
   type Branch,
   type BookingArgs,
   bookTrainerSession,
   insertAppointment,
+  managerActor,
   seedAccount,
   seedBranch,
   seedBranchIn,
@@ -28,6 +31,7 @@ import {
   seedPeriod,
   seedProvider,
   seedRegularHours,
+  seedSession,
   seedType,
   setAnchor,
 } from './support/fixtures.js';
@@ -70,6 +74,7 @@ const SCOPE_ACCOUNT = [
   'device_push_tokens',
   'push_attempts',
   'api_operations',
+  'sms_challenges',
 ] as const;
 const SCOPE_BRANCH = [
   'admission_events',
@@ -143,7 +148,7 @@ async function world(opts: { active?: boolean; count?: number; b?: Branch } = {}
   const packageId = await seedPackage(b, memberId, { count: opts.count ?? 5 });
   return {
     b,
-    ctx: { orgId: b.orgId, branchId: b.branchId, accountId },
+    ctx: { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) },
     staffId,
     profileId,
     periodId,
@@ -164,6 +169,9 @@ async function world(opts: { active?: boolean; count?: number; b?: Branch } = {}
     }),
   };
 }
+
+/** An actor that no session backs: every actor-checked predicate must deny it. */
+const ghost = (): Actor => ({ accountId: '', sessionId: '', role: 'account' });
 
 /** Lets the shared booking helper run its transaction as app_api with the given context. */
 const viaApi = (ctx: ApiContext): postgres.Sql =>
@@ -206,7 +214,7 @@ const cancelViaApi = (w: World, id: string) =>
 
 describe('harness', () => {
   it('rls_assertions_run_as_app_api_not_as_the_owner', async () => {
-    const viaCtx = await asApi({ orgId: randomUUID(), branchId: randomUUID() }, async (tx) => {
+    const viaCtx = await asApi({ orgId: randomUUID(), branchId: randomUUID(), actor: ghost() }, async (tx) => {
       const [r] = await tx`
         select current_user::text as who, (select rolbypassrls from pg_roles where rolname = current_user) as bypass`;
       return r;
@@ -274,7 +282,11 @@ describe('rls structure: every app table', () => {
     for (const t of await appTables()) {
       const ps = forTable(t);
       expect(ps.length, `${t} has no policy`).toBeGreaterThan(0);
-      const [must, mustNot] = scopeOf(t);
+      // D162: these tables also let the acting account see its own rows, so ctx_account is expected there
+      // audit_log_insert binds the acting account to the row it writes
+      const accountAware = ['member_auth_bindings', 'admission_events', 'recovery_requests', 'audit_log'].includes(t);
+      const [must, scoped] = scopeOf(t);
+      const mustNot = accountAware ? scoped.filter((m) => m !== 'ctx_account') : scoped;
       for (const p of ps) {
         const text = String(p['qual']) + ' ' + String(p['wc']);
         for (const m of must) expect(text, `${t}.${String(p['p'])}`).toContain(m);
@@ -307,18 +319,18 @@ describe('rls structure: every app table', () => {
       { name: 'ctx_branch', vol: 's' },
       { name: 'ctx_org', vol: 's' },
     ]);
-    const ctx = { orgId: randomUUID(), branchId: randomUUID(), accountId: randomUUID() };
+    const ctx = { orgId: randomUUID(), branchId: randomUUID(), actor: { ...ghost(), accountId: randomUUID() } };
     const got = await asApi(ctx, async (tx) => {
       const [r] = await tx`select app.ctx_org()::text as o, app.ctx_branch()::text as b, app.ctx_account()::text as a`;
       return r;
     });
-    expect(got).toEqual({ o: ctx.orgId, b: ctx.branchId, a: ctx.accountId });
+    expect(got).toEqual({ o: ctx.orgId, b: ctx.branchId, a: ctx.actor.accountId });
     const none = await asApiRaw(async (tx) => {
       const [r] = await tx`select app.ctx_org() as o, app.ctx_branch() as b, app.ctx_account() as a`;
       return r;
     });
     expect(none).toEqual({ o: null, b: null, a: null });
-    const blank = await asApi({ orgId: '', branchId: '' }, async (tx) => {
+    const blank = await asApi({ orgId: '', branchId: '', actor: ghost() }, async (tx) => {
       const [r] = await tx`select app.ctx_org() as o, app.ctx_branch() as b, app.ctx_account() as a`;
       return r;
     });
@@ -338,7 +350,7 @@ describe('no context', () => {
     for (const t of await appTables()) {
       expect(await asApiRaw((tx) => count(tx, `select count(*)::int as n from app.${t}`)), t).toBe(0);
       expect(
-        await asApi({ orgId: '', branchId: '' }, (tx) => count(tx, `select count(*)::int as n from app.${t}`)),
+        await asApi({ orgId: '', branchId: '', actor: ghost() }, (tx) => count(tx, `select count(*)::int as n from app.${t}`)),
         t,
       ).toBe(0);
     }
@@ -467,9 +479,8 @@ describe('tenant isolation', () => {
   it('account_isolation', async () => {
     const x = await seedAccount();
     const y = await seedAccount();
-    const session = (id: string) => owner`
-      insert into app.session_access (id, account_id, security_epoch, signed_in_at, phone_proof_revision, expires_at)
-      values (${randomUUID()}, ${id}, 0, now(), 0, now() + interval '1 day')`;
+    const sessions = new Map<string, string>(); // the account policies need a live session behind the actor
+    const session = async (id: string) => void sessions.set(id, await seedSession(id));
     const method = (id: string) => owner`
       insert into app.account_auth_methods (account_id, provider_method_id, kind)
       values (${id}, ${'pm-' + randomUUID()}, 'google')`;
@@ -482,7 +493,7 @@ describe('tenant isolation', () => {
       await method(id);
       await device(id);
     }
-    const ctx = (id: string): ApiContext => ({ orgId: randomUUID(), branchId: randomUUID(), accountId: id });
+    const ctx = (id: string): ApiContext => ({ orgId: randomUUID(), branchId: randomUUID(), actor: { ...ghost(), accountId: id, sessionId: sessions.get(id) ?? '' } });
 
     await asApi(ctx(x), async (tx) => {
       expect(await count(tx, 'select count(*)::int as n from app.app_accounts')).toBe(1);
@@ -504,8 +515,11 @@ describe('tenant isolation', () => {
         values (${randomUUID()}, ${y}, 0, now(), 0, now() + interval '1 day')`),
       '42501',
     );
-    const upd = await asApi(ctx(x), (tx) => tx`update app.session_access set state = 'revoked' where account_id = ${y}`);
-    expect(upd.count).toBe(0);
+    // session_access has no UPDATE grant for the API at all: another account's row is refused outright
+    await expectSqlState(
+      asApi(ctx(x), (tx) => tx`update app.session_access set state = 'revoked' where account_id = ${y}`),
+      '42501',
+    );
     await expectSqlState(
       asApi(ctx(x), (tx) => tx`update app.device_push_tokens set account_id = ${y} where account_id = ${x}`),
       '42501',
@@ -513,7 +527,7 @@ describe('tenant isolation', () => {
     const [yRow] = await owner`select state from app.session_access where account_id = ${y}`;
     expect(yRow?.['state']).toBe('valid');
     // and with no account context nothing of any account is visible
-    expect(await asApi({ orgId: randomUUID(), branchId: randomUUID() }, (tx) => count(tx, 'select count(*)::int as n from app.app_accounts'))).toBe(0);
+    expect(await asApi({ orgId: randomUUID(), branchId: randomUUID(), actor: ghost() }, (tx) => count(tx, 'select count(*)::int as n from app.app_accounts'))).toBe(0);
   });
 
   it('api_operations_are_account_scoped_and_fail_closed', async () => {
@@ -525,7 +539,7 @@ describe('tenant isolation', () => {
          request_hash, state, replay_until)
       values (${w.b.orgId}, ${w.b.branchId}, ${accountId}, ${randomUUID()}, 'test_command',
               ${'key-' + randomUUID()}, ${randomBytes(32)}, 'processing', now() + interval '1 day')`;
-    await expect(asApi(w.ctx, op(w.accountId))).resolves.toBeDefined();
+    await expect(asApi(w.ctx, op(w.ctx.actor.accountId))).resolves.toBeDefined();
     await expectSqlState(asApi(w.ctx, op(other)), '42501');
     await expectSqlState(asApi(w.ctx, op(null)), '42501');
     const mine = await asApi(w.ctx, (tx) => count(tx, 'select count(*)::int as n from app.api_operations'));
@@ -540,6 +554,8 @@ describe('roles and grants', () => {
     await expectSqlState(asApi(w.ctx, (tx) => tx`delete from app.appointments where id = ${id}`), '42501');
     expect(await statusOf(id)).toBe('confirmed');
   });
+
+  const SECURITY_STATE_TABLES = ['session_access', 'app_accounts'];
 
   it('privilege_matrix_per_table_class', async () => {
     const rows = await asApiRaw(
@@ -561,8 +577,10 @@ describe('roles and grants', () => {
       const appendOnly = (APPEND_ONLY as readonly string[]).includes(t);
       expect(r, t).toMatchObject({
         sel: true,
-        ins: true,
-        upd: !appendOnly,
+        // session and account rows are created by app.register_session only: no INSERT privilege at all
+        ins: !SECURITY_STATE_TABLES.includes(t),
+        // session_access takes no UPDATE at all; app_accounts only on two columns (asserted below)
+        upd: !appendOnly && !SECURITY_STATE_TABLES.includes(t),
         del: (CONFIG_DELETABLE as readonly string[]).includes(t),
         trunc: false,
         refs: false,
@@ -657,13 +675,15 @@ describe('roles and grants', () => {
             or has_table_privilege('service_role', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))`,
     );
     expect(tables.map((r) => r['t'])).toEqual([]);
-    // no column-level grants at all (they would sidestep the table-level matrix)
+    // no column-level grants except the two preference columns of app_accounts (they would sidestep the
+    // table-level matrix); security state is written by SECURITY DEFINER functions only
     const cols = await asApiRaw(
-      (tx) => tx`select count(*)::int as n from pg_attribute a join pg_class c on c.oid = a.attrelid
+      (tx) => tx`select c.relname::text || '.' || a.attname::text as col
+                 from pg_attribute a join pg_class c on c.oid = a.attrelid
                  join pg_namespace n on n.oid = c.relnamespace
-                 where n.nspname = 'app' and a.attacl is not null`,
+                 where n.nspname = 'app' and a.attacl is not null order by 1`,
     );
-    expect(cols[0]?.['n']).toBe(0);
+    expect(cols.map((r) => r['col'])).toEqual(['app_accounts.form_of_address', 'app_accounts.preferred_language']);
     // the Data API is configured without the app schema
     const config = readFileSync(new URL('../../../supabase/config.toml', import.meta.url), 'utf8');
     const m = /^schemas\s*=\s*\[([^\]]*)\]/m.exec(config);
@@ -687,7 +707,7 @@ describe('triggers run under app_api and still see the rows they read (Review Fo
       asApiRaw((tx) => rawAppointment(tx, w, at(SUN, '12:00'))),
     ).rejects.toSatisfy(isRuleOrPolicyDenial);
     // wrong tenant context fails closed the same way
-    const stranger: ApiContext = { orgId: randomUUID(), branchId: randomUUID() };
+    const stranger: ApiContext = { orgId: randomUUID(), branchId: randomUUID(), actor: ghost() };
     await expect(
       asApi(stranger, (tx) => rawAppointment(tx, w, at(SUN, '12:00'))),
     ).rejects.toSatisfy(isRuleOrPolicyDenial);
@@ -778,7 +798,7 @@ describe('triggers run under app_api and still see the rows they read (Review Fo
 
   it('special_hours_parent_check_counts_windows_under_context', async () => {
     const b = await seedBranch();
-    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId };
+    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
     const parent = (tx: postgres.TransactionSql, closed: boolean, date: string) => {
       const id = randomUUID();
       return tx`insert into app.branch_special_hours (id, organization_id, branch_id, local_date, closed)
@@ -808,8 +828,7 @@ describe('triggers run under app_api and still see the rows they read (Review Fo
       const holder = c
         .begin(async (tx) => {
           await tx`SET LOCAL ROLE app_api`;
-          await tx`select set_config('app.org_id', ${w.b.orgId}, true)`;
-          await tx`select set_config('app.branch_id', ${w.b.branchId}, true)`;
+          await applyApiContext(tx, w.ctx);
           await insertAppointment(tx, w.b, { ...w.book(at(SUN, '10:00')), role: 'trainer' });
           held();
           await hold;
@@ -842,8 +861,7 @@ describe('triggers run under app_api and still see the rows they read (Review Fo
       const holder = c2
         .begin(async (tx) => {
           await tx`SET LOCAL ROLE app_api`;
-          await tx`select set_config('app.org_id', ${w2.b.orgId}, true)`;
-          await tx`select set_config('app.branch_id', ${w2.b.branchId}, true)`;
+          await applyApiContext(tx, w2.ctx);
           await tx`insert into app.branch_special_hours (organization_id, branch_id, local_date, closed)
                    values (${w2.b.orgId}, ${w2.b.branchId}, '2027-01-05', true)`;
           held();
@@ -1003,7 +1021,7 @@ describe('availability triggers under app_api', () => {
     await setAnchor(b, SUN);
     const trainer = await seedProvider(b, 'trainer');
     const consultant = await seedProvider(b, 'consultant');
-    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId };
+    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
     const run = (profileId: string, startsOn: string, kind: 'weekly' | 'two_weekly', anchor: string | null) =>
       asApi(ctx, (tx) => apiPeriod(tx, b, profileId, startsOn, kind, anchor));
 
@@ -1022,7 +1040,7 @@ describe('availability triggers under app_api', () => {
     const draft = await seedPeriod(b, profileId, SUN);
     const past = await seedPeriod(b, profileId, '2026-01-04'); // lock instant long gone
     const locked = await seedPeriod(b, profileId, '2027-01-10', { state: 'published_locked' });
-    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId };
+    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
     const override = (periodId: string, offset = 1) =>
       asApi(ctx, (tx) => tx`
         insert into app.availability_override_windows
@@ -1059,7 +1077,7 @@ describe('availability triggers under app_api', () => {
     await owner`insert into app.availability_override_windows
                   (organization_id, branch_id, period_id, day_offset, local_start, local_end)
                 values (${b.orgId}, ${b.branchId}, ${period}, 9, '09:00', '12:00')`;
-    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId };
+    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
 
     // H5: weekly is refused while a child sits beyond offset 6 (check_kind_change_offsets reads the windows)
     await expectRule(
@@ -1086,7 +1104,7 @@ describe('availability triggers under app_api', () => {
     const { profileId, staffId } = await seedProvider(b, 'trainer');
     const period = await seedPeriod(b, profileId, SUN, { state: 'published_locked' });
     const stranger = await seedProvider(b, 'trainer');
-    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId };
+    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
     const window = (provider: string, from: string, to: string) =>
       asApi(ctx, (tx) => tx`
         insert into app.published_availability_windows
@@ -1115,9 +1133,7 @@ describe('context does not leak (Review Focus 2)', () => {
         try {
           await c.begin(async (tx) => {
             await tx`SET LOCAL ROLE app_api`;
-            await tx`select set_config('app.org_id', ${w.b.orgId}, true)`;
-            await tx`select set_config('app.branch_id', ${w.b.branchId}, true)`;
-            await tx`select set_config('app.account_id', ${w.accountId}, true)`;
+            await applyApiContext(tx, w.ctx);
             // inside the transaction the context is live and rows are visible
             expect(await count(tx, 'select count(*)::int as n from app.appointments')).toBe(1);
             if (outcome === 'rollback') throw new Error('rollback');

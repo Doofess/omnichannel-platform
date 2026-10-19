@@ -7,6 +7,13 @@ export default async function setup(): Promise<void> {
     await sql`select 1`;
   } catch {
     throw new Error('Local database unreachable: run pnpm db:start (needs Docker Desktop)');
+  }
+  try {
+    // Local-only passwords for the login roles (the migration sets none; real environments set theirs out-of-band).
+    await sql.unsafe(`ALTER ROLE app_api_authenticator PASSWORD 'local-only-app-api'`);
+    await sql.unsafe(`ALTER ROLE app_operator PASSWORD 'local-only-operator'`);
+  } catch (e) {
+    throw new Error(`Cannot set local role passwords: run pnpm db:reset to apply migrations (${String(e)})`);
   } finally {
     await sql.end({ timeout: 1 });
   }
