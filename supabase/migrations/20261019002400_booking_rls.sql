@@ -359,6 +359,7 @@ CREATE POLICY outbox_events_insert ON app.outbox_events FOR INSERT TO app_api
       session_user = 'app_operator'
       OR (aggregate_kind = 'appointment'
           AND state = 'pending' AND attempts = 0
+          AND lease_owner IS NULL AND lease_until IS NULL AND processed_at IS NULL AND last_error_code IS NULL
           AND event_kind IN ('appointment.created', 'appointment.moved', 'appointment.cancelled',
                              'appointment.duration_changed')
           AND (app.ctx_role() <> 'member' OR event_kind = 'appointment.created')

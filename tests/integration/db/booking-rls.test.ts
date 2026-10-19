@@ -1326,6 +1326,26 @@ describe('booking RLS: outbox_events insert is narrow', () => {
     await dry(w.b, w.member, async (tx) => { await outboxRow(w, 'appointment', mine.appointmentId)(tx); });
   });
 
+  it('API rows cannot pre-set worker lease or result columns', async () => {
+    const w = await world();
+    const funded = await fundedSession(w, 'trainer');
+    const preset = (column: string, value: string) => (tx: Tx) => tx.unsafe(
+      `insert into app.outbox_events
+         (organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+          payload, dedup_key, occurred_at, available_at, state, attempts, ${column})
+       values ($1, $2, 'appointment', $3, 1, 'appointment.created', 1, '{}'::jsonb, $4, now(), now(), 'pending', 0, ${value})`,
+      [w.b.orgId, w.b.branchId, funded.appointmentId, 'dedup-' + randomUUID()],
+    );
+    for (const [column, value] of [
+      ['lease_owner', 'gen_random_uuid()'],
+      ['lease_until', "now() + interval '1 day'"],
+      ['processed_at', 'now()'],
+      ['last_error_code', "'FORGED'"],
+    ] as const) {
+      await expectSqlState(dry(w.b, w.trainer, preset(column, value)), '42501');
+    }
+  });
+
   it('only pending rows with no attempts and a known appointment event kind pass', async () => {
     const w = await world();
     const funded = await fundedSession(w, 'trainer');
