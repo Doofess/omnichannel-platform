@@ -85,6 +85,42 @@ describe('H1: period_kind follows provider kind (D106)', () => {
   });
 });
 
+describe('H1: provider_kind cannot change under existing periods or templates', () => {
+  const changeKind = (profileId: string, kind: string) =>
+    owner`update app.provider_profiles set provider_kind = ${kind} where id = ${profileId}`;
+
+  it('kind_change_is_rejected_while_a_period_references_the_profile', async () => {
+    const b = await seedBranch();
+    const trainer = await seedProvider(b, 'trainer');
+    await seedPeriod(b, trainer.profileId, SUN);
+    await expectRule(changeKind(trainer.profileId, 'consultant'), 'INVALID_REQUEST');
+  });
+
+  it('kind_change_is_rejected_while_a_template_references_the_profile', async () => {
+    const b = await seedBranch();
+    const trainer = await seedProvider(b, 'trainer');
+    await seedTemplate(b, trainer.profileId, 'weekly');
+    await expectRule(changeKind(trainer.profileId, 'consultant'), 'INVALID_REQUEST');
+  });
+
+  it('kind_change_and_unrelated_updates_pass_when_nothing_references_the_profile', async () => {
+    const b = await seedBranch();
+    const trainer = await seedProvider(b, 'trainer');
+    const other = await seedProvider(b, 'trainer');
+    await seedPeriod(b, other.profileId, SUN);
+    // an update that leaves the kind alone passes even while periods reference the profile
+    await expect(
+      owner`update app.provider_profiles set enabled = false where id = ${other.profileId}`,
+    ).resolves.toBeDefined();
+    await expect(
+      owner`update app.provider_profiles set provider_kind = 'trainer' where id = ${other.profileId}`,
+    ).resolves.toBeDefined();
+    await expect(changeKind(trainer.profileId, 'consultant')).resolves.toBeDefined();
+    const [row] = await owner`select provider_kind from app.provider_profiles where id = ${trainer.profileId}`;
+    expect(row?.['provider_kind']).toBe('consultant');
+  });
+});
+
 describe('H2: moving an override window out of a locked period', () => {
   it('override_cannot_leave_a_locked_period', async () => {
     const b = await seedBranch();
@@ -174,35 +210,40 @@ describe('H4: anchor check on UPDATE of a two_weekly period', () => {
 });
 
 describe('H5: a kind change revalidates child offsets', () => {
-  // H1 already forbids a kind that differs from the provider's, so a kind change is only reachable
-  // after the provider's own kind is flipped first (provider_kind updates are not guarded).
+  // H1 forbids a kind that differs from the provider's, and a provider kind flip is guarded, so a
+  // kind change is only reachable by re-pointing the row at a provider of the other kind in the
+  // same UPDATE. The final accepted updates prove H5 (not H1) rejected the earlier ones.
   it('weekly_is_rejected_while_a_child_sits_beyond_offset_6', async () => {
     const b = await seedBranch();
     await setAnchor(b, SUN);
     const { profileId } = await seedProvider(b, 'consultant');
+    const trainer = await seedProvider(b, 'trainer');
     const template = await seedTemplate(b, profileId, 'two_weekly');
     const period = await seedPeriod(b, profileId, SUN, { kind: 'two_weekly' });
     await addTemplateWindow(b, template, 9);
     await addOverride(b, period, 9);
-    await owner`update app.provider_profiles set provider_kind = 'trainer' where id = ${profileId}`;
 
     await expectRule(
-      owner`update app.availability_templates set period_kind = 'weekly' where id = ${template}`,
+      owner`update app.availability_templates
+            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId} where id = ${template}`,
       'INVALID_REQUEST',
     );
     await expectRule(
-      owner`update app.availability_periods set period_kind = 'weekly', ends_on = starts_on + 7
+      owner`update app.availability_periods
+            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId}, ends_on = starts_on + 7
             where id = ${period}`,
       'INVALID_REQUEST',
     );
     // once the out-of-range children are gone the change is accepted
     await owner`delete from app.availability_template_windows where template_id = ${template}`;
     await expect(
-      owner`update app.availability_templates set period_kind = 'weekly' where id = ${template}`,
+      owner`update app.availability_templates
+            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId} where id = ${template}`,
     ).resolves.toBeDefined();
     await owner`delete from app.availability_override_windows where period_id = ${period}`;
     await expect(
-      owner`update app.availability_periods set period_kind = 'weekly', ends_on = starts_on + 7
+      owner`update app.availability_periods
+            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId}, ends_on = starts_on + 7
             where id = ${period}`,
     ).resolves.toBeDefined();
   });
