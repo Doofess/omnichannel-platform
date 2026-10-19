@@ -1,0 +1,55 @@
+import { Temporal } from 'temporal-polyfill';
+
+export type FundingPackage = {
+  id: string;
+  count: number;
+  used: number;
+  expiresOn: Temporal.PlainDate | null;
+  purchasedAt: Temporal.Instant | null;
+};
+
+export type FundingResult =
+  | { ok: true; packageId: string }
+  | { ok: false; code: 'NO_CREDIT' | 'PACKAGE_EXPIRED' | 'POLICY_UNRESOLVED' };
+
+function compareExpiry(a: FundingPackage, b: FundingPackage): number {
+  if (a.expiresOn === null && b.expiresOn === null) return 0;
+  if (a.expiresOn === null) return 1;
+  if (b.expiresOn === null) return -1;
+  return Temporal.PlainDate.compare(a.expiresOn, b.expiresOn);
+}
+
+function comparePurchase(a: FundingPackage, b: FundingPackage): number {
+  if (a.purchasedAt === null && b.purchasedAt === null) return 0;
+  if (a.purchasedAt === null) return 1;
+  if (b.purchasedAt === null) return -1;
+  return Temporal.Instant.compare(a.purchasedAt, b.purchasedAt);
+}
+
+function compareId(a: FundingPackage, b: FundingPackage): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Funding order (D132/D135/D148): expiry ascending (none last), then purchase time, then id. */
+export function selectFundingPackage(
+  packages: readonly FundingPackage[],
+  sessionStartLocalDate: Temporal.PlainDate,
+): FundingResult {
+  const withCredit = packages.filter((p) => p.count - p.used > 0);
+  if (withCredit.length === 0) return { ok: false, code: 'NO_CREDIT' };
+
+  const eligible = withCredit.filter(
+    (p) => p.expiresOn === null || Temporal.PlainDate.compare(sessionStartLocalDate, p.expiresOn) <= 0,
+  );
+  if (eligible.length === 0) return { ok: false, code: 'PACKAGE_EXPIRED' };
+
+  const sorted = [...eligible].sort(
+    (a, b) => compareExpiry(a, b) || comparePurchase(a, b) || compareId(a, b),
+  );
+  const first = sorted[0]!;
+  const tied = sorted.filter((p) => compareExpiry(first, p) === 0);
+  if (tied.length > 1 && tied.some((p) => p.purchasedAt === null)) {
+    return { ok: false, code: 'POLICY_UNRESOLVED' };
+  }
+  return { ok: true, packageId: first.id };
+}
