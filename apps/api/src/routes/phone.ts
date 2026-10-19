@@ -63,12 +63,13 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
       'phone_challenge.verify',
       { challenge_id: id, code },
       async (tx, _op, attempt) => {
+        const session = await deps.verify.verifyPhoneChange(token, attempt.phoneE164, code);
+
+        // Only a caller who proved the code (so controls the number) learns whether another account holds it.
         const bound = await tx.execute<{ bound: boolean }>(
           sql`select app.phone_bound_elsewhere(${attempt.phoneE164}) as bound`,
         );
         if (bound[0]?.bound === true) throw new DomainError('PHONE_ALREADY_BOUND');
-
-        const session = await deps.verify.verifyPhoneChange(token, attempt.phoneE164, code);
 
         // The admission evidence is what Supabase Auth itself recorded, never what the client says.
         const evidence = await tx.execute<{ phone: string | null; confirmed: boolean }>(sql`

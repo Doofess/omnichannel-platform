@@ -242,6 +242,16 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     expect((await account(u.userId)).verified_phone_e164).toBeNull();
   });
 
+  it('a wrong code on a number another account holds does not reveal that it is held', async () => {
+    const u = await newUser();
+    const { id, phone } = await issued(u);
+    const holder = await seedMemberActor(await seedBranch());
+    await owner`update app.app_accounts set verified_phone_e164 = ${phone} where id = ${holder.accountId}`;
+    await setEvidence(u.userId, phone);
+    await expectProblem(await verify(u, id, '000000'), 401, 'CHALLENGE_INVALID');
+    await expectProblem(await verify(u, id, '123456'), 409, 'PHONE_ALREADY_BOUND');
+  });
+
   it('five wrong codes are CHALLENGE_INVALID, the sixth is CHALLENGE_EXPIRED and never reaches Supabase', async () => {
     const u = await newUser();
     const { id, phone } = await issued(u);
