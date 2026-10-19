@@ -435,7 +435,7 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
     from app.appointments a
     left join lateral (
       select l.id, l.package_id from app.credit_ledger l
-      where l.appointment_id = a.id and l.entry_kind = 'consume'
+      where l.appointment_id = a.id and l.entry_kind in ('consume', 'override_consume')
       order by l.created_at desc, l.id desc limit 1) cons on true`;
 }
 

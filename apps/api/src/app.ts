@@ -7,6 +7,7 @@ import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
 import { bookingReadRoutes } from './routes/booking-read.js';
+import { bookingWriteRoutes } from './routes/booking-write.js';
 import { importRoutes } from './routes/imports.js';
 import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
@@ -79,6 +80,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', passkeyRoutes(deps));
   app.route('/api/v1', importRoutes(deps));
   app.route('/api/v1', bookingReadRoutes(deps));
+  app.route('/api/v1', bookingWriteRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

@@ -101,6 +101,25 @@ export class InvalidRequestError extends DomainError {
   }
 }
 
+export interface OverlapConflict {
+  appointment_id: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+/** MEMBER_OVERLAP_CONFIRMATION_REQUIRED: the conflicts the staff actor can see and the token that acknowledges them. */
+export class OverlapConfirmationRequiredError extends DomainError {
+  readonly conflicts: OverlapConflict[];
+  readonly token: string;
+
+  constructor(conflicts: OverlapConflict[], token: string) {
+    super('MEMBER_OVERLAP_CONFIRMATION_REQUIRED');
+    this.name = 'OverlapConfirmationRequiredError';
+    this.conflicts = conflicts;
+    this.token = token;
+  }
+}
+
 export interface ProblemOptions {
   operationId?: string;
   retryAfterSeconds?: number;
@@ -131,6 +150,13 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
     return problem(err.code, 'The resource changed; reload it and retry.', requestId, {
       ...extra,
       current_version: err.currentVersion,
+    });
+  }
+  if (err instanceof OverlapConfirmationRequiredError) {
+    return problem(err.code, 'The member already has an appointment at that time; confirm to book anyway.', requestId, {
+      ...extra,
+      conflicts: err.conflicts,
+      overlap_confirmation: err.token,
     });
   }
   if (err instanceof InvalidRequestError) {

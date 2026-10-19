@@ -1,7 +1,6 @@
 import {
   DomainError,
   PILOT_TIME_ZONE,
-  effectiveDraftWindows,
   freeWindows,
   localDateOf,
   offeredStarts,
@@ -16,7 +15,6 @@ import {
   CURSOR_NAME_ID,
   CURSOR_TS_ID,
   accountBranches,
-  branchHours,
   busyRanges,
   currentTrainer,
   decodeCursor,
@@ -28,19 +26,17 @@ import {
   loadViewer,
   memberDirectory,
   memberPackages,
-  overrideWindows,
   paginate,
   parseLimit,
   periodsOverlapping,
-  publishedWindows,
   selectAppointments,
   selectStaffProviders,
   selectTypes,
-  templateWindows,
   type BranchRow,
   type TypeRow,
   type Viewer,
 } from '../booking/load.js';
+import { INSTANT, assembleWindows } from '../booking/assemble.js';
 import { toAppointment } from '../booking/project.js';
 import { withActor, type Tx } from '../db/client.js';
 import { UUID, idParam } from '../http/body.js';
@@ -52,7 +48,6 @@ import { ok, okList } from '../http/respond.js';
 
 const MAX_RANGE_DAYS = 31;
 const RANGE_NS = BigInt(MAX_RANGE_DAYS) * 86_400n * 1_000_000_000n;
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/i;
 const KINDS = ['trainer', 'consultant'] as const;
 const TYPE_KINDS = ['trainer_session', 'consultant_meeting'] as const;
 const VIEWS = ['upcoming', 'history', 'all'] as const;
@@ -341,32 +336,17 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       if (isMember && minNotice === null) return { ...head, free_windows: [], eligibility };
 
       // Candidate windows: published rows for every viewer, draft periods (template, override or branch hours) for staff.
-      const windows: Window[] = await publishedWindows(tx, branchId, providerId, from, to);
-      if (!isMember) {
-        const drafts = periods.filter((p) => p.state === 'draft');
-        if (drafts.length > 0) {
-          const hours = await branchHours(tx, branchId, fromDate, toDate);
-          const template = await templateWindows(tx, profileId);
-          for (const p of drafts) {
-            windows.push(
-              ...effectiveDraftWindows({
-                period: {
-                  id: p.id,
-                  version: p.version,
-                  startsOn: Temporal.PlainDate.from(p.starts_on),
-                  endsOn: Temporal.PlainDate.from(p.ends_on),
-                  overrideMode: p.override_mode,
-                },
-                templateWindows: template,
-                overrideWindows: p.override_mode === 'replace' ? await overrideWindows(tx, p.id) : [],
-                regular: hours.regular,
-                specials: hours.specials,
-                timeZone: PILOT_TIME_ZONE,
-              }),
-            );
-          }
-        }
-      }
+      const windows: Window[] = await assembleWindows(tx, {
+        branchId,
+        providerStaffId: providerId,
+        profileId,
+        periods,
+        from,
+        to,
+        fromDate,
+        toDateInclusive: toDate,
+        includeDrafts: !isMember,
+      });
 
       const clipped = windows
         .map((w) => ({ ...w, startsAt: later(w.startsAt, from), endsAt: earlier(w.endsAt, to) }))

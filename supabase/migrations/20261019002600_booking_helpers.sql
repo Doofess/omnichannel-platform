@@ -90,9 +90,63 @@ BEGIN
 END
 $$;
 
+-- app.lock_booking_scope(member, provider, period): the locks one booking transaction takes before it reads or
+-- decides anything (plan 3, Task 5). SELECT ... FOR UPDATE / FOR SHARE applies the table's UPDATE policy, which
+-- keeps members and trainers away from member_records and availability_periods, so the locks are taken here, with
+-- the caller re-verified first: a live session, and either that member or write-capable staff who sees the member.
+-- Order (fixed, so two bookings never wait on each other in a cycle): the branch-hours guard row (FOR SHARE, the row
+-- the branch-hours trigger and hours writers use), the member (FOR UPDATE), the member's current trainer assignment
+-- and the provider's trainer settings (FOR SHARE), the availability period (FOR SHARE). Released at commit/rollback.
+CREATE FUNCTION app.lock_booking_scope(p_member_id uuid, p_provider_staff_id uuid, p_period_id uuid)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF app.ctx_account() IS NULL OR app.ctx_session() IS NULL OR NOT app.actor_session_ok() THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+  IF app.ctx_role() = 'member' THEN
+    IF app.actor_member_id() IS DISTINCT FROM p_member_id THEN
+      RAISE EXCEPTION 'FORBIDDEN';
+    END IF;
+  ELSIF NOT (app.actor_is_staff(true) AND app.staff_sees_member(p_member_id)) THEN
+    RAISE EXCEPTION 'FORBIDDEN';
+  END IF;
+
+  PERFORM 1 FROM app.branch_pilot_settings s
+    WHERE s.organization_id = app.ctx_org() AND s.branch_id = app.ctx_branch()
+    FOR SHARE;
+  PERFORM 1 FROM app.member_records m
+    WHERE m.organization_id = app.ctx_org() AND m.branch_id = app.ctx_branch() AND m.id = p_member_id
+    FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'NOT_FOUND';
+  END IF;
+  PERFORM 1 FROM app.trainer_assignments ta
+    WHERE ta.organization_id = app.ctx_org() AND ta.branch_id = app.ctx_branch()
+      AND ta.member_id = p_member_id AND ta.valid_from <= pg_catalog.now()
+      AND (ta.valid_until IS NULL OR ta.valid_until > pg_catalog.now())
+    FOR SHARE;
+  PERFORM 1 FROM app.trainer_settings t
+    WHERE t.organization_id = app.ctx_org() AND t.staff_id = p_provider_staff_id
+    FOR SHARE;
+  IF p_period_id IS NOT NULL THEN
+    PERFORM 1 FROM app.availability_periods p
+      WHERE p.organization_id = app.ctx_org() AND p.branch_id = app.ctx_branch() AND p.id = p_period_id
+      FOR SHARE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'NOT_FOUND';
+    END IF;
+  END IF;
+END
+$$;
+
 REVOKE ALL ON FUNCTION app.provider_busy(uuid, timestamptz, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.member_provider_directory() FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.actor_branches() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.provider_busy(uuid, timestamptz, timestamptz) TO app_api;
 GRANT EXECUTE ON FUNCTION app.member_provider_directory() TO app_api;
 GRANT EXECUTE ON FUNCTION app.actor_branches() TO app_api;
+REVOKE ALL ON FUNCTION app.lock_booking_scope(uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.lock_booking_scope(uuid, uuid, uuid) TO app_api;
