@@ -1,0 +1,62 @@
+import { Temporal } from 'temporal-polyfill';
+import { DomainError } from './errors.js';
+
+export type Actor = {
+  role: 'member' | 'trainer' | 'consultant' | 'receptionist' | 'manager';
+  staffId: string | null;
+  memberId: string | null;
+  /** The trainer currently has this appointment's member as an assigned trainee (D124/D171). */
+  trainsMember: boolean;
+};
+
+export type ApptFacts = {
+  kind: 'trainer_session' | 'consultant_meeting';
+  providerStaffId: string;
+  memberId: string;
+  status: 'confirmed' | 'cancelled';
+  startsAt: Temporal.Instant;
+};
+
+export type ApptAction = 'move' | 'duration' | 'cancel' | 'contact' | 'prepared_reminder';
+
+const EDIT_ACTIONS: readonly ApptAction[] = ['move', 'duration', 'cancel'];
+
+/** Who may do what, ignoring status and time (§3.1, D100-D105, D122, D133, D136, D168, D171). */
+function entitled(actor: Actor, appt: ApptFacts): ApptAction[] {
+  const isProvider = actor.staffId !== null && actor.staffId === appt.providerStaffId;
+  switch (actor.role) {
+    case 'member':
+      return actor.memberId !== null && actor.memberId === appt.memberId ? ['contact'] : [];
+    case 'trainer':
+      // A retained session (trainer no longer assigned) is read-only (D171).
+      return appt.kind === 'trainer_session' && isProvider && actor.trainsMember
+        ? ['move', 'duration', 'cancel', 'prepared_reminder']
+        : [];
+    case 'consultant':
+      return appt.kind === 'consultant_meeting' && isProvider ? ['move', 'duration', 'cancel'] : [];
+    case 'receptionist':
+      return appt.kind === 'consultant_meeting' ? ['move', 'cancel'] : [];
+    case 'manager':
+      return ['move', 'duration', 'cancel'];
+  }
+}
+
+function isPast(appt: ApptFacts, now: Temporal.Instant): boolean {
+  return Temporal.Instant.compare(now, appt.startsAt) >= 0;
+}
+
+/** Actions the actor may take on the appointment right now. A cancelled appointment allows nothing. */
+export function allowedActions(actor: Actor, appt: ApptFacts, now: Temporal.Instant): ApptAction[] {
+  if (appt.status === 'cancelled') return [];
+  const past = isPast(appt, now);
+  return entitled(actor, appt).filter((a) => !(past && actor.role !== 'manager' && EDIT_ACTIONS.includes(a)));
+}
+
+/** Throws FORBIDDEN, APPOINTMENT_CANCELLED or APPOINTMENT_IN_PAST (D141), in that order. */
+export function assertCan(action: ApptAction, actor: Actor, appt: ApptFacts, now: Temporal.Instant): void {
+  if (!entitled(actor, appt).includes(action)) throw new DomainError('FORBIDDEN');
+  if (appt.status === 'cancelled') throw new DomainError('APPOINTMENT_CANCELLED');
+  if (EDIT_ACTIONS.includes(action) && actor.role !== 'manager' && isPast(appt, now)) {
+    throw new DomainError('APPOINTMENT_IN_PAST');
+  }
+}
