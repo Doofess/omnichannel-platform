@@ -1,0 +1,563 @@
+# API Core and Auth Context Implementation Plan (Plan 2)
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Stand up `apps/api` (Hono on Vercel). Every request runs as the non-owner role `app_api` under a verified, transaction-local actor context. Per-actor RLS, idempotent operations, Supabase JWT verification, the API's own SMS challenge, phone admission and staff step-up all sit behind that boundary. This plan adds no booking endpoints.
+
+**Architecture:**
+- A Hono app exports `app`, and tests drive it with plain `Request` objects through `app.request(...)`.
+- Each authenticated request takes these steps:
+  1. Verify the Supabase access token with `jose` against the project JWKS, accepting asymmetric algorithms only.
+  2. Open one Drizzle/postgres.js transaction as `app_api_authenticator`.
+  3. `SET LOCAL ROLE app_api` and set the `app.*` GUCs.
+  4. Run the command inside that transaction.
+- RLS policies never trust the GUCs alone. They call private `SECURITY DEFINER` helpers that re-check the live session, epoch, grant and binding rows.
+- Postgres constraints stay the final guard (D157).
+
+**Tech Stack:** All versions verified on the npm registry on 2026-10-19.
+- hono 4.13.13
+- @hono/node-server 2.1.5 (local dev server only)
+- jose 6.2.12
+- drizzle-orm 0.45.4
+- postgres 3.4.9
+- zod 4.6.7
+- vercel 64.5.0 (CLI, dev dependency)
+- The existing toolchain: TypeScript 7, Vitest 5, pnpm 12, Supabase CLI 2.121.0 and Node 26.
+
+Do not add `@supabase/supabase-js` to the API. Clients use it for Google, Apple and email sessions (D164), but the API only verifies the JWT.
+
+**Spec:**
+- `docs/DECISIONS.md` D155–D164. D162 scope, D163 Hono/Vercel and D164 auth split govern.
+- `docs/pilot/DATA_MODEL_AND_API.md` §3.1 (RLS actors), §4.6 (phone admission), §5.1 (wire rules), §5.2 `Me`, §5.3 (auth/account endpoints) and §6 (errors).
+- `docs/pilot/AUTHENTICATION.md`
+- Plan-1 deferred list in `docs/WORKLOG.md` (the plan-1 handoff entry).
+
+## Global Constraints
+
+- Synthetic data only. Test phones are `+97250000` followed by 4 digits (`randomPhone()`). No real names or numbers.
+- No secrets in Git; `.env*` stays ignored.
+  - The only committed credential is the local-only authenticator password `local-only-app-api`. It is set by test global-setup, never by a migration.
+  - Each environment sets its password out-of-band with `ALTER ROLE app_api_authenticator PASSWORD ...`.
+  - Through Supavisor, the user name is `app_api_authenticator.<project_ref>`.
+- All paths are under `/api/v1`. JSON is `snake_case`.
+- Responses use `{data, operation_id?, request_id}`. Errors use `application/problem+json` with `{type:"about:blank", title, status, code, detail, request_id, operation_id?, field_errors?, current_version?, retry_after_seconds?}` (§5.1).
+- HTTP status comes only from `ERROR_HTTP_STATUS` in `@omnichannel/booking-domain`. Postgres `P0001` messages equal §6 codes.
+  - `23P01` maps to `SLOT_UNAVAILABLE`.
+  - `LEDGER_MISMATCH`, `FUNDING_MISMATCH`, `APPEND_ONLY`, any unknown `P0001` message and any other SQLSTATE map to `TEMPORARILY_UNAVAILABLE` with an error log line, and never leak SQL text.
+- Every response carries `Cache-Control: private, no-store`.
+- Timezone `Asia/Jerusalem`. Instants are ISO strings with offset.
+- Schema `app` stays unexposed: `anon` and `authenticated` get nothing, and there is no DELETE grant except the existing review_fixes exceptions.
+- Every new table gets ENABLE + FORCE RLS, explicit per-command policies and grants.
+- Every migration that adds functions ends with `REVOKE ALL ON ALL FUNCTIONS IN SCHEMA app FROM PUBLIC; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO app_api;`.
+- `SECURITY DEFINER` functions set `search_path = ''`, schema-qualify everything, and re-check the actor themselves (§3.1: elevation is not a fix for a denied policy).
+  - They rely on their owner `postgres` having `BYPASSRLS`. This was verified locally with `pg_roles`, and Task 2 asserts it.
+- Migrations are named `<14-digit>_<name>.sql`, sort after `20261019001200`, and apply cleanly with `pnpm exec supabase db reset`.
+- Secrets in requests (SMS codes, tokens) are never logged, never stored raw, and never part of an idempotency hash. Codes are stored as an HMAC-SHA256 under `SMS_CODE_PEPPER`.
+- Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Package manager pnpm. Use the Supabase CLI and Docker CLI only, with no MCP database tools.
+
+## Review Focus
+
+1. **A token with `alg: HS256` or `alg: none`, or the wrong `iss`/`aud`, returns 401 `UNAUTHENTICATED`.** It must never fall back to a shared secret. Test: `auth.test.ts › rejects symmetric and unsigned tokens` (Task 5).
+2. **After `security_epoch` is bumped, a still-unexpired JWT for the old session returns 401 `SESSION_REVOKED`**, and RLS returns zero rows for that session even if the API check is bypassed. Tests:
+   - `auth.test.ts › epoch bump revokes old session` (Task 5)
+   - `actor-rls.test.ts › stale epoch sees nothing` (Task 3)
+3. **Pooled-connection leak: the next transaction on the same connection sees no actor or role.** `current_user` is the authenticator again and `app.ctx_account()` is null. Test: `db-client.test.ts › context does not survive the transaction` (Task 4).
+4. **Two concurrent requests with the same Idempotency-Key and body run the command once.** The other gets `OPERATION_IN_PROGRESS` or the replayed result. A different body gets `IDEMPOTENCY_CONFLICT`. Test: `operations.test.ts › concurrent duplicate key runs once` (Task 6).
+5. **`X-Acting-Role: manager` from an account with no live manager grant, or without step-up this session, is denied.** The response is `STAFF_GRANT_REQUIRED` or `STAFF_STEP_UP_REQUIRED`, and RLS independently returns zero rows. Tests:
+   - `acting-role.test.ts › claimed role without grant is denied` (Task 5)
+   - `actor-rls.test.ts › forged acting role sees nothing` (Task 3)
+
+---
+
+## File Structure
+
+```
+apps/api/
+  package.json              @omnichannel/api; deps pinned above; scripts dev/test/typecheck
+  tsconfig.json             extends ../../tsconfig.base.json
+  vercel.json               {"regions":["fra1"]}
+  src/index.ts              export default createApp(depsFromEnv())  (Vercel entry)
+  src/app.ts                createApp(deps): Hono (route mounting, request_id, error handler)
+  src/dev.ts                @hono/node-server local runner (not deployed)
+  src/env.ts                parseEnv(process.env): Env (zod)
+  src/http/problem.ts       toProblem(err, requestId): Response; mapPgError(err): DomainError
+  src/http/respond.ts       ok(c, data, {status?, operationId?})
+  src/db/client.ts          createDb(url): Db; withActor(db, ctx, fn); withAccount(db, id, fn)
+  src/auth/jwt.ts           createJwtVerifier(opts): JwtVerifier
+  src/auth/session.ts       resolveSession(db, token): Promise<SessionInfo>
+  src/auth/actor.ts         authMiddleware, actingRoleMiddleware, ActorContext
+  src/ops/idempotency.ts    runIdempotent(...)
+  src/ops/routes.ts         GET /operations/:id
+  src/sms/sender.ts         SmsSender port; FakeSmsSender; DisabledSmsSender
+  src/sms/challenges.ts     issueChallenge / verifyChallenge
+  src/routes/phone.ts       /auth/phone-challenges[...]
+  src/routes/staff.ts       /auth/staff-challenges[...]
+  src/routes/admission.ts   /me/admission-checks
+  src/routes/me.ts          /me, /me/signup-profile, /me/preferences, /auth/signout, /auth/configuration
+  src/routes/passkey.ts     passkey stub boundary
+  test/support/harness.ts   testApp(), signToken(), local JWKS; reuses tests/integration fixtures
+  test/*.test.ts
+supabase/migrations/
+  20261019001300_api_actor_context.sql
+  20261019001400_actor_rls.sql
+  20261019001500_sms_challenges_admission.sql
+  20261019001600_import_approval_capture.sql
+tests/integration/db/support/db.ts        asApi requires an actor
+tests/integration/db/support/fixtures.ts  seedSession, seedStaffActor, seedMemberActor, managerActor
+tests/integration/db/{actor-context,actor-rls,admission,import-approval}.test.ts
+```
+
+Vitest gets a third project, `api` (`apps/api/test/**/*.test.ts`, `fileParallelism: false`, same global setup). The duplicated `globalSetup` key in the `db` project is removed in Task 1.
+
+---
+
+### Task 1: API workspace, Hono app, error mapping, Vercel and CI
+
+**Files:**
+- Create: `apps/api/{package.json,tsconfig.json,vercel.json}`, `apps/api/src/{index.ts,app.ts,dev.ts,env.ts}`, `apps/api/src/http/{problem.ts,respond.ts}`, `apps/api/test/problem.test.ts`
+- Modify:
+  - `vitest.config.ts`: add the `api` project and drop the duplicate `globalSetup`.
+  - Root `package.json`: script `test:api` (`vitest run --project api`), and `typecheck` includes `apps/api`.
+  - `.github/workflows/ci.yml`: run `pnpm test:api` after `pnpm test:db`.
+
+**Interfaces:**
+- Produces:
+  - `createApp(deps: AppDeps): Hono`, with `AppDeps = { env: Env; db: Db; verifyJwt: JwtVerifier; sms: SmsSender; now?: () => Date }`. Later tasks fill in the types.
+  - `toProblem(err: unknown, requestId: string): Response`
+  - `mapPgError(err: unknown): DomainError`
+  - `ok(c, data, opts?: { status?: number; operationId?: string }): Response`
+- Every response carries `x-request-id`. It echoes a valid inbound UUID, or else a fresh `crypto.randomUUID()`.
+- `Env` comes from zod over `process.env`:
+  - `API_DATABASE_URL`
+  - `SUPABASE_URL`
+  - `SUPABASE_JWT_ISSUER` (default `${SUPABASE_URL}/auth/v1`)
+  - `SMS_CODE_PEPPER` (min length 32)
+  - `SMS_MODE` (`fake|disabled`; no live mode yet)
+  - `APPLE_ENABLED` (boolean, default false)
+
+- [ ] **Step 1: Write failing tests in `apps/api/test/problem.test.ts`**
+  - `unknown route → 404 problem+json`: `content-type` starts with `application/problem+json`, `body.code === 'NOT_FOUND'`, and `body.request_id` matches the `x-request-id` header.
+  - `DomainError('VERSION_CONFLICT') thrown in a route → 409`
+  - `mapPgError({code:'P0001', message:'NO_CREDIT'}).code === 'NO_CREDIT'`
+  - `mapPgError({code:'23P01'}).code === 'SLOT_UNAVAILABLE'`
+  - `mapPgError({code:'P0001', message:'LEDGER_MISMATCH'}).code === 'TEMPORARILY_UNAVAILABLE'`
+  - `unknown P0001 message → TEMPORARILY_UNAVAILABLE`
+  - `42501 permission denied → TEMPORARILY_UNAVAILABLE`, and the body does not contain `permission`.
+- [ ] **Step 2: Run the tests and see them fail.** `pnpm exec vitest run --project api` should FAIL with "Cannot find module ../src/app".
+- [ ] **Step 3: Implement.**
+  - `app.ts` mounts the sub-apps under `/api/v1` and uses `app.onError` and `app.notFound` with `toProblem`.
+  - `index.ts` builds the deps from `process.env`.
+  - `vercel.json` is `{"regions":["fra1"]}`.
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec vitest run --project api` and `pnpm typecheck`. Both should PASS.
+- [ ] **Step 5: Commit** with `feat(api): Hono app shell, problem+json mapping, Vercel config`.
+
+### Task 2: Authenticator role and verified actor context (DB)
+
+**Files:**
+- Create: `supabase/migrations/20261019001300_api_actor_context.sql`, `tests/integration/db/actor-context.test.ts`
+- Modify:
+  - `tests/integration/db/support/global-setup.ts`: `ALTER ROLE app_api_authenticator PASSWORD 'local-only-app-api'` after reset.
+  - `tests/integration/db/support/fixtures.ts`
+
+**Interfaces:**
+- Produces the role `app_api_authenticator`: `LOGIN NOINHERIT NOBYPASSRLS`, with no table or function privileges, and `GRANT app_api TO app_api_authenticator`.
+- New GUC readers. Like the existing `ctx_*`, these use `nullif(current_setting(...,true),'')`:
+  - `app.ctx_session() → uuid` reads `app.session_id`.
+  - `app.ctx_role() → text` reads `app.acting_role`, with values `account|member|trainer|consultant|receptionist|manager|operator`.
+  - `app.ctx_operator() → uuid` reads `app.operator_id`.
+- `SECURITY DEFINER`, `STABLE` helpers. Each returns false or null when any input is unset:
+  - `app.actor_session_ok() → boolean`. A `session_access` row must satisfy all of:
+    - `id = ctx_session()`
+    - `account_id = ctx_account()`
+    - `state = 'valid'`
+    - `expires_at > now()`
+    - `security_epoch = app_accounts.security_epoch`
+    - `app_accounts.access_state = 'enabled'`
+  - `app.actor_staff_id() → uuid`: the `staff_members.id` with `organization_id = ctx_org()`, `account_id = ctx_account()` and `state = 'active'`.
+  - `app.actor_has_role(p_role text, p_write boolean DEFAULT false) → boolean`. All of these must hold:
+    - `ctx_role() = p_role`
+    - `actor_session_ok()`
+    - the session's `staff_assurance <> 'none'`
+    - a live grant (`revoked_at IS NULL`, `can_read`, and `can_write` when `p_write`) for `actor_staff_id()` in `ctx_org()`/`ctx_branch()`
+  - `app.actor_is_staff(p_write boolean DEFAULT false) → boolean`: `actor_has_role(ctx_role(), p_write)` when `ctx_role()` is one of the four staff roles, else false.
+  - `app.actor_member_id() → uuid`. Requires `ctx_role() = 'member'`, `actor_session_ok()` and a live (`revoked_at IS NULL`) `member_auth_bindings` row for `ctx_account()` in `ctx_org()`/`ctx_branch()`. Returns its `member_id`.
+  - `app.auth_session_is_live(p_session uuid, p_user uuid) → boolean` reads `auth.sessions` (`id`, `user_id`, `not_after IS NULL OR not_after > now()`).
+- New fixtures:
+  - `type ActingRole = 'account'|'member'|'trainer'|'consultant'|'receptionist'|'manager'|'operator'`
+  - `type Actor = { accountId: string; sessionId: string; role: ActingRole; staffId?: string; memberId?: string; operatorId?: string }`
+  - `seedSession(accountId, opts?: {staffAssurance?: 'none'|'sms'|'passkey'}) → Promise<string>`: inserts a valid `session_access` at the account's current epoch and proof revision. The executor checks whether `seedAccount` must also insert an `auth.sessions` row with the same id.
+  - `seedStaffActor(b, role, opts?: {write?: boolean; assurance?: 'none'|'sms'}) → Promise<Actor>`: seeds an account, a staff member with `account_id` set and `state 'active'`, a grant and a session (default `sms`).
+  - `seedMemberActor(b) → Promise<Actor & {memberId: string}>`: seeds an account, a member, a registered phone, a live binding and a session.
+  - `managerActor(b) = seedStaffActor(b, 'manager', {write: true})`
+  - `operatorActor(accountId?) → Actor` with role `operator` and a random `operatorId`.
+
+- [ ] **Step 1: Write failing tests in `actor-context.test.ts`**
+  - `postgres owner has BYPASSRLS` (guards the SECURITY DEFINER assumption).
+  - `authenticator cannot read app tables without SET ROLE`: connect with the authenticator URL, `select from app.customers`, expect `42501`.
+  - `actor_has_role true for live assured manager` and `false when ctx_role differs`.
+  - `actor_has_role false when grant revoked`, `... when staff_assurance='none'`, `... when session revoked`, `... when epoch bumped`, `... when access_state='recovery_locked'`.
+  - `actor_member_id null after binding revoked`.
+- [ ] **Step 2: Run the tests and see them fail.** `pnpm test:db -- actor-context` should FAIL because the role or function does not exist.
+- [ ] **Step 3: Write the migration** from the Interfaces above. End with the REVOKE/GRANT functions boilerplate.
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm test:db`. The new tests should pass and the existing ones stay green, because policies are unchanged so far.
+- [ ] **Step 5: Commit** with `feat(db): app_api authenticator role and verified actor helpers`.
+
+### Task 3: Per-actor RLS policies and test-helper migration
+
+**Files:**
+- Create: `supabase/migrations/20261019001400_actor_rls.sql`, `tests/integration/db/actor-rls.test.ts`
+- Modify:
+  - `tests/integration/db/support/db.ts`
+  - Every `asApi`/`asApiRaw` call site in `tests/integration/db/*.test.ts` (about 141: `rls` 96, `hardening2`/`hardening3`/`review-fixes` 15 each, plus the rest)
+
+**Interfaces:**
+- Consumes the Task 2 helpers and fixtures.
+- Produces the new test helpers:
+  - `asApi(ctx: { orgId: string; branchId: string; actor: Actor }, fn)` sets `app.org_id`, `app.branch_id`, `app.account_id = actor.accountId`, `app.session_id`, `app.acting_role = actor.role` and `app.operator_id`. `asApiRaw` gets the same signature.
+  - `ApiContext.accountId` is removed; it comes from the actor.
+  - There is **no default actor**. A missing actor is a type error, so no test can silently run with full branch access.
+  - Rule tests (appointments, hours, hardening*, review-fixes) pass `actor: await managerActor(b)`. `rls.test.ts` keeps its tenant-isolation assertions with a manager actor, and its member and account cases use the matching actor.
+
+**Policy matrix.** Drop each table's `<t>_scope` policy and replace it with per-command policies (SELECT, INSERT, UPDATE). `T` is the table's existing tenant predicate (org, or org+branch). UPDATE uses the same predicate in USING and WITH CHECK. Append-only tables keep SELECT and INSERT only. Existing grants are unchanged.
+
+| Table group | SELECT | INSERT / UPDATE |
+|---|---|---|
+| `app_accounts` | `id = ctx_account()` (no session check: bootstrap and revocation reporting need it) | INSERT `id = ctx_account()`; UPDATE `id = ctx_account() AND actor_session_ok()` |
+| `session_access` | `account_id = ctx_account()` (Task 5 must read a revoked row to report it) | INSERT and UPDATE `account_id = ctx_account()` |
+| `account_auth_methods`, `auth_flow_contexts`, `device_push_tokens`, `api_operations` | `account_id = ctx_account() AND actor_session_ok()` | same |
+| `member_records`, `phone_registry`, `workout_packages`, `credit_ledger`, `trainer_assignments` | `T AND (actor_is_staff() OR member_id = actor_member_id())` | `T AND actor_is_staff(true)` |
+| `customers` | `T AND (actor_is_staff() OR EXISTS (member_records m WHERE m.customer_id = id AND m.id = actor_member_id()))` | `T AND actor_is_staff(true)` |
+| `member_auth_bindings`, `admission_events`, `recovery_requests` | `T AND (actor_has_role('manager') OR account_id = ctx_account() AND actor_session_ok())` | `T AND actor_has_role('manager', true)`; account-driven inserts go only through `app.admit_account` (Task 8) |
+| `staff_members`, `staff_role_grants`, `trainer_settings`, provider profiles | `T AND (actor_is_staff() OR <own staff row via account_id = ctx_account()> AND actor_session_ok())` | `T AND actor_has_role('manager', true)` |
+| `appointments`, `appointment_events` | `T AND (actor_is_staff() OR member_id = actor_member_id())` | `T AND actor_is_staff(true)` (per-role booking predicates are Plan 3) |
+| Config and availability (hours, types, periods, windows, published windows, pilot settings) | `T AND (actor_is_staff() OR actor_member_id() IS NOT NULL)` | `T AND actor_is_staff(true)` |
+| `notification_inbox` | `T AND (recipient_member_id = actor_member_id() OR recipient_staff_id = actor_staff_id() AND actor_is_staff())` | UPDATE same as SELECT; no INSERT policy (the worker credential is a later plan) |
+| `audit_log` | `T AND actor_has_role('manager')` | INSERT `T AND (actor_is_staff(true) OR actor_member_id() IS NOT NULL)` |
+| Outbox, notification jobs, push attempts | existing tenant/account predicate `AND ctx_role() = 'operator'` until a worker credential exists | same |
+| `import_batches`, `import_rows`, `import_source_links` | `T AND (actor_has_role('manager') OR ctx_role() = 'operator' AND ctx_operator() IS NOT NULL)` | `T AND ctx_role() = 'operator' AND ctx_operator() IS NOT NULL`, plus UPDATE on `import_batches` for `actor_has_role('manager', true)` (Task 10 limits the columns) |
+
+The executor matches each existing table in `20261019000900_rls_grants.sql` to exactly one row. A table that fits no row stops the task and is reported. The migration ends with the same "every app table has forced RLS" `DO` block as `0900`.
+
+- [ ] **Step 1: Write failing tests in `actor-rls.test.ts`.** Each test seeds two branches and two members:
+  - `member sees own member_record only` (count 1, the right id)
+  - `member cannot read phone_registry of another member`
+  - `pending account (role account, no binding) sees zero member_records`
+  - `trainer without step-up (staff_assurance none) sees zero member_records`
+  - `forged acting role sees nothing`: an account with only a member binding sets `acting_role='manager'` and gets 0 rows from `member_records`, and an INSERT into `workout_packages` fails `42501`.
+  - `stale epoch sees nothing`: bump `app_accounts.security_epoch`, and the member then reads 0 of its own rows.
+  - `manager in branch A sees zero rows in branch B`
+  - `inbox recipient isolation`
+  - `UPDATE cannot move a row to another branch` (WITH CHECK, `42501`)
+- [ ] **Step 2: Run the tests and see them fail.** `pnpm test:db -- actor-rls` should FAIL, because the members currently see the whole branch.
+- [ ] **Step 3: Write the migration** from the matrix above. Update `db.ts`, then migrate the call sites mechanically: `asApi({orgId, branchId}, …)` becomes `asApi({orgId, branchId, actor: mgr}, …)`, and tests that relied on `accountId` pass the matching actor.
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm test:db && pnpm typecheck`. Everything should pass, with no existing assertion weakened.
+- [ ] **Step 5: Commit** with `feat(db): per-actor RLS predicates (D162, §3.1)`.
+
+### Task 4: DB client and `withActor` transaction
+
+**Files:**
+- Create: `apps/api/src/db/client.ts`, `apps/api/test/db-client.test.ts`, `apps/api/test/support/harness.ts`
+
+**Interfaces:**
+- Produces:
+  - `createDb(url: string, opts?: { max?: number }): Db`, with `Db = PostgresJsDatabase` from `drizzle-orm/postgres-js`. It is built as `drizzle({ client: postgres(url, { prepare: false, max }) })`. `prepare:false` is required for the Supavisor transaction pooler.
+  - `ActorContext = { accountId: string; sessionId: string; role: ActingRole; orgId?: string; branchId?: string }`
+  - `withActor<T>(db: Db, ctx: ActorContext, fn: (tx: Tx) => Promise<T>): Promise<T>`. Inside `db.transaction`, it first runs `set local role app_api`. It then runs one parameterized `select set_config('app.account_id',$1,true), set_config('app.session_id',$2,true), set_config('app.acting_role',$3,true), set_config('app.org_id',$4,true), set_config('app.branch_id',$5,true)`, with `''` for absent values. Then it calls `fn`.
+  - `withAccount<T>(db, accountId, fn)` is for first-sight bootstrap only. It sets the role and `app.account_id`, nothing else.
+  - `harness.ts`:
+    - `testApp(overrides?: Partial<AppDeps>) → { app, db, sms: FakeSmsSender, signToken }`
+    - `signToken(claims: Partial<SupabaseClaims>, opts?: {alg?: string; key?: KeyLike}) → Promise<string>`, signed ES256 with a key from `jose.generateKeyPair('ES256')`; `createLocalJWKSet` is built from the public JWK.
+    - `API_DATABASE_URL = postgresql://app_api_authenticator:local-only-app-api@127.0.0.1:54322/postgres`
+
+- [ ] **Step 1: Write failing tests**
+  - `runs as app_api with context`: inside `withActor`, `current_user = 'app_api'` and `app.ctx_session()` equals the input.
+  - `context does not survive the transaction`: with `createDb(url, {max: 1})`, a following plain `db.execute(sql\`select current_user, app.ctx_account()\`)` returns `app_api_authenticator` and `null`.
+  - `rollback on throw leaves no context and no rows`.
+  - `values are bound, not interpolated`: `role = "member'; drop table x;--"` leaves the GUC at that literal string, and `app.actor_member_id()` is null.
+- [ ] **Step 2: Run the tests and see them fail.** `pnpm exec vitest run --project api db-client` should FAIL with a missing module.
+- [ ] **Step 3: Implement `client.ts`** with the signatures above, using `sql` template parameters from `drizzle-orm` only.
+- [ ] **Step 4: Run the tests and see them pass.** The same command should PASS.
+- [ ] **Step 5: Commit** with `feat(api): Drizzle client with transaction-local actor context`.
+
+### Task 5: JWT verification, session fence and acting-role resolution
+
+**Files:**
+- Create: `apps/api/src/auth/{jwt.ts,session.ts,actor.ts}`, `apps/api/test/{auth.test.ts,acting-role.test.ts}`
+
+**Interfaces:**
+- Produces:
+  - `createJwtVerifier({ issuer, audience: 'authenticated', jwks: JWTVerifyGetKey }): JwtVerifier`, where `JwtVerifier = (token: string) => Promise<VerifiedToken>`.
+    - Production uses `createRemoteJWKSet(new URL(issuer + '/.well-known/jwks.json'))`; tests use `createLocalJWKSet`.
+    - It calls `jwtVerify(token, jwks, { issuer, audience, algorithms: ['ES256','RS256'] })`.
+    - It returns `VerifiedToken = { sub: string; sessionId: string; aal: string; iat: number; exp: number }`, where `sessionId` is the `session_id` claim.
+    - It throws `DomainError('UNAUTHENTICATED')` on any failure, if `session_id` is missing, if `role !== 'authenticated'`, or if `is_anonymous === true`.
+  - `resolveSession(db, token): Promise<SessionInfo>`, with `SessionInfo = { accountId; sessionId; accessState; staffAssurance }`. It takes these steps:
+    1. Under `withAccount`, insert `app_accounts` if missing.
+    2. Insert `session_access(id = sessionId)` if missing, with:
+       - the account's current epoch and `phone_proof_revision`
+       - `signed_in_at = to_timestamp(iat)`
+       - `expires_at = now() + 30 days`. Supabase controls the real session lifetime; the row is fenced by epoch and `auth_session_is_live`.
+    3. Throw `SESSION_REVOKED` for any of these: `state = 'revoked'`, an epoch mismatch, `auth_session_is_live` false, or `access_state = 'disabled'`.
+    - `access_state = 'recovery_locked'` allows only `GET /me` and `POST /auth/signout`; other routes get `RECOVERY_IN_PROGRESS`.
+  - `authMiddleware` covers every route except `/auth/configuration`. It sets `c.var.session: SessionInfo` from `Authorization: Bearer`; a missing or malformed header gives `UNAUTHENTICATED`.
+  - `actingRoleMiddleware` sets `c.var.actor: ActorContext`.
+    - Account routes (`/me*`, `/auth/*`, `/operations/*`) use `role = 'account'`, no org or branch, and need no `X-Acting-Role`.
+    - Branch routes (`/branches/:branch_id/*`) require `X-Acting-Role` with exactly one value from `member|trainer|consultant|receptionist|manager`; otherwise `ACTING_ROLE_REQUIRED`.
+    - The org is derived from `app.branches` (owner-free lookup through a `SECURITY DEFINER` `app.branch_org(p_branch uuid) → uuid`), never from a header. An unknown branch gives `NOT_FOUND`.
+    - The role is then validated with the Task 2 helpers in a `withActor` probe:
+      - a staff role without a grant gives `STAFF_GRANT_REQUIRED`
+      - a grant with `staff_assurance = 'none'` gives `STAFF_STEP_UP_REQUIRED`
+      - `member` without a binding gives `ADMISSION_REQUIRED`
+    - `app.branch_org` is added to `20261019001300_api_actor_context.sql` if Task 2 is unmerged, else to a new `20261019001350_branch_org.sql`.
+
+- [ ] **Step 1: Write failing tests.** Mount a test-only `GET /api/v1/branches/:branch_id/whoami` route in the harness. It returns `c.var.actor`.
+  - `auth.test.ts`:
+    - `missing bearer → 401 UNAUTHENTICATED`
+    - `rejects symmetric and unsigned tokens`: an HS256 token signed with any secret, and a hand-built `alg:none` token, are both 401 `UNAUTHENTICATED`.
+    - `wrong issuer / audience / expired → 401`
+    - `first request registers account and session`: the rows exist.
+    - `epoch bump revokes old session`: run `update app.app_accounts set security_epoch = security_epoch + 1` as owner, and the next request is 401 `SESSION_REVOKED`.
+    - `deleted auth.sessions row → SESSION_REVOKED`
+  - `acting-role.test.ts`:
+    - `branch route without header → 400 ACTING_ROLE_REQUIRED`
+    - `'manager,trainer' → ACTING_ROLE_REQUIRED`
+    - `claimed role without grant is denied` (403 `STAFF_GRANT_REQUIRED`)
+    - `granted but not stepped up → 403 STAFF_STEP_UP_REQUIRED`
+    - `member without binding → 403 ADMISSION_REQUIRED`
+    - `unknown branch id → 404 NOT_FOUND`
+    - `valid member → 200 with role member`
+- [ ] **Step 2: Run the tests and see them fail.** `pnpm exec vitest run --project api auth acting-role` should FAIL.
+- [ ] **Step 3: Implement** the three modules with the signatures above.
+- [ ] **Step 4: Run the tests and see them pass.** The same command should PASS.
+- [ ] **Step 5: Commit** with `feat(api): Supabase JWT verification, session fence, acting-role resolution`.
+
+### Task 6: Idempotency and operations
+
+**Files:**
+- Create: `apps/api/src/ops/{idempotency.ts,routes.ts}`, `apps/api/test/operations.test.ts`
+
+**Interfaces:**
+- Produces `runIdempotent<T>(c, kind: string, body: unknown, fn: (tx: Tx, operationId: string) => Promise<{ status: number; data: T }>, opts?: { secretFields?: string[] }): Promise<Response>`. It works as follows:
+  - **Key and hash.** `Idempotency-Key` must match `/^[\x21-\x7e]{16,128}$/`, or the request gets `IDEMPOTENCY_KEY_REQUIRED`. `request_hash` is the SHA-256 of `kind` + canonical JSON (sorted keys) of the body without `secretFields`. Routes pass `code`, `sms_code` and `passkey_assertion`.
+  - **Transaction 1 (claim).** `insert ... on conflict (request_principal_id, operation_kind, idempotency_key) do nothing returning id`, with `request_principal_id = account_id`, `state = 'processing'`, `lease_until = now() + 30s` and `replay_until = now() + 24h`.
+    - When an existing row is found:
+      - a hash mismatch gives `IDEMPOTENCY_CONFLICT`
+      - `succeeded` replays the stored `http_status` and `result_reference` with the same `operation_id`
+      - `rejected` replays `safe_problem`
+      - `processing` within its lease gives `OPERATION_IN_PROGRESS` with `Retry-After: 2`
+      - `processing` after its lease expired gets re-claimed by `update ... where lease_until < now()`
+      - `replay_until` passed gives `OPERATION_EXPIRED`
+  - **Transaction 2 (run).** Run `fn` and set `state = 'succeeded'`, `http_status`, `result_reference = data` and `finished_at` in the same transaction (§5.1 mutation boundary).
+  - **Known rejection.** On a `DomainError` the transaction rolls back. In a fresh transaction, set `state = 'rejected'` and `safe_problem`.
+  - **Other errors** leave the row `processing`, so the lease expires and the request can be retried.
+- Produces `GET /api/v1/operations/:id`. It returns `{id, state, http_status?, result?}`. A foreign or unknown id is a 404; RLS already hides it.
+- `api_operations` RLS is not widened: under D164 every in-scope mutation is authenticated, so `request_principal_id = account_id`.
+
+- [ ] **Step 1: Write failing tests.** Use a test-only `POST /api/v1/test/echo` that bumps a counter row and returns its value.
+  - `missing key → 400 IDEMPOTENCY_KEY_REQUIRED`, and `15-char key → 400`.
+  - `replay returns same operation_id and does not run twice`.
+  - `changed body → 409 IDEMPOTENCY_CONFLICT`.
+  - `concurrent duplicate key runs once`: `Promise.all` of two identical requests. The counter is incremented once, and the statuses are within `{200, 409 OPERATION_IN_PROGRESS}` with the same `operation_id`.
+  - `rejected result replays the same problem`.
+  - `other account GET /operations/:id → 404`.
+  - `secret field excluded from hash`: the same key with a different `code` is not a conflict.
+- [ ] **Step 2: Run the tests and see them fail.**
+- [ ] **Step 3: Implement** as specified above.
+- [ ] **Step 4: Run the tests and see them pass.** `pnpm exec vitest run --project api operations` should PASS.
+- [ ] **Step 5: Commit** with `feat(api): idempotent operations and GET /operations/{id}`.
+
+### Task 7: SMS challenges (phone attach and staff step-up)
+
+**Files:**
+- Create: `supabase/migrations/20261019001500_sms_challenges_admission.sql` (challenge part), `apps/api/src/sms/{sender.ts,challenges.ts}`, `apps/api/src/routes/{phone.ts,staff.ts}`, `apps/api/test/{phone-challenge.test.ts,staff-step-up.test.ts}`
+
+**Interfaces:**
+- Table `app.sms_challenges`:
+  - `id`, `account_id` (FK `app_accounts`), `session_id` (FK `session_access`)
+  - `purpose` in `phone_attach|staff_step_up`
+  - `organization_id`, `branch_id` (null for `phone_attach`, required for `staff_step_up` by CHECK)
+  - `phone_e164`, `code_hmac bytea`
+  - `attempts int DEFAULT 0`, `max_attempts int DEFAULT 5`
+  - `expires_at`, `resend_after`
+  - `state` in `open|verified|failed`
+  - `provider_reference`, `created_at`, `updated_at`, `version`
+  - RLS: `account_id = ctx_account() AND session_id = ctx_session() AND actor_session_ok()`. Grants are SELECT, INSERT and UPDATE to `app_api`. Forced RLS.
+- Pilot constants in `challenges.ts`, commented as Q02/Q17 placeholders:
+  - `CHALLENGE_TTL_MS = 5 min`
+  - `RESEND_AFTER_MS = 60 s`
+  - `MAX_ATTEMPTS = 5`
+  - `MAX_PER_HOUR = 5` per account, after which the response is `RATE_LIMITED`
+- `interface SmsSender { send(toE164: string, text: string, ref: string): Promise<{ providerReference: string }> }`
+  - `FakeSmsSender` records the messages in `.sent[]`.
+  - `DisabledSmsSender` throws `DomainError('SMS_UNAVAILABLE')`.
+  - The message text is Hebrew and English with the 6-digit code only, and no names.
+- `issueChallenge(tx, actor, { purpose, phoneE164, orgId?, branchId? }) → { challengeId, expiresAt, resendAfter, code }`
+  - The code comes from `crypto.randomInt(0, 1_000_000)`, zero-padded to 6 digits.
+  - The returned `code` goes only to the sender, never into an HTTP response.
+- `verifyChallenge(tx, actor, challengeId, code) → SmsChallengeRow`:
+  - It compares HMACs with `crypto.timingSafeEqual`.
+  - A wrong code increments `attempts` and gives `CHALLENGE_INVALID`. Reaching `max_attempts` sets the state to `failed`.
+  - A challenge past `expires_at` or not `open` gives `CHALLENGE_EXPIRED`.
+  - A challenge on another session is invisible under RLS, so the response is `NOT_FOUND`.
+  - The attempt increment must commit even though the request fails. It is written in its own transaction before throwing.
+- Routes, all with K through `runIdempotent`:
+  - `POST /auth/phone-challenges {phone_e164}` returns 201 `{challenge_id, expires_at, resend_after}`.
+    - It validates E.164 with `/^\+[1-9]\d{7,14}$/`, otherwise `PHONE_INVALID`.
+    - A live binding to another account for that phone gives `PHONE_ALREADY_BOUND`, checked by a `SECURITY DEFINER` `app.phone_bound_elsewhere(p_phone text) → boolean`.
+    - The SMS is sent after the challenge row commits. A send failure marks the challenge `failed` and returns `SMS_UNAVAILABLE`; it is never retried blindly (§5.1).
+  - `POST /auth/phone-challenges/:id/verify {code}` (`/^\d{6}$/`) returns `{verified: true, next: 'admission'}`.
+    - In the same transaction it sets `app_accounts.phone_verified_at`, `verified_phone_e164` and `phone_proof_revision + 1`, and copies the new revision onto the current `session_access`.
+    - It re-checks `phone_bound_elsewhere`.
+  - `POST /auth/staff-challenges {branch_id, method}` returns 201 `{challenge_id, method, expires_at}`.
+    - `method = 'passkey'` gives `AUTH_METHOD_UNAVAILABLE`.
+    - It needs an active staff row and any live grant in the branch (through `app.account_staff_grants(p_branch uuid)`, a SECURITY DEFINER function returning the roles), else `STAFF_GRANT_REQUIRED`.
+    - It sends to `app_accounts.verified_phone_e164`, else `PHONE_NOT_VERIFIED`.
+  - `POST /auth/staff-challenges/:id/verify {sms_code}` re-checks the grant, sets `session_access.staff_assurance = 'sms'` and `assured_at = now()`, and returns `{staff_assured: true}`.
+
+- [ ] **Step 1: Write failing tests**
+  - Phone challenges:
+    - `issue sends one SMS to the phone and never returns the code`: the body has no 6-digit code field.
+    - `verify with right code sets phone_verified_at and bumps revision`.
+    - `wrong code 5 times → CHALLENGE_INVALID then challenge failed`.
+    - `expired → 401 CHALLENGE_EXPIRED` (inject `now`).
+    - `second issue before resend_after → 429 RATE_LIMITED with Retry-After`.
+    - `other session cannot verify → 404`.
+    - `DisabledSmsSender → 503 SMS_UNAVAILABLE`.
+    - `phone bound to another account → 409 PHONE_ALREADY_BOUND`.
+    - `code_hmac is not the code`: as owner, `length(code_hmac) = 32` and it does not equal `sha256(code)`.
+  - Staff step-up:
+    - `no grant → 403 STAFF_GRANT_REQUIRED`.
+    - `step-up then manager branch route allowed`: the Task 5 whoami route returns 200.
+    - `new session needs step-up again (D160)`.
+    - `passkey method → 422 AUTH_METHOD_UNAVAILABLE`.
+- [ ] **Step 2: Run the tests and see them fail.**
+- [ ] **Step 3: Write the migration part, the sender, the service and the routes.**
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm exec vitest run --project api phone-challenge staff-step-up`. It should PASS.
+- [ ] **Step 5: Commit** with `feat(api): own SMS challenge for phone attach and staff step-up (D160, D164)`.
+
+### Task 8: Phone admission (`POST /me/admission-checks`)
+
+**Files:**
+- Modify: `supabase/migrations/20261019001500_sms_challenges_admission.sql` (admission function)
+- Create: `apps/api/src/routes/admission.ts`, `apps/api/test/admission.test.ts`, `tests/integration/db/admission.test.ts`
+
+**Interfaces:**
+- `app.admit_account(p_branch_id uuid) → jsonb`, `SECURITY DEFINER`. It runs the §4.6 steps 3–5 in order:
+  1. **Check the caller.** Require `actor_session_ok()`; if `access_state = 'recovery_locked'`, raise `RECOVERY_IN_PROGRESS`. Require `phone_verified_at IS NOT NULL` and that the session's `phone_proof_revision` equals the account's, otherwise raise `PHONE_NOT_VERIFIED`.
+  2. **Lock and look up.** Lock the account `FOR UPDATE`. Resolve the org from the branch; an unknown branch raises `NOT_FOUND`. Then `SELECT ... FROM phone_registry WHERE organization_id/branch_id AND phone_e164 = verified_phone_e164 FOR UPDATE`, and lock the member row.
+  3. **No registry row.** Insert `admission_events (event_kind 'pending_check', actor_role 'member', actor_user_id, actor_session_id)` and return `{"state":"pending"}`.
+  4. **Existing live binding for this account and branch.** Return `{"state":"admitted","member_id":...}`, which makes the call idempotent.
+  5. **Revoked binding for this member and account.** Return `{"state":"revoked"}`; only the D097 recovery re-admits.
+  6. **Bind.** Insert `member_auth_bindings` with the registry revision and proof revision, plus an admission event `bind`, and return `admitted` with `member_active`.
+     - `unique_violation` on the live-binding indexes raises `IDENTITY_BINDING_CONFLICT`. It is caught inside the function, and the error never carries the winner's id.
+- The route `POST /me/admission-checks {branch_id}` (K) calls the function under `withActor` (role `account`, org and branch from `app.branch_org`). It returns `{state, member?: {id, branch_id, active}, branch_whatsapp_url}`; the URL comes from `branch_pilot_settings` if that column exists, else `null`, which the executor reports.
+
+- [ ] **Step 1: Write failing tests**
+  - `unverified phone → 403 PHONE_NOT_VERIFIED`
+  - `unregistered phone → pending, no member id`
+  - `registered phone → admitted with member id`
+  - `second call is idempotent`
+  - `recovery_locked → 409 RECOVERY_IN_PROGRESS`
+  - `admitted member then sees own member_record via RLS`
+  - DB test `same-phone race`: two accounts verified for the same registered phone call `admit_account` concurrently on two owner connections, each under `asApi`. Exactly one gets `admitted`, and the other raises P0001 `IDENTITY_BINDING_CONFLICT` with no uuid in the message.
+- [ ] **Step 2: Run the tests and see them fail.**
+- [ ] **Step 3: Implement** the function and the route.
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm test:db -- admission && pnpm exec vitest run --project api admission`. Both should PASS.
+- [ ] **Step 5: Commit** with `feat: phone admission command and race arbitration (§4.6)`.
+
+### Task 9: Account endpoints and passkey stub boundary
+
+**Files:**
+- Create: `apps/api/src/routes/{me.ts,passkey.ts}`, `apps/api/test/{me.test.ts,passkey.test.ts}`
+
+**Interfaces:**
+- `GET /auth/configuration` is public, with no JWT. It returns `{signup_methods: ['google','email_password'] (+ 'apple' when APPLE_ENABLED), passkey_supported: false, phone_code_digits: 6}`.
+  - It returns no `auth_context_id`: D164 drops the unauthenticated facade flows.
+- `GET /me` returns the §5.2 `Me` shape:
+  - `profile_completion_required` is true when no form of address is set.
+  - `phone_verification_required = phone_verified_at IS NULL`
+  - `branches[]` comes from bindings, grants and the latest pending admission event.
+  - `staff_step_up_required = staff_assurance = 'none'` for staff branches
+  - `passkey_enrollment_available: false`
+  - First, check which columns hold `language`, `form_of_address` and `version` on `app_accounts`. If any is missing, add it in the Task 7 migration, and say so in the commit.
+- `PUT /me/signup-profile {form_of_address, expected_version}` and `PATCH /me/preferences {language?, form_of_address?, expected_version}`, both K.
+  - They lock the row and return `VERSION_CONFLICT` with `current_version`.
+  - zod `.strict()` rejects unknown fields with `INVALID_REQUEST` and `field_errors`.
+- `POST /auth/signout {installation_id?}` (K) sets the current `session_access.state = 'revoked'` and, when given, revokes the account's `device_push_tokens` row for that installation. It returns `{signed_out: true, device_binding_revoked}`. Supabase-side signout stays the client's call.
+- Passkey stub boundary: all of these return 422 `AUTH_METHOD_UNAVAILABLE` after the auth and idempotency checks:
+  - `POST /me/passkey-enrollments`
+  - `POST /me/passkey-enrollments/:id/verify`
+  - `POST /auth/passkey-signin-challenges`
+  - `POST /auth/passkey-signin-challenges/:id/verify`
+  - The handlers call a `PasskeyProvider { beginEnrollment(actor); finishEnrollment(actor, id, attestation) }` whose only implementation is `UnavailablePasskeyProvider`.
+- The §5.3 email/OAuth facade routes and `/me/auth-method*` are not implemented (D164); clients use Supabase Auth directly.
+
+- [ ] **Step 1: Write failing tests**
+  - `configuration is public and omits apple by default`
+  - `new account /me → profile_completion_required and phone_verification_required true`
+  - `/me after admission lists the branch as admitted with member_id`
+  - `/me for staff lists roles and step_up_required true until step-up`
+  - `preferences stale version → 409 VERSION_CONFLICT with current_version`
+  - `unknown field → 400 INVALID_REQUEST`
+  - `signout then any request → 401 SESSION_REVOKED`
+  - `passkey enrollment → 422 AUTH_METHOD_UNAVAILABLE`, and without a token → 401
+- [ ] **Step 2: Run the tests and see them fail.**
+- [ ] **Step 3: Implement** the routes.
+- [ ] **Step 4: Run the tests and see them pass.** `pnpm exec vitest run --project api me passkey` should PASS.
+- [ ] **Step 5: Commit** with `feat(api): /me, preferences, signout, configuration, passkey boundary`.
+
+### Task 10: Import approval grant check and actor capture (plan-1 deferrals)
+
+**Files:**
+- Create: `supabase/migrations/20261019001600_import_approval_capture.sql`, `tests/integration/db/import-approval.test.ts`
+
+**Interfaces:**
+- `app.check_import_approver()` is a BEFORE INSERT OR UPDATE trigger on `import_batches`. It fires when `approved_by_staff_id` is set or changes, and mirrors `app.check_override_manager`:
+  - It requires a live manager grant with `can_write` in the batch's org and branch, otherwise `STAFF_GRANT_REQUIRED`.
+  - When `ctx_role() = 'manager'`, it also requires `approved_by_staff_id = actor_staff_id()`, and only `approved_*` may change; otherwise `FORBIDDEN`.
+  - It is `SECURITY DEFINER`, so the grant lookup does not depend on the caller's RLS view.
+- `app.record_import_approval()` is an AFTER UPDATE trigger, `SECURITY DEFINER`, with `search_path ''`. When `approved_at` goes from null to set, it inserts `audit_log` with:
+  - action `import_approved`
+  - `actor_staff_id = NEW.approved_by_staff_id`
+  - `actor_role = coalesce(ctx_role(), 'system')`
+  - `actor_session_id = ctx_session()`
+  - `actor_operator_id = ctx_operator()`
+  - `operation_id` unset
+  - the approved digest hex in the redacted change
+  - When `approved_at` goes from set to null, it writes action `import_approval_withdrawn`.
+  - The executor uses `audit_log`'s actual column names and its allowed `actor_role` values.
+- CHECK constraints on `import_batches`. First count the violating rows and stop if any exist:
+  - `actor_role = 'operator'` implies `actor_operator_id IS NOT NULL`.
+  - A staff `actor_role` implies `actor_staff_id IS NOT NULL`.
+
+- [ ] **Step 1: Write failing tests**
+  - `approval naming staff without manager grant → STAFF_GRANT_REQUIRED`
+  - `approval by manager whose grant was revoked → STAFF_GRANT_REQUIRED`
+  - `manager actor cannot approve as another staff id`
+  - `approval writes one import_approved audit row with actor session`
+  - `withdrawal writes import_approval_withdrawn`
+  - `operator batch without operator id → 23514`
+  - The existing hardening3 import tests still pass.
+- [ ] **Step 2: Run the tests and see them fail.**
+- [ ] **Step 3: Write the migration.**
+- [ ] **Step 4: Run the tests and see them pass.** Run `pnpm exec supabase db reset && pnpm test:db`. It should PASS.
+- [ ] **Step 5: Commit** with `feat(db): manager-grant check and audit capture for import approval`.
+
+### Task 11: Full verification and handoff
+
+**Files:**
+- Modify: `docs/WORKLOG.md` (append-only entry), `docs/STATUS.md`
+
+- [ ] **Step 1: Run the full suite.** Run `pnpm typecheck && pnpm test && pnpm exec supabase db reset && pnpm test:db && pnpm test:api`. All of them should pass. Quote the summary lines.
+- [ ] **Step 2: Manual smoke test.** Run `pnpm --filter @omnichannel/api dev`, then `curl -si localhost:3000/api/v1/auth/configuration`. The result should be 200 with the configuration JSON and `x-request-id`.
+- [ ] **Step 3: Append a WORKLOG handoff entry.** It records the changed files, verification output, the open questions below and the deferred items (per-role booking RLS for Plan 3, worker credential, the real SMS adapter, passkeys).
+- [ ] **Step 4: Commit** with `docs: plan 2 handoff`.
+
+## Open Questions (not decided by this plan)
+
+- **SMS supplier.** D117 named Twilio Verify through Supabase, but D164 makes the API own the code. Plan 2 ships only the Fake and Disabled adapters. The real supplier, sender ID and cost cap still need a decision.
+- **Challenge numbers.** The TTL, resend interval, attempt and hourly limits (Q02/Q17), and the 24 h operation replay lifetime (Q17), are placeholders.
+- **Import approval channel.** Plan 2 enforces the grant and records the actor, but not how a manager's approval reaches the DB (Q19): an API endpoint with step-up, or an operator recording it.
+- **Local asymmetric JWTs.** `supabase/config.toml` has `signing_keys_path` commented out, so the local stack may issue HS256 tokens, which this API rejects by design. Tests inject a local JWKS. Manual end-to-end needs `supabase gen signing-key` plus `signing_keys_path`, and the hosted project must use asymmetric signing keys.
+- **Step-up scope.** Staff with grants in several branches assert one branch per request through the URL. Step-up is recorded per session, not per branch; confirm that one SMS step-up covers all of that account's branches for the sign-in.
