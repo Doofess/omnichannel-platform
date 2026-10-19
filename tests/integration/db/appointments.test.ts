@@ -18,6 +18,7 @@ import {
   seedProviderProfile,
   seedRegularHours,
   seedSpecialHours,
+  seedOperation,
   seedType,
   setAnchor,
 } from './support/fixtures.js';
@@ -89,12 +90,13 @@ const iso = (s: string): string => new Date(s).toISOString();
 /** Return entry for a consume: reverses it and decrements `used`, in one transaction. */
 async function returnCredit(w: World, consumeId: string, appointmentId: string): Promise<void> {
   await owner.begin(async (tx) => {
+    const opId = await seedOperation(w.b);
     await tx`
       insert into app.credit_ledger
         (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
          reverses_entry_id, reason, actor_role, operation_id)
       values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${appointmentId},
-              'return', 1, ${consumeId}, 'cancelled', 'trainer', ${randomUUID()})`;
+              'return', 1, ${consumeId}, 'cancelled', 'trainer', ${opId})`;
     await tx`update app.workout_packages set used = used - 1 where id = ${w.packageId}`;
   });
 }
@@ -333,12 +335,13 @@ describe('funding and ledger', () => {
       owner.begin(async (tx) => {
         const id = await insertAppointment(tx, w.b, { ...args, startsAt: at(SUN, '12:00'), role: 'consultant' });
         await tx`update app.workout_packages set used = used + 1 where id = ${w.packageId}`;
+        const opId = await seedOperation(w.b);
         await tx`
           insert into app.credit_ledger
             (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
              reason, actor_role, operation_id)
           values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${id}, 'consume', -1,
-                  'booking', 'consultant', ${randomUUID()})`;
+                  'booking', 'consultant', ${opId})`;
       }),
       'FUNDING_MISMATCH',
     );
@@ -350,12 +353,13 @@ describe('funding and ledger', () => {
       owner.begin(async (tx) => {
         const id = await insertAppointment(tx, w.b, { ...w.book(at(SUN, '10:00')), role: 'trainer' });
         // consume without incrementing used
+        const opId = await seedOperation(w.b);
         await tx`
           insert into app.credit_ledger
             (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
              reason, actor_role, operation_id)
           values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${id}, 'consume', -1,
-                  'booking', 'trainer', ${randomUUID()})`;
+                  'booking', 'trainer', ${opId})`;
       }),
       'LEDGER_MISMATCH',
     );
@@ -407,6 +411,7 @@ describe('funding and ledger', () => {
   it('ledger_entry_shape_is_checked_per_kind', async () => {
     const w = await world();
     const id = await bookTrainerSession(owner, w.b, w.book(at(SUN, '10:00')));
+    const opId = await seedOperation(w.b);
     await expectSqlState(
       Promise.resolve(
         owner`
@@ -414,7 +419,7 @@ describe('funding and ledger', () => {
             (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
              reason, actor_role, operation_id)
           values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${id}, 'consume', 1,
-                  'wrong sign', 'trainer', ${randomUUID()})`,
+                  'wrong sign', 'trainer', ${opId})`,
       ),
       '23514',
       'credit_ledger_kind_shape_check',
@@ -455,12 +460,13 @@ describe('credit overrides', () => {
         values (${overrideId}, ${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${id}, ${managerId},
                 'goodwill exception')`;
       if (fund) {
+        const opId = await seedOperation(w.b);
         await tx`
           insert into app.credit_ledger
             (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta,
              reason, actor_staff_id, actor_role, operation_id)
           values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${overrideId}, ${id},
-                  'override_consume', -1, 'manager exception', ${managerId}, 'manager', ${randomUUID()})`;
+                  'override_consume', -1, 'manager exception', ${managerId}, 'manager', ${opId})`;
       }
       return id;
     });
@@ -474,13 +480,14 @@ describe('credit overrides', () => {
     await cancel(appointmentId);
     const [debit] = await owner`
       select id from app.credit_ledger where override_id = ${overrideId} and entry_kind = 'override_consume'`;
+    const opId = await seedOperation(w.b);
     const reverse = () =>
       owner`
         insert into app.credit_ledger
           (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta,
            reverses_entry_id, reason, actor_role, operation_id)
         values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${overrideId}, ${appointmentId},
-                'override_return', 1, ${debit?.['id'] as string}, 'cancelled', 'manager', ${randomUUID()})`;
+                'override_return', 1, ${debit?.['id'] as string}, 'cancelled', 'manager', ${opId})`;
     await reverse();
     await expectSqlState(Promise.resolve(reverse()), '23505', 'credit_ledger_reverses_entry_key');
     // the package was never touched
@@ -555,12 +562,13 @@ describe('appointment events', () => {
   it('events_are_unique_per_version_and_immutable', async () => {
     const w = await world();
     const id = await bookTrainerSession(owner, w.b, w.book(at(SUN, '10:00')));
+    const opId = await seedOperation(w.b);
     const insert = () =>
       owner`
         insert into app.appointment_events
           (organization_id, branch_id, appointment_id, appointment_version, event_kind,
            after_redacted, actor_role, operation_id)
-        values (${w.b.orgId}, ${w.b.branchId}, ${id}, 1, 'created', '{}'::jsonb, 'trainer', ${randomUUID()})`;
+        values (${w.b.orgId}, ${w.b.branchId}, ${id}, 1, 'created', '{}'::jsonb, 'trainer', ${opId})`;
     await insert();
     await expectSqlState(Promise.resolve(insert()), '23505', 'appointment_events_appointment_version_key');
     await expectRule(

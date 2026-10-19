@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { periodSchedule } from '../../../../packages/booking-domain/src/periods.js';
@@ -205,22 +205,23 @@ export async function seedPeriod(
   });
   const id = randomUUID();
   const published = opts.state === 'published_locked';
+  const eventId = published ? await seedOutboxEvent(b) : null;
   await owner`
     insert into app.availability_periods
       (id, organization_id, branch_id, provider_profile_id, period_kind, starts_on, ends_on,
        locks_at, lock_reminder_at, state, published_at, publication_event_id)
     values (${id}, ${b.orgId}, ${b.branchId}, ${profileId}, ${kind}, ${sched.startsOn.toString()},
             ${sched.endsOn.toString()}, ${sched.locksAt.toString()}, ${sched.lockReminderAt.toString()},
-            ${opts.state ?? 'draft'}, ${published ? new Date().toISOString() : null},
-            ${published ? randomUUID() : null})`;
+            ${opts.state ?? 'draft'}, ${published ? new Date().toISOString() : null}, ${eventId})`;
   return id;
 }
 
 /** Publishes a draft period: state, timestamp and publication event in one update. */
-export async function publishPeriod(_b: Branch, periodId: string): Promise<void> {
+export async function publishPeriod(b: Branch, periodId: string): Promise<void> {
+  const eventId = await seedOutboxEvent(b);
   await owner`
     update app.availability_periods
-    set state = 'published_locked', published_at = now(), publication_event_id = ${randomUUID()}
+    set state = 'published_locked', published_at = now(), publication_event_id = ${eventId}
     where id = ${periodId}`;
 }
 
@@ -264,6 +265,7 @@ export async function seedPackage(
 ): Promise<string> {
   const id = randomUUID();
   const staffId = await seedStaff(b.orgId);
+  const operationId = await seedOperation(b);
   await owner.begin(async (tx) => {
     await tx`
       insert into app.workout_packages
@@ -276,7 +278,7 @@ export async function seedPackage(
         (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason,
          actor_staff_id, actor_role, operation_id)
       values (${b.orgId}, ${b.branchId}, ${memberId}, ${id}, 'opening', ${opts.count},
-              'opening balance', ${staffId}, 'consultant', ${randomUUID()})`;
+              'opening balance', ${staffId}, 'consultant', ${operationId})`;
   });
   return id;
 }
@@ -328,6 +330,7 @@ export async function bookTrainerSession(
   b: Branch,
   a: BookingArgs,
 ): Promise<string> {
+  const operationId = await seedOperation(b);
   return (await sql.begin(async (tx) => {
     const id = await insertAppointment(tx, b, { ...a, role: 'trainer' });
     const bumped = await tx`
@@ -339,7 +342,7 @@ export async function bookTrainerSession(
         (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
          reason, actor_user_id, actor_staff_id, actor_role, operation_id)
       values (${b.orgId}, ${b.branchId}, ${a.memberId}, ${a.packageId}, ${id}, 'consume', -1,
-              'booking', ${a.accountId}, ${a.staffId}, 'trainer', ${randomUUID()})`;
+              'booking', ${a.accountId}, ${a.staffId}, 'trainer', ${operationId})`;
     return id;
   })) as string;
 }
@@ -351,4 +354,56 @@ export async function bookConsultantMeeting(
   a: MeetingArgs,
 ): Promise<string> {
   return (await sql.begin((tx) => insertAppointment(tx, b, { ...a, role: 'consultant' }))) as string;
+}
+
+/** A pending outbox event in the branch (a period publication event, a reminder source and so on). */
+export async function seedOutboxEvent(b: Branch): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.outbox_events
+      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind,
+       payload_version, payload, dedup_key, occurred_at, available_at)
+    values (${id}, ${b.orgId}, ${b.branchId}, 'test_aggregate', ${randomUUID()}, 1, 'test_event',
+            1, '{}'::jsonb, ${'dedup-' + id}, now(), now())`;
+  return id;
+}
+
+/** A succeeded idempotency record in the branch; ledger and event rows reference it as operation_id. */
+export async function seedOperation(b: Branch): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.api_operations
+      (id, organization_id, branch_id, request_principal_id, operation_kind, idempotency_key,
+       request_hash, state, http_status, replay_until, finished_at)
+    values (${id}, ${b.orgId}, ${b.branchId}, ${randomUUID()}, 'test_command', ${'key-' + id},
+            ${randomBytes(32)}, 'succeeded', 200, now() + interval '1 day', now())`;
+  return id;
+}
+
+/** An uploaded import batch (random checksum, no rows yet). */
+export async function seedImportBatch(b: Branch): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.import_batches
+      (id, organization_id, branch_id, source_system, source_checksum, source_cutover_at,
+       template_version, trainer_mappings, state, row_count, valid_count, error_count, actor_role)
+    values (${id}, ${b.orgId}, ${b.branchId}, 'test-sheet', ${randomBytes(32)}, now(),
+            1, '{}'::jsonb, 'uploaded', 0, 0, 0, 'operator')`;
+  return id;
+}
+
+/** A pending import row of a batch (all values synthetic). */
+export async function seedImportRow(
+  b: Branch,
+  batchId: string,
+  rowNumber = 1,
+): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.import_rows
+      (id, organization_id, branch_id, batch_id, row_number, external_member_key, display_name,
+       phone_e164, remaining_workouts, state)
+    values (${id}, ${b.orgId}, ${b.branchId}, ${batchId}, ${rowNumber}, ${'ext-' + id},
+            ${'row-' + id}, ${randomPhone()}, 0, 'pending')`;
+  return id;
 }

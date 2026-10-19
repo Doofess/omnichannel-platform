@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { afterEach, describe, expect, it } from 'vitest';
 import { connect, expectSqlState, owner } from './support/db.js';
@@ -14,6 +13,7 @@ import {
   seedPeriod,
   seedProvider,
   seedRegularHours,
+  seedOperation,
   seedType,
 } from './support/fixtures.js';
 
@@ -100,12 +100,13 @@ function start<T>(p: Promise<T>): Promise<T> {
 }
 
 async function consumeOn(c: postgres.Sql, w: World, appointmentId: string): Promise<void> {
+  const opId = await seedOperation(w.b);
   await c`
     insert into app.credit_ledger
       (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
        reason, actor_user_id, actor_staff_id, actor_role, operation_id)
     values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${appointmentId}, 'consume', -1,
-            'booking', ${w.accountId}, ${w.staffId}, 'trainer', ${randomUUID()})`;
+            'booking', ${w.accountId}, ${w.staffId}, 'trainer', ${opId})`;
 }
 
 async function usedOf(packageId: string): Promise<number> {
@@ -303,12 +304,13 @@ describe('returns', () => {
       select id from app.credit_ledger where appointment_id = ${id} and entry_kind = 'consume'`;
     const consumeId = consume?.['id'] as string;
 
+    const opId = await seedOperation(w.b);
     const ret = (c: postgres.Sql) =>
       c`insert into app.credit_ledger
           (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
            reverses_entry_id, reason, actor_role, operation_id)
         values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${id}, 'return', 1,
-                ${consumeId}, 'cancelled', 'trainer', ${randomUUID()})`;
+                ${consumeId}, 'cancelled', 'trainer', ${opId})`;
 
     const a = await session();
     const bs = await session();
