@@ -407,3 +407,111 @@ export async function seedImportRow(
             ${'row-' + id}, ${randomPhone()}, 0, 'pending')`;
   return id;
 }
+
+// Actors (plan 2): a verified account, its Supabase Auth session and the staff or member record behind it.
+
+/** The roles an actor can act as. `operator` is test-only: the API never uses it. */
+// TODO(task 4): replace the literal union with `ActingRole | 'operator'` imported from the API (single definition).
+export type TestRole =
+  | 'account'
+  | 'member'
+  | 'trainer'
+  | 'consultant'
+  | 'receptionist'
+  | 'manager'
+  | 'operator';
+
+export type Actor = {
+  accountId: string;
+  sessionId: string;
+  role: TestRole;
+  staffId?: string;
+  memberId?: string;
+  operatorId?: string;
+};
+
+/** Inserts an auth.sessions row for an existing auth user and returns its id. */
+export async function seedAuthSession(userId: string): Promise<string> {
+  const id = randomUUID();
+  await owner`insert into auth.sessions (id, user_id) values (${id}, ${userId})`;
+  return id;
+}
+
+/**
+ * A Supabase Auth session plus a valid session_access row with the same id, at the account's
+ * current security epoch and phone proof revision (staff_assurance defaults to 'none').
+ */
+export async function seedSession(
+  accountId: string,
+  opts: { staffAssurance?: 'none' | 'sms' | 'passkey' } = {},
+): Promise<string> {
+  const id = await seedAuthSession(accountId);
+  const assurance = opts.staffAssurance ?? 'none';
+  await owner`
+    insert into app.session_access
+      (id, account_id, security_epoch, signed_in_at, phone_proof_revision, staff_assurance,
+       assured_at, state, expires_at)
+    select ${id}, a.id, a.security_epoch, now(), a.phone_proof_revision, ${assurance},
+           case when ${assurance} = 'none' then null else now() end, 'valid',
+           now() + interval '1 day'
+    from app.app_accounts a where a.id = ${accountId}`;
+  return id;
+}
+
+/**
+ * An account that is an active staff member of the organization with a live grant for `role`
+ * in the branch, and a valid session (staff assurance 'sms' unless `assurance: 'none'`).
+ */
+export async function seedStaffActor(
+  b: Branch,
+  role: 'trainer' | 'consultant' | 'receptionist' | 'manager',
+  opts: { write?: boolean; assurance?: 'none' | 'sms' } = {},
+): Promise<Actor> {
+  const accountId = await seedAccount();
+  const staffId = randomUUID();
+  await owner.begin(async (tx) => {
+    await tx`
+      insert into app.staff_members (id, organization_id, account_id, display_name, state)
+      values (${staffId}, ${b.orgId}, ${accountId}, ${'staff-' + staffId}, 'active')`;
+    await tx`
+      insert into app.staff_role_grants
+        (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, ${role}, true, ${opts.write ?? false})`;
+  });
+  const sessionId = await seedSession(accountId, { staffAssurance: opts.assurance ?? 'sms' });
+  return { accountId, sessionId, role, staffId };
+}
+
+/**
+ * An account bound to a member of the branch: member, registered phone, live binding (the account
+ * carries the verified phone and proof revision) and a valid session.
+ */
+export async function seedMemberActor(b: Branch): Promise<Actor & { memberId: string }> {
+  const accountId = await seedAccount();
+  const phone = randomPhone();
+  const { memberId } = await seedMember(b, { phone });
+  await registerPhone(b, memberId);
+  await owner.begin(async (tx) => {
+    await tx`
+      update app.app_accounts
+      set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1
+      where id = ${accountId}`;
+    await tx`
+      insert into app.member_auth_bindings
+        (organization_id, branch_id, member_id, account_id, verified_phone_e164,
+         phone_proof_revision, registry_revision, bound_at)
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${accountId}, ${phone}, 1, 1, now())`;
+  });
+  const sessionId = await seedSession(accountId);
+  return { accountId, sessionId, role: 'member', memberId };
+}
+
+/** A manager with a write grant and an SMS-assured session. */
+export function managerActor(b: Branch): Promise<Actor> {
+  return seedStaffActor(b, 'manager', { write: true });
+}
+
+/** The import operator: no account or session, only an operator id (connects as app_operator). */
+export function operatorActor(): Actor {
+  return { accountId: '', sessionId: '', role: 'operator', operatorId: randomUUID() };
+}
