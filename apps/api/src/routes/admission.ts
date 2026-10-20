@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { branchOrg } from '../auth/actor.js';
+import { waUrl } from '../booking/whatsapp.js';
 import { jsonObject, stringField, UUID } from '../http/body.js';
 import { mapPgError, RetryableError } from '../http/problem.js';
 import { runIdempotent } from '../ops/idempotency.js';
@@ -69,7 +70,7 @@ export function admissionRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       if (admission.state === 'admitted' && admission.member_id !== undefined) {
         data['member'] = { id: admission.member_id, branch_id: branchId, active: admission.member_active === true };
       }
-      data['branch_whatsapp_url'] = wa === null ? null : `https://wa.me/${wa.replace(/^\+/, '')}`;
+      data['branch_whatsapp_url'] = wa === null ? null : waUrl(wa);
       return { status: 200, data };
     });
   });

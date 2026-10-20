@@ -24,7 +24,8 @@ async function requireGrant(tx: Tx, branchId: string): Promise<void> {
 }
 
 /**
- * Staff step-up by SMS. The challenge goes to the account's verified phone through a Supabase phone factor;
+ * Staff step-up by SMS. The challenge goes to the staff member's recorded phone (D167), which must equal the
+ * account's verified phone, through a Supabase phone factor.
  * Supabase sends and checks the code. A success sets the session's staff assurance, which covers every
  * branch the account holds a live grant in. Mounted behind the auth and acting-role middleware.
  */
@@ -56,11 +57,16 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
       {
         prepare: async (tx) => {
           await requireGrant(tx, branchId);
-          const account = await tx.execute<{ phone: string | null }>(
-            sql`select verified_phone_e164 as phone from app.app_accounts where id = app.ctx_account()`,
+          const account = await tx.execute<{ phone: string | null; staff_phone: string | null }>(
+            sql`select verified_phone_e164 as phone, app.account_staff_phone(${branchId}::uuid) as staff_phone
+                  from app.app_accounts where id = app.ctx_account()`,
           );
-          const phone = account[0]?.phone;
-          if (phone == null) throw new DomainError('PHONE_NOT_VERIFIED');
+          const verified = account[0]?.phone;
+          if (verified == null) throw new DomainError('PHONE_NOT_VERIFIED');
+          // D167: the code goes only to the phone a manager recorded for this staff member, and only when the
+          // account verified that same phone. Judged here, before any provider call.
+          const phone = account[0]?.staff_phone;
+          if (phone == null || phone !== verified) throw new DomainError('STAFF_PHONE_MISMATCH');
           const issued = await startChallenge(tx, { purpose: 'staff_step_up', phoneE164: phone, branchId });
           return { ...issued, phoneE164: phone };
         },

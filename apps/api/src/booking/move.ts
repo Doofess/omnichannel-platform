@@ -1,0 +1,308 @@
+import { randomUUID } from 'node:crypto';
+import {
+  DomainError,
+  PILOT_TIME_ZONE,
+  assertCan,
+  localInstant,
+  memberConflicts,
+  type Actor,
+  type ApptAction,
+  type ApptFacts,
+} from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
+import { Temporal } from 'temporal-polyfill';
+import type { ActorContext, Tx } from '../db/client.js';
+import { InvalidRequestError, OverlapConfirmationRequiredError, VersionConflictError } from '../http/problem.js';
+import { containingWindow, lockScope } from './containment.js';
+import { getAppointment, loadProfile, loadViewer, memberBusy, type AppointmentRow, type Viewer } from './load.js';
+import { overlapToken, overlapTokenMatches } from './overlap-token.js';
+
+// POST /appointments/{id}/move and PATCH /appointments/{id}/duration (plan 3, Task 7; spec 4.3). Both are one change of
+// the existing row's range, and share one path. One transaction, in this order: the member/provider/period scope locks,
+// the appointment row lock, assertCan, the version check, the target range (grid, hand-off rules, the past rule,
+// containment, branch hours), the overlap acknowledgment, then the writes. The row is updated IN PLACE (never a second
+// reservation beside its own old range): the provider exclusion compares the new range only against other rows.
+//
+// The event and the outbox row are written BEFORE the update, in the same transaction, while the acting trainer is still
+// the row's provider. The database lets a trainer write those rows only for an appointment they provide (a hand-off
+// leaves the row with the target trainer), so a trainer cannot enqueue notices about another trainer's session. The
+// version they carry is the one the update produces (the touch trigger adds exactly 1, verified after the update).
+
+const GRID_MINUTES = 30;
+
+export type MoveBody = {
+  starts_at: string;
+  duration_minutes?: number | undefined;
+  provider_staff_id?: string | undefined;
+  expected_version: number;
+  confirmed: boolean;
+  reason: string;
+  overlap_confirmation?: string | undefined;
+};
+
+export type DurationBody = {
+  duration_minutes: number;
+  expected_version: number;
+  confirmed: true;
+  reason: string;
+  overlap_confirmation?: string | undefined;
+};
+
+type Change = {
+  action: 'move' | 'duration';
+  expected_version: number;
+  reason: string;
+  confirmed: boolean;
+  overlap_confirmation?: string | undefined;
+  starts_at?: string | undefined;
+  duration_minutes?: number | undefined;
+  provider_staff_id?: string | undefined;
+};
+
+function invalid(field: string, message: string): never {
+  throw new InvalidRequestError([{ field, message }]);
+}
+
+function facts(row: AppointmentRow): ApptFacts {
+  return {
+    kind: row.kind,
+    providerStaffId: row.provider_staff_id,
+    memberId: row.member_id,
+    status: row.status,
+    startsAt: Temporal.Instant.from(row.starts_at),
+  };
+}
+
+function check(action: ApptAction, row: AppointmentRow, viewer: Viewer, at: Temporal.Instant): void {
+  const actor: Actor = { role: viewer.role, staffId: viewer.staffId, memberId: viewer.memberId, trainsMember: row.trains_member };
+  assertCan(action, actor, facts(row), at);
+}
+
+const snapshot = (version: number, startsAt: string, endsAt: string, minutes: number, providerStaffId: string) => ({
+  version,
+  starts_at: startsAt,
+  ends_at: endsAt,
+  duration_minutes: minutes,
+  provider_staff_id: providerStaffId,
+});
+
+async function change(
+  tx: Tx,
+  actor: ActorContext,
+  id: string,
+  body: Change,
+  now: Temporal.Instant,
+  clock: () => Promise<Temporal.Instant>,
+  operationId: string,
+  tokenKey: string,
+): Promise<AppointmentRow> {
+  const orgId = actor.orgId;
+  const branchId = actor.branchId;
+  if (orgId === undefined || branchId === undefined) throw new DomainError('FORBIDDEN');
+  const viewer = await loadViewer(tx, actor);
+
+  // ---- an unlocked read finds the member and providers to lock; a refusal here tells nothing the locked check would not
+  const first = await getAppointment(tx, id, now);
+  if (first === undefined) throw new DomainError('NOT_FOUND');
+  check(body.action, first, viewer, now);
+
+  const targetProvider = body.provider_staff_id ?? first.provider_staff_id;
+  await lockScope(tx, first.member_id, targetProvider, null);
+  const locked = await tx.execute<{ id: string }>(
+    sql`select a.id::text as id from app.appointments a where a.id = ${id}::uuid for update`,
+  );
+  if (locked[0] === undefined) throw new DomainError('FORBIDDEN');
+
+  // ---- everything below reads the row as it is now, under the locks; the past is judged by the clock read after them
+  const row = await getAppointment(tx, id, now);
+  if (row === undefined) throw new DomainError('NOT_FOUND');
+  const lockedNow = await clock();
+  check(body.action, row, viewer, lockedNow);
+  if (body.expected_version !== row.version) throw new VersionConflictError(row.version);
+
+  // ---- the target range
+  const handOff = targetProvider !== row.provider_staff_id;
+  const duration = body.duration_minutes ?? row.duration_minutes;
+  if (body.action === 'move' && duration !== row.duration_minutes) check('duration', row, viewer, lockedNow);
+  const startsAt = Temporal.Instant.from(body.action === 'move' ? body.starts_at! : row.starts_at);
+  const endsAt = startsAt.add({ minutes: duration });
+  if (body.action === 'move') {
+    const local = startsAt.toZonedDateTimeISO(PILOT_TIME_ZONE);
+    const onGrid =
+      local.minute % GRID_MINUTES === 0 &&
+      local.second === 0 &&
+      local.millisecond === 0 &&
+      local.microsecond === 0 &&
+      local.nanosecond === 0;
+    if (!onGrid) invalid('starts_at', 'off_grid');
+    // A start that is not a real local time (spring-forward gap) or is ambiguous (fall-back) throws INVALID_LOCAL_TIME.
+    localInstant(local.toPlainDate(), local.toPlainTime(), PILOT_TIME_ZONE);
+  }
+
+  // ---- the provider. Only a trainer handing over their own session, or a manager, changes it, and only for a trainer
+  // session (other provider changes stay Q14); the target must be a bookable trainer of the branch (C2).
+  const providerKind = row.kind === 'trainer_session' ? 'trainer' : 'consultant';
+  const profile = await loadProfile(tx, branchId, targetProvider, providerKind);
+  if (handOff) {
+    if (row.kind !== 'trainer_session' || (viewer.role !== 'trainer' && viewer.role !== 'manager')) {
+      throw new DomainError('FORBIDDEN');
+    }
+    if (!body.confirmed) invalid('confirmed', 'A hand-off needs confirmation.');
+    if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) {
+      throw new DomainError('PROVIDER_UNAVAILABLE');
+    }
+  } else if (profile === undefined) {
+    throw new DomainError('PROVIDER_UNAVAILABLE');
+  }
+
+  // ---- the past (D141): nobody moves a session into the past, except a manager correcting a session whose own start
+  // has already passed
+  const judgeTime = (at: Temporal.Instant): boolean => {
+    check(body.action, row, viewer, at);
+    if (body.action === 'move' && duration !== row.duration_minutes) check('duration', row, viewer, at);
+    const past = Temporal.Instant.compare(Temporal.Instant.from(row.starts_at), at) <= 0;
+    if (Temporal.Instant.compare(startsAt, at) <= 0 && !(viewer.role === 'manager' && past)) {
+      throw new DomainError('OUTSIDE_AVAILABILITY');
+    }
+    return past;
+  };
+  judgeTime(lockedNow);
+
+  // ---- containment: a hand-off needs the target trainer's published free window; other staff moves may use draft time
+  // (D129). The branch hours (D153) apply to everyone.
+  const window = await containingWindow(tx, {
+    branchId,
+    memberId: row.member_id,
+    providerStaffId: targetProvider,
+    profileId: profile.profile_id,
+    startsAt,
+    endsAt,
+    includeDrafts: !handOff,
+    requirePublished: false,
+  });
+  // containingWindow takes the availability-period locks; time that passed while waiting for them counts (Codex T7)
+  const originalPast = judgeTime(await clock());
+
+  // ---- the member's other appointments (D123). The moved row's own range never counts against itself.
+  const overlapping = await memberBusy(tx, row.member_id, startsAt, endsAt, id);
+  const hits = new Set(
+    memberConflicts(
+      overlapping.map((r) => ({
+        id: r.id,
+        startsAt: Temporal.Instant.from(r.starts_at),
+        endsAt: Temporal.Instant.from(r.ends_at),
+        status: 'confirmed' as const,
+      })),
+      startsAt,
+      endsAt,
+    ),
+  );
+  const conflicts = overlapping.filter((r) => hits.has(r.id));
+  if (conflicts.length > 0) {
+    const scope = {
+      branchId,
+      memberId: row.member_id,
+      providerStaffId: targetProvider,
+      startsAt,
+      endsAt,
+      conflicts: conflicts.map((r) => ({ id: r.id, version: r.version })),
+      appointmentId: id,
+    };
+    if (!overlapTokenMatches(tokenKey, scope, body.overlap_confirmation)) {
+      throw new OverlapConfirmationRequiredError(
+        conflicts.map((r) => ({
+          ...(r.visible ? { appointment_id: r.id } : {}),
+          starts_at: Temporal.Instant.from(r.starts_at).toString(),
+          ends_at: Temporal.Instant.from(r.ends_at).toString(),
+        })),
+        overlapToken(tokenKey, scope),
+      );
+    }
+  }
+
+  // ---- the writes: event and outbox row (see the header), then the in-place update, then the D141 audit row
+  const newVersion = row.version + 1;
+  const before = snapshot(row.version, row.starts_at, row.ends_at, row.duration_minutes, row.provider_staff_id);
+  const after = snapshot(newVersion, startsAt.toString(), endsAt.toString(), duration, targetProvider);
+  const eventKind = body.action === 'move' ? 'moved' : 'duration_changed';
+  const beforeJson = JSON.stringify(before);
+  const afterJson = JSON.stringify({ ...after, ...(handOff ? { hand_off: true } : {}) });
+  await tx.execute(sql`
+    insert into app.appointment_events
+      (organization_id, branch_id, appointment_id, appointment_version, event_kind, before_redacted, after_redacted,
+       actor_user_id, actor_staff_id, actor_role, actor_session_id, operation_id)
+    values (${orgId}::uuid, ${branchId}::uuid, ${id}::uuid, ${newVersion}::int, ${eventKind}, ${beforeJson}::text::jsonb,
+            ${afterJson}::text::jsonb, app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(),
+            ${operationId}::uuid)`);
+
+  // No RETURNING: the outbox is readable by the operator only. A hand-off names both trainers.
+  const payload = JSON.stringify({
+    appointment_id: id,
+    member_id: row.member_id,
+    before,
+    after,
+    ...(handOff ? { hand_off: { from_provider_staff_id: row.provider_staff_id, to_provider_staff_id: targetProvider } } : {}),
+  });
+  await tx.execute(sql`
+    insert into app.outbox_events
+      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+       payload, dedup_key, occurred_at, available_at)
+    values (${randomUUID()}::uuid, ${orgId}::uuid, ${branchId}::uuid, 'appointment', ${id}::uuid, ${newVersion}::int,
+            ${`appointment.${eventKind}`}, 1, ${payload}::text::jsonb, ${`appointment.${eventKind}:${id}:${newVersion}`},
+            now(), now())`);
+
+  const updated = await tx.execute<{ version: number }>(sql`
+    update app.appointments
+    set provider_staff_id = ${targetProvider}::uuid, provider_profile_id = ${profile.profile_id}::uuid,
+        starts_at = ${startsAt.toString()}::timestamptz, ends_at = ${endsAt.toString()}::timestamptz,
+        duration_minutes = ${duration}::int, availability_period_id = ${window.periodId}::uuid,
+        availability_window_id = ${window.windowId ?? null}::uuid
+    where id = ${id}::uuid and version = ${row.version}::int and status = 'confirmed'
+    returning version::int as version`);
+  if (updated[0] === undefined) throw new VersionConflictError(row.version);
+  if (updated[0].version !== newVersion) throw new DomainError('INTERNAL_ERROR'); // rolls the event and outbox row back
+
+  if (originalPast) {
+    // Only a manager gets here (assertCan): the correction of a session that has started is audited (D141).
+    await tx.execute(sql`
+      insert into app.audit_log
+        (organization_id, branch_id, subject_kind, subject_id, action, actor_user_id, actor_staff_id, actor_role,
+         actor_session_id, operation_id, before_redacted, after_redacted, reason)
+      values (${orgId}::uuid, ${branchId}::uuid, 'appointment', ${id}::uuid,
+              ${body.action === 'move' ? 'appointment_moved_after_start' : 'appointment_duration_changed_after_start'},
+              app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${operationId}::uuid,
+              ${beforeJson}::text::jsonb, ${afterJson}::text::jsonb, ${body.reason})`);
+  }
+
+  const result = await getAppointment(tx, id, now);
+  if (result === undefined) throw new DomainError('INTERNAL_ERROR');
+  return result;
+}
+
+/** Moves one appointment (and, with `provider_staff_id`, hands a trainer session to another trainer, D136). */
+export function moveAppointment(
+  tx: Tx,
+  actor: ActorContext,
+  id: string,
+  body: MoveBody,
+  now: Temporal.Instant,
+  clock: () => Promise<Temporal.Instant>,
+  operationId: string,
+  tokenKey: string,
+): Promise<AppointmentRow> {
+  return change(tx, actor, id, { action: 'move', ...body }, now, clock, operationId, tokenKey);
+}
+
+/** Changes the length of one appointment; the start and the provider stay. */
+export function changeDuration(
+  tx: Tx,
+  actor: ActorContext,
+  id: string,
+  body: DurationBody,
+  now: Temporal.Instant,
+  clock: () => Promise<Temporal.Instant>,
+  operationId: string,
+  tokenKey: string,
+): Promise<AppointmentRow> {
+  return change(tx, actor, id, { action: 'duration', ...body }, now, clock, operationId, tokenKey);
+}

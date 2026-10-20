@@ -99,12 +99,12 @@ export async function registerPhone(b: Branch, memberId: string, phone?: string)
   return id;
 }
 
-/** An active staff member (no linked account) in the organization. */
-export async function seedStaff(orgId: string): Promise<string> {
+/** An active staff member (no linked account) in the organization, with a recorded phone (D167). */
+export async function seedStaff(orgId: string, phone: string | null = randomPhone()): Promise<string> {
   const id = randomUUID();
   await owner`
-    insert into app.staff_members (id, organization_id, display_name, state)
-    values (${id}, ${orgId}, ${'staff-' + id}, 'active')`;
+    insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+    values (${id}, ${orgId}, ${'staff-' + id}, 'active', ${phone})`;
   return id;
 }
 
@@ -299,6 +299,20 @@ export type MeetingArgs = {
 };
 export type BookingArgs = MeetingArgs & { packageId: string };
 
+/**
+ * The actor columns a fixture row carries: the given values, except inside an API transaction (an actor context
+ * is set), where app_api rows must carry the verified actor (booking_rls actor pins), so the context wins.
+ */
+export async function actorColumns(
+  sql: postgres.Sql | postgres.TransactionSql,
+  given: { account: string; staff: string | null; role: string },
+): Promise<{ account: string; staff: string | null; role: string }> {
+  const [ctx] = await sql`
+    select app.ctx_role() as role, app.ctx_account()::text as account, app.actor_staff_id()::text as staff`;
+  if (!ctx || ctx['role'] === null) return given;
+  return { account: ctx['account'] as string, staff: ctx['staff'] as string | null, role: ctx['role'] as string };
+}
+
 /** Inserts one confirmed draft-booking appointment row (no funding). The type supplies kind and snapshots. */
 export async function insertAppointment(
   sql: postgres.Sql | postgres.TransactionSql,
@@ -306,6 +320,7 @@ export async function insertAppointment(
   a: MeetingArgs & { role: 'trainer' | 'consultant' },
 ): Promise<string> {
   const id = randomUUID();
+  const creator = await actorColumns(sql, { account: a.accountId, staff: a.staffId, role: a.role });
   await sql`
     insert into app.appointments
       (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id,
@@ -316,7 +331,7 @@ export async function insertAppointment(
            t.id, t.kind, ${a.startsAt}::timestamptz,
            ${a.startsAt}::timestamptz + ${a.minutes}::int * interval '1 minute',
            ${a.periodId}, ${a.windowId ?? null}, t.name_he, t.name_en, t.color, ${a.minutes}::int,
-           ${a.accountId}, ${a.staffId}, ${a.role}
+           ${creator.account}, ${creator.staff}, ${creator.role}
     from app.appointment_types t
     where t.organization_id = ${b.orgId} and t.branch_id = ${b.branchId} and t.id = ${a.typeId}`;
   return id;
@@ -334,6 +349,7 @@ export async function bookTrainerSession(
   const operationId = await seedOperation(b);
   return (await sql.begin(async (tx) => {
     const id = await insertAppointment(tx, b, { ...a, role: 'trainer' });
+    const actor = await actorColumns(tx, { account: a.accountId, staff: a.staffId, role: 'trainer' });
     const bumped = await tx`
       update app.workout_packages set used = used + 1
       where id = ${a.packageId} and used < count returning id`;
@@ -343,7 +359,7 @@ export async function bookTrainerSession(
         (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
          reason, actor_user_id, actor_staff_id, actor_role, operation_id)
       values (${b.orgId}, ${b.branchId}, ${a.memberId}, ${a.packageId}, ${id}, 'consume', -1,
-              'booking', ${a.accountId}, ${a.staffId}, 'trainer', ${operationId})`;
+              'booking', ${actor.account}, ${actor.staff}, ${actor.role}, ${operationId})`;
     return id;
   })) as string;
 }
@@ -456,25 +472,35 @@ export async function seedSession(
 /**
  * An account that is an active staff member of the organization with a live grant for `role`
  * in the branch, and a valid session (staff assurance 'sms' unless `assurance: 'none'`).
+ * D167: the account's verified phone and the staff member's recorded phone are the same random phone unless
+ * `phone` (the account's, null for none) or `staffPhone` (the recorded one, null for none) say otherwise.
  */
 export async function seedStaffActor(
   b: Branch,
   role: 'trainer' | 'consultant' | 'receptionist' | 'manager',
-  opts: { write?: boolean; assurance?: 'none' | 'sms' } = {},
-): Promise<Actor> {
+  opts: { write?: boolean; assurance?: 'none' | 'sms'; phone?: string | null; staffPhone?: string | null } = {},
+): Promise<Actor & { phone: string | null }> {
   const accountId = await seedAccount();
   const staffId = randomUUID();
+  const phone = opts.phone === undefined ? randomPhone() : opts.phone;
+  const staffPhone = opts.staffPhone === undefined ? phone : opts.staffPhone;
   await owner.begin(async (tx) => {
+    if (phone !== null) {
+      await tx`
+        update app.app_accounts
+        set verified_phone_e164 = ${phone}, phone_verified_at = now(), phone_proof_revision = 1
+        where id = ${accountId}`;
+    }
     await tx`
-      insert into app.staff_members (id, organization_id, account_id, display_name, state)
-      values (${staffId}, ${b.orgId}, ${accountId}, ${'staff-' + staffId}, 'active')`;
+      insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
+      values (${staffId}, ${b.orgId}, ${accountId}, ${'staff-' + staffId}, 'active', ${staffPhone})`;
     await tx`
       insert into app.staff_role_grants
         (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${staffId}, ${role}, true, ${opts.write ?? false})`;
   });
   const sessionId = await seedSession(accountId, { staffAssurance: opts.assurance ?? 'sms' });
-  return { accountId, sessionId, role, staffId };
+  return { accountId, sessionId, role, staffId, phone };
 }
 
 /**

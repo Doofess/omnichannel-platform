@@ -910,9 +910,10 @@ describe('triggers run under app_api and still see the rows they read (Review Fo
         await tx`
           insert into app.credit_ledger
             (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
-             reverses_entry_id, reason, actor_role, operation_id)
+             reverses_entry_id, reason, actor_user_id, actor_staff_id, actor_role, operation_id)
           values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${w.packageId}, ${appointmentId},
-                  'return', 1, ${consumeId}, 'cancelled', 'trainer', ${opId})`;
+                  'return', 1, ${consumeId}, 'cancelled', app.ctx_account(), app.actor_staff_id(),
+                  coalesce(app.ctx_role(), 'trainer'), ${opId})`;
         await tx`update app.workout_packages set used = used - 1 where id = ${w.packageId}`;
       });
     };
@@ -947,9 +948,10 @@ describe('triggers run under app_api and still see the rows they read (Review Fo
           await tx`
             insert into app.credit_ledger
               (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta,
-               reason, actor_staff_id, actor_role, operation_id)
+               reason, actor_user_id, actor_staff_id, actor_role, operation_id)
             values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${overrideId}, ${id},
-                    'override_consume', -1, 'manager exception', ${staffForOverride}, 'manager', ${opId})`;
+                    'override_consume', -1, 'manager exception', app.ctx_account(), app.actor_staff_id(),
+                    coalesce(app.ctx_role(), 'manager'), ${opId})`;
         }
         return id;
       });

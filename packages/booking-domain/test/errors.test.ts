@@ -11,9 +11,10 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.RATE_LIMITED).toBe(429);
     expect(ERROR_HTTP_STATUS.CONFIGURATION_INCOMPLETE).toBe(503);
     expect(ERROR_HTTP_STATUS.INVALID_LOCAL_TIME).toBe(400);
+    expect(ERROR_HTTP_STATUS.STAFF_PHONE_MISMATCH).toBe(403);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(70);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(71);
   });
   it('DomainError carries its code', () => {
     const e = new DomainError('NO_CREDIT');

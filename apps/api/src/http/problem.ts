@@ -5,7 +5,7 @@ import { ZodError } from 'zod';
 // Integrity alarms raised by triggers: logged, never shown.
 const INTEGRITY_ALARMS = new Set(['LEDGER_MISMATCH', 'FUNDING_MISMATCH', 'APPEND_ONLY']);
 // Guards only an API defect can trip: the client gets INTERNAL_ERROR (500), the cause stays in the log.
-const INTERNAL_GUARDS = new Set(['SMS_CHALLENGE_IMMUTABLE']);
+const INTERNAL_GUARDS = new Set(['SMS_CHALLENGE_IMMUTABLE', 'FUNDING_MISMATCH', 'LEDGER_MISMATCH']);
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 
 function isErrorCode(value: unknown): value is ErrorCode {
@@ -101,6 +101,26 @@ export class InvalidRequestError extends DomainError {
   }
 }
 
+export interface OverlapConflict {
+  /** Present only for a conflict the actor may read. */
+  appointment_id?: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+/** MEMBER_OVERLAP_CONFIRMATION_REQUIRED: the conflicts the staff actor can see and the token that acknowledges them. */
+export class OverlapConfirmationRequiredError extends DomainError {
+  readonly conflicts: OverlapConflict[];
+  readonly token: string;
+
+  constructor(conflicts: OverlapConflict[], token: string) {
+    super('MEMBER_OVERLAP_CONFIRMATION_REQUIRED');
+    this.name = 'OverlapConfirmationRequiredError';
+    this.conflicts = conflicts;
+    this.token = token;
+  }
+}
+
 export interface ProblemOptions {
   operationId?: string;
   retryAfterSeconds?: number;
@@ -131,6 +151,13 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
     return problem(err.code, 'The resource changed; reload it and retry.', requestId, {
       ...extra,
       current_version: err.currentVersion,
+    });
+  }
+  if (err instanceof OverlapConfirmationRequiredError) {
+    return problem(err.code, 'The member already has an appointment at that time; confirm to book anyway.', requestId, {
+      ...extra,
+      conflicts: err.conflicts,
+      overlap_confirmation: err.token,
     });
   }
   if (err instanceof InvalidRequestError) {
