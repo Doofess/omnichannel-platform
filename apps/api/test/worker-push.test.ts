@@ -578,6 +578,25 @@ describe('push dispatch', () => {
     expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'accepted' });
   });
 
+  it('notices for deactivated or grant-less staff with devices do not block a reachable recipient\'s push (security review)', async () => {
+    workerNow = P0.subtract({ hours: 2 });
+    for (const lose of ['deactivate', 'revoke', 'deactivate'] as const) {
+      const s = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+      await device(s.accountId);
+      await inbox({ staff: s.staffId, key: 'credit_low_1', args: { usable: 1 } });
+      if (lose === 'deactivate') await owner`update app.staff_members set state = 'disabled' where id = ${s.staffId}::uuid`;
+      else await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${s.staffId}::uuid`;
+    }
+    workerNow = P0.subtract({ hours: 1 });
+    const m = await newMember();
+    const d = await device(m.accountId);
+    await inbox({ member: m.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    workerNow = P0;
+    const t = new FakeTransport();
+    expect(await dispatchPush(wdb, t, clock, randomUUID(), KEY, { ...branchOpts(), limit: 2 })).toMatchObject({ planned: 1, accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([d.token]);
+  });
+
   it('an expired lease is reclaimed by a second run and the first run\'s late result is ignored', async () => {
     const m = await newMember();
     await device(m.accountId);
