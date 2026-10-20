@@ -353,10 +353,11 @@ describe('reminder emission', () => {
 const LOCK_REMINDER = T('2027-02-03T16:00:00Z');
 const LOCK_AT = T('2027-02-05T10:00:00Z');
 
-async function lockJob(): Promise<{ staffId: string; profileId: string; periodId: string; jobId: string }> {
-  const trainer = (await seedStaffActor(w.b, 'trainer', { write: true })) as Person;
-  const profileId = await addProfile(w.b, trainer.staffId, 'trainer');
-  const periodId = await seedPeriod(w.b, profileId, '2027-02-07');
+// The consultant week 2027-02-14 (weekly_ahead, D183) has the same instants: reminder 11 days and lock 9 days before it.
+async function lockJob(kind: 'trainer' | 'consultant' = 'trainer'): Promise<{ staffId: string; profileId: string; periodId: string; jobId: string }> {
+  const trainer = (await seedStaffActor(w.b, kind, { write: true })) as Person;
+  const profileId = await addProfile(w.b, trainer.staffId, kind);
+  const periodId = await seedPeriod(w.b, profileId, kind === 'trainer' ? '2027-02-07' : '2027-02-14');
   const [job] = await owner`
     insert into app.reminder_jobs (organization_id, branch_id, period_id, kind, nominal_due_at, deliver_after, state)
     select organization_id, branch_id, id, 'provider_lock', lock_reminder_at, lock_reminder_at, 'scheduled'
@@ -392,9 +393,26 @@ describe('provider lock reminder', () => {
     expect(inbox).toHaveLength(1);
     expect(inbox[0]).toMatchObject({ member: null, staff: j.staffId, template_key: 'provider_lock_reminder', target_kind: 'period' });
     const args = inbox[0]!['template_args'] as Json;
-    expect(args['period_kind']).toBe('weekly');
+    expect(args['period_kind']).toBeUndefined();
     expect(T(args['locks_at']).toString()).toBe(LOCK_AT.toString());
-    const copy = render('provider_lock_reminder', { period_kind: 'weekly', period_start: T(args['period_start']), locks_at: LOCK_AT }, { language: 'he', form: 'slash' });
+    const copy = render('provider_lock_reminder', { period_start: T(args['period_start']), locks_at: LOCK_AT }, { language: 'he', form: 'slash' });
+    expect(copy.title).toContain('הזמינות ננעלת');
+  });
+
+  it('reaches a consultant for a weekly_ahead period at its Wednesday 18:00, 11 days before the week', async () => {
+    const j = await lockJob('consultant');
+    expect(await lockJobRow(j.jobId)).toMatchObject({ state: 'scheduled' });
+    workerNow = LOCK_REMINDER.add({ seconds: 30 });
+    expect(await emit()).toMatchObject({ emitted: 1 });
+    expect(await run()).toMatchObject({ failed: 0 });
+    const inbox = await lockInbox(j.periodId);
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({ member: null, staff: j.staffId, template_key: 'provider_lock_reminder' });
+    const args = inbox[0]!['template_args'] as Json;
+    expect(args['period_kind']).toBeUndefined();
+    expect(T(args['period_start']).toString()).toBe(T('2027-02-13T22:00:00Z').toString());
+    expect(T(args['locks_at']).toString()).toBe(LOCK_AT.toString());
+    const copy = render('provider_lock_reminder', { period_start: T(args['period_start']), locks_at: LOCK_AT }, { language: 'he', form: 'slash' });
     expect(copy.title).toContain('הזמינות ננעלת');
   });
 

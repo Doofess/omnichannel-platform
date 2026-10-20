@@ -598,7 +598,7 @@ describe('push dispatch', () => {
     const profile = await addProfile(w.b, trainer.staffId, 'trainer');
     const periodId = await seedPeriod(w.b, profile, '2027-02-07');
     await device(trainer.accountId);
-    const args = { period_kind: 'weekly', period_start: T('2027-02-06T22:00:00Z').toString(), locks_at: T('2027-02-05T10:00:00Z').toString() };
+    const args = { period_start: T('2027-02-06T22:00:00Z').toString(), locks_at: T('2027-02-05T10:00:00Z').toString() };
     const target = { kind: 'period' as const, id: periodId };
     workerNow = T('2027-02-03T16:00:30Z');
     const open = await inbox({ staff: trainer.staffId, key: 'provider_lock_reminder', args, target, category: 'availability' });

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { PeriodKind } from '@omni/booking-domain';
 import { owner } from '../../../../tests/integration/db/support/db.js';
 import {
   bookConsultantMeeting,
@@ -10,13 +11,11 @@ import {
   seedRegularHours,
   seedStaffActor,
   seedType,
-  setAnchor,
   type Actor,
   type Branch,
 } from '../../../../tests/integration/db/support/fixtures.js';
 
-// API-side seeding for the booking endpoints. Everything here is synthetic. Dates are in January 2027 (no DST change)
-// and every Sunday used as a period start is also the consultant anchor.
+// API-side seeding for the booking endpoints. Everything here is synthetic. Dates are in January 2027 (no DST change).
 
 export const SUNDAY = '2027-01-03';
 /** Local (+02:00) wall time on a January 2027 day. */
@@ -63,7 +62,7 @@ export async function addWindow(
 export async function addTemplate(
   b: Branch,
   profileId: string,
-  kind: 'weekly' | 'two_weekly',
+  kind: PeriodKind,
   windows: readonly (readonly [number, string, string])[],
 ): Promise<void> {
   const id = randomUUID();
@@ -91,7 +90,6 @@ export async function cancelAppointment(id: string): Promise<void> {
 export async function seedBookingWorld() {
   const b = await seedBranch();
   await seedRegularHours(b);
-  await setAnchor(b, SUNDAY);
   const typeT = await seedType(b, 'trainer_session', 60);
   const typeOff = await seedType(b, 'trainer_session', 60);
   await owner`update app.appointment_types set enabled = false where id = ${typeOff}`;

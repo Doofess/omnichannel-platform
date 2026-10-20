@@ -206,18 +206,18 @@ describe('worker runner', () => {
       ...deps(new FakeTransport()),
       steps: {
         ...quiet,
-        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: ['CONFIGURATION_INCOMPLETE'], failures: ['40001'] }),
+        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: [], failures: ['40001'] }),
         publishDuePeriods: async () => ({ published: 0, failed: 0 }),
       },
     });
     expect(materializeFailed.errors).toEqual({ periods: '40001' });
 
-    // CONFIGURATION_INCOMPLETE alone stays a note, not a step error
+    // a periods step with no notes and no failures is no step error
     const note = await runOnce({
       ...deps(new FakeTransport()),
       steps: {
         ...quiet,
-        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: ['CONFIGURATION_INCOMPLETE'], failures: [] }),
+        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: [], failures: [] }),
         publishDuePeriods: async () => ({ published: 0, failed: 0 }),
       },
     });

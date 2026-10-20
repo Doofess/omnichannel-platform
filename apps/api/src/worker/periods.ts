@@ -1,9 +1,9 @@
 import {
-  DomainError,
   PERIOD_HORIZON_DAYS,
   PILOT_TIME_ZONE,
   effectiveDraftWindows,
   localDateOf,
+  periodKindFor,
   periodSchedule,
   periodStartsToMaterialize,
   publicationSnapshot,
@@ -25,7 +25,7 @@ const TS = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
 type ProfileRow = { id: string; organization_id: string; branch_id: string; provider_kind: 'trainer' | 'consultant' };
 
 /**
- * `errors` are notes of a normal outcome (CONFIGURATION_INCOMPLETE); `failures` are error codes of branches whose
+ * `errors` are notes of a normal outcome (none are produced at present); `failures` are error codes of branches whose
  * materialization threw, a step error for the runner.
  */
 export type MaterializeResult = { periods: number; jobs: number; errors: string[]; failures: string[] };
@@ -51,7 +51,6 @@ export function failureCode(err: unknown, fallback = 'STEP_ERROR'): string {
 /**
  * Creates the missing draft periods of every bookable provider whose lock instant is still ahead, and a `provider_lock`
  * reminder job for every draft period without one. `opts.branchId` scopes the pass (tests share a database).
- * A branch without a consultant anchor gets trainer periods only and reports `CONFIGURATION_INCOMPLETE`.
  */
 export async function materializePeriods(
   db: WorkerDb,
@@ -93,10 +92,6 @@ async function materializeBranch(
   const out: MaterializeResult = { periods: 0, jobs: 0, errors: [], failures: [] };
   const now = await clock(tx);
   const today = localDateOf(now, PILOT_TIME_ZONE);
-  const settings = await tx.execute<{ anchor: string | null }>(sql`
-    select consultant_anchor_sunday::text as anchor from app.branch_pilot_settings
-    where organization_id = ${orgId}::uuid and branch_id = ${branchId}::uuid`);
-  const anchor = settings[0]?.anchor ? Temporal.PlainDate.from(settings[0].anchor) : null;
 
   // The same predicate as selectStaffProviders (booking/load.ts): an active staff member with an enabled profile and a live
   // role grant of the profile's kind. Only columns the worker may read.
@@ -109,19 +104,10 @@ async function materializeBranch(
     order by pp.id`);
 
   for (const profile of profiles) {
-    const kind: PeriodKind = profile.provider_kind === 'consultant' ? 'two_weekly' : 'weekly';
-    let starts: Temporal.PlainDate[];
-    try {
-      starts = periodStartsToMaterialize({ kind, anchorSunday: anchor, today, horizonDays });
-    } catch (e) {
-      if (e instanceof DomainError && e.code === 'CONFIGURATION_INCOMPLETE') {
-        if (!out.errors.includes(e.code)) out.errors.push(e.code);
-        continue;
-      }
-      throw e;
-    }
+    const kind: PeriodKind = periodKindFor(profile.provider_kind);
+    const starts = periodStartsToMaterialize({ today, horizonDays });
     for (const startsOn of starts) {
-      const schedule = periodSchedule({ startsOn, kind, anchorSunday: anchor, timeZone: PILOT_TIME_ZONE });
+      const schedule = periodSchedule({ startsOn, kind, timeZone: PILOT_TIME_ZONE });
       // a lock that has passed is the publisher's business, not a new draft
       if (Temporal.Instant.compare(schedule.locksAt, now) <= 0) continue;
       // No conflict target: DO NOTHING also absorbs the exclusion constraint (an overlapping period of the same provider).
