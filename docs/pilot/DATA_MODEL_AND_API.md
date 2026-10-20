@@ -238,6 +238,14 @@ Proof example: A occupies `[10:00,11:00)` and moves to `[10:30,11:30)` with no o
 
 Example: appointment 06:30, 2 h reminder due 04:30 local => held until 07:00 => dropped. Appointment 07:00 with 05:00 due => also dropped (equality). Appointment 08:00 with 06:00 due => eligible at 07:00. A staff move notice at 23:00 is immediate. A new booking at 08:00 for 09:00 skips both passed reminder offsets; it still gets the appropriate staff-created notice if staff booked it.
 
+#### Implementation notes (plan 4)
+
+[Plan 4](../superpowers/plans/2026-10-20-notifications.md) implements worker-side reminder planning from outbox events, judged at the event's `occurred_at`. Each outbox item has its own claim/processing transaction; handler writes use a savepoint so failure accounting retains the claim lock. Outbox failures retry after 1/5/15/60/360 minutes, then become `failed` on the sixth failed try. Older-version jobs become obsolete. Quiet-hours reminders have `not_before = deliver_after`; no inbox row appears before emission. Emission locks/reloads the appointment, rejects obsolete versions and drops at/after the start; each job fans out independently to member and provider (D178).
+
+Expo push uses fenced 60-second leases, rechecks device/account/recipient and target authorization after blocking locks, and has four total tries with 1/5/15-minute retries. Non-reminder pushes expire more than 24 hours after inbox creation; reminders are suppressed at/after appointment start. The `data` payload is exactly `{notification_id, target_kind, target_id, branch_id}`. `DeviceNotRegistered` invalidates a device only if it still holds the sent token fingerprint. Full text is rendered in memory; D172/D179 lock-screen privacy depends on client/system settings, including the Android private-visibility channel, rather than a redacted server payload.
+
+The runner (`apps/api/src/worker/main.ts`, `pnpm worker`) runs reminder emission → outbox processing → push dispatch → receipt checks, then waits 15 seconds. SIGINT/SIGTERM finishes the current pass; `pnpm worker --once` runs one pass and exits. It needs `WORKER_DATABASE_URL` and `PUSH_TOKEN_KEY`; `EXPO_ACCESS_TOKEN` is optional in code but required for the enhanced-security release configuration. See [launch gates O13–O16](LAUNCH_READINESS.md#operational-release-gates). Retention and cancellation withdrawal remain deferred; existing inbox notices stay visible.
+
 ### 4.6 Phone verification → admission, including the same-phone race
 
 | Step | Trusted evidence and transaction |
@@ -435,14 +443,20 @@ There is no arbitrary credit balance PATCH, member self phone-rebind, duplicate 
 
 | Method | Path | Actor / screen | Request / filters → response data | Additional errors | Key |
 |---|---|---|---|---|---|
-| GET | `B/me/notifications` | Admitted M/T/C/R/G, including inactive M | `unread_only?,cursor,limit` → `List<Notification>`; current selected workspace/recipient only | `ADMISSION_REQUIRED` | — |
+| GET | `B/me/notifications` | Admitted M/T/C/R/G, including inactive M | `unread_only?,since?,cursor,limit` → `List<Notification>`; current selected workspace/recipient only | `ADMISSION_REQUIRED` | — |
 | GET | `B/me/notifications/{id}` | Current notice recipient | — → `Notification`; appointment target independently reauthorized | `ADMISSION_REQUIRED` | — |
 | POST | `B/me/notifications/{id}/read` | Same recipient | — → `{id,read_at}`; repeated operation returns established timestamp | `ADMISSION_REQUIRED` | K |
-| GET | `/me/devices` | Own account / push settings | Cursor → `List<{id,installation_id,platform,permission_state,state,last_seen_at,version}>`; never raw tokens | `SESSION_REVOKED` | — |
+| GET | `/me/devices` | Own account / push settings | No pagination → `List<{id,installation_id,platform,transport,permission_state,state,last_seen_at,created_at,revoked_at,version}>`; never raw tokens | `SESSION_REVOKED` | — |
 | PUT | `/me/devices/{installation_id}/push-token` | Own authenticated installation | `{platform:android\|ios,transport,token,permission_state,expected_version?:integer}` → `{device_id,state,version}`; verify registration/transfer; encrypt immediately | `DEVICE_BINDING_CONFLICT`,`PUSH_TOKEN_INVALID` | K |
 | POST | `/me/devices/{id}/revoke` | Own device | `{expected_version}` → `{id,state:revoked,version}` | `SESSION_REVOKED` | K |
 
 Notification tap opens the typed internal route, signs in if necessary and fetches the target through its normal scoped detail endpoint. A different signed-in account, cancelled appointment or removed grant produces current safe state/404; a push payload is never authorization. OS permission denial leaves appointment/inbox access intact. No user setting to disable mandatory operational notices is invented; opt-out categories and retention are Q15.
+
+#### Implementation notes (plan 4)
+
+[Plan 4](../superpowers/plans/2026-10-20-notifications.md) implements the three device routes above under `/api/v1`: GET lists all own rows, including revoked/invalid devices; PUT registers an iOS/Android Expo token encrypted with AES-256-GCM; POST revokes an own device with `expected_version`. Tokens are never returned. X6 transfer revokes another account's active row only when both token fingerprint and installation ID match; a different installation or a registration uniqueness race returns `DEVICE_BINDING_CONFLICT` (409). Writes use idempotency keys.
+
+The branch-scoped inbox list/detail/read routes above are implemented. `shown_at = greatest(created_at, not_before)` drives descending order, cursor, `since` filtering and the response's `created_at`. The list returns `page.as_of` at read time and `page.next_since` two minutes earlier; clients finish cursor pagination for the poll, then use `next_since` for the next poll and deduplicate by notification ID. This overlap relies on the worker login's 60-second `transaction_timeout` (migration `20261019003400`); keep that setting. Held/withdrawn rows are excluded and return 404 on detail/read. Text is rendered at read time in the reader's current language and form; staff copy about a member uses the authorized member form, with slash fallback (D149/D152/D173). Template arguments remain server-side; opening the target independently reauthorizes access. Unrenderable notices remain listed with empty title/body.
 
 ## 6. Error code catalogue
 
