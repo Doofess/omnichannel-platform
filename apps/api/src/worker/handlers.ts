@@ -1,12 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   PILOT_TIME_ZONE,
+  formFromAccount,
   localInstant,
   planReminders,
   reminderVerdict,
   thresholdCrossed,
   type AppointmentKind,
   type CreditOutcome,
+  type Form,
   type TemplateArgs,
   type TemplateKey,
 } from '@omni/booking-domain';
@@ -88,6 +90,13 @@ async function eventRowOf(ctx: HandlerCtx): Promise<EventRow> {
       and event_kind = ${kind}`);
   if (rows[0] === undefined) throw new WorkerError('EVENT_ROW_NOT_FOUND');
   return rows[0];
+}
+
+/** A staff member's own form of address, for Hebrew words about them in someone else's notice. */
+async function staffForm(tx: Tx, staffId: string): Promise<Form> {
+  const rows = await tx.execute<{ form: string | null }>(sql`select form_of_address as form from app.staff_members where id = ${staffId}::uuid`);
+  if (rows[0] === undefined) throw new WorkerError('STAFF_NOT_FOUND');
+  return formFromAccount(rows[0].form);
 }
 
 async function staffName(tx: Tx, staffId: string): Promise<string> {
@@ -247,6 +256,7 @@ const changed: Handler = async (ctx) => {
       await put(ctx, { staffId: handOff.from_provider_staff_id }, 'appointment_handed_over_from_you', {
         member_name: member.displayName,
         other_trainer_name: newName,
+        other_trainer_form: await staffForm(tx, handOff.to_provider_staff_id),
         starts_at: startsAt,
       }, 'appointment', target);
       if ((await staffMayHear(tx, handOff.to_provider_staff_id, event.branchId, ref, ctx.now)) !== null) {
