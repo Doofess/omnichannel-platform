@@ -99,12 +99,12 @@ describe('worker period grants', () => {
     expect(row!['id']).toBeTruthy();
     await expectSqlState(insert('draft', 'replace', '2030-02-10'), '42501');
     await expectSqlState(insert('published_locked', 'inherit', '2030-02-17'), '42501');
-    for (const q of [
-      withWorker((tx) => tx`update app.availability_periods set state = 'published_locked' where id = ${row!['id']}`),
-      withWorker((tx) => tx`update app.availability_periods set override_mode = 'replace' where id = ${row!['id']}`),
-      withWorker((tx) => tx`delete from app.availability_periods where id = ${row!['id']}`),
+    for (const run of [
+      () => withWorker((tx) => tx`update app.availability_periods set state = 'published_locked' where id = ${row!['id']}`),
+      () => withWorker((tx) => tx`update app.availability_periods set override_mode = 'replace' where id = ${row!['id']}`),
+      () => withWorker((tx) => tx`delete from app.availability_periods where id = ${row!['id']}`),
     ]) {
-      await expectSqlState(q, '42501');
+      await expectSqlState(run(), '42501');
     }
   });
 
