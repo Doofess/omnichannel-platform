@@ -39,8 +39,9 @@ const BACKOFF_MINUTES = {
 } as const;
 
 /**
- * Next attempt time after `attempts` failed attempts so far (1-based), or null to give up.
- * Outbox: 1, 5, 15, 60, 360 min. Push: 1, 5, 15 min.
+ * Next attempt time, or null to give up. `attempts` is the number of failures so far (1-based).
+ * Outbox backoff is 1, 5, 15, 60, 360 min, so 6 tries in total (initial + 5 retries).
+ * Push backoff is 1, 5, 15 min, so 4 tries in total (initial + 3 retries).
  */
 export function nextRetryAt(
   kind: 'outbox' | 'push',

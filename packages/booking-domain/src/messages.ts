@@ -12,6 +12,7 @@ export type Language = 'he' | 'en';
 export type Form = 'masculine' | 'feminine' | 'slash';
 export type Locale = { language: Language; form: Form };
 export type Copy = { title: string; body: string };
+export type AppointmentKind = 'trainer_session' | 'consultant_meeting';
 export type CreditOutcome = 'returned' | 'kept' | 'override_reversed' | 'none';
 
 /** Map an account/profile `form_of_address` to a copy form. Null, unknown or prefer_not_to_say give 'slash' (D152). */
@@ -23,28 +24,47 @@ export function formFromAccount(formOfAddress: string | null | undefined): Form 
 
 /** Typed arguments per template. Member-facing keys deliberately have no `member_name`. */
 export type TemplateArgs = {
-  /** Member-facing. */
-  appointment_booked_by_staff: { trainer_name: string; starts_at: Temporal.Instant };
+  /** Member-facing. `provider_name` is the trainer or consultant. */
+  appointment_booked_by_staff: {
+    appointment_kind: AppointmentKind;
+    provider_name: string;
+    starts_at: Temporal.Instant;
+  };
   /** Trainer-facing; third-person words about the member follow `subjectForm`. */
   trainee_self_booked: { member_name: string; starts_at: Temporal.Instant };
   /** Member-facing. */
-  appointment_moved: { trainer_name: string; from: Temporal.Instant; to: Temporal.Instant };
+  appointment_moved: {
+    appointment_kind: AppointmentKind;
+    provider_name: string;
+    from: Temporal.Instant;
+    to: Temporal.Instant;
+  };
   /** Receiving-trainer-facing; `other_trainer_name` is the trainer who handed it over. */
   appointment_handed_over_to_you: { member_name: string; other_trainer_name: string; starts_at: Temporal.Instant };
   /** Handing-over-trainer-facing; `other_trainer_name` is the trainer who received it. */
   appointment_handed_over_from_you: { member_name: string; other_trainer_name: string; starts_at: Temporal.Instant };
   /** Member-facing. */
-  appointment_duration_changed: { trainer_name: string; starts_at: Temporal.Instant; duration_minutes: number };
-  /** Member-facing. */
-  appointment_cancelled: { trainer_name: string; starts_at: Temporal.Instant; credit_outcome: CreditOutcome };
+  appointment_duration_changed: {
+    appointment_kind: AppointmentKind;
+    provider_name: string;
+    starts_at: Temporal.Instant;
+    duration_minutes: number;
+  };
+  /** Member-facing. A consultant meeting has no credit, so `credit_outcome` must be 'none' for it. */
+  appointment_cancelled: {
+    appointment_kind: AppointmentKind;
+    provider_name: string;
+    starts_at: Temporal.Instant;
+    credit_outcome: CreditOutcome;
+  };
   /** Member-facing. */
   credit_low_1: { usable: number };
   /** Member-facing. */
   credit_low_0: { usable: number };
   /** Sent to both the member and the provider; `counterpart_name` is the other party. */
-  reminder_24h: { counterpart_name: string; starts_at: Temporal.Instant };
+  reminder_24h: { appointment_kind: AppointmentKind; counterpart_name: string; starts_at: Temporal.Instant };
   /** Sent to both the member and the provider; `counterpart_name` is the other party. */
-  reminder_2h: { counterpart_name: string; starts_at: Temporal.Instant };
+  reminder_2h: { appointment_kind: AppointmentKind; counterpart_name: string; starts_at: Temporal.Instant };
   /** Trainee-facing. */
   slots_published_trainer: { trainer_name: string; period_start: Temporal.Instant };
   /** Receptionist-facing. */
@@ -92,6 +112,15 @@ const dtHe = (i: Temporal.Instant) => `${D(i)} בשעה ${T(i)}`;
 const workoutsEn = (n: number) => (n === 0 ? 'no workouts' : n === 1 ? '1 workout' : `${n} workouts`);
 const leftHe = (n: number) => (n === 0 ? 'לא נותרו אימונים' : n === 1 ? 'נותר אימון אחד' : `נותרו ${n} אימונים`);
 
+type Kind = { appointment_kind: AppointmentKind };
+const meeting = (a: Kind) => a.appointment_kind === 'consultant_meeting';
+/** Hebrew: אימון is masculine, פגישה is feminine; `fem` adds the feminine ending to agreeing verbs. */
+const noun = (a: Kind) => (meeting(a) ? 'פגישה' : 'אימון');
+const the = (a: Kind) => `ה${noun(a)}`;
+const fem = (a: Kind, ending: string) => (meeting(a) ? ending : '');
+const nounEn = (a: Kind) => (meeting(a) ? 'meeting' : 'workout');
+const capEn = (a: Kind) => (meeting(a) ? 'Meeting' : 'Workout');
+
 const CREDIT_HE: Record<CreditOutcome, string> = {
   returned: ' האימון הוחזר לחבילה שלך.',
   kept: ' האימון לא הוחזר לחבילה.',
@@ -108,7 +137,7 @@ const CREDIT_EN: Record<CreditOutcome, string> = {
 
 // --- argument validation --------------------------------------------------------------------
 
-type ArgKind = 'string' | 'instant' | 'number' | 'credit_outcome';
+type ArgKind = 'string' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind';
 type Schema<A> = { [P in keyof A]-?: ArgKind };
 
 function checkArg(kind: ArgKind, v: unknown): boolean {
@@ -119,6 +148,8 @@ function checkArg(kind: ArgKind, v: unknown): boolean {
       return v instanceof Temporal.Instant;
     case 'number':
       return typeof v === 'number' && Number.isFinite(v);
+    case 'appointment_kind':
+      return v === 'trainer_session' || v === 'consultant_meeting';
     case 'credit_outcome':
       return typeof v === 'string' && Object.hasOwn(CREDIT_HE, v);
   }
@@ -130,6 +161,8 @@ type Entry<A> = {
   args: Schema<A>;
   /** Which form selects the Hebrew variant: the reader's own, or the member the text is about (D149). */
   agreement: 'reader' | 'subject';
+  /** Extra cross-arg check; returns a problem description or null. */
+  refine?: (a: A) => string | null;
   he: Record<Form, (a: A) => Copy>;
   en: (a: A) => Copy;
 };
@@ -141,15 +174,15 @@ function allForms<A>(f: (a: A) => Copy): Record<Form, (a: A) => Copy> {
 
 const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   appointment_booked_by_staff: {
-    args: { trainer_name: 'string', starts_at: 'instant' },
+    args: { appointment_kind: 'appointment_kind', provider_name: 'string', starts_at: 'instant' },
     agreement: 'reader',
     he: allForms((a) => ({
-      title: 'נקבע לך אימון',
-      body: `קבענו לך אימון עם ${a.trainer_name} ב-${dtHe(a.starts_at)}.`,
+      title: `נקבע${fem(a, 'ה')} לך ${noun(a)}`,
+      body: `קבענו לך ${noun(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)}.`,
     })),
     en: (a) => ({
-      title: 'Workout booked',
-      body: `A workout with ${a.trainer_name} was booked for you on ${dtEn(a.starts_at)}.`,
+      title: `${capEn(a)} booked`,
+      body: `A ${nounEn(a)} with ${a.provider_name} was booked for you on ${dtEn(a.starts_at)}.`,
     }),
   },
 
@@ -165,15 +198,15 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   },
 
   appointment_moved: {
-    args: { trainer_name: 'string', from: 'instant', to: 'instant' },
+    args: { appointment_kind: 'appointment_kind', provider_name: 'string', from: 'instant', to: 'instant' },
     agreement: 'reader',
     he: allForms((a) => ({
-      title: 'האימון שלך הועבר',
-      body: `האימון עם ${a.trainer_name} הועבר מ-${dtHe(a.from)} אל ${dtHe(a.to)}.`,
+      title: `${the(a)} שלך הועבר${fem(a, 'ה')}`,
+      body: `${the(a)} עם ${a.provider_name} הועבר${fem(a, 'ה')} מ-${dtHe(a.from)} אל ${dtHe(a.to)}.`,
     })),
     en: (a) => ({
-      title: 'Your workout was moved',
-      body: `Your workout with ${a.trainer_name} was moved from ${dtEn(a.from)} to ${dtEn(a.to)}.`,
+      title: `Your ${nounEn(a)} was moved`,
+      body: `Your ${nounEn(a)} with ${a.provider_name} was moved from ${dtEn(a.from)} to ${dtEn(a.to)}.`,
     }),
   },
 
@@ -204,28 +237,40 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   },
 
   appointment_duration_changed: {
-    args: { trainer_name: 'string', starts_at: 'instant', duration_minutes: 'number' },
+    args: {
+      appointment_kind: 'appointment_kind',
+      provider_name: 'string',
+      starts_at: 'instant',
+      duration_minutes: 'number',
+    },
     agreement: 'reader',
     he: allForms((a) => ({
-      title: 'משך האימון השתנה',
-      body: `משך האימון עם ${a.trainer_name} ב-${dtHe(a.starts_at)} עודכן ל-${a.duration_minutes} דקות.`,
+      title: `משך ${the(a)} השתנה`,
+      body: `משך ${the(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)} עודכן ל-${a.duration_minutes} דקות.`,
     })),
     en: (a) => ({
-      title: 'Workout length changed',
-      body: `Your workout with ${a.trainer_name} on ${dtEn(a.starts_at)} is now ${a.duration_minutes} minutes.`,
+      title: `${capEn(a)} length changed`,
+      body: `Your ${nounEn(a)} with ${a.provider_name} on ${dtEn(a.starts_at)} is now ${a.duration_minutes} minutes.`,
     }),
   },
 
   appointment_cancelled: {
-    args: { trainer_name: 'string', starts_at: 'instant', credit_outcome: 'credit_outcome' },
+    args: {
+      appointment_kind: 'appointment_kind',
+      provider_name: 'string',
+      starts_at: 'instant',
+      credit_outcome: 'credit_outcome',
+    },
     agreement: 'reader',
+    refine: (a) =>
+      meeting(a) && a.credit_outcome !== 'none' ? "a consultant meeting has credit_outcome 'none'" : null,
     he: allForms((a) => ({
-      title: 'האימון בוטל',
-      body: `האימון עם ${a.trainer_name} ב-${dtHe(a.starts_at)} בוטל.${CREDIT_HE[a.credit_outcome]}`,
+      title: `${the(a)} בוטל${fem(a, 'ה')}`,
+      body: `${the(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)} בוטל${fem(a, 'ה')}.${CREDIT_HE[a.credit_outcome]}`,
     })),
     en: (a) => ({
-      title: 'Workout cancelled',
-      body: `Your workout with ${a.trainer_name} on ${dtEn(a.starts_at)} was cancelled.${CREDIT_EN[a.credit_outcome]}`,
+      title: `${capEn(a)} cancelled`,
+      body: `Your ${nounEn(a)} with ${a.provider_name} on ${dtEn(a.starts_at)} was cancelled.${CREDIT_EN[a.credit_outcome]}`,
     }),
   },
 
@@ -258,29 +303,38 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   },
 
   reminder_24h: {
-    args: { counterpart_name: 'string', starts_at: 'instant' },
+    args: { appointment_kind: 'appointment_kind', counterpart_name: 'string', starts_at: 'instant' },
     agreement: 'reader',
     he: allForms((a) => ({
-      title: 'תזכורת לאימון',
-      body: `אימון עם ${a.counterpart_name} ב-${dtHe(a.starts_at)}. נתראה!`,
+      title: `תזכורת ל${noun(a)}`,
+      body: `${noun(a)} עם ${a.counterpart_name} ב-${dtHe(a.starts_at)}. נתראה!`,
     })),
     en: (a) => ({
-      title: 'Workout reminder',
-      body: `Workout with ${a.counterpart_name} on ${dtEn(a.starts_at)}. See you there!`,
+      title: `${capEn(a)} reminder`,
+      body: `${capEn(a)} with ${a.counterpart_name} on ${dtEn(a.starts_at)}. See you there!`,
     }),
   },
 
   reminder_2h: {
-    args: { counterpart_name: 'string', starts_at: 'instant' },
+    args: { appointment_kind: 'appointment_kind', counterpart_name: 'string', starts_at: 'instant' },
     agreement: 'reader',
     he: {
-      masculine: (a) => ({ title: 'האימון מתקרב', body: `מוכן? האימון עם ${a.counterpart_name} מתחיל ב-${dtHe(a.starts_at)}.` }),
-      feminine: (a) => ({ title: 'האימון מתקרב', body: `מוכנה? האימון עם ${a.counterpart_name} מתחיל ב-${dtHe(a.starts_at)}.` }),
-      slash: (a) => ({ title: 'האימון מתקרב', body: `מוכן/ה? האימון עם ${a.counterpart_name} מתחיל ב-${dtHe(a.starts_at)}.` }),
+      masculine: (a) => ({
+        title: `${the(a)} מתקרב${fem(a, 'ת')}`,
+        body: `מוכן? ${the(a)} עם ${a.counterpart_name} מתחיל${fem(a, 'ה')} ב-${dtHe(a.starts_at)}.`,
+      }),
+      feminine: (a) => ({
+        title: `${the(a)} מתקרב${fem(a, 'ת')}`,
+        body: `מוכנה? ${the(a)} עם ${a.counterpart_name} מתחיל${fem(a, 'ה')} ב-${dtHe(a.starts_at)}.`,
+      }),
+      slash: (a) => ({
+        title: `${the(a)} מתקרב${fem(a, 'ת')}`,
+        body: `מוכן/ה? ${the(a)} עם ${a.counterpart_name} מתחיל${fem(a, 'ה')} ב-${dtHe(a.starts_at)}.`,
+      }),
     },
     en: (a) => ({
-      title: 'Your workout is coming up',
-      body: `Your workout with ${a.counterpart_name} starts on ${dtEn(a.starts_at)}.`,
+      title: `Your ${nounEn(a)} is coming up`,
+      body: `Your ${nounEn(a)} with ${a.counterpart_name} starts on ${dtEn(a.starts_at)}.`,
     }),
   },
 
@@ -343,6 +397,8 @@ export function render<K extends TemplateKey>(
       throw new DomainError('INVALID_REQUEST', `notification ${key}: missing or invalid arg ${name}`);
     }
   }
+  const problem = entry.refine?.(args);
+  if (problem) throw new DomainError('INVALID_REQUEST', `notification ${key}: ${problem}`);
   if (locale.language === 'en') return entry.en(args);
   const form = entry.agreement === 'subject' ? (subjectForm ?? 'slash') : locale.form;
   return entry.he[form](args);

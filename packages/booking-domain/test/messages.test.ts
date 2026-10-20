@@ -7,17 +7,17 @@ const T = at('2026-11-10T08:05');
 const T2 = at('2026-11-12T17:30');
 
 const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
-  appointment_booked_by_staff: { trainer_name: 'Dana', starts_at: T },
+  appointment_booked_by_staff: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T },
   trainee_self_booked: { member_name: 'Avi', starts_at: T },
-  appointment_moved: { trainer_name: 'Dana', from: T, to: T2 },
+  appointment_moved: { appointment_kind: 'trainer_session', provider_name: 'Dana', from: T, to: T2 },
   appointment_handed_over_to_you: { member_name: 'Avi', other_trainer_name: 'Noa', starts_at: T },
   appointment_handed_over_from_you: { member_name: 'Avi', other_trainer_name: 'Noa', starts_at: T },
-  appointment_duration_changed: { trainer_name: 'Dana', starts_at: T, duration_minutes: 45 },
-  appointment_cancelled: { trainer_name: 'Dana', starts_at: T, credit_outcome: 'returned' },
+  appointment_duration_changed: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T, duration_minutes: 45 },
+  appointment_cancelled: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T, credit_outcome: 'returned' },
   credit_low_1: { usable: 1 },
   credit_low_0: { usable: 0 },
-  reminder_24h: { counterpart_name: 'Dana', starts_at: T },
-  reminder_2h: { counterpart_name: 'Dana', starts_at: T },
+  reminder_24h: { appointment_kind: 'trainer_session', counterpart_name: 'Dana', starts_at: T },
+  reminder_2h: { appointment_kind: 'trainer_session', counterpart_name: 'Dana', starts_at: T },
   slots_published_trainer: { trainer_name: 'Dana', period_start: T },
   slots_published_consultant: { consultant_name: 'Dana', period_start: T },
 };
@@ -144,5 +144,75 @@ describe('render', () => {
   it('credit_low_counts_workouts_left', () => {
     expect(call('credit_low_1', EN).body).toMatch(/1 workout\b/);
     expect(call('credit_low_0', EN).title).not.toEqual(call('credit_low_1', EN).title);
+  });
+
+  describe('consultant meetings', () => {
+    const MEETING_KEYS = [
+      'appointment_booked_by_staff',
+      'appointment_moved',
+      'appointment_duration_changed',
+      'appointment_cancelled',
+      'reminder_24h',
+      'reminder_2h',
+    ] as const;
+    const meetingArgs = (key: (typeof MEETING_KEYS)[number]) => ({
+      ...ARGS[key],
+      appointment_kind: 'consultant_meeting',
+      ...(key === 'appointment_cancelled' ? { credit_outcome: 'none' } : {}),
+    });
+    const locales: Locale[] = [
+      { language: 'he', form: 'masculine' },
+      { language: 'he', form: 'feminine' },
+      { language: 'he', form: 'slash' },
+      EN,
+    ];
+
+    for (const key of MEETING_KEYS) {
+      it(`${key}_says_meeting_not_workout`, () => {
+        for (const locale of locales) {
+          const r = call(key, locale, meetingArgs(key));
+          const text = r.title + ' ' + r.body;
+          if (locale.language === 'he') {
+            expect(text).toContain('פגישה');
+            expect(text).not.toContain('אימון');
+          } else {
+            expect(text.toLowerCase()).toContain('meeting');
+            expect(text.toLowerCase()).not.toContain('workout');
+          }
+          const session = call(key, locale);
+          expect(session.title + session.body).not.toEqual(text);
+        }
+      });
+    }
+
+    it('hebrew_agrees_with_the_feminine_noun', () => {
+      const he: Locale = { language: 'he', form: 'slash' };
+      const cancelled = call('appointment_cancelled', he, meetingArgs('appointment_cancelled'));
+      expect(cancelled.title).toBe('הפגישה בוטלה');
+      expect(cancelled.body).toContain('בוטלה.');
+      expect(call('appointment_cancelled', he).title).toBe('האימון בוטל');
+      expect(call('appointment_booked_by_staff', he, meetingArgs('appointment_booked_by_staff')).title).toBe('נקבעה לך פגישה');
+      expect(call('appointment_moved', he, meetingArgs('appointment_moved')).body).toContain('הועברה');
+      expect(call('reminder_2h', he, meetingArgs('reminder_2h')).body).toContain('מתחילה');
+      expect(call('reminder_2h', he, meetingArgs('reminder_2h')).title).toBe('הפגישה מתקרבת');
+    });
+
+    it('consultant_meeting_with_a_credit_outcome_other_than_none_throws', () => {
+      for (const credit_outcome of ['returned', 'kept', 'override_reversed']) {
+        for (const locale of locales) {
+          expect(() =>
+            call('appointment_cancelled', locale, { ...meetingArgs('appointment_cancelled'), credit_outcome }),
+          ).toThrowError(expect.objectContaining({ code: 'INVALID_REQUEST' }));
+        }
+      }
+    });
+
+    it('missing_or_bad_appointment_kind_throws', () => {
+      for (const key of MEETING_KEYS) {
+        const { appointment_kind: _omit, ...rest } = ARGS[key] as Record<string, unknown>;
+        expect(() => call(key, EN, rest)).toThrow();
+        expect(() => call(key, EN, { ...rest, appointment_kind: 'class' })).toThrow();
+      }
+    });
   });
 });
