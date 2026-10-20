@@ -500,6 +500,28 @@ describe('publishDuePeriods', () => {
     expect(windows).toHaveLength(8);
   });
 
+  it('publishes across the fall-back week', async () => {
+    const w = await newWorld();
+    const p = await seedPeriod(w.b, w.trainerProfile, '2025-10-26');
+    // Israel fell back on Sunday 2025-10-26 at 02:00: the Friday before is still UTC+3, so the lock is 09:00Z
+    const [lock] = await owner`select locks_at from app.availability_periods where id = ${p}`;
+    expect(iso(lock!['locks_at'])).toBe('2025-10-24T09:00:00Z');
+    expect(await publish(w, '2025-10-24T08:59:59Z')).toEqual({ published: 0, failed: 0 });
+    expect(await publish(w, '2025-10-24T09:00:00Z')).toEqual({ published: 1, failed: 0 });
+    const windows = await windowsOf(p);
+    // Sunday 2025-10-26 is UTC+2 after the change: 06:00-23:00 local is 04:00Z-21:00Z, still 17 hours
+    expect(windows[0]).toEqual(['2025-10-26T04:00:00Z', '2025-10-26T21:00:00Z']);
+    expect(T(windows[0]![1]).epochMilliseconds - T(windows[0]![0]).epochMilliseconds).toBe(17 * 3_600_000);
+    // no window of the week drifted by the repeated hour: every one starts and ends on a local whole hour of the day it opens
+    for (const [s, e] of windows) {
+      const ls = T(s!).toZonedDateTimeISO('Asia/Jerusalem');
+      const le = T(e!).toZonedDateTimeISO('Asia/Jerusalem');
+      expect([ls.minute, le.minute]).toEqual([0, 0]);
+      expect(ls.hour).toBeGreaterThanOrEqual(6);
+      expect(le.toPlainDate().equals(ls.toPlainDate()) || le.hour === 0).toBe(true);
+    }
+  });
+
   it("a disabled provider's draft still publishes", async () => {
     const w = await newWorld();
     const p = await seedPeriod(w.b, w.trainerProfile, P1);
