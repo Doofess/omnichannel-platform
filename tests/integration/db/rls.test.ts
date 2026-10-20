@@ -263,12 +263,16 @@ describe('rls structure: every app table', () => {
     ].sort();
     expect(classified).toEqual(await appTables());
 
-    const policies = await asApiRaw(
+    const allPolicies = await asApiRaw(
       (tx) => tx`select tablename::text as t, policyname::text as p, cmd::text as cmd, roles::text as roles,
                         coalesce(qual, '') as qual, coalesce(with_check, '') as wc
                  from pg_policies where schemaname = 'app'`,
     );
-    for (const p of policies) expect(p['roles'], String(p['p'])).toBe('{app_api}');
+    // worker-rls.test.ts covers the app_worker policies (<table>_worker_<command>); everything else is app_api
+    for (const p of allPolicies) {
+      expect(p['roles'], String(p['p'])).toBe(String(p['p']).includes('_worker_') ? '{app_worker}' : '{app_api}');
+    }
+    const policies = allPolicies.filter((p) => p['roles'] === '{app_api}');
 
     const forTable = (t: string) => policies.filter((p) => p['t'] === t);
     const scopeOf = (t: string): [string[], string[]] => {
@@ -301,7 +305,8 @@ describe('rls structure: every app table', () => {
   it('append_only_tables_have_only_select_and_insert_policies', async () => {
     const rows = await asApiRaw(
       (tx) => tx`select tablename::text as t, cmd::text as cmd from pg_policies
-                 where schemaname = 'app' and tablename = any(${[...APPEND_ONLY]}::text[])`,
+                 where schemaname = 'app' and roles::text = '{app_api}'
+                 and tablename = any(${[...APPEND_ONLY]}::text[])`,
     );
     expect(rows.map((r) => r['cmd'] as string).sort()).toEqual(
       APPEND_ONLY.flatMap(() => ['INSERT', 'SELECT']).sort(),
@@ -681,7 +686,10 @@ describe('roles and grants', () => {
       (tx) => tx`select c.relname::text || '.' || a.attname::text as col
                  from pg_attribute a join pg_class c on c.oid = a.attrelid
                  join pg_namespace n on n.oid = c.relnamespace
-                 where n.nspname = 'app' and a.attacl is not null order by 1`,
+                 where n.nspname = 'app' and a.attacl is not null
+                   -- the worker's column grants are listed in worker-rls.test.ts
+                   and exists (select 1 from aclexplode(a.attacl) x where x.grantee <> 'app_worker'::regrole)
+                 order by 1`,
     );
     expect(cols.map((r) => r['col'])).toEqual(['app_accounts.form_of_address', 'app_accounts.preferred_language']);
     // the Data API is configured without the app schema

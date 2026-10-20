@@ -30,6 +30,20 @@ function operator(): postgres.Sql {
   return operatorPool;
 }
 
+let workerPool: postgres.Sql | undefined;
+
+/**
+ * Runs `fn` in a transaction as `app_worker`, connected through `app_worker_authenticator` like the real
+ * worker. There are no tenant GUCs: the worker serves every branch.
+ */
+export async function withWorker<T>(fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+  workerPool ??= postgres(roleUrl('app_worker_authenticator', 'local-only-worker'), { ...options, max: 4 });
+  return (await workerPool.begin(async (tx) => {
+    await tx`SET LOCAL ROLE app_worker`;
+    return fn(tx);
+  })) as T;
+}
+
 /** There is no default actor: a missing one is a type error, so no test silently gets branch-wide access. */
 export type ApiContext = { orgId: string; branchId: string; actor: Actor };
 
