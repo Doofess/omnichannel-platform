@@ -155,6 +155,30 @@ describe('worker runner', () => {
     expect(JSON.stringify(result)).not.toContain('ExponentPushToken');
   });
 
+  it('runs a periods step before reminders; a materialize failure does not stop publish or later steps', async () => {
+    const calls: string[] = [];
+    const ok = async <T>(name: string, v: T): Promise<T> => {
+      calls.push(name);
+      return v;
+    };
+    const steps = {
+      materializePeriods: async () => {
+        calls.push('materialize');
+        throw Object.assign(new Error('boom'), { code: 'XX001' });
+      },
+      publishDuePeriods: () => ok('publish', { published: 2, failed: 0 }),
+      emitDueReminders: () => ok('reminders', { emitted: 0, obsolete: 0, dropped: 0, failed: 0 }),
+      processOutbox: () => ok('outbox', { processed: 0, failed: 0 }),
+      dispatchPush: () => ok('push', { planned: 0, accepted: 0, suppressed: 0, retried: 0, failed: 0, invalid: 0, stale: 0 }),
+      checkReceipts: () => ok('receipts', { checked: 0, invalid: 0 }),
+    };
+    const result = await runOnce({ ...deps(new FakeTransport()), runId: randomUUID(), steps });
+    expect(calls).toEqual(['materialize', 'publish', 'reminders', 'outbox', 'push', 'receipts']);
+    expect(result.periods).toEqual({ materialized: null, published: { published: 2, failed: 0 } });
+    expect(result.errors).toEqual({ periods: 'XX001' });
+    expect(result.receipts).toEqual({ checked: 0, invalid: 0 });
+  });
+
   it('parseArgs: --once selects a single pass, no argument loops, anything else is rejected', () => {
     expect(parseArgs([])).toEqual({ once: false });
     expect(parseArgs(['--once'])).toEqual({ once: true });
