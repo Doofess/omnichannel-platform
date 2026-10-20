@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { nextRetryAt } from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
@@ -621,6 +622,26 @@ describe('concurrency and failure (Review Focus 1)', () => {
     workerNow = workerNow.add({ minutes: 2 });
     expect(await run(w)).toEqual({ processed: 1, failed: 0 });
     workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
+  });
+
+  it('an error after the handler (the processed update fails) is still recorded with backoff (security review)', async () => {
+    const m = await newMember(w);
+    const id = await staffBook(w, m);
+    const readOnly: Handlers = {
+      ...HANDLERS,
+      // succeeds, but leaves the outer transaction unable to write: the processed update fails outside the savepoint
+      'appointment.created': async (ctx) => {
+        await ctx.tx.execute(sql`set transaction_read_only = on`);
+      },
+    };
+    expect(await run(w, { handlers: readOnly })).toEqual({ processed: 0, failed: 1 });
+    expect((await eventsOf(id))[0]).toMatchObject({
+      state: 'pending',
+      attempts: 1,
+      available: workerNow.add({ minutes: 1 }).toString({ smallestUnit: 'second' }),
+    });
+    expect(await run(w, { handlers: readOnly })).toEqual({ processed: 0, failed: 0 }); // not due yet
+    await owner`update app.outbox_events set state = 'processed', processed_at = now() where aggregate_id = ${id}::uuid`;
   });
 
   it('a failing handler goes through the backoff and ends failed with last_error_code (6 tries in all)', async () => {

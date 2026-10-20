@@ -103,7 +103,8 @@ export async function processOutbox(
   let processed = 0;
   let failed = 0;
   for (const id of candidates) {
-    // a claim or commit error leaves the event untouched; it is retried on the next pass
+    // an error outside the handler's savepoint (the processed update, the commit) rolls everything back; it is then
+    // recorded in a transaction of its own, so a poison event still goes through backoff and the try limit
     const outcome = await withWorker(db, async (tx) => {
       const claimed = await claim(tx, id, clock);
       if (claimed === null) return 'skipped' as const;
@@ -124,7 +125,14 @@ export async function processOutbox(
         update app.outbox_events set state = 'processed', processed_at = ${now.toString()}::timestamptz
         where id = ${id}::uuid`);
       return 'processed' as const;
-    }).catch(() => 'failed' as const);
+    }).catch(async (err: unknown) => {
+      await withWorker(db, async (tx) => {
+        const locked = await tx.execute(sql`
+          select 1 from app.outbox_events where id = ${id}::uuid and state = 'pending' for update skip locked`);
+        if (locked.length > 0) await recordFailure(tx, id, errorCode(err), clock);
+      }).catch(() => undefined); // the next pass retries; nothing more to do here
+      return 'failed' as const;
+    });
     if (outcome === 'processed') processed += 1;
     if (outcome === 'failed') failed += 1;
   }
