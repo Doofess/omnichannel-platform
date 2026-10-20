@@ -14,16 +14,54 @@ import {
   type Attempt,
   type Issued,
 } from '../sms/challenges.js';
+import { ISSUE_COMMIT_MARGIN_MS, ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../sms/limits.js';
 
 const PHONE = /^\+[1-9]\d{7,14}$/;
 const CODE = /^\d{6}$/;
+
+/**
+ * Waits for a provider send for at most `deadlineMs`. A failure or a timeout is logged, never answered (D181): an error
+ * only a registered number can produce would tell the caller that the number is registered. The user resends.
+ */
+async function sendQuietly(send: Promise<void>, deadlineMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), Math.max(0, deadlineMs));
+  });
+  const outcome = send.then(
+    () => 'sent' as const,
+    (err: unknown) => {
+      const code = err instanceof DomainError ? err.code : 'UNEXPECTED';
+      console.error(JSON.stringify({ level: 'error', event: 'sms_send_failed', code }));
+      return 'failed' as const;
+    },
+  );
+  try {
+    if ((await Promise.race([outcome, late])) === 'late') {
+      console.error(JSON.stringify({ level: 'error', event: 'sms_send_slow', deadline_ms: deadlineMs }));
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Runs `fn`, then waits until `ms` have passed since `started`, whether it returned or threw. The wait comes after the
+ * transaction has finished, so no connection is held while waiting. */
+async function atLeast<T>(started: number, ms: number, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } finally {
+    const rest = ms - (performance.now() - started);
+    if (rest > 0) await new Promise((resolve) => setTimeout(resolve, rest));
+  }
+}
 
 /**
  * Attaching a phone number to the account. Supabase Auth sends and checks the code (a phone change on the
  * signed-in user); the API owns the challenge row, the attempt cap, the resend and hourly limits, and the
  * account's verified phone. Mounted behind the auth and acting-role middleware.
  */
-export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv> {
+export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFloorMs' | 'smsSendDeadlineMs'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.post('/', async (c) => {
@@ -31,23 +69,38 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
     const phone = stringField(body, 'phone_e164');
     if (!PHONE.test(phone)) throw new DomainError('PHONE_INVALID');
     const token = bearerToken(c);
-    return runIdempotent<unknown, Issued>(
-      c,
-      'phone_challenge.issue',
-      { phone_e164: phone },
-      async (_tx, _op, issued) => {
-        await deps.verify.requestPhoneChange(token, phone);
-        return {
-          status: 201,
-          data: { challenge_id: issued.id, expires_at: issued.expiresAt, resend_after: issued.resendAfter },
-        };
-      },
-      {
-        prepare: (tx) => startChallenge(tx, { purpose: 'phone_attach', phoneE164: phone }),
-        // A send whose outcome is unknown is not repeated under the same key.
-        recordCodes: ['SMS_UNAVAILABLE'],
-        onReject: failIssue,
-      },
+    // Every outcome (sent, not sent, limited, provider failure, replay) takes the same least time (D181), and the send
+    // may use only what is left of it, so a registered number never answers later than an unregistered one.
+    const floor = deps.smsIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS;
+    const started = performance.now();
+    const sendBudget = () => {
+      const deadline = deps.smsSendDeadlineMs ?? ISSUE_SEND_DEADLINE_MS;
+      if (floor <= 0) return deadline; // no floor (tests): only the fixed deadline
+      return Math.min(deadline, floor - (performance.now() - started) - ISSUE_COMMIT_MARGIN_MS);
+    };
+    return atLeast(started, floor, () =>
+      runIdempotent<unknown, Issued>(
+        c,
+        'phone_challenge.issue',
+        { phone_e164: phone },
+        async (tx, _op, issued) => {
+          // D181 (SMS pumping): the challenge row and every limit count any number, but only a number staff
+          // registered (or recorded for staff) is sent a code. The response is identical either way, including a
+          // failed or slow send; verifying an unsent challenge fails like a wrong code.
+          const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
+          if (eligible[0]?.ok === true) {
+            await sendQuietly(deps.verify.requestPhoneChange(token, phone), sendBudget());
+          }
+          return {
+            status: 201,
+            data: { challenge_id: issued.id, expires_at: issued.expiresAt, resend_after: issued.resendAfter },
+          };
+        },
+        {
+          prepare: (tx) => startChallenge(tx, { purpose: 'phone_attach', phoneE164: phone }),
+          onReject: failIssue,
+        },
+      ),
     );
   });
 

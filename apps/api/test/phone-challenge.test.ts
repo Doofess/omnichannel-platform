@@ -2,19 +2,37 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
-  randomPhone,
+  randomPhone as rawPhone,
   seedAccount,
   seedAuthSession,
   seedBranch,
+  seedMember,
+  registerPhone,
+  seedOrg,
+  seedStaff,
   seedMemberActor,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { DisabledVerifyClient } from '../src/sms/verify-client.js';
+import { DisabledVerifyClient, FakeVerifyClient } from '../src/sms/verify-client.js';
 import { newUser as rawUser, signToken, testApp } from './support/harness.js';
 
 const { app, db, fake } = testApp();
 const disabled = testApp({ verify: new DisabledVerifyClient() });
+const padded = testApp({ smsIssueFloorMs: 400 });
+/** A provider that never answers: the send outlives its deadline. */
+class HangingVerifyClient extends FakeVerifyClient {
+  override async requestPhoneChange(userJwt: string, phoneE164: string): Promise<void> {
+    await super.requestPhoneChange(userJwt, phoneE164);
+    await new Promise<never>(() => {});
+  }
+}
+const hanging = testApp({ verify: new HangingVerifyClient(), smsIssueFloorMs: 400, smsSendDeadlineMs: 150 });
+// The fixed send deadline is far above the floor: the floor's remaining time must bound the wait instead.
+const hangingLong = testApp({ verify: new HangingVerifyClient(), smsIssueFloorMs: 400, smsSendDeadlineMs: 5000 });
 afterAll(async () => {
   await db.$client.end({ timeout: 1 });
+  await padded.db.$client.end({ timeout: 1 });
+  await hanging.db.$client.end({ timeout: 1 });
+  await hangingLong.db.$client.end({ timeout: 1 });
   await disabled.db.$client.end({ timeout: 1 });
 });
 beforeEach(() => {
@@ -38,8 +56,24 @@ function post(a: typeof app, path: string, token: string | undefined, body: unkn
   if (key !== null) headers['idempotency-key'] = key;
   return a.request(path, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 }
-const issue = (u: User, phone: string, key?: string | null, a = app) =>
-  post(a, ISSUE, u.token, { phone_e164: phone }, key);
+// D181: the code goes only to a registered number. Most tests need one that is sent to, so `randomPhone()` hands
+// out numbers that `issue` records as a staff phone first; `unregisteredPhone()` is never recorded.
+const toRegister = new Set<string>();
+const randomPhone = (): string => {
+  const p = rawPhone();
+  toRegister.add(p);
+  return p;
+};
+const unregisteredPhone = rawPhone;
+let orgId: Promise<string> | undefined;
+async function recordStaffPhone(phone: string) {
+  orgId ??= seedOrg();
+  await seedStaff(await orgId, phone);
+}
+async function issue(u: User, phone: string, key?: string | null, a = app) {
+  if (toRegister.delete(phone)) await recordStaffPhone(phone);
+  return post(a, ISSUE, u.token, { phone_e164: phone }, key);
+}
 const verify = (u: User, id: string, code: string, key?: string | null, a = app) =>
   post(a, `${ISSUE}/${id}/verify`, u.token, { code }, key);
 
@@ -171,13 +205,160 @@ describe('POST /auth/phone-challenges', () => {
     expect((await account(u.userId)).verified_phone_e164).toBe(other);
   });
 
-  it('Supabase reporting phone_exists is PHONE_ALREADY_BOUND and fails the challenge', async () => {
+  it('Supabase reporting phone_exists answers 201 like any number (D181): only a proven code learns the binding', async () => {
     const u = await newUser();
     fake.failNext('PHONE_ALREADY_BOUND');
     const phone = randomPhone();
-    await expectProblem(await issue(u, phone), 409, 'PHONE_ALREADY_BOUND');
+    expect((await issue(u, phone)).status).toBe(201);
     const [r] = await owner`select state from app.sms_challenges where account_id = ${u.userId}`;
-    expect(r?.['state']).toBe('failed');
+    expect(r?.['state']).toBe('open');
+  });
+});
+
+describe('POST /auth/phone-challenges: only registered numbers get a code (D181)', () => {
+  const unsent = (res: Response) => res.clone().text();
+
+  it('an unregistered number gets the same 201 shape, no send, a challenge row, and counts toward the limits', async () => {
+    const u = await newUser();
+    const phone = unregisteredPhone();
+    const res = await issue(u, phone);
+    expect(res.status).toBe(201);
+    const { data } = await json(res);
+    expect(Object.keys(data ?? {}).sort()).toEqual(['challenge_id', 'expires_at', 'resend_after']);
+    expect(fake.calls).toHaveLength(0);
+    expect(await challenge(data?.['challenge_id'] as string)).toMatchObject({ state: 'open', attempts: 0, phone_e164: phone });
+    // the resend wait applies to it like any other
+    await expectProblem(await issue(u, unregisteredPhone()), 429, 'RATE_LIMITED');
+  });
+
+  it('every issue takes at least the response floor, sent or not, so timing does not reveal registration', async () => {
+    const elapsed = async (phone: string) => {
+      const u = await newUser();
+      const t0 = performance.now();
+      const res = await issue(u, phone, undefined, padded.app);
+      expect(res.status).toBe(201);
+      return performance.now() - t0;
+    };
+    expect(await elapsed(unregisteredPhone())).toBeGreaterThanOrEqual(400);
+    expect(await elapsed(randomPhone())).toBeGreaterThanOrEqual(400);
+    expect(padded.fake.calls).toHaveLength(1);
+  });
+
+  it('a provider failure on a registered number answers like an unregistered one (no error code oracle)', async () => {
+    for (const code of ['SMS_UNAVAILABLE', 'RATE_LIMITED'] as const) {
+      const u = await newUser();
+      fake.failNext(code, code === 'RATE_LIMITED' ? 30 : undefined);
+      const res = await issue(u, randomPhone());
+      expect(res.status).toBe(201);
+      const { data } = await json(res);
+      expect((await challenge(data?.['challenge_id'] as string)).state).toBe('open');
+    }
+  });
+
+  it('a send that outlives its deadline still answers 201 within the floor', async () => {
+    const u = await newUser();
+    const t0 = performance.now();
+    const phone = randomPhone();
+    if (toRegister.delete(phone)) await recordStaffPhone(phone);
+    const res = await post(hanging.app, ISSUE, u.token, { phone_e164: phone });
+    const took = performance.now() - t0;
+    expect(res.status).toBe(201);
+    expect(took).toBeGreaterThanOrEqual(400);
+    expect(took).toBeLessThan(1500);
+  });
+
+  it('the send wait is bounded by the time left in the floor, not only by the fixed deadline', async () => {
+    const u = await newUser();
+    const phone = randomPhone();
+    if (toRegister.delete(phone)) await recordStaffPhone(phone);
+    const t0 = performance.now();
+    const res = await post(hangingLong.app, ISSUE, u.token, { phone_e164: phone });
+    const took = performance.now() - t0;
+    expect(res.status).toBe(201);
+    expect(took).toBeGreaterThanOrEqual(400);
+    expect(took).toBeLessThan(1500);
+  });
+
+  it('the hourly limits still count unregistered numbers', async () => {
+    const u = await newUser();
+    const phone = unregisteredPhone();
+    for (let i = 0; i < 5; i += 1) await aged(u.userId, u.sessionId, phone, 10 + i);
+    await expectProblem(await issue(u, phone), 429, 'RATE_LIMITED');
+    expect(fake.calls).toHaveLength(0);
+    const other = await newUser();
+    for (let i = 0; i < 5; i += 1) await aged(other.userId, other.sessionId, unregisteredPhone(), 10 + i);
+    await expectProblem(await issue(other, unregisteredPhone()), 429, 'RATE_LIMITED');
+  });
+
+  it('a registered member phone is sent to once', async () => {
+    const b = await seedBranch();
+    const phone = rawPhone();
+    await registerPhone(b, (await seedMember(b, { phone })).memberId);
+    const u = await newUser();
+    expect((await issue(u, phone)).status).toBe(201);
+    expect(fake.calls).toEqual([{ method: 'requestPhoneChange', args: [u.token, phone] }]);
+  });
+
+  it('a recorded staff phone is sent to', async () => {
+    const phone = rawPhone();
+    await seedStaff(await seedOrg(), phone);
+    const u = await newUser();
+    expect((await issue(u, phone)).status).toBe(201);
+    expect(count('requestPhoneChange')).toBe(1);
+  });
+
+  it('a member record that staff never registered, or a revoked one, is not sent to', async () => {
+    const b = await seedBranch();
+    const unlisted = rawPhone();
+    await seedMember(b, { phone: unlisted });
+    const revoked = rawPhone();
+    const { memberId } = await seedMember(b, { phone: revoked });
+    await registerPhone(b, memberId);
+    await owner`update app.member_records set admission_state = 'revoked' where id = ${memberId}`;
+    const u = await newUser();
+    expect((await issue(u, unlisted)).status).toBe(201);
+    await clearResend(u.userId);
+    expect((await issue(u, revoked)).status).toBe(201);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('the answer is byte-identical in shape for registered and unregistered numbers, and no code is returned', async () => {
+    const u = await newUser();
+    const a = await unsent(await issue(u, randomPhone()));
+    await clearResend(u.userId);
+    const b = await unsent(await issue(u, unregisteredPhone()));
+    const shape = (t: string) => t.replace(/[0-9a-f-]{36}/g, 'ID').replace(/"\d{4}-[^"]+"/g, 'TS');
+    expect(shape(a)).toBe(shape(b));
+  });
+
+  it('a replay of an unregistered issue returns the same challenge and still sends nothing', async () => {
+    const u = await newUser();
+    const phone = unregisteredPhone();
+    const key = randomUUID();
+    const first = await json(await issue(u, phone, key));
+    const second = await issue(u, phone, key);
+    expect(second.status).toBe(201);
+    expect((await json(second)).data?.['challenge_id']).toBe(first.data?.['challenge_id']);
+    expect(fake.calls).toHaveLength(0);
+    expect(await owner`select 1 from app.sms_challenges where account_id = ${u.userId}`).toHaveLength(1);
+  });
+
+  it('a number staff register after the first issue is sent to on a new issue once the wait is over', async () => {
+    const u = await newUser();
+    const phone = unregisteredPhone();
+    expect((await issue(u, phone)).status).toBe(201);
+    expect(fake.calls).toHaveLength(0);
+    await seedStaff(await seedOrg(), phone);
+    await clearResend(u.userId);
+    expect((await issue(u, phone)).status).toBe(201);
+    expect(count('requestPhoneChange')).toBe(1);
+  });
+
+  it('verifying an unregistered challenge fails like a wrong code, with no code that names registration', async () => {
+    const u = await newUser();
+    const { id } = await issued(u, unregisteredPhone());
+    await expectProblem(await verify(u, id, '000000'), 401, 'CHALLENGE_INVALID');
+    expect((await challenge(id)).attempts).toBe(1);
   });
 });
 
@@ -390,18 +571,16 @@ describe('send limits', () => {
     expect((await issue(u, phone, key)).status).toBe(201);
   });
 
-  it('Supabase rate limiting is RATE_LIMITED with its wait, fails the challenge and does not pin the key', async () => {
+  it('Supabase rate limiting is not passed on (D181): 201, the challenge stays open, the user resends later', async () => {
     const u = await newUser();
     const key = randomUUID();
     const phone = randomPhone();
     fake.failNext('RATE_LIMITED', 30);
     const res = await issue(u, phone, key);
-    await expectProblem(res, 429, 'RATE_LIMITED');
-    expect(res.headers.get('retry-after')).toBe('30');
+    expect(res.status).toBe(201);
+    expect(res.headers.get('retry-after')).toBeNull();
     const [r] = await owner`select state from app.sms_challenges where account_id = ${u.userId}`;
-    expect(r?.['state']).toBe('failed');
-    await clearResend(u.userId);
-    expect((await issue(u, phone, key)).status).toBe(201);
+    expect(r?.['state']).toBe('open');
   });
 
   it('the sixth send to one number within an hour is RATE_LIMITED across accounts', async () => {
@@ -464,15 +643,14 @@ describe('send limits', () => {
 });
 
 describe('without a provider', () => {
-  it('DisabledVerifyClient: SMS_UNAVAILABLE, the challenge is failed, and the rejection is pinned', async () => {
+  it('DisabledVerifyClient: the issue still answers 201 (D181: no error oracle) and the replay creates no new row', async () => {
     const u = await newUser();
     const key = randomUUID();
     const phone = randomPhone();
-    await expectProblem(await issue(u, phone, key, disabled.app), 503, 'SMS_UNAVAILABLE');
+    expect((await issue(u, phone, key, disabled.app)).status).toBe(201);
     const rows = await owner`select state from app.sms_challenges where account_id = ${u.userId}`;
-    expect(rows.map((r) => r['state'])).toEqual(['failed']);
-    // the same key replays the recorded rejection: no new challenge row
-    await expectProblem(await issue(u, phone, key, disabled.app), 503, 'SMS_UNAVAILABLE');
+    expect(rows.map((r) => r['state'])).toEqual(['open']);
+    expect((await issue(u, phone, key, disabled.app)).status).toBe(201);
     expect(await owner`select 1 from app.sms_challenges where account_id = ${u.userId}`).toHaveLength(1);
   });
 

@@ -4,10 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { expectSqlState, owner } from './support/db.js';
 import {
   randomPhone,
+  registerPhone,
   seedAccount,
   seedBranch,
+  seedMember,
   seedMemberActor,
   seedSession,
+  seedStaff,
   seedStaffActor,
   type Actor,
   type Branch,
@@ -262,6 +265,60 @@ describe('app.phone_bound_elsewhere', () => {
   });
 });
 
+describe('app.phone_sms_eligible (D181)', () => {
+  const eligible = (c: Ctx, phone: string) =>
+    inCtx(c, async (tx) => {
+      const [r] = await tx`select app.phone_sms_eligible(${phone}::text) as v`;
+      return r?.['v'] as boolean;
+    });
+
+  it('is true for a registered member phone and a recorded staff phone, false for any other number', async () => {
+    const me = { actor: await plainActor() };
+    const b = await seedBranch();
+    const memberPhone = randomPhone();
+    await registerPhone(b, (await seedMember(b, { phone: memberPhone })).memberId);
+    const staffPhone = randomPhone();
+    await seedStaff(b.orgId, staffPhone);
+    expect(await eligible(me, memberPhone)).toBe(true);
+    expect(await eligible(me, staffPhone)).toBe(true);
+    expect(await eligible(me, randomPhone())).toBe(false);
+  });
+
+  it('is false for a member record staff never registered in the phone registry', async () => {
+    const me = { actor: await plainActor() };
+    const phone = randomPhone();
+    await seedMember(await seedBranch(), { phone });
+    expect(await eligible(me, phone)).toBe(false);
+  });
+
+  it('ignores a revoked member, a staff member who is not active and one without a recorded phone', async () => {
+    const me = { actor: await plainActor() };
+    const b = await seedBranch();
+    const phone = randomPhone();
+    const { memberId } = await seedMember(b, { phone });
+    await registerPhone(b, memberId);
+    expect(await eligible(me, phone)).toBe(true);
+    await owner`update app.member_records set admission_state = 'revoked' where id = ${memberId}`;
+    expect(await eligible(me, phone)).toBe(false);
+
+    const staffPhone = randomPhone();
+    const staffId = await seedStaff(b.orgId, staffPhone);
+    expect(await eligible(me, staffPhone)).toBe(true);
+    await owner`update app.staff_members set state = 'disabled' where id = ${staffId}`;
+    expect(await eligible(me, staffPhone)).toBe(false);
+    await seedStaff(b.orgId, null);
+    expect(await eligible(me, randomPhone())).toBe(false);
+  });
+
+  it('needs a live actor session and an account context', async () => {
+    const me = { actor: await plainActor() };
+    const phone = randomPhone();
+    await seedStaff((await seedBranch()).orgId, phone);
+    await owner`update app.session_access set state = 'revoked' where id = ${me.actor.sessionId}`;
+    await expect(eligible(me, phone)).rejects.toThrow(/UNAUTHENTICATED/);
+  });
+});
+
 const phoneDigits = (n: number) => '97255' + String(Math.floor(Math.random() * 1e5)).padStart(5, '0') + String(n);
 
 describe('app.auth_user_phone', () => {
@@ -326,8 +383,8 @@ describe('function exposure', () => {
       select p.proname, p.prosecdef, p.proconfig, has_function_privilege('app_api', p.oid, 'EXECUTE') as api,
              has_function_privilege('public', p.oid, 'EXECUTE') as pub
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'app' and p.proname in ('sms_issue_wait', 'phone_bound_elsewhere', 'auth_user_phone', 'account_staff_grants')`;
-    expect(rows).toHaveLength(4);
+      where n.nspname = 'app' and p.proname in ('sms_issue_wait', 'phone_bound_elsewhere', 'phone_sms_eligible', 'auth_user_phone', 'account_staff_grants')`;
+    expect(rows).toHaveLength(5);
     for (const r of rows) {
       expect(r['prosecdef']).toBe(true);
       expect(r['proconfig']).toContain('search_path=""');

@@ -35,8 +35,8 @@
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 4278,
-      "sha256": "439e93c1212c1be3ae6a7abe512214d8639f28592757d144f854347f7982b83a"
+      "bytes": 4340,
+      "sha256": "3e785a14182c9e16c40d2e632cf6d7771cced12181a6a34a4a63a00408d20f69"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -200,8 +200,8 @@
     },
     {
       "path": "apps/api/src/routes/phone.ts",
-      "bytes": 4248,
-      "sha256": "6014f40bfd9f6a9dcfc38eae18b58cdbd0a2a0a0885d9014886f798cf67f455a"
+      "bytes": 6873,
+      "sha256": "5cb95c8542b05b3b69494f5f1b6f33bc6d074607bc09baeed44e034363bea144"
     },
     {
       "path": "apps/api/src/routes/staff.ts",
@@ -215,8 +215,8 @@
     },
     {
       "path": "apps/api/src/sms/limits.ts",
-      "bytes": 848,
-      "sha256": "74aa538442a27c0e9fe5ef5877612a087b7a10a3f24cf72e921da17a6eebecfb"
+      "bytes": 1508,
+      "sha256": "a2f8892b684f7990131fa998af04de4d4391af1a1b899f2f9d8cf372e1ebc75a"
     },
     {
       "path": "apps/api/src/sms/verify-client.ts",
@@ -230,8 +230,8 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 20079,
-      "sha256": "a1c92dea052c0fb1461e24a4e47b3848ba2d23a74c7eb909efde7f2976b3a924"
+      "bytes": 20469,
+      "sha256": "6e6f1b68f48efcbba7d04669d0a5565f807a4cf2d1965c7aa0702bda6db88625"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -335,8 +335,8 @@
     },
     {
       "path": "apps/api/test/phone-challenge.test.ts",
-      "bytes": 23850,
-      "sha256": "60880fa57decca4f26cc2ab14d16243cdc08d5c55aa8ce669c2c2ab0fc2775db"
+      "bytes": 31461,
+      "sha256": "1c3f7cf94964208792dfb06102222d91bb09d7d03c92a44aaeb84e170ea75449"
     },
     {
       "path": "apps/api/test/problem.test.ts",
@@ -365,8 +365,8 @@
     },
     {
       "path": "apps/api/test/support/harness.ts",
-      "bytes": 4641,
-      "sha256": "0ab01ade8435fc5b10ad38344f8773bfd6989966c9bbdcb6ed9ebf0a35be6c93"
+      "bytes": 4560,
+      "sha256": "bc6d3cc2c8f6cc6fc3a935c04d2a42d14e40f3e4439eece82989c902f63387ac"
     },
     {
       "path": "apps/api/test/token-crypto.test.ts",
@@ -380,8 +380,8 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 36705,
-      "sha256": "276ea08b7170acf5aa834464d5030d1756cf3ec91dec183d57ba9de17c10df10"
+      "bytes": 37429,
+      "sha256": "50e066a5b4883e68a0b08f641596fab20b076edec5bbbba497204a26cadb462a"
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
@@ -605,8 +605,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 144889,
-      "sha256": "89da91248a77745e09a0f2cc9252830c05801c25e8849ecc0c20df194235f47c"
+      "bytes": 145535,
+      "sha256": "98955e9f9f4c0248fa7104b867842ccc16e14a1d6e12490ebbe0e0f68e2b7f96"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -640,8 +640,8 @@
     },
     {
       "path": "docs/pilot/SCREEN_JOURNEYS.md",
-      "bytes": 21578,
-      "sha256": "8da1d08f4efeb539fe8707e05b2a46c56e3b08166e333ed75b266560e27dafcf"
+      "bytes": 21878,
+      "sha256": "f19fd5395d22ed177c04e954530dd3d46ad7fc5ee9cdd85ceae63ecd6aaa6196"
     },
     {
       "path": "docs/pilot/SMS_AND_SIGNIN_RESEARCH.md",
@@ -790,8 +790,8 @@
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
-      "bytes": 17963,
-      "sha256": "472cdd5a67a5e0a8f992cb1ebed08e3714ff0c04d7e5272a24e6f5e02ee8f82a"
+      "bytes": 18382,
+      "sha256": "3e8e441ba8b591da32ad86045e67582f0899c61fa73c4f45807dbeed52de5faa"
     },
     {
       "path": "packages/booking-domain/src/notice.ts",
@@ -860,8 +860,8 @@
     },
     {
       "path": "packages/booking-domain/test/messages.test.ts",
-      "bytes": 11795,
-      "sha256": "88b792b077e3b6caca594a28e70e10b0ab12283495f020d8e9c0ac48128c3332"
+      "bytes": 12038,
+      "sha256": "5d89c6ba2606a162557560bb7626f284ab88bbd36bcb229f0a0560a8bd62dad8"
     },
     {
       "path": "packages/booking-domain/test/notice.test.ts",
@@ -1104,6 +1104,11 @@
       "sha256": "9e430bf66f8e3310f0d7c82178f0c9aff038c9e39ca82da2006b344cb2ca036d"
     },
     {
+      "path": "supabase/migrations/20261020000100_sms_registered_only.sql",
+      "bytes": 1550,
+      "sha256": "6a9a61c6fdbad5ff1778c22019e28d2ca6b9a2dd471796fde790e8e9be7b26fa"
+    },
+    {
       "path": "tests/integration/db/actor-context.test.ts",
       "bytes": 13540,
       "sha256": "1c7408693e92bee59ba4615f1140935cfea7ecd186ed75b3ef52d365738070e3"
@@ -1245,8 +1250,8 @@
     },
     {
       "path": "tests/integration/db/sms-challenges.test.ts",
-      "bytes": 17457,
-      "sha256": "40c7773d82ead1350cb3d33e018f979b9e60ddf5f517d1bc547d4269fbf9fe00"
+      "bytes": 19605,
+      "sha256": "e22d9be44bdc51a4141f55ff7735a0ee47b5bd05fdfdca49b68caff6e2c26b61"
     },
     {
       "path": "tests/integration/db/staff-phone.test.ts",

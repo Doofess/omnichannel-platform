@@ -11,3 +11,15 @@ export const RESEND_AFTER_MS = 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 /** Sends per rolling hour, counted separately per account and per phone number (across all sessions). */
 export const MAX_PER_HOUR = 5;
+/**
+ * The least time an issue request takes, sent or not (D181). Only registered numbers reach the SMS provider, so without
+ * a floor the response time would tell a caller whether a number belongs to the gym.
+ */
+export const ISSUE_RESPONSE_FLOOR_MS = 2500;
+/**
+ * How long the issue request waits for the provider's send. It stays below the floor, so a slow send cannot stretch the
+ * response past it; a send still running then finishes in the background.
+ */
+export const ISSUE_SEND_DEADLINE_MS = 2000;
+/** Time kept back from the floor for the commit and the response after the send; the send waits at most for the rest. */
+export const ISSUE_COMMIT_MARGIN_MS = 300;
