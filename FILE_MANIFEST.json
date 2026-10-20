@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 177,
-      "sha256": "77c33a4a1f7bc2b8af2c99f407217a0313ee7f545a6daef58375642b7a687e8a"
+      "bytes": 199,
+      "sha256": "f0445e06b9ea695588a5367a23763c962da95e400e5c7d3f8f32311bc3aee1cd"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -499,6 +499,11 @@
       "sha256": "e9edf85e9d5cb6b1203e523694e9e19985bbeac4ffffe0b036b2ea5e8dae3b3d"
     },
     {
+      "path": "docs/HISTORY_COVERAGE.md",
+      "bytes": 7834,
+      "sha256": "12304a1ec0ade45d68125ba1a1f192f943c71ec964c101d89e5434415e87df78"
+    },
+    {
       "path": "docs/history/2026-10-11-planning-session.md",
       "bytes": 15056,
       "sha256": "08fee21d80f1712f4856832851d2c9465f54efead16e91de0b1e6d40425d14cc"
@@ -582,11 +587,6 @@
       "path": "docs/history/original-chat.md",
       "bytes": 91140,
       "sha256": "45f298377363112a3837882024fb6471f05bc69f368b67624c8228305f8cc9d0"
-    },
-    {
-      "path": "docs/HISTORY_COVERAGE.md",
-      "bytes": 7834,
-      "sha256": "12304a1ec0ade45d68125ba1a1f192f943c71ec964c101d89e5434415e87df78"
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
@@ -752,6 +752,11 @@
       "path": "docs/superpowers/plans/2026-10-19-pilot-foundation-domain-and-schema.md",
       "bytes": 49446,
       "sha256": "05bb13168f368bcee2e3eb1a3db10246b21116fa569cecf814ad447816692462"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-20-consultant-weekly-ahead.md",
+      "bytes": 16304,
+      "sha256": "eed8b077f11c73d8f0a40ee7f31ffcb920fcd91a324d406c6d7c49a5334db803"
     },
     {
       "path": "docs/superpowers/plans/2026-10-20-notifications.md",
