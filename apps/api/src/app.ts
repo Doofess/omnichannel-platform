@@ -15,6 +15,7 @@ import { importRoutes } from './routes/imports.js';
 import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
+import { providerAvailabilityRoutes } from './routes/provider-availability.js';
 import { staffChallengeRoutes } from './routes/staff.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
@@ -92,6 +93,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', bookingContactRoutes(deps));
   app.route('/api/v1', bookingReadRoutes(deps));
   app.route('/api/v1', bookingWriteRoutes(deps));
+  app.route('/api/v1', providerAvailabilityRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));
