@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
-import { PILOT_TIME_ZONE, periodSchedule, isPeriodEditable } from '../src/index.js';
+import { PILOT_TIME_ZONE, periodSchedule, isPeriodEditable, periodStartsToMaterialize, PERIOD_HORIZON_DAYS, DomainError } from '../src/index.js';
 
 const d = (s: string) => Temporal.PlainDate.from(s);
 const z = (s: string) => Temporal.Instant.from(s);
@@ -41,5 +41,34 @@ describe('periodSchedule', () => {
     const locksAt = z('2026-10-30T10:00Z');
     expect(isPeriodEditable(locksAt, locksAt.subtract({ seconds: 1 }))).toBe(true);
     expect(isPeriodEditable(locksAt, locksAt)).toBe(false);
+  });
+});
+
+describe('periodStartsToMaterialize', () => {
+  const str = (a: Temporal.PlainDate[]) => a.map(String);
+  it('horizon_constant', () => expect(PERIOD_HORIZON_DAYS).toBe(28));
+  it('weekly', () => {
+    expect(
+      str(periodStartsToMaterialize({ kind: 'weekly', anchorSunday: null, today: d('2027-01-06'), horizonDays: 28 })),
+    ).toEqual(['2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31']);
+  });
+  it('excludes_today_when_sunday', () => {
+    const r = str(periodStartsToMaterialize({ kind: 'weekly', anchorSunday: null, today: d('2027-01-10'), horizonDays: 28 }));
+    expect(r).not.toContain('2027-01-10');
+    expect(r[0]).toBe('2027-01-17');
+  });
+  it('two_weekly_aligned', () => {
+    expect(
+      str(periodStartsToMaterialize({ kind: 'two_weekly', anchorSunday: d('2027-01-03'), today: d('2027-01-06'), horizonDays: 28 })),
+    ).toEqual(['2027-01-17', '2027-01-31']);
+  });
+  it('two_weekly_null_anchor_throws', () => {
+    try {
+      periodStartsToMaterialize({ kind: 'two_weekly', anchorSunday: null, today: d('2027-01-06'), horizonDays: 28 });
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(DomainError);
+      expect((e as DomainError).code).toBe('CONFIGURATION_INCOMPLETE');
+    }
   });
 });
