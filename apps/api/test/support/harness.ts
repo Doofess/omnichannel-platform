@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey, type JWK } from 'jose';
 import { createApp, type AppDeps, type SupabaseVerifyClient } from '../../src/app.js';
 import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
@@ -79,6 +79,8 @@ export const testEnv: Env = {
   SUPABASE_JWT_ISSUER: ISSUER,
   SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
   REQUEST_DIGEST_KEY: 'k'.repeat(32),
+  // generated per test run; never a committed secret
+  PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
   VERIFY_MODE: 'fake',
   APPLE_ENABLED: false,
 };

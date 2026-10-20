@@ -1,0 +1,109 @@
+import { formFromAccount, type Form, type Language } from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
+import type { Temporal } from 'temporal-polyfill';
+import type { Tx } from '../db/client.js';
+
+// Who a notification can go to (§2.5, X8, X9). A member is a recipient whenever the member record exists in the branch:
+// the inbox is the member's, not the account's, so an unbound member still gets rows. `accountId` is what push needs
+// (Task 6): null when the binding is revoked or missing, or the account is not enabled. A staff member is a recipient
+// only while active and holding a live grant in the branch.
+
+export type Recipient = {
+  kind: 'member' | 'staff';
+  id: string;
+  accountId: string | null;
+  /** True when the member's live binding points at an account whose access is not enabled (disabled or locked). */
+  accountBlocked: boolean;
+  language: Language;
+  form: Form;
+  displayName: string;
+};
+
+type Row = {
+  id: string;
+  display_name: string;
+  account_id: string | null;
+  access_state: string | null;
+  language: string | null;
+  account_form: string | null;
+  own_form: string | null;
+};
+
+const toLanguage = (v: string | null): Language => (v === 'en' ? 'en' : 'he');
+
+export async function resolveRecipient(
+  tx: Tx,
+  who: { memberId: string } | { staffId: string },
+  branchId: string,
+): Promise<Recipient | null> {
+  if ('memberId' in who) {
+    const rows = await tx.execute<Row>(sql`
+      select m.id::text as id, c.display_name, b.account_id::text as account_id, a.access_state,
+             a.preferred_language as language, a.form_of_address as account_form, c.form_of_address as own_form
+      from app.member_records m
+      join app.customers c on c.id = m.customer_id
+      left join lateral (
+        select x.account_id from app.member_auth_bindings x
+        where x.member_id = m.id and x.revoked_at is null order by x.bound_at desc limit 1) b on true
+      left join app.app_accounts a on a.id = b.account_id
+      where m.id = ${who.memberId}::uuid and m.branch_id = ${branchId}::uuid`);
+    const r = rows[0];
+    if (r === undefined) return null;
+    return {
+      kind: 'member',
+      id: r.id,
+      accountId: r.account_id !== null && r.access_state === 'enabled' ? r.account_id : null,
+      accountBlocked: r.account_id !== null && r.access_state !== 'enabled',
+      language: toLanguage(r.language),
+      form: formFromAccount(r.account_form ?? r.own_form),
+      displayName: r.display_name,
+    };
+  }
+  const rows = await tx.execute<Row>(sql`
+    select s.id::text as id, s.display_name, s.account_id::text as account_id, a.access_state,
+           a.preferred_language as language, a.form_of_address as account_form, s.form_of_address as own_form
+    from app.staff_members s
+    left join app.app_accounts a on a.id = s.account_id
+    where s.id = ${who.staffId}::uuid and s.state = 'active'
+      and exists (select 1 from app.staff_role_grants g
+                  where g.staff_id = s.id and g.branch_id = ${branchId}::uuid and g.revoked_at is null)`);
+  const r = rows[0];
+  if (r === undefined) return null;
+  return {
+    kind: 'staff',
+    id: r.id,
+    accountId: r.account_id !== null && r.access_state === 'enabled' ? r.account_id : null,
+    accountBlocked: r.account_id !== null && r.access_state !== 'enabled',
+    language: toLanguage(r.language),
+    form: formFromAccount(r.account_form ?? r.own_form),
+    displayName: r.display_name,
+  };
+}
+
+/**
+ * May a new notice be written for this recipient? Not when they are no recipient (null), and not while their account's
+ * access is revoked. An unbound member (no account at all) still may (X9). Applies to members and staff at every insert.
+ */
+export function mayReceive(r: Recipient | null): r is Recipient {
+  return r !== null && !r.accountBlocked;
+}
+
+/** X8: a staff member hears about a member's appointment only as its current provider or the member's trainer at `at`. */
+export async function staffMayHear(
+  tx: Tx,
+  staffId: string,
+  branchId: string,
+  appointment: { memberId: string; providerStaffId: string },
+  at: Temporal.Instant,
+): Promise<Recipient | null> {
+  const recipient = await resolveRecipient(tx, { staffId }, branchId);
+  if (recipient === null) return null;
+  if (appointment.providerStaffId === staffId) return recipient;
+  const rows = await tx.execute<{ n: number }>(sql`
+    select count(*)::int as n from app.trainer_assignments a
+    where a.member_id = ${appointment.memberId}::uuid and a.branch_id = ${branchId}::uuid
+      and a.trainer_staff_id = ${staffId}::uuid
+      and a.valid_from <= ${at.toString()}::timestamptz
+      and (a.valid_until is null or a.valid_until > ${at.toString()}::timestamptz)`);
+  return rows[0]!.n > 0 ? recipient : null;
+}

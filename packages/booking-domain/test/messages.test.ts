@@ -1,0 +1,218 @@
+import { describe, it, expect } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
+import { render, formFromAccount, TEMPLATE_KEYS, type TemplateKey, type TemplateArgs, type Locale } from '../src/index.js';
+
+const at = (local: string) => Temporal.PlainDateTime.from(local).toZonedDateTime('Asia/Jerusalem').toInstant();
+const T = at('2026-11-10T08:05');
+const T2 = at('2026-11-12T17:30');
+
+const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
+  appointment_booked_by_staff: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T },
+  trainee_self_booked: { member_name: 'Avi', starts_at: T },
+  appointment_moved: { appointment_kind: 'trainer_session', provider_name: 'Dana', from: T, to: T2 },
+  appointment_handed_over_to_you: { member_name: 'Avi', other_trainer_name: 'Noa', starts_at: T },
+  appointment_handed_over_from_you: { member_name: 'Avi', other_trainer_name: 'Noa', starts_at: T },
+  appointment_duration_changed: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T, duration_minutes: 45 },
+  appointment_cancelled: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T, credit_outcome: 'returned' },
+  credit_low_1: { usable: 1 },
+  credit_low_0: { usable: 0 },
+  reminder_24h: { appointment_kind: 'trainer_session', counterpart_name: 'Dana', starts_at: T },
+  reminder_2h: { appointment_kind: 'trainer_session', counterpart_name: 'Dana', starts_at: T },
+  slots_published_trainer: { trainer_name: 'Dana', period_start: T },
+  slots_published_consultant: { consultant_name: 'Dana', period_start: T },
+};
+
+const EN: Locale = { language: 'en', form: 'slash' };
+const call = (key: TemplateKey, locale: Locale, args: unknown = ARGS[key], subject?: Locale['form']) =>
+  render(key, args as never, locale, subject);
+
+describe('render', () => {
+  it('covers_every_key', () => {
+    expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
+    expect(TEMPLATE_KEYS).toHaveLength(13);
+  });
+
+  for (const key of Object.keys(ARGS) as TemplateKey[]) {
+    it(`${key}_renders_non_empty_in_every_form_and_en`, () => {
+      const locales: Locale[] = [
+        { language: 'he', form: 'masculine' },
+        { language: 'he', form: 'feminine' },
+        { language: 'he', form: 'slash' },
+        EN,
+      ];
+      for (const locale of locales) {
+        const r = call(key, locale);
+        expect(r.title.trim().length).toBeGreaterThan(0);
+        expect(r.body.trim().length).toBeGreaterThan(0);
+        expect(r.title + r.body).not.toMatch(/undefined|\[object|\{[a-z_]+\}/);
+      }
+    });
+    it(`${key}_missing_args_throw`, () => {
+      expect(() => call(key, EN, {})).toThrow();
+    });
+  }
+
+  it('times_and_dates_are_local_hh_mm_and_dd_mm', () => {
+    // 2026-11-10T08:05 local is 06:05Z; no UTC leakage.
+    const he = call('appointment_booked_by_staff', { language: 'he', form: 'slash' });
+    const en = call('appointment_booked_by_staff', EN);
+    for (const r of [he, en]) {
+      expect(r.body).toContain('08:05');
+      expect(r.body).toContain('10/11');
+      expect(r.body).not.toContain('06:05');
+    }
+    expect(en.body).toContain('Dana');
+    const moved = call('appointment_moved', EN);
+    for (const s of ['10/11', '08:05', '12/11', '17:30']) expect(moved.body).toContain(s);
+  });
+
+  it('hebrew_agrees_with_reader_form', () => {
+    const m = call('reminder_2h', { language: 'he', form: 'masculine' });
+    const f = call('reminder_2h', { language: 'he', form: 'feminine' });
+    const n = call('reminder_2h', { language: 'he', form: 'slash' });
+    expect(new Set([JSON.stringify(m), JSON.stringify(f), JSON.stringify(n)]).size).toBe(3);
+    // The slash form (D152) is the fallback for prefer_not_to_say and unknown.
+    expect(n.body).toContain('מוכן/ה');
+    expect(m.body).not.toContain('מוכן/ה');
+    expect(f.body).not.toContain('מוכן/ה');
+  });
+
+  it('staff_text_about_member_uses_subject_form', () => {
+    const loc: Locale = { language: 'he', form: 'masculine' };
+    const m = call('trainee_self_booked', loc, ARGS.trainee_self_booked, 'masculine');
+    const f = call('trainee_self_booked', loc, ARGS.trainee_self_booked, 'feminine');
+    const n = call('trainee_self_booked', loc, ARGS.trainee_self_booked, 'slash');
+    const none = call('trainee_self_booked', loc, ARGS.trainee_self_booked);
+    expect(n.body).toContain('קבע/ה');
+    expect(new Set([m.body, f.body, n.body]).size).toBe(3);
+    // Unknown subject form never silently becomes masculine (D149).
+    expect(none).toEqual(n);
+    // The reader's own form does not change third-person words about the member.
+    const readerF = call('trainee_self_booked', { language: 'he', form: 'feminine' }, ARGS.trainee_self_booked, 'masculine');
+    expect(readerF).toEqual(m);
+    for (const r of [m, f, n]) expect(r.body).toContain('Avi');
+  });
+
+  it('member_facing_keys_never_mention_a_member_name', () => {
+    const memberFacing: TemplateKey[] = [
+      'appointment_booked_by_staff',
+      'appointment_moved',
+      'appointment_duration_changed',
+      'appointment_cancelled',
+      'credit_low_1',
+      'credit_low_0',
+    ];
+    for (const key of memberFacing) {
+      expect(Object.keys(ARGS[key])).not.toContain('member_name');
+      // An extra member_name arg is ignored, never rendered.
+      for (const locale of [EN, { language: 'he', form: 'feminine' } as Locale]) {
+        const r = call(key, locale, { ...ARGS[key], member_name: 'LEAKED' });
+        expect(r.title + r.body).not.toContain('LEAKED');
+      }
+    }
+  });
+
+  it('cancelled_has_four_distinct_credit_texts', () => {
+    const outcomes = ['returned', 'kept', 'override_reversed', 'none'] as const;
+    for (const language of ['he', 'en'] as const) {
+      const bodies = outcomes.map(
+        (credit_outcome) =>
+          call('appointment_cancelled', { language, form: 'slash' }, { ...ARGS.appointment_cancelled, credit_outcome }).body,
+      );
+      expect(new Set(bodies).size).toBe(4);
+    }
+    const reversed = call('appointment_cancelled', EN, { ...ARGS.appointment_cancelled, credit_outcome: 'override_reversed' });
+    expect(reversed.body).toContain('no workout was returned');
+    expect(() => call('appointment_cancelled', EN, { ...ARGS.appointment_cancelled, credit_outcome: 'bogus' })).toThrow();
+  });
+
+  it('handed_over_keys_name_the_other_trainer', () => {
+    const to = call('appointment_handed_over_to_you', EN);
+    const from = call('appointment_handed_over_from_you', EN);
+    expect(to.body).toContain('Noa');
+    expect(from.body).toContain('Noa');
+    expect(to.body).not.toEqual(from.body);
+  });
+
+  it('formFromAccount_maps_to_slash_fallback', () => {
+    expect(formFromAccount('masculine')).toBe('masculine');
+    expect(formFromAccount('feminine')).toBe('feminine');
+    expect(formFromAccount('prefer_not_to_say')).toBe('slash');
+    expect(formFromAccount(null)).toBe('slash');
+  });
+
+  it('credit_low_counts_workouts_left', () => {
+    expect(call('credit_low_1', EN).body).toMatch(/1 workout\b/);
+    expect(call('credit_low_0', EN).title).not.toEqual(call('credit_low_1', EN).title);
+  });
+
+  describe('consultant meetings', () => {
+    const MEETING_KEYS = [
+      'appointment_booked_by_staff',
+      'appointment_moved',
+      'appointment_duration_changed',
+      'appointment_cancelled',
+      'reminder_24h',
+      'reminder_2h',
+    ] as const;
+    const meetingArgs = (key: (typeof MEETING_KEYS)[number]) => ({
+      ...ARGS[key],
+      appointment_kind: 'consultant_meeting',
+      ...(key === 'appointment_cancelled' ? { credit_outcome: 'none' } : {}),
+    });
+    const locales: Locale[] = [
+      { language: 'he', form: 'masculine' },
+      { language: 'he', form: 'feminine' },
+      { language: 'he', form: 'slash' },
+      EN,
+    ];
+
+    for (const key of MEETING_KEYS) {
+      it(`${key}_says_meeting_not_workout`, () => {
+        for (const locale of locales) {
+          const r = call(key, locale, meetingArgs(key));
+          const text = r.title + ' ' + r.body;
+          if (locale.language === 'he') {
+            expect(text).toContain('פגישה');
+            expect(text).not.toContain('אימון');
+          } else {
+            expect(text.toLowerCase()).toContain('meeting');
+            expect(text.toLowerCase()).not.toContain('workout');
+          }
+          const session = call(key, locale);
+          expect(session.title + session.body).not.toEqual(text);
+        }
+      });
+    }
+
+    it('hebrew_agrees_with_the_feminine_noun', () => {
+      const he: Locale = { language: 'he', form: 'slash' };
+      const cancelled = call('appointment_cancelled', he, meetingArgs('appointment_cancelled'));
+      expect(cancelled.title).toBe('הפגישה בוטלה');
+      expect(cancelled.body).toContain('בוטלה.');
+      expect(call('appointment_cancelled', he).title).toBe('האימון בוטל');
+      expect(call('appointment_booked_by_staff', he, meetingArgs('appointment_booked_by_staff')).title).toBe('נקבעה לך פגישה');
+      expect(call('appointment_moved', he, meetingArgs('appointment_moved')).body).toContain('הועברה');
+      expect(call('reminder_2h', he, meetingArgs('reminder_2h')).body).toContain('מתחילה');
+      expect(call('reminder_2h', he, meetingArgs('reminder_2h')).title).toBe('הפגישה מתקרבת');
+    });
+
+    it('consultant_meeting_with_a_credit_outcome_other_than_none_throws', () => {
+      for (const credit_outcome of ['returned', 'kept', 'override_reversed']) {
+        for (const locale of locales) {
+          expect(() =>
+            call('appointment_cancelled', locale, { ...meetingArgs('appointment_cancelled'), credit_outcome }),
+          ).toThrowError(expect.objectContaining({ code: 'INVALID_REQUEST' }));
+        }
+      }
+    });
+
+    it('missing_or_bad_appointment_kind_throws', () => {
+      for (const key of MEETING_KEYS) {
+        const { appointment_kind: _omit, ...rest } = ARGS[key] as Record<string, unknown>;
+        expect(() => call(key, EN, rest)).toThrow();
+        expect(() => call(key, EN, { ...rest, appointment_kind: 'class' })).toThrow();
+      }
+    });
+  });
+});

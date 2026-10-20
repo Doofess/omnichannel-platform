@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parsePushTokenKey } from './notify/token-crypto.js';
 
 const EnvSchema = z
   .object({
@@ -7,6 +8,18 @@ const EnvSchema = z
     SUPABASE_JWT_ISSUER: z.string().min(1).optional(),
     SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
     REQUEST_DIGEST_KEY: z.string().min(32),
+    // base64 of exactly 32 bytes: AES-256-GCM key for push tokens, root of the fingerprint key
+    PUSH_TOKEN_KEY: z.string().refine(
+      (v) => {
+        try {
+          parsePushTokenKey(v);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Must be base64 of exactly 32 bytes.' },
+    ),
     VERIFY_MODE: z.enum(['supabase', 'fake', 'disabled']),
     APPLE_ENABLED: z
       .enum(['true', 'false'])

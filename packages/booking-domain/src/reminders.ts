@@ -14,7 +14,7 @@ const SEVEN = Temporal.PlainTime.from('07:00');
 const TWENTY_TWO = Temporal.PlainTime.from('22:00');
 
 /** Quiet hours (D109): [22:00,24:00) and [00:00,07:00) are held to the next local 07:00. */
-function applyQuietHours(nominal: Temporal.Instant, timeZone: string): Temporal.Instant {
+export function applyQuietHours(nominal: Temporal.Instant, timeZone: string): Temporal.Instant {
   const time = nominal.toZonedDateTimeISO(timeZone).toPlainTime();
   const date = localDateOf(nominal, timeZone);
   if (Temporal.PlainTime.compare(time, TWENTY_TWO) >= 0) {

@@ -267,13 +267,28 @@ export async function bookAppointment(
             app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${operationId}::uuid)`);
 
   // No RETURNING here: the outbox is readable by the operator only, so a member's insert could not return the row.
-  const payload = JSON.stringify({ appointment_id: appointmentId, member_id: memberId });
+  // payload v2 (X12): how the booking was funded and what the member can still use afterwards (null for a meeting).
+  // `usable_after` counts the packages that can fund a session on this start's local date, after the debit above.
+  let usableAfter: number | null = null;
+  if (type.kind === 'trainer_session') {
+    const startDate = localDateOf(startsAt, PILOT_TIME_ZONE);
+    usableAfter = (await memberPackages(tx, memberId))
+      .filter((p) => p.expiresOn === null || Temporal.PlainDate.compare(startDate, p.expiresOn) <= 0)
+      .reduce((sum, p) => sum + Math.max(p.count - p.used, 0), 0);
+  }
+  const payload = JSON.stringify({
+    appointment_id: appointmentId,
+    member_id: memberId,
+    funded_by: type.kind === 'trainer_session' ? (overrideId === null ? 'package' : 'override') : null,
+    usable_after: usableAfter,
+  });
   await tx.execute(sql`
     insert into app.outbox_events
       (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
        payload, dedup_key, occurred_at, available_at)
     values (${randomUUID()}::uuid, ${orgId}::uuid, ${branchId}::uuid, 'appointment', ${appointmentId}::uuid, 1,
-            'appointment.created', 1, ${payload}::text::jsonb, ${`appointment.created:${appointmentId}:1`}, now(), now())`);
+            'appointment.created', 2, ${payload}::text::jsonb, ${`appointment.created:${appointmentId}:1`},
+            ${lockedNow.toString()}::timestamptz, ${lockedNow.toString()}::timestamptz)`);
 
   const row = await getAppointment(tx, appointmentId, now);
   if (row === undefined) throw new DomainError('INTERNAL_ERROR');

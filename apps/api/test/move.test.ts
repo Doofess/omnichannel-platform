@@ -380,6 +380,25 @@ describe('POST /appointments/:id/move: the past (D141)', () => {
     }
     expect((await row(id)).version).toBe(1);
   });
+
+  it('the moved event carries the clock read after the availability-period locks (Codex T3 #2)', async () => {
+    const m = await newMember();
+    const id = await session(m);
+    const afterLocks = instant(nowIso).add({ minutes: 30 });
+    lateSkip = 1;
+    lateIso = afterLocks.toString();
+    try {
+      const res = await move(w.trainerA, 'trainer', id, mv(1, target()));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    } finally {
+      lateIso = null;
+      lateSkip = 0;
+    }
+    const [ev] = await owner`
+      select occurred_at = ${afterLocks.toString()}::timestamptz as occurred, available_at = ${afterLocks.toString()}::timestamptz as available
+      from app.outbox_events where aggregate_id = ${id} and event_kind = 'appointment.moved'`;
+    expect(ev).toEqual({ occurred: true, available: true });
+  });
 });
 
 // =============================================================================================================

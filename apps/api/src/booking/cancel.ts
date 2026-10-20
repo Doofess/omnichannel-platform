@@ -157,7 +157,7 @@ export async function cancelAppointment(
        payload, dedup_key, occurred_at, available_at)
     values (gen_random_uuid(), ${orgId}::uuid, ${branchId}::uuid, 'appointment', ${id}::uuid, ${newVersion}::int,
             'appointment.cancelled', 1, ${payload}::text::jsonb, ${`appointment.cancelled:${id}:${newVersion}`},
-            now(), now())`);
+            ${lockedNow.toString()}::timestamptz, ${lockedNow.toString()}::timestamptz)`);
 
   if (afterStart) {
     // Only a manager gets here (assertCan): the correction of a session that has started is audited (D141).

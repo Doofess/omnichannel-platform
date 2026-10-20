@@ -18,6 +18,8 @@ export interface PageInfo {
   next_cursor: string | null;
   has_more: boolean;
   as_of: string;
+  /** Inbox only: where the next `since` poll starts, early enough to catch rows committed after this read. */
+  next_since?: string;
 }
 
 // List envelope (§5.1): {data: [...], page: {next_cursor, has_more, as_of}, request_id}.
