@@ -80,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/containment.ts",
-      "bytes": 3328,
-      "sha256": "14b647284d456526e18391d71fb4685e6e3b5aa20e3b588780c654de17921365"
+      "bytes": 4651,
+      "sha256": "1387ac3a3cb2c370e87170a1bb3de885ce01200967b57bba30b2314ff9b2db4e"
     },
     {
       "path": "apps/api/src/booking/load.ts",
@@ -90,8 +90,8 @@
     },
     {
       "path": "apps/api/src/booking/move.ts",
-      "bytes": 15288,
-      "sha256": "c03d8d99930ce182aff9fd6b4a156c26eac509dab18e345516dbbf53684dd34c"
+      "bytes": 16901,
+      "sha256": "9a454812a136eafbcaf8e652696527ba6a9c436f4b33b1d72a8bab539f57ca92"
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
@@ -370,8 +370,8 @@
     },
     {
       "path": "apps/api/test/provider-availability-write.test.ts",
-      "bytes": 26986,
-      "sha256": "81c26e6439d3e6ffd03c3d7e2c0313cd1ca31ee4afb3ef596cca18766a18b4f4"
+      "bytes": 30170,
+      "sha256": "43180ded7ae4d4188f8a86a0dd1aef2e4789f526c9048a72b5f0f886917800a1"
     },
     {
       "path": "apps/api/test/provider-settings-write.test.ts",
@@ -766,7 +766,7 @@
     {
       "path": "docs/STATUS.md",
       "bytes": 21859,
-      "sha256": "b27e1f0d1f995a9fafb22d37f52e429adc41b2d8f7deb20b32d8abd0313092e0"
+      "sha256": "f5121ef313cf94e97f8328838533c0b20d0628cff9c5bd819e8d99639db27553"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -821,7 +821,7 @@
     {
       "path": "docs/WORKLOG.md",
       "bytes": 57041,
-      "sha256": "88ff9bc4c5e0f89ff13965f7770ccb47f3b031cc0c08684a73c3a845f776d525"
+      "sha256": "07b561831308f491650a1d82348494e4770b1dab7973223f7d5be3ae5a897988"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1210,8 +1210,8 @@
     },
     {
       "path": "supabase/migrations/20261020000500_provider_availability_edits.sql",
-      "bytes": 18695,
-      "sha256": "c0c018ad6a8678514d312025e52919464f960747fcbcb8d1527ddec198b6c8ce"
+      "bytes": 19295,
+      "sha256": "8c946334b84ab7c431f4b070f8c4c837c910d731c69e80d87692bec1fe0f5076"
     },
     {
       "path": "tests/integration/db/actor-context.test.ts",
