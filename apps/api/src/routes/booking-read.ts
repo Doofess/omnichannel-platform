@@ -39,6 +39,7 @@ import {
 } from '../booking/load.js';
 import { INSTANT, assembleWindows } from '../booking/assemble.js';
 import { toAppointment } from '../booking/project.js';
+import { waUrl } from '../booking/whatsapp.js';
 import { withActor, type Tx } from '../db/client.js';
 import { UUID, idParam } from '../http/body.js';
 import { InvalidRequestError } from '../http/problem.js';
@@ -56,10 +57,10 @@ const STATUSES = ['confirmed', 'cancelled'] as const;
 
 type Query = Record<string, string>;
 
-function invalid(field: string, message: string): never {
+export function invalid(field: string, message: string): never {
   throw new InvalidRequestError([{ field, message }]);
 }
-function uuidParam(q: Query, name: string): string | undefined {
+export function uuidParam(q: Query, name: string): string | undefined {
   const v = q[name];
   if (v === undefined) return undefined;
   if (!UUID.test(v)) invalid(name, 'Must be a UUID.');
@@ -81,7 +82,7 @@ function boolParam(q: Query, name: string): boolean | undefined {
   return v === 'true';
 }
 /** An RFC 3339 instant with an explicit offset; a bare local time is not an instant. */
-function instantParam(q: Query, name: string, required: boolean): Temporal.Instant | undefined {
+export function instantParam(q: Query, name: string, required: boolean): Temporal.Instant | undefined {
   const v = q[name];
   if (v === undefined) return required ? invalid(name, 'Required.') : undefined;
   if (!INSTANT.test(v)) invalid(name, 'Must be an RFC 3339 timestamp with an offset.');
@@ -92,14 +93,14 @@ function instantParam(q: Query, name: string, required: boolean): Temporal.Insta
   }
 }
 /** `from < to`, and a span of at most 31 days when `capped` (X12: TIME_RANGE_INVALID). */
-function assertRange(from: Temporal.Instant, to: Temporal.Instant, capped: boolean): void {
+export function assertRange(from: Temporal.Instant, to: Temporal.Instant, capped: boolean): void {
   if (Temporal.Instant.compare(from, to) >= 0) throw new DomainError('TIME_RANGE_INVALID');
   if (capped && to.epochNanoseconds - from.epochNanoseconds > RANGE_NS) throw new DomainError('TIME_RANGE_INVALID');
 }
-function nowOf(deps: Pick<AppDeps, 'now'>): Temporal.Instant {
+export function nowOf(deps: Pick<AppDeps, 'now'>): Temporal.Instant {
   return Temporal.Instant.fromEpochMilliseconds((deps.now?.() ?? new Date()).getTime());
 }
-function ts(i: Temporal.Instant): string {
+export function ts(i: Temporal.Instant): string {
   return i.toString();
 }
 const later = (a: Temporal.Instant, b: Temporal.Instant): Temporal.Instant => (Temporal.Instant.compare(a, b) >= 0 ? a : b);
@@ -109,8 +110,7 @@ function branchProjection(b: BranchRow): Record<string, unknown> {
   const out: Record<string, unknown> = { id: b.id, name_he: b.name_he };
   if (b.name_en !== null) out['name_en'] = b.name_en;
   out['timezone'] = b.timezone;
-  // wa.me takes the number without the leading plus
-  out['whatsapp_contact_url'] = b.whatsapp_phone_e164 === null ? null : `https://wa.me/${b.whatsapp_phone_e164.replace(/^\+/, '')}`;
+  out['whatsapp_contact_url'] = b.whatsapp_phone_e164 === null ? null : waUrl(b.whatsapp_phone_e164);
   return out;
 }
 

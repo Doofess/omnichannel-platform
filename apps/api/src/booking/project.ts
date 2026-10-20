@@ -1,6 +1,20 @@
-import { allowedActions } from '@omni/booking-domain';
+import { allowedActions, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import type { AppointmentRow, Viewer } from './load.js';
+
+export function actorOf(viewer: Viewer, row: AppointmentRow): Actor {
+  return { role: viewer.role, staffId: viewer.staffId, memberId: viewer.memberId, trainsMember: row.trains_member };
+}
+
+export function factsOf(row: AppointmentRow): ApptFacts {
+  return {
+    kind: row.kind,
+    providerStaffId: row.provider_staff_id,
+    memberId: row.member_id,
+    status: row.status,
+    startsAt: Temporal.Instant.from(row.starts_at),
+  };
+}
 
 /**
  * The Appointment projection for one viewer. It never carries the organization id, override reasons, or anyone
@@ -29,22 +43,7 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
     status: row.status,
     version: row.version,
     history,
-    allowed_actions: allowedActions(
-      {
-        role: viewer.role,
-        staffId: viewer.staffId,
-        memberId: viewer.memberId,
-        trainsMember: row.trains_member,
-      },
-      {
-        kind: row.kind,
-        providerStaffId: row.provider_staff_id,
-        memberId: row.member_id,
-        status: row.status,
-        startsAt: Temporal.Instant.from(row.starts_at),
-      },
-      now,
-    ),
+    allowed_actions: allowedActions(actorOf(viewer, row), factsOf(row), now),
   };
 
   if (row.kind === 'trainer_session' && row.credit_found) {
