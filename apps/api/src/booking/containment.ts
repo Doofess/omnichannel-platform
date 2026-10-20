@@ -8,10 +8,36 @@ import { periodsOverlapping, publishedWindows, type PeriodRow } from './load.js'
 // The containment rule shared by booking and moving: the target range must lie inside one candidate window of the
 // provider, assembled exactly as GET /availability offers it (published windows clipped to the branch hours, plus the
 // effective draft windows for staff). The periods that overlap the range are locked FOR SHARE first (X2-X4).
+//
+// Period lock order: every path that locks more than one availability period takes them in ascending id. The template
+// edit (app.lock_availability_edit) locks every draft period of a profile FOR UPDATE in id order, so a booking or move
+// that took two periods in any other order (starts_on) could wait on one the edit holds while holding one the edit
+// wants next: a deadlock (40P01, a 503). Sorting here, and in move.ts for its source period, removes the cycle.
 
 export async function lockScope(tx: Tx, memberId: string, providerStaffId: string, periodId: string | null): Promise<void> {
   await tx.execute(sql`select app.lock_booking_scope(${memberId}::uuid, ${providerStaffId}::uuid, ${periodId}::uuid)`);
 }
+
+/** The ids of the periods of the profile that overlap [startsAt, endsAt), ascending: the order every period lock uses. */
+export async function periodIdsForRange(
+  tx: Tx,
+  branchId: string,
+  profileId: string,
+  startsAt: Temporal.Instant,
+  endsAt: Temporal.Instant,
+): Promise<string[]> {
+  const periods = await periodsOverlapping(
+    tx,
+    branchId,
+    profileId,
+    localDateOf(startsAt, PILOT_TIME_ZONE),
+    localDateOf(endsAt.subtract({ nanoseconds: 1 }), PILOT_TIME_ZONE),
+  );
+  return periods.map((p) => p.id).sort(compareIds);
+}
+
+/** Ascending by id, the order Postgres sorts uuids in (bytewise on the lowercase hex text). */
+export const compareIds = (x: string, y: string): number => (x < y ? -1 : x > y ? 1 : 0);
 
 /**
  * The window of `providerStaffId` that contains [startsAt, endsAt), or a DomainError: PERIOD_UNPUBLISHED when no period
@@ -35,7 +61,8 @@ export async function containingWindow(
   const toDate = localDateOf(a.endsAt.subtract({ nanoseconds: 1 }), PILOT_TIME_ZONE);
   let periods: PeriodRow[] = await periodsOverlapping(tx, a.branchId, a.profileId, fromDate, toDate);
   if (periods.length > 0) {
-    for (const p of periods) await lockScope(tx, a.memberId, a.providerStaffId, p.id);
+    // ascending id, never starts_on: see the header
+    for (const id of periods.map((p) => p.id).sort(compareIds)) await lockScope(tx, a.memberId, a.providerStaffId, id);
     periods = await periodsOverlapping(tx, a.branchId, a.profileId, fromDate, toDate); // a publication may have landed meanwhile
   }
   const published = periods.filter((p) => p.state === 'published_locked');

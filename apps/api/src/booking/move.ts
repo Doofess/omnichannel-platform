@@ -13,7 +13,7 @@ import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, OverlapConfirmationRequiredError, VersionConflictError } from '../http/problem.js';
-import { containingWindow, lockScope } from './containment.js';
+import { compareIds, containingWindow, lockScope, periodIdsForRange } from './containment.js';
 import { getAppointment, loadProfile, loadViewer, memberBusy, type AppointmentRow, type Viewer } from './load.js';
 import { overlapToken, overlapTokenMatches } from './overlap-token.js';
 
@@ -107,17 +107,34 @@ async function change(
   check(body.action, first, viewer, now);
 
   const targetProvider = body.provider_staff_id ?? first.provider_staff_id;
-  // The SOURCE period is locked (FOR SHARE, with the member and provider scope) before the row, in the order a booking
-  // and a publication use: publication takes the period FOR UPDATE and then updates the appointment rows of that period,
-  // so a move holding the row while waiting for the period would deadlock with it (40P01), and a move out of the period
-  // that never locked it could be missed by the publication's snapshot. The row's period is read unlocked and
-  // re-checked under the row lock. The target period is locked later, by containingWindow.
+  // The period locks come before the row lock, in the order a booking and a publication use: publication takes the period
+  // FOR UPDATE and then updates the appointment rows of that period, so a move holding the row while waiting for the
+  // period would deadlock with it (40P01), and a move out of the period that never locked it could be missed by the
+  // publication's snapshot. They are taken in ascending id over the union of the SOURCE period and the periods the
+  // TARGET range overlaps, because a template edit locks all of a profile's draft periods FOR UPDATE in id order: a move
+  // that held the source and then asked for a lower-id target would deadlock with it. The source is read unlocked, the
+  // target range comes from the body and the unlocked row; both are re-checked under the row lock below.
   const source = await tx.execute<{ period_id: string }>(
     sql`select a.availability_period_id::text as period_id from app.appointments a where a.id = ${id}::uuid`,
   );
   if (source[0] === undefined) throw new DomainError('NOT_FOUND');
   const sourcePeriod = source[0].period_id;
-  await lockScope(tx, first.member_id, targetProvider, sourcePeriod);
+  const firstKind = first.kind === 'trainer_session' ? 'trainer' : 'consultant';
+  const targetPeriods = async (from: AppointmentRow): Promise<string[]> => {
+    // a malformed start, an unknown provider: nothing to pre-lock; the checks below refuse the request
+    const profile = await loadProfile(tx, branchId, targetProvider, firstKind);
+    if (profile === undefined) return [];
+    let range: { startsAt: Temporal.Instant; endsAt: Temporal.Instant };
+    try {
+      const startsAt = Temporal.Instant.from(body.action === 'move' ? body.starts_at! : from.starts_at);
+      range = { startsAt, endsAt: startsAt.add({ minutes: body.duration_minutes ?? from.duration_minutes }) };
+    } catch {
+      return [];
+    }
+    return periodIdsForRange(tx, branchId, profile.profile_id, range.startsAt, range.endsAt);
+  };
+  const toLock = [...new Set([sourcePeriod, ...(await targetPeriods(first))])].sort(compareIds);
+  for (const periodId of toLock) await lockScope(tx, first.member_id, targetProvider, periodId);
   const locked = await tx.execute<{ id: string; period_id: string; version: number }>(
     sql`select a.id::text as id, a.availability_period_id::text as period_id, a.version::int as version
         from app.appointments a where a.id = ${id}::uuid for update`,
@@ -132,6 +149,9 @@ async function change(
   const lockedNow = await clock();
   check(body.action, row, viewer, lockedNow);
   if (body.expected_version !== row.version) throw new VersionConflictError(row.version);
+  // The target periods, recomputed from the locked row (a duration change reads its length from it): any period not
+  // already locked above would be locked after the row, out of order, so the request is refused as a conflict instead.
+  if ((await targetPeriods(row)).some((periodId) => !toLock.includes(periodId))) throw new VersionConflictError(row.version);
 
   // ---- the target range
   const handOff = targetProvider !== row.provider_staff_id;

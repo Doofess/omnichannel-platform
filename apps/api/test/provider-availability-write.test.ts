@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
+  bookConsultantMeeting,
   insertAppointment,
   seedBranch,
   seedMemberActor,
@@ -574,4 +575,80 @@ describe('edits and in-flight bookings (D129)', () => {
       await booking.catch(() => undefined);
     }
   });
+});
+
+describe('availability period lock order (Plan 7 final review)', () => {
+  it('a move into a lower-id draft week does not deadlock with an edit that locks that week first', async () => {
+    const { person, prof } = await newProvider('consultant');
+    await addTemplate(b, prof, 'weekly_ahead', [[1, '10:00', '12:00']]);
+    const weeks = [
+      { start: '2027-01-10', monday: '2027-01-11' },
+      { start: '2027-01-17', monday: '2027-01-18' },
+    ];
+    const made = [
+      { ...weeks[0]!, id: await seedPeriod(b, prof, weeks[0]!.start) },
+      { ...weeks[1]!, id: await seedPeriod(b, prof, weeks[1]!.start) },
+    ].sort((x, y) => (x.id < y.id ? -1 : 1));
+    const pt = made[0]!; // the move target: the lower id
+    const ps = made[1]!; // the move source: the higher id
+    const booker = await seedMemberActor(b);
+    const apptId = await bookConsultantMeeting(owner, b, {
+      memberId: booker.memberId,
+      staffId: person.staffId,
+      profileId: prof,
+      typeId: typeC,
+      periodId: ps.id,
+      startsAt: at(ps.monday, '10:00'),
+      minutes: 30,
+      accountId: person.accountId,
+    });
+
+    // E plays the template edit: it holds the target period FOR UPDATE, then asks for the source period
+    let ePid = 0;
+    let eHolds!: () => void;
+    const eHoldsSignal = new Promise<void>((r) => (eHolds = r));
+    let proceed!: () => void;
+    const proceedGate = new Promise<void>((r) => (proceed = r));
+    let eError: { code?: string } | undefined;
+    const edit = owner
+      .begin(async (tx) => {
+        const [me] = await tx`select pg_backend_pid()::int as pid`;
+        ePid = me!['pid'] as number;
+        await tx`select 1 from app.availability_periods where id = ${pt.id} for update`;
+        eHolds();
+        await proceedGate;
+        await tx`select 1 from app.availability_periods where id = ${ps.id} for update`;
+      })
+      .catch((e: { code?: string }) => {
+        eError = e;
+      });
+    try {
+      await eHoldsSignal;
+      const moving = send('POST', receptionist, 'receptionist', `appointments/${apptId}/move`, {
+        starts_at: at(pt.monday, '11:00'),
+        expected_version: 1,
+        confirmed: false,
+        reason: 'rescheduled',
+      });
+      // wait until the move's transaction is blocked behind E
+      let blocked = false;
+      for (let i = 0; i < 100 && !blocked; i += 1) {
+        const [r] = await owner`
+          select count(*)::int as n from pg_stat_activity
+          where wait_event_type = 'Lock' and ${ePid}::int = any(pg_blocking_pids(pid))`;
+        blocked = (r!['n'] as number) > 0;
+        if (!blocked) await new Promise((res) => setTimeout(res, 50));
+      }
+      expect(blocked).toBe(true);
+      proceed(); // E now asks for the source period
+      await edit;
+      const res = await moving;
+      expect(eError?.code, 'the edit must not be a deadlock victim').toBeUndefined();
+      expect(res.status, JSON.stringify(res.body)).not.toBe(503);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    } finally {
+      proceed();
+      await edit;
+    }
+  }, 30_000);
 });

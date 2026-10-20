@@ -179,11 +179,16 @@ GRANT EXECUTE ON FUNCTION app.availability_edit_lock_key(uuid) TO app_api, app_w
 -- table's UPDATE policy and the owner-only locks are not the caller's to take, so the function (SECURITY DEFINER)
 -- re-verifies the caller and takes them itself.
 --
--- Lock order, the same as app.lock_booking_scope and app.worker_lock_period take theirs, so no two of them wait on
--- each other in a cycle: the profile's advisory lock (shared; bookings never take it, the materializer takes it
--- exclusive and holds no other lock of this list); the branch_pilot_settings row FOR SHARE; the period(s) FOR UPDATE, ordered by id; the
--- template FOR UPDATE. A booking holds its period FOR SHARE, so an edit waits for the booking to commit and then
--- sees it, and a booking that starts later waits for the edit. Released at commit or rollback.
+-- Lock order. The invariant that keeps the edit, bookings, moves and the worker from waiting on each other in a cycle:
+-- every path that locks more than one availability period takes them in ascending id, and none takes a period lock
+-- after a lock that an edit could be waiting behind. This function takes: the profile's advisory lock (shared; bookings
+-- never take it, the materializer takes it exclusive and holds no other lock of this list); the branch_pilot_settings
+-- row FOR SHARE (as app.lock_booking_scope and app.worker_lock_period do); the period(s) FOR UPDATE, ordered by id; the
+-- template FOR UPDATE. The booking side keeps its end: app.lock_booking_scope locks one period per call, and
+-- containingWindow (booking, move) calls it per period in ascending id; a move takes the union of its source period
+-- and its target periods in ascending id before it locks the appointment row. Publication and the reminder and push
+-- handlers lock one period per transaction. A booking holds its period FOR SHARE, so an edit waits for the booking to
+-- commit and then sees it, and a booking that starts later waits for the edit. Released at commit or rollback.
 --
 -- The edit window is judged by clock_timestamp(), read after the locks are held: a lock instant that passes while
 -- the edit waited still refuses it (D185). With p_period, that one period is returned. Without it (a template
