@@ -54,6 +54,24 @@ async function claim(tx: Tx, id: string, clock: WorkerClock): Promise<{ event: O
   return { event, now };
 }
 
+/** attempts+1 and the next retry, or `failed` once the tries run out; the caller holds the row lock. */
+async function recordFailure(tx: Tx, id: string, code: string, clock: WorkerClock): Promise<void> {
+  const rows = await tx.execute<{ attempts: number }>(sql`
+    select attempts::int as attempts from app.outbox_events where id = ${id}::uuid`);
+  const attempts = (rows[0]?.attempts ?? 0) + 1;
+  const retryAt = nextRetryAt('outbox', attempts, await clock(tx));
+  if (retryAt === null) {
+    await tx.execute(sql`
+      update app.outbox_events set attempts = ${attempts}::int, state = 'failed', last_error_code = ${code}
+      where id = ${id}::uuid`);
+  } else {
+    await tx.execute(sql`
+      update app.outbox_events set attempts = ${attempts}::int, available_at = ${retryAt.toString()}::timestamptz,
+             last_error_code = ${code}
+      where id = ${id}::uuid`);
+  }
+}
+
 function errorCode(err: unknown): string {
   const code = (err as { code?: unknown } | null)?.code;
   return typeof code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(code) ? code : 'HANDLER_ERROR';
@@ -85,43 +103,30 @@ export async function processOutbox(
   let processed = 0;
   let failed = 0;
   for (const id of candidates) {
-    try {
-      const done = await withWorker(db, async (tx) => {
-        const claimed = await claim(tx, id, clock);
-        if (claimed === null) return false;
-        const { event, now } = claimed;
-        const handler = handlers[event.eventKind];
-        if (handler === undefined) throw new WorkerError('UNKNOWN_EVENT_KIND');
-        await handler({ tx, event, now, clock });
-        await tx.execute(sql`
-          update app.outbox_events set state = 'processed', processed_at = ${now.toString()}::timestamptz
-          where id = ${id}::uuid`);
-        return true;
-      });
-      if (done) processed += 1;
-    } catch (err) {
-      const code = errorCode(err);
-      const recorded = await withWorker(db, async (tx) => {
-        const locked = await tx.execute<{ attempts: number }>(sql`
-          select attempts::int as attempts from app.outbox_events where id = ${id}::uuid and state = 'pending'
-          for update skip locked`);
-        if (locked[0] === undefined) return false;
-        const attempts = locked[0].attempts + 1;
-        const retryAt = nextRetryAt('outbox', attempts, await clock(tx));
-        if (retryAt === null) {
-          await tx.execute(sql`
-            update app.outbox_events set attempts = ${attempts}::int, state = 'failed', last_error_code = ${code}
-            where id = ${id}::uuid`);
-        } else {
-          await tx.execute(sql`
-            update app.outbox_events set attempts = ${attempts}::int, available_at = ${retryAt.toString()}::timestamptz,
-                   last_error_code = ${code}
-            where id = ${id}::uuid`);
-        }
-        return true;
-      });
-      if (recorded) failed += 1;
-    }
+    // a claim or commit error leaves the event untouched; it is retried on the next pass
+    const outcome = await withWorker(db, async (tx) => {
+      const claimed = await claim(tx, id, clock);
+      if (claimed === null) return 'skipped' as const;
+      const { event, now } = claimed;
+      try {
+        // the handler's writes live in a savepoint: a failure undoes them while this transaction keeps the row lock,
+        // so the attempt is recorded before any other worker can claim the event (Codex T3 #1)
+        await tx.transaction(async (sp) => {
+          const handler = handlers[event.eventKind];
+          if (handler === undefined) throw new WorkerError('UNKNOWN_EVENT_KIND');
+          await handler({ tx: sp, event, now, clock });
+        });
+      } catch (err) {
+        await recordFailure(tx, id, errorCode(err), clock);
+        return 'failed' as const;
+      }
+      await tx.execute(sql`
+        update app.outbox_events set state = 'processed', processed_at = ${now.toString()}::timestamptz
+        where id = ${id}::uuid`);
+      return 'processed' as const;
+    }).catch(() => 'failed' as const);
+    if (outcome === 'processed') processed += 1;
+    if (outcome === 'failed') failed += 1;
   }
   return { processed, failed };
 }

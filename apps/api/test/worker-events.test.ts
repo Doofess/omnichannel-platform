@@ -598,6 +598,31 @@ describe('concurrency and failure (Review Focus 1)', () => {
     workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
   });
 
+  it('a failure is recorded even when another session grabs the event the moment the handler rolls back (Codex T3 #1)', async () => {
+    const m = await newMember(w);
+    const id = await staffBook(w, m);
+    let grab: Promise<unknown> | undefined;
+    const contended: Handlers = {
+      ...HANDLERS,
+      'appointment.created': async () => {
+        // queue a row lock behind this transaction; it is granted the instant the handler's work is undone
+        grab = owner.begin(async (tx) => {
+          await tx`select 1 from app.outbox_events where aggregate_id = ${id}::uuid for update`;
+          await new Promise((r) => setTimeout(r, 400));
+        });
+        await new Promise((r) => setTimeout(r, 150));
+        throw new Error('boom');
+      },
+    };
+    expect(await run(w, { handlers: contended })).toEqual({ processed: 0, failed: 1 });
+    await grab;
+    expect((await eventsOf(id))[0]).toMatchObject({ state: 'pending', attempts: 1, last_error_code: 'HANDLER_ERROR' });
+    expect(await inboxOf(id)).toHaveLength(0);
+    workerNow = workerNow.add({ minutes: 2 });
+    expect(await run(w)).toEqual({ processed: 1, failed: 0 });
+    workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
+  });
+
   it('a failing handler goes through the backoff and ends failed with last_error_code (6 tries in all)', async () => {
     const id = randomUUID();
     const aggregate = randomUUID();

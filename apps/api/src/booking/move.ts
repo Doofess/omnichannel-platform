@@ -181,7 +181,8 @@ async function change(
     requirePublished: false,
   });
   // containingWindow takes the availability-period locks; time that passed while waiting for them counts (Codex T7)
-  const originalPast = judgeTime(await clock());
+  const afterLocks = await clock();
+  const originalPast = judgeTime(afterLocks);
 
   // ---- the member's other appointments (D123). The moved row's own range never counts against itself.
   const overlapping = await memberBusy(tx, row.member_id, startsAt, endsAt, id);
@@ -249,7 +250,7 @@ async function change(
        payload, dedup_key, occurred_at, available_at)
     values (${randomUUID()}::uuid, ${orgId}::uuid, ${branchId}::uuid, 'appointment', ${id}::uuid, ${newVersion}::int,
             ${`appointment.${eventKind}`}, 1, ${payload}::text::jsonb, ${`appointment.${eventKind}:${id}:${newVersion}`},
-            ${lockedNow.toString()}::timestamptz, ${lockedNow.toString()}::timestamptz)`);
+            ${afterLocks.toString()}::timestamptz, ${afterLocks.toString()}::timestamptz)`);
 
   const updated = await tx.execute<{ version: number }>(sql`
     update app.appointments
