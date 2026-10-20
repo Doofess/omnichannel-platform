@@ -118,14 +118,6 @@ describe('effectiveDraftWindows (D139/D147/D153)', () => {
     expect(w).toEqual([]);
   });
 
-  it('a two-weekly period reaches day offset 7 and beyond', () => {
-    const w = draft({
-      period: { ...NOV_PERIOD, endsOn: d('2026-11-15'), overrideMode: 'inherit' },
-      templateWindows: [{ dayOffset: 7, start: t('09:00'), end: t('10:00') }],
-    });
-    expect(w.map(span)).toEqual(['2026-11-08T09:00-10:00']);
-  });
-
   it('a window endpoint on a nonexistent local time is dropped, not shifted', () => {
     // Israel springs forward Fri 2026-03-27 at 02:00; 02:30 does not exist.
     const w = effectiveDraftWindows({
