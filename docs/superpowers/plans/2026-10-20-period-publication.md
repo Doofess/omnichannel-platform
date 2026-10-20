@@ -228,7 +228,7 @@
 - **Window computation:** the windows are computed in TypeScript and validated in SQL, so the containment proof is still atomic. Cost if wrong: duplicating window logic in SQL later.
 - **Remapping keeps the appointment version.** Otherwise plan 4 would mark every draft booking's reminders `superseded` at publication. Cost if wrong: a narrower trigger.
 - **`publication_event_id` stays without an FK.** Cost if wrong: one later migration.
-- **A disabled provider's existing draft still publishes.** Its notices to trainees are still sent by the plan 4 handler. Cost if wrong: trainees get a "new times" notice for a provider who can't be booked.
+- **A disabled provider's existing draft still publishes.** ~~Its notices to trainees are still sent by the plan 4 handler. Cost if wrong: trainees get a "new times" notice for a provider who can't be booked.~~ Overturned in the final review: the cost named here is exactly what happened. The period still publishes (draft bookings need their windows), but the `availability.published` handler sends no notice when the provider is not bookable at handling time (same predicate as `materializeBranch`) or when the publication has zero windows; the event completes with no fan-out.
 
 ## Open Questions (not decided by this plan)
 

@@ -80,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/move.ts",
-      "bytes": 14095,
-      "sha256": "ade7e8941c06594c2062734b061e758eb000b6ed3db4064ee330440d95045a37"
+      "bytes": 15288,
+      "sha256": "c03d8d99930ce182aff9fd6b4a156c26eac509dab18e345516dbbf53684dd34c"
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
@@ -230,13 +230,13 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 23722,
-      "sha256": "698f324e16ff2a1db0cd55d4027447340e8a6584ccb46a693420f8ebf5087834"
+      "bytes": 24612,
+      "sha256": "85bcbe1dbbcab9e73eabf42627193b7ac44a423b0635dda5cd1230c232d855a5"
     },
     {
       "path": "apps/api/src/worker/main.ts",
-      "bytes": 6852,
-      "sha256": "7f97858d315c300f6373de08c2010f65a74d333e620ef29c99bb75c2b7fbdd76"
+      "bytes": 7334,
+      "sha256": "dc0265807a75a47b3da8d990743826125eaea598e7b7417d0e046793632642ac"
     },
     {
       "path": "apps/api/src/worker/outbox.ts",
@@ -245,8 +245,8 @@
     },
     {
       "path": "apps/api/src/worker/periods.ts",
-      "bytes": 11069,
-      "sha256": "6bbdfc73efeceaf49ce963bf2ea781a49dff62ac895c83614d9624e15dc1b080"
+      "bytes": 13762,
+      "sha256": "bd6c4828ea2a1d010a84c5eaafefd0be8d41d4d99491e686cdcd2f86d3dda006"
     },
     {
       "path": "apps/api/src/worker/push.ts",
@@ -385,13 +385,13 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 37429,
-      "sha256": "50e066a5b4883e68a0b08f641596fab20b076edec5bbbba497204a26cadb462a"
+      "bytes": 37637,
+      "sha256": "9a33e707d9f550a9bce4edbeea07d5e17aee65c3c0bb91b9bd686d51fd393517"
     },
     {
       "path": "apps/api/test/worker-periods.test.ts",
-      "bytes": 26313,
-      "sha256": "02812549b7684a9b87cc0f1ac538f7e89c09b59f13034efed02e358f18ee27e4"
+      "bytes": 37268,
+      "sha256": "7b3f05f107ba4dbed120e65092dd628bb739314adbc7aace303c7c4c3d661055"
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
@@ -405,8 +405,8 @@
     },
     {
       "path": "apps/api/test/worker-run.test.ts",
-      "bytes": 9098,
-      "sha256": "0e33609fc8e3b82303f679266a8a2d03f7f18761b0d665f124dc8dd870ba4798"
+      "bytes": 11473,
+      "sha256": "7fe4341f1b4bed37ecdf5b0eac4bf07dbe817535d204b7912726c5e0dcf1b91a"
     },
     {
       "path": "apps/api/tsconfig.json",
@@ -615,8 +615,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 147198,
-      "sha256": "3334c7d271414ee54dc34a449dad8aa90d2a467a9db5cc42677449105c50a9ba"
+      "bytes": 147724,
+      "sha256": "36bb81830de6b75a32f7b4f68fb2c36b6d35c8beb89fb8664e8de8b2bd123b00"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -745,8 +745,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-10-20-period-publication.md",
-      "bytes": 21170,
-      "sha256": "71eabd1d5ccbaabab08a5b52d2eef7bf65d51b5eceab15e1b7a35d370903ef75"
+      "bytes": 21543,
+      "sha256": "e168aa602a1310511e01aac36709036f1e2e40b267d8b744fe45f22476ca2225"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
@@ -1129,6 +1129,11 @@
       "sha256": "2fe8df1a93142be8394e0796fb0a4e2c536b9c6dc7cca6a69cbf35b8a52d0408"
     },
     {
+      "path": "supabase/migrations/20261020000300_period_publish_failures.sql",
+      "bytes": 2370,
+      "sha256": "b3f31723506b9d2a32e9aade223f3e7328ff30a182d83332f7b5852b5ba23e73"
+    },
+    {
       "path": "tests/integration/db/actor-context.test.ts",
       "bytes": 13540,
       "sha256": "1c7408693e92bee59ba4615f1140935cfea7ecd186ed75b3ef52d365738070e3"
@@ -1265,8 +1270,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 57081,
-      "sha256": "982f0d97dbd8a56fcceee8b923878cf1b0656e378797b69eec31ce2f0273e694"
+      "bytes": 56211,
+      "sha256": "1202a4ae06bc1207f69d92534680294ef416a20bc544c85f18cbd5eca6a86565"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
@@ -1300,8 +1305,8 @@
     },
     {
       "path": "tests/integration/db/worker-rls.test.ts",
-      "bytes": 13198,
-      "sha256": "53d6923342aaf96339dabe8ae4104ba6b3b7d9e28773a1ff89f0c8f7aa34be11"
+      "bytes": 15158,
+      "sha256": "efde21241b4146ea84695e93e1cc74e303140126967e2084ab56ec2e015d975e"
     },
     {
       "path": "tests/integration/package.json",

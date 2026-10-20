@@ -574,6 +574,8 @@ describe('availability.published', () => {
     const disabled = (await seedStaffActor(w2.b, 'receptionist', { write: true })) as Person;
     await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${gone.staffId}`;
     await owner`update app.staff_members set state = 'disabled' where id = ${disabled.staffId}`;
+    // a publication with no windows is not "new times" (plan 5 final review): give the consultant period one
+    await addWindow(w2.b, w2.perC1, w2.consultant.staffId, at(WED, '08:00'), at(WED, '12:00'));
     await publish(w2, w2.perC1);
     await run(w2);
     const rows = await inboxOf(w2.perC1);

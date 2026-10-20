@@ -228,7 +228,8 @@ Proof example: A occupies `[10:00,11:00)` and moves to `[10:30,11:30)` with no o
 - Horizon is 28 days ahead (one constant). A branch without `consultant_anchor_sunday` gets trainer periods only and the pass reports `CONFIGURATION_INCOMPLETE`; the consultant cycle is a fixed 14 days from that Sunday (user, 2026-10-20), not one restarting each month.
 - Windows are computed in TypeScript and validated in SQL, so the containment proof stays atomic inside the publish transaction.
 - A remap keeps the appointment `version` when only `availability_window_id` changed, so plan 4 does not mark every draft booking's reminders superseded at publication.
-- A disabled provider's existing draft still publishes (its trainee notices are sent by the plan 4 handler); no new period or lock reminder is created for a disabled provider.
+- A disabled provider's existing draft still publishes, but no "new times" notice is sent: the `availability.published` handler does nothing when the provider is no longer bookable (enabled profile, active staff member, live role grant of the profile's kind) or the publication has zero windows. No new period or lock reminder is created for a disabled provider.
+- A publication that fails is logged by period id and error code, recorded in `app.period_publish_failures` and retried after min(2^attempts minutes, 1 hour), so a failing period cannot starve the others; the periods step then reports a step error to the operator (`PUBLICATION_FAILED`, or the error code of a materialization that threw).
 - `published_at` and the due check use the real database clock (`clock_timestamp()` inside the function), not an injected clock; a late worker therefore records the actual publication time.
 - `publication_event_id` has no foreign key.
 

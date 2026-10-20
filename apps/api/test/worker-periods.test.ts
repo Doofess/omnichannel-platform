@@ -208,6 +208,10 @@ describe('materializePeriods', () => {
 
 // -------------------------------------------------------------------------------------------------------- publication
 
+const slotsNoticeRows = async (w: World) =>
+  owner`select template_key from app.notification_inbox
+        where branch_id = ${w.b.branchId} and template_key like 'slots_published_%'`;
+
 describe('publishDuePeriods', () => {
   it('nothing publishes before Friday 12:00 local', async () => {
     const w = await newWorld();
@@ -245,6 +249,37 @@ describe('publishDuePeriods', () => {
       where branch_id = ${w.b.branchId} and template_key = 'slots_published_trainer'`;
     expect(inbox.map((r) => r['m']).sort()).toEqual([...trainees].sort());
     expect(inbox.map((r) => r['m'])).not.toContain(stranger.memberId);
+  });
+
+  it('a disabled provider period still publishes, but nobody is told about new times', async () => {
+    const w = await newWorld();
+    const p = await seedPeriod(w.b, w.trainerProfile, P1);
+    const m = await seedMemberActor(w.b);
+    await assignTrainer(w.b, m.memberId, w.trainer.staffId);
+    await owner`update app.provider_profiles set enabled = false where id = ${w.trainerProfile}`;
+
+    expect(await publish(w, LOCK1)).toEqual({ published: 1, failed: 0 });
+    expect(await windowsOf(p)).toHaveLength(8);
+    expect(await eventsOf(p)).toBe(1);
+
+    const out = await processOutbox(wdb, dbWorkerClock, randomUUID(), 50, { branchId: w.b.branchId });
+    expect(out).toMatchObject({ failed: 0 });
+    expect(await slotsNoticeRows(w)).toEqual([]);
+  });
+
+  it('a publication with zero windows tells nobody about new times', async () => {
+    const w = await newWorld();
+    const p = await seedPeriod(w.b, w.trainerProfile, P1);
+    const m = await seedMemberActor(w.b);
+    await assignTrainer(w.b, m.memberId, w.trainer.staffId);
+    await replaceOverride(p, []);
+
+    expect(await publish(w, LOCK1)).toEqual({ published: 1, failed: 0 });
+    expect(await windowsOf(p)).toEqual([]);
+
+    const out = await processOutbox(wdb, dbWorkerClock, randomUUID(), 50, { branchId: w.b.branchId });
+    expect(out).toMatchObject({ failed: 0 });
+    expect(await slotsNoticeRows(w)).toEqual([]);
   });
 
   it('no template publishes the branch hours (D139)', async () => {

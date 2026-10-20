@@ -299,15 +299,27 @@ const creditThreshold: Handler = async (ctx) => {
   });
 };
 
+/**
+ * availability.published (plan 5). The period is published either way; "new times" is only news when the provider is still
+ * bookable now (the predicate `materializeBranch` uses: enabled profile, active staff member, live role grant of the
+ * profile's kind) and the publication has at least one window. Otherwise the event completes with no fan-out.
+ */
 const availabilityPublished: Handler = async (ctx) => {
   const { tx, event } = ctx;
   const periodId = str(event.payload['period_id'], 'period_id');
-  const rows = await tx.execute<{ staff_id: string; provider_kind: string; starts_on: string }>(sql`
-    select p.staff_id::text as staff_id, p.provider_kind, a.starts_on::text as starts_on
-    from app.availability_periods a join app.provider_profiles p on p.id = a.provider_profile_id
+  const rows = await tx.execute<{ staff_id: string; provider_kind: string; starts_on: string; bookable: boolean; windows: boolean }>(sql`
+    select p.staff_id::text as staff_id, p.provider_kind, a.starts_on::text as starts_on,
+           (p.enabled and sm.state = 'active'
+             and exists (select 1 from app.staff_role_grants g where g.staff_id = p.staff_id and g.branch_id = p.branch_id
+                           and g.role = p.provider_kind and g.revoked_at is null)) as bookable,
+           exists (select 1 from app.published_availability_windows w where w.period_id = a.id) as windows
+    from app.availability_periods a
+    join app.provider_profiles p on p.id = a.provider_profile_id
+    join app.staff_members sm on sm.id = p.staff_id
     where a.id = ${periodId}::uuid and a.branch_id = ${event.branchId}::uuid`);
   const period = rows[0];
   if (period === undefined) throw new WorkerError('PERIOD_NOT_FOUND');
+  if (!period.bookable || !period.windows) return;
   const periodStart = localInstant(Temporal.PlainDate.from(period.starts_on), Temporal.PlainTime.from('00:00'), PILOT_TIME_ZONE);
   const name = await staffName(tx, period.staff_id);
   const target: Target = { kind: 'period', id: periodId };
