@@ -3,18 +3,21 @@ import { pathToFileURL } from 'node:url';
 import { ExpoPushTransport, type PushTransport } from '../notify/expo.js';
 import { parsePushTokenKey } from '../notify/token-crypto.js';
 import { createWorkerDb, dbWorkerClock, workerDatabaseUrl, type WorkerClock, type WorkerDb } from './db.js';
+import { materializePeriods, publishDuePeriods, type MaterializeResult, type PublishResult } from './periods.js';
 import { processOutbox } from './outbox.js';
 import { checkReceipts, dispatchPush, type DispatchResult } from './push.js';
 import { emitDueReminders, type EmitResult } from './reminders.js';
 
-// Plan 4, Task 8: the worker runner. One pass runs the four steps in order; a failing step is logged by error code only
+// Plan 4, Task 8: the worker runner. One pass runs the steps (periods, reminders, outbox, push, receipts) in order; a failing step is logged by error code only
 // (never tokens, message text or the error message) and does not stop the later steps or the loop.
 
 export const PASS_INTERVAL_MS = 15_000;
 
-export type StepName = 'reminders' | 'outbox' | 'push' | 'receipts';
+export type StepName = 'periods' | 'reminders' | 'outbox' | 'push' | 'receipts';
 
 export type Steps = {
+  materializePeriods: typeof materializePeriods;
+  publishDuePeriods: typeof publishDuePeriods;
   emitDueReminders: typeof emitDueReminders;
   processOutbox: typeof processOutbox;
   dispatchPush: typeof dispatchPush;
@@ -34,6 +37,8 @@ export type RunDeps = {
 };
 
 export type RunResult = {
+  /** `materialized.errors` (e.g. CONFIGURATION_INCOMPLETE) is a normal outcome; `materialized.failures` and `published.failed` are step failures. */
+  periods: { materialized: MaterializeResult | null; published: PublishResult | null } | null;
   reminders: EmitResult | null;
   outbox: { processed: number; failed: number } | null;
   push: DispatchResult | null;
@@ -49,9 +54,9 @@ function errorCode(err: unknown): string {
 
 export async function runOnce(deps: RunDeps): Promise<RunResult> {
   const runId = deps.runId ?? randomUUID();
-  const steps: Steps = { emitDueReminders, processOutbox, dispatchPush, checkReceipts, ...deps.steps };
+  const steps: Steps = { materializePeriods, publishDuePeriods, emitDueReminders, processOutbox, dispatchPush, checkReceipts, ...deps.steps };
   const scope = { branchId: deps.branchId };
-  const result: RunResult = { reminders: null, outbox: null, push: null, receipts: null, errors: {} };
+  const result: RunResult = { periods: null, reminders: null, outbox: null, push: null, receipts: null, errors: {} };
 
   const step = async <T>(name: StepName, fn: () => Promise<T>): Promise<T | null> => {
     try {
@@ -62,6 +67,28 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
     }
   };
 
+  // Materialize and publish fail independently: a materialize failure still lets due periods publish.
+  {
+    let code: string | undefined;
+    let materialized: MaterializeResult | null = null;
+    let published: PublishResult | null = null;
+    try {
+      materialized = await steps.materializePeriods(deps.db, deps.clock, scope);
+    } catch (err) {
+      code = errorCode(err);
+    }
+    try {
+      published = await steps.publishDuePeriods(deps.db, deps.clock, runId, 50, scope);
+    } catch (err) {
+      code ??= errorCode(err);
+    }
+    result.periods = { materialized, published };
+    // A branch whose materialization threw, or a publication that failed, is a periods step error: the operator must see it.
+    // (CONFIGURATION_INCOMPLETE is a note, not an error.) Each failed period is logged by id and code where it happens.
+    if (materialized !== null && materialized.failures.length > 0) code ??= materialized.failures[0];
+    if (published !== null && published.failed > 0) code ??= 'PUBLICATION_FAILED';
+    if (code !== undefined) result.errors.periods = code;
+  }
   result.reminders = await step('reminders', () => steps.emitDueReminders(deps.db, deps.clock, runId, 50, scope));
   result.outbox = await step('outbox', () => steps.processOutbox(deps.db, deps.clock, runId, 50, scope));
   result.push = await step('push', () => steps.dispatchPush(deps.db, deps.transport, deps.clock, runId, deps.tokenKey, scope));
@@ -109,6 +136,15 @@ export async function main(
   try {
     while (!stop.signal.aborted) {
       const pass = await runOnce({ db, clock: dbWorkerClock, transport, tokenKey });
+      const periods = pass.periods;
+      if (periods !== null) {
+        const m = periods.materialized;
+        const p = periods.published;
+        console.log(
+          `worker periods: materialized ${m?.periods ?? 0} periods ${m?.jobs ?? 0} jobs, published ${p?.published ?? 0} failed ${p?.failed ?? 0}` +
+            (m !== null && m.errors.length > 0 ? `, notes ${m.errors.join(',')}` : ''),
+        );
+      }
       for (const [name, code] of Object.entries(pass.errors)) console.error(`worker step failed: ${name} ${code}`);
       if (once) break;
       await sleep(PASS_INTERVAL_MS, stop.signal);

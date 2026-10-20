@@ -3,6 +3,7 @@ import { Temporal } from 'temporal-polyfill';
 import {
   PILOT_TIME_ZONE,
   effectiveDraftWindows,
+  publicationSnapshot,
   freeWindows,
   offeredStarts,
   type SpecialDate,
@@ -255,5 +256,29 @@ describe('offeredStarts (D169)', () => {
     });
     const s = offeredStarts(w, 30, { ...opts, now: at('2026-10-01T00:00+03:00') }).map(hhmm);
     expect(s).toEqual(['00:00', '00:30', '02:00', '02:30', '03:00', '03:30']);
+  });
+});
+
+describe('publicationSnapshot', () => {
+  const i = (h: number, day = 10) => Temporal.Instant.from(`2027-01-${day}T${String(h).padStart(2, '0')}:00:00Z`);
+  const w = (a: number, b: number, day = 10) => ({ startsAt: i(a, day), endsAt: i(b, day) });
+  const show = (r: { startsAt: Temporal.Instant; endsAt: Temporal.Instant }[]) =>
+    r.map((x) => `${x.startsAt}/${x.endsAt}`);
+  it('merges_touching', () => {
+    expect(show(publicationSnapshot([w(9, 10), w(10, 11)], []))).toEqual(show([w(9, 11)]));
+  });
+  it('merges_overlapping', () => {
+    expect(show(publicationSnapshot([w(9, 11)], [w(10, 12)]))).toEqual(show([w(9, 12)]));
+  });
+  it('keeps_booked_outside_drafts', () => {
+    expect(show(publicationSnapshot([w(9, 10)], [w(14, 15)]))).toEqual(show([w(9, 10), w(14, 15)]));
+  });
+  it('empty', () => {
+    expect(publicationSnapshot([], [])).toEqual([]);
+  });
+  it('sorted', () => {
+    expect(show(publicationSnapshot([w(14, 15, 11), w(9, 10)], [w(12, 13)]))).toEqual(
+      show([w(9, 10), w(12, 13), w(14, 15, 11)]),
+    );
   });
 });

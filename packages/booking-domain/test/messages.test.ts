@@ -20,6 +20,7 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   reminder_2h: { appointment_kind: 'trainer_session', counterpart_name: 'Dana', starts_at: T },
   slots_published_trainer: { trainer_name: 'Dana', period_start: T },
   slots_published_consultant: { consultant_name: 'Dana', period_start: T },
+  provider_lock_reminder: { period_kind: 'weekly', period_start: at('2027-01-10T00:00'), locks_at: at('2027-01-08T12:00') },
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
@@ -29,7 +30,7 @@ const call = (key: TemplateKey, locale: Locale, args: unknown = ARGS[key], subje
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(13);
+    expect(TEMPLATE_KEYS).toHaveLength(14);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {
@@ -239,5 +240,32 @@ describe('render', () => {
         expect(() => call(key, EN, { ...rest, appointment_kind: 'class' })).toThrow();
       }
     });
+  });
+});
+
+describe('provider_lock_reminder', () => {
+  const start = at('2027-01-10T00:00');
+  const locks = at('2027-01-08T12:00');
+  const HE: Locale = { language: 'he', form: 'masculine' };
+  it('he_weekly', () => {
+    const c = render('provider_lock_reminder', { period_kind: 'weekly', period_start: start, locks_at: locks }, HE);
+    expect(c.title).toBe('תזכורת: הזמינות ננעלת ביום שישי');
+    expect(c.body).toBe('הזמינות שלך לשבוע שמתחיל ב-10/01 תינעל ותפורסם ב-08/01 בשעה 12:00. אפשר לעדכן אותה עד אז.');
+  });
+  it('he_two_weekly', () => {
+    const c = render('provider_lock_reminder', { period_kind: 'two_weekly', period_start: start, locks_at: locks }, HE);
+    expect(c.body.startsWith('הזמינות שלך לשבועיים שמתחילים ב-')).toBe(true);
+  });
+  it('en_weekly', () => {
+    const c = render('provider_lock_reminder', { period_kind: 'weekly', period_start: start, locks_at: locks }, EN);
+    expect(c.title).toBe('Availability locks on Friday');
+    expect(c.body).toBe('Your availability for the week starting 10/01 locks and is published on 08/01 at 12:00. You can change it until then.');
+  });
+  it('en_two_weekly', () => {
+    const c = render('provider_lock_reminder', { period_kind: 'two_weekly', period_start: start, locks_at: locks }, EN);
+    expect(c.body).toContain('the two weeks starting');
+  });
+  it('key_listed', () => {
+    expect(TEMPLATE_KEYS).toContain('provider_lock_reminder');
   });
 });

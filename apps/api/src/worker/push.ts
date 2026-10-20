@@ -181,7 +181,7 @@ async function finish(tx: Tx, id: string, runId: string, state: 'suppressed' | '
   return rows.length > 0;
 }
 
-const INSTANT_KEYS = new Set(['starts_at', 'from', 'to', 'period_start']);
+const INSTANT_KEYS = new Set(['starts_at', 'from', 'to', 'period_start', 'locks_at']);
 function reviveArgs(args: Record<string, unknown> | null): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args ?? {})) out[k] = INSTANT_KEYS.has(k) && typeof v === 'string' ? Temporal.Instant.from(v) : v;
@@ -245,6 +245,16 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     const isStaff = row.staff_id !== null;
     const appt = row.target_kind === 'appointment' && (isReminder || isStaff) ? await lockAndLoadAppointment(tx, row.target_id) : undefined;
 
+    // Plan 5, Task 4: a lock reminder is only worth sending while its period is still a draft before its lock instant. The
+    // period is taken like the publisher takes it, so a publication in flight is either seen here or waits for this recheck.
+    const lockPeriod =
+      row.template_key === 'provider_lock_reminder' && row.target_kind === 'period'
+        ? (
+            await tx.execute<{ state: string; locks_at: string }>(sql`
+              select state, to_char(locks_at at time zone 'UTC', ${TS}) as locks_at from app.worker_lock_period(${row.target_id}::uuid)`)
+          )[0]
+        : undefined;
+
     const stateRows = await tx.execute<StateRow>(sql`
       select n.template_args, n.visibility_state, to_char(n.created_at at time zone 'UTC', ${TS}) as inbox_created_at,
              e.aggregate_version::int as source_version, e.payload #>> '{hand_off,from_provider_staff_id}' as hand_off_from,
@@ -267,6 +277,16 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     const recipient = who === null ? null : await resolveRecipient(tx, who, row.branch_id);
     if (recipient === null) return suppress('recipient_gone');
     if (recipient.accountId !== row.account_id) return suppress('account_changed'); // X9: the recipient's current account
+
+    if (row.template_key === 'provider_lock_reminder') {
+      if (
+        lockPeriod === undefined ||
+        lockPeriod.state !== 'draft' ||
+        Temporal.Instant.compare(await clock(tx), Temporal.Instant.from(lockPeriod.locks_at)) >= 0
+      ) {
+        return suppress('period_locked');
+      }
+    }
 
     let startsAt: Temporal.Instant | null = null;
     let subjectForm: Form | undefined;

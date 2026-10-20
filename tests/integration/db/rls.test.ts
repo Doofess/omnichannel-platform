@@ -53,6 +53,9 @@ const APPEND_ONLY = [
   'published_availability_windows',
 ] as const;
 
+// Worker-owned: app_api may only read it (operator policy), never write.
+const WORKER_WRITTEN = ['period_publish_failures'] as const;
+
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [
   'branch_opening_hours',
@@ -99,6 +102,7 @@ const SCOPE_BRANCH = [
   'member_records',
   'notification_inbox',
   'outbox_events',
+  'period_publish_failures',
   'phone_registry',
   'provider_profiles',
   'published_availability_windows',
@@ -583,10 +587,14 @@ describe('roles and grants', () => {
       expect(r, t).toMatchObject({
         sel: true,
         // session and account rows are created by app.register_session only: no INSERT privilege at all
-        ins: !SECURITY_STATE_TABLES.includes(t),
+        ins: !SECURITY_STATE_TABLES.includes(t) && !(WORKER_WRITTEN as readonly string[]).includes(t),
         // session_access takes no UPDATE at all; app_accounts only on two columns (asserted below)
         // notification_inbox: column grant on read_at only (asserted below)
-        upd: !appendOnly && !SECURITY_STATE_TABLES.includes(t) && t !== 'notification_inbox',
+        upd:
+          !appendOnly &&
+          !SECURITY_STATE_TABLES.includes(t) &&
+          t !== 'notification_inbox' &&
+          !(WORKER_WRITTEN as readonly string[]).includes(t),
         del: (CONFIG_DELETABLE as readonly string[]).includes(t),
         trunc: false,
         refs: false,

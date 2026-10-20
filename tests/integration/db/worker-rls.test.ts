@@ -262,4 +262,47 @@ describe('worker role', () => {
       expect(o!['n']).toBe(0);
     });
   });
+
+  it('period_publish_failures: the worker reads, creates and updates it, never deletes; app_api reads nothing but operator rows', async () => {
+    const b = await seedBranch();
+    const { profileId } = await seedProvider(b, 'trainer');
+    const periodId = await seedPeriod(b, profileId, '2027-01-03');
+    await withWorker(async (tx) => {
+      await tx`
+        insert into app.period_publish_failures
+          (organization_id, branch_id, period_id, attempts, last_error_code, last_failed_at, retry_after)
+        values (${b.orgId}, ${b.branchId}, ${periodId}, 1, 'SOME_CODE', now(), now() + interval '2 minutes')`;
+      await tx`update app.period_publish_failures set attempts = 2 where period_id = ${periodId}`;
+      const [r] = await tx`select attempts::int as n from app.period_publish_failures where period_id = ${periodId}`;
+      expect(r!['n']).toBe(2);
+    });
+    await expectSqlState(
+      withWorker((tx) => tx`delete from app.period_publish_failures where period_id = ${periodId}`),
+      '42501',
+    );
+    // one row per period, and the period must be of the same branch
+    await expectSqlState(
+      owner`insert into app.period_publish_failures
+              (organization_id, branch_id, period_id, attempts, last_error_code, last_failed_at, retry_after)
+            values (${b.orgId}, ${b.branchId}, ${periodId}, 1, 'X', now(), now())`,
+      '23505',
+    );
+    const other = await seedBranch();
+    const secondPeriod = await seedPeriod(b, profileId, '2027-02-07');
+    await expectSqlState(
+      owner`insert into app.period_publish_failures
+              (organization_id, branch_id, period_id, attempts, last_error_code, last_failed_at, retry_after)
+            values (${other.orgId}, ${other.branchId}, ${secondPeriod}, 1, 'X', now(), now())`,
+      '23503',
+    );
+    const actor = await managerActor(b);
+    await asApi({ orgId: b.orgId, branchId: b.branchId, actor }, async (tx) => {
+      const [r] = await tx`select count(*)::int as n from app.period_publish_failures`;
+      expect(r!['n']).toBe(0);
+    });
+    await expectSqlState(
+      asApi({ orgId: b.orgId, branchId: b.branchId, actor }, (tx) => tx`delete from app.period_publish_failures`),
+      '42501',
+    );
+  });
 });

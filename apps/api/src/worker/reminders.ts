@@ -57,20 +57,69 @@ type JobRow = {
   appointment_version: number;
   kind: string;
   deliver_after: string;
+  period_id: string | null;
 };
 
 export type EmitResult = { emitted: number; obsolete: number; dropped: number; failed: number };
 type Outcome = 'emitted' | 'obsolete' | 'dropped' | 'skipped';
+
+/**
+ * Plan 5, Task 4: the Wednesday 18:00 reminder to a provider to finish their availability. The period is taken like the
+ * publisher takes it (branch settings FOR SHARE, then the period FOR UPDATE) and the clock is read after that (X5): a
+ * period that is no longer a draft, or whose lock instant has been reached, makes the reminder obsolete.
+ */
+async function settleProviderLock(tx: Tx, job: JobRow, clock: WorkerClock): Promise<Outcome> {
+  if (job.period_id === null) {
+    await tx.execute(sql`update app.reminder_jobs set state = 'obsolete', reason_code = 'superseded' where id = ${job.id}::uuid`);
+    return 'obsolete';
+  }
+  const periods = await tx.execute<{ state: string; version: string; locks_at: string }>(sql`
+    select state, version::text as version, to_char(locks_at at time zone 'UTC', ${TS}) as locks_at
+    from app.worker_lock_period(${job.period_id}::uuid)`);
+  const now = await clock(tx);
+  if (Temporal.Instant.compare(Temporal.Instant.from(job.deliver_after), now) > 0) return 'skipped'; // still held
+  const period = periods[0];
+  if (period === undefined) {
+    await tx.execute(sql`update app.reminder_jobs set state = 'obsolete', reason_code = 'superseded' where id = ${job.id}::uuid`);
+    return 'obsolete';
+  }
+  if (period.state !== 'draft' || Temporal.Instant.compare(now, Temporal.Instant.from(period.locks_at)) >= 0) {
+    await tx.execute(sql`update app.reminder_jobs set state = 'obsolete', reason_code = 'locked' where id = ${job.id}::uuid`);
+    return 'obsolete';
+  }
+
+  const dedupKey = `reminder:period:${job.period_id}:provider_lock`;
+  const payload = { job_id: job.id, period_id: job.period_id, kind: 'provider_lock' };
+  const inserted = await tx.execute<{ id: string }>(sql`
+    insert into app.outbox_events
+      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+       payload, dedup_key, occurred_at, available_at)
+    values (${randomUUID()}::uuid, ${job.organization_id}::uuid, ${job.branch_id}::uuid, 'availability_period',
+            ${job.period_id}::uuid, ${period.version}::bigint, 'reminder.due', 1,
+            ${JSON.stringify(payload)}::text::jsonb, ${dedupKey}, ${now.toString()}::timestamptz, ${now.toString()}::timestamptz)
+    on conflict (organization_id, branch_id, dedup_key) do nothing
+    returning id::text as id`);
+  let eventId = inserted[0]?.id;
+  if (eventId === undefined) {
+    const existing = await tx.execute<{ id: string }>(sql`
+      select id::text as id from app.outbox_events
+      where organization_id = ${job.organization_id}::uuid and branch_id = ${job.branch_id}::uuid and dedup_key = ${dedupKey}`);
+    eventId = existing[0]!.id;
+  }
+  await tx.execute(sql`update app.reminder_jobs set state = 'emitted', emitted_event_id = ${eventId}::uuid where id = ${job.id}::uuid`);
+  return 'emitted';
+}
 
 /** Claims, judges and settles one job in one transaction. */
 async function settle(tx: Tx, id: string, clock: WorkerClock): Promise<Outcome> {
   const jobs = await tx.execute<JobRow>(sql`
     select id::text as id, organization_id::text as organization_id, branch_id::text as branch_id,
            appointment_id::text as appointment_id, appointment_version::int as appointment_version, kind,
-           to_char(deliver_after at time zone 'UTC', ${TS}) as deliver_after
+           to_char(deliver_after at time zone 'UTC', ${TS}) as deliver_after, period_id::text as period_id
     from app.reminder_jobs where id = ${id}::uuid and state = 'scheduled' for update skip locked`);
   const job = jobs[0];
   if (job === undefined) return 'skipped'; // another emitter holds it, or it is already settled
+  if (job.kind === 'provider_lock') return settleProviderLock(tx, job, clock);
   const appt = await lockAndLoadAppointment(tx, job.appointment_id);
   const now = await clock(tx); // after both locks: time spent waiting for them counts (X5)
   const deliverAfter = Temporal.Instant.from(job.deliver_after);

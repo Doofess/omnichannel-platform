@@ -148,3 +148,26 @@ export function offeredStarts(
   }
   return out;
 }
+
+type Interval = { startsAt: Temporal.Instant; endsAt: Temporal.Instant };
+
+/**
+ * The windows a publication stores (D154): draft windows plus already-booked intervals, with touching and
+ * overlapping intervals merged, sorted by start.
+ */
+export function publicationSnapshot(drafts: readonly Interval[], booked: readonly Interval[]): Interval[] {
+  const all = [...drafts, ...booked].sort(
+    (a, b) =>
+      Temporal.Instant.compare(a.startsAt, b.startsAt) || Temporal.Instant.compare(a.endsAt, b.endsAt),
+  );
+  const out: Interval[] = [];
+  for (const iv of all) {
+    const prev = out[out.length - 1];
+    if (prev && Temporal.Instant.compare(iv.startsAt, prev.endsAt) <= 0) {
+      if (Temporal.Instant.compare(iv.endsAt, prev.endsAt) > 0) prev.endsAt = iv.endsAt;
+    } else {
+      out.push({ startsAt: iv.startsAt, endsAt: iv.endsAt });
+    }
+  }
+  return out;
+}

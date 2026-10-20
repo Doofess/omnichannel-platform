@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
+import { render } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
-import { seedMemberActor, seedPackage, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { publishPeriod, seedMemberActor, seedPackage, seedPeriod, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../src/db/client.js';
 import { processOutbox } from '../src/worker/outbox.js';
 import { emitDueReminders } from '../src/worker/reminders.js';
-import { addWindow, assignTrainer, at, seedBookingWorld, type BookingWorld, type MemberPerson, type Person } from './support/booking.js';
+import { addProfile, addWindow, assignTrainer, at, seedBookingWorld, type BookingWorld, type MemberPerson, type Person } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 4, Task 4: reminder emission and the reminder.due handler, against the real database. Bookings, moves and cancels
@@ -342,6 +343,97 @@ describe('reminder emission', () => {
       expect(inbox[0]).toMatchObject({ member: m.memberId, staff: null, template_key: 'reminder_24h' });
     } finally {
       await owner`update app.staff_role_grants set revoked_at = null where staff_id = ${w.trainerA.staffId}::uuid`;
+    }
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ provider lock (plan 5, Task 4)
+
+// Period 2027-02-07 (Sunday): the reminder is Wednesday 2027-02-03 18:00 local (16:00Z), the lock Friday 2027-02-05 12:00 local (10:00Z).
+const LOCK_REMINDER = T('2027-02-03T16:00:00Z');
+const LOCK_AT = T('2027-02-05T10:00:00Z');
+
+async function lockJob(): Promise<{ staffId: string; profileId: string; periodId: string; jobId: string }> {
+  const trainer = (await seedStaffActor(w.b, 'trainer', { write: true })) as Person;
+  const profileId = await addProfile(w.b, trainer.staffId, 'trainer');
+  const periodId = await seedPeriod(w.b, profileId, '2027-02-07');
+  const [job] = await owner`
+    insert into app.reminder_jobs (organization_id, branch_id, period_id, kind, nominal_due_at, deliver_after, state)
+    select organization_id, branch_id, id, 'provider_lock', lock_reminder_at, lock_reminder_at, 'scheduled'
+    from app.availability_periods where id = ${periodId}
+    returning id::text as id`;
+  return { staffId: trainer.staffId, profileId, periodId, jobId: job!['id'] as string };
+}
+const lockJobRow = async (jobId: string) => {
+  const [r] = await owner`select state, reason_code, emitted_event_id::text as event from app.reminder_jobs where id = ${jobId}::uuid`;
+  return { ...r! };
+};
+const lockEvents = async (periodId: string) =>
+  owner`select payload, dedup_key, aggregate_kind from app.outbox_events where aggregate_id = ${periodId}::uuid and event_kind = 'reminder.due'`;
+const lockInbox = async (periodId: string) =>
+  owner`select recipient_member_id::text as member, recipient_staff_id::text as staff, template_key, template_args, target_kind, kind
+        from app.notification_inbox where target_id = ${periodId}::uuid and template_key = 'provider_lock_reminder'`;
+
+describe('provider lock reminder', () => {
+  it('reaches the trainer on Wednesday 18:00 and nobody else', async () => {
+    const j = await lockJob();
+    workerNow = LOCK_REMINDER.add({ seconds: 30 });
+    expect(await emit()).toMatchObject({ emitted: 1 });
+    expect(await lockJobRow(j.jobId)).toMatchObject({ state: 'emitted' });
+    const events = await lockEvents(j.periodId);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      aggregate_kind: 'availability_period',
+      dedup_key: `reminder:period:${j.periodId}:provider_lock`,
+      payload: { job_id: j.jobId, period_id: j.periodId, kind: 'provider_lock' },
+    });
+    expect(await run()).toMatchObject({ failed: 0 });
+    const inbox = await lockInbox(j.periodId);
+    expect(inbox).toHaveLength(1);
+    expect(inbox[0]).toMatchObject({ member: null, staff: j.staffId, template_key: 'provider_lock_reminder', target_kind: 'period' });
+    const args = inbox[0]!['template_args'] as Json;
+    expect(args['period_kind']).toBe('weekly');
+    expect(T(args['locks_at']).toString()).toBe(LOCK_AT.toString());
+    const copy = render('provider_lock_reminder', { period_kind: 'weekly', period_start: T(args['period_start']), locks_at: LOCK_AT }, { language: 'he', form: 'slash' });
+    expect(copy.title).toContain('הזמינות ננעלת');
+  });
+
+  it('period already published → obsolete/locked, no event, no notice', async () => {
+    const j = await lockJob();
+    await publishPeriod(w.b, j.periodId);
+    workerNow = LOCK_REMINDER.add({ seconds: 30 });
+    expect(await emit()).toMatchObject({ emitted: 0, obsolete: 1 });
+    expect(await lockJobRow(j.jobId)).toMatchObject({ state: 'obsolete', reason_code: 'locked' });
+    expect(await lockEvents(j.periodId)).toHaveLength(0);
+    expect(await lockInbox(j.periodId)).toHaveLength(0);
+  });
+
+  it('still draft but the lock instant has passed → obsolete/locked', async () => {
+    const j = await lockJob();
+    workerNow = LOCK_AT.add({ seconds: 1 });
+    expect(await emit()).toMatchObject({ emitted: 0, obsolete: 1 });
+    expect(await lockJobRow(j.jobId)).toMatchObject({ state: 'obsolete', reason_code: 'locked' });
+  });
+
+  it('published between emission and handling → no notice', async () => {
+    const j = await lockJob();
+    workerNow = LOCK_REMINDER.add({ seconds: 30 });
+    expect(await emit()).toMatchObject({ emitted: 1 });
+    await publishPeriod(w.b, j.periodId);
+    await owner`update app.outbox_events set state = 'processed', processed_at = now() where branch_id = ${w.b.branchId}::uuid and state = 'pending' and event_kind <> 'reminder.due'`; // the fixture's publication event is not under test
+    expect(await run()).toMatchObject({ failed: 0 });
+    expect(await lockInbox(j.periodId)).toHaveLength(0);
+  });
+
+  it('no reminder for a disabled provider (inactive staff, or no live grant)', async () => {
+    for (const how of ['inactive', 'grant'] as const) {
+      const j = await lockJob();
+      if (how === 'inactive') await owner`update app.staff_members set state = 'disabled' where id = ${j.staffId}::uuid`;
+      else await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${j.staffId}::uuid and revoked_at is null`;
+      workerNow = LOCK_REMINDER.add({ seconds: 30 });
+      expect(await emit()).toMatchObject({ emitted: 1 });
+      expect(await run()).toMatchObject({ failed: 0 });
+      expect(await lockInbox(j.periodId), how).toHaveLength(0);
     }
   });
 });

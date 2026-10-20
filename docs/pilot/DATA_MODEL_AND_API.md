@@ -223,6 +223,16 @@ Proof example: A occupies `[10:00,11:00)` and moves to `[10:30,11:30)` with no o
 | 5 | Notify trainer's assigned trainees, including inactive admitted recipients; consultant publication notifies authorized receptionists (D098/D112). Resolve audiences from assignment/grants as of publication; recipient drift between commit/send is rechecked (Q15). No manager, consultant or trainer broadcast audience is added by inference. |
 | 6 | If worker is late, catch up from durable due state; show actual publication time. Initialize defaults from branch opening hours (D139/D150); providers may trim or explicitly clear. Apply D151 manager-set special-date reductions/closures without silently erasing booked time or changing published snapshots. Missing configuration/invalid local times surface an operator problem. First publication uses regular Friday notices only, with no special joining notice (D134). No new manual publication/lock override API is proposed. |
 
+**Implementation note (plan 5, `feat/period-publication`).** `materializePeriods` and `publishDuePeriods` (`apps/api/src/worker/periods.ts`) run as the `periods` step at the start of every worker pass, before reminders. They call `app.worker_lock_period` and `app.worker_publish_period` (`supabase/migrations/20261020000200_period_publication.sql`); `app.touch_appointment_version` in the same migration decides the appointment version on a window remap. The `provider_lock` reminder reuses the `reminder.due` path in `reminders.ts`, `handlers.ts` and `push.ts` (template `provider_lock_reminder`) rather than a new event kind. Rulings a reader of the table above would not expect:
+
+- Horizon is 28 days ahead (one constant). A branch without `consultant_anchor_sunday` gets trainer periods only and the pass reports `CONFIGURATION_INCOMPLETE`; the consultant cycle is a fixed 14 days from that Sunday (user, 2026-10-20), not one restarting each month.
+- Windows are computed in TypeScript and validated in SQL, so the containment proof stays atomic inside the publish transaction.
+- A remap keeps the appointment `version` when only `availability_window_id` changed, so plan 4 does not mark every draft booking's reminders superseded at publication.
+- A disabled provider's existing draft still publishes, but no "new times" notice is sent: the `availability.published` handler does nothing when the provider is no longer bookable (enabled profile, active staff member, live role grant of the profile's kind) or the publication has zero windows. No new period or lock reminder is created for a disabled provider.
+- A publication that fails is logged by period id and error code, recorded in `app.period_publish_failures` and retried after min(2^attempts minutes, 1 hour), so a failing period cannot starve the others; the periods step then reports a step error to the operator (`PUBLICATION_FAILED`, or the error code of a materialization that threw).
+- `published_at` and the due check use the real database clock (`clock_timestamp()` inside the function), not an injected clock; a late worker therefore records the actual publication time.
+- `publication_event_id` has no foreign key.
+
 ### 4.5 Reminder planning, quiet hours and D127
 
 | Rule | Proposed execution |

@@ -299,15 +299,27 @@ const creditThreshold: Handler = async (ctx) => {
   });
 };
 
+/**
+ * availability.published (plan 5). The period is published either way; "new times" is only news when the provider is still
+ * bookable now (the predicate `materializeBranch` uses: enabled profile, active staff member, live role grant of the
+ * profile's kind) and the publication has at least one window. Otherwise the event completes with no fan-out.
+ */
 const availabilityPublished: Handler = async (ctx) => {
   const { tx, event } = ctx;
   const periodId = str(event.payload['period_id'], 'period_id');
-  const rows = await tx.execute<{ staff_id: string; provider_kind: string; starts_on: string }>(sql`
-    select p.staff_id::text as staff_id, p.provider_kind, a.starts_on::text as starts_on
-    from app.availability_periods a join app.provider_profiles p on p.id = a.provider_profile_id
+  const rows = await tx.execute<{ staff_id: string; provider_kind: string; starts_on: string; bookable: boolean; windows: boolean }>(sql`
+    select p.staff_id::text as staff_id, p.provider_kind, a.starts_on::text as starts_on,
+           (p.enabled and sm.state = 'active'
+             and exists (select 1 from app.staff_role_grants g where g.staff_id = p.staff_id and g.branch_id = p.branch_id
+                           and g.role = p.provider_kind and g.revoked_at is null)) as bookable,
+           exists (select 1 from app.published_availability_windows w where w.period_id = a.id) as windows
+    from app.availability_periods a
+    join app.provider_profiles p on p.id = a.provider_profile_id
+    join app.staff_members sm on sm.id = p.staff_id
     where a.id = ${periodId}::uuid and a.branch_id = ${event.branchId}::uuid`);
   const period = rows[0];
   if (period === undefined) throw new WorkerError('PERIOD_NOT_FOUND');
+  if (!period.bookable || !period.windows) return;
   const periodStart = localInstant(Temporal.PlainDate.from(period.starts_on), Temporal.PlainTime.from('00:00'), PILOT_TIME_ZONE);
   const name = await staffName(tx, period.staff_id);
   const target: Target = { kind: 'period', id: periodId };
@@ -336,12 +348,64 @@ const availabilityPublished: Handler = async (ctx) => {
 };
 
 /**
+ * reminder.due for a provider lock reminder (plan 5, Task 4): under the publisher's locks, check that the period is still a
+ * draft before its lock instant, and that the provider is still bookable (the predicate `materializeBranch` uses), then give
+ * the provider's staff member the inbox row. Members never get one.
+ */
+const providerLockDue: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const jobId = str(event.payload['job_id'], 'job_id');
+  const periodId = str(event.payload['period_id'], 'period_id');
+  const jobs = await tx.execute<{ period_id: string | null; kind: string; deliver_after: string }>(sql`
+    select period_id::text as period_id, kind, to_char(deliver_after at time zone 'UTC', ${TS}) as deliver_after
+    from app.reminder_jobs where id = ${jobId}::uuid`);
+  const job = jobs[0];
+  if (job === undefined || job.period_id !== periodId || job.kind !== 'provider_lock') throw new WorkerError('JOB_NOT_FOUND');
+
+  const locked = await tx.execute<{ state: string; locks_at: string }>(sql`
+    select state, to_char(locks_at at time zone 'UTC', ${TS}) as locks_at from app.worker_lock_period(${periodId}::uuid)`);
+  const now = await ctx.clock(tx); // after the period lock (X5)
+  const period = locked[0];
+  if (period === undefined || period.state !== 'draft') return;
+  const locksAt = Temporal.Instant.from(period.locks_at);
+  if (Temporal.Instant.compare(now, locksAt) >= 0) return;
+
+  const rows = await tx.execute<{ staff_id: string; period_kind: 'weekly' | 'two_weekly'; starts_on: string }>(sql`
+    select pp.staff_id::text as staff_id, a.period_kind, a.starts_on::text as starts_on
+    from app.availability_periods a
+    join app.provider_profiles pp on pp.id = a.provider_profile_id
+    join app.staff_members sm on sm.id = pp.staff_id
+    where a.id = ${periodId}::uuid and a.branch_id = ${event.branchId}::uuid
+      and pp.enabled and sm.state = 'active'
+      and exists (select 1 from app.staff_role_grants g where g.staff_id = pp.staff_id and g.branch_id = pp.branch_id
+                    and g.role = pp.provider_kind and g.revoked_at is null)`);
+  const provider = rows[0];
+  if (provider === undefined) return;
+  const to = await resolveRecipient(tx, { staffId: provider.staff_id }, event.branchId);
+  if (!mayReceive(to)) return;
+  const args: TemplateArgs['provider_lock_reminder'] = {
+    period_kind: provider.period_kind,
+    period_start: localInstant(Temporal.PlainDate.from(provider.starts_on), Temporal.PlainTime.from('00:00'), PILOT_TIME_ZONE),
+    locks_at: locksAt,
+  };
+  await tx.execute(sql`
+    insert into app.notification_inbox
+      (organization_id, branch_id, recipient_member_id, recipient_staff_id, source_event_id, kind, template_key,
+       template_args, target_kind, target_id, not_before)
+    values (${event.organizationId}::uuid, ${event.branchId}::uuid, null, ${to.id}::uuid, ${event.id}::uuid, 'availability',
+            'provider_lock_reminder', ${JSON.stringify(args)}::text::jsonb, 'period', ${periodId}::uuid,
+            ${Temporal.Instant.from(job.deliver_after).toString()}::timestamptz)
+    on conflict do nothing`);
+};
+
+/**
  * reminder.due (§4.5, X4, D174, D178): under a share lock on the appointment, re-check the verdict at handling time, then
  * give the member and the appointment's current provider their inbox row. `not_before` is the job's `deliver_after`, so a
  * reminder held to 07:00 is shown from 07:00. An obsolete or late verdict writes nothing (the job is already `emitted`).
  */
 const reminderDue: Handler = async (ctx) => {
   const { tx, event } = ctx;
+  if (event.payload['kind'] === 'provider_lock') return providerLockDue(ctx);
   const jobId = str(event.payload['job_id'], 'job_id');
   const appointmentId = str(event.payload['appointment_id'], 'appointment_id');
   const jobs = await tx.execute<{ appointment_id: string; appointment_version: number; kind: string; deliver_after: string }>(sql`
