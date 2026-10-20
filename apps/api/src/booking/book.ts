@@ -7,13 +7,12 @@ import {
   meetsMemberNotice,
   memberConflicts,
   selectFundingPackage,
-  type Window,
 } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, OverlapConfirmationRequiredError } from '../http/problem.js';
-import { assembleWindows } from './assemble.js';
+import { containingWindow, lockScope } from './containment.js';
 import {
   currentTrainer,
   getAppointment,
@@ -22,13 +21,10 @@ import {
   loadType,
   loadViewer,
   memberBusy,
-  publishedWindows,
   memberDirectory,
   memberPackages,
   type MemberBusyRow,
-  periodsOverlapping,
   type AppointmentRow,
-  type PeriodRow,
 } from './load.js';
 import { overlapToken, overlapTokenMatches } from './overlap-token.js';
 
@@ -56,10 +52,6 @@ const MAY_BOOK = {
 
 function invalid(field: string, message: string): never {
   throw new InvalidRequestError([{ field, message }]);
-}
-
-async function lockScope(tx: Tx, memberId: string, providerStaffId: string, periodId: string | null): Promise<void> {
-  await tx.execute(sql`select app.lock_booking_scope(${memberId}::uuid, ${providerStaffId}::uuid, ${periodId}::uuid)`);
 }
 
 /**
@@ -146,38 +138,16 @@ export async function bookAppointment(
   localInstant(local.toPlainDate(), local.toPlainTime(), PILOT_TIME_ZONE);
 
   // ---- containment: the same assembly GET /availability offers from
-  const fromDate = localDateOf(startsAt, PILOT_TIME_ZONE);
-  const toDate = localDateOf(endsAt.subtract({ nanoseconds: 1 }), PILOT_TIME_ZONE);
-  let periods: PeriodRow[] = await periodsOverlapping(tx, branchId, profileId, fromDate, toDate);
-  if (periods.length > 0) {
-    for (const p of periods) await lockScope(tx, memberId, body.provider_staff_id, p.id);
-    periods = await periodsOverlapping(tx, branchId, profileId, fromDate, toDate); // a publication may have landed meanwhile
-  }
-  const published = periods.filter((p) => p.state === 'published_locked');
-  if (isMember ? published.length === 0 : periods.length === 0) throw new DomainError('PERIOD_UNPUBLISHED');
-  const windows: Window[] = await assembleWindows(tx, {
+  const window = await containingWindow(tx, {
     branchId,
+    memberId,
     providerStaffId: body.provider_staff_id,
     profileId,
-    periods,
-    from: startsAt,
-    to: endsAt,
-    fromDate,
-    toDateInclusive: toDate,
+    startsAt,
+    endsAt,
     includeDrafts: !isMember,
+    requirePublished: isMember,
   });
-  const window = windows.find(
-    (w) => Temporal.Instant.compare(w.startsAt, startsAt) <= 0 && Temporal.Instant.compare(w.endsAt, endsAt) >= 0,
-  );
-  if (window === undefined) {
-    // A published window that covers the range but is clipped away by the current branch hours (D153) is reported
-    // as the branch-hours failure it is, as before the clipping moved into the assembly (the SQL guard's code).
-    const raw = await publishedWindows(tx, branchId, body.provider_staff_id, startsAt, endsAt);
-    const covered = raw.some(
-      (w) => Temporal.Instant.compare(w.startsAt, startsAt) <= 0 && Temporal.Instant.compare(w.endsAt, endsAt) >= 0,
-    );
-    throw new DomainError(covered ? 'OUTSIDE_BRANCH_HOURS' : 'OUTSIDE_AVAILABILITY');
-  }
   const lockedNow = await clock(); // after the locks: time that passed while waiting for them counts
   if (isMember) {
     if (!meetsMemberNotice(startsAt, lockedNow, minNotice!) || Temporal.Instant.compare(startsAt, lockedNow) <= 0) {

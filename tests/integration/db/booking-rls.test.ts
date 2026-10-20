@@ -770,6 +770,18 @@ describe('booking RLS: appointment_events and outbox_events insert', () => {
     await expectSqlState(dry(w.b, stranger, eventRow(w, stranger, funded.appointmentId, operationId, 'moved', 2)), '42501');
   });
 
+  it("a trainer who now trains the member cannot write events or outbox rows for the first trainer's session (Task 7)", async () => {
+    const w = await world();
+    const operationId = await seedOperation(w.b);
+    const funded = await fundedSession(w, 'trainer');
+    const second = await seedStaffActor(w.b, 'trainer', { write: true });
+    // the member is reassigned: the session stays with the first trainer, the new trainer now trains the member
+    await owner`update app.trainer_assignments set valid_until = now() - interval '1 second' where member_id = ${w.member.memberId}`;
+    await assign(w.b, w.member.memberId, second.staffId!, 0);
+    await expectSqlState(dry(w.b, second, eventRow(w, second, funded.appointmentId, operationId, 'moved', 2)), '42501');
+    await expectSqlState(dry(w.b, second, outboxRow(w, 'appointment', funded.appointmentId)), '42501');
+  });
+
   it("consultant writes events for its own meeting, not another consultant's", async () => {
     const w = await world();
     const operationId = await seedOperation(w.b);
@@ -901,7 +913,7 @@ describe('app.actor_may_write_appointment', () => {
 
     expect(await answers(w.b, w.member), 'member').toEqual(only('memberBooked'));
     expect(await answers(w.b, w.trainer), 'trainer').toEqual(
-      only('memberBooked', 'trainerMade', 'consMade', 'consBMade', 'otherAccount', 'staffNamed', 'staffRole', 'meetC', 'meetB', 'memberMeeting'));
+      only('memberBooked', 'trainerMade', 'consMade', 'consBMade', 'otherAccount', 'staffNamed', 'staffRole'));
     expect(await answers(w.b, cons), 'consultant').toEqual(only('consMade', 'meetC', 'meetStranger'));
     expect(await answers(w.b, recep), 'receptionist').toEqual(only('meetC', 'meetB', 'meetStranger', 'memberMeeting'));
     expect(await answers(w.b, mgr), 'manager').toEqual(only(...Object.keys(rows)));
