@@ -11,7 +11,7 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   trainee_self_booked: { member_name: 'Avi', starts_at: T },
   appointment_moved: { appointment_kind: 'trainer_session', provider_name: 'Dana', from: T, to: T2 },
   appointment_handed_over_to_you: { member_name: 'Avi', other_trainer_name: 'Noa', starts_at: T },
-  appointment_handed_over_from_you: { member_name: 'Avi', other_trainer_name: 'Noa', starts_at: T },
+  appointment_handed_over_from_you: { member_name: 'Avi', other_trainer_name: 'Noa', other_trainer_form: 'feminine', starts_at: T },
   appointment_duration_changed: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T, duration_minutes: 45 },
   appointment_cancelled: { appointment_kind: 'trainer_session', provider_name: 'Dana', starts_at: T, credit_outcome: 'returned' },
   credit_low_1: { usable: 1 },
@@ -132,6 +132,31 @@ describe('render', () => {
     expect(to.body).toContain('Noa');
     expect(from.body).toContain('Noa');
     expect(to.body).not.toEqual(from.body);
+  });
+
+  it('hebrew_prefixes_attach_to_names_without_a_hyphen', () => {
+    const he: Locale = { language: 'he', form: 'masculine' };
+    const to = call('appointment_handed_over_to_you', he, { ...ARGS.appointment_handed_over_to_you, other_trainer_name: 'דנה' });
+    const from = call('appointment_handed_over_from_you', he, { ...ARGS.appointment_handed_over_from_you, other_trainer_name: 'עידו' });
+    expect(to.body).toContain('אליך מדנה.');
+    expect(from.body).toContain('הועבר לעידו.');
+    expect(call('appointment_moved', he).body).toContain('מ-10/11'); // a hyphen stays before digits
+  });
+
+  it('handed_over_from_you_title_agrees_with_the_other_trainer', () => {
+    const he: Locale = { language: 'he', form: 'masculine' };
+    const title = (other_trainer_form: string) =>
+      call('appointment_handed_over_from_you', he, { ...ARGS.appointment_handed_over_from_you, other_trainer_form }).title;
+    expect(title('masculine')).toBe('האימון הועבר למאמן אחר');
+    expect(title('feminine')).toBe('האימון הועבר למאמנת אחרת');
+    expect(title('slash')).toBe('האימון הועבר למאמן/ת אחר/ת');
+    expect(() => title('bogus')).toThrow();
+  });
+
+  it('workouts_left_says_nishar', () => {
+    const he: Locale = { language: 'he', form: 'feminine' };
+    expect(call('credit_low_1', he).body).toBe('נשאר אימון אחד בחבילה. כדאי שתחדשי אותה בקרוב.');
+    expect(call('credit_low_0', he).body).toBe('לא נשארו אימונים בחבילה. כדי להמשיך להתאמן, פני למזכירות.');
   });
 
   it('formFromAccount_maps_to_slash_fallback', () => {

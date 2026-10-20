@@ -42,7 +42,13 @@ export type TemplateArgs = {
   /** Receiving-trainer-facing; `other_trainer_name` is the trainer who handed it over. */
   appointment_handed_over_to_you: { member_name: string; other_trainer_name: string; starts_at: Temporal.Instant };
   /** Handing-over-trainer-facing; `other_trainer_name` is the trainer who received it. */
-  appointment_handed_over_from_you: { member_name: string; other_trainer_name: string; starts_at: Temporal.Instant };
+  appointment_handed_over_from_you: {
+    member_name: string;
+    other_trainer_name: string;
+    /** The receiving trainer's own form of address: the title's "another trainer" agrees with it. */
+    other_trainer_form: Form;
+    starts_at: Temporal.Instant;
+  };
   /** Member-facing. */
   appointment_duration_changed: {
     appointment_kind: AppointmentKind;
@@ -110,7 +116,7 @@ const dtEn = (i: Temporal.Instant) => `${D(i)} at ${T(i)}`;
 const dtHe = (i: Temporal.Instant) => `${D(i)} בשעה ${T(i)}`;
 
 const workoutsEn = (n: number) => (n === 0 ? 'no workouts' : n === 1 ? '1 workout' : `${n} workouts`);
-const leftHe = (n: number) => (n === 0 ? 'לא נותרו אימונים' : n === 1 ? 'נותר אימון אחד' : `נותרו ${n} אימונים`);
+const leftHe = (n: number) => (n === 0 ? 'לא נשארו אימונים' : n === 1 ? 'נשאר אימון אחד' : `נשארו ${n} אימונים`);
 
 type Kind = { appointment_kind: AppointmentKind };
 const meeting = (a: Kind) => a.appointment_kind === 'consultant_meeting';
@@ -120,6 +126,12 @@ const the = (a: Kind) => `ה${noun(a)}`;
 const fem = (a: Kind, ending: string) => (meeting(a) ? ending : '');
 const nounEn = (a: Kind) => (meeting(a) ? 'meeting' : 'workout');
 const capEn = (a: Kind) => (meeting(a) ? 'Meeting' : 'Workout');
+
+const OTHER_TRAINER_HE: Record<Form, string> = {
+  masculine: 'למאמן אחר',
+  feminine: 'למאמנת אחרת',
+  slash: 'למאמן/ת אחר/ת',
+};
 
 const CREDIT_HE: Record<CreditOutcome, string> = {
   returned: ' האימון הוחזר לחבילה שלך.',
@@ -137,7 +149,7 @@ const CREDIT_EN: Record<CreditOutcome, string> = {
 
 // --- argument validation --------------------------------------------------------------------
 
-type ArgKind = 'string' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind';
+type ArgKind = 'string' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind' | 'form';
 type Schema<A> = { [P in keyof A]-?: ArgKind };
 
 function checkArg(kind: ArgKind, v: unknown): boolean {
@@ -152,6 +164,8 @@ function checkArg(kind: ArgKind, v: unknown): boolean {
       return v === 'trainer_session' || v === 'consultant_meeting';
     case 'credit_outcome':
       return typeof v === 'string' && Object.hasOwn(CREDIT_HE, v);
+    case 'form':
+      return typeof v === 'string' && Object.hasOwn(OTHER_TRAINER_HE, v);
   }
 }
 
@@ -215,7 +229,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'subject',
     he: allForms((a) => ({
       title: 'אימון הועבר אליך',
-      body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר אליך מ-${a.other_trainer_name}.`,
+      body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר אליך מ${a.other_trainer_name}.`,
     })),
     en: (a) => ({
       title: 'Workout handed over to you',
@@ -224,11 +238,11 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   },
 
   appointment_handed_over_from_you: {
-    args: { member_name: 'string', other_trainer_name: 'string', starts_at: 'instant' },
+    args: { member_name: 'string', other_trainer_name: 'string', other_trainer_form: 'form', starts_at: 'instant' },
     agreement: 'subject',
     he: allForms((a) => ({
-      title: 'האימון הועבר למאמן אחר',
-      body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר ל-${a.other_trainer_name}.`,
+      title: `האימון הועבר ${OTHER_TRAINER_HE[a.other_trainer_form]}`,
+      body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר ל${a.other_trainer_name}.`,
     })),
     en: (a) => ({
       title: 'Workout handed over',
