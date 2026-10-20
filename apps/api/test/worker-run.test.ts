@@ -1,0 +1,163 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { Temporal } from 'temporal-polyfill';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
+import { seedMemberActor, seedPackage, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { createDb } from '../src/db/client.js';
+import type { PushMessage, PushReceipt, PushTicket, PushTransport } from '../src/notify/expo.js';
+import { encryptToken, fingerprintToken } from '../src/notify/token-crypto.js';
+import { dispatchPush } from '../src/worker/push.js';
+import { parseArgs, runOnce } from '../src/worker/main.js';
+import { assignTrainer, addWindow, at, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
+import { testApp, tokenFor } from './support/harness.js';
+
+// Plan 4, Task 8: the runner's single pass, against the real database with a fake transport and an injected clock.
+
+const { app, db } = testApp({ now: () => new Date('2027-01-03T06:00:00Z') });
+const wdb = createDb(roleUrl('app_worker_authenticator', 'local-only-worker'), { max: 8 });
+const KEY = randomBytes(32);
+const WED = '2027-01-06';
+let workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
+const clock = async (): Promise<Temporal.Instant> => workerNow;
+
+let w: BookingWorld;
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+beforeAll(async () => {
+  w = await seedBookingWorld();
+  await owner`update app.outbox_events set state = 'processed', processed_at = now() where branch_id = ${w.b.branchId}::uuid`;
+  await addWindow(w.b, w.perA1, w.trainerA.staffId, at(WED, '08:00'), at(WED, '22:00'));
+}, 180_000);
+afterAll(async () => {
+  await db.$client.end({ timeout: 1 });
+  await wdb.$client.end({ timeout: 1 });
+});
+
+class FakeTransport implements PushTransport {
+  sent: PushMessage[] = [];
+  private n = 0;
+  async send(msgs: PushMessage[]): Promise<PushTicket[]> {
+    this.sent.push(...msgs);
+    return msgs.map(() => ({ status: 'ok' as const, id: `ticket-${++this.n}` }));
+  }
+  async receipts(): Promise<Record<string, PushReceipt>> {
+    return {};
+  }
+}
+
+async function device(accountId: string): Promise<string> {
+  const token = `ExponentPushToken[${randomUUID().replaceAll('-', '')}]`;
+  await owner`
+    insert into app.device_push_tokens
+      (id, account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state, state)
+    values (${randomUUID()}, ${accountId}, ${randomUUID()}, 'android', 'expo', ${encryptToken(KEY, token)},
+            ${fingerprintToken(KEY, token)}, 'granted', 'active')`;
+  return token;
+}
+
+async function staffBook(m: MemberPerson, startsAt: string): Promise<string> {
+  const actor: Actor = w.manager;
+  const res = await app.request(`/api/v1/branches/${w.b.branchId}/appointments`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${await tokenFor(actor)}`,
+      'content-type': 'application/json',
+      'x-acting-role': 'manager',
+      'idempotency-key': randomUUID(),
+    },
+    body: JSON.stringify({
+      member_id: m.memberId,
+      provider_staff_id: w.trainerA.staffId,
+      appointment_type_id: w.typeT,
+      starts_at: startsAt,
+    }),
+  });
+  const body = (await res.json()) as Json;
+  expect(res.status, JSON.stringify(body)).toBe(201);
+  return body['data']['id'] as string;
+}
+
+const deps = (transport: PushTransport) => ({ db: wdb, clock, transport, tokenKey: KEY, branchId: w.b.branchId });
+
+describe('worker runner', () => {
+  it('runOnce end to end: staff booking → member inbox + push via fake transport; time advanced to 24 h before → reminder inbox + push to member and trainer', async () => {
+    const m = (await seedMemberActor(w.b)) as MemberPerson;
+    await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
+    await seedPackage(w.b, m.memberId, { count: 3 });
+    const memberToken = await device(m.accountId);
+    const trainerToken = await device(w.trainerA.accountId);
+
+    const start = at(WED, '15:00');
+    const id = await staffBook(m, start);
+    const t = new FakeTransport();
+
+    workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
+    // inbox rows get the real `created_at` default, but the injected clock is months ahead; stamp them with the injected
+    // clock (as worker-push does) so the 24 h expiry of non-reminders does not suppress the booking notice
+    const first = await runOnce({
+      ...deps(t),
+      steps: {
+        dispatchPush: async (...args) => {
+          await owner`
+            update app.notification_inbox set created_at = ${workerNow.toString()}::timestamptz
+            where target_id = ${id}::uuid and template_key not in ('reminder_24h', 'reminder_2h')`;
+          return dispatchPush(...args);
+        },
+      },
+    });
+    expect(first.errors).toEqual({});
+    expect(first.outbox).toMatchObject({ failed: 0 });
+    expect(first.outbox!.processed).toBeGreaterThan(0);
+    const created = await owner`
+      select template_key from app.notification_inbox
+      where target_id = ${id}::uuid and recipient_member_id = ${m.memberId}::uuid and visibility_state = 'visible'`;
+    expect(created.length).toBeGreaterThan(0);
+    expect(t.sent.some((s) => s.to === memberToken && s.data.target_id === id)).toBe(true);
+
+    workerNow = Temporal.Instant.from(start).subtract({ hours: 24 }).add({ seconds: 30 });
+    const before = t.sent.length;
+    const second = await runOnce(deps(t));
+    expect(second.errors).toEqual({});
+    expect(second.reminders).toMatchObject({ emitted: 1, failed: 0 });
+    const reminders = await owner`
+      select recipient_member_id::text as member, recipient_staff_id::text as staff from app.notification_inbox
+      where target_id = ${id}::uuid and template_key = 'reminder_24h' and visibility_state = 'visible'`;
+    expect(reminders).toHaveLength(2);
+    const fresh = t.sent.slice(before).filter((s) => s.data.target_id === id);
+    expect(fresh.map((s) => s.to).sort()).toEqual([memberToken, trainerToken].sort());
+    expect(second.push!.accepted).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a step that throws does not stop the later steps', async () => {
+    const calls: string[] = [];
+    const ok = async <T>(name: string, v: T): Promise<T> => {
+      calls.push(name);
+      return v;
+    };
+    const result = await runOnce({
+      ...deps(new FakeTransport()),
+      runId: randomUUID(),
+      steps: {
+        emitDueReminders: () => ok('reminders', { emitted: 0, obsolete: 0, dropped: 0, failed: 0 }),
+        processOutbox: async () => {
+          calls.push('outbox');
+          throw Object.assign(new Error('secret message text ExponentPushToken[abc]'), { code: 'XX000' });
+        },
+        dispatchPush: () => ok('push', { planned: 0, accepted: 0, suppressed: 0, retried: 0, failed: 0, invalid: 0, stale: 0 }),
+        checkReceipts: () => ok('receipts', { checked: 0, invalid: 0 }),
+      },
+    });
+    expect(calls).toEqual(['reminders', 'outbox', 'push', 'receipts']);
+    expect(result.outbox).toBeNull();
+    expect(result.push).not.toBeNull();
+    expect(result.receipts).toEqual({ checked: 0, invalid: 0 });
+    expect(result.errors).toEqual({ outbox: 'XX000' });
+    expect(JSON.stringify(result)).not.toContain('ExponentPushToken');
+  });
+
+  it('parseArgs: --once selects a single pass, no argument loops, anything else is rejected', () => {
+    expect(parseArgs([])).toEqual({ once: false });
+    expect(parseArgs(['--once'])).toEqual({ once: true });
+    expect(() => parseArgs(['--loop'])).toThrow();
+  });
+});
