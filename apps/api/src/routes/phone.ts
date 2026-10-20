@@ -35,8 +35,12 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
       c,
       'phone_challenge.issue',
       { phone_e164: phone },
-      async (_tx, _op, issued) => {
-        await deps.verify.requestPhoneChange(token, phone);
+      async (tx, _op, issued) => {
+        // D181 (SMS pumping): the challenge row and every limit count any number, but only a number staff
+        // registered (or recorded for staff) is sent a code. The response is identical either way; verifying an
+        // unsent challenge fails like a wrong code.
+        const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
+        if (eligible[0]?.ok === true) await deps.verify.requestPhoneChange(token, phone);
         return {
           status: 201,
           data: { challenge_id: issued.id, expires_at: issued.expiresAt, resend_after: issued.resendAfter },
