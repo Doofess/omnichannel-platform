@@ -249,7 +249,7 @@ async function change(
        payload, dedup_key, occurred_at, available_at)
     values (${randomUUID()}::uuid, ${orgId}::uuid, ${branchId}::uuid, 'appointment', ${id}::uuid, ${newVersion}::int,
             ${`appointment.${eventKind}`}, 1, ${payload}::text::jsonb, ${`appointment.${eventKind}:${id}:${newVersion}`},
-            now(), now())`);
+            ${lockedNow.toString()}::timestamptz, ${lockedNow.toString()}::timestamptz)`);
 
   const updated = await tx.execute<{ version: number }>(sql`
     update app.appointments

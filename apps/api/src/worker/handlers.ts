@@ -1,0 +1,326 @@
+import { randomUUID } from 'node:crypto';
+import {
+  PILOT_TIME_ZONE,
+  localInstant,
+  planReminders,
+  thresholdCrossed,
+  type AppointmentKind,
+  type CreditOutcome,
+  type TemplateArgs,
+  type TemplateKey,
+} from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
+import { Temporal } from 'temporal-polyfill';
+import type { Tx } from '../db/client.js';
+import { resolveRecipient, staffMayHear } from './recipients.js';
+
+// Outbox event handlers (plan 4, Task 3; §2.5, §4.3 step 4, §4.4 step 5, §4.5). Each runs inside the transaction that
+// claimed the event, so its rows and the `processed` mark commit together or not at all (X3). Every write is idempotent
+// as well (`on conflict do nothing`), so a replay after a lost commit cannot duplicate anything.
+
+export class WorkerError extends Error {
+  readonly code: string;
+  constructor(code: string, message?: string) {
+    super(message ?? code);
+    this.name = 'WorkerError';
+    this.code = code;
+  }
+}
+
+export type OutboxEvent = {
+  id: string;
+  organizationId: string;
+  branchId: string;
+  aggregateKind: string;
+  aggregateId: string;
+  aggregateVersion: number;
+  eventKind: string;
+  payloadVersion: number;
+  payload: Record<string, unknown>;
+  occurredAt: Temporal.Instant;
+};
+export type HandlerCtx = { tx: Tx; event: OutboxEvent; now: Temporal.Instant };
+export type Handler = (ctx: HandlerCtx) => Promise<void>;
+export type Handlers = Record<string, Handler>;
+
+// ------------------------------------------------------------------------------------------------------- helpers
+
+type AppointmentRow = {
+  member_id: string;
+  provider_staff_id: string;
+  kind: AppointmentKind;
+  status: string;
+  version: number;
+  starts_at: string;
+};
+type EventRow = {
+  actor_role: string;
+  before_redacted: Record<string, unknown> | null;
+  after_redacted: Record<string, unknown>;
+};
+
+const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
+const str = (v: unknown, what: string): string => {
+  if (typeof v !== 'string' || v === '') throw new WorkerError('PAYLOAD_INVALID', `${what} missing`);
+  return v;
+};
+const instant = (v: unknown, what: string): Temporal.Instant => Temporal.Instant.from(str(v, what));
+
+async function appointmentOf(tx: Tx, id: string): Promise<AppointmentRow> {
+  const rows = await tx.execute<AppointmentRow>(sql`
+    select member_id::text as member_id, provider_staff_id::text as provider_staff_id, kind, status, version::int as version,
+           to_char(starts_at at time zone 'UTC', ${TS}) as starts_at
+    from app.appointments where id = ${id}::uuid`);
+  if (rows[0] === undefined) throw new WorkerError('APPOINTMENT_NOT_FOUND');
+  return rows[0];
+}
+
+/** The `appointment_events` row of the event's own version (the redacted snapshots and who acted). */
+async function eventRowOf(ctx: HandlerCtx): Promise<EventRow> {
+  const kind = ctx.event.eventKind.replace(/^appointment\./, '');
+  const rows = await ctx.tx.execute<EventRow>(sql`
+    select actor_role, before_redacted, after_redacted from app.appointment_events
+    where appointment_id = ${ctx.event.aggregateId}::uuid and appointment_version = ${ctx.event.aggregateVersion}::bigint
+      and event_kind = ${kind}`);
+  if (rows[0] === undefined) throw new WorkerError('EVENT_ROW_NOT_FOUND');
+  return rows[0];
+}
+
+async function staffName(tx: Tx, staffId: string): Promise<string> {
+  const rows = await tx.execute<{ display_name: string }>(sql`select display_name from app.staff_members where id = ${staffId}::uuid`);
+  if (rows[0] === undefined) throw new WorkerError('STAFF_NOT_FOUND');
+  return rows[0].display_name;
+}
+
+type To = { memberId: string } | { staffId: string };
+type Target = { kind: 'appointment' | 'period'; id: string };
+
+/** One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. */
+async function put<K extends TemplateKey>(
+  ctx: HandlerCtx,
+  to: To,
+  key: K,
+  args: TemplateArgs[K],
+  category: 'appointment' | 'credit' | 'availability',
+  target: Target,
+): Promise<void> {
+  const member = 'memberId' in to ? to.memberId : null;
+  const staff = 'staffId' in to ? to.staffId : null;
+  await ctx.tx.execute(sql`
+    insert into app.notification_inbox
+      (organization_id, branch_id, recipient_member_id, recipient_staff_id, source_event_id, kind, template_key,
+       template_args, target_kind, target_id, not_before)
+    values (${ctx.event.organizationId}::uuid, ${ctx.event.branchId}::uuid, ${member}::uuid, ${staff}::uuid,
+            ${ctx.event.id}::uuid, ${category}, ${key}, ${JSON.stringify(args)}::text::jsonb, ${target.kind},
+            ${target.id}::uuid, ${ctx.now.toString()}::timestamptz)
+    on conflict do nothing`);
+}
+
+/** Reminder jobs for one appointment version; older versions' scheduled jobs are obsolete. */
+async function replan(ctx: HandlerCtx, appointmentId: string, version: number, startsAt: Temporal.Instant): Promise<void> {
+  const { tx, event } = ctx;
+  await tx.execute(sql`
+    update app.reminder_jobs set state = 'obsolete', reason_code = 'superseded'
+    where appointment_id = ${appointmentId}::uuid and appointment_version < ${version}::bigint and state = 'scheduled'`);
+  for (const plan of planReminders(startsAt, event.occurredAt)) {
+    await tx.execute(sql`
+      insert into app.reminder_jobs
+        (organization_id, branch_id, appointment_id, appointment_version, kind, nominal_due_at, deliver_after, state, reason_code)
+      values (${event.organizationId}::uuid, ${event.branchId}::uuid, ${appointmentId}::uuid, ${version}::bigint, ${plan.kind},
+              ${plan.nominalDueAt.toString()}::timestamptz, ${plan.deliverAfter.toString()}::timestamptz, ${plan.state}, ${plan.reasonCode})
+      on conflict (appointment_id, appointment_version, kind) do nothing`);
+  }
+  // A late event (handled after a newer version or the cancel) must not leave live jobs behind.
+  const current = await appointmentOf(tx, appointmentId);
+  if (current.status !== 'confirmed' || current.version !== version) {
+    await tx.execute(sql`
+      update app.reminder_jobs set state = 'obsolete', reason_code = 'superseded'
+      where appointment_id = ${appointmentId}::uuid and appointment_version = ${version}::bigint and state = 'scheduled'`);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------------ handlers
+
+const created: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const row = await eventRowOf(ctx);
+  const appt = await appointmentOf(tx, event.aggregateId);
+  const after = row.after_redacted;
+  const startsAt = instant(after['starts_at'], 'starts_at');
+  const target: Target = { kind: 'appointment', id: event.aggregateId };
+  const providerId = str(after['provider_staff_id'], 'provider_staff_id');
+  const providerName = await staffName(tx, providerId);
+
+  await replan(ctx, event.aggregateId, event.aggregateVersion, startsAt);
+
+  if (row.actor_role !== 'member') {
+    if ((await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId)) !== null) {
+      await put(ctx, { memberId: appt.member_id }, 'appointment_booked_by_staff', {
+        appointment_kind: appt.kind,
+        provider_name: providerName,
+        starts_at: startsAt,
+      }, 'appointment', target);
+    }
+  } else {
+    const member = await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId);
+    const trainer = await staffMayHear(tx, providerId, event.branchId, { memberId: appt.member_id, providerStaffId: appt.provider_staff_id }, ctx.now);
+    if (member !== null && trainer !== null) {
+      await put(ctx, { staffId: providerId }, 'trainee_self_booked', {
+        member_name: member.displayName,
+        starts_at: startsAt,
+      }, 'appointment', target);
+    }
+  }
+
+  // D175: a package-funded booking that leaves 1 or 0 usable workouts; payload version 2 carries the facts.
+  if (event.payloadVersion >= 2) {
+    const usable = event.payload['usable_after'];
+    if (typeof usable === 'number') {
+      const threshold = thresholdCrossed(usable, event.payload['funded_by'] === 'package');
+      if (threshold !== null) {
+        await tx.execute(sql`
+          insert into app.outbox_events
+            (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+             payload, dedup_key, occurred_at, available_at)
+          values (${randomUUID()}::uuid, ${event.organizationId}::uuid, ${event.branchId}::uuid, 'appointment',
+                  ${event.aggregateId}::uuid, ${event.aggregateVersion}::int, 'credit.threshold', 1,
+                  ${JSON.stringify({ appointment_id: event.aggregateId, member_id: appt.member_id, threshold, usable })}::text::jsonb,
+                  ${`credit.threshold:${event.aggregateId}`}, ${event.occurredAt.toString()}::timestamptz, ${ctx.now.toString()}::timestamptz)
+          on conflict (organization_id, branch_id, dedup_key) do nothing`);
+      }
+    }
+  }
+};
+
+/** moved and duration_changed share the replan and the staff-actor member notice; a hand-off adds the trainers' notices. */
+const changed: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const row = await eventRowOf(ctx);
+  const appt = await appointmentOf(tx, event.aggregateId);
+  const before = row.before_redacted ?? {};
+  const after = row.after_redacted;
+  const startsAt = instant(after['starts_at'], 'starts_at');
+  const target: Target = { kind: 'appointment', id: event.aggregateId };
+  const providerId = str(after['provider_staff_id'], 'provider_staff_id');
+  const providerName = await staffName(tx, providerId);
+
+  await replan(ctx, event.aggregateId, event.aggregateVersion, startsAt);
+
+  if (row.actor_role !== 'member' && (await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId)) !== null) {
+    if (event.eventKind === 'appointment.moved') {
+      await put(ctx, { memberId: appt.member_id }, 'appointment_moved', {
+        appointment_kind: appt.kind,
+        provider_name: providerName,
+        from: instant(before['starts_at'], 'before.starts_at'),
+        to: startsAt,
+      }, 'appointment', target);
+    } else {
+      const minutes = after['duration_minutes'];
+      if (typeof minutes !== 'number') throw new WorkerError('PAYLOAD_INVALID', 'duration_minutes missing');
+      await put(ctx, { memberId: appt.member_id }, 'appointment_duration_changed', {
+        appointment_kind: appt.kind,
+        provider_name: providerName,
+        starts_at: startsAt,
+        duration_minutes: minutes,
+      }, 'appointment', target);
+    }
+  }
+
+  const handOff = event.payload['hand_off'] as { from_provider_staff_id?: string; to_provider_staff_id?: string } | undefined;
+  if (event.eventKind === 'appointment.moved' && handOff?.from_provider_staff_id && handOff.to_provider_staff_id) {
+    const member = await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId);
+    if (member !== null) {
+      const ref = { memberId: appt.member_id, providerStaffId: appt.provider_staff_id };
+      const oldName = await staffName(tx, handOff.from_provider_staff_id);
+      const newName = await staffName(tx, handOff.to_provider_staff_id);
+      if ((await staffMayHear(tx, handOff.from_provider_staff_id, event.branchId, ref, ctx.now)) !== null) {
+        await put(ctx, { staffId: handOff.from_provider_staff_id }, 'appointment_handed_over_from_you', {
+          member_name: member.displayName,
+          other_trainer_name: newName,
+          starts_at: startsAt,
+        }, 'appointment', target);
+      }
+      if ((await staffMayHear(tx, handOff.to_provider_staff_id, event.branchId, ref, ctx.now)) !== null) {
+        await put(ctx, { staffId: handOff.to_provider_staff_id }, 'appointment_handed_over_to_you', {
+          member_name: member.displayName,
+          other_trainer_name: oldName,
+          starts_at: startsAt,
+        }, 'appointment', target);
+      }
+    }
+  }
+};
+
+const cancelled: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const row = await eventRowOf(ctx);
+  const appt = await appointmentOf(tx, event.aggregateId);
+  await tx.execute(sql`
+    update app.reminder_jobs set state = 'obsolete', reason_code = 'cancelled'
+    where appointment_id = ${event.aggregateId}::uuid and state = 'scheduled'`);
+  if ((await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId)) === null) return;
+  const outcome = (row.after_redacted['credit'] as CreditOutcome | undefined) ?? 'none';
+  await put(ctx, { memberId: appt.member_id }, 'appointment_cancelled', {
+    appointment_kind: appt.kind,
+    provider_name: await staffName(tx, appt.provider_staff_id),
+    starts_at: Temporal.Instant.from(appt.starts_at),
+    credit_outcome: outcome,
+  }, 'appointment', { kind: 'appointment', id: event.aggregateId });
+};
+
+const creditThreshold: Handler = async (ctx) => {
+  const { event } = ctx;
+  const memberId = str(event.payload['member_id'], 'member_id');
+  const usable = event.payload['usable'];
+  if (typeof usable !== 'number') throw new WorkerError('PAYLOAD_INVALID', 'usable missing');
+  if ((await resolveRecipient(ctx.tx, { memberId }, event.branchId)) === null) return;
+  await put(ctx, { memberId }, event.payload['threshold'] === 0 ? 'credit_low_0' : 'credit_low_1', { usable }, 'credit', {
+    kind: 'appointment',
+    id: str(event.payload['appointment_id'], 'appointment_id'),
+  });
+};
+
+const availabilityPublished: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const periodId = str(event.payload['period_id'], 'period_id');
+  const rows = await tx.execute<{ staff_id: string; provider_kind: string; starts_on: string }>(sql`
+    select p.staff_id::text as staff_id, p.provider_kind, a.starts_on::text as starts_on
+    from app.availability_periods a join app.provider_profiles p on p.id = a.provider_profile_id
+    where a.id = ${periodId}::uuid and a.branch_id = ${event.branchId}::uuid`);
+  const period = rows[0];
+  if (period === undefined) throw new WorkerError('PERIOD_NOT_FOUND');
+  const periodStart = localInstant(Temporal.PlainDate.from(period.starts_on), Temporal.PlainTime.from('00:00'), PILOT_TIME_ZONE);
+  const name = await staffName(tx, period.staff_id);
+  const target: Target = { kind: 'period', id: periodId };
+
+  if (period.provider_kind === 'trainer') {
+    // X13: the trainer's trainees as of the event's occurred_at (inactive members included, D098)
+    const members = await tx.execute<{ member_id: string }>(sql`
+      select distinct a.member_id::text as member_id from app.trainer_assignments a
+      where a.branch_id = ${event.branchId}::uuid and a.trainer_staff_id = ${period.staff_id}::uuid
+        and a.valid_from <= ${event.occurredAt.toString()}::timestamptz
+        and (a.valid_until is null or a.valid_until > ${event.occurredAt.toString()}::timestamptz)
+      order by 1`);
+    for (const m of members) {
+      await put(ctx, { memberId: m.member_id }, 'slots_published_trainer', { trainer_name: name, period_start: periodStart }, 'availability', target);
+    }
+  } else {
+    const staff = await tx.execute<{ id: string }>(sql`
+      select distinct s.id::text as id from app.staff_members s
+      join app.staff_role_grants g on g.staff_id = s.id
+      where g.branch_id = ${event.branchId}::uuid and g.role = 'receptionist' and g.revoked_at is null and s.state = 'active'
+      order by 1`);
+    for (const s of staff) {
+      await put(ctx, { staffId: s.id }, 'slots_published_consultant', { consultant_name: name, period_start: periodStart }, 'availability', target);
+    }
+  }
+};
+
+export const HANDLERS: Handlers = {
+  'appointment.created': created,
+  'appointment.moved': changed,
+  'appointment.duration_changed': changed,
+  'appointment.cancelled': cancelled,
+  'credit.threshold': creditThreshold,
+  'availability.published': availabilityPublished,
+};
