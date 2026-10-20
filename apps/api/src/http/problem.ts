@@ -101,6 +101,17 @@ export class InvalidRequestError extends DomainError {
   }
 }
 
+/** AVAILABILITY_HAS_BOOKINGS: the confirmed bookings an edit would leave outside the windows (time ranges only, D129). */
+export class AvailabilityHasBookingsError extends DomainError {
+  readonly conflicts: { starts_at: string; ends_at: string }[];
+
+  constructor(conflicts: { starts_at: string; ends_at: string }[]) {
+    super('AVAILABILITY_HAS_BOOKINGS');
+    this.name = 'AvailabilityHasBookingsError';
+    this.conflicts = conflicts;
+  }
+}
+
 export interface OverlapConflict {
   /** Present only for a conflict the actor may read. */
   appointment_id?: string;
@@ -151,6 +162,12 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
     return problem(err.code, 'The resource changed; reload it and retry.', requestId, {
       ...extra,
       current_version: err.currentVersion,
+    });
+  }
+  if (err instanceof AvailabilityHasBookingsError) {
+    return problem(err.code, 'The edit would leave confirmed bookings outside the available windows.', requestId, {
+      ...extra,
+      conflicts: err.conflicts,
     });
   }
   if (err instanceof OverlapConfirmationRequiredError) {

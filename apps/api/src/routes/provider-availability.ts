@@ -24,11 +24,14 @@ import {
   overrideWindows,
   periodsOverlapping,
   templateWindows,
+  type PeriodRow,
 } from '../booking/load.js';
+import { PeriodBody, TemplateBody, savePeriod, saveTemplate } from '../availability/edit.js';
 import { withActor, type ActorContext, type Tx } from '../db/client.js';
-import { UUID } from '../http/body.js';
-import { InvalidRequestError } from '../http/problem.js';
+import { UUID, jsonObject, parseBody } from '../http/body.js';
+import { InvalidRequestError, mapPgError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
+import { runIdempotent } from '../ops/idempotency.js';
 
 // Provider availability reads (plan 7, Task 3). RLS lets any staff member read every profile, so authority is checked
 // here: the own provider, a manager, and a receptionist for consultant profiles. Trainer notice and contact
@@ -73,6 +76,74 @@ async function assertMayRead(tx: Tx, actor: ActorContext, profile: AvailabilityP
 async function assertOwnTrainer(tx: Tx, actor: ActorContext, profile: AvailabilityProfile): Promise<void> {
   if (actor.role === 'trainer' && (await isOwnProfile(tx, actor, profile))) return;
   throw new DomainError('FORBIDDEN');
+}
+
+/** The Period items of the given periods of one profile (the GET list and the PUT answer share them). */
+async function periodItems(
+  tx: Tx,
+  branchId: string,
+  profile: AvailabilityProfile,
+  periods: PeriodRow[],
+): Promise<Record<string, unknown>[]> {
+  const details = await periodDetails(tx, periods.map((p) => p.id));
+  const published = await publishedWindowsOf(tx, periods.filter((p) => p.state === 'published_locked').map((p) => p.id));
+  const drafts = periods.filter((p) => p.state === 'draft');
+  // periods are in starts_on order and never overlap, so the drafts' span is first start .. last end
+  const template = drafts.length === 0 ? null : await templateWindows(tx, profile.id);
+  const hours =
+    drafts.length === 0
+      ? { regular: [], specials: [] }
+      : await branchHours(
+          tx,
+          branchId,
+          Temporal.PlainDate.from(drafts[0]!.starts_on),
+          Temporal.PlainDate.from(drafts[drafts.length - 1]!.ends_on).subtract({ days: 1 }),
+        );
+  const out: Record<string, unknown>[] = [];
+  for (const p of periods) {
+    const d = details.get(p.id)!;
+    const override = await overrideWindows(tx, p.id);
+    const item: Record<string, unknown> = {
+      id: p.id,
+      provider_profile_id: d.provider_profile_id,
+      period_kind: d.period_kind,
+      starts_on: p.starts_on,
+      ends_on: p.ends_on,
+      locks_at: instantText(d.locks_at),
+      lock_reminder_at: instantText(d.lock_reminder_at),
+      state: p.state,
+      override_mode: p.override_mode,
+      windows: windowsToWire(override),
+    };
+    if (p.state === 'draft') {
+      item['effective_windows'] = effectiveDraftWindows({
+        period: {
+          id: p.id,
+          version: p.version,
+          startsOn: Temporal.PlainDate.from(p.starts_on),
+          endsOn: Temporal.PlainDate.from(p.ends_on),
+          overrideMode: p.override_mode,
+        },
+        templateWindows: template,
+        overrideWindows: override,
+        regular: hours.regular,
+        specials: hours.specials,
+        timeZone: PILOT_TIME_ZONE,
+      }).map((w) => ({ starts_at: w.startsAt.toString(), ends_at: w.endsAt.toString() }));
+    } else {
+      const mine = published.filter((w) => w.period_id === p.id);
+      item['effective_windows'] = mine.map((w) => ({ starts_at: instantText(w.starts_at), ends_at: instantText(w.ends_at) }));
+      item['published_windows'] = mine.map((w) => ({
+        id: w.id,
+        starts_at: instantText(w.starts_at),
+        ends_at: instantText(w.ends_at),
+      }));
+      if (d.published_at !== null) item['published_at'] = instantText(d.published_at);
+    }
+    item['version'] = p.version;
+    out.push(item);
+  }
+  return out;
 }
 
 export function providerAvailabilityRoutes(deps: AppDeps): Hono<AppEnv> {
@@ -121,67 +192,47 @@ export function providerAvailabilityRoutes(deps: AppDeps): Hono<AppEnv> {
       await assertMayRead(tx, actor, profile);
       // `ends_on` is exclusive on both the request and the periods
       const periods = await periodsOverlapping(tx, branchId, profile.id, startsOn, endsOn.subtract({ days: 1 }));
-      const details = await periodDetails(tx, periods.map((p) => p.id));
-      const published = await publishedWindowsOf(tx, periods.filter((p) => p.state === 'published_locked').map((p) => p.id));
-      const drafts = periods.filter((p) => p.state === 'draft');
-      // periods are in starts_on order and never overlap, so the drafts' span is first start .. last end
-      const template = drafts.length === 0 ? null : await templateWindows(tx, profile.id);
-      const hours =
-        drafts.length === 0
-          ? { regular: [], specials: [] }
-          : await branchHours(
-              tx,
-              branchId,
-              Temporal.PlainDate.from(drafts[0]!.starts_on),
-              Temporal.PlainDate.from(drafts[drafts.length - 1]!.ends_on).subtract({ days: 1 }),
-            );
-      const out: Record<string, unknown>[] = [];
-      for (const p of periods) {
-        const d = details.get(p.id)!;
-        const override = await overrideWindows(tx, p.id);
-        const item: Record<string, unknown> = {
-          id: p.id,
-          provider_profile_id: d.provider_profile_id,
-          period_kind: d.period_kind,
-          starts_on: p.starts_on,
-          ends_on: p.ends_on,
-          locks_at: instantText(d.locks_at),
-          lock_reminder_at: instantText(d.lock_reminder_at),
-          state: p.state,
-          override_mode: p.override_mode,
-          windows: windowsToWire(override),
-        };
-        if (p.state === 'draft') {
-          item['effective_windows'] = effectiveDraftWindows({
-            period: {
-              id: p.id,
-              version: p.version,
-              startsOn: Temporal.PlainDate.from(p.starts_on),
-              endsOn: Temporal.PlainDate.from(p.ends_on),
-              overrideMode: p.override_mode,
-            },
-            templateWindows: template,
-            overrideWindows: override,
-            regular: hours.regular,
-            specials: hours.specials,
-            timeZone: PILOT_TIME_ZONE,
-          }).map((w) => ({ starts_at: w.startsAt.toString(), ends_at: w.endsAt.toString() }));
-        } else {
-          const mine = published.filter((w) => w.period_id === p.id);
-          item['effective_windows'] = mine.map((w) => ({ starts_at: instantText(w.starts_at), ends_at: instantText(w.ends_at) }));
-          item['published_windows'] = mine.map((w) => ({
-            id: w.id,
-            starts_at: instantText(w.starts_at),
-            ends_at: instantText(w.ends_at),
-          }));
-          if (d.published_at !== null) item['published_at'] = instantText(d.published_at);
-        }
-        item['version'] = p.version;
-        out.push(item);
-      }
-      return out;
+      return periodItems(tx, branchId, profile, periods);
     });
     return ok(c, { items });
+  });
+
+  routes.put(`${base}/availability-template`, async (c) => {
+    const body = parseBody(await jsonObject(c), TemplateBody);
+    const actor = c.get('actor');
+    const profileId = c.req.param('profile_id');
+    return runIdempotent(c, 'availability.template.save', { profile_id: profileId, ...body }, async (tx, operationId) => {
+      try {
+        const profile = await profileOr404(tx, actor.branchId!, profileId);
+        return { status: 200, data: await saveTemplate(tx, actor, profile, body, operationId) };
+      } catch (err) {
+        throw err instanceof DomainError ? err : mapPgError(err);
+      }
+    });
+  });
+
+  routes.put(`${base}/availability-periods/:period_id`, async (c) => {
+    const body = parseBody(await jsonObject(c), PeriodBody);
+    const actor = c.get('actor');
+    const profileId = c.req.param('profile_id');
+    const periodId = c.req.param('period_id');
+    return runIdempotent(
+      c,
+      'availability.period.save',
+      { profile_id: profileId, period_id: periodId, ...body },
+      async (tx, operationId) => {
+        try {
+          const profile = await profileOr404(tx, actor.branchId!, profileId);
+          if (!UUID.test(periodId)) throw new DomainError('NOT_FOUND');
+          const startsOn = await savePeriod(tx, actor, profile, periodId, body, operationId);
+          const periods = await periodsOverlapping(tx, actor.branchId!, profile.id, startsOn, startsOn);
+          const [item] = await periodItems(tx, actor.branchId!, profile, periods.filter((p) => p.id === periodId));
+          return { status: 200, data: item };
+        } catch (err) {
+          throw err instanceof DomainError ? err : mapPgError(err);
+        }
+      },
+    );
   });
 
   routes.get(`${base}/trainer-settings`, async (c) => {
