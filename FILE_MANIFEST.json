@@ -390,8 +390,8 @@
     },
     {
       "path": "apps/api/test/worker-periods.test.ts",
-      "bytes": 37268,
-      "sha256": "7b3f05f107ba4dbed120e65092dd628bb739314adbc7aace303c7c4c3d661055"
+      "bytes": 38699,
+      "sha256": "c8d894835e7473f8c5b0c1159e6cc12bf3c24254e9d34250b4a1d1e2e4d74cc3"
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
