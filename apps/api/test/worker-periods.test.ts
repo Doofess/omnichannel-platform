@@ -20,7 +20,8 @@ import {
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { createDb } from '../src/db/client.js';
+import { moveAppointment } from '../src/booking/move.js';
+import { createDb, withActor } from '../src/db/client.js';
 import { processOutbox } from '../src/worker/outbox.js';
 import { emitDueReminders } from '../src/worker/reminders.js';
 import { dbWorkerClock } from '../src/worker/db.js';
@@ -480,6 +481,84 @@ describe('publishDuePeriods', () => {
     const before = { windows: await windowsOf(p), events: await eventsOf(p), state: await periodState(p) };
     expect(await publish(w, LOCK1)).toEqual({ published: 0, failed: 0 });
     expect({ windows: await windowsOf(p), events: await eventsOf(p), state: await periodState(p) }).toEqual(before);
+  });
+});
+
+// ------------------------------------------------------------------------------------- move versus publication
+
+describe('a move against a publication of its period', () => {
+  it('takes the source period lock before the appointment row, so neither side deadlocks (40P01)', async () => {
+    const w = await newWorld();
+    const p = await seedPeriod(w.b, w.consultantProfile, P1);
+    // Monday 2026-01-05 09:00-17:00 local, the draft window a staff move may use
+    await addTemplate(w.b, w.consultantProfile, 'two_weekly', [[1, '09:00', '17:00']]);
+    const typeId = await seedType(w.b, 'consultant_meeting', 60);
+    const { memberId } = await seedMember(w.b);
+    const manager: Actor = await managerActor(w.b);
+    const apptId = await insertAppointment(owner, w.b, {
+      memberId, staffId: w.consultant.staffId, profileId: w.consultantProfile, typeId, periodId: p,
+      startsAt: '2026-01-05T10:00:00+02:00', minutes: 60, accountId: manager.accountId, role: 'consultant',
+    });
+    const ctx = { accountId: manager.accountId, sessionId: manager.sessionId, role: 'manager' as const, orgId: w.b.orgId, branchId: w.b.branchId };
+
+    const operationId = randomUUID();
+    await owner`
+      insert into app.api_operations
+        (id, organization_id, branch_id, request_principal_id, account_id, operation_kind, idempotency_key, request_hash,
+         state, lease_until, replay_until)
+      values (${operationId}, ${w.b.orgId}, ${w.b.branchId}, ${manager.accountId}, ${manager.accountId}, 'appointment.move',
+              ${operationId}, decode('00', 'hex'), 'processing', now() + interval '1 hour', now() + interval '24 hours')`;
+    // The clock read that follows the appointment row lock holds the move there until the publication is queued.
+    let held!: () => void;
+    const holding = new Promise<void>((r) => (held = r));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let reads = 0;
+    const gatedClock = async (): Promise<Temporal.Instant> => {
+      if (reads++ === 0) {
+        held();
+        await gate;
+      }
+      return T('2026-01-02T09:00:00Z');
+    };
+    const body = {
+      starts_at: '2026-01-05T12:00:00+02:00', expected_version: 1, confirmed: true, reason: 'race', overlap_confirmation: undefined,
+    };
+    const move = withActor(db, ctx, (tx) =>
+      moveAppointment(tx, ctx, apptId, body, T('2026-01-02T09:00:00Z'), gatedClock, operationId, 'k'.repeat(32)),
+    );
+    const moved = move.then(
+      (row) => ({ ok: true as const, row }),
+      (err: unknown) => ({ ok: false as const, err }),
+    );
+    try {
+      await Promise.race([holding, moved.then((r) => { throw new Error('move ended early: ' + JSON.stringify(r)); })]);
+      const pub = publish(w, LOCK1);
+      // the publication queues behind the move: on the period (new order) or on the appointment row (old order)
+      await waitFor(async () => {
+        const blocked = await owner`
+          select 1 from pg_stat_activity
+          where usename = 'app_worker_authenticator' and wait_event_type = 'Lock' and query ilike '%worker_%_period%'`;
+        return blocked.length > 0;
+      });
+      release();
+      const outcome = await moved;
+      expect(outcome.ok ? 'ok' : String((outcome.err as { cause?: { code?: string; message?: string } }).cause?.code ?? outcome.err) + ' ' + String((outcome.err as { cause?: { message?: string } }).cause?.message)).toBe('ok');
+      expect(await pub).toEqual({ published: 1, failed: 0 });
+    } finally {
+      release();
+      await moved;
+    }
+    // the move landed first, so the publication reflects the moved interval
+    const [row] = await owner`
+      select a.starts_at, a.version::int as version, w.starts_at as w_start, w.ends_at as w_end
+      from app.appointments a left join app.published_availability_windows w on w.id = a.availability_window_id
+      where a.id = ${apptId}`;
+    expect(iso(row!['starts_at'])).toBe('2026-01-05T10:00:00Z');
+    expect(row!['version']).toBe(2);
+    expect(row!['w_start']).not.toBeNull();
+    expect(new Date(row!['w_start'] as Date).getTime()).toBeLessThanOrEqual(Date.parse('2026-01-05T10:00:00Z'));
+    expect(new Date(row!['w_end'] as Date).getTime()).toBeGreaterThanOrEqual(Date.parse('2026-01-05T11:00:00Z'));
   });
 });
 

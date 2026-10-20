@@ -107,11 +107,24 @@ async function change(
   check(body.action, first, viewer, now);
 
   const targetProvider = body.provider_staff_id ?? first.provider_staff_id;
-  await lockScope(tx, first.member_id, targetProvider, null);
-  const locked = await tx.execute<{ id: string }>(
-    sql`select a.id::text as id from app.appointments a where a.id = ${id}::uuid for update`,
+  // The SOURCE period is locked (FOR SHARE, with the member and provider scope) before the row, in the order a booking
+  // and a publication use: publication takes the period FOR UPDATE and then updates the appointment rows of that period,
+  // so a move holding the row while waiting for the period would deadlock with it (40P01), and a move out of the period
+  // that never locked it could be missed by the publication's snapshot. The row's period is read unlocked and
+  // re-checked under the row lock. The target period is locked later, by containingWindow.
+  const source = await tx.execute<{ period_id: string }>(
+    sql`select a.availability_period_id::text as period_id from app.appointments a where a.id = ${id}::uuid`,
+  );
+  if (source[0] === undefined) throw new DomainError('NOT_FOUND');
+  const sourcePeriod = source[0].period_id;
+  await lockScope(tx, first.member_id, targetProvider, sourcePeriod);
+  const locked = await tx.execute<{ id: string; period_id: string; version: number }>(
+    sql`select a.id::text as id, a.availability_period_id::text as period_id, a.version::int as version
+        from app.appointments a where a.id = ${id}::uuid for update`,
   );
   if (locked[0] === undefined) throw new DomainError('FORBIDDEN');
+  // Another move landed between the unlocked read and the row lock: the period locked above is not the row's.
+  if (locked[0].period_id !== sourcePeriod) throw new VersionConflictError(locked[0].version);
 
   // ---- everything below reads the row as it is now, under the locks; the past is judged by the clock read after them
   const row = await getAppointment(tx, id, now);
