@@ -14,6 +14,8 @@ import { lockAndLoadAppointment } from './reminders.js';
 //   send   - per attempt: recheck everything in a transaction, send OUTSIDE any transaction, then record the result in a
 //            new transaction fenced on `state = 'leased' and lease_owner = runId`. A run whose lease was reclaimed writes
 //            nothing (0 rows) and counts the attempt as `stale`.
+// Planning filters in SQL, before its LIMIT, to rows whose recipient currently has a usable account and an active granted
+// device, so rows nobody can receive never fill the batch; resolveRecipient stays the authoritative check afterwards.
 // Notification text is rendered in memory and never stored or logged; tokens are decrypted in memory only. Nothing in this
 // module logs, and no error text carries a token.
 
@@ -54,6 +56,19 @@ async function plan(db: WorkerDb, clock: WorkerClock, branchId: string | undefin
         and n.not_before <= ${now.toString()}::timestamptz
         and n.not_before > ${now.subtract({ hours: SCAN_HOURS }).toString()}::timestamptz
         and not exists (select 1 from app.push_attempts a where a.notification_id = n.id)
+        and (
+          (n.recipient_member_id is not null and exists (
+            select 1
+            from (select x.account_id from app.member_auth_bindings x
+                  where x.member_id = n.recipient_member_id and x.revoked_at is null order by x.bound_at desc limit 1) b
+            join app.app_accounts ac on ac.id = b.account_id and ac.access_state = 'enabled'
+            join app.device_push_tokens d on d.account_id = ac.id and d.state = 'active' and d.permission_state = 'granted'))
+          or (n.recipient_staff_id is not null and exists (
+            select 1
+            from app.staff_members s
+            join app.app_accounts ac on ac.id = s.account_id and ac.access_state = 'enabled'
+            join app.device_push_tokens d on d.account_id = ac.id and d.state = 'active' and d.permission_state = 'granted'
+            where s.id = n.recipient_staff_id)))
         ${scopeOf(branchId)}
       order by n.not_before, n.id
       limit ${limit}`);
@@ -105,8 +120,9 @@ async function claim(db: WorkerDb, clock: WorkerClock, runId: string, branchId: 
 // ----------------------------------------------------------------------------------------------------------- recheck
 
 type Outcome = 'accepted' | 'suppressed' | 'retried' | 'failed' | 'invalid' | 'stale';
-type Prepared = { done: Outcome } | { send: PushMessage; deviceId: string; attemptNo: number };
+type Prepared = { done: Outcome } | { send: PushMessage; deviceId: string; attemptNo: number; tokenFingerprintHex: string };
 
+/** Identity of a leased attempt and where it points; read first so every blocking lock can be taken before anything else. */
 type AttemptRow = {
   attempt_no: number;
   account_id: string;
@@ -116,9 +132,13 @@ type AttemptRow = {
   member_id: string | null;
   staff_id: string | null;
   template_key: string;
-  template_args: Record<string, unknown> | null;
   target_kind: string;
   target_id: string;
+};
+
+/** Everything that can change while a lock is awaited; read only after the locks are held. */
+type StateRow = {
+  template_args: Record<string, unknown> | null;
   visibility_state: string;
   inbox_created_at: string;
   source_version: number | null;
@@ -126,6 +146,7 @@ type AttemptRow = {
   permission_state: string;
   device_account_id: string;
   token_hex: string;
+  token_fingerprint_hex: string;
 };
 
 /** Writes a terminal state under the fence; false when the lease is no longer this run's. */
@@ -145,20 +166,50 @@ function reviveArgs(args: Record<string, unknown> | null): Record<string, unknow
   return out;
 }
 
+/**
+ * X13: an availability notice's audience was fixed at publication; delivery is reauthorized now. A member must still be
+ * assigned to the published trainer; a staff member must be the provider or, for a consultant publication, still hold a
+ * live receptionist grant in the branch.
+ */
+async function availabilityMayHear(
+  tx: Tx,
+  recipient: { kind: 'member' | 'staff'; id: string },
+  branchId: string,
+  periodId: string,
+  at: Temporal.Instant,
+): Promise<boolean> {
+  const periods = await tx.execute<{ staff_id: string; provider_kind: string }>(sql`
+    select p.staff_id::text as staff_id, p.provider_kind
+    from app.availability_periods a join app.provider_profiles p on p.id = a.provider_profile_id
+    where a.id = ${periodId}::uuid and a.branch_id = ${branchId}::uuid`);
+  const period = periods[0];
+  if (period === undefined) return false;
+  if (recipient.kind === 'member') {
+    if (period.provider_kind !== 'trainer') return false;
+    const rows = await tx.execute<{ n: number }>(sql`
+      select count(*)::int as n from app.trainer_assignments a
+      where a.member_id = ${recipient.id}::uuid and a.branch_id = ${branchId}::uuid and a.trainer_staff_id = ${period.staff_id}::uuid
+        and a.valid_from <= ${at.toString()}::timestamptz
+        and (a.valid_until is null or a.valid_until > ${at.toString()}::timestamptz)`);
+    return rows[0]!.n > 0;
+  }
+  if (period.staff_id === recipient.id) return true;
+  if (period.provider_kind !== 'consultant') return false;
+  const rows = await tx.execute<{ n: number }>(sql`
+    select count(*)::int as n from app.staff_role_grants g
+    where g.staff_id = ${recipient.id}::uuid and g.branch_id = ${branchId}::uuid and g.role = 'receptionist' and g.revoked_at is null`);
+  return rows[0]!.n > 0;
+}
+
 async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey: Buffer, id: string): Promise<Prepared> {
   return withWorker(db, async (tx): Promise<Prepared> => {
     const rows = await tx.execute<AttemptRow>(sql`
       select a.attempt_no::int as attempt_no, a.recipient_account_id::text as account_id, a.device_id::text as device_id,
              a.notification_id::text as notification_id, n.branch_id::text as branch_id,
-             n.recipient_member_id::text as member_id, n.recipient_staff_id::text as staff_id, n.template_key, n.template_args,
-             n.target_kind, n.target_id::text as target_id, n.visibility_state,
-             to_char(n.created_at at time zone 'UTC', ${TS}) as inbox_created_at, e.aggregate_version::int as source_version,
-             d.state as device_state, d.permission_state, d.account_id::text as device_account_id,
-             encode(d.token_ciphertext, 'hex') as token_hex
+             n.recipient_member_id::text as member_id, n.recipient_staff_id::text as staff_id, n.template_key,
+             n.target_kind, n.target_id::text as target_id
       from app.push_attempts a
       join app.notification_inbox n on n.id = a.notification_id
-      left join app.outbox_events e on e.id = n.source_event_id
-      join app.device_push_tokens d on d.id = a.device_id
       where a.id = ${id}::uuid and a.state = 'leased' and a.lease_owner = ${runId}::uuid
       for update of a`);
     const row = rows[0];
@@ -167,23 +218,38 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
       done: (await finish(tx, id, runId, 'suppressed', code)) ? 'suppressed' : 'stale',
     });
 
-    if (row.visibility_state !== 'visible') return suppress('withdrawn');
+    // Codex T6 #1: every blocking lock first, so state read afterwards is what holds when the send goes out.
+    const isReminder = REMINDER_KEYS.has(row.template_key);
+    const isStaff = row.staff_id !== null;
+    const appt = row.target_kind === 'appointment' && (isReminder || isStaff) ? await lockAndLoadAppointment(tx, row.target_id) : undefined;
+
+    const stateRows = await tx.execute<StateRow>(sql`
+      select n.template_args, n.visibility_state, to_char(n.created_at at time zone 'UTC', ${TS}) as inbox_created_at,
+             e.aggregate_version::int as source_version, d.state as device_state, d.permission_state,
+             d.account_id::text as device_account_id, encode(d.token_ciphertext, 'hex') as token_hex,
+             encode(d.token_fingerprint, 'hex') as token_fingerprint_hex
+      from app.push_attempts a
+      join app.notification_inbox n on n.id = a.notification_id
+      left join app.outbox_events e on e.id = n.source_event_id
+      join app.device_push_tokens d on d.id = a.device_id
+      where a.id = ${id}::uuid`);
+    const state = stateRows[0]!;
+
+    if (state.visibility_state !== 'visible') return suppress('withdrawn');
     // X7: the device must still be usable and still belong to the account the attempt was made for
-    if (row.device_state !== 'active' || row.permission_state !== 'granted') return suppress('device_unusable');
-    if (row.device_account_id !== row.account_id) return suppress('account_changed');
+    if (state.device_state !== 'active' || state.permission_state !== 'granted') return suppress('device_unusable');
+    if (state.device_account_id !== row.account_id) return suppress('account_changed');
 
     const who = row.member_id !== null ? { memberId: row.member_id } : row.staff_id !== null ? { staffId: row.staff_id } : null;
     const recipient = who === null ? null : await resolveRecipient(tx, who, row.branch_id);
     if (recipient === null) return suppress('recipient_gone');
     if (recipient.accountId !== row.account_id) return suppress('account_changed'); // X9: the recipient's current account
 
-    const isReminder = REMINDER_KEYS.has(row.template_key);
     let startsAt: Temporal.Instant | null = null;
     let subjectForm: Form | undefined;
-    if (row.target_kind === 'appointment' && (isReminder || recipient.kind === 'staff')) {
-      const appt = await lockAndLoadAppointment(tx, row.target_id);
+    if (appt !== undefined) {
       if (isReminder) {
-        if (appt === null || appt.status !== 'confirmed' || appt.version !== row.source_version) return suppress('obsolete');
+        if (appt === null || appt.status !== 'confirmed' || appt.version !== state.source_version) return suppress('obsolete');
         startsAt = appt.startsAt;
       }
       if (recipient.kind === 'staff') {
@@ -193,13 +259,16 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
         if (heard === null) return suppress('not_authorized');
         subjectForm = (await resolveRecipient(tx, { memberId: appt.memberId }, row.branch_id))?.form;
       }
+    } else if (row.target_kind === 'period') {
+      // X13: audience as of publication, delivery reauthorized now (Codex T6 #2)
+      if (!(await availabilityMayHear(tx, recipient, row.branch_id, row.target_id, await clock(tx)))) return suppress('not_authorized');
     }
 
     // X5: the clock is read after the rechecks, immediately before the send, and decides expiry and the reminder start
     const now = await clock(tx);
     if (isReminder) {
       if (startsAt !== null && Temporal.Instant.compare(now, startsAt) >= 0) return suppress('late_at_start');
-    } else if (Temporal.Instant.compare(now, Temporal.Instant.from(row.inbox_created_at).add({ hours: EXPIRY_HOURS })) > 0) {
+    } else if (Temporal.Instant.compare(now, Temporal.Instant.from(state.inbox_created_at).add({ hours: EXPIRY_HOURS })) > 0) {
       return suppress('expired');
     }
 
@@ -207,7 +276,7 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     try {
       copy = render(
         row.template_key as TemplateKey,
-        reviveArgs(row.template_args) as never,
+        reviveArgs(state.template_args) as never,
         { language: recipient.language, form: recipient.form },
         subjectForm,
       );
@@ -216,7 +285,7 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     }
     let token: string;
     try {
-      token = decryptToken(tokenKey, Buffer.from(row.token_hex, 'hex'));
+      token = decryptToken(tokenKey, Buffer.from(state.token_hex, 'hex'));
     } catch {
       return { done: (await finish(tx, id, runId, 'failed', 'token_unreadable')) ? 'failed' : 'stale' };
     }
@@ -229,6 +298,7 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
       },
       deviceId: row.device_id,
       attemptNo: row.attempt_no,
+      tokenFingerprintHex: state.token_fingerprint_hex,
     };
   });
 }
@@ -244,6 +314,7 @@ async function record(
   id: string,
   deviceId: string,
   attemptNo: number,
+  tokenFingerprintHex: string,
   ticket: Ticket,
 ): Promise<Outcome> {
   return withWorker(db, async (tx): Promise<Outcome> => {
@@ -251,7 +322,7 @@ async function record(
       const rows = await tx.execute<{ id: string }>(sql`
         update app.push_attempts
         set state = 'accepted', provider_ticket = ${ticket.id}, last_error_code = null, retry_after = null,
-            lease_until = null, lease_owner = null
+            sent_token_fingerprint = decode(${tokenFingerprintHex}, 'hex'), lease_until = null, lease_owner = null
         where id = ${id}::uuid and state = 'leased' and lease_owner = ${runId}::uuid
         returning id::text as id`);
       return rows.length > 0 ? 'accepted' : 'stale';
@@ -259,7 +330,10 @@ async function record(
     const code = safeCode(ticket.code);
     if (code === 'DeviceNotRegistered') {
       if (!(await finish(tx, id, runId, 'invalid', code))) return 'stale';
-      await tx.execute(sql`update app.device_push_tokens set state = 'invalid' where id = ${deviceId}::uuid and state = 'active'`);
+      // only while the device still holds the token this attempt was sent with (Codex T6 #3)
+      await tx.execute(sql`
+        update app.device_push_tokens set state = 'invalid'
+        where id = ${deviceId}::uuid and state = 'active' and token_fingerprint = decode(${tokenFingerprintHex}, 'hex')`);
       return 'invalid';
     }
     const retryAt = nextRetryAt('push', attemptNo, await clock(tx));
@@ -305,7 +379,7 @@ export async function dispatchPush(
     } catch {
       ticket = { status: 'error', code: 'transport_error' };
     }
-    const outcome = await record(db, clock, runId, id, prepared.deviceId, prepared.attemptNo, ticket);
+    const outcome = await record(db, clock, runId, id, prepared.deviceId, prepared.attemptNo, prepared.tokenFingerprintHex, ticket);
     result[outcome] += 1;
   }
   return result;
@@ -324,8 +398,9 @@ export async function checkReceipts(
 ): Promise<{ checked: number; invalid: number }> {
   const due = await withWorker(db, async (tx) => {
     const now = await clock(tx);
-    return tx.execute<{ id: string; ticket: string; device_id: string }>(sql`
-      select a.id::text as id, a.provider_ticket as ticket, a.device_id::text as device_id
+    return tx.execute<{ id: string; ticket: string; device_id: string; fingerprint_hex: string | null }>(sql`
+      select a.id::text as id, a.provider_ticket as ticket, a.device_id::text as device_id,
+             encode(a.sent_token_fingerprint, 'hex') as fingerprint_hex
       from app.push_attempts a
       join app.notification_inbox n on n.id = a.notification_id
       where a.state = 'accepted' and a.provider_receipt_status is null and a.provider_ticket is not null
@@ -360,7 +435,12 @@ export async function checkReceipts(
       out.checked += rows.length;
       if (dead && rows.length > 0) {
         out.invalid += 1;
-        await tx.execute(sql`update app.device_push_tokens set state = 'invalid' where id = ${d.device_id}::uuid and state = 'active'`);
+        if (d.fingerprint_hex !== null) {
+          // only while the device still holds the token the attempt was sent with (Codex T6 #3)
+          await tx.execute(sql`
+            update app.device_push_tokens set state = 'invalid'
+            where id = ${d.device_id}::uuid and state = 'active' and token_fingerprint = decode(${d.fingerprint_hex}, 'hex')`);
+        }
       }
     }
   });

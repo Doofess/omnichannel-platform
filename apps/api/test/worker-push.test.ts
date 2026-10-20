@@ -485,6 +485,99 @@ describe('push dispatch', () => {
     expect((await attemptsOf(old))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'expired' });
   });
 
+  it('device revoked while the dispatcher waits for the appointment lock → suppressed', async () => {
+    const m = await newMember();
+    const apptId = await book(m, slot()); // provider: trainer A, who gets a staff notice about it
+    const d = await device(w.trainerA.accountId);
+    const nid = await inbox({
+      staff: w.trainerA.staffId, key: 'trainee_self_booked', category: 'appointment',
+      args: { member_name: memberName(m), starts_at: P0.toString() }, target: { kind: 'appointment', id: apptId },
+    });
+    let release!: () => void;
+    let locked!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const lockTaken = new Promise<void>((r) => (locked = r));
+    const holder = owner.begin(async (tx) => {
+      await tx`select 1 from app.appointments where id = ${apptId}::uuid for update`;
+      locked();
+      await held;
+    });
+    await lockTaken;
+    const t = new FakeTransport();
+    const pass = go(t);
+    // the dispatcher is now blocked on its share lock; revoke the device from another connection meanwhile
+    await vi.waitFor(async () => {
+      const [r] = await owner`
+        select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query like '%worker_lock_appointment%'`;
+      expect(r!['n']).toBeGreaterThan(0);
+    });
+    await owner`update app.device_push_tokens set state = 'revoked', revoked_at = now() where id = ${d.id}::uuid`;
+    release();
+    await holder;
+    expect(await pass).toMatchObject({ accepted: 0, suppressed: 1 });
+    expect(t.sent).toHaveLength(0);
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'device_unusable' });
+  });
+
+  it('member reassigned away from the published trainer before send → suppressed', async () => {
+    const m = await newMember(); // assigned to trainer A
+    const d = await device(m.accountId);
+    const args = { trainer_name: staffName(w.trainerA), period_start: T('2027-01-03T00:00:00Z').toString() };
+    const target = { kind: 'period' as const, id: w.perA1 };
+    const before = await inbox({ member: m.memberId, key: 'slots_published_trainer', args, target, category: 'availability' });
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([d.token]);
+    expect((await attemptsOf(before))[0]).toMatchObject({ state: 'accepted' });
+
+    await owner`update app.trainer_assignments set valid_until = now() where member_id = ${m.memberId}::uuid and valid_until is null`;
+    const after = await inbox({ member: m.memberId, key: 'slots_published_trainer', args, target, category: 'availability' });
+    expect(await go(t)).toMatchObject({ accepted: 0, suppressed: 1 });
+    expect(t.sent).toHaveLength(1);
+    expect((await attemptsOf(after))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'not_authorized' });
+  });
+
+  it('receptionist grant revoked before send → suppressed', async () => {
+    const rec = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+    // another live grant keeps them a staff recipient; only the receptionist one goes
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${w.b.orgId}, ${w.b.branchId}, ${rec.staffId}, 'trainer', true, false)`;
+    const d = await device(rec.accountId);
+    const args = { consultant_name: staffName(w.consultant), period_start: T('2027-01-03T00:00:00Z').toString() };
+    const target = { kind: 'period' as const, id: w.perC1 };
+    const before = await inbox({ staff: rec.staffId, key: 'slots_published_consultant', args, target, category: 'availability' });
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([d.token]);
+    expect((await attemptsOf(before))[0]).toMatchObject({ state: 'accepted' });
+
+    await owner`
+      update app.staff_role_grants set revoked_at = now()
+      where staff_id = ${rec.staffId}::uuid and role = 'receptionist' and revoked_at is null`;
+    const after = await inbox({ staff: rec.staffId, key: 'slots_published_consultant', args, target, category: 'availability' });
+    expect(await go(t)).toMatchObject({ accepted: 0, suppressed: 1 });
+    expect(t.sent).toHaveLength(1);
+    expect((await attemptsOf(after))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'not_authorized' });
+  });
+
+  it('50+ notices for device-less recipients do not block a reachable recipient\'s push', async () => {
+    workerNow = P0.subtract({ hours: 2 });
+    for (let i = 0; i < 3; i++) {
+      const gone = await newMember(); // bound and enabled, but no device
+      await inbox({ member: gone.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    }
+    workerNow = P0.subtract({ hours: 1 });
+    const m = await newMember();
+    const d = await device(m.accountId);
+    const nid = await inbox({ member: m.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    workerNow = P0;
+    const t = new FakeTransport();
+    expect(await dispatchPush(wdb, t, clock, randomUUID(), KEY, { ...branchOpts(), limit: 2 })).toMatchObject({ planned: 1, accepted: 1 });
+    expect(t.sent.map((s) => s.to)).toEqual([d.token]);
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'accepted' });
+  });
+
   it('an expired lease is reclaimed by a second run and the first run\'s late result is ignored', async () => {
     const m = await newMember();
     await device(m.accountId);
@@ -550,6 +643,25 @@ describe('receipts', () => {
       state: 'invalid', provider_receipt_status: 'DeviceNotRegistered', last_error_code: 'DeviceNotRegistered',
     });
     expect(await deviceState(d.id)).toBe('invalid');
+  });
+
+  it('a late DeviceNotRegistered receipt for the old token does not invalidate a re-registered token', async () => {
+    const m = await newMember();
+    const d = await device(m.accountId);
+    const nid = await inbox({ member: m.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    const t = new FakeTransport();
+    await go(t);
+    const ticket = (await attemptsOf(nid))[0]!['provider_ticket'] as string;
+    // the same device row is re-registered with a fresh token before the receipt for the old one comes back
+    const fresh = `ExponentPushToken[${randomUUID().replaceAll('-', '')}]`;
+    await owner`
+      update app.device_push_tokens set token_ciphertext = ${encryptToken(KEY, fresh)}, token_fingerprint = ${fingerprintToken(KEY, fresh)}
+      where id = ${d.id}::uuid`;
+    t.receiptMap[ticket] = { status: 'error', code: 'DeviceNotRegistered' };
+    workerNow = workerNow.add({ minutes: 20 });
+    expect(await checkReceipts(wdb, t, clock, branchOpts())).toMatchObject({ checked: 1, invalid: 1 }); // the attempt is invalid; the device is not
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'invalid', provider_receipt_status: 'DeviceNotRegistered' });
+    expect(await deviceState(d.id)).toBe('active');
   });
 });
 
