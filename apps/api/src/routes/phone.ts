@@ -14,7 +14,7 @@ import {
   type Attempt,
   type Issued,
 } from '../sms/challenges.js';
-import { ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../sms/limits.js';
+import { ISSUE_COMMIT_MARGIN_MS, ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../sms/limits.js';
 
 const PHONE = /^\+[1-9]\d{7,14}$/;
 const CODE = /^\d{6}$/;
@@ -26,7 +26,7 @@ const CODE = /^\d{6}$/;
 async function sendQuietly(send: Promise<void>, deadlineMs: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<'late'>((resolve) => {
-    timer = setTimeout(() => resolve('late'), deadlineMs);
+    timer = setTimeout(() => resolve('late'), Math.max(0, deadlineMs));
   });
   const outcome = send.then(
     () => 'sent' as const,
@@ -45,10 +45,9 @@ async function sendQuietly(send: Promise<void>, deadlineMs: number): Promise<voi
   }
 }
 
-/** Runs `fn`, then waits until `ms` have passed since the start, whether it returned or threw. The wait comes after the
+/** Runs `fn`, then waits until `ms` have passed since `started`, whether it returned or threw. The wait comes after the
  * transaction has finished, so no connection is held while waiting. */
-async function atLeast<T>(ms: number, fn: () => Promise<T>): Promise<T> {
-  const started = performance.now();
+async function atLeast<T>(started: number, ms: number, fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } finally {
@@ -70,8 +69,16 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
     const phone = stringField(body, 'phone_e164');
     if (!PHONE.test(phone)) throw new DomainError('PHONE_INVALID');
     const token = bearerToken(c);
-    // Every outcome (sent, not sent, limited, provider failure, replay) takes the same least time (D181).
-    return atLeast(deps.smsIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS, () =>
+    // Every outcome (sent, not sent, limited, provider failure, replay) takes the same least time (D181), and the send
+    // may use only what is left of it, so a registered number never answers later than an unregistered one.
+    const floor = deps.smsIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS;
+    const started = performance.now();
+    const sendBudget = () => {
+      const deadline = deps.smsSendDeadlineMs ?? ISSUE_SEND_DEADLINE_MS;
+      if (floor <= 0) return deadline; // no floor (tests): only the fixed deadline
+      return Math.min(deadline, floor - (performance.now() - started) - ISSUE_COMMIT_MARGIN_MS);
+    };
+    return atLeast(started, floor, () =>
       runIdempotent<unknown, Issued>(
         c,
         'phone_challenge.issue',
@@ -82,7 +89,7 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
           // failed or slow send; verifying an unsent challenge fails like a wrong code.
           const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
           if (eligible[0]?.ok === true) {
-            await sendQuietly(deps.verify.requestPhoneChange(token, phone), deps.smsSendDeadlineMs ?? ISSUE_SEND_DEADLINE_MS);
+            await sendQuietly(deps.verify.requestPhoneChange(token, phone), sendBudget());
           }
           return {
             status: 201,

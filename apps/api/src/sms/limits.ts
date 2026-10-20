@@ -21,3 +21,5 @@ export const ISSUE_RESPONSE_FLOOR_MS = 2500;
  * response past it; a send still running then finishes in the background.
  */
 export const ISSUE_SEND_DEADLINE_MS = 2000;
+/** Time kept back from the floor for the commit and the response after the send; the send waits at most for the rest. */
+export const ISSUE_COMMIT_MARGIN_MS = 300;

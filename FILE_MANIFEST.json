@@ -200,8 +200,8 @@
     },
     {
       "path": "apps/api/src/routes/phone.ts",
-      "bytes": 6405,
-      "sha256": "fe6607096e42bccb1370e343a8f7f5db43cc26f888c02b748b7048ff36920079"
+      "bytes": 6873,
+      "sha256": "5cb95c8542b05b3b69494f5f1b6f33bc6d074607bc09baeed44e034363bea144"
     },
     {
       "path": "apps/api/src/routes/staff.ts",
@@ -215,8 +215,8 @@
     },
     {
       "path": "apps/api/src/sms/limits.ts",
-      "bytes": 1343,
-      "sha256": "0c00dad0c9df2fe9dfc97a494fa1fa9a8ae4aecce6a2200f23f11af8d9a6257b"
+      "bytes": 1508,
+      "sha256": "a2f8892b684f7990131fa998af04de4d4391af1a1b899f2f9d8cf372e1ebc75a"
     },
     {
       "path": "apps/api/src/sms/verify-client.ts",
@@ -335,8 +335,8 @@
     },
     {
       "path": "apps/api/test/phone-challenge.test.ts",
-      "bytes": 30666,
-      "sha256": "a9082b9d6828515872d9a62d8f9731e36f77e65e731299383cb7c853c625f96c"
+      "bytes": 31461,
+      "sha256": "1c3f7cf94964208792dfb06102222d91bb09d7d03c92a44aaeb84e170ea75449"
     },
     {
       "path": "apps/api/test/problem.test.ts",
@@ -605,8 +605,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 145475,
-      "sha256": "9ba36d0f4633c7f65802314a2a618f1a88c3a8fcad25341dae5109c951f03f20"
+      "bytes": 145535,
+      "sha256": "98955e9f9f4c0248fa7104b867842ccc16e14a1d6e12490ebbe0e0f68e2b7f96"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",

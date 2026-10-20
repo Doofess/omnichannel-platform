@@ -26,10 +26,13 @@ class HangingVerifyClient extends FakeVerifyClient {
   }
 }
 const hanging = testApp({ verify: new HangingVerifyClient(), smsIssueFloorMs: 400, smsSendDeadlineMs: 150 });
+// The fixed send deadline is far above the floor: the floor's remaining time must bound the wait instead.
+const hangingLong = testApp({ verify: new HangingVerifyClient(), smsIssueFloorMs: 400, smsSendDeadlineMs: 5000 });
 afterAll(async () => {
   await db.$client.end({ timeout: 1 });
   await padded.db.$client.end({ timeout: 1 });
   await hanging.db.$client.end({ timeout: 1 });
+  await hangingLong.db.$client.end({ timeout: 1 });
   await disabled.db.$client.end({ timeout: 1 });
 });
 beforeEach(() => {
@@ -258,6 +261,18 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     const phone = randomPhone();
     if (toRegister.delete(phone)) await recordStaffPhone(phone);
     const res = await post(hanging.app, ISSUE, u.token, { phone_e164: phone });
+    const took = performance.now() - t0;
+    expect(res.status).toBe(201);
+    expect(took).toBeGreaterThanOrEqual(400);
+    expect(took).toBeLessThan(1500);
+  });
+
+  it('the send wait is bounded by the time left in the floor, not only by the fixed deadline', async () => {
+    const u = await newUser();
+    const phone = randomPhone();
+    if (toRegister.delete(phone)) await recordStaffPhone(phone);
+    const t0 = performance.now();
+    const res = await post(hangingLong.app, ISSUE, u.token, { phone_e164: phone });
     const took = performance.now() - t0;
     expect(res.status).toBe(201);
     expect(took).toBeGreaterThanOrEqual(400);
