@@ -17,7 +17,6 @@ import {
   seedRegularHours,
   seedStaffActor,
   seedType,
-  setAnchor,
   type Actor,
   type Branch,
 } from './support/fixtures.js';
@@ -134,9 +133,8 @@ async function otherTrainer(w: World) {
   return { ...p, periodId };
 }
 
-/** A consultant provider (profile + two-weekly draft period) and a consultant-meeting type. */
+/** A consultant provider (profile + weekly_ahead draft period) and a consultant-meeting type. */
 async function consultantSetup(b: Branch, staffId?: string) {
-  await setAnchor(b, '2027-01-03');
   const provider = staffId
     ? { staffId, profileId: await ensureProfile(b, staffId, 'consultant') }
     : await seedProvider(b, 'consultant');

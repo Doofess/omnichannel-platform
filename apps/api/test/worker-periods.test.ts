@@ -16,7 +16,6 @@ import {
   seedSpecialHours,
   seedStaffActor,
   seedType,
-  setAnchor,
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
@@ -52,7 +51,6 @@ const P1 = '2026-01-04';
 const P2 = '2026-01-11';
 const LOCK1 = '2026-01-02T10:00:00Z';
 const LOCK2 = '2026-01-09T10:00:00Z';
-const ANCHOR = '2026-01-04';
 
 type World = {
   b: Branch;
@@ -62,10 +60,9 @@ type World = {
   consultantProfile: string;
 };
 
-async function newWorld(opts: { anchor?: string | null } = {}): Promise<World> {
+async function newWorld(): Promise<World> {
   const b = await seedBranch();
   await seedRegularHours(b);
-  await setAnchor(b, opts.anchor === undefined ? ANCHOR : opts.anchor);
   const trainer = (await seedStaffActor(b, 'trainer', { write: true })) as Person;
   const consultant = (await seedStaffActor(b, 'consultant', { write: true })) as Person;
   const trainerProfile = await addProfile(b, trainer.staffId, 'trainer');
@@ -116,40 +113,49 @@ const eventsOf = async (periodId: string): Promise<number> =>
 // ---------------------------------------------------------------------------------------------------- materialization
 
 describe('materializePeriods', () => {
-  it('creates four weekly trainer drafts and two consultant drafts, each with a Wednesday 18:00 lock reminder job', async () => {
-    const w = await newWorld({ anchor: SUNDAY }); // 2027-01-03: the consultant periods are 01-17 and 01-31
+  it('creates four trainer drafts and three consultant drafts', async () => {
+    const w = await newWorld();
     const now = '2027-01-06T08:00:00Z'; // Wednesday 10:00 local
     const first = await materialize(w, now);
-    expect(first).toMatchObject({ periods: 6, jobs: 6, errors: [] });
+    expect(first).toMatchObject({ periods: 7, jobs: 7, errors: [] });
 
     const trainer = await periodsOf(w, w.trainerProfile);
     expect(trainer.map((p) => p['starts_on'])).toEqual(['2027-01-10', '2027-01-17', '2027-01-24', '2027-01-31']);
     expect(trainer.every((p) => p['period_kind'] === 'weekly' && p['state'] === 'draft')).toBe(true);
+    // consultant 01-10 is skipped: its lock (Friday 01-01) has passed
     const consultant = await periodsOf(w, w.consultantProfile);
-    expect(consultant.map((p) => [p['starts_on'], p['ends_on'], p['period_kind']])).toEqual([
-      ['2027-01-17', '2027-01-31', 'two_weekly'],
-      ['2027-01-31', '2027-02-14', 'two_weekly'],
+    expect(consultant.map((p) => [p['starts_on'], p['period_kind']])).toEqual([
+      ['2027-01-17', 'weekly_ahead'],
+      ['2027-01-24', 'weekly_ahead'],
+      ['2027-01-31', 'weekly_ahead'],
     ]);
+    for (const p of [...trainer, ...consultant]) {
+      expect(p['ends_on']).toBe(Temporal.PlainDate.from(p['starts_on'] as string).add({ days: 7 }).toString());
+    }
 
     const jobs = await owner`
-      select p.starts_on::text as starts_on, j.kind, j.state, j.nominal_due_at, j.deliver_after
+      select p.starts_on::text as starts_on, p.provider_profile_id::text as profile, j.kind, j.state, j.nominal_due_at, j.deliver_after
       from app.reminder_jobs j join app.availability_periods p on p.id = j.period_id
       where j.branch_id = ${w.b.branchId} order by p.starts_on, j.nominal_due_at`;
-    expect(jobs).toHaveLength(6);
+    expect(jobs).toHaveLength(7);
     for (const j of jobs) {
       expect(j['kind']).toBe('provider_lock');
       expect(j['state']).toBe('scheduled');
-      // the Wednesday 18:00 local (UTC+2) before the Sunday start
-      const wednesday = Temporal.PlainDate.from(j['starts_on'] as string).subtract({ days: 4 }).toString();
-      expect(iso(j['nominal_due_at'])).toBe(`${wednesday}T16:00:00Z`);
-      expect(iso(j['deliver_after'])).toBe(`${wednesday}T16:00:00Z`);
+      // 18:00 local (UTC+2): the Wednesday 4 days before a trainer week, 11 days before a consultant week
+      const lead = j['profile'] === w.consultantProfile ? 11 : 4;
+      const day = Temporal.PlainDate.from(j['starts_on'] as string).subtract({ days: lead }).toString();
+      expect(iso(j['nominal_due_at'])).toBe(`${day}T16:00:00Z`);
+      expect(iso(j['deliver_after'])).toBe(`${day}T16:00:00Z`);
     }
+    const first17 = jobs.find((j) => j['profile'] === w.consultantProfile && j['starts_on'] === '2027-01-17');
+    expect(iso(first17!['deliver_after'])).toBe('2027-01-06T16:00:00Z');
+    expect(first17!['state']).toBe('scheduled');
 
     expect(await materialize(w, now)).toMatchObject({ periods: 0, jobs: 0, errors: [] });
   });
 
   it('a period whose lock reminder already passed gets a skipped job', async () => {
-    const w = await newWorld({ anchor: SUNDAY });
+    const w = await newWorld();
     await materialize(w, '2027-01-07T08:00:00Z'); // Thursday 10:00 local: the Wednesday reminder of 01-10 is past
     const [row] = await owner`
       select j.state, j.reason_code, p.starts_on::text as starts_on
@@ -163,23 +169,14 @@ describe('materializePeriods', () => {
   });
 
   it('never creates a period whose lock has already passed', async () => {
-    const w = await newWorld({ anchor: SUNDAY });
+    const w = await newWorld();
     await materialize(w, '2027-01-09T08:00:00Z'); // Saturday: Sunday 01-10 locked on Friday 12:00
     const starts = (await periodsOf(w, w.trainerProfile)).map((p) => p['starts_on']);
     expect(starts).toEqual(['2027-01-17', '2027-01-24', '2027-01-31']);
   });
 
-  it('a missing consultant anchor skips consultants only', async () => {
-    const w = await newWorld({ anchor: null });
-    const res = await materialize(w, '2027-01-06T08:00:00Z');
-    expect(res.errors).toContain('CONFIGURATION_INCOMPLETE');
-    expect(res.periods).toBe(4);
-    expect(await periodsOf(w, w.trainerProfile)).toHaveLength(4);
-    expect(await periodsOf(w, w.consultantProfile)).toHaveLength(0);
-  });
-
   it('creates no periods for a disabled provider, one without a live role grant or an inactive staff member', async () => {
-    const w = await newWorld({ anchor: SUNDAY });
+    const w = await newWorld();
     const other = (await seedStaffActor(w.b, 'trainer', { write: true })) as Person;
     const otherProfile = await addProfile(w.b, other.staffId, 'trainer');
     const revoked = (await seedStaffActor(w.b, 'trainer', { write: true })) as Person;
@@ -197,7 +194,7 @@ describe('materializePeriods', () => {
   });
 
   it('derives the lock instants across the spring-forward week from the local calendar', async () => {
-    const w = await newWorld({ anchor: '2027-03-28' });
+    const w = await newWorld();
     await materialize(w, '2027-03-22T08:00:00Z');
     const [p] = (await periodsOf(w, w.trainerProfile)).filter((r) => r['starts_on'] === '2027-03-28');
     // Israel springs forward on Friday 2027-03-26 at 02:00: the Friday noon lock is UTC+3, the Wednesday 18:00 reminder UTC+2
@@ -220,6 +217,26 @@ describe('publishDuePeriods', () => {
     expect((await periodState(p)).state).toBe('draft');
     expect(await publish(w, LOCK1)).toEqual({ published: 1, failed: 0 });
     expect((await periodState(p)).state).toBe('published_locked');
+  });
+
+  it('one Friday publishes the trainer week after it and the consultant week after that', async () => {
+    const w = await newWorld();
+    const receptionist = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+    const trainee = await seedMemberActor(w.b);
+    await assignTrainer(w.b, trainee.memberId, w.trainer.staffId);
+    // trainer week 01-04 and consultant week 01-11 both lock Friday 2026-01-02 12:00 local
+    const pt = await seedPeriod(w.b, w.trainerProfile, '2026-01-04');
+    const pc = await seedPeriod(w.b, w.consultantProfile, '2026-01-11');
+    const locks = await owner`select locks_at from app.availability_periods where id in (${pt}, ${pc})`;
+    expect(locks.map((r) => iso(r['locks_at']))).toEqual([LOCK1, LOCK1]);
+    expect(await publish(w, '2026-01-02T09:59:59Z')).toEqual({ published: 0, failed: 0 });
+    expect(await publish(w, LOCK1)).toEqual({ published: 2, failed: 0 });
+    expect(await processOutbox(wdb, dbWorkerClock, randomUUID(), 50, { branchId: w.b.branchId })).toMatchObject({ failed: 0 });
+    const inbox = await owner`
+      select template_key, recipient_member_id::text as m, recipient_staff_id::text as s from app.notification_inbox
+      where branch_id = ${w.b.branchId} and template_key like 'slots_published_%'`;
+    expect(inbox.filter((r) => r['template_key'] === 'slots_published_trainer').map((r) => r['m'])).toEqual([trainee.memberId]);
+    expect(inbox.filter((r) => r['template_key'] === 'slots_published_consultant').map((r) => r['s'])).toEqual([receptionist.staffId]);
   });
 
   it('publishes template windows clipped to branch hours, and the assigned trainees get a notice', async () => {
@@ -486,7 +503,7 @@ describe('publishDuePeriods', () => {
   });
 
   it('publishes across the spring-forward week', async () => {
-    const w = await newWorld({ anchor: '2026-03-29' });
+    const w = await newWorld();
     const p = await seedPeriod(w.b, w.trainerProfile, '2026-03-29');
     // Israel sprang forward on Friday 2026-03-27 at 02:00: Friday noon is UTC+3, so the lock is 09:00Z, not 10:00Z
     const [lock] = await owner`select locks_at from app.availability_periods where id = ${p}`;
@@ -653,7 +670,7 @@ describe('a move against a publication of its period', () => {
     const w = await newWorld();
     const p = await seedPeriod(w.b, w.consultantProfile, P1);
     // Monday 2026-01-05 09:00-17:00 local, the draft window a staff move may use
-    await addTemplate(w.b, w.consultantProfile, 'two_weekly', [[1, '09:00', '17:00']]);
+    await addTemplate(w.b, w.consultantProfile, 'weekly_ahead', [[1, '09:00', '17:00']]);
     const typeId = await seedType(w.b, 'consultant_meeting', 60);
     const { memberId } = await seedMember(w.b);
     const manager: Actor = await managerActor(w.b);

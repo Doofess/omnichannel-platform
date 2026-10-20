@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
-import { periodSchedule } from '../../../../packages/booking-domain/src/periods.js';
+import { periodKindFor, periodSchedule, type PeriodKind } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
 import type { ActingRole } from '../../../../apps/api/src/db/client.js';
 import { owner } from './db.js';
@@ -173,35 +173,22 @@ export async function seedType(
   return id;
 }
 
-/** Sets the consultant anchor Sunday on the branch settings (two-weekly period alignment). */
-export async function setAnchor(b: Branch, anchorSunday: string | null): Promise<void> {
-  await owner`
-    update app.branch_pilot_settings set consultant_anchor_sunday = ${anchorSunday}
-    where organization_id = ${b.orgId} and branch_id = ${b.branchId}`;
-}
-
 /**
  * Inserts an availability period whose lock and reminder instants come from the domain's
- * periodSchedule, so the SQL CHECKs are compared against the TypeScript twin. A two-weekly
- * period reads the branch anchor Sunday (see setAnchor).
+ * periodSchedule, so the SQL CHECKs are compared against the TypeScript twin.
  */
 export async function seedPeriod(
   b: Branch,
   profileId: string,
   startsOn: string,
-  opts: { kind?: 'weekly' | 'two_weekly'; state?: 'draft' | 'published_locked' } = {},
+  opts: { kind?: PeriodKind; state?: 'draft' | 'published_locked' } = {},
 ): Promise<string> {
-  // D106: the kind follows the provider (trainers weekly, consultants two-weekly) unless a test overrides it
+  // D183: the kind follows the provider (trainers weekly, consultants weekly_ahead) unless a test overrides it
   const [pp] = await owner`select provider_kind from app.provider_profiles where id = ${profileId}`;
-  const kind = opts.kind ?? (pp?.['provider_kind'] === 'consultant' ? 'two_weekly' : 'weekly');
-  const [s] = await owner`
-    select consultant_anchor_sunday::text as anchor from app.branch_pilot_settings
-    where organization_id = ${b.orgId} and branch_id = ${b.branchId}`;
-  const anchor = s?.['anchor'] as string | null | undefined;
+  const kind = opts.kind ?? periodKindFor(pp?.['provider_kind'] === 'consultant' ? 'consultant' : 'trainer');
   const sched = periodSchedule({
     startsOn: Temporal.PlainDate.from(startsOn),
     kind,
-    anchorSunday: anchor ? Temporal.PlainDate.from(anchor) : null,
     timeZone: 'Asia/Jerusalem',
   });
   const id = randomUUID();

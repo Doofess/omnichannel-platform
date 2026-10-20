@@ -77,7 +77,6 @@ export type TemplateArgs = {
   slots_published_consultant: { consultant_name: string; period_start: Temporal.Instant };
   /** Provider-facing: the Wednesday reminder before the Friday 12:00 lock. */
   provider_lock_reminder: {
-    period_kind: 'weekly' | 'two_weekly';
     period_start: Temporal.Instant;
     locks_at: Temporal.Instant;
   };
@@ -156,7 +155,7 @@ const CREDIT_EN: Record<CreditOutcome, string> = {
 
 // --- argument validation --------------------------------------------------------------------
 
-type ArgKind = 'string' | 'instant' | 'period_kind' | 'number' | 'credit_outcome' | 'appointment_kind' | 'form';
+type ArgKind = 'string' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind' | 'form';
 type Schema<A> = { [P in keyof A]-?: ArgKind };
 
 function checkArg(kind: ArgKind, v: unknown): boolean {
@@ -167,8 +166,6 @@ function checkArg(kind: ArgKind, v: unknown): boolean {
       return v instanceof Temporal.Instant;
     case 'number':
       return typeof v === 'number' && Number.isFinite(v);
-    case 'period_kind':
-      return v === 'weekly' || v === 'two_weekly';
     case 'appointment_kind':
       return v === 'trainer_session' || v === 'consultant_meeting';
     case 'credit_outcome':
@@ -398,15 +395,15 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   },
 
   provider_lock_reminder: {
-    args: { period_kind: 'period_kind', period_start: 'instant', locks_at: 'instant' },
+    args: { period_start: 'instant', locks_at: 'instant' },
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'תזכורת: הזמינות ננעלת ביום שישי',
-      body: `הזמינות שלך ${a.period_kind === 'weekly' ? 'לשבוע שמתחיל' : 'לשבועיים שמתחילים'} ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. אפשר לעדכן אותה עד אז.`,
+      body: `הזמינות שלך לשבוע שמתחיל ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. אפשר לעדכן אותה עד אז.`,
     })),
     en: (a) => ({
       title: 'Availability locks on Friday',
-      body: `Your availability for ${a.period_kind === 'weekly' ? 'the week' : 'the two weeks'} starting ${D(a.period_start)} locks and is published on ${dtEn(a.locks_at)}. You can change it until then.`,
+      body: `Your availability for the week starting ${D(a.period_start)} locks and is published on ${dtEn(a.locks_at)}. You can change it until then.`,
     }),
   },
 };

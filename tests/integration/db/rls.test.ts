@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { describe, expect, it } from 'vitest';
-import { periodSchedule } from '../../../packages/booking-domain/src/periods.js';
+import { periodSchedule, type PeriodKind } from '../../../packages/booking-domain/src/periods.js';
 import {
   type ApiContext,
   applyApiContext,
@@ -33,7 +33,6 @@ import {
   seedRegularHours,
   seedSession,
   seedType,
-  setAnchor,
 } from './support/fixtures.js';
 
 // Every assertion about row visibility, privileges and trigger behaviour in this file runs as
@@ -1020,13 +1019,11 @@ describe('availability triggers under app_api', () => {
     b: Branch,
     profileId: string,
     startsOn: string,
-    kind: 'weekly' | 'two_weekly',
-    scheduleAnchor: string | null,
+    kind: PeriodKind,
   ): Promise<string> {
     const s = periodSchedule({
       startsOn: Temporal.PlainDate.from(startsOn),
       kind,
-      anchorSunday: scheduleAnchor ? Temporal.PlainDate.from(scheduleAnchor) : null,
       timeZone: 'Asia/Jerusalem',
     });
     const id = randomUUID();
@@ -1039,22 +1036,19 @@ describe('availability triggers under app_api', () => {
     return id;
   }
 
-  it('period_kind_and_anchor_checks_read_provider_and_settings', async () => {
+  it('period_kind_check_reads_the_provider', async () => {
     const b = await seedBranch();
-    await setAnchor(b, SUN);
     const trainer = await seedProvider(b, 'trainer');
     const consultant = await seedProvider(b, 'consultant');
     const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
-    const run = (profileId: string, startsOn: string, kind: 'weekly' | 'two_weekly', anchor: string | null) =>
-      asApi(ctx, (tx) => apiPeriod(tx, b, profileId, startsOn, kind, anchor));
+    const run = (profileId: string, startsOn: string, kind: PeriodKind) =>
+      asApi(ctx, (tx) => apiPeriod(tx, b, profileId, startsOn, kind));
 
-    await expect(run(trainer.profileId, SUN, 'weekly', null)).resolves.toBeTypeOf('string');
-    // D106: a two-weekly period for a trainer (check_period_kind reads the profile)
-    await expectRule(run(trainer.profileId, '2027-01-10', 'two_weekly', '2027-01-10'), 'INVALID_REQUEST');
-    // consultant on the anchor passes (check_period_anchor reads branch_pilot_settings)
-    await expect(run(consultant.profileId, SUN, 'two_weekly', SUN)).resolves.toBeTypeOf('string');
-    // a start one week off the DB anchor is not congruent mod 14
-    await expectRule(run(consultant.profileId, '2027-01-24', 'two_weekly', '2027-01-24'), 'INVALID_REQUEST');
+    await expect(run(trainer.profileId, SUN, 'weekly')).resolves.toBeTypeOf('string');
+    // D183: a weekly_ahead period for a trainer, and a weekly one for a consultant (check_period_kind reads the profile)
+    await expectRule(run(trainer.profileId, '2027-01-10', 'weekly_ahead'), 'INVALID_REQUEST');
+    await expectRule(run(consultant.profileId, '2027-01-10', 'weekly'), 'INVALID_REQUEST');
+    await expect(run(consultant.profileId, SUN, 'weekly_ahead')).resolves.toBeTypeOf('string');
   });
 
   it('period_lock_guard_sees_the_period_and_locks_it_for_share', async () => {
@@ -1073,7 +1067,7 @@ describe('availability triggers under app_api', () => {
     await expect(override(draft)).resolves.toBeDefined(); // FOR SHARE on availability_periods succeeds
     await expectRule(override(past), 'PERIOD_LOCKED');
     await expectRule(override(locked), 'PERIOD_LOCKED');
-    await expectRule(override(draft, 7), 'INVALID_REQUEST'); // check_window_offset reads the period kind
+    await expectSqlState(override(draft, 7), '23514'); // the day_offset CHECK caps both kinds at 6
     await expectRule(
       asApi(ctx, (tx) => tx`update app.availability_periods set override_mode = 'replace' where id = ${past}`),
       'PERIOD_LOCKED',
@@ -1091,23 +1085,17 @@ describe('availability triggers under app_api', () => {
     );
   });
 
-  it('kind_change_and_provider_kind_guards_see_their_children_under_context', async () => {
+  it('kind_guards_see_their_children_under_context', async () => {
     const b = await seedBranch();
-    await setAnchor(b, SUN);
     const consultant = await seedProvider(b, 'consultant');
     const trainer = await seedProvider(b, 'trainer');
-    const period = await seedPeriod(b, consultant.profileId, SUN, { kind: 'two_weekly' });
-    await owner`insert into app.availability_override_windows
-                  (organization_id, branch_id, period_id, day_offset, local_start, local_end)
-                values (${b.orgId}, ${b.branchId}, ${period}, 9, '09:00', '12:00')`;
+    const period = await seedPeriod(b, consultant.profileId, SUN);
     const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
 
-    // H5: weekly is refused while a child sits beyond offset 6 (check_kind_change_offsets reads the windows)
+    // re-pointing a weekly_ahead period at a trainer is refused (check_period_kind reads the profile)
     await expectRule(
       asApi(ctx, (tx) => tx`
-        update app.availability_periods
-        set period_kind = 'weekly', provider_profile_id = ${trainer.profileId}, ends_on = starts_on + 7
-        where id = ${period}`),
+        update app.availability_periods set provider_profile_id = ${trainer.profileId} where id = ${period}`),
       'INVALID_REQUEST',
     );
     // commit A guard: provider_kind cannot change while a period references the profile

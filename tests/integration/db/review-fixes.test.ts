@@ -15,7 +15,6 @@ import {
   seedRegularHours,
   seedSpecialHours,
   seedType,
-  setAnchor,
 } from './support/fixtures.js';
 
 // Review fixes: config deletes by app_api, and the funded-appointment kind guard.
@@ -67,10 +66,9 @@ const args = (w: World, startsAt: string) => ({
   accountId: w.accountId,
 });
 
-/** A consultant meeting (no funding) for the world's member, in a fresh two-weekly consultant period. */
+/** A consultant meeting (no funding) for the world's member, in a fresh weekly_ahead consultant period. */
 async function meeting(w: World, typeId: string): Promise<string> {
   const { staffId, profileId } = await seedProvider(w.b, 'consultant');
-  await setAnchor(w.b, SUN); // D106: consultant periods are two-weekly and need the anchor
   const periodId = await seedPeriod(w.b, profileId, SUN);
   return bookConsultantMeeting(owner, w.b, {
     memberId: w.memberId,

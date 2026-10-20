@@ -12,10 +12,9 @@ import {
   seedProvider,
   seedRegularHours,
   seedType,
-  setAnchor,
 } from './support/fixtures.js';
 
-// A past two-weekly period (its lock instant is long gone): Sunday 2026-01-04 .. 2026-01-18, Asia/Jerusalem is UTC+2.
+// A past period (its lock instant is long gone): Sunday 2026-01-04 .. 2026-01-11, Asia/Jerusalem is UTC+2.
 const ANCHOR = '2026-01-04';
 const win = (from: string, to: string) => ({ starts_at: `${from}+02:00`, ends_at: `${to}+02:00` });
 // The default appointment is Sunday 10:00-11:00 local; W_ALL contains it, W_OTHER does not.
@@ -26,7 +25,6 @@ const W_OTHER = win('2026-01-05T08:00:00', '2026-01-05T14:00:00');
 async function setup() {
   const b = await seedBranch();
   await seedRegularHours(b);
-  await setAnchor(b, ANCHOR);
   const p = await seedProvider(b, 'consultant');
   const typeId = await seedType(b, 'consultant_meeting', 60);
   const { memberId } = await seedMember(b);

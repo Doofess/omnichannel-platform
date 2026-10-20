@@ -197,7 +197,7 @@ worker periods: materialized 0 periods 0 jobs, published 0 failed 0
 worker stopped
 ```
 
-The numbers can be higher. A trailing `, notes CONFIGURATION_INCOMPLETE` is expected until launch item O17 is done; it is a note, not a failure.
+The numbers can be higher. A `notes CONFIGURATION_INCOMPLETE` entry no longer appears for a missing consultant anchor (retired by D183); treat any other note as worth reading.
 
 | Output | Meaning |
 | --- | --- |
@@ -257,7 +257,7 @@ worker periods: materialized 0 periods 0 jobs, published 0 failed 0
 Lines that need attention:
 
 - `worker step failed: <step> <CODE>`: `<step>` is one of `periods`, `reminders`, `outbox`, `push`, `receipts`; `<CODE>` is a short error code. The worker keeps going and retries on the next pass. A single line during a network blip is normal; the same line every 15 seconds is not. The line holds no secrets by design (only the step and code), so it is safe to share.
-- `notes CONFIGURATION_INCOMPLETE` on a periods line: consultants have no cycle anchor yet (O17); not a failure.
+- `notes CONFIGURATION_INCOMPLETE` on a periods line: no longer expected (the anchor, O17, is retired by D183); read the note.
 - `worker failed: ...`: the worker could not start; systemd retries every 10 seconds. Fix the cause (usually the env file), then `sudo systemctl restart omni-worker`.
 
 ## 7. Updating

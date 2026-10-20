@@ -7,7 +7,6 @@ import {
   seedPeriod,
   seedProvider,
   seedStaff,
-  setAnchor,
 } from './support/fixtures.js';
 
 /** Raw period insert with explicit instants, so each CHECK can be probed on its own. */
@@ -17,13 +16,12 @@ function rawPeriod(
   v: { startsOn: string; kind?: string; locksAt: string; reminderAt: string },
 ) {
   const kind = v.kind ?? 'weekly';
-  const days = kind === 'weekly' ? 7 : 14;
   return owner`
     insert into app.availability_periods
       (organization_id, branch_id, provider_profile_id, period_kind, starts_on, ends_on,
        locks_at, lock_reminder_at)
     values (${b.orgId}, ${b.branchId}, ${profileId}, ${kind}, ${v.startsOn}::date,
-            ${v.startsOn}::date + ${days}::int,
+            ${v.startsOn}::date + 7,
             ${v.locksAt}::timestamptz, ${v.reminderAt}::timestamptz)`;
 }
 
@@ -63,6 +61,47 @@ describe('availability periods', () => {
         reminderAt: '2027-03-24T16:00:00Z',
       }),
     ).resolves.toBeDefined();
+    // weekly_ahead (D183) locks nine days ahead: the Friday of the previous week.
+    // Fall-back week 2026-11-01: Fri 2026-10-23 12:00 is IDT (+03), Wed 2026-10-21 18:00 is IDT, the windows are IST.
+    const consultant = await seedProvider(b, 'consultant');
+    await expect(
+      rawPeriod(b, consultant.profileId, {
+        startsOn: '2026-11-01',
+        kind: 'weekly_ahead',
+        locksAt: '2026-10-23T09:00:00Z',
+        reminderAt: '2026-10-21T15:00:00Z',
+      }),
+    ).resolves.toBeDefined();
+    // Spring-forward: Fri 2027-03-26 12:00 is IDT (+03), Wed 2027-03-24 18:00 is still IST (+02).
+    await expect(
+      rawPeriod(b, consultant.profileId, {
+        startsOn: '2027-04-04',
+        kind: 'weekly_ahead',
+        locksAt: '2027-03-26T09:00:00Z',
+        reminderAt: '2027-03-24T16:00:00Z',
+      }),
+    ).resolves.toBeDefined();
+    // A weekly_ahead row carrying weekly lock values is rejected (correct: lock 2026-11-06T10:00Z, reminder 2026-11-04T16:00Z).
+    await expectSqlState(
+      rawPeriod(b, consultant.profileId, {
+        startsOn: '2026-11-15',
+        kind: 'weekly_ahead',
+        locksAt: '2026-11-13T10:00:00Z', // the weekly lock: Friday before the week
+        reminderAt: '2026-11-04T16:00:00Z',
+      }),
+      '23514',
+      'availability_periods_locks_at_check',
+    );
+    await expectSqlState(
+      rawPeriod(b, consultant.profileId, {
+        startsOn: '2026-11-15',
+        kind: 'weekly_ahead',
+        locksAt: '2026-11-06T10:00:00Z',
+        reminderAt: '2026-11-11T16:00:00Z', // the weekly reminder
+      }),
+      '23514',
+      'availability_periods_lock_reminder_at_check',
+    );
     // One hour off is rejected.
     await expectSqlState(
       rawPeriod(b, profileId, {
@@ -92,35 +131,17 @@ describe('availability periods', () => {
   });
 
   it('overlapping_periods_rejected', async () => {
-    // D106 ties the kind to the provider, so after H1 an overlap between two periods of one provider
+    // D183 ties the kind to the provider, so an overlap between two periods of one provider
     // is only reachable as a same-start duplicate; the exclusion constraint stays as defense in depth.
     const b = await seedBranch();
     const { profileId } = await seedProvider(b, 'consultant');
-    await setAnchor(b, '2026-11-01');
-    await seedPeriod(b, profileId, '2026-11-01'); // two-weekly 11-01 .. 11-15
+    await seedPeriod(b, profileId, '2026-11-01'); // weekly_ahead 11-01 .. 11-08
     await expectSqlState(
       seedPeriod(b, profileId, '2026-11-01'),
       '23505',
       'availability_periods_profile_start_key',
     );
-    await expect(seedPeriod(b, profileId, '2026-11-15')).resolves.toBeDefined(); // adjacent is fine
-  });
-
-  it('two_weekly_needs_anchor', async () => {
-    const b = await seedBranch();
-    const { profileId } = await seedProvider(b, 'consultant');
-    const insert = (startsOn: string) =>
-      owner`insert into app.availability_periods
-              (organization_id, branch_id, provider_profile_id, period_kind, starts_on, ends_on,
-               locks_at, lock_reminder_at)
-            values (${b.orgId}, ${b.branchId}, ${profileId}, 'two_weekly', ${startsOn}::date,
-                    ${startsOn}::date + 14,
-                    ((${startsOn}::date - 2) + time '12:00') at time zone 'Asia/Jerusalem',
-                    ((${startsOn}::date - 4) + time '18:00') at time zone 'Asia/Jerusalem')`;
-    await expectRule(insert('2026-11-15'), 'CONFIGURATION_INCOMPLETE');
-    await setAnchor(b, '2026-11-01');
-    await expectRule(insert('2026-11-08'), 'INVALID_REQUEST');
-    await expect(insert('2026-11-15')).resolves.toBeDefined();
+    await expect(seedPeriod(b, profileId, '2026-11-08')).resolves.toBeDefined(); // adjacent is fine
   });
 
   it('published_state_needs_publication_columns', async () => {
@@ -173,20 +194,18 @@ describe('period lock guard', () => {
     const b = await seedBranch();
     const { profileId } = await seedProvider(b, 'trainer');
     const weekly = await seedPeriod(b, profileId, '2027-01-03');
-    await expectRule(addOverride(b, weekly, 7), 'INVALID_REQUEST');
-    await expectRule(addOverride(b, weekly, 14), 'INVALID_REQUEST'); // the kind trigger fires before the CHECK
-    await expect(addOverride(b, weekly, 6)).resolves.toBeDefined();
-    // two-weekly periods accept up to 13, and the table CHECK caps everything at 13
     const consultant = await seedProvider(b, 'consultant');
-    await setAnchor(b, '2027-01-03');
-    const biweekly = await seedPeriod(b, consultant.profileId, '2027-01-03', { kind: 'two_weekly' });
-    await expect(addOverride(b, biweekly, 13)).resolves.toBeDefined();
-    await expectSqlState(addOverride(b, biweekly, 14), '23514', 'availability_override_windows_day_offset_check');
+    const ahead = await seedPeriod(b, consultant.profileId, '2027-01-03');
+    // the table CHECK caps both kinds at 6 (D183: every period is one week long)
+    for (const period of [weekly, ahead]) {
+      await expectSqlState(addOverride(b, period, 7), '23514', 'availability_override_windows_day_offset_check');
+      await expect(addOverride(b, period, 6)).resolves.toBeDefined();
+    }
   });
 });
 
 describe('availability templates', () => {
-  async function seedTemplate(b: Branch, profileId: string, kind: 'weekly' | 'two_weekly') {
+  async function seedTemplate(b: Branch, profileId: string, kind: 'weekly' | 'weekly_ahead') {
     const id = randomUUID();
     await owner`
       insert into app.availability_templates (id, organization_id, branch_id, provider_profile_id, period_kind)
@@ -201,15 +220,16 @@ describe('availability templates', () => {
   it('template_window_offset_by_kind', async () => {
     const b = await seedBranch();
     const weekly = await seedTemplate(b, (await seedProvider(b, 'trainer')).profileId, 'weekly');
-    const biweekly = await seedTemplate(b, (await seedProvider(b, 'consultant')).profileId, 'two_weekly');
-    await expectRule(addWindow(b, weekly, 7, '09:00', '12:00'), 'INVALID_REQUEST');
-    await expect(addWindow(b, weekly, 6, '09:00', '12:00')).resolves.toBeDefined();
-    await expect(addWindow(b, biweekly, 13, '09:00', '12:00')).resolves.toBeDefined();
-    await expectSqlState(
-      addWindow(b, biweekly, 14, '09:00', '12:00'),
-      '23514',
-      'availability_template_windows_day_offset_check',
-    );
+    const ahead = await seedTemplate(b, (await seedProvider(b, 'consultant')).profileId, 'weekly_ahead');
+    // the table CHECK caps both kinds at 6
+    for (const template of [weekly, ahead]) {
+      await expectSqlState(
+        addWindow(b, template, 7, '09:00', '12:00'),
+        '23514',
+        'availability_template_windows_day_offset_check',
+      );
+      await expect(addWindow(b, template, 6, '09:00', '12:00')).resolves.toBeDefined();
+    }
   });
 
   it('template_windows_valid_and_non_overlapping', async () => {

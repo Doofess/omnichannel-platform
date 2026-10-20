@@ -370,8 +370,8 @@ const providerLockDue: Handler = async (ctx) => {
   const locksAt = Temporal.Instant.from(period.locks_at);
   if (Temporal.Instant.compare(now, locksAt) >= 0) return;
 
-  const rows = await tx.execute<{ staff_id: string; period_kind: 'weekly' | 'two_weekly'; starts_on: string }>(sql`
-    select pp.staff_id::text as staff_id, a.period_kind, a.starts_on::text as starts_on
+  const rows = await tx.execute<{ staff_id: string; starts_on: string }>(sql`
+    select pp.staff_id::text as staff_id, a.starts_on::text as starts_on
     from app.availability_periods a
     join app.provider_profiles pp on pp.id = a.provider_profile_id
     join app.staff_members sm on sm.id = pp.staff_id
@@ -384,7 +384,6 @@ const providerLockDue: Handler = async (ctx) => {
   const to = await resolveRecipient(tx, { staffId: provider.staff_id }, event.branchId);
   if (!mayReceive(to)) return;
   const args: TemplateArgs['provider_lock_reminder'] = {
-    period_kind: provider.period_kind,
     period_start: localInstant(Temporal.PlainDate.from(provider.starts_on), Temporal.PlainTime.from('00:00'), PILOT_TIME_ZONE),
     locks_at: locksAt,
   };
