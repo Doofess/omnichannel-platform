@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
+  bookConsultantMeeting,
   bookTrainerSession,
   seedBranchIn,
   seedMemberActor,
@@ -33,6 +34,11 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 type Res = { status: number; body: Json };
 
 const ids = (rows: Json[]): string[] => rows.map((r) => r['id'] as string);
+const cancelMeeting = (id: string) => owner`
+  update app.appointments
+  set status = 'cancelled', cancelled_at = now(), cancel_reason = 'cancelled in test', version = version + 1
+  where id = ${id}`;
+const deleteAppointment = (id: string) => owner`delete from app.appointments where id = ${id}`;
 const WEEK = { from: '2027-01-02T22:00:00Z', to: '2027-01-09T22:00:00Z' }; // Sunday 2027-01-03 .. Sunday 2027-01-10 local
 
 /** Responses never carry the organization id, the key `organization_id`, override reasons, or other members' names. */
@@ -246,6 +252,85 @@ describe('GET /availability', () => {
     await seedPackage(w.b, m.memberId, { count: 3, expiresOn: '2026-12-01' });
     const res = await avail(m, 'member', { provider_staff_id: w.trainerA.staffId, appointment_type_id: w.typeT });
     expect(res.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['PACKAGE_EXPIRED'] });
+  });
+
+  describe('package expiry is judged per offered start (D115, D135), as the booking command does', () => {
+    const range = { from: '2027-01-02T22:00:00Z', to: '2027-01-05T22:00:00Z' }; // Sunday 2027-01-03 .. Tuesday 2027-01-05 local
+    const memberWithExpiry = async (expiresOn: string) => {
+      const m = await seedMemberActor(w.b);
+      await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
+      await seedPackage(w.b, m.memberId, { count: 3, expiresOn });
+      return m;
+    };
+    const times = (res: Res) => (res.body['data']['free_windows'] as Json[]).map((f) => [f['starts_at'], f['ends_at']]);
+
+    it('offers no start after the expiry date (inclusive), whatever the date of the request', async () => {
+      const m = await memberWithExpiry('2027-01-04'); // Monday
+      const res = await avail(m, 'member', { ...range, provider_staff_id: w.trainerA.staffId, appointment_type_id: w.typeT });
+      expect(res.body['data']['eligibility']).toMatchObject({ bookable: true, reason_codes: [] });
+      // Monday 09:00-12:00 stays (the expiry day is inclusive); Tuesday's windows are after the expiry
+      expect(times(res)).toEqual([['2027-01-04T07:00:00Z', '2027-01-04T10:00:00Z']]);
+    });
+
+    it('a range wholly after the expiry offers nothing and reports PACKAGE_EXPIRED', async () => {
+      const m = await memberWithExpiry('2027-01-03'); // Sunday, which is also the pinned today
+      const res = await avail(m, 'member', {
+        from: '2027-01-03T22:00:00Z', // Monday local
+        to: '2027-01-05T22:00:00Z',
+        provider_staff_id: w.trainerA.staffId,
+        appointment_type_id: w.typeT,
+      });
+      expect(res.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['PACKAGE_EXPIRED'] });
+      expect(times(res)).toEqual([]);
+    });
+
+    it('a manager asking for a member sees the same rule', async () => {
+      const m = await memberWithExpiry('2027-01-04');
+      const q = { ...range, member_id: m.memberId, provider_staff_id: w.trainerA.staffId, appointment_type_id: w.typeT };
+      const mid = await avail(w.manager, 'manager', q);
+      expect(mid.body['data']['eligibility']).toEqual({ bookable: true, reason_codes: [] });
+      expect(times(mid)).toEqual([['2027-01-04T07:00:00Z', '2027-01-04T10:00:00Z']]);
+      const after = await avail(w.manager, 'manager', { ...q, from: '2027-01-04T22:00:00Z' }); // Tuesday on
+      expect(after.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['PACKAGE_EXPIRED'] });
+      expect(times(after)).toEqual([]);
+    });
+  });
+
+  it("a member's own confirmed appointments are subtracted: no start overlaps them (MEMBER_SELF_BOOKING_OVERLAP)", async () => {
+    const m = await seedMemberActor(w.b);
+    await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
+    await seedPackage(w.b, m.memberId, { count: 3 });
+    const meeting = await bookConsultantMeeting(owner, w.b, {
+      memberId: m.memberId, staffId: w.consultant.staffId, profileId: w.profC, typeId: w.typeC, periodId: w.perC1,
+      startsAt: at(MON, '10:00'), minutes: 30, accountId: w.consultant.accountId,
+    });
+    try {
+      const q = {
+        from: '2027-01-03T22:00:00Z', // Monday local
+        to: '2027-01-04T22:00:00Z',
+        provider_staff_id: w.trainerA.staffId,
+        appointment_type_id: w.typeT,
+      };
+      const res = await avail(m, 'member', q);
+      // Monday 09:00-12:00 minus the 10:00-10:30 meeting: the 10:00 start is gone, 10:30 stays
+      expect(res.body['data']['free_windows'].map((f: Json) => [f['starts_at'], f['ends_at']])).toEqual([
+        ['2027-01-04T07:00:00Z', '2027-01-04T08:00:00Z'],
+        ['2027-01-04T08:30:00Z', '2027-01-04T10:00:00Z'],
+      ]);
+      // staff may book an overlap with the confirmation token, so the staff view is unchanged
+      const staff = await avail(w.manager, 'manager', { ...q, member_id: m.memberId });
+      expect(staff.body['data']['free_windows'].map((f: Json) => [f['starts_at'], f['ends_at']])).toEqual([
+        ['2027-01-04T07:00:00Z', '2027-01-04T10:00:00Z'],
+      ]);
+      // a cancelled meeting blocks nothing
+      await cancelMeeting(meeting);
+      const after = await avail(m, 'member', q);
+      expect(after.body['data']['free_windows'].map((f: Json) => [f['starts_at'], f['ends_at']])).toEqual([
+        ['2027-01-04T07:00:00Z', '2027-01-04T10:00:00Z'],
+      ]);
+    } finally {
+      await deleteAppointment(meeting); // the shared world's calendar tests count every row
+    }
   });
 
   it('applies the member notice to the offered times (window start moves to now + notice)', async () => {

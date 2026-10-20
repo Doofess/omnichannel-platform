@@ -5,6 +5,7 @@ import {
   localDateOf,
   offeredStarts,
   selectFundingPackage,
+  type FundingPackage,
   type Window,
 } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
@@ -26,6 +27,7 @@ import {
   loadType,
   loadViewer,
   memberDirectory,
+  memberOwnConfirmed,
   memberPackages,
   paginate,
   parseLimit,
@@ -309,15 +311,14 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       }
 
       const reasons: string[] = [];
-      let fundingCode: string | null = null;
+      let packages: FundingPackage[] | null = null; // set for a trainer session with a known member
       if (targetMemberId !== null) {
         const member = await loadMember(tx, targetMemberId);
         if (member === undefined) throw new DomainError('NOT_FOUND');
         if (!member.active) reasons.push('MEMBER_INACTIVE');
         if (type.kind === 'trainer_session') {
           if (!isMember && (await currentTrainer(tx, targetMemberId)) !== providerId) reasons.push('TRAINER_NOT_ASSIGNED');
-          const funding = selectFundingPackage(await memberPackages(tx, targetMemberId), localDateOf(now, PILOT_TIME_ZONE));
-          if (!funding.ok) fundingCode = funding.code; // NO_CREDIT, PACKAGE_EXPIRED or POLICY_UNRESOLVED, as the booking command reports them
+          packages = await memberPackages(tx, targetMemberId);
         }
       }
       if (isMember && minNotice === null) reasons.push('NOTICE_NOT_CONFIGURED');
@@ -328,13 +329,33 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       const periods = await periodsOverlapping(tx, branchId, profileId, fromDate, toDate);
       const published = periods.filter((p) => p.state === 'published_locked');
       if (isMember ? published.length === 0 : periods.length === 0) reasons.push('PERIOD_UNPUBLISHED');
-      if (fundingCode !== null) reasons.push(fundingCode);
 
-      const eligibility: Eligibility = { bookable: reasons.length === 0, reason_codes: reasons };
-      if (isMember) eligibility.min_notice_hours = minNotice;
+      // Funding is judged as the booking command does: per start, by the start's local date against the package
+      // expiry (D135, inclusive). Eligibility carries the code booking would report (NO_CREDIT, PACKAGE_EXPIRED or
+      // POLICY_UNRESOLVED) when NO start of the range can be funded, judged at the first offered start (or, with none,
+      // at the first day of the range that is not past).
+      const fundable = (start: Temporal.Instant): boolean =>
+        packages === null || selectFundingPackage(packages, localDateOf(start, PILOT_TIME_ZONE)).ok;
+      const eligibilityFor = (offeredStartsAt: Temporal.Instant[]): Eligibility => {
+        const out = [...reasons];
+        if (packages !== null && !offeredStartsAt.some(fundable)) {
+          const today = localDateOf(now, PILOT_TIME_ZONE);
+          const judged =
+            offeredStartsAt.length > 0
+              ? localDateOf(offeredStartsAt[0]!, PILOT_TIME_ZONE)
+              : Temporal.PlainDate.compare(fromDate, today) > 0
+                ? fromDate
+                : today;
+          const funding = selectFundingPackage(packages, judged);
+          if (!funding.ok) out.push(funding.code);
+        }
+        const e: Eligibility = { bookable: out.length === 0, reason_codes: out };
+        if (isMember) e.min_notice_hours = minNotice;
+        return e;
+      };
 
       // Without a configured notice a member has nothing to book against.
-      if (isMember && minNotice === null) return { ...head, free_windows: [], eligibility };
+      if (isMember && minNotice === null) return { ...head, free_windows: [], eligibility: eligibilityFor([]) };
 
       // Candidate windows: published rows for every viewer, draft periods (template, override or branch hours) for staff.
       const windows: Window[] = await assembleWindows(tx, {
@@ -354,6 +375,13 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         .filter((w) => Temporal.Instant.compare(w.startsAt, w.endsAt) < 0)
         .sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
       const busy = await busyRanges(tx, providerId, from, to);
+      // A member cannot double-book itself (MEMBER_SELF_BOOKING_OVERLAP), so its own confirmed appointments with any
+      // provider are subtracted too. Staff may book an overlap with the confirmation token: their view is unchanged.
+      if (isMember) {
+        for (const r of await memberOwnConfirmed(tx, targetMemberId!, from, to)) {
+          busy.push({ startsAt: Temporal.Instant.from(r.starts_at), endsAt: Temporal.Instant.from(r.ends_at) });
+        }
+      }
       // Nothing earlier than now (plus the member's notice) is offered; offeredStarts does not drop the past by itself
       // when no notice applies (staff), so starts at or before now are removed here for everyone.
       const lower = isMember ? now.add({ hours: minNotice! }) : now;
@@ -366,7 +394,10 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         gridMinutes: 30,
         timeZone: PILOT_TIME_ZONE,
       }).filter((o) => Temporal.Instant.compare(o.startsAt, now) > 0);
-      const usable = new Set(offered.map((o) => o.window));
+      const eligibility = eligibilityFor(offered.map((o) => o.startsAt));
+      // Only starts the member's packages can fund are offered (a window lies within one local day, so a window either
+      // keeps all its starts or none).
+      const usable = new Set(offered.filter((o) => fundable(o.startsAt)).map((o) => o.window));
       const free_windows = free
         .filter((w) => usable.has(w))
         .map((w) => ({

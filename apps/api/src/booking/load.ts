@@ -366,6 +366,27 @@ export async function busyRanges(
 export type MemberBusyRow = { id: string; version: number; starts_at: string; ends_at: string; visible: boolean };
 
 /**
+ * A member's own confirmed appointments overlapping [from, to), read directly (RLS lets a member read its own rows).
+ * The booking command's self-overlap check and availability both use this, so they agree.
+ */
+export async function memberOwnConfirmed(
+  tx: Tx,
+  memberId: string,
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+): Promise<MemberBusyRow[]> {
+  const rows = await tx.execute<{ id: string; version: number; starts_at: string; ends_at: string }>(sql`
+    select a.id::text as id, a.version::int as version,
+           to_char(a.starts_at at time zone 'UTC', ${TS}) as starts_at,
+           to_char(a.ends_at at time zone 'UTC', ${TS}) as ends_at
+    from app.appointments a
+    where a.member_id = ${memberId}::uuid and a.status = 'confirmed'
+      and a.starts_at < ${to.toString()}::timestamptz and a.ends_at > ${from.toString()}::timestamptz
+    order by a.starts_at, a.id`);
+  return rows.map((r) => ({ ...r, visible: true }));
+}
+
+/**
  * The member's confirmed appointments overlapping [from, to) for staff who see the member, through the definer helper,
  * so appointments the acting role cannot read still count (D123). `visible` says whether the actor may read the row.
  * `exclude` is the appointment being moved (or null when creating).

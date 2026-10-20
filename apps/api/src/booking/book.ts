@@ -21,6 +21,7 @@ import {
   loadType,
   loadViewer,
   memberBusy,
+  memberOwnConfirmed,
   memberDirectory,
   memberPackages,
   type MemberBusyRow,
@@ -160,16 +161,7 @@ export async function bookAppointment(
   // ---- the member's own overlapping appointments. A member reads its own rows; staff go through app.member_busy so
   // appointments the acting role cannot read (a receptionist and a trainer session) still count (D123, C1).
   const overlapping: MemberBusyRow[] = isMember
-    ? (
-        await tx.execute<{ id: string; version: number; starts_at: string; ends_at: string }>(sql`
-          select a.id::text as id, a.version::int as version,
-                 to_char(a.starts_at at time zone 'UTC', ${TS}) as starts_at,
-                 to_char(a.ends_at at time zone 'UTC', ${TS}) as ends_at
-          from app.appointments a
-          where a.member_id = ${memberId}::uuid and a.status = 'confirmed'
-            and a.starts_at < ${endsAt.toString()}::timestamptz and a.ends_at > ${startsAt.toString()}::timestamptz
-          order by a.starts_at, a.id`)
-      ).map((r) => ({ ...r, visible: true }))
+    ? await memberOwnConfirmed(tx, memberId, startsAt, endsAt)
     : await memberBusy(tx, memberId, startsAt, endsAt, null);
   const hits = new Set(
     memberConflicts(
