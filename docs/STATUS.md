@@ -1,9 +1,10 @@
 # Current project status
 
-Updated October 19, 2026, Asia/Jerusalem. **Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.**
+Updated October 20, 2026, Asia/Jerusalem. **Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.**
 
 - Private repo: https://github.com/Doofess/omnichannel-platform. Initial documentation/history commit `f0d8515` was successfully pushed to `main`.
 - Local root: `C:\dev\omnichannel-platform`; read shared root instructions even when starting under `apps`.
+- Plan 3 ([booking core](superpowers/plans/2026-10-19-booking-core.md)) is implemented on branch `feat/booking-core` through `c241efa`, pending review/merge. Includes booking reads, create/move/hand-off/duration/cancel, contact links and outside-hours review; notifications are outbox records only. See WORKLOG for controller-run verification and deferred work.
 - Plan 2 (API core and auth context) is implemented on branch `feat/api-core` (see WORKLOG). Plan 1 (pilot foundation), merged: pnpm monorepo, `packages/booking-domain`, Supabase migrations with RLS and integration tests, and CI. No app, cloud project, deployment, login integration or SMS account exists yet.
 - **First pilot: individual appointments and their notifications only**, on Android/iOS for every role and Windows Electron for all staff roles (D145; earlier web target revised by D146). Member assigned-trainer self-booking, staff booking by role, workout counts/trainer assignment and provider availability are included (D099–D106). Google/email-password signup, Apple later, verified-phone admission and optional passkeys (D091–D096). Classes, employee shifts, hours/broadcast UI and gate entry are outside this first pilot; preserve them in the broader gym-product plan.
 - Pilot members use iOS/Android store apps for own-appointment lists; the earlier member web promise is revised by D146; staff and managers have all authorized pilot appointment workflows on Windows Electron and iOS/Android app for pilot staff (D145; desktop web revised by D146). Broader class/schedule parity is preserved for later in FRONTEND_PLAN.md.
@@ -26,7 +27,7 @@ The earlier customer-channels draft is marked superseded. The original history a
 
 ## Next step
 
-Execute the first implementation plan, [pilot foundation](superpowers/plans/2026-10-19-pilot-foundation-domain-and-schema.md): monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants tested locally (D155). Code lives here under apps/, packages/ and supabase/ (D156). Use the Supabase CLI local Docker stack without cloud resources (D159). Execution is in progress on branch feat/pilot-foundation. API, mobile, desktop, notifications and import follow in separate subsystem plans. Cloud provisioning/purchasing remain unauthorized.
+Review and merge plan 3 (`feat/booking-core`). Then prepare the notifications subsystem plan, resolving Q15 delivery/inbox/quiet-hours policy; members, packages and assignment administration need a separate plan. Provider setup/publication jobs, staff administration and hours editing remain deferred. Continue local Supabase CLI/Docker verification (D159); cloud provisioning/purchasing remain unauthorized.
 
 ## Remaining planning choices
 
