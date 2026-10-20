@@ -21,8 +21,11 @@ import {
   loadProfile,
   loadType,
   loadViewer,
+  memberBusy,
+  publishedWindows,
   memberDirectory,
   memberPackages,
+  type MemberBusyRow,
   periodsOverlapping,
   type AppointmentRow,
   type PeriodRow,
@@ -61,7 +64,8 @@ async function lockScope(tx: Tx, memberId: string, providerStaffId: string, peri
 
 /**
  * Books one appointment as `actor`. Throws DomainError (business rules) or the raw database error (the caller maps it:
- * an exclusion violation is SLOT_UNAVAILABLE). `now` is the API clock; the notice rule and the past are judged by it.
+ * an exclusion violation is SLOT_UNAVAILABLE). `now` is the API clock at the request start (it only stamps the
+ * projection); the notice rule and the past are judged by `clock()`, read after the locks are held (C3).
  * `tokenKey` is REQUEST_DIGEST_KEY, the key of the overlap acknowledgment.
  */
 export async function bookAppointment(
@@ -69,6 +73,7 @@ export async function bookAppointment(
   actor: ActorContext,
   body: CreateAppointmentBody,
   now: Temporal.Instant,
+  clock: () => Promise<Temporal.Instant>,
   operationId: string,
   tokenKey: string,
 ): Promise<AppointmentRow> {
@@ -110,7 +115,7 @@ export async function bookAppointment(
   if (isMember) {
     const assigned = (await memberDirectory(tx)).find((r) => r.assigned && r.provider_kind === 'trainer');
     if (assigned === undefined || assigned.staff_id !== body.provider_staff_id) throw new DomainError('TRAINER_NOT_ASSIGNED');
-    if (assigned.profile_id === null || assigned.enabled !== true) throw new DomainError('PROVIDER_UNAVAILABLE');
+    if (assigned.profile_id === null || assigned.enabled !== true || !assigned.eligible) throw new DomainError('PROVIDER_UNAVAILABLE');
     profileId = assigned.profile_id;
     minNotice = assigned.min_notice_hours;
     if (minNotice === null) throw new DomainError('NOTICE_NOT_CONFIGURED');
@@ -121,7 +126,7 @@ export async function bookAppointment(
       }
     }
     const profile = await loadProfile(tx, branchId, body.provider_staff_id, providerKind);
-    if (profile === undefined || !profile.enabled || profile.state !== 'active') throw new DomainError('PROVIDER_UNAVAILABLE');
+    if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) throw new DomainError('PROVIDER_UNAVAILABLE');
     profileId = profile.profile_id;
   }
 
@@ -164,24 +169,38 @@ export async function bookAppointment(
   const window = windows.find(
     (w) => Temporal.Instant.compare(w.startsAt, startsAt) <= 0 && Temporal.Instant.compare(w.endsAt, endsAt) >= 0,
   );
-  if (window === undefined) throw new DomainError('OUTSIDE_AVAILABILITY');
+  if (window === undefined) {
+    // A published window that covers the range but is clipped away by the current branch hours (D153) is reported
+    // as the branch-hours failure it is, as before the clipping moved into the assembly (the SQL guard's code).
+    const raw = await publishedWindows(tx, branchId, body.provider_staff_id, startsAt, endsAt);
+    const covered = raw.some(
+      (w) => Temporal.Instant.compare(w.startsAt, startsAt) <= 0 && Temporal.Instant.compare(w.endsAt, endsAt) >= 0,
+    );
+    throw new DomainError(covered ? 'OUTSIDE_BRANCH_HOURS' : 'OUTSIDE_AVAILABILITY');
+  }
+  const lockedNow = await clock(); // after the locks: time that passed while waiting for them counts
   if (isMember) {
-    if (!meetsMemberNotice(startsAt, now, minNotice!) || Temporal.Instant.compare(startsAt, now) <= 0) {
+    if (!meetsMemberNotice(startsAt, lockedNow, minNotice!) || Temporal.Instant.compare(startsAt, lockedNow) <= 0) {
       throw new DomainError('NOTICE_TOO_SHORT');
     }
-  } else if (Temporal.Instant.compare(startsAt, now) <= 0) {
+  } else if (Temporal.Instant.compare(startsAt, lockedNow) <= 0) {
     throw new DomainError('OUTSIDE_AVAILABILITY');
   }
 
-  // ---- the member's own overlapping appointments
-  const overlapping = await tx.execute<{ id: string; version: number; starts_at: string; ends_at: string }>(sql`
-    select a.id::text as id, a.version::int as version,
-           to_char(a.starts_at at time zone 'UTC', ${TS}) as starts_at,
-           to_char(a.ends_at at time zone 'UTC', ${TS}) as ends_at
-    from app.appointments a
-    where a.member_id = ${memberId}::uuid and a.status = 'confirmed'
-      and a.starts_at < ${endsAt.toString()}::timestamptz and a.ends_at > ${startsAt.toString()}::timestamptz
-    order by a.starts_at, a.id`);
+  // ---- the member's own overlapping appointments. A member reads its own rows; staff go through app.member_busy so
+  // appointments the acting role cannot read (a receptionist and a trainer session) still count (D123, C1).
+  const overlapping: MemberBusyRow[] = isMember
+    ? (
+        await tx.execute<{ id: string; version: number; starts_at: string; ends_at: string }>(sql`
+          select a.id::text as id, a.version::int as version,
+                 to_char(a.starts_at at time zone 'UTC', ${TS}) as starts_at,
+                 to_char(a.ends_at at time zone 'UTC', ${TS}) as ends_at
+          from app.appointments a
+          where a.member_id = ${memberId}::uuid and a.status = 'confirmed'
+            and a.starts_at < ${endsAt.toString()}::timestamptz and a.ends_at > ${startsAt.toString()}::timestamptz
+          order by a.starts_at, a.id`)
+      ).map((r) => ({ ...r, visible: true }))
+    : await memberBusy(tx, memberId, startsAt, endsAt, null);
   const hits = new Set(
     memberConflicts(
       overlapping.map((r) => ({
@@ -207,9 +226,10 @@ export async function bookAppointment(
       appointmentId: null,
     };
     if (!overlapTokenMatches(tokenKey, scope, body.overlap_confirmation)) {
+      // every conflict is listed with its times; the id only when the actor may read that appointment
       throw new OverlapConfirmationRequiredError(
         conflicts.map((r) => ({
-          appointment_id: r.id,
+          ...(r.visible ? { appointment_id: r.id } : {}),
           starts_at: Temporal.Instant.from(r.starts_at).toString(),
           ends_at: Temporal.Instant.from(r.ends_at).toString(),
         })),

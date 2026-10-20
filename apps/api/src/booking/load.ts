@@ -49,6 +49,9 @@ export function encodeCursor(parts: readonly string[]): string {
 
 export const TEXT_ANY = /^[\s\S]*$/;
 export const CURSOR_TS_ID: readonly RegExp[] = [TS_CURSOR, UUID];
+/** Row position plus the as_of of the first page: later pages evaluate the view predicates at that same time (C10). */
+const CURSOR_AS_OF = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/;
+export const CURSOR_TS_ID_AS_OF: readonly RegExp[] = [TS_CURSOR, UUID, CURSOR_AS_OF];
 export const CURSOR_NAME_ID: readonly RegExp[] = [TEXT_ANY, UUID];
 
 /** Undefined means "first page". Anything that is not a cursor this API issued is INVALID_CURSOR. */
@@ -167,14 +170,23 @@ export async function memberPackages(tx: Tx, memberId: string): Promise<FundingP
   }));
 }
 
+/** The database clock now (clock_timestamp(): the moment of the call, not of the statement or transaction start). */
+export async function dbClock(tx: Tx): Promise<Temporal.Instant> {
+  const rows = await tx.execute<{ t: string }>(sql`select to_char(clock_timestamp() at time zone 'UTC', ${TS}) as t`);
+  return Temporal.Instant.from(rows[0]!.t);
+}
+
 // -------------------------------------------------------------------------------------------------------- providers
 
-export type ProfileRow = { staff_id: string; profile_id: string; provider_kind: 'trainer' | 'consultant'; enabled: boolean; state: string };
+export type ProfileRow = { staff_id: string; profile_id: string; provider_kind: 'trainer' | 'consultant'; enabled: boolean; state: string; granted: boolean };
 
-/** The provider's profile in this branch with the staff state; RLS lets staff read it, members never. */
+/** The provider's profile in this branch with the staff state and whether a live role grant of the kind exists (C2); RLS lets staff read it, members never. */
 export async function loadProfile(tx: Tx, branchId: string, staffId: string, kind: 'trainer' | 'consultant'): Promise<ProfileRow | undefined> {
   const rows = await tx.execute<ProfileRow>(sql`
-    select pp.staff_id::text as staff_id, pp.id::text as profile_id, pp.provider_kind, pp.enabled, sm.state
+    select pp.staff_id::text as staff_id, pp.id::text as profile_id, pp.provider_kind, pp.enabled, sm.state,
+           exists (select 1 from app.staff_role_grants g
+                    where g.staff_id = pp.staff_id and g.branch_id = pp.branch_id and g.role = pp.provider_kind
+                      and g.revoked_at is null) as granted
     from app.provider_profiles pp join app.staff_members sm on sm.id = pp.staff_id
     where pp.staff_id = ${staffId}::uuid and pp.branch_id = ${branchId}::uuid and pp.provider_kind = ${kind}`);
   return rows[0];
@@ -197,7 +209,11 @@ export async function selectStaffProviders(
   branchId: string,
   f: { kind?: 'trainer' | 'consultant' | undefined; trainerOnlyFor?: string | null | undefined },
 ): Promise<StaffProviderRow[]> {
-  const where: SQL[] = [sql`pp.branch_id = ${branchId}::uuid`, sql`pp.enabled`, sql`sm.state = 'active'`];
+  const where: SQL[] = [sql`pp.branch_id = ${branchId}::uuid`, sql`pp.enabled`, sql`sm.state = 'active'`,
+    // a live role grant of the profile's kind in this branch (C2)
+    sql`exists (select 1 from app.staff_role_grants g where g.staff_id = pp.staff_id and g.branch_id = pp.branch_id
+                 and g.role = pp.provider_kind and g.revoked_at is null)`,
+  ];
   if (f.kind !== undefined) where.push(sql`pp.provider_kind = ${f.kind}`);
   if (f.trainerOnlyFor !== undefined) {
     // a member filter narrows trainer profiles to that member's current trainer; other kinds are not affected
@@ -220,6 +236,7 @@ export type DirectoryRow = {
   enabled: boolean | null;
   assigned: boolean;
   min_notice_hours: number | null;
+  eligible: boolean;
 };
 
 /** What a member may know about providers (see app.member_provider_directory); empty for any other role. */
@@ -344,6 +361,30 @@ export async function busyRanges(
     select to_char(b.starts_at at time zone 'UTC', ${TS}) as s, to_char(b.ends_at at time zone 'UTC', ${TS}) as e
     from app.provider_busy(${staffId}::uuid, ${from.toString()}::timestamptz, ${to.toString()}::timestamptz) b`);
   return rows.map((r) => ({ startsAt: Temporal.Instant.from(r.s), endsAt: Temporal.Instant.from(r.e) }));
+}
+
+export type MemberBusyRow = { id: string; version: number; starts_at: string; ends_at: string; visible: boolean };
+
+/**
+ * The member's confirmed appointments overlapping [from, to) for staff who see the member, through the definer helper,
+ * so appointments the acting role cannot read still count (D123). `visible` says whether the actor may read the row.
+ * `exclude` is the appointment being moved (or null when creating).
+ */
+export async function memberBusy(
+  tx: Tx,
+  memberId: string,
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+  exclude: string | null,
+): Promise<MemberBusyRow[]> {
+  const rows = await tx.execute<MemberBusyRow>(sql`
+    select b.id::text as id, b.version::int as version,
+           to_char(b.starts_at at time zone 'UTC', ${TS}) as starts_at,
+           to_char(b.ends_at at time zone 'UTC', ${TS}) as ends_at, b.visible
+    from app.member_busy(${memberId}::uuid, ${from.toString()}::timestamptz, ${to.toString()}::timestamptz,
+                         ${exclude}::uuid) b
+    order by b.starts_at, b.id`);
+  return [...rows];
 }
 
 // -------------------------------------------------------------------------------------------------------- branches

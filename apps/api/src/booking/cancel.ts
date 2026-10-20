@@ -78,7 +78,7 @@ export async function cancelAppointment(
   if (!isTrainerSession && body.return_credit !== undefined) {
     invalid('return_credit', 'Not allowed for a consultant meeting.');
   }
-  if (isTrainerSession && body.return_credit === undefined && viewer.role !== 'manager') {
+  if (isTrainerSession && body.return_credit === undefined) {
     invalid('return_credit', 'Required for a trainer session.');
   }
   if (body.expected_version !== row.version) throw new VersionConflictError(row.version);
@@ -95,8 +95,8 @@ export async function cancelAppointment(
   }
   const overrideFunded = consume !== undefined && consume.override_id !== null;
   // Override funding is always reversed (D142), so the recorded choice is "returned"; a package keeps the debit only
-  // when the actor chose so (a manager who says nothing returns it, D131).
-  const returnCredit = isTrainerSession ? (overrideFunded ? true : (body.return_credit ?? true)) : null;
+  // when the actor chose so (every actor states return_credit on a trainer session; the UI default is client-side, D131).
+  const returnCredit = isTrainerSession ? (overrideFunded ? true : body.return_credit === true) : null;
   const afterStart = Temporal.Instant.compare(now, Temporal.Instant.from(row.starts_at)) >= 0;
 
   // ---- 1. the cancel (the version is bumped by the table's touch trigger)

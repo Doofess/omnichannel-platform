@@ -26,12 +26,47 @@ AS $$
   ORDER BY a.starts_at
 $$;
 
+-- app.member_busy(): a member's confirmed appointments overlapping [p_from, p_to), minus p_exclude, for staff who see
+-- that member (fix pass 5b, C1). Staff overlap detection (D123) must see every appointment of the member, including
+-- the ones the acting role cannot read under the appointments SELECT policy (a receptionist booking a consultant
+-- meeting does not read the member's trainer sessions). `visible` says whether the actor may read the row, using the
+-- same predicate as that policy, so callers can show times for all conflicts but ids only for readable ones.
+-- Members and staff who do not see the member (or lack step-up assurance, or a live session) get no rows.
+-- Used by booking now and by move (Task 7) with p_exclude = the appointment being moved.
+CREATE FUNCTION app.member_busy(p_member_id uuid, p_from timestamptz, p_to timestamptz, p_exclude uuid)
+RETURNS TABLE (id uuid, version int, starts_at timestamptz, ends_at timestamptz, visible boolean)
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT a.id, a.version::int, a.starts_at, a.ends_at,
+         (
+           app.actor_has_role('manager')
+           OR (app.actor_has_role('trainer')
+               AND (a.provider_staff_id = app.actor_staff_id() OR app.actor_trains_member(a.member_id)))
+           OR (app.actor_has_role('consultant')
+               AND ((a.kind = 'consultant_meeting' AND a.provider_staff_id = app.actor_staff_id())
+                    OR a.created_by_staff_id = app.actor_staff_id()))
+           OR (app.actor_has_role('receptionist') AND a.kind = 'consultant_meeting')
+         ) AS visible
+  FROM app.appointments a
+  WHERE app.actor_session_ok()
+    AND app.staff_sees_member(p_member_id)
+    AND a.organization_id = app.ctx_org()
+    AND a.branch_id = app.ctx_branch()
+    AND a.member_id = p_member_id
+    AND a.status = 'confirmed'
+    AND a.starts_at < p_to
+    AND a.ends_at > p_from
+    AND a.id IS DISTINCT FROM p_exclude
+  ORDER BY a.starts_at, a.id
+$$;
+
 -- app.member_provider_directory(): for the member role only, the providers the member may be shown: its live
 -- assigned trainer (with that trainer's minimum notice) and the providers of the member's own appointments.
 -- Members cannot read staff_members, provider_profiles or trainer_settings under RLS.
 CREATE FUNCTION app.member_provider_directory()
 RETURNS TABLE (staff_id uuid, display_name text, profile_id uuid, provider_kind text, enabled boolean,
-               assigned boolean, min_notice_hours integer)
+               assigned boolean, min_notice_hours integer, eligible boolean)
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
@@ -53,7 +88,12 @@ AS $$
   )
   SELECT sm.id, sm.display_name, pp.id, pp.provider_kind, pp.enabled,
          COALESCE(sm.id = me.trainer_id, false),
-         CASE WHEN sm.id = me.trainer_id THEN ts.min_notice_hours::integer END
+         CASE WHEN sm.id = me.trainer_id THEN ts.min_notice_hours::integer END,
+         -- bookable provider: an active staff member with a live role grant of the profile's kind in this branch
+         (pp.id IS NOT NULL AND sm.state = 'active' AND EXISTS (
+            SELECT 1 FROM app.staff_role_grants g
+             WHERE g.organization_id = sm.organization_id AND g.branch_id = app.ctx_branch()
+               AND g.staff_id = sm.id AND g.role = pp.provider_kind AND g.revoked_at IS NULL))
   FROM pairs p
   CROSS JOIN me
   JOIN app.staff_members sm ON sm.organization_id = app.ctx_org() AND sm.id = p.pair_staff_id
@@ -148,6 +188,8 @@ REVOKE ALL ON FUNCTION app.actor_branches() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.provider_busy(uuid, timestamptz, timestamptz) TO app_api;
 GRANT EXECUTE ON FUNCTION app.member_provider_directory() TO app_api;
 GRANT EXECUTE ON FUNCTION app.actor_branches() TO app_api;
+REVOKE ALL ON FUNCTION app.member_busy(uuid, timestamptz, timestamptz, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.member_busy(uuid, timestamptz, timestamptz, uuid) TO app_api;
 REVOKE ALL ON FUNCTION app.lock_booking_scope(uuid, uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.lock_booking_scope(uuid, uuid, uuid) TO app_api;
 

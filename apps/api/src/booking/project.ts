@@ -49,15 +49,21 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
 
   if (row.kind === 'trainer_session' && row.credit_found) {
     // Where the credit came from and whether it came back; never the reason of an override.
-    out['credit'] =
-      row.credit_package_id === null
-        ? { source: 'manager_override', package_expired_now: false, returned: row.credit_returned }
-        : {
-            source: 'package',
-            package_id: row.credit_package_id,
-            package_expired_now: row.credit_package_expired_now === true,
-            returned: row.credit_returned,
-          };
+    // D133: after a reassignment the package details belong to the new trainer; a retained (history) read keeps
+    // only where the credit came from and whether it came back.
+    if (history) {
+      out['credit'] = { source: row.credit_package_id === null ? 'manager_override' : 'package', returned: row.credit_returned };
+    } else {
+      out['credit'] =
+        row.credit_package_id === null
+          ? { source: 'manager_override', package_expired_now: false, returned: row.credit_returned }
+          : {
+              source: 'package',
+              package_id: row.credit_package_id,
+              package_expired_now: row.credit_package_expired_now === true,
+              returned: row.credit_returned,
+            };
+    }
   }
   if (!isMember) {
     if (row.cancel_reason !== null) out['cancel_reason'] = row.cancel_reason;

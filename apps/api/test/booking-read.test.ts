@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
+  bookTrainerSession,
   seedBranchIn,
   seedMemberActor,
   seedPackage,
   seedVerifiedActor,
   type Actor,
+  seedSpecialHours,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { assignTrainer, seedBookingWorld, MON, TUE, type BookingWorld } from './support/booking.js';
+import { addWindow, assignTrainer, at, seedBookingWorld, MON, TUE, type BookingWorld } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 3, Task 4: the booking read endpoints, over HTTP, against the real database (RLS and the definer helpers).
@@ -379,6 +381,12 @@ describe('GET /availability', () => {
     expectProblem(await get(w.manager, 'manager', '/availability', { ...q, to: from }), 400, 'INVALID_REQUEST');
     expectProblem(await avail(w.manager, 'manager', { ...q, from: 'tomorrow' }), 400, 'INVALID_REQUEST');
     expectProblem(await avail(w.manager, 'manager', { ...q, from: '2027-01-03T00:00:00' }), 400, 'INVALID_REQUEST');
+    // matches the pattern but is not a real instant (C6)
+    for (const key of ['from', 'to'] as const) {
+      const res = await avail(w.manager, 'manager', { ...q, [key]: '2027-02-30T10:00:00Z' });
+      expectProblem(res, 400, 'INVALID_REQUEST');
+      expect(res.body['field_errors']).toEqual([{ field: key, message: expect.any(String) }]);
+    }
   });
 
   it('type and provider checks: unknown or disabled type, member with a meeting type, wrong provider kind', async () => {
@@ -392,6 +400,76 @@ describe('GET /availability', () => {
       422,
       'PROVIDER_UNAVAILABLE',
     );
+  });
+});
+
+describe('GET /availability: published windows follow the current branch hours (C5, D153)', () => {
+  it('special hours set after publication clip what is offered', async () => {
+    const WED = '2027-01-06';
+    await addWindow(w2.b, w2.perA1, w2.trainerA.staffId, at(WED, '06:00'), at(WED, '23:00'));
+    const q = { provider_staff_id: w2.trainerA.staffId, appointment_type_id: w2.typeT, ...WEEK };
+    const wed = (res: Res) =>
+      (res.body['data']['free_windows'] as Json[])
+        .filter((f) => (f['starts_at'] as string).startsWith('2027-01-06'))
+        .map((f) => [f['starts_at'], f['ends_at']]);
+    expect(wed(await get(w2.mA, 'member', '/availability', q, w2))).toEqual([['2027-01-06T04:00:00Z', '2027-01-06T21:00:00Z']]);
+    await seedSpecialHours(w2.b, { date: WED, closed: false, windows: [['10:00', '12:00']] });
+    expect(wed(await get(w2.mA, 'member', '/availability', q, w2))).toEqual([['2027-01-06T08:00:00Z', '2027-01-06T10:00:00Z']]);
+    const asManager = await get(w2.manager, 'manager', '/availability', { ...q, member_id: w2.mA.memberId }, w2);
+    expect(wed(asManager)).toEqual([['2027-01-06T08:00:00Z', '2027-01-06T10:00:00Z']]);
+  });
+});
+
+describe('provider eligibility on reads: active staff with a live grant of the kind (C2)', () => {
+  const setState = (staffId: string, state: string) => owner`update app.staff_members set state = ${state} where id = ${staffId}`;
+  const setGrant = (staffId: string, role: string, revoked: boolean) =>
+    owner`
+      update app.staff_role_grants set revoked_at = ${revoked ? new Date() : null}
+      where staff_id = ${staffId} and role = ${role} and branch_id = ${w2.b.branchId}`;
+  const providers = async (actor: Actor, role: string, q: Record<string, string> = {}) =>
+    ids((await get(actor, role, '/providers', { kind: 'trainer', ...q }, w2)).body['data']);
+  const avail = (actor: Actor, role: string, q: Record<string, string>) =>
+    get(actor, role, '/availability', { ...WEEK, ...q }, w2);
+
+  it('a trainer whose grant is revoked, or who is disabled, drops out of /providers for staff and members', async () => {
+    expect(await providers(w2.manager, 'manager')).toContain(w2.trainerA.staffId);
+    expect(await providers(w2.mA, 'member')).toEqual([w2.trainerA.staffId]);
+    await setGrant(w2.trainerA.staffId, 'trainer', true);
+    try {
+      expect(await providers(w2.manager, 'manager')).not.toContain(w2.trainerA.staffId);
+      expect(await providers(w2.mA, 'member')).toEqual([]);
+    } finally {
+      await setGrant(w2.trainerA.staffId, 'trainer', false);
+    }
+    await setState(w2.trainerA.staffId, 'disabled');
+    try {
+      expect(await providers(w2.manager, 'manager')).not.toContain(w2.trainerA.staffId);
+      expect(await providers(w2.mA, 'member')).toEqual([]);
+    } finally {
+      await setState(w2.trainerA.staffId, 'active');
+    }
+    expect(await providers(w2.mA, 'member')).toEqual([w2.trainerA.staffId]);
+  });
+
+  it('/availability offers no windows for such a trainer: PROVIDER_UNAVAILABLE for staff and members', async () => {
+    const q = { provider_staff_id: w2.trainerA.staffId, appointment_type_id: w2.typeT };
+    expect((await avail(w2.mA, 'member', q)).status).toBe(200);
+    expect((await avail(w2.manager, 'manager', { ...q, member_id: w2.mA.memberId })).status).toBe(200);
+    await setGrant(w2.trainerA.staffId, 'trainer', true);
+    try {
+      expectProblem(await avail(w2.manager, 'manager', { ...q, member_id: w2.mA.memberId }), 422, 'PROVIDER_UNAVAILABLE');
+      expectProblem(await avail(w2.mA, 'member', q), 422, 'PROVIDER_UNAVAILABLE');
+    } finally {
+      await setGrant(w2.trainerA.staffId, 'trainer', false);
+    }
+    await setState(w2.trainerA.staffId, 'disabled');
+    try {
+      expectProblem(await avail(w2.manager, 'manager', { ...q, member_id: w2.mA.memberId }), 422, 'PROVIDER_UNAVAILABLE');
+      expectProblem(await avail(w2.mA, 'member', q), 422, 'PROVIDER_UNAVAILABLE');
+    } finally {
+      await setState(w2.trainerA.staffId, 'active');
+    }
+    expect((await avail(w2.mA, 'member', q)).status).toBe(200);
   });
 });
 
@@ -492,6 +570,30 @@ describe('GET /appointments', () => {
     expect(current).toMatchObject({ history: false });
   });
 
+  it('after a reassignment the package belongs to the new trainer: the former trainer sees no package fields (D133, C9)', async () => {
+    const read = async (actor: Actor, id: string) =>
+      ((await get(actor, 'trainer', '/appointments', { view: 'all' }, w2)).body['data'] as Json[]).find((r) => r['id'] === id);
+    const before = await read(w2.trainerA, w2.appts.aMine);
+    expect(before).toMatchObject({ history: false, credit: { source: 'package', package_id: expect.any(String) } });
+    await owner`
+      update app.trainer_assignments set valid_until = now() - interval '1 hour'
+      where member_id = ${w2.mA.memberId} and valid_until is null`;
+    await owner`
+      insert into app.trainer_assignments
+        (organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_role)
+      values (${w2.b.orgId}, ${w2.b.branchId}, ${w2.mA.memberId}, ${w2.trainerB.staffId},
+              now() - interval '1 hour', 'reassigned', 'manager')`;
+    const former = await read(w2.trainerA, w2.appts.aMine);
+    expect(former).toMatchObject({ history: true, credit: { source: 'package', returned: false } });
+    expect(Object.keys(former!['credit']).sort()).toEqual(['returned', 'source']);
+    expect(JSON.stringify(former)).not.toContain(before!['credit'].package_id);
+    const current = await read(w2.trainerB, w2.appts.aMine);
+    expect(current).toMatchObject({
+      history: false,
+      credit: { source: 'package', package_id: before!['credit'].package_id, package_expired_now: false, returned: false },
+    });
+  });
+
   it('pages in start order with an opaque cursor: every row once', async () => {
     const seen: string[] = [];
     let cursor: string | null = null;
@@ -514,6 +616,42 @@ describe('GET /appointments', () => {
     expect(seen).toEqual(ids(direct));
     const starts = direct.map((r) => r['starts_at'] as string);
     expect([...starts].sort()).toEqual(starts);
+  });
+
+  it('a paged view=upcoming list keeps the first page as_of: nothing vanishes between pages (C10)', async () => {
+    const SUN = '2027-01-03';
+    const mx = (await seedMemberActor(w2.b)) as Actor & { memberId: string };
+    const my = (await seedMemberActor(w2.b)) as Actor & { memberId: string };
+    const px = await seedPackage(w2.b, mx.memberId, { count: 3 });
+    const py = await seedPackage(w2.b, my.memberId, { count: 3 });
+    // A 10:00-11:00Z with trainer A, B 10:30-10:45Z with trainer B (local = UTC + 2)
+    const winA = await addWindow(w2.b, w2.perA1, w2.trainerA.staffId, at(SUN, '12:00'), at(SUN, '13:00'));
+    const winB = await addWindow(w2.b, w2.perB1, w2.trainerB.staffId, at(SUN, '12:30'), at(SUN, '12:45'));
+    const apptA = await bookTrainerSession(owner, w2.b, {
+      packageId: px, memberId: mx.memberId, staffId: w2.trainerA.staffId, profileId: w2.profA, typeId: w2.typeT,
+      periodId: w2.perA1, startsAt: at(SUN, '12:00'), minutes: 60, accountId: w2.trainerA.accountId, windowId: winA,
+    });
+    const apptB = await bookTrainerSession(owner, w2.b, {
+      packageId: py, memberId: my.memberId, staffId: w2.trainerB.staffId, profileId: w2.profB, typeId: w2.typeT,
+      periodId: w2.perB1, startsAt: at(SUN, '12:30'), minutes: 15, accountId: w2.trainerB.accountId, windowId: winB,
+    });
+    const range = { from: '2027-01-03T10:00:00Z', to: '2027-01-03T11:00:00Z' };
+    const saved = nowIso;
+    try {
+      nowIso = '2027-01-03T10:40:00Z';
+      const first = await get(w2.manager, 'manager', '/appointments', { ...range, limit: '1' }, w2);
+      expect(ids(first.body['data'])).toEqual([apptA]);
+      expect(first.body['page']).toMatchObject({ has_more: true, as_of: '2027-01-03T10:40:00Z' });
+      nowIso = '2027-01-03T10:46:00Z'; // B ended at 10:45
+      const second = await get(w2.manager, 'manager', '/appointments', { ...range, limit: '1', cursor: first.body['page'].next_cursor }, w2);
+      expect(ids(second.body['data'])).toEqual([apptB]);
+      expect(second.body['page']).toMatchObject({ has_more: false, next_cursor: null, as_of: '2027-01-03T10:40:00Z' });
+      // a fresh list at the later time no longer has it
+      const fresh = await get(w2.manager, 'manager', '/appointments', { ...range }, w2);
+      expect(ids(fresh.body['data'])).toEqual([apptA]);
+    } finally {
+      nowIso = saved;
+    }
   });
 
   it('rejects a bad cursor, a half range, an inverted range and unknown values', async () => {

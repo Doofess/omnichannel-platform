@@ -1194,6 +1194,54 @@ describe('booking RLS: credit returns are bound to a cancellation', () => {
     expect(row?.['n']).toBe(1);
   });
 
+  /** Commits a provider-trainer transaction that (optionally) cancels an override-funded session and writes override_return rows. */
+  async function trainerOverrideReturn(
+    w: World,
+    over: { appointmentId: string; overrideId: string },
+    p: { cancel?: boolean; times?: number },
+  ): Promise<void> {
+    const [debit] = await owner`
+      select id from app.credit_ledger where override_id = ${over.overrideId} and entry_kind = 'override_consume'`;
+    const operationId = await seedOperation(w.b);
+    await asApi(ctxOf(w.b, w.trainer), async (tx) => {
+      if (p.cancel) {
+        await tx`
+          update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
+            cancel_return_credit = true where id = ${over.appointmentId}`;
+      }
+      for (let i = 0; i < (p.times ?? 1); i += 1) {
+        await ledgerRow(w, w.trainer, {
+          entryKind: 'override_return', appointmentId: over.appointmentId, operationId,
+          overrideId: over.overrideId, reverses: debit?.['id'] as string,
+        })(tx);
+      }
+    });
+  }
+
+  it('an override_return against a confirmed appointment is refused at commit (C8)', async () => {
+    const w = await world();
+    const over = await overrideFundedSession(w);
+    await expectRule(trainerOverrideReturn(w, over, {}), 'LEDGER_MISMATCH');
+    const [row] = await owner`select count(*)::int as n from app.credit_ledger where appointment_id = ${over.appointmentId} and entry_kind = 'override_return'`;
+    expect(row?.['n']).toBe(0);
+  });
+
+  it('the legitimate override cancel commits: cancelled with the credit given back, one override_return (C8)', async () => {
+    const w = await world();
+    const over = await overrideFundedSession(w);
+    await trainerOverrideReturn(w, over, { cancel: true });
+    const [row] = await owner`select count(*)::int as n from app.credit_ledger where appointment_id = ${over.appointmentId} and entry_kind = 'override_return'`;
+    expect(row?.['n']).toBe(1);
+  });
+
+  it('a second override_return for the same appointment is refused (C8)', async () => {
+    const w = await world();
+    const over = await overrideFundedSession(w);
+    await expectSqlState(Promise.resolve(trainerOverrideReturn(w, over, { cancel: true, times: 2 })), '23505');
+    const [row] = await owner`select count(*)::int as n from app.credit_ledger where appointment_id = ${over.appointmentId} and entry_kind = 'override_return'`;
+    expect(row?.['n']).toBe(0);
+  });
+
   it('a trainee trainer who is not the provider cannot write a return, but still writes a consume', async () => {
     const w = await world();
     const other = await otherTrainer(w);

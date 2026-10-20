@@ -237,14 +237,17 @@ describe('POST /appointments/:id/cancel: package-funded trainer sessions', () =>
     expect((await trail(id)).appt).toMatchObject({ status: 'confirmed', version: 1 });
   });
 
-  it('a manager who gives no choice returns the credit (default yes, D131)', async () => {
+  it('a manager must choose too: missing return_credit is INVALID_REQUEST and nothing changes (C7)', async () => {
     const m = await newMember();
     const id = await session(m);
     const res = await call(w.manager, 'manager', id, cancelBody(1));
-    expect(res.status).toBe(200);
-    expect(await used(m.pkgs[0]!)).toBe(0);
+    expectProblem(res, 400, 'INVALID_REQUEST');
+    expect(res.body['field_errors']).toEqual([expect.objectContaining({ field: 'return_credit' })]);
+    expect(await used(m.pkgs[0]!)).toBe(1);
+    expect((await trail(id)).appt).toMatchObject({ status: 'confirmed', version: 1 });
+    const explicit = await call(w.manager, 'manager', id, cancelBody(1, { return_credit: true }));
+    expect(explicit.status).toBe(200);
     const t = await trail(id);
-    expect(t.appt).toMatchObject({ cancel_return_credit: true });
     expect(t.ledger.map((r) => r['entry_kind'])).toEqual(['consume', 'return']);
     expect(t.ledger[1]).toMatchObject({ actor_role: 'manager', actor_staff_id: w.manager.staffId });
   });
@@ -310,7 +313,7 @@ describe('POST /appointments/:id/cancel: replay and races (Review Focus 3)', () 
     const id = await session(m);
     const results = await Promise.all([
       call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true })),
-      call(w.manager, 'manager', id, cancelBody(1)),
+      call(w.manager, 'manager', id, cancelBody(1, { return_credit: true })),
     ]);
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     const loser = results.find((r) => r.status !== 200)!;

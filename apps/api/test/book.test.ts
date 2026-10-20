@@ -4,9 +4,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   bookConsultantMeeting,
+  bookTrainerSession,
   seedMemberActor,
   seedPackage,
   seedPeriod,
+  seedSpecialHours,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
 import {
@@ -15,10 +17,12 @@ import {
   assignTrainer,
   at,
   seedBookingWorld,
+  TUE,
   type BookingWorld,
   type MemberPerson,
   type Person,
 } from './support/booking.js';
+import { dbClock } from '../src/booking/load.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 3, Task 5: POST /branches/{branch_id}/appointments over HTTP against the real database (RLS, triggers, the
@@ -26,7 +30,8 @@ import { testApp, tokenFor } from './support/harness.js';
 // Every test books its own slot and uses its own members, so the tests do not depend on each other.
 
 const nowIso = '2027-01-03T06:00:00Z';
-const { app, db } = testApp({ now: () => new Date(nowIso) });
+let clock: () => string = () => nowIso; // a test may script the successive readings of the API clock
+const { app, db } = testApp({ now: () => new Date(clock()) });
 let w: BookingWorld;
 let w2: BookingWorld; // races, DST and midnight
 
@@ -286,6 +291,40 @@ describe('POST /appointments: a member books', () => {
     expect(ok.status).toBe(201);
   });
 
+  it('notice and the past are judged by the clock read after the locks, not by the request start (C3)', async () => {
+    // reading 1 is the request start (Sunday 08:00 local), reading 2 the one taken once the locks are held (10:30 local)
+    const readings = ['2027-01-03T06:00:00Z', '2027-01-03T08:30:00Z'];
+    const scripted = () => {
+      let i = 0;
+      return () => readings[Math.min(i++, readings.length - 1)]!;
+    };
+    const memberSlot = at(SUN, '16:00'); // 7h after the request start (notice 6h ok), 5.5h after the post-lock reading
+    await addWindow(w.b, w.perA1, w.trainerA.staffId, memberSlot, at(SUN, '17:00'));
+    const staffSlot = at(SUN, '09:00'); // after the request start, before the post-lock reading
+    await addWindow(w.b, w.perA1, w.trainerA.staffId, staffSlot, at(SUN, '10:00'));
+    const m = await newMember(w);
+    clock = scripted();
+    try {
+      expectProblem(await post(w, m, 'member', typeBody(w, memberSlot)), 422, 'NOTICE_TOO_SHORT');
+    } finally {
+      clock = () => nowIso;
+    }
+    clock = scripted();
+    try {
+      expectProblem(await post(w, w.manager, 'manager', staffBody(w, m, staffSlot)), 422, 'OUTSIDE_AVAILABILITY');
+    } finally {
+      clock = () => nowIso;
+    }
+    expect(await leftovers(m.memberId)).toMatchObject({ appointments: 0, ledger: 0 });
+    // with a steady clock both are bookable
+    expect((await post(w, m, 'member', typeBody(w, memberSlot))).status).toBe(201);
+  });
+
+  it('without an injected clock the post-lock reading is the database clock', async () => {
+    const reading = await db.transaction((tx) => dbClock(tx));
+    expect(Math.abs(reading.epochMilliseconds - Date.now())).toBeLessThan(60_000);
+  });
+
   it('a trainer without a configured notice is NOTICE_NOT_CONFIGURED (503)', async () => {
     const m = await newMember(w, { trainer: w.trainerB });
     const res = await post(w, m, 'member', { ...typeBody(w, at(MON, '10:00')), provider_staff_id: w.trainerB.staffId });
@@ -331,6 +370,18 @@ describe('POST /appointments: a member books', () => {
     expect(res.body['field_errors']).toEqual([{ field: 'starts_at', message: 'off_grid' }]);
     const seconds = await post(w, m, 'member', typeBody(w, slot.startsAt.replace(':00+02:00', ':30+02:00')));
     expect(seconds.body['field_errors']).toEqual([{ field: 'starts_at', message: 'off_grid' }]);
+  });
+
+  it('a starts_at that matches the pattern but is not a real instant is INVALID_REQUEST, not a 5xx (C6)', async () => {
+    const m = await newMember(w);
+    for (const bad of ['2027-02-30T10:00:00Z', '2027-13-01T10:00:00+02:00', '2027-01-03T25:00:00Z', '2027-01-03T10:61:00Z']) {
+      const res = await post(w, m, 'member', typeBody(w, bad));
+      expectProblem(res, 400, 'INVALID_REQUEST');
+      expect(res.body['field_errors']).toEqual([{ field: 'starts_at', message: expect.any(String) }]);
+    }
+    const staff = await post(w, w.manager, 'manager', staffBody(w, m, '2027-02-30T10:00:00Z'));
+    expectProblem(staff, 400, 'INVALID_REQUEST');
+    expect(staff.body['field_errors'][0]['field']).toBe('starts_at');
   });
 
   it('duration_minutes and credit_override are INVALID_REQUEST for a member; another member id is FORBIDDEN', async () => {
@@ -443,6 +494,75 @@ describe('POST /appointments: staff book', () => {
     } finally {
       await owner`update app.provider_profiles set enabled = true where id = ${w.profB}`;
     }
+  });
+
+  describe('provider eligibility: active staff with a live grant of the matching kind (C2)', () => {
+    const setState = (staffId: string, state: string) => owner`update app.staff_members set state = ${state} where id = ${staffId}`;
+    const setGrant = (staffId: string, role: string, revoked: boolean) =>
+      owner`
+        update app.staff_role_grants set revoked_at = ${revoked ? new Date() : null}
+        where staff_id = ${staffId} and role = ${role} and branch_id = ${w.b.branchId}`;
+
+    it('staff: a disabled provider or a revoked grant is PROVIDER_UNAVAILABLE; restored, it books', async () => {
+      const m = await newMember(w);
+      const slot = (await publishedSlot(w)).startsAt; // the draft period has only six slots, other tests need them
+      await setState(w.trainerA.staffId, 'disabled');
+      try {
+        expectProblem(await post(w, w.manager, 'manager', staffBody(w, m, slot, { duration_minutes: 30 })), 422, 'PROVIDER_UNAVAILABLE');
+      } finally {
+        await setState(w.trainerA.staffId, 'active');
+      }
+      await setGrant(w.trainerA.staffId, 'trainer', true);
+      try {
+        expectProblem(await post(w, w.manager, 'manager', staffBody(w, m, slot, { duration_minutes: 30 })), 422, 'PROVIDER_UNAVAILABLE');
+      } finally {
+        await setGrant(w.trainerA.staffId, 'trainer', false);
+      }
+      expect((await post(w, w.manager, 'manager', staffBody(w, m, slot, { duration_minutes: 30 }))).status).toBe(201);
+    });
+
+    it('staff: a consultant whose consultant grant is revoked cannot be booked', async () => {
+      const m = await newMember(w);
+      await setGrant(w.consultant.staffId, 'consultant', true);
+      try {
+        expectProblem(await post(w, w.manager, 'manager', meetingBody(w, m, meetingSlot(w))), 422, 'PROVIDER_UNAVAILABLE');
+      } finally {
+        await setGrant(w.consultant.staffId, 'consultant', false);
+      }
+    });
+
+    it('a member whose assigned trainer is disabled, or lost the trainer grant, gets PROVIDER_UNAVAILABLE', async () => {
+      const m = await newMember(w);
+      const slot = await publishedSlot(w);
+      await setState(w.trainerA.staffId, 'disabled');
+      try {
+        expectProblem(await post(w, m, 'member', typeBody(w, slot.startsAt)), 422, 'PROVIDER_UNAVAILABLE');
+      } finally {
+        await setState(w.trainerA.staffId, 'active');
+      }
+      await setGrant(w.trainerA.staffId, 'trainer', true);
+      try {
+        expectProblem(await post(w, m, 'member', typeBody(w, slot.startsAt)), 422, 'PROVIDER_UNAVAILABLE');
+      } finally {
+        await setGrant(w.trainerA.staffId, 'trainer', false);
+      }
+      expect(await leftovers(m.memberId)).toMatchObject({ appointments: 0, ledger: 0 });
+      expect((await post(w, m, 'member', typeBody(w, slot.startsAt))).status).toBe(201);
+    });
+  });
+
+  it('a published window is clipped to the current branch hours: special hours set after publication apply (C5, D153)', async () => {
+    const m = await newMember(w);
+    await addWindow(w.b, w.perB1, w.trainerB.staffId, at(TUE, '06:00'), at(TUE, '23:00'));
+    await seedSpecialHours(w.b, { date: TUE, closed: false, windows: [['10:00', '12:00']] });
+    const body = (hhmm: string) => ({ ...staffBody(w, m, at(TUE, hhmm)), provider_staff_id: w.trainerB.staffId });
+    // before the special hours existed 09:00 was inside the published window; now it is outside the branch hours
+    expectProblem(await post(w, w.manager, 'manager', body('09:00')), 422, 'OUTSIDE_BRANCH_HOURS');
+    expectProblem(await post(w, w.manager, 'manager', body('12:00')), 422, 'OUTSIDE_BRANCH_HOURS');
+    expect(await leftovers(m.memberId)).toMatchObject({ appointments: 0, ledger: 0 });
+    const ok = await post(w, w.manager, 'manager', body('10:00'));
+    expect(ok.status).toBe(201);
+    expect(ok.body['data']).toMatchObject({ starts_at: '2027-01-05T08:00:00Z' });
   });
 
   it('staff need member_id; the duration is a positive multiple of 15 up to 240', async () => {
@@ -610,6 +730,49 @@ describe('POST /appointments: overlap acknowledgment', () => {
     const slot = await publishedSlot(w);
     const res = await post(w, w.manager, 'manager', staffBody(w, m, slot.startsAt, { overlap_confirmation: 'x'.repeat(43) }));
     expect(res.status).toBe(201);
+  });
+
+  /** A confirmed trainer session of trainer B for the member (a receptionist cannot read it) on a fresh published window. */
+  async function hiddenTrainerSession(m: Seeded, start: string): Promise<string> {
+    const windowId = await addWindow(w.b, w.perB1, w.trainerB.staffId, start, instantOf(start).add({ minutes: 60 }).toString());
+    return bookTrainerSession(owner, w.b, {
+      packageId: m.pkgs[0]!, memberId: m.memberId, staffId: w.trainerB.staffId, profileId: w.profB, typeId: w.typeT,
+      periodId: w.perB1, startsAt: start, minutes: 60, accountId: w.trainerB.accountId, windowId,
+    });
+  }
+
+  it('a receptionist booking a meeting over a trainer session it cannot read: 409 with times and no id; with the token 201 (C1)', async () => {
+    const m = await newMember(w, { trainer: w.trainerB });
+    const start = meetingSlot(w);
+    meetingSlot(w); // the hidden session is an hour long: skip the next half hour so the windows never overlap
+    const hidden = await hiddenTrainerSession(m, start);
+    const first = await post(w, w.receptionist, 'receptionist', meetingBody(w, m, start));
+    expectProblem(first, 409, 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED');
+    expect(first.body['conflicts']).toHaveLength(1);
+    const c = first.body['conflicts'][0];
+    expect(Object.keys(c).sort()).toEqual(['ends_at', 'starts_at']); // hidden from the receptionist: no appointment_id
+    expect(instantOf(c['starts_at']).equals(instantOf(start))).toBe(true);
+    expect(instantOf(c['ends_at']).equals(instantOf(start).add({ minutes: 60 }))).toBe(true);
+    expect(JSON.stringify(first.body)).not.toContain(hidden);
+    const token = first.body['overlap_confirmation'] as string;
+
+    // the token binds the hidden conflict's version too: a change to it asks again, and the fresh token works
+    await owner`update app.appointments set cancel_reason = null where id = ${hidden}`; // the touch trigger bumps the version
+    const stale = await post(w, w.receptionist, 'receptionist', meetingBody(w, m, start, { overlap_confirmation: token }));
+    expectProblem(stale, 409, 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED');
+    expect(stale.body['overlap_confirmation']).not.toBe(token);
+    const ok = await post(w, w.receptionist, 'receptionist', meetingBody(w, m, start, { overlap_confirmation: stale.body['overlap_confirmation'] }));
+    expect(ok.status).toBe(201);
+  });
+
+  it('a manager sees the same conflict with its id (C1)', async () => {
+    const m = await newMember(w, { trainer: w.trainerB });
+    const start = meetingSlot(w);
+    meetingSlot(w); // the hidden session is an hour long: skip the next half hour so the windows never overlap
+    const hidden = await hiddenTrainerSession(m, start);
+    const res = await post(w, w.manager, 'manager', meetingBody(w, m, start));
+    expectProblem(res, 409, 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED');
+    expect(res.body['conflicts']).toEqual([{ appointment_id: hidden, starts_at: expect.any(String), ends_at: expect.any(String) }]);
   });
 
   it('a cancelled appointment is not a conflict', async () => {

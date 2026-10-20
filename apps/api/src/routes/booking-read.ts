@@ -14,6 +14,7 @@ import type { AppDeps, AppEnv } from '../app.js';
 import {
   CURSOR_NAME_ID,
   CURSOR_TS_ID,
+  CURSOR_TS_ID_AS_OF,
   accountBranches,
   busyRanges,
   currentTrainer,
@@ -211,7 +212,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         // a member sees its assigned trainer and nobody else
         if (kind === 'consultant') return [];
         const dir = (await memberDirectory(tx)).filter(
-          (r) => r.assigned && r.profile_id !== null && r.provider_kind === 'trainer' && r.enabled === true,
+          (r) => r.assigned && r.profile_id !== null && r.provider_kind === 'trainer' && r.enabled === true && r.eligible,
         );
         return dir.map((r) => ({
           id: r.staff_id,
@@ -295,12 +296,12 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
           // Any other provider looks the same whether it exists or not: no windows, no detail.
           return { ...head, free_windows: [], eligibility: { bookable: false, reason_codes: ['TRAINER_NOT_ASSIGNED'] } };
         }
-        if (assigned.profile_id === null || assigned.enabled !== true) throw new DomainError('PROVIDER_UNAVAILABLE');
+        if (assigned.profile_id === null || assigned.enabled !== true || !assigned.eligible) throw new DomainError('PROVIDER_UNAVAILABLE');
         profileId = assigned.profile_id;
         minNotice = assigned.min_notice_hours;
       } else {
         const profile = await loadProfile(tx, branchId, providerId, providerKind);
-        if (profile === undefined || !profile.enabled || profile.state !== 'active') {
+        if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) {
           throw new DomainError('PROVIDER_UNAVAILABLE');
         }
         profileId = profile.profile_id;
@@ -386,7 +387,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
     const actor = c.get('actor');
     const q = c.req.query();
     const limit = parseLimit(q['limit']);
-    const after = decodeCursor(q['cursor'], CURSOR_TS_ID);
+    const after = decodeCursor(q['cursor'], CURSOR_TS_ID_AS_OF);
     const view = enumParam(q, 'view', VIEWS) ?? 'upcoming';
     const status = enumParam(q, 'status', STATUSES);
     const providerId = uuidParam(q, 'provider_staff_id');
@@ -396,11 +397,21 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
     if ((from === undefined) !== (to === undefined)) invalid(from === undefined ? 'from' : 'to', 'from and to go together.');
     if (from !== undefined && to !== undefined) assertRange(from, to, false);
     const now = nowOf(deps);
+    // Every page of one listing judges upcoming/history at the first page's as_of, or a row that ends between two
+    // requests would vanish from the list (C10). The cursor is not signed: RLS still scopes every page.
+    let listAsOf = now;
+    if (after !== null) {
+      try {
+        listAsOf = Temporal.Instant.from(after[2]!);
+      } catch {
+        throw new DomainError('INVALID_CURSOR');
+      }
+    }
 
     const result = await withActor(deps.db, actor, async (tx) => {
       const viewer = await loadViewer(tx, actor);
       const where: SQL[] = [];
-      const asOf = ts(now);
+      const asOf = ts(listAsOf);
       if (view === 'upcoming') where.push(sql`a.status = 'confirmed' and a.ends_at > ${asOf}::timestamptz`);
       if (view === 'history') where.push(sql`(a.status = 'cancelled' or a.ends_at <= ${asOf}::timestamptz)`);
       if (status !== undefined) where.push(sql`a.status = ${status}`);
@@ -417,10 +428,10 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         after,
         limit: limit + 1,
       });
-      const p = paginate(rows, limit, (r) => [r.starts_at, r.id]);
+      const p = paginate(rows, limit, (r) => [r.starts_at, r.id, asOf]);
       return { ...p, items: p.rows.map((r) => toAppointment(r, viewer, now)) };
     });
-    return okList(c, result.items, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+    return okList(c, result.items, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(listAsOf) });
   });
 
   routes.get('/branches/:branch_id/calendar', async (c) => {

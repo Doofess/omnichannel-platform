@@ -102,7 +102,8 @@ export class InvalidRequestError extends DomainError {
 }
 
 export interface OverlapConflict {
-  appointment_id: string;
+  /** Present only for a conflict the actor may read. */
+  appointment_id?: string;
   starts_at: string;
   ends_at: string;
 }

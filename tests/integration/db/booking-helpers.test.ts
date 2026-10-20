@@ -210,8 +210,26 @@ describe('app.member_provider_directory', () => {
     expect(rows.map((r) => r['staff_id'])).toEqual([w.trainerB.staffId]);
     expect(rows[0]).toMatchObject({ assigned: true, min_notice_hours: null });
     expect(await directory(w.memberNone)).toEqual(
-      [{ staff_id: w.consultant.staffId, display_name: expect.any(String), profile_id: w.profC, provider_kind: 'consultant', enabled: true, assigned: false, min_notice_hours: null }],
+      [{ staff_id: w.consultant.staffId, display_name: expect.any(String), profile_id: w.profC, provider_kind: 'consultant', enabled: true, assigned: false, min_notice_hours: null, eligible: true }],
     ); // only through its own consultant meeting
+  });
+
+  it('eligible: the provider is active and holds a live role grant of its kind in the branch (C2)', async () => {
+    const eligible = async () => (await directory(w.memberOther)).find((r) => r['staff_id'] === w.trainerA.staffId)?.['eligible'];
+    expect(await eligible()).toBe(true);
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${w.trainerA.staffId!} and role = 'trainer' and branch_id = ${w.b.branchId}`;
+    try {
+      expect(await eligible()).toBe(false);
+    } finally {
+      await owner`update app.staff_role_grants set revoked_at = null where staff_id = ${w.trainerA.staffId!} and role = 'trainer' and branch_id = ${w.b.branchId}`;
+    }
+    await owner`update app.staff_members set state = 'disabled' where id = ${w.trainerA.staffId!}`;
+    try {
+      expect(await eligible()).toBe(false);
+    } finally {
+      await owner`update app.staff_members set state = 'active' where id = ${w.trainerA.staffId!}`;
+    }
+    expect(await eligible()).toBe(true);
   });
 
   it('staff and account-level actors get nothing', async () => {
@@ -280,6 +298,100 @@ describe('app.actor_branches', () => {
              p.prosecdef as definer, p.proconfig as config
       from pg_proc p where p.oid = ${sig}::regprocedure`;
     expect(r).toMatchObject({ api: true, anon: false, pub: false, definer: true });
+    expect(r?.['config']).toContain('search_path=""');
+  });
+});
+
+// Fix pass 5b, C1: staff overlap detection sees the member's appointments that RLS hides from the acting role.
+describe('app.member_busy', () => {
+  const busy = (actor: Actor, memberId: string, exclude: string | null = null, from = FROM, to = TO) =>
+    asApi(
+      ctxOf(w.b, actor),
+      (tx) => tx`select * from app.member_busy(${memberId}::uuid, ${from}::timestamptz, ${to}::timestamptz, ${exclude}::uuid)`,
+    );
+  const canSelect = (actor: Actor, id: string) =>
+    asApi(ctxOf(w.b, actor), async (tx) => (await tx`select id from app.appointments where id = ${id}`).length === 1);
+
+  it('a receptionist gets the trainer session it cannot read, flagged invisible, with id, version and range', async () => {
+    const rows = await busy(w.receptionist, w.memberOther.memberId);
+    expect(rows).toHaveLength(1); // aCancelled (12:00) is not confirmed
+    expect(rows[0]).toMatchObject({ id: w.aOne, version: 1, visible: false });
+    expect((rows[0]!['starts_at'] as Date).toISOString()).toBe('2027-01-03T08:00:00.000Z');
+    expect((rows[0]!['ends_at'] as Date).toISOString()).toBe('2027-01-03T09:00:00.000Z');
+    expect(Object.keys(rows[0]!).sort()).toEqual(['ends_at', 'id', 'starts_at', 'version', 'visible']);
+    expect(await canSelect(w.receptionist, w.aOne)).toBe(false);
+  });
+
+  it('visible is true exactly when the acting role may read the row (manager, provider trainer, receptionist for meetings)', async () => {
+    expect((await busy(w.manager, w.memberOther.memberId))[0]).toMatchObject({ id: w.aOne, visible: true });
+    expect((await busy(w.trainerA, w.memberOther.memberId))[0]).toMatchObject({ id: w.aOne, visible: true });
+    expect((await busy(w.consultant, w.memberOther.memberId))[0]).toMatchObject({ id: w.aOne, visible: false });
+    expect((await busy(w.receptionist, w.memberNone.memberId))[0]).toMatchObject({ id: w.cOne, visible: true });
+    expect((await busy(w.consultant, w.memberNone.memberId))[0]).toMatchObject({ id: w.cOne, visible: true });
+    expect((await busy(w.manager, w.memberNone.memberId))[0]).toMatchObject({ id: w.cOne, visible: true });
+  });
+
+  it('visible never disagrees with the appointments SELECT policy', async () => {
+    for (const actor of [w.manager, w.trainerA, w.consultant, w.receptionist]) {
+      for (const m of [w.memberOther, w.memberNone]) {
+        for (const r of await busy(actor, m.memberId)) {
+          expect({ id: r['id'], visible: r['visible'] }).toEqual({ id: r['id'], visible: await canSelect(actor, r['id'] as string) });
+        }
+      }
+    }
+  });
+
+  it('excludes p_exclude and anything not confirmed or not overlapping; the range is half-open', async () => {
+    expect(await busy(w.manager, w.memberOther.memberId, w.aOne)).toEqual([]);
+    expect(await busy(w.manager, w.memberOther.memberId, null, at('11:00'), at('12:00'))).toEqual([]);
+    expect(await busy(w.manager, w.memberOther.memberId, null, at('09:00'), at('10:00'))).toEqual([]);
+    expect(await busy(w.manager, w.memberOther.memberId, null, at('10:59'), at('11:01'))).toHaveLength(1);
+    const wide = await busy(w.manager, w.memberOther.memberId, null, FROM, '2027-01-06T00:00:00+02:00');
+    expect(wide.map((r) => r['id'])).toEqual([w.aOne, w.aNextDay]);
+  });
+
+  it('members cannot use it: not for themselves, not for anyone else', async () => {
+    expect(await busy(w.memberOther, w.memberOther.memberId)).toEqual([]);
+    expect(await busy(w.memberA, w.memberOther.memberId)).toEqual([]);
+  });
+
+  it('staff who do not see the member get nothing, although the member has confirmed appointments', async () => {
+    // trainer B neither trains memberOther nor serves it; trainer A neither trains memberNone nor serves it
+    expect(await busy(w.trainerB, w.memberOther.memberId)).toEqual([]);
+    expect(await busy(w.trainerA, w.memberNone.memberId)).toEqual([]);
+    const [truth] = await owner`select count(*)::int as n from app.appointments where member_id = ${w.memberNone.memberId} and status = 'confirmed'`;
+    expect(truth?.['n']).toBeGreaterThan(0);
+  });
+
+  it('staff without step-up assurance, an account-level actor, a revoked session and another branch get nothing', async () => {
+    const unassured = await seedStaffActor(w.b, 'manager', { write: true, assurance: 'none' });
+    expect(await busy(unassured, w.memberOther.memberId)).toEqual([]);
+    const account = await seedVerifiedActor();
+    expect(await busy(account, w.memberOther.memberId)).toEqual([]);
+    const gone = await seedStaffActor(w.b, 'receptionist', { write: true });
+    expect(await busy(gone, w.memberNone.memberId)).toHaveLength(1);
+    await owner`update app.session_access set state = 'revoked' where id = ${gone.sessionId}`;
+    expect(await busy(gone, w.memberNone.memberId)).toEqual([]);
+    const other = await seedBranchIn(w.b.orgId);
+    const staffThere = await seedStaffActor(other, 'manager', { write: true });
+    expect(
+      await asApi(
+        ctxOf(other, staffThere),
+        (tx) => tx`select * from app.member_busy(${w.memberOther.memberId}::uuid, ${FROM}::timestamptz, ${TO}::timestamptz, null)`,
+      ),
+    ).toEqual([]);
+  });
+
+  it('is executable by app_api only, security definer with an empty search_path', async () => {
+    const sig = 'app.member_busy(uuid,timestamptz,timestamptz,uuid)';
+    const [r] = await owner`
+      select has_function_privilege('app_api', ${sig}, 'EXECUTE') as api,
+             has_function_privilege('anon', ${sig}, 'EXECUTE') as anon,
+             has_function_privilege('authenticated', ${sig}, 'EXECUTE') as authenticated,
+             has_function_privilege('public', ${sig}, 'EXECUTE') as pub,
+             p.prosecdef as definer, p.proconfig as config
+      from pg_proc p where p.oid = ${sig}::regprocedure`;
+    expect(r).toMatchObject({ api: true, anon: false, authenticated: false, pub: false, definer: true });
     expect(r?.['config']).toContain('search_path=""');
   });
 });

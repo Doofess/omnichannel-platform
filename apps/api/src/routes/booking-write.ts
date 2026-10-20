@@ -6,7 +6,7 @@ import type { AppDeps, AppEnv } from '../app.js';
 import { INSTANT } from '../booking/assemble.js';
 import { bookAppointment } from '../booking/book.js';
 import { cancelAppointment } from '../booking/cancel.js';
-import { loadViewer } from '../booking/load.js';
+import { dbClock, loadViewer } from '../booking/load.js';
 import { toAppointment } from '../booking/project.js';
 import { UUID, jsonObject, parseBody } from '../http/body.js';
 import { mapPgError } from '../http/problem.js';
@@ -15,13 +15,26 @@ import { runIdempotent } from '../ops/idempotency.js';
 // Booking write endpoints (plan 3, Task 5 onward). Every command runs through runIdempotent: the claim, the command
 // and its outcome (or its pinned rejection) belong to one Idempotency-Key.
 
+/** The pattern admits dates like 2027-02-30; Temporal is the arbiter of what is a real instant. */
+function isRealInstant(v: string): boolean {
+  try {
+    Temporal.Instant.from(v);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const uuid = z.string().regex(UUID, 'Must be a UUID.');
 
 const CreateAppointment = z.strictObject({
   member_id: uuid.optional(),
   provider_staff_id: uuid,
   appointment_type_id: uuid,
-  starts_at: z.string().regex(INSTANT, 'Must be an RFC 3339 instant with an offset.'),
+  starts_at: z
+    .string()
+    .regex(INSTANT, 'Must be an RFC 3339 instant with an offset.')
+    .refine(isRealInstant, 'Must be a real RFC 3339 instant.'),
   duration_minutes: z.number().int().min(15).max(240).multipleOf(15).optional(),
   credit_override: z.strictObject({ reason: z.string().trim().min(1).max(500) }).optional(),
   overlap_confirmation: z.string().min(1).max(256).optional(),
@@ -43,7 +56,10 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'appointment.create', body, async (tx, operationId) => {
       const now = Temporal.Instant.fromEpochMilliseconds((deps.now?.() ?? new Date()).getTime());
       try {
-        const row = await bookAppointment(tx, actor, body, now, operationId, deps.env.REQUEST_DIGEST_KEY);
+        // An injected clock (tests) is read again after the locks; in production that reading is the database clock.
+        const clock = async (): Promise<Temporal.Instant> =>
+          deps.now !== undefined ? Temporal.Instant.fromEpochMilliseconds(deps.now().getTime()) : dbClock(tx);
+        const row = await bookAppointment(tx, actor, body, now, clock, operationId, deps.env.REQUEST_DIGEST_KEY);
         const viewer = await loadViewer(tx, actor);
         return { status: 201, data: toAppointment(row, viewer, now) };
       } catch (err) {

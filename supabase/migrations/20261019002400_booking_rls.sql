@@ -272,8 +272,8 @@ CREATE POLICY credit_ledger_insert ON app.credit_ledger FOR INSERT TO app_api
                         AND a.provider_staff_id = (SELECT app.actor_staff_id())))
     ));
 
--- A `return` entry needs a cancellation that gives the credit back: the appointment is cancelled with
--- cancel_return_credit = true, checked at commit so the cancel, the package decrement and the entry may come in
+-- A `return` or `override_return` entry needs a cancellation that gives the credit back: the appointment is cancelled
+-- with cancel_return_credit = true (an override-funded cancel records true, D142), checked at commit so the cancel, the package decrement and the entry may come in
 -- any order. The reversal check already ties a return to its own appointment's consume and the unique indexes
 -- allow one consume per appointment and one reversal per consume; the partial unique index states the
 -- one-return-per-appointment rule directly. SECURITY DEFINER so the check does not depend on what the actor can read.
@@ -289,6 +289,8 @@ $$;
 
 CREATE UNIQUE INDEX credit_ledger_one_return_per_appointment_key
   ON app.credit_ledger (appointment_id) WHERE entry_kind = 'return';
+CREATE UNIQUE INDEX credit_ledger_one_override_return_per_appointment_key
+  ON app.credit_ledger (appointment_id) WHERE entry_kind = 'override_return';
 
 -- The deferred trigger fires at commit, so it also covers an API transaction that left the app_api role
 -- (RESET ROLE) before COMMIT: such a session still logs in as app_api_authenticator. Operator sessions and
@@ -307,7 +309,7 @@ BEGIN
 END
 $$;
 CREATE CONSTRAINT TRIGGER credit_ledger_return_cancelled AFTER INSERT ON app.credit_ledger
-  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.entry_kind = 'return')
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.entry_kind IN ('return', 'override_return'))
   EXECUTE FUNCTION app.check_ledger_return_cancelled();
 
 -- Actor attribution ---------------------------------------------------------------------------
