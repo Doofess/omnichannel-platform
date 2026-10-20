@@ -402,6 +402,38 @@ describe('push dispatch', () => {
     expect((await attemptsOf(after))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'not_authorized' });
   });
 
+  it('a substitute trainer who hands a session to another trainer is told (handed_over_from_you), and the push is sent', async () => {
+    const m = await newMember(); // assigned to trainer A; trainer B substitutes for one session, then hands it back
+    await addWindow(w.b, w.perB1, w.trainerB.staffId, at(THU, '08:00'), at(THU, '22:00'));
+    const dB = await device(w.trainerB.accountId);
+    const from = at(THU, '10:00');
+    const to = slot();
+    const booked = await http('POST', '/appointments', w.manager, 'manager', {
+      member_id: m.memberId, provider_staff_id: w.trainerB.staffId, appointment_type_id: w.typeT, starts_at: from,
+    });
+    expect(booked.status, JSON.stringify(booked.body)).toBe(201);
+    const apptId = booked.body['data']['id'] as string;
+    workerNow = BASE;
+    expect(await runOutbox()).toMatchObject({ failed: 0 });
+    const moved = await http('POST', `/appointments/${apptId}/move`, w.manager, 'manager', {
+      starts_at: to, expected_version: 1, confirmed: true, reason: 'rescheduled', provider_staff_id: w.trainerA.staffId,
+    });
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    expect(await runOutbox()).toMatchObject({ failed: 0 });
+    const [row] = await owner.unsafe(
+      `select id::text as id from app.notification_inbox
+       where target_id = $1 and template_key = 'appointment_handed_over_from_you' and recipient_staff_id = $2`,
+      [apptId, w.trainerB.staffId],
+    );
+    expect(row).toBeDefined();
+    // the pipeline stamps created_at with the real clock; the 24 h expiry reads the injected one
+    await owner`update app.notification_inbox set created_at = ${workerNow.toString()}::timestamptz where id = ${row!['id']}::uuid`;
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ accepted: 1, suppressed: 0 });
+    expect(t.sent.map((x) => x.to)).toEqual([dB.token]);
+    expect((await attemptsOf(row!['id'] as string))[0]).toMatchObject({ state: 'accepted' });
+  });
+
   it('reminder whose appointment was cancelled before send → suppressed', async () => {
     const m = await newMember();
     await device(m.accountId);
@@ -622,6 +654,30 @@ describe('push dispatch', () => {
     expect(await second).toMatchObject({ accepted: 1, stale: 0 });
     expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'accepted', provider_ticket: 'ticket-run2', lease_owner: null });
   });
+
+  it('a slow transport stops the pass before the leases run out; the rest are released and sent by the next pass', async () => {
+    const m = await newMember();
+    const devs = await Promise.all([1, 2, 3, 4].map(() => device(m.accountId)));
+    const nid = await inbox({ member: m.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    const slow = new FakeTransport();
+    const original = slow.send.bind(slow);
+    slow.send = async (msgs) => {
+      workerNow = workerNow.add({ seconds: 30 }); // every call takes 30 s of the fake clock; the leases last 60 s
+      return original(msgs);
+    };
+    const first = await go(slow);
+    expect(first).toMatchObject({ planned: 4, accepted: 2, stale: 0 });
+    expect(slow.sent).toHaveLength(2); // the third was not started: 15 s before the lease runs out is the cut-off
+    const states = (await attemptsOf(nid)).map((a) => [a['state'], a['attempt_no'], a['lease_owner'], a['lease_until']]);
+    expect(states.filter((s) => s[0] === 'accepted')).toHaveLength(2);
+    expect(states.filter((s) => s[0] === 'pending')).toEqual([['pending', 1, null, null], ['pending', 1, null, null]]);
+
+    workerNow = P0.add({ seconds: 1 }); // the next pass: a fast transport picks up exactly the released attempts
+    const fast = new FakeTransport();
+    expect(await go(fast)).toMatchObject({ planned: 0, accepted: 2 });
+    expect([...slow.sent, ...fast.sent].map((x) => x.to).sort()).toEqual(devs.map((d) => d.token).sort());
+    expect((await attemptsOf(nid)).every((a) => a['state'] === 'accepted')).toBe(true);
+  });
 });
 
 // =============================================================================================================
@@ -719,6 +775,30 @@ describe('ExpoPushTransport', () => {
     expect(headers.get('content-type')).toBe('application/json');
     expect(headers.has('authorization')).toBe(false);
     expect(bodyOf(c!)).toEqual([msg(1)]);
+  });
+
+  it('ExpoPushTransport aborts a request that does not answer within 10 s', async () => {
+    // a fetch that never answers but honours its signal; the default timeout is 10 s, a short one is injected to keep the test fast
+    const hanging = ((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        const signal = init.signal;
+        if (!signal) return; // no signal, no end: the test would time out
+        signal.addEventListener('abort', () => reject(signal.reason));
+      })) as unknown as typeof fetch;
+    const started = Date.now();
+    await expect(new ExpoPushTransport(hanging, undefined, 25).send([msg(1)])).rejects.toThrow();
+    await expect(new ExpoPushTransport(hanging, undefined, 25).receipts(['ticket-1'])).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(5000);
+
+    // the default is 10 s: the signal handed to fetch is armed and still open right after the call starts
+    let seen: AbortSignal | null | undefined;
+    const peek = (async (_url: string, init: RequestInit) => {
+      seen = init.signal;
+      return new Response(JSON.stringify({ data: [{ status: 'ok', id: 'x' }] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await new ExpoPushTransport(peek).send([msg(1)]);
+    expect(seen).toBeInstanceOf(AbortSignal);
+    expect(seen!.aborted).toBe(false);
   });
 
   it('sends the bearer token only when one is set', async () => {

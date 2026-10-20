@@ -406,6 +406,25 @@ describe('appointment.moved, appointment.duration_changed, appointment.cancelled
     });
   });
 
+  it('a substitute trainer who hands a session to another trainer is told (handed_over_from_you)', async () => {
+    const m = await newMember(w); // assigned to trainer A; trainer B is a substitute provider of one session
+    const from = slotB();
+    const to = slot(w);
+    const id = await staffBook(w, m, from, { provider_staff_id: w.trainerB.staffId });
+    await run(w);
+    const res = await http(w, 'POST', `/appointments/${id}/move`, w.manager, 'manager', {
+      starts_at: to, expected_version: 1, confirmed: true, reason: 'rescheduled', provider_staff_id: w.trainerA.staffId,
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    await run(w);
+    const told = (await inboxOf(id)).filter((r) => r['template_key'] === 'appointment_handed_over_from_you');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({
+      staff: w.trainerB.staffId,
+      template_args: { member_name: memberName(m), other_trainer_name: staffName(w.trainerA), starts_at: iso(to) },
+    });
+  });
+
   it('cancel: jobs obsolete and a member notice with the credit outcome (returned, kept, override_reversed)', async () => {
     const start = slot(w);
     const m = await newMember(w);
@@ -454,6 +473,20 @@ describe('recipients', () => {
     expect(res.failed).toBe(0);
     expect(keys(await inboxOf(id))).toEqual(['appointment_booked_by_staff']);
     expect((await eventsOf(id))[0]).toMatchObject({ state: 'processed' });
+  });
+
+  it('a member whose account is disabled gets no new appointment_moved row', async () => {
+    const m = await newMember(w);
+    const id = await staffBook(w, m);
+    await run(w);
+    await owner`update app.app_accounts set access_state = 'disabled' where id = ${m.accountId}::uuid`;
+    try {
+      await trainerMove(w, id, 1, slot(w));
+      expect(await run(w)).toMatchObject({ failed: 0 });
+      expect(keys(await inboxOf(id))).toEqual(['appointment_booked_by_staff']);
+    } finally {
+      await owner`update app.app_accounts set access_state = 'enabled' where id = ${m.accountId}::uuid`;
+    }
   });
 
   it('a trainer without a live grant, or not the provider or assigned trainer, gets no self-booking notice', async () => {

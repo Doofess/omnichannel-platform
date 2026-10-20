@@ -15,7 +15,7 @@ import { Temporal } from 'temporal-polyfill';
 import type { Tx } from '../db/client.js';
 import type { WorkerClock } from './db.js';
 import { lockAndLoadAppointment } from './reminders.js';
-import { resolveRecipient, staffMayHear } from './recipients.js';
+import { mayReceive, resolveRecipient, staffMayHear, type Recipient } from './recipients.js';
 
 // Outbox event handlers (plan 4, Task 3; §2.5, §4.3 step 4, §4.4 step 5, §4.5). Each runs inside the transaction that
 // claimed the event, so its rows and the `processed` mark commit together or not at all (X3). Every write is idempotent
@@ -99,7 +99,10 @@ async function staffName(tx: Tx, staffId: string): Promise<string> {
 type To = { memberId: string } | { staffId: string };
 type Target = { kind: 'appointment' | 'period'; id: string };
 
-/** One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. */
+/**
+ * One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. No row
+ * for a recipient whose account access is revoked (`mayReceive`): re-enabling must not surface notices of the revoked period.
+ */
 async function put<K extends TemplateKey>(
   ctx: HandlerCtx,
   to: To,
@@ -108,6 +111,7 @@ async function put<K extends TemplateKey>(
   category: 'appointment' | 'credit' | 'availability',
   target: Target,
 ): Promise<void> {
+  if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId))) return;
   const member = 'memberId' in to ? to.memberId : null;
   const staff = 'staffId' in to ? to.staffId : null;
   await ctx.tx.execute(sql`
@@ -237,13 +241,14 @@ const changed: Handler = async (ctx) => {
       const ref = { memberId: appt.member_id, providerStaffId: appt.provider_staff_id };
       const oldName = await staffName(tx, handOff.from_provider_staff_id);
       const newName = await staffName(tx, handOff.to_provider_staff_id);
-      if ((await staffMayHear(tx, handOff.from_provider_staff_id, event.branchId, ref, ctx.now)) !== null) {
-        await put(ctx, { staffId: handOff.from_provider_staff_id }, 'appointment_handed_over_from_you', {
-          member_name: member.displayName,
-          other_trainer_name: newName,
-          starts_at: startsAt,
-        }, 'appointment', target);
-      }
+      // The previous provider is told about their former session even when they are not the member's assigned trainer (a
+      // substitute); `put` still requires an active, granted, enabled recipient. Only the receiving trainer is checked
+      // against the assignment (X8).
+      await put(ctx, { staffId: handOff.from_provider_staff_id }, 'appointment_handed_over_from_you', {
+        member_name: member.displayName,
+        other_trainer_name: newName,
+        starts_at: startsAt,
+      }, 'appointment', target);
       if ((await staffMayHear(tx, handOff.to_provider_staff_id, event.branchId, ref, ctx.now)) !== null) {
         await put(ctx, { staffId: handOff.to_provider_staff_id }, 'appointment_handed_over_to_you', {
           member_name: member.displayName,
@@ -346,23 +351,22 @@ const reminderDue: Handler = async (ctx) => {
 
   const member = await resolveRecipient(tx, { memberId: appt.memberId }, event.branchId);
   const provider = await resolveRecipient(tx, { staffId: appt.providerStaffId }, event.branchId);
-  const give = async (to: To, counterpartName: string): Promise<void> => {
+  const give = async (to: Recipient, counterpartName: string): Promise<void> => {
     const args: TemplateArgs['reminder_24h'] = { appointment_kind: appt.kind, counterpart_name: counterpartName, starts_at: appt.startsAt };
     await tx.execute(sql`
       insert into app.notification_inbox
         (organization_id, branch_id, recipient_member_id, recipient_staff_id, source_event_id, kind, template_key,
          template_args, target_kind, target_id, not_before)
-      values (${event.organizationId}::uuid, ${event.branchId}::uuid, ${'memberId' in to ? to.memberId : null}::uuid,
-              ${'staffId' in to ? to.staffId : null}::uuid, ${event.id}::uuid, 'appointment', ${key},
+      values (${event.organizationId}::uuid, ${event.branchId}::uuid, ${to.kind === 'member' ? to.id : null}::uuid,
+              ${to.kind === 'staff' ? to.id : null}::uuid, ${event.id}::uuid, 'appointment', ${key},
               ${JSON.stringify(args)}::text::jsonb, 'appointment', ${appointmentId}::uuid, ${deliverAfter.toString()}::timestamptz)
       on conflict do nothing`);
   };
-  // X9: an unbound member still gets the row; an account whose access is revoked does not. Staff need an active grant,
-  // but a provider who lost it does not cost the member their reminder: the name is read on its own (Codex T4).
-  if (member !== null && !member.accountBlocked) {
-    await give({ memberId: member.id }, await staffName(tx, appt.providerStaffId));
-  }
-  if (provider !== null && member !== null) await give({ staffId: provider.id }, member.displayName);
+  // X9: an unbound member still gets the row; an account whose access is revoked does not, member or staff alike. Staff
+  // need an active grant, but a provider who lost it does not cost the member their reminder: the name is read on its own
+  // (Codex T4).
+  if (mayReceive(member)) await give(member, await staffName(tx, appt.providerStaffId));
+  if (mayReceive(provider) && member !== null) await give(provider, member.displayName);
 };
 
 export const HANDLERS: Handlers = {

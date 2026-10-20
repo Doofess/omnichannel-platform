@@ -80,6 +80,14 @@ export async function resolveRecipient(
   };
 }
 
+/**
+ * May a new notice be written for this recipient? Not when they are no recipient (null), and not while their account's
+ * access is revoked. An unbound member (no account at all) still may (X9). Applies to members and staff at every insert.
+ */
+export function mayReceive(r: Recipient | null): r is Recipient {
+  return r !== null && !r.accountBlocked;
+}
+
 /** X8: a staff member hears about a member's appointment only as its current provider or the member's trainer at `at`. */
 export async function staffMayHear(
   tx: Tx,

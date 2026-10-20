@@ -30,6 +30,9 @@ export type DispatchResult = {
 };
 
 const LEASE_SECONDS = 60;
+// A pass starts no new send within this margin of its lease deadline (a send takes at most 10 s, see notify/expo.ts); the
+// attempts it did not reach are released to `pending` so the next pass takes them.
+const LEASE_MARGIN_SECONDS = 15;
 const EXPIRY_HOURS = 24;
 const SCAN_HOURS = 7 * 24; // planning looks at rows that became visible within a week, so device-less rows cannot starve it
 const RECEIPT_MIN_AGE_MINUTES = 15;
@@ -95,7 +98,13 @@ async function plan(db: WorkerDb, clock: WorkerClock, branchId: string | undefin
 
 // ------------------------------------------------------------------------------------------------------------ claim
 
-async function claim(db: WorkerDb, clock: WorkerClock, runId: string, branchId: string | undefined, limit: number): Promise<string[]> {
+async function claim(
+  db: WorkerDb,
+  clock: WorkerClock,
+  runId: string,
+  branchId: string | undefined,
+  limit: number,
+): Promise<{ ids: string[]; leaseUntil: Temporal.Instant }> {
   return withWorker(db, async (tx) => {
     const now = await clock(tx);
     const rows = await tx.execute<{ id: string }>(sql`
@@ -109,14 +118,24 @@ async function claim(db: WorkerDb, clock: WorkerClock, runId: string, branchId: 
       limit ${limit}
       for update of a skip locked`);
     const ids = rows.map((r) => r.id);
-    if (ids.length === 0) return ids;
+    const leaseUntil = now.add({ seconds: LEASE_SECONDS });
+    if (ids.length === 0) return { ids, leaseUntil };
     await tx.execute(sql`
       update app.push_attempts
-      set state = 'leased', lease_owner = ${runId}::uuid,
-          lease_until = ${now.add({ seconds: LEASE_SECONDS }).toString()}::timestamptz
+      set state = 'leased', lease_owner = ${runId}::uuid, lease_until = ${leaseUntil.toString()}::timestamptz
       where id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)})`);
-    return ids;
+    return { ids, leaseUntil };
   });
+}
+
+/** Gives leased attempts this run did not reach back to `pending`: no lease, no attempt counted. Fenced on the lease owner. */
+async function release(db: WorkerDb, runId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await withWorker(db, (tx) =>
+    tx.execute(sql`
+      update app.push_attempts set state = 'pending', lease_owner = null, lease_until = null
+      where id in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}) and state = 'leased' and lease_owner = ${runId}::uuid`),
+  );
 }
 
 // ----------------------------------------------------------------------------------------------------------- recheck
@@ -144,6 +163,7 @@ type StateRow = {
   visibility_state: string;
   inbox_created_at: string;
   source_version: number | null;
+  hand_off_from: string | null;
   device_state: string;
   permission_state: string;
   device_account_id: string;
@@ -227,7 +247,8 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
 
     const stateRows = await tx.execute<StateRow>(sql`
       select n.template_args, n.visibility_state, to_char(n.created_at at time zone 'UTC', ${TS}) as inbox_created_at,
-             e.aggregate_version::int as source_version, d.state as device_state, d.permission_state,
+             e.aggregate_version::int as source_version, e.payload #>> '{hand_off,from_provider_staff_id}' as hand_off_from,
+             d.state as device_state, d.permission_state,
              d.account_id::text as device_account_id, encode(d.token_ciphertext, 'hex') as token_hex,
              encode(d.token_fingerprint, 'hex') as token_fingerprint_hex
       from app.push_attempts a
@@ -257,8 +278,13 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
       if (recipient.kind === 'staff') {
         // X8: a staff member hears about a member's appointment only as its provider or the member's current trainer
         if (appt === null) return suppress('not_authorized');
-        const heard = await staffMayHear(tx, recipient.id, row.branch_id, appt, await clock(tx));
-        if (heard === null) return suppress('not_authorized');
+        // The notice about a hand-off is for the trainer who gave the session up: they are no longer its provider and need
+        // not be the member's trainer, so it is authorized by the event itself (the recipient is the hand-off's source).
+        const handedOverFromYou = row.template_key === 'appointment_handed_over_from_you' && state.hand_off_from === recipient.id;
+        if (!handedOverFromYou) {
+          const heard = await staffMayHear(tx, recipient.id, row.branch_id, appt, await clock(tx));
+          if (heard === null) return suppress('not_authorized');
+        }
         subjectForm = (await resolveRecipient(tx, { memberId: appt.memberId }, row.branch_id))?.form;
       }
     } else if (row.target_kind === 'period') {
@@ -355,7 +381,7 @@ async function record(
 /**
  * One dispatch pass. `runId` must be a UUID (it is stored as `lease_owner`). `opts.branchId` scopes the pass to one branch
  * (tests share a database); `opts.limit` bounds how many attempts are planned and claimed (default 50). Attempts are sent
- * one at a time, each after its own recheck.
+ * one at a time, each after its own recheck; a pass that runs close to its 60 s lease stops and releases the rest.
  */
 export async function dispatchPush(
   db: WorkerDb,
@@ -368,7 +394,14 @@ export async function dispatchPush(
   const limit = opts.limit ?? DEFAULT_LIMIT;
   const result: DispatchResult = { planned: 0, accepted: 0, suppressed: 0, retried: 0, failed: 0, invalid: 0, stale: 0 };
   result.planned = await plan(db, clock, opts.branchId, limit);
-  for (const id of await claim(db, clock, runId, opts.branchId, limit)) {
+  const { ids, leaseUntil } = await claim(db, clock, runId, opts.branchId, limit);
+  const cutoff = leaseUntil.subtract({ seconds: LEASE_MARGIN_SECONDS });
+  for (const [i, id] of ids.entries()) {
+    // Slow sends must not outlive the leases: stop starting new ones near the deadline and hand the rest back.
+    if (i > 0 && Temporal.Instant.compare(await withWorker(db, (tx) => clock(tx)), cutoff) >= 0) {
+      await release(db, runId, ids.slice(i));
+      break;
+    }
     const prepared = await recheck(db, clock, runId, tokenKey, id);
     if ('done' in prepared) {
       result[prepared.done] += 1;

@@ -21,6 +21,8 @@ const SEND_URL = 'https://exp.host/--/api/v2/push/send';
 const RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
 const SEND_CHUNK = 100;
 const RECEIPT_CHUNK = 1000;
+/** Every request is bounded; a timeout rejects like any transport failure (the push backoff retries it). */
+export const REQUEST_TIMEOUT_MS = 10_000;
 
 type RawStatus = { status?: unknown; id?: unknown; details?: { error?: unknown } | null };
 
@@ -39,12 +41,18 @@ export class ExpoPushTransport implements PushTransport {
   constructor(
     private readonly fetchFn: typeof fetch = fetch,
     private readonly accessToken?: string,
+    private readonly timeoutMs: number = REQUEST_TIMEOUT_MS,
   ) {}
 
   private async post(url: string, body: unknown): Promise<unknown> {
     const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': 'application/json' };
     if (this.accessToken !== undefined && this.accessToken !== '') headers['Authorization'] = `Bearer ${this.accessToken}`;
-    const res = await this.fetchFn(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    const res = await this.fetchFn(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
     if (!res.ok) throw new Error(`expo push request failed: HTTP ${res.status}`);
     return res.json();
   }

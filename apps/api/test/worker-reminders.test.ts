@@ -311,6 +311,23 @@ describe('reminder emission', () => {
     expect(inbox[0]).toMatchObject({ member: null, staff: w.trainerA.staffId, template_key: 'reminder_24h' });
   });
 
+  it('a provider whose staff account is disabled gets no reminder row', async () => {
+    const m = await newMember();
+    const start = slot();
+    const id = await bookAndPlan(m, start);
+    await owner`update app.app_accounts set access_state = 'disabled' where id = ${w.trainerA.accountId}::uuid`;
+    try {
+      workerNow = justAfter(start, 24);
+      expect(await emit()).toMatchObject({ emitted: 1 });
+      expect(await run()).toMatchObject({ failed: 0 });
+      const inbox = await reminderInbox(id);
+      expect(inbox).toHaveLength(1);
+      expect(inbox[0]).toMatchObject({ member: m.memberId, staff: null, template_key: 'reminder_24h' });
+    } finally {
+      await owner`update app.app_accounts set access_state = 'enabled' where id = ${w.trainerA.accountId}::uuid`;
+    }
+  });
+
   it('provider loses the branch grant after planning → member still reminded, provider row skipped (Codex T4)', async () => {
     const m = await newMember();
     const start = slot();
