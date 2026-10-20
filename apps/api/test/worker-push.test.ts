@@ -3,7 +3,7 @@ import { render, type TemplateKey } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
-import { seedAccount, seedMemberActor, seedPackage, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { publishPeriod, seedAccount, seedMemberActor, seedPackage, seedPeriod, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../src/db/client.js';
 import { ExpoPushTransport, type PushMessage, type PushReceipt, type PushTicket, type PushTransport } from '../src/notify/expo.js';
 import { encryptToken, fingerprintToken } from '../src/notify/token-crypto.js';
@@ -591,6 +591,26 @@ describe('push dispatch', () => {
     expect(await go(t)).toMatchObject({ accepted: 0, suppressed: 1 });
     expect(t.sent).toHaveLength(1);
     expect((await attemptsOf(after))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'not_authorized' });
+  });
+
+  it('provider lock reminder is suppressed once the period is published (period_locked)', async () => {
+    const trainer = (await seedStaffActor(w.b, 'trainer', { write: true })) as Person;
+    const profile = await addProfile(w.b, trainer.staffId, 'trainer');
+    const periodId = await seedPeriod(w.b, profile, '2027-02-07');
+    await device(trainer.accountId);
+    const args = { period_kind: 'weekly', period_start: T('2027-02-06T22:00:00Z').toString(), locks_at: T('2027-02-05T10:00:00Z').toString() };
+    const target = { kind: 'period' as const, id: periodId };
+    workerNow = T('2027-02-03T16:00:30Z');
+    const open = await inbox({ staff: trainer.staffId, key: 'provider_lock_reminder', args, target, category: 'availability' });
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ accepted: 1 });
+    expect((await attemptsOf(open))[0]).toMatchObject({ state: 'accepted' });
+
+    await publishPeriod(w.b, periodId);
+    const late = await inbox({ staff: trainer.staffId, key: 'provider_lock_reminder', args, target, category: 'availability' });
+    expect(await go(t)).toMatchObject({ accepted: 0, suppressed: 1 });
+    expect(t.sent).toHaveLength(1);
+    expect((await attemptsOf(late))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'period_locked' });
   });
 
   it('50+ notices for device-less recipients do not block a reachable recipient\'s push', async () => {
