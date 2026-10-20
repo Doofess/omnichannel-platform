@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { bookTrainerSession, seedMemberActor, seedPackage, seedPeriod, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import {
@@ -19,7 +20,11 @@ import { testApp, tokenFor } from './support/harness.js';
 // own tests) except override-funded ones, which a manager books through the API.
 
 const nowIso = '2027-01-03T06:00:00Z';
-const { app, db } = testApp({ now: () => new Date(nowIso) });
+// While `lateIso` is set, a clock read made from cancel.ts (the post-lock read) returns it instead of nowIso.
+let lateIso: string | null = null;
+const { app, db } = testApp({
+  now: () => new Date(lateIso !== null && /cancel\.ts/.test(new Error().stack ?? '') ? lateIso : nowIso),
+});
 let w: BookingWorld;
 
 beforeAll(async () => {
@@ -445,6 +450,20 @@ describe('POST /appointments/:id/cancel: after the start (D141)', () => {
     const id = await pastSession(m);
     const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
     expectProblem(res, 409, 'APPOINTMENT_IN_PAST');
+    expect(await used(m.pkgs[0]!)).toBe(1);
+    expect((await trail(id)).appt).toMatchObject({ status: 'confirmed' });
+  });
+
+  it('a session whose start passes while the cancel waits for its locks is APPOINTMENT_IN_PAST for a trainer', async () => {
+    const m = await newMember();
+    const s = futureSlot();
+    const id = await session(m, s);
+    lateIso = Temporal.Instant.from(s.startsAt).add({ minutes: 1 }).toString();
+    try {
+      expectProblem(await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true })), 409, 'APPOINTMENT_IN_PAST');
+    } finally {
+      lateIso = null;
+    }
     expect(await used(m.pkgs[0]!)).toBe(1);
     expect((await trail(id)).appt).toMatchObject({ status: 'confirmed' });
   });

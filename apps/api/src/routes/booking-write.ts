@@ -90,6 +90,9 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
     });
   });
 
+  const lockedClock = (tx: Parameters<typeof dbClock>[0]) => async (): Promise<Temporal.Instant> =>
+    deps.now !== undefined ? Temporal.Instant.fromEpochMilliseconds(deps.now().getTime()) : dbClock(tx);
+
   routes.post('/branches/:branch_id/appointments/:id/cancel', async (c) => {
     const id = c.req.param('id');
     if (!UUID.test(id)) throw new DomainError('NOT_FOUND');
@@ -99,7 +102,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'appointment.cancel', { id, ...body }, async (tx, operationId) => {
       const now = Temporal.Instant.fromEpochMilliseconds((deps.now?.() ?? new Date()).getTime());
       try {
-        const row = await cancelAppointment(tx, actor, id, body, now, operationId);
+        const row = await cancelAppointment(tx, actor, id, body, now, lockedClock(tx), operationId);
         const viewer = await loadViewer(tx, actor);
         return { status: 200, data: toAppointment(row, viewer, now) };
       } catch (err) {
@@ -109,9 +112,6 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
   });
 
   // An injected clock (tests) is read again after the locks; in production that reading is the database clock.
-  const lockedClock = (tx: Parameters<typeof dbClock>[0]) => async (): Promise<Temporal.Instant> =>
-    deps.now !== undefined ? Temporal.Instant.fromEpochMilliseconds(deps.now().getTime()) : dbClock(tx);
-
   routes.post('/branches/:branch_id/appointments/:id/move', async (c) => {
     const id = c.req.param('id');
     if (!UUID.test(id)) throw new DomainError('NOT_FOUND');

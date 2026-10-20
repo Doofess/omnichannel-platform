@@ -49,6 +49,7 @@ export async function cancelAppointment(
   id: string,
   body: CancelBody,
   now: Temporal.Instant,
+  clock: () => Promise<Temporal.Instant>,
   operationId: string,
 ): Promise<AppointmentRow> {
   const orgId = actor.orgId;
@@ -72,7 +73,8 @@ export async function cancelAppointment(
   // ---- everything below reads the row as it is now, under both locks
   const row = await getAppointment(tx, id, now);
   if (row === undefined) throw new DomainError('NOT_FOUND');
-  check(row, viewer, now);
+  const lockedNow = await clock(); // after the locks: time that passed while waiting for them counts (D141)
+  check(row, viewer, lockedNow);
 
   const isTrainerSession = row.kind === 'trainer_session';
   if (!isTrainerSession && body.return_credit !== undefined) {
@@ -97,12 +99,12 @@ export async function cancelAppointment(
   // Override funding is always reversed (D142), so the recorded choice is "returned"; a package keeps the debit only
   // when the actor chose so (every actor states return_credit on a trainer session; the UI default is client-side, D131).
   const returnCredit = isTrainerSession ? (overrideFunded ? true : body.return_credit === true) : null;
-  const afterStart = Temporal.Instant.compare(now, Temporal.Instant.from(row.starts_at)) >= 0;
+  const afterStart = Temporal.Instant.compare(lockedNow, Temporal.Instant.from(row.starts_at)) >= 0;
 
   // ---- 1. the cancel (the version is bumped by the table's touch trigger)
   const cancelled = await tx.execute<{ version: number }>(sql`
     update app.appointments
-    set status = 'cancelled', cancelled_at = ${now.toString()}::timestamptz, cancel_reason = ${body.reason},
+    set status = 'cancelled', cancelled_at = ${lockedNow.toString()}::timestamptz, cancel_reason = ${body.reason},
         cancel_return_credit = ${returnCredit}::boolean
     where id = ${id}::uuid and version = ${row.version}::int and status = 'confirmed'
     returning version::int as version`);
