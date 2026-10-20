@@ -1,0 +1,349 @@
+import { Temporal } from 'temporal-polyfill';
+import { DomainError } from './errors.js';
+import { PILOT_TIME_ZONE } from './time.js';
+
+/**
+ * Notification copy (D172, D173, D149, D152). Every string lives in the MESSAGES table below.
+ * The Hebrew copy is a proposal pending the user's native-speaker review.
+ */
+
+export type Language = 'he' | 'en';
+/** 'slash' is the D152 fallback (prefer_not_to_say or unknown): slash forms such as פנה/י. */
+export type Form = 'masculine' | 'feminine' | 'slash';
+export type Locale = { language: Language; form: Form };
+export type Copy = { title: string; body: string };
+export type CreditOutcome = 'returned' | 'kept' | 'override_reversed' | 'none';
+
+/** Map an account/profile `form_of_address` to a copy form. Null, unknown or prefer_not_to_say give 'slash' (D152). */
+export function formFromAccount(formOfAddress: string | null | undefined): Form {
+  if (formOfAddress === 'masculine') return 'masculine';
+  if (formOfAddress === 'feminine') return 'feminine';
+  return 'slash';
+}
+
+/** Typed arguments per template. Member-facing keys deliberately have no `member_name`. */
+export type TemplateArgs = {
+  /** Member-facing. */
+  appointment_booked_by_staff: { trainer_name: string; starts_at: Temporal.Instant };
+  /** Trainer-facing; third-person words about the member follow `subjectForm`. */
+  trainee_self_booked: { member_name: string; starts_at: Temporal.Instant };
+  /** Member-facing. */
+  appointment_moved: { trainer_name: string; from: Temporal.Instant; to: Temporal.Instant };
+  /** Receiving-trainer-facing; `other_trainer_name` is the trainer who handed it over. */
+  appointment_handed_over_to_you: { member_name: string; other_trainer_name: string; starts_at: Temporal.Instant };
+  /** Handing-over-trainer-facing; `other_trainer_name` is the trainer who received it. */
+  appointment_handed_over_from_you: { member_name: string; other_trainer_name: string; starts_at: Temporal.Instant };
+  /** Member-facing. */
+  appointment_duration_changed: { trainer_name: string; starts_at: Temporal.Instant; duration_minutes: number };
+  /** Member-facing. */
+  appointment_cancelled: { trainer_name: string; starts_at: Temporal.Instant; credit_outcome: CreditOutcome };
+  /** Member-facing. */
+  credit_low_1: { usable: number };
+  /** Member-facing. */
+  credit_low_0: { usable: number };
+  /** Sent to both the member and the provider; `counterpart_name` is the other party. */
+  reminder_24h: { counterpart_name: string; starts_at: Temporal.Instant };
+  /** Sent to both the member and the provider; `counterpart_name` is the other party. */
+  reminder_2h: { counterpart_name: string; starts_at: Temporal.Instant };
+  /** Trainee-facing. */
+  slots_published_trainer: { trainer_name: string; period_start: Temporal.Instant };
+  /** Receptionist-facing. */
+  slots_published_consultant: { consultant_name: string; period_start: Temporal.Instant };
+};
+
+export type TemplateKey = keyof TemplateArgs;
+
+export const TEMPLATE_KEYS = [
+  'appointment_booked_by_staff',
+  'trainee_self_booked',
+  'appointment_moved',
+  'appointment_handed_over_to_you',
+  'appointment_handed_over_from_you',
+  'appointment_duration_changed',
+  'appointment_cancelled',
+  'credit_low_1',
+  'credit_low_0',
+  'reminder_24h',
+  'reminder_2h',
+  'slots_published_trainer',
+  'slots_published_consultant',
+] as const satisfies readonly TemplateKey[];
+
+// --- formatting -----------------------------------------------------------------------------
+
+const two = (n: number) => String(n).padStart(2, '0');
+const zoned = (i: Temporal.Instant) => i.toZonedDateTimeISO(PILOT_TIME_ZONE);
+/** dd/MM in Asia/Jerusalem. */
+const D = (i: Temporal.Instant) => {
+  const z = zoned(i);
+  return `${two(z.day)}/${two(z.month)}`;
+};
+/** HH:mm in Asia/Jerusalem. */
+const T = (i: Temporal.Instant) => {
+  const z = zoned(i);
+  return `${two(z.hour)}:${two(z.minute)}`;
+};
+
+/** "10/11 at 08:05". */
+const dtEn = (i: Temporal.Instant) => `${D(i)} at ${T(i)}`;
+/** "10/11 בשעה 08:05". */
+const dtHe = (i: Temporal.Instant) => `${D(i)} בשעה ${T(i)}`;
+
+const workoutsEn = (n: number) => (n === 0 ? 'no workouts' : n === 1 ? '1 workout' : `${n} workouts`);
+const leftHe = (n: number) => (n === 0 ? 'לא נותרו אימונים' : n === 1 ? 'נותר אימון אחד' : `נותרו ${n} אימונים`);
+
+const CREDIT_HE: Record<CreditOutcome, string> = {
+  returned: ' האימון הוחזר לחבילה שלך.',
+  kept: ' האימון לא הוחזר לחבילה.',
+  override_reversed: ' האימון נרשם כחריגה והחריגה בוטלה, ולא הוחזר אימון לחבילה.',
+  none: '',
+};
+const CREDIT_EN: Record<CreditOutcome, string> = {
+  returned: ' The workout was returned to your package.',
+  kept: ' The workout was not returned to your package.',
+  override_reversed:
+    ' It had been booked as an exception; the exception was reversed and no workout was returned to your package.',
+  none: '',
+};
+
+// --- argument validation --------------------------------------------------------------------
+
+type ArgKind = 'string' | 'instant' | 'number' | 'credit_outcome';
+type Schema<A> = { [P in keyof A]-?: ArgKind };
+
+function checkArg(kind: ArgKind, v: unknown): boolean {
+  switch (kind) {
+    case 'string':
+      return typeof v === 'string' && v.trim().length > 0;
+    case 'instant':
+      return v instanceof Temporal.Instant;
+    case 'number':
+      return typeof v === 'number' && Number.isFinite(v);
+    case 'credit_outcome':
+      return typeof v === 'string' && Object.hasOwn(CREDIT_HE, v);
+  }
+}
+
+// --- the table ------------------------------------------------------------------------------
+
+type Entry<A> = {
+  args: Schema<A>;
+  /** Which form selects the Hebrew variant: the reader's own, or the member the text is about (D149). */
+  agreement: 'reader' | 'subject';
+  he: Record<Form, (a: A) => Copy>;
+  en: (a: A) => Copy;
+};
+
+/** Same wording for all three Hebrew forms. */
+function allForms<A>(f: (a: A) => Copy): Record<Form, (a: A) => Copy> {
+  return { masculine: f, feminine: f, slash: f };
+}
+
+const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
+  appointment_booked_by_staff: {
+    args: { trainer_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'נקבע לך אימון',
+      body: `קבענו לך אימון עם ${a.trainer_name} ב-${dtHe(a.starts_at)}.`,
+    })),
+    en: (a) => ({
+      title: 'Workout booked',
+      body: `A workout with ${a.trainer_name} was booked for you on ${dtEn(a.starts_at)}.`,
+    }),
+  },
+
+  trainee_self_booked: {
+    args: { member_name: 'string', starts_at: 'instant' },
+    agreement: 'subject',
+    he: {
+      masculine: (a) => ({ title: 'אימון חדש נקבע', body: `${a.member_name} קבע אימון ב-${dtHe(a.starts_at)}.` }),
+      feminine: (a) => ({ title: 'אימון חדש נקבע', body: `${a.member_name} קבעה אימון ב-${dtHe(a.starts_at)}.` }),
+      slash: (a) => ({ title: 'אימון חדש נקבע', body: `${a.member_name} קבע/ה אימון ב-${dtHe(a.starts_at)}.` }),
+    },
+    en: (a) => ({ title: 'New workout booked', body: `${a.member_name} booked a workout on ${dtEn(a.starts_at)}.` }),
+  },
+
+  appointment_moved: {
+    args: { trainer_name: 'string', from: 'instant', to: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'האימון שלך הועבר',
+      body: `האימון עם ${a.trainer_name} הועבר מ-${dtHe(a.from)} אל ${dtHe(a.to)}.`,
+    })),
+    en: (a) => ({
+      title: 'Your workout was moved',
+      body: `Your workout with ${a.trainer_name} was moved from ${dtEn(a.from)} to ${dtEn(a.to)}.`,
+    }),
+  },
+
+  appointment_handed_over_to_you: {
+    args: { member_name: 'string', other_trainer_name: 'string', starts_at: 'instant' },
+    agreement: 'subject',
+    he: allForms((a) => ({
+      title: 'אימון הועבר אליך',
+      body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר אליך מ-${a.other_trainer_name}.`,
+    })),
+    en: (a) => ({
+      title: 'Workout handed over to you',
+      body: `${a.member_name}'s workout on ${dtEn(a.starts_at)} was handed over to you by ${a.other_trainer_name}.`,
+    }),
+  },
+
+  appointment_handed_over_from_you: {
+    args: { member_name: 'string', other_trainer_name: 'string', starts_at: 'instant' },
+    agreement: 'subject',
+    he: allForms((a) => ({
+      title: 'האימון הועבר למאמן אחר',
+      body: `האימון של ${a.member_name} ב-${dtHe(a.starts_at)} הועבר ל-${a.other_trainer_name}.`,
+    })),
+    en: (a) => ({
+      title: 'Workout handed over',
+      body: `${a.member_name}'s workout on ${dtEn(a.starts_at)} was handed over to ${a.other_trainer_name}.`,
+    }),
+  },
+
+  appointment_duration_changed: {
+    args: { trainer_name: 'string', starts_at: 'instant', duration_minutes: 'number' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'משך האימון השתנה',
+      body: `משך האימון עם ${a.trainer_name} ב-${dtHe(a.starts_at)} עודכן ל-${a.duration_minutes} דקות.`,
+    })),
+    en: (a) => ({
+      title: 'Workout length changed',
+      body: `Your workout with ${a.trainer_name} on ${dtEn(a.starts_at)} is now ${a.duration_minutes} minutes.`,
+    }),
+  },
+
+  appointment_cancelled: {
+    args: { trainer_name: 'string', starts_at: 'instant', credit_outcome: 'credit_outcome' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'האימון בוטל',
+      body: `האימון עם ${a.trainer_name} ב-${dtHe(a.starts_at)} בוטל.${CREDIT_HE[a.credit_outcome]}`,
+    })),
+    en: (a) => ({
+      title: 'Workout cancelled',
+      body: `Your workout with ${a.trainer_name} on ${dtEn(a.starts_at)} was cancelled.${CREDIT_EN[a.credit_outcome]}`,
+    }),
+  },
+
+  credit_low_1: {
+    args: { usable: 'number' },
+    agreement: 'reader',
+    he: {
+      masculine: (a) => ({ title: 'נשאר לך אימון אחד', body: `${leftHe(a.usable)} בחבילה. כדאי שתחדש אותה בקרוב.` }),
+      feminine: (a) => ({ title: 'נשאר לך אימון אחד', body: `${leftHe(a.usable)} בחבילה. כדאי שתחדשי אותה בקרוב.` }),
+      slash: (a) => ({ title: 'נשאר לך אימון אחד', body: `${leftHe(a.usable)} בחבילה. כדאי שתחדש/י אותה בקרוב.` }),
+    },
+    en: (a) => ({
+      title: 'One workout left',
+      body: `You have ${workoutsEn(a.usable)} left in your package. Consider renewing it soon.`,
+    }),
+  },
+
+  credit_low_0: {
+    args: { usable: 'number' },
+    agreement: 'reader',
+    he: {
+      masculine: (a) => ({ title: 'האימונים בחבילה נגמרו', body: `${leftHe(a.usable)} בחבילה. כדי להמשיך להתאמן, פנה למזכירות.` }),
+      feminine: (a) => ({ title: 'האימונים בחבילה נגמרו', body: `${leftHe(a.usable)} בחבילה. כדי להמשיך להתאמן, פני למזכירות.` }),
+      slash: (a) => ({ title: 'האימונים בחבילה נגמרו', body: `${leftHe(a.usable)} בחבילה. כדי להמשיך להתאמן, פנה/י למזכירות.` }),
+    },
+    en: (a) => ({
+      title: 'No workouts left',
+      body: `You have ${workoutsEn(a.usable)} left in your package. Contact the front desk to renew it.`,
+    }),
+  },
+
+  reminder_24h: {
+    args: { counterpart_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'תזכורת לאימון',
+      body: `אימון עם ${a.counterpart_name} ב-${dtHe(a.starts_at)}. נתראה!`,
+    })),
+    en: (a) => ({
+      title: 'Workout reminder',
+      body: `Workout with ${a.counterpart_name} on ${dtEn(a.starts_at)}. See you there!`,
+    }),
+  },
+
+  reminder_2h: {
+    args: { counterpart_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: {
+      masculine: (a) => ({ title: 'האימון מתקרב', body: `מוכן? האימון עם ${a.counterpart_name} מתחיל ב-${dtHe(a.starts_at)}.` }),
+      feminine: (a) => ({ title: 'האימון מתקרב', body: `מוכנה? האימון עם ${a.counterpart_name} מתחיל ב-${dtHe(a.starts_at)}.` }),
+      slash: (a) => ({ title: 'האימון מתקרב', body: `מוכן/ה? האימון עם ${a.counterpart_name} מתחיל ב-${dtHe(a.starts_at)}.` }),
+    },
+    en: (a) => ({
+      title: 'Your workout is coming up',
+      body: `Your workout with ${a.counterpart_name} starts on ${dtEn(a.starts_at)}.`,
+    }),
+  },
+
+  slots_published_trainer: {
+    args: { trainer_name: 'string', period_start: 'instant' },
+    agreement: 'reader',
+    he: {
+      masculine: (a) => ({
+        title: 'זמינות חדשה לאימונים',
+        body: `פורסמה זמינות חדשה אצל ${a.trainer_name} החל מ-${D(a.period_start)}. קבע אימון עכשיו.`,
+      }),
+      feminine: (a) => ({
+        title: 'זמינות חדשה לאימונים',
+        body: `פורסמה זמינות חדשה אצל ${a.trainer_name} החל מ-${D(a.period_start)}. קבעי אימון עכשיו.`,
+      }),
+      slash: (a) => ({
+        title: 'זמינות חדשה לאימונים',
+        body: `פורסמה זמינות חדשה אצל ${a.trainer_name} החל מ-${D(a.period_start)}. קבע/י אימון עכשיו.`,
+      }),
+    },
+    en: (a) => ({
+      title: 'New availability',
+      body: `${a.trainer_name} has new availability starting ${D(a.period_start)}. You can book a workout now.`,
+    }),
+  },
+
+  slots_published_consultant: {
+    args: { consultant_name: 'string', period_start: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'פורסמה זמינות חדשה',
+      body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. אפשר להתחיל לקבוע פגישות.`,
+    })),
+    en: (a) => ({
+      title: 'New availability published',
+      body: `${a.consultant_name} has new availability starting ${D(a.period_start)}. Bookings can be made now.`,
+    }),
+  },
+};
+
+/**
+ * Render a notification in the recipient's language and form (D173).
+ *
+ * `locale.form` is the reader's own form. For staff-facing keys about a member, third-person words
+ * about the member follow `subjectForm` (D149); an unknown subject form is 'slash' (D152), never
+ * silently masculine. Args are validated at runtime: a missing or mistyped arg throws
+ * `DomainError('INVALID_REQUEST')`. Args a template does not use are ignored, never rendered.
+ */
+export function render<K extends TemplateKey>(
+  key: K,
+  args: TemplateArgs[K],
+  locale: Locale,
+  subjectForm?: Form,
+): Copy {
+  const entry = (MESSAGES as unknown as Record<string, Entry<TemplateArgs[K]> | undefined>)[key];
+  if (!entry) throw new DomainError('INVALID_REQUEST', `unknown notification template ${String(key)}`);
+  const given = args as Record<string, unknown> | null | undefined;
+  for (const [name, kind] of Object.entries(entry.args) as [string, ArgKind][]) {
+    if (!given || !checkArg(kind, given[name])) {
+      throw new DomainError('INVALID_REQUEST', `notification ${key}: missing or invalid arg ${name}`);
+    }
+  }
+  if (locale.language === 'en') return entry.en(args);
+  const form = entry.agreement === 'subject' ? (subjectForm ?? 'slash') : locale.form;
+  return entry.he[form](args);
+}
