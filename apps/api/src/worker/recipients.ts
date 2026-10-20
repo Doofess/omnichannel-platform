@@ -12,6 +12,8 @@ export type Recipient = {
   kind: 'member' | 'staff';
   id: string;
   accountId: string | null;
+  /** True when the member's live binding points at an account whose access is not enabled (disabled or locked). */
+  accountBlocked: boolean;
   language: Language;
   form: Form;
   displayName: string;
@@ -51,6 +53,7 @@ export async function resolveRecipient(
       kind: 'member',
       id: r.id,
       accountId: r.account_id !== null && r.access_state === 'enabled' ? r.account_id : null,
+      accountBlocked: r.account_id !== null && r.access_state !== 'enabled',
       language: toLanguage(r.language),
       form: formFromAccount(r.account_form ?? r.own_form),
       displayName: r.display_name,
@@ -70,6 +73,7 @@ export async function resolveRecipient(
     kind: 'staff',
     id: r.id,
     accountId: r.account_id !== null && r.access_state === 'enabled' ? r.account_id : null,
+    accountBlocked: r.account_id !== null && r.access_state !== 'enabled',
     language: toLanguage(r.language),
     form: formFromAccount(r.account_form ?? r.own_form),
     displayName: r.display_name,

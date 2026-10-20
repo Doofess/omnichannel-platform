@@ -3,6 +3,7 @@ import {
   PILOT_TIME_ZONE,
   localInstant,
   planReminders,
+  reminderVerdict,
   thresholdCrossed,
   type AppointmentKind,
   type CreditOutcome,
@@ -12,6 +13,8 @@ import {
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { Tx } from '../db/client.js';
+import type { WorkerClock } from './db.js';
+import { lockAndLoadAppointment } from './reminders.js';
 import { resolveRecipient, staffMayHear } from './recipients.js';
 
 // Outbox event handlers (plan 4, Task 3; §2.5, §4.3 step 4, §4.4 step 5, §4.5). Each runs inside the transaction that
@@ -39,7 +42,8 @@ export type OutboxEvent = {
   payload: Record<string, unknown>;
   occurredAt: Temporal.Instant;
 };
-export type HandlerCtx = { tx: Tx; event: OutboxEvent; now: Temporal.Instant };
+/** `now` is the clock read after the event's row lock; `clock` reads it again (after further locks, X5). */
+export type HandlerCtx = { tx: Tx; event: OutboxEvent; now: Temporal.Instant; clock: WorkerClock };
 export type Handler = (ctx: HandlerCtx) => Promise<void>;
 export type Handlers = Record<string, Handler>;
 
@@ -316,6 +320,48 @@ const availabilityPublished: Handler = async (ctx) => {
   }
 };
 
+/**
+ * reminder.due (�4.5, X4, D174, D178): under a share lock on the appointment, re-check the verdict at handling time, then
+ * give the member and the appointment's current provider their inbox row. `not_before` is the job's `deliver_after`, so a
+ * reminder held to 07:00 is shown from 07:00. An obsolete or late verdict writes nothing (the job is already `emitted`).
+ */
+const reminderDue: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const jobId = str(event.payload['job_id'], 'job_id');
+  const appointmentId = str(event.payload['appointment_id'], 'appointment_id');
+  const jobs = await tx.execute<{ appointment_id: string; appointment_version: number; kind: string; deliver_after: string }>(sql`
+    select appointment_id::text as appointment_id, appointment_version::int as appointment_version, kind,
+           to_char(deliver_after at time zone 'UTC', ${TS}) as deliver_after
+    from app.reminder_jobs where id = ${jobId}::uuid`);
+  const job = jobs[0];
+  if (job === undefined || job.appointment_id !== appointmentId) throw new WorkerError('JOB_NOT_FOUND');
+  const key = job.kind === 'member_24h' ? 'reminder_24h' : job.kind === 'member_2h' ? 'reminder_2h' : null;
+  if (key === null) throw new WorkerError('PAYLOAD_INVALID', 'reminder kind');
+
+  const appt = await lockAndLoadAppointment(tx, appointmentId);
+  if (appt === null) return;
+  const deliverAfter = Temporal.Instant.from(job.deliver_after);
+  const now = await ctx.clock(tx); // after the appointment lock (X5)
+  if (reminderVerdict({ deliverAfter, appointmentVersion: job.appointment_version }, appt, now) !== 'emit') return;
+
+  const member = await resolveRecipient(tx, { memberId: appt.memberId }, event.branchId);
+  const provider = await resolveRecipient(tx, { staffId: appt.providerStaffId }, event.branchId);
+  const give = async (to: To, counterpartName: string): Promise<void> => {
+    const args: TemplateArgs['reminder_24h'] = { appointment_kind: appt.kind, counterpart_name: counterpartName, starts_at: appt.startsAt };
+    await tx.execute(sql`
+      insert into app.notification_inbox
+        (organization_id, branch_id, recipient_member_id, recipient_staff_id, source_event_id, kind, template_key,
+         template_args, target_kind, target_id, not_before)
+      values (${event.organizationId}::uuid, ${event.branchId}::uuid, ${'memberId' in to ? to.memberId : null}::uuid,
+              ${'staffId' in to ? to.staffId : null}::uuid, ${event.id}::uuid, 'appointment', ${key},
+              ${JSON.stringify(args)}::text::jsonb, 'appointment', ${appointmentId}::uuid, ${deliverAfter.toString()}::timestamptz)
+      on conflict do nothing`);
+  };
+  // X9: an unbound member still gets the row; an account whose access is revoked does not. Staff need an active grant.
+  if (member !== null && provider !== null && !member.accountBlocked) await give({ memberId: member.id }, provider.displayName);
+  if (provider !== null && member !== null) await give({ staffId: provider.id }, member.displayName);
+};
+
 export const HANDLERS: Handlers = {
   'appointment.created': created,
   'appointment.moved': changed,
@@ -323,4 +369,5 @@ export const HANDLERS: Handlers = {
   'appointment.cancelled': cancelled,
   'credit.threshold': creditThreshold,
   'availability.published': availabilityPublished,
+  'reminder.due': reminderDue,
 };

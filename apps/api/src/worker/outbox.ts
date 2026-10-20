@@ -92,7 +92,7 @@ export async function processOutbox(
         const { event, now } = claimed;
         const handler = handlers[event.eventKind];
         if (handler === undefined) throw new WorkerError('UNKNOWN_EVENT_KIND');
-        await handler({ tx, event, now });
+        await handler({ tx, event, now, clock });
         await tx.execute(sql`
           update app.outbox_events set state = 'processed', processed_at = ${now.toString()}::timestamptz
           where id = ${id}::uuid`);
