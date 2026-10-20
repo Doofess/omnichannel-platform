@@ -10,4 +10,5 @@ export * from './notice.js';
 export * from './overlap.js';
 export * from './package-expiry.js';
 export * from './availability.js';
+export * from './availability-edit.js';
 export * from './permissions.js';
