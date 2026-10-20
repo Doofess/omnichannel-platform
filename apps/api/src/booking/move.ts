@@ -157,10 +157,16 @@ async function change(
 
   // ---- the past (D141): nobody moves a session into the past, except a manager correcting a session whose own start
   // has already passed
-  const originalPast = Temporal.Instant.compare(Temporal.Instant.from(row.starts_at), lockedNow) <= 0;
-  if (Temporal.Instant.compare(startsAt, lockedNow) <= 0 && !(viewer.role === 'manager' && originalPast)) {
-    throw new DomainError('OUTSIDE_AVAILABILITY');
-  }
+  const judgeTime = (at: Temporal.Instant): boolean => {
+    check(body.action, row, viewer, at);
+    if (body.action === 'move' && duration !== row.duration_minutes) check('duration', row, viewer, at);
+    const past = Temporal.Instant.compare(Temporal.Instant.from(row.starts_at), at) <= 0;
+    if (Temporal.Instant.compare(startsAt, at) <= 0 && !(viewer.role === 'manager' && past)) {
+      throw new DomainError('OUTSIDE_AVAILABILITY');
+    }
+    return past;
+  };
+  judgeTime(lockedNow);
 
   // ---- containment: a hand-off needs the target trainer's published free window; other staff moves may use draft time
   // (D129). The branch hours (D153) apply to everyone.
@@ -174,6 +180,8 @@ async function change(
     includeDrafts: !handOff,
     requirePublished: false,
   });
+  // containingWindow takes the availability-period locks; time that passed while waiting for them counts (Codex T7)
+  const originalPast = judgeTime(await clock());
 
   // ---- the member's other appointments (D123). The moved row's own range never counts against itself.
   const overlapping = await memberBusy(tx, row.member_id, startsAt, endsAt, id);

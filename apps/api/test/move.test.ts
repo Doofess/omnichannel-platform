@@ -31,8 +31,17 @@ import { testApp, tokenFor } from './support/harness.js';
 
 const nowIso = '2027-01-03T06:00:00Z';
 let lateIso: string | null = null;
+// How many clock reads from move.ts still see nowIso before lateIso applies (pins which read happens after which lock).
+let lateSkip = 0;
 const { app, db } = testApp({
-  now: () => new Date(lateIso !== null && /move\.ts/.test(new Error().stack ?? '') ? lateIso : nowIso),
+  now: () => {
+    if (lateIso === null || !/move\.ts/.test(new Error().stack ?? '')) return new Date(nowIso);
+    if (lateSkip > 0) {
+      lateSkip -= 1;
+      return new Date(nowIso);
+    }
+    return new Date(lateIso);
+  },
 });
 let w: BookingWorld;
 
@@ -353,6 +362,21 @@ describe('POST /appointments/:id/move: the past (D141)', () => {
       expectProblem(await move(w.trainerA, 'trainer', id, mv(1, target())), 409, 'APPOINTMENT_IN_PAST');
     } finally {
       lateIso = null;
+    }
+    expect((await row(id)).version).toBe(1);
+  });
+
+  it('a session whose start passes while waiting for the availability-period locks is refused (Codex T7)', async () => {
+    const m = await newMember();
+    const slot = origin()[0]!;
+    const id = await session(m, slot);
+    lateSkip = 1;
+    lateIso = instant(slot.startsAt).add({ minutes: 1 }).toString();
+    try {
+      expectProblem(await move(w.trainerA, 'trainer', id, mv(1, target())), 409, 'APPOINTMENT_IN_PAST');
+    } finally {
+      lateIso = null;
+      lateSkip = 0;
     }
     expect((await row(id)).version).toBe(1);
   });
