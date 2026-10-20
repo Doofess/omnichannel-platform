@@ -20,7 +20,6 @@ import {
   seedSpecialHours,
   seedOperation,
   seedType,
-  setAnchor,
 } from './support/fixtures.js';
 
 // 2027-01-03 is a Sunday; January is standard time in Asia/Jerusalem (+02:00).
@@ -315,7 +314,6 @@ describe('funding and ledger', () => {
   it('consultant_meeting_needs_no_funding', async () => {
     const w = await world();
     const consultant = await seedProvider(w.b, 'consultant');
-    await setAnchor(w.b, SUN); // D106: consultant periods are two-weekly and need the anchor
     const period = await seedPeriod(w.b, consultant.profileId, SUN);
     const type = await seedType(w.b, 'consultant_meeting', 30);
     const args = {

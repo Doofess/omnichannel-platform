@@ -23,7 +23,6 @@ import {
   seedStaff,
   seedType,
   operatorActor,
-  setAnchor,
 } from './support/fixtures.js';
 
 // Hardening pass 3 (Codex rls/credit review and the hardening2 security review): credit entries versus the
@@ -60,7 +59,6 @@ async function world(): Promise<World> {
   await seedRegularHours(b);
   const trainer = await seedProvider(b, 'trainer');
   const consultant = await seedProvider(b, 'consultant');
-  await setAnchor(b, SUN); // D106: consultant periods are two-weekly and need the anchor
   const accountId = await seedAccount();
   const { memberId } = await seedMember(b);
   return {

@@ -12,7 +12,6 @@ import {
   seedRegularHours,
   seedStaffActor,
   seedType,
-  setAnchor,
   type Branch,
 } from './support/fixtures.js';
 
@@ -24,7 +23,6 @@ const START = '2027-01-03T10:00:00+02:00';
 async function world() {
   const b = await seedBranch();
   await seedRegularHours(b);
-  await setAnchor(b, '2027-01-03');
   const typeId = await seedType(b, 'trainer_session', 60);
   const typeC = await seedType(b, 'consultant_meeting', 30);
   const trainer = await seedStaffActor(b, 'trainer', { write: true });

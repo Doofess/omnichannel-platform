@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { connect, expectRule, owner } from './support/db.js';
+import { connect, expectRule, expectSqlState, owner } from './support/db.js';
 import {
   type Branch,
   bookTrainerSession,
@@ -14,7 +14,6 @@ import {
   seedProvider,
   seedRegularHours,
   seedType,
-  setAnchor,
 } from './support/fixtures.js';
 
 // 2027-01-03 is a Sunday; January is standard time in Asia/Jerusalem (+02:00).
@@ -41,26 +40,24 @@ async function seedTemplate(b: Branch, profileId: string, kind: string): Promise
   return id;
 }
 
-describe('H1: period_kind follows provider kind (D106)', () => {
-  it('trainer_periods_weekly_consultant_periods_two_weekly', async () => {
+describe('H1: period_kind follows provider kind (D183)', () => {
+  it('consultant_periods_are_weekly_ahead', async () => {
     const b = await seedBranch();
-    await setAnchor(b, '2026-11-01');
     const trainer = await seedProvider(b, 'trainer');
     const consultant = await seedProvider(b, 'consultant');
     await expectRule(seedPeriod(b, consultant.profileId, '2026-11-08', { kind: 'weekly' }), 'INVALID_REQUEST');
-    await expectRule(seedPeriod(b, trainer.profileId, '2026-11-01', { kind: 'two_weekly' }), 'INVALID_REQUEST');
+    await expectRule(seedPeriod(b, trainer.profileId, '2026-11-01', { kind: 'weekly_ahead' }), 'INVALID_REQUEST');
     await expect(seedPeriod(b, trainer.profileId, '2026-11-01', { kind: 'weekly' })).resolves.toBeDefined();
-    await expect(seedPeriod(b, consultant.profileId, '2026-11-01', { kind: 'two_weekly' })).resolves.toBeDefined();
+    await expect(seedPeriod(b, consultant.profileId, '2026-11-01', { kind: 'weekly_ahead' })).resolves.toBeDefined();
   });
 
   it('period_update_cannot_break_the_binding', async () => {
     const b = await seedBranch();
-    await setAnchor(b, '2027-01-03');
     const trainer = await seedProvider(b, 'trainer');
     const other = await seedProvider(b, 'consultant');
     const period = await seedPeriod(b, trainer.profileId, SUN);
     await expectRule(
-      owner`update app.availability_periods set period_kind = 'two_weekly', ends_on = starts_on + 14
+      owner`update app.availability_periods set period_kind = 'weekly_ahead'
             where id = ${period}`,
       'INVALID_REQUEST',
     );
@@ -75,13 +72,13 @@ describe('H1: period_kind follows provider kind (D106)', () => {
     const trainer = await seedProvider(b, 'trainer');
     const consultant = await seedProvider(b, 'consultant');
     await expectRule(seedTemplate(b, consultant.profileId, 'weekly'), 'INVALID_REQUEST');
-    await expectRule(seedTemplate(b, trainer.profileId, 'two_weekly'), 'INVALID_REQUEST');
+    await expectRule(seedTemplate(b, trainer.profileId, 'weekly_ahead'), 'INVALID_REQUEST');
     const t = await seedTemplate(b, trainer.profileId, 'weekly');
     await expectRule(
-      owner`update app.availability_templates set period_kind = 'two_weekly' where id = ${t}`,
+      owner`update app.availability_templates set period_kind = 'weekly_ahead' where id = ${t}`,
       'INVALID_REQUEST',
     );
-    await expect(seedTemplate(b, consultant.profileId, 'two_weekly')).resolves.toBeDefined();
+    await expect(seedTemplate(b, consultant.profileId, 'weekly_ahead')).resolves.toBeDefined();
   });
 });
 
@@ -160,7 +157,7 @@ describe('H3: a published_locked period is immutable', () => {
     const attempts: Array<() => Promise<unknown>> = [
       () => owner`update app.availability_periods set starts_on = starts_on + 7 where id = ${period}`,
       () => owner`update app.availability_periods set ends_on = ends_on + 7 where id = ${period}`,
-      () => owner`update app.availability_periods set period_kind = 'two_weekly' where id = ${period}`,
+      () => owner`update app.availability_periods set period_kind = 'weekly_ahead' where id = ${period}`,
       () => owner`update app.availability_periods set provider_profile_id = ${other.profileId} where id = ${period}`,
       () => owner`update app.availability_periods set locks_at = locks_at + interval '1 hour' where id = ${period}`,
       () =>
@@ -178,74 +175,28 @@ describe('H3: a published_locked period is immutable', () => {
   });
 });
 
-describe('H4: anchor check on UPDATE of a two_weekly period', () => {
-  const move = (period: string, startsOn: string, endsOn: string) =>
-    owner`update app.availability_periods
-          set starts_on = ${startsOn}::date, ends_on = ${endsOn}::date,
-              locks_at = ((${startsOn}::date - 2) + time '12:00') at time zone 'Asia/Jerusalem',
-              lock_reminder_at = ((${startsOn}::date - 4) + time '18:00') at time zone 'Asia/Jerusalem'
-          where id = ${period}`;
-
-  it('moving_a_two_weekly_period_off_the_anchor_is_rejected', async () => {
+describe('H5: day offsets are capped at 6 by the CHECK for both kinds (D183)', () => {
+  // The kind-dependent offset triggers are gone: every period is one week, so the column CHECKs cover both kinds.
+  it('offset_7_is_rejected_for_weekly_and_weekly_ahead', async () => {
     const b = await seedBranch();
-    const { profileId } = await seedProvider(b, 'consultant');
-    await setAnchor(b, SUN);
-    const period = await seedPeriod(b, profileId, SUN, { kind: 'two_weekly' });
-    // every other column is consistent, but the start is 7 days off the anchor
-    await expectRule(move(period, NEXT_SUN, '2027-01-24'), 'INVALID_REQUEST');
-    // positive control: a congruent start (+14 days) is accepted
-    await expect(move(period, THIRD_SUN, '2027-01-31')).resolves.toBeDefined();
-  });
-
-  it('unrelated_updates_ignore_a_later_anchor_change', async () => {
-    const b = await seedBranch();
-    const { profileId } = await seedProvider(b, 'consultant');
-    await setAnchor(b, SUN);
-    const period = await seedPeriod(b, profileId, SUN, { kind: 'two_weekly' });
-    await setAnchor(b, null);
-    await expect(
-      owner`update app.availability_periods set template_revision = 2 where id = ${period}`,
-    ).resolves.toBeDefined();
-  });
-});
-
-describe('H5: a kind change revalidates child offsets', () => {
-  // H1 forbids a kind that differs from the provider's, and a provider kind flip is guarded, so a
-  // kind change is only reachable by re-pointing the row at a provider of the other kind in the
-  // same UPDATE. The final accepted updates prove H5 (not H1) rejected the earlier ones.
-  it('weekly_is_rejected_while_a_child_sits_beyond_offset_6', async () => {
-    const b = await seedBranch();
-    await setAnchor(b, SUN);
-    const { profileId } = await seedProvider(b, 'consultant');
     const trainer = await seedProvider(b, 'trainer');
-    const template = await seedTemplate(b, profileId, 'two_weekly');
-    const period = await seedPeriod(b, profileId, SUN, { kind: 'two_weekly' });
-    await addTemplateWindow(b, template, 9);
-    await addOverride(b, period, 9);
-
-    await expectRule(
-      owner`update app.availability_templates
-            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId} where id = ${template}`,
-      'INVALID_REQUEST',
-    );
-    await expectRule(
-      owner`update app.availability_periods
-            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId}, ends_on = starts_on + 7
-            where id = ${period}`,
-      'INVALID_REQUEST',
-    );
-    // once the out-of-range children are gone the change is accepted
-    await owner`delete from app.availability_template_windows where template_id = ${template}`;
-    await expect(
-      owner`update app.availability_templates
-            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId} where id = ${template}`,
-    ).resolves.toBeDefined();
-    await owner`delete from app.availability_override_windows where period_id = ${period}`;
-    await expect(
-      owner`update app.availability_periods
-            set period_kind = 'weekly', provider_profile_id = ${trainer.profileId}, ends_on = starts_on + 7
-            where id = ${period}`,
-    ).resolves.toBeDefined();
+    const consultant = await seedProvider(b, 'consultant');
+    const cases: Array<[string, string]> = [
+      [trainer.profileId, 'weekly'],
+      [consultant.profileId, 'weekly_ahead'],
+    ];
+    for (const [profileId, kind] of cases) {
+      const template = await seedTemplate(b, profileId, kind);
+      const period = await seedPeriod(b, profileId, SUN);
+      await expectSqlState(
+        addTemplateWindow(b, template, 7),
+        '23514',
+        'availability_template_windows_day_offset_check',
+      );
+      await expectSqlState(addOverride(b, period, 7), '23514', 'availability_override_windows_day_offset_check');
+      await expect(addTemplateWindow(b, template, 6)).resolves.toBeDefined();
+      await expect(addOverride(b, period, 6)).resolves.toBeDefined();
+    }
   });
 });
 

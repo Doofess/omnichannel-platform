@@ -43,15 +43,4 @@ describe('foundation', () => {
       '23514',
     );
   });
-
-  it('anchor_must_be_sunday', async () => {
-    const b = await seedBranch();
-    await expectSqlState(
-      owner`update app.branch_pilot_settings set consultant_anchor_sunday = '2026-11-02'
-            where organization_id = ${b.orgId} and branch_id = ${b.branchId}`,
-      '23514',
-    );
-    await owner`update app.branch_pilot_settings set consultant_anchor_sunday = '2026-11-01'
-                where organization_id = ${b.orgId} and branch_id = ${b.branchId}`;
-  });
 });

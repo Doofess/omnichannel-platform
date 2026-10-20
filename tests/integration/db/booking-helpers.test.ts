@@ -14,7 +14,6 @@ import {
   seedType,
   seedSession,
   seedVerifiedActor,
-  setAnchor,
   type Actor,
   type Branch,
 } from './support/fixtures.js';
@@ -50,7 +49,6 @@ let w: World;
 async function buildWorld() {
   const b = await seedBranch();
   await seedRegularHours(b);
-  await setAnchor(b, DAY);
   const typeT = await seedType(b, 'trainer_session');
   const typeC = await seedType(b, 'consultant_meeting', 30);
 
