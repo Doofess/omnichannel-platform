@@ -18,7 +18,7 @@ $$;
 DROP TRIGGER availability_periods_anchor ON app.availability_periods;
 DROP TRIGGER availability_periods_anchor_update ON app.availability_periods;
 DROP FUNCTION app.check_period_anchor();
-ALTER TABLE app.branch_pilot_settings DROP CONSTRAINT IF EXISTS branch_pilot_settings_consultant_anchor_sunday_check;
+ALTER TABLE app.branch_pilot_settings DROP CONSTRAINT branch_pilot_settings_anchor_sunday;
 ALTER TABLE app.branch_pilot_settings DROP COLUMN consultant_anchor_sunday;
 
 -- 3. Kinds --------------------------------------------------------------------------------------------

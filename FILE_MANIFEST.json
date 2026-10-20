@@ -635,8 +635,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 57311,
-      "sha256": "577077d67ef6ea624437a4a99770cb1c645cd0a72353ae6006facfac1998ba47"
+      "bytes": 57539,
+      "sha256": "43df1666a09f3edbe7f865df6de562b040a2cfa8b3d011e1bc10b89883584beb"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -1155,8 +1155,8 @@
     },
     {
       "path": "supabase/migrations/20261020000400_consultant_weekly_ahead.sql",
-      "bytes": 4772,
-      "sha256": "0be647b8db9329b248715ea0ae4a968a06e6bdc6a75a88a395f87855cbe6248e"
+      "bytes": 4745,
+      "sha256": "211f7f2e717e50fb3644f2b433d7b0e307048d7acdec3cd87bfa7b58286c4996"
     },
     {
       "path": "tests/integration/db/actor-context.test.ts",
