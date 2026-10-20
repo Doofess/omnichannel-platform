@@ -35,8 +35,8 @@
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 4181,
-      "sha256": "494b5159c4e3598b18f05c7ac7b0944abbd84fab1741f68d496c88142962c99e"
+      "bytes": 4278,
+      "sha256": "439e93c1212c1be3ae6a7abe512214d8639f28592757d144f854347f7982b83a"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -140,8 +140,8 @@
     },
     {
       "path": "apps/api/src/notify/token-crypto.ts",
-      "bytes": 2383,
-      "sha256": "f20822c3b9a493a0c9fa56184b74725a2b8ad21a1390f16f76334ca1f3167f7e"
+      "bytes": 2434,
+      "sha256": "1f7f51a7fae01d0722bc4c0dca8caf46fb6b910e165df76510e15a8b6966da1f"
     },
     {
       "path": "apps/api/src/ops/idempotency.ts",
@@ -175,8 +175,8 @@
     },
     {
       "path": "apps/api/src/routes/devices.ts",
-      "bytes": 7479,
-      "sha256": "bd576891330529dc658d574f3ac466972a45dafceada5091df9f7738b48771a1"
+      "bytes": 7637,
+      "sha256": "62d78a68520a71188485f45064494ea56fc0da01697c52416db98a9025585a5d"
     },
     {
       "path": "apps/api/src/routes/imports.ts",
@@ -225,13 +225,13 @@
     },
     {
       "path": "apps/api/src/worker/db.ts",
-      "bytes": 1295,
-      "sha256": "34530bc60cd80f3401de3b251e6f51397eccb25b3427005de9b5f43ffe224351"
+      "bytes": 1325,
+      "sha256": "aca0f12beb9131cd923ddf382ac06d2a812bb6accfbbcdee5071b09e976f1358"
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 19922,
-      "sha256": "6b8180e247e1dc27b11ed2ddb8dbc452f28623e15e0e206ec621aa2ba692652e"
+      "bytes": 20079,
+      "sha256": "a1c92dea052c0fb1461e24a4e47b3848ba2d23a74c7eb909efde7f2976b3a924"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -255,8 +255,8 @@
     },
     {
       "path": "apps/api/src/worker/reminders.ts",
-      "bytes": 7058,
-      "sha256": "ec450df506319b44deebf36aab932bcc69a62af9050f279ceb71f5d7114d81a0"
+      "bytes": 7213,
+      "sha256": "73c5c9906341c2f4ce663315ea493374d6e3c28fd121a5856e8296a1f9105e88"
     },
     {
       "path": "apps/api/test/acting-role.test.ts",
@@ -300,8 +300,8 @@
     },
     {
       "path": "apps/api/test/devices.test.ts",
-      "bytes": 13741,
-      "sha256": "5d04c8d54e87f5091e0430c4f0b61545d2c0687b8244d5e8acdab4e4d6b0260e"
+      "bytes": 14044,
+      "sha256": "16aff52691a2d85794ea77606c1fd2a880e4d00342b7905ac3621f216fc41767"
     },
     {
       "path": "apps/api/test/import-approval.test.ts",
@@ -370,8 +370,8 @@
     },
     {
       "path": "apps/api/test/token-crypto.test.ts",
-      "bytes": 2486,
-      "sha256": "d82f8d23d88441fd25cf2fc46ae99c5fdc749a1525f7b3ef9c6d46f666658b6e"
+      "bytes": 2543,
+      "sha256": "63cf7a539de56aeae1b3e1deac74d43463d8608b2b0a82b4c92b9e02ae3130b1"
     },
     {
       "path": "apps/api/test/verify-client.test.ts",
@@ -380,8 +380,8 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 36999,
-      "sha256": "d086602c79064617e1c8ecc83157295d92b70905e8f7354552a4cb552f7f117a"
+      "bytes": 36705,
+      "sha256": "276ea08b7170acf5aa834464d5030d1756cf3ec91dec183d57ba9de17c10df10"
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
@@ -465,8 +465,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 51777,
-      "sha256": "bcbca8901c8c4a615f07e3749838f3cd106c32a58884873e35d5399c2940e351"
+      "bytes": 52933,
+      "sha256": "7c61f57faf96e74a35c6eeeee9fcb360d42f67413a692a4987fb0bdf829e18cd"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -790,8 +790,8 @@
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
-      "bytes": 17911,
-      "sha256": "85675eff64a12a89ee4b7db4865f784e1c801f2dc493f1cc044ab9af3258f550"
+      "bytes": 17963,
+      "sha256": "472cdd5a67a5e0a8f992cb1ebed08e3714ff0c04d7e5272a24e6f5e02ee8f82a"
     },
     {
       "path": "packages/booking-domain/src/notice.ts",
@@ -860,8 +860,8 @@
     },
     {
       "path": "packages/booking-domain/test/messages.test.ts",
-      "bytes": 10348,
-      "sha256": "00319179c9720c6b8953cbc4d0dcdf70fd46f47f1d291483537202b9808035a8"
+      "bytes": 11795,
+      "sha256": "88b792b077e3b6caca594a28e70e10b0ab12283495f020d8e9c0ac48128c3332"
     },
     {
       "path": "packages/booking-domain/test/notice.test.ts",
@@ -1205,8 +1205,8 @@
     },
     {
       "path": "tests/integration/db/inbox-api.test.ts",
-      "bytes": 2236,
-      "sha256": "172bf312d50bc0054cfef850cda79eac142aa2ffac22dfcca4a4c72e618c5562"
+      "bytes": 2282,
+      "sha256": "b059d1af571af8ae975d0b40929504a41de3824cdf803352d4fb7058d2e4ad77"
     },
     {
       "path": "tests/integration/db/me-signout.test.ts",
@@ -1220,8 +1220,8 @@
     },
     {
       "path": "tests/integration/db/push-token-transfer.test.ts",
-      "bytes": 4694,
-      "sha256": "30cdc6abda18419635ebf2c0b1e03a418b2a181f9573413cba37349f05a971db"
+      "bytes": 4794,
+      "sha256": "a5bb0d1c41e1bf6b415717aff68cf0dc2316cf33ff689d2a16b38ec93ba66d05"
     },
     {
       "path": "tests/integration/db/review-fixes.test.ts",
