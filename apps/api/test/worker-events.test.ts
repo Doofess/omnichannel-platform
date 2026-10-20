@@ -387,6 +387,7 @@ describe('appointment.moved, appointment.duration_changed, appointment.cancelled
     const to = slotB();
     const id = await staffBook(w, m, from);
     await run(w);
+    await owner.unsafe(`update app.staff_members set form_of_address = 'feminine' where id = $1`, [w.trainerB.staffId]);
     await trainerMove(w, id, 1, to, { provider_staff_id: w.trainerB.staffId, confirmed: true });
     await run(w);
     const rows = (await inboxOf(id)).filter((r) => r['template_key'] !== 'appointment_booked_by_staff');
@@ -398,12 +399,18 @@ describe('appointment.moved, appointment.duration_changed, appointment.cancelled
     });
     expect(by['appointment_handed_over_from_you']).toMatchObject({
       staff: w.trainerA.staffId,
-      template_args: { member_name: memberName(m), other_trainer_name: staffName(w.trainerB), starts_at: iso(to) },
+      template_args: {
+        member_name: memberName(m),
+        other_trainer_name: staffName(w.trainerB),
+        other_trainer_form: 'feminine',
+        starts_at: iso(to),
+      },
     });
     expect(by['appointment_handed_over_to_you']).toMatchObject({
       staff: w.trainerB.staffId,
       template_args: { member_name: memberName(m), other_trainer_name: staffName(w.trainerA), starts_at: iso(to) },
     });
+    await owner.unsafe(`update app.staff_members set form_of_address = null where id = $1`, [w.trainerB.staffId]);
   });
 
   it('a substitute trainer who hands a session to another trainer is told (handed_over_from_you)', async () => {
@@ -421,7 +428,12 @@ describe('appointment.moved, appointment.duration_changed, appointment.cancelled
     expect(told).toHaveLength(1);
     expect(told[0]).toMatchObject({
       staff: w.trainerB.staffId,
-      template_args: { member_name: memberName(m), other_trainer_name: staffName(w.trainerA), starts_at: iso(to) },
+      template_args: {
+        member_name: memberName(m),
+        other_trainer_name: staffName(w.trainerA),
+        other_trainer_form: 'slash', // trainer A never chose a form of address
+        starts_at: iso(to),
+      },
     });
   });
 

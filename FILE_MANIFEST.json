@@ -230,8 +230,8 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 19922,
-      "sha256": "6b8180e247e1dc27b11ed2ddb8dbc452f28623e15e0e206ec621aa2ba692652e"
+      "bytes": 20469,
+      "sha256": "6e6f1b68f48efcbba7d04669d0a5565f807a4cf2d1965c7aa0702bda6db88625"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -380,8 +380,8 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 36999,
-      "sha256": "d086602c79064617e1c8ecc83157295d92b70905e8f7354552a4cb552f7f117a"
+      "bytes": 37429,
+      "sha256": "50e066a5b4883e68a0b08f641596fab20b076edec5bbbba497204a26cadb462a"
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
@@ -790,8 +790,8 @@
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
-      "bytes": 17911,
-      "sha256": "85675eff64a12a89ee4b7db4865f784e1c801f2dc493f1cc044ab9af3258f550"
+      "bytes": 18382,
+      "sha256": "3e8e441ba8b591da32ad86045e67582f0899c61fa73c4f45807dbeed52de5faa"
     },
     {
       "path": "packages/booking-domain/src/notice.ts",
@@ -860,8 +860,8 @@
     },
     {
       "path": "packages/booking-domain/test/messages.test.ts",
-      "bytes": 10348,
-      "sha256": "00319179c9720c6b8953cbc4d0dcdf70fd46f47f1d291483537202b9808035a8"
+      "bytes": 12038,
+      "sha256": "5d89c6ba2606a162557560bb7626f284ab88bbd36bcb229f0a0560a8bd62dad8"
     },
     {
       "path": "packages/booking-domain/test/notice.test.ts",
