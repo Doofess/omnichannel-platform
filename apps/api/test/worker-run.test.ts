@@ -97,6 +97,8 @@ describe('worker runner', () => {
     const first = await runOnce({
       ...deps(t),
       steps: {
+        // the injected clock is months ahead of the database clock, so the publish function would refuse every due period
+        publishDuePeriods: async () => ({ published: 0, failed: 0 }),
         dispatchPush: async (...args) => {
           await owner`
             update app.notification_inbox set created_at = ${workerNow.toString()}::timestamptz
@@ -116,7 +118,7 @@ describe('worker runner', () => {
 
     workerNow = Temporal.Instant.from(start).subtract({ hours: 24 }).add({ seconds: 30 });
     const before = t.sent.length;
-    const second = await runOnce(deps(t));
+    const second = await runOnce({ ...deps(t), steps: { publishDuePeriods: async () => ({ published: 0, failed: 0 }) } });
     expect(second.errors).toEqual({});
     expect(second.reminders).toMatchObject({ emitted: 1, failed: 0 });
     const reminders = await owner`
@@ -138,6 +140,9 @@ describe('worker runner', () => {
       ...deps(new FakeTransport()),
       runId: randomUUID(),
       steps: {
+        // periods are not under test here (the injected clock is ahead of the database clock, which would fail any due publish)
+        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: [], failures: [] }),
+        publishDuePeriods: async () => ({ published: 0, failed: 0 }),
         emitDueReminders: () => ok('reminders', { emitted: 0, obsolete: 0, dropped: 0, failed: 0 }),
         processOutbox: async () => {
           calls.push('outbox');
@@ -177,6 +182,46 @@ describe('worker runner', () => {
     expect(result.periods).toEqual({ materialized: null, published: { published: 2, failed: 0 } });
     expect(result.errors).toEqual({ periods: 'XX001' });
     expect(result.receipts).toEqual({ checked: 0, invalid: 0 });
+  });
+
+  it('a publish that fails for some periods, or a materialize that throws for a branch, is a periods step error', async () => {
+    const quiet = {
+      emitDueReminders: async () => ({ emitted: 0, obsolete: 0, dropped: 0, failed: 0 }),
+      processOutbox: async () => ({ processed: 0, failed: 0 }),
+      dispatchPush: async () => ({ planned: 0, accepted: 0, suppressed: 0, retried: 0, failed: 0, invalid: 0, stale: 0 }),
+      checkReceipts: async () => ({ checked: 0, invalid: 0 }),
+    };
+    const publishFailed = await runOnce({
+      ...deps(new FakeTransport()),
+      steps: {
+        ...quiet,
+        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: [], failures: [] }),
+        publishDuePeriods: async () => ({ published: 1, failed: 2 }),
+      },
+    });
+    expect(publishFailed.errors).toEqual({ periods: 'PUBLICATION_FAILED' });
+    expect(publishFailed.periods?.published).toEqual({ published: 1, failed: 2 });
+
+    const materializeFailed = await runOnce({
+      ...deps(new FakeTransport()),
+      steps: {
+        ...quiet,
+        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: ['CONFIGURATION_INCOMPLETE'], failures: ['40001'] }),
+        publishDuePeriods: async () => ({ published: 0, failed: 0 }),
+      },
+    });
+    expect(materializeFailed.errors).toEqual({ periods: '40001' });
+
+    // CONFIGURATION_INCOMPLETE alone stays a note, not a step error
+    const note = await runOnce({
+      ...deps(new FakeTransport()),
+      steps: {
+        ...quiet,
+        materializePeriods: async () => ({ periods: 0, jobs: 0, errors: ['CONFIGURATION_INCOMPLETE'], failures: [] }),
+        publishDuePeriods: async () => ({ published: 0, failed: 0 }),
+      },
+    });
+    expect(note.errors).toEqual({});
   });
 
   it('parseArgs: --once selects a single pass, no argument loops, anything else is rejected', () => {

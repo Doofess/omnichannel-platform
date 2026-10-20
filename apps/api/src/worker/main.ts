@@ -37,7 +37,7 @@ export type RunDeps = {
 };
 
 export type RunResult = {
-  /** `materialized.errors` (e.g. CONFIGURATION_INCOMPLETE) is a normal outcome, not a step failure. */
+  /** `materialized.errors` (e.g. CONFIGURATION_INCOMPLETE) is a normal outcome; `materialized.failures` and `published.failed` are step failures. */
   periods: { materialized: MaterializeResult | null; published: PublishResult | null } | null;
   reminders: EmitResult | null;
   outbox: { processed: number; failed: number } | null;
@@ -83,6 +83,10 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
       code ??= errorCode(err);
     }
     result.periods = { materialized, published };
+    // A branch whose materialization threw, or a publication that failed, is a periods step error: the operator must see it.
+    // (CONFIGURATION_INCOMPLETE is a note, not an error.) Each failed period is logged by id and code where it happens.
+    if (materialized !== null && materialized.failures.length > 0) code ??= materialized.failures[0];
+    if (published !== null && published.failed > 0) code ??= 'PUBLICATION_FAILED';
     if (code !== undefined) result.errors.periods = code;
   }
   result.reminders = await step('reminders', () => steps.emitDueReminders(deps.db, deps.clock, runId, 50, scope));

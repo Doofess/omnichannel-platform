@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Temporal } from 'temporal-polyfill';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyApiContext, connect, owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
   bookConsultantMeeting,
@@ -481,6 +481,111 @@ describe('publishDuePeriods', () => {
     const before = { windows: await windowsOf(p), events: await eventsOf(p), state: await periodState(p) };
     expect(await publish(w, LOCK1)).toEqual({ published: 0, failed: 0 });
     expect({ windows: await windowsOf(p), events: await eventsOf(p), state: await periodState(p) }).toEqual(before);
+  });
+});
+
+// ------------------------------------------------------------------------------------- failing publications
+
+/** A confirmed draft booking outside its period's dates: no window the publication stores can hold it, so publishing the period throws. */
+async function poisonPeriod(w: World, periodId: string): Promise<void> {
+  const typeId = await seedType(w.b, 'consultant_meeting', 60);
+  const { memberId } = await seedMember(w.b);
+  const manager: Actor = await managerActor(w.b);
+  await owner.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await insertAppointment(tx, w.b, {
+      memberId, staffId: w.consultant.staffId, profileId: w.consultantProfile, typeId, periodId,
+      startsAt: '2026-02-10T10:00:00+02:00', minutes: 60, accountId: manager.accountId, role: 'consultant',
+    });
+  });
+}
+const failureRow = async (periodId: string) =>
+  (await owner`
+    select attempts::int as attempts, last_error_code, last_failed_at, retry_after
+    from app.period_publish_failures where period_id = ${periodId}`)[0];
+
+describe('publication failures', () => {
+  it('a failing period is logged by id and code, recorded, and not retried before retry_after', async () => {
+    const w = await newWorld();
+    const p = await seedPeriod(w.b, w.consultantProfile, P1);
+    await poisonPeriod(w, p);
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void logged.push(args.join(' ')));
+    try {
+      expect(await publish(w, LOCK1)).toEqual({ published: 0, failed: 1 });
+    } finally {
+      spy.mockRestore();
+    }
+    const first = await failureRow(p);
+    expect(first).toMatchObject({ attempts: 1 });
+    expect(first!['last_error_code']).toMatch(/^[A-Z0-9_]{4,64}$/);
+    expect(iso(first!['last_failed_at'])).toBe(LOCK1);
+    expect(iso(first!['retry_after'])).toBe('2026-01-02T10:02:00Z'); // 2^1 minutes
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toContain(p);
+    expect(logged[0]).toContain(first!['last_error_code'] as string);
+    expect(logged[0]).not.toMatch(/outside|violates|detail/i); // a code, never the message
+    expect((await periodState(p)).state).toBe('draft');
+
+    // inside the backoff the period is not even a candidate
+    expect(await publish(w, '2026-01-02T10:01:59Z')).toEqual({ published: 0, failed: 0 });
+    expect((await failureRow(p))!['attempts']).toBe(1);
+    // after it the period is tried again and the backoff doubles
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await publish(w, '2026-01-02T10:02:00Z')).toEqual({ published: 0, failed: 1 });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const second = await failureRow(p);
+    expect(second!['attempts']).toBe(2);
+    expect(iso(second!['retry_after'])).toBe('2026-01-02T10:06:00Z'); // 2^2 minutes
+  });
+
+  it('the backoff is capped at one hour', async () => {
+    const w = await newWorld();
+    const p = await seedPeriod(w.b, w.consultantProfile, P1);
+    await poisonPeriod(w, p);
+    await owner`
+      insert into app.period_publish_failures (organization_id, branch_id, period_id, attempts, last_error_code, last_failed_at, retry_after)
+      values (${w.b.orgId}, ${w.b.branchId}, ${p}, 9, 'SOME_CODE', '2026-01-02T10:00:00Z', '2026-01-02T10:00:00Z')`;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await publish(w, '2026-01-02T10:00:00Z')).toEqual({ published: 0, failed: 1 });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    const row = await failureRow(p);
+    expect(row!['attempts']).toBe(10);
+    expect(iso(row!['retry_after'])).toBe('2026-01-02T11:00:00Z');
+  });
+
+  it('with a small limit an older failing period does not block a newer due one', async () => {
+    const w = await newWorld();
+    const bad = await seedPeriod(w.b, w.consultantProfile, P1); // locks first
+    const good = await seedPeriod(w.b, w.trainerProfile, P2);
+    await poisonPeriod(w, bad);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await publish(w, '2026-01-16T09:00:00Z', 1)).toEqual({ published: 0, failed: 1 });
+      expect((await periodState(good)).state).toBe('draft');
+      expect(await publish(w, '2026-01-16T09:00:00Z', 1)).toEqual({ published: 1, failed: 0 });
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect((await periodState(good)).state).toBe('published_locked');
+    expect((await periodState(bad)).state).toBe('draft');
+  });
+
+  it('materialize reports a branch exception by code, never by message', async () => {
+    const w = await newWorld();
+    const boom = async (): Promise<Temporal.Instant> => {
+      throw Object.assign(new Error('secret detail 4711'), { code: 'XX777' });
+    };
+    const out = await materializePeriods(wdb, boom, { branchId: w.b.branchId });
+    expect(out.failures).toEqual(['XX777']);
+    expect(JSON.stringify(out)).not.toContain('secret');
+    expect(out.errors).toEqual([]);
   });
 });
 

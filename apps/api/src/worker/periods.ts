@@ -24,7 +24,29 @@ const TS = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
 
 type ProfileRow = { id: string; organization_id: string; branch_id: string; provider_kind: 'trainer' | 'consultant' };
 
-export type MaterializeResult = { periods: number; jobs: number; errors: string[] };
+/**
+ * `errors` are notes of a normal outcome (CONFIGURATION_INCOMPLETE); `failures` are error codes of branches whose
+ * materialization threw, a step error for the runner.
+ */
+export type MaterializeResult = { periods: number; jobs: number; errors: string[]; failures: string[] };
+
+/**
+ * A code for a log line or a stored column, never a message: the SQLSTATE of a database error (drizzle wraps it, so the
+ * cause is read too), or the code a worker function raised with RAISE ... MESSAGE = 'SOME_CODE' (SQLSTATE P0001), or the
+ * code of a DomainError.
+ */
+export function failureCode(err: unknown, fallback = 'STEP_ERROR'): string {
+  let e: unknown = err;
+  for (let depth = 0; depth < 4 && e !== null && typeof e === 'object'; depth += 1) {
+    const { code, message, cause } = e as { code?: unknown; message?: unknown; cause?: unknown };
+    if (typeof code === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(code)) {
+      if (code === 'P0001' && typeof message === 'string' && /^[A-Z][A-Z0-9_]{2,63}$/.test(message)) return message;
+      return code;
+    }
+    e = cause;
+  }
+  return fallback;
+}
 
 /**
  * Creates the missing draft periods of every bookable provider whose lock instant is still ahead, and a `provider_lock`
@@ -45,7 +67,7 @@ export async function materializePeriods(
     return [...rows];
   });
 
-  const result: MaterializeResult = { periods: 0, jobs: 0, errors: [] };
+  const result: MaterializeResult = { periods: 0, jobs: 0, errors: [], failures: [] };
   for (const branch of branches) {
     try {
       const one = await withWorker(db, (tx) => materializeBranch(tx, branch.organization_id, branch.branch_id, clock, horizonDays));
@@ -53,8 +75,9 @@ export async function materializePeriods(
       result.jobs += one.jobs;
       for (const e of one.errors) if (!result.errors.includes(e)) result.errors.push(e);
     } catch (e) {
-      const code = e instanceof DomainError ? e.code : e instanceof Error ? e.message : String(e);
-      if (!result.errors.includes(code)) result.errors.push(code);
+      // a real exception is a step error (the runner reports it), not a note; only the code is kept
+      const code = failureCode(e);
+      if (!result.failures.includes(code)) result.failures.push(code);
     }
   }
   return result;
@@ -67,7 +90,7 @@ async function materializeBranch(
   clock: WorkerClock,
   horizonDays: number,
 ): Promise<MaterializeResult> {
-  const out: MaterializeResult = { periods: 0, jobs: 0, errors: [] };
+  const out: MaterializeResult = { periods: 0, jobs: 0, errors: [], failures: [] };
   const now = await clock(tx);
   const today = localDateOf(now, PILOT_TIME_ZONE);
   const settings = await tx.execute<{ anchor: string | null }>(sql`
@@ -144,8 +167,10 @@ type PeriodDetail = {
 
 /**
  * One pass over the draft periods whose lock instant has passed, oldest lock first. `clock` is read inside each period's
- * transaction after its locks (X5). `runId` names the pass for logs. A period whose transaction throws stays a due draft
- * and is tried again by the next pass.
+ * transaction after its locks (X5). `runId` names the pass for logs. A period whose transaction throws stays a due draft:
+ * the failure is logged by period id and error code, recorded in app.period_publish_failures (in a transaction of its
+ * own, the failed one rolled back) and the period is skipped until its retry_after, min(2^attempts minutes, 1 hour), so
+ * a few periods that always fail cannot occupy the whole candidate limit.
  */
 export async function publishDuePeriods(
   db: WorkerDb,
@@ -157,10 +182,12 @@ export async function publishDuePeriods(
   const candidates = await withWorker(db, async (tx) => {
     const now = await clock(tx);
     const rows = await tx.execute<{ id: string }>(sql`
-      select id::text as id from app.availability_periods
-      where state = 'draft' and locks_at <= ${now.toString()}::timestamptz
-        and (${opts.branchId ?? null}::uuid is null or branch_id = ${opts.branchId ?? null}::uuid)
-      order by locks_at, id limit ${limit}`);
+      select p.id::text as id from app.availability_periods p
+      where p.state = 'draft' and p.locks_at <= ${now.toString()}::timestamptz
+        and (${opts.branchId ?? null}::uuid is null or p.branch_id = ${opts.branchId ?? null}::uuid)
+        and not exists (select 1 from app.period_publish_failures f
+                        where f.period_id = p.id and f.retry_after > ${now.toString()}::timestamptz)
+      order by p.locks_at, p.id limit ${limit}`);
     return rows.map((r) => r.id);
   });
 
@@ -168,11 +195,28 @@ export async function publishDuePeriods(
   for (const id of candidates) {
     try {
       if (await withWorker(db, (tx) => publishOne(tx, id, clock))) result.published += 1;
-    } catch {
+    } catch (err) {
       result.failed += 1;
+      const code = failureCode(err, 'PUBLISH_ERROR');
+      console.error(`worker period publish failed: ${id} ${code}`);
+      await withWorker(db, (tx) => recordFailure(tx, id, code, clock)).catch(() => undefined); // the next pass retries anyway
     }
   }
   return result;
+}
+
+/** Upserts the failure row: attempts + 1 and the next try after min(2^attempts minutes, 1 hour). */
+async function recordFailure(tx: Tx, id: string, code: string, clock: WorkerClock): Promise<void> {
+  const now = (await clock(tx)).toString();
+  await tx.execute(sql`
+    insert into app.period_publish_failures as f
+      (organization_id, branch_id, period_id, attempts, last_error_code, last_failed_at, retry_after)
+    select p.organization_id, p.branch_id, p.id, 1, ${code}, ${now}::timestamptz,
+           ${now}::timestamptz + interval '2 minutes'
+    from app.availability_periods p where p.id = ${id}::uuid
+    on conflict (period_id) do update
+      set attempts = f.attempts + 1, last_error_code = excluded.last_error_code, last_failed_at = excluded.last_failed_at,
+          retry_after = excluded.last_failed_at + least(power(2, f.attempts + 1), 60) * interval '1 minute'`);
 }
 
 /** Locks, snapshots and publishes one period; false when another pass got there first or the lock is not yet due. */
