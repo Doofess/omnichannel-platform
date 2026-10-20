@@ -1,0 +1,56 @@
+# systemd unit for the notification/publication worker (D184, docs/pilot/WORKER_HOME_HOST.md).
+# Install: sudo cp deploy/worker/omni-worker.service /etc/systemd/system/omni-worker.service
+# Paths below assume: clone at /opt/omni-worker/app, pnpm at /usr/local/bin/pnpm (check with: command -v pnpm).
+
+[Unit]
+Description=Omni-channel notification and publication worker
+# Wait until the network is configured, so the first database connection does not fail at boot.
+After=network-online.target
+Wants=network-online.target
+# Without these, a crash loop at boot could hit systemd's default start limit (5 in 10 s) and give up for good.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# Never root. The user is created in the guide with: useradd --system ...
+User=omni-worker
+Group=omni-worker
+WorkingDirectory=/opt/omni-worker/app
+# DB password and push token key live here (root-owned, mode 600). systemd reads it as root before dropping privileges.
+EnvironmentFile=/etc/omni-worker/worker.env
+# The pnpm shim is a Node script ("#!/usr/bin/env node"), so Node must be on PATH. systemd services get a tiny default PATH.
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# Runs the same command as "pnpm worker": the 15 s loop, never --once.
+ExecStart=/usr/local/bin/pnpm worker
+
+# The worker logs to stdout/stderr; journald collects it (journalctl -u omni-worker).
+# Come back 10 s after any exit (crash, bad config, DB outage at start). Always, even after a clean exit.
+Restart=always
+RestartSec=10
+
+# On "systemctl stop" the worker gets SIGTERM, finishes the current pass, closes the DB connection and exits.
+KillSignal=SIGTERM
+# A pass is capped by the login's 60 s transaction_timeout, plus a few seconds to close the connection; 90 s is well above that.
+# After this, systemd sends SIGKILL.
+TimeoutStopSec=90
+
+# Hardening ------------------------------------------------------------------
+# The process and its children can never gain privileges (no setuid tricks).
+NoNewPrivileges=true
+# /usr, /boot and /etc become read-only for this service; only ReadWritePaths below stay writable.
+ProtectSystem=strict
+# pnpm/corepack keep their cache and state in the user's home (/var/lib/omni-worker); the clone is under /opt and
+# pnpm may write inside it (node_modules metadata). Nothing else needs to be writable.
+ReadWritePaths=/var/lib/omni-worker /opt/omni-worker
+# The service sees no /home, /root or /run/user. Safe because the clone is in /opt and the service user's home is /var/lib.
+# If you put the clone under /home instead, change this to "read-only" or move the clone.
+ProtectHome=true
+# Private /tmp and /var/tmp, invisible to other programs.
+PrivateTmp=true
+# Extra low-risk restrictions: no changing kernel settings, no device access.
+ProtectKernelTunables=true
+ProtectControlGroups=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
