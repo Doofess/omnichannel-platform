@@ -14,10 +14,36 @@ import {
   type Attempt,
   type Issued,
 } from '../sms/challenges.js';
-import { ISSUE_RESPONSE_FLOOR_MS } from '../sms/limits.js';
+import { ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../sms/limits.js';
 
 const PHONE = /^\+[1-9]\d{7,14}$/;
 const CODE = /^\d{6}$/;
+
+/**
+ * Waits for a provider send for at most `deadlineMs`. A failure or a timeout is logged, never answered (D181): an error
+ * only a registered number can produce would tell the caller that the number is registered. The user resends.
+ */
+async function sendQuietly(send: Promise<void>, deadlineMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<'late'>((resolve) => {
+    timer = setTimeout(() => resolve('late'), deadlineMs);
+  });
+  const outcome = send.then(
+    () => 'sent' as const,
+    (err: unknown) => {
+      const code = err instanceof DomainError ? err.code : 'UNEXPECTED';
+      console.error(JSON.stringify({ level: 'error', event: 'sms_send_failed', code }));
+      return 'failed' as const;
+    },
+  );
+  try {
+    if ((await Promise.race([outcome, late])) === 'late') {
+      console.error(JSON.stringify({ level: 'error', event: 'sms_send_slow', deadline_ms: deadlineMs }));
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Runs `fn`, then waits until `ms` have passed since the start, whether it returned or threw. The wait comes after the
  * transaction has finished, so no connection is held while waiting. */
@@ -36,7 +62,7 @@ async function atLeast<T>(ms: number, fn: () => Promise<T>): Promise<T> {
  * signed-in user); the API owns the challenge row, the attempt cap, the resend and hourly limits, and the
  * account's verified phone. Mounted behind the auth and acting-role middleware.
  */
-export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFloorMs'>): Hono<AppEnv> {
+export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFloorMs' | 'smsSendDeadlineMs'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.post('/', async (c) => {
@@ -52,10 +78,12 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
         { phone_e164: phone },
         async (tx, _op, issued) => {
           // D181 (SMS pumping): the challenge row and every limit count any number, but only a number staff
-          // registered (or recorded for staff) is sent a code. The response is identical either way; verifying an
-          // unsent challenge fails like a wrong code.
+          // registered (or recorded for staff) is sent a code. The response is identical either way, including a
+          // failed or slow send; verifying an unsent challenge fails like a wrong code.
           const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
-          if (eligible[0]?.ok === true) await deps.verify.requestPhoneChange(token, phone);
+          if (eligible[0]?.ok === true) {
+            await sendQuietly(deps.verify.requestPhoneChange(token, phone), deps.smsSendDeadlineMs ?? ISSUE_SEND_DEADLINE_MS);
+          }
           return {
             status: 201,
             data: { challenge_id: issued.id, expires_at: issued.expiresAt, resend_after: issued.resendAfter },
@@ -63,8 +91,6 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
         },
         {
           prepare: (tx) => startChallenge(tx, { purpose: 'phone_attach', phoneE164: phone }),
-          // A send whose outcome is unknown is not repeated under the same key.
-          recordCodes: ['SMS_UNAVAILABLE'],
           onReject: failIssue,
         },
       ),

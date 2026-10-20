@@ -13,7 +13,11 @@ export const MAX_ATTEMPTS = 5;
 export const MAX_PER_HOUR = 5;
 /**
  * The least time an issue request takes, sent or not (D181). Only registered numbers reach the SMS provider, so without
- * a floor the response time would tell a caller whether a number belongs to the gym. Keep it above the provider's usual
- * send latency.
+ * a floor the response time would tell a caller whether a number belongs to the gym.
  */
-export const ISSUE_RESPONSE_FLOOR_MS = 2000;
+export const ISSUE_RESPONSE_FLOOR_MS = 2500;
+/**
+ * How long the issue request waits for the provider's send. It stays below the floor, so a slow send cannot stretch the
+ * response past it; a send still running then finishes in the background.
+ */
+export const ISSUE_SEND_DEADLINE_MS = 2000;

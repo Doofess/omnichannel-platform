@@ -33,6 +33,8 @@ export interface AppDeps {
   now?: () => Date;
   /** Overrides ISSUE_RESPONSE_FLOOR_MS (tests use 0). */
   smsIssueFloorMs?: number;
+  /** Overrides ISSUE_SEND_DEADLINE_MS. */
+  smsSendDeadlineMs?: number;
   /** The passkey boundary; without one every passkey route answers AUTH_METHOD_UNAVAILABLE. */
   passkey?: PasskeyProvider;
 }
