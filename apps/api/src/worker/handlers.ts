@@ -321,7 +321,7 @@ const availabilityPublished: Handler = async (ctx) => {
 };
 
 /**
- * reminder.due (ง4.5, X4, D174, D178): under a share lock on the appointment, re-check the verdict at handling time, then
+ * reminder.due (ยง4.5, X4, D174, D178): under a share lock on the appointment, re-check the verdict at handling time, then
  * give the member and the appointment's current provider their inbox row. `not_before` is the job's `deliver_after`, so a
  * reminder held to 07:00 is shown from 07:00. An obsolete or late verdict writes nothing (the job is already `emitted`).
  */
@@ -357,8 +357,11 @@ const reminderDue: Handler = async (ctx) => {
               ${JSON.stringify(args)}::text::jsonb, 'appointment', ${appointmentId}::uuid, ${deliverAfter.toString()}::timestamptz)
       on conflict do nothing`);
   };
-  // X9: an unbound member still gets the row; an account whose access is revoked does not. Staff need an active grant.
-  if (member !== null && provider !== null && !member.accountBlocked) await give({ memberId: member.id }, provider.displayName);
+  // X9: an unbound member still gets the row; an account whose access is revoked does not. Staff need an active grant,
+  // but a provider who lost it does not cost the member their reminder: the name is read on its own (Codex T4).
+  if (member !== null && !member.accountBlocked) {
+    await give({ memberId: member.id }, await staffName(tx, appt.providerStaffId));
+  }
   if (provider !== null && member !== null) await give({ staffId: provider.id }, member.displayName);
 };
 
