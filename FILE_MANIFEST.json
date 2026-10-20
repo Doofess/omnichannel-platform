@@ -35,8 +35,8 @@
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 4441,
-      "sha256": "8206f7505541deddf12a2686bd198efc228529f620daf4764108f74ae81a1a9d"
+      "bytes": 4478,
+      "sha256": "b18dbca1c8ad48a41de38c8c74c654c17ecd6e6d396e32d2bf4688f1eed00091"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -52,6 +52,16 @@
       "path": "apps/api/src/auth/session.ts",
       "bytes": 3071,
       "sha256": "cba36e12ef368537113872c69f901c8877eaedea224be1dd8aba7166fae29803"
+    },
+    {
+      "path": "apps/api/src/availability/edit.ts",
+      "bytes": 14364,
+      "sha256": "7ffa3441bcb085de4944e522df02aa667acc2c92fdc8d3c29f77b5df6d6495f9"
+    },
+    {
+      "path": "apps/api/src/availability/load.ts",
+      "bytes": 4491,
+      "sha256": "b840a46731bd8ff7f87f65e9e44c8e757e84d99b63142b6cb45ca0c433bcc26c"
     },
     {
       "path": "apps/api/src/booking/assemble.ts",
@@ -70,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/containment.ts",
-      "bytes": 3328,
-      "sha256": "14b647284d456526e18391d71fb4685e6e3b5aa20e3b588780c654de17921365"
+      "bytes": 4651,
+      "sha256": "1387ac3a3cb2c370e87170a1bb3de885ce01200967b57bba30b2314ff9b2db4e"
     },
     {
       "path": "apps/api/src/booking/load.ts",
@@ -80,8 +90,8 @@
     },
     {
       "path": "apps/api/src/booking/move.ts",
-      "bytes": 15288,
-      "sha256": "c03d8d99930ce182aff9fd6b4a156c26eac509dab18e345516dbbf53684dd34c"
+      "bytes": 16901,
+      "sha256": "9a454812a136eafbcaf8e652696527ba6a9c436f4b33b1d72a8bab539f57ca92"
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
@@ -120,8 +130,8 @@
     },
     {
       "path": "apps/api/src/http/problem.ts",
-      "bytes": 7683,
-      "sha256": "f3d5443c916336590a001da8f817db2c5257f79003954d4eb4e2fe8e3400bee5"
+      "bytes": 8377,
+      "sha256": "99c4c179d75e53ea49c96dc5f9d7358bf1a5e5c619ae8aab6c5b30a0d51e47d0"
     },
     {
       "path": "apps/api/src/http/respond.ts",
@@ -204,6 +214,11 @@
       "sha256": "b84ce83d030e62c658712b91281bb5c2aada8a06149aafa94ad1670720829614"
     },
     {
+      "path": "apps/api/src/routes/provider-availability.ts",
+      "bytes": 16107,
+      "sha256": "8b1f002704659625aaf1b08458b9e02f8e86d7a6e0e7e2270cf0f144a99c2ccc"
+    },
+    {
       "path": "apps/api/src/routes/staff.ts",
       "bytes": 5069,
       "sha256": "80a9831dc692a802c17e1b57499c2f8d59836416eeddd819b57055b958d5879f"
@@ -245,8 +260,8 @@
     },
     {
       "path": "apps/api/src/worker/periods.ts",
-      "bytes": 13262,
-      "sha256": "251979567a279857ada616d8030f4b0df7da8e91f4e596633af05f5185327036"
+      "bytes": 13666,
+      "sha256": "c795ecb8244a5c3b35b5d18ee07e5d113de39806e47a00fe1192bf2e76e3e7d2"
     },
     {
       "path": "apps/api/src/worker/push.ts",
@@ -347,6 +362,21 @@
       "path": "apps/api/test/problem.test.ts",
       "bytes": 6144,
       "sha256": "4dbd8ab1f546a490365f515e08a355d2d2c622fa432484d96dbbc633c21fb7fe"
+    },
+    {
+      "path": "apps/api/test/provider-availability-read.test.ts",
+      "bytes": 10147,
+      "sha256": "a1739db1b51655a111fbf46310d6fd87c9b7a9677e08b4642ba2e40b3063dacc"
+    },
+    {
+      "path": "apps/api/test/provider-availability-write.test.ts",
+      "bytes": 30170,
+      "sha256": "43180ded7ae4d4188f8a86a0dd1aef2e4789f526c9048a72b5f0f886917800a1"
+    },
+    {
+      "path": "apps/api/test/provider-settings-write.test.ts",
+      "bytes": 11899,
+      "sha256": "73d501a21fd0695342c39070e21ebd5cc07523bd41b415449ae75bbd3dc6c12b"
     },
     {
       "path": "apps/api/test/route-guard.test.ts",
@@ -610,8 +640,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 20214,
-      "sha256": "e200398eaa3fd5b6245ab7c7e79a733da741d765226bc5839ffda1985c2488fc"
+      "bytes": 20337,
+      "sha256": "99405ed9ec9f7514c0cb861f7ba4a4ee528cd254ddec37dfd31a9ba86838c427"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -625,8 +655,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 147663,
-      "sha256": "b4924f4341b46573cc7d0595a820ee84c068e13ae8500d5b371b6d7cd02efc8c"
+      "bytes": 149857,
+      "sha256": "1d973d248e10af1bc568b18d7e6a6fa34d302c221a5fdbcb0d09d078d2eb35f1"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -660,8 +690,8 @@
     },
     {
       "path": "docs/pilot/SCREEN_JOURNEYS.md",
-      "bytes": 21872,
-      "sha256": "5aa82ce7311908fccaf742dceb86ae77b5c59df26eb59d61c7f530d73f694982"
+      "bytes": 22178,
+      "sha256": "2849778325766db1744399c7aa350080aed29dacfdb2f5a3e7515c544a4e9e0e"
     },
     {
       "path": "docs/pilot/SMS_AND_SIGNIN_RESEARCH.md",
@@ -735,8 +765,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 21904,
-      "sha256": "00bd68a15bd70447b3fbefa26d5979b946190fa757738dcd0edcbbf2106a558a"
+      "bytes": 21859,
+      "sha256": "f5121ef313cf94e97f8328838533c0b20d0628cff9c5bd819e8d99639db27553"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -790,8 +820,13 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 55529,
-      "sha256": "919df16ecbe58e94b3efae79d50e02f2d24fbcc20c70894831ac43b00e606523"
+      "bytes": 57041,
+      "sha256": "07b561831308f491650a1d82348494e4770b1dab7973223f7d5be3ae5a897988"
+    },
+    {
+      "path": "FILE_MANIFEST.json",
+      "bytes": 49682,
+      "sha256": "143e8d4255422c2af98f2df4c144f134a984435b0dc82e08a068b0e018425316"
     },
     {
       "path": "package.json",
@@ -802,6 +837,11 @@
       "path": "packages/booking-domain/package.json",
       "bytes": 203,
       "sha256": "b08d8aed83b0ce4d5d14484eb039a635dc33865490817d943790f98a5233328a"
+    },
+    {
+      "path": "packages/booking-domain/src/availability-edit.ts",
+      "bytes": 3216,
+      "sha256": "ef5be95b10c1305ff6f65aa9bd14f9047cc457f7aa2544f6809b5c940aa6f2e3"
     },
     {
       "path": "packages/booking-domain/src/availability.ts",
@@ -825,8 +865,8 @@
     },
     {
       "path": "packages/booking-domain/src/index.ts",
-      "bytes": 421,
-      "sha256": "d0219c1401dd69b8dbd544f9dea66b56001da6cb20acc798d7327f8772beb800"
+      "bytes": 448,
+      "sha256": "4ebb9f4cc30183e995db93a5fa049a37c7a14c7f935cf4b6944efb7334320279"
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
@@ -872,6 +912,11 @@
       "path": "packages/booking-domain/src/time.ts",
       "bytes": 1408,
       "sha256": "72d80683c2cb57a31798e10123dd8259dd953d592fcb9d5684e823ced3f4b958"
+    },
+    {
+      "path": "packages/booking-domain/test/availability-edit.test.ts",
+      "bytes": 3988,
+      "sha256": "4c9bd742ee148b88a0e669bca523613b4c33c7966613bc8fdcfc91b87596e5b3"
     },
     {
       "path": "packages/booking-domain/test/availability.test.ts",
@@ -1164,6 +1209,11 @@
       "sha256": "211f7f2e717e50fb3644f2b433d7b0e307048d7acdec3cd87bfa7b58286c4996"
     },
     {
+      "path": "supabase/migrations/20261020000500_provider_availability_edits.sql",
+      "bytes": 19295,
+      "sha256": "8c946334b84ab7c431f4b070f8c4c837c910d731c69e80d87692bec1fe0f5076"
+    },
+    {
       "path": "tests/integration/db/actor-context.test.ts",
       "bytes": 13540,
       "sha256": "1c7408693e92bee59ba4615f1140935cfea7ecd186ed75b3ef52d365738070e3"
@@ -1284,6 +1334,11 @@
       "sha256": "6f9be7eeccb6c0fe4802f185729c7cb4707084304255b7afb9b286c46624467e"
     },
     {
+      "path": "tests/integration/db/provider-availability-edits.test.ts",
+      "bytes": 39825,
+      "sha256": "c192d3d1a5ced5d86f8f9ac7f707ed4c2dd858e321af4827f11b948eb488c962"
+    },
+    {
       "path": "tests/integration/db/push-token-transfer.test.ts",
       "bytes": 4794,
       "sha256": "a5bb0d1c41e1bf6b415717aff68cf0dc2316cf33ff689d2a16b38ec93ba66d05"
@@ -1300,8 +1355,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 56614,
-      "sha256": "15531bcfdc21508597f1e890d9ccfc885b4f3f3712bc9c7007958661c9f60d72"
+      "bytes": 58117,
+      "sha256": "f287e21e7ad6f457b8c9a3092835ac0c5b49eab622deb30aecbb4a79c28fe4dc"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",

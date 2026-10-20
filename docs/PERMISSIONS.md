@@ -14,13 +14,13 @@
 | Enter purchased workout count / first trainer assignment | No | No | Yes (D101) | No | Yes (D103) |
 | Reassign member trainer | No | No | Yes (D124) | No | Yes (D124) |
 | Move/cancel consultant meeting | No | No | Before start has passed only (D141); own meeting, confirm and notify member (D122) | Before start has passed only (D141); confirm and notify member (D122) | Yes within scope, confirm and notify member (D122) |
-| Default/per-period provider availability | No | Own; weekly (D106) | Own; weekly, two weeks ahead (D106/D183) | No | Managed scope; lock override not specified |
+| Default/per-period provider availability | No | Own; weekly (D106) | Own; weekly, two weeks ahead (D106/D183) | Reads consultant periods (R-05); never edits | Managed branch, unlocked drafts, reason + audit (D185) |
 | Register member phone | No | Yes | Yes | Yes | Yes (D094) |
 | Revoke admission / set active-inactive / in-person recovery | No | No | No | No | Yes; audited, revoke old sessions/passkeys on recovery (D094/D097) |
 | Add/deactivate staff; grant/remove multiple roles | No | No | No | No | Yes within scope (D137) |
 | Approve import validation report | No | No | No | No | Yes (D140); operator runs batch outside app |
 | Manage type catalog | No | No | No | No | Yes (D099) |
-| Set trainee self-booking minimum notice | No | Own setting only, 6–36 h (D114) | No | No | No; only trainer changes it (D114) |
+| Set trainee self-booking minimum notice; trainer WhatsApp contact preferences | No | Own setting only, 6–36 h (D114); own contact (D104) | No | No | No; only the trainer changes them (D114/D104) |
 | Set optional package expiry / extend expiry | No | No | Set optional expiry (D115) | No | Extend expiry (D115) |
 | Open prepared appointment WhatsApp reminder | No | Own trainee appointment; contact scope (D116) | No grant in D116 | No grant in D116 | No additional grant in D116 |
 | Change appointment duration | No | Authorized appointment | Authorized appointment | Authorized consultant appointment | Managed scope (D099) |
