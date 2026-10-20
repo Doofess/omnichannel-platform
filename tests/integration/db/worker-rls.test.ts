@@ -220,6 +220,26 @@ describe('worker role', () => {
     );
   });
 
+  it('worker reads appointment columns but never the free-text cancel_reason (Codex T1 review)', async () => {
+    await withWorker(async (tx) => {
+      await tx`select id, member_id, provider_staff_id, kind, starts_at, status, version, cancel_return_credit
+               from app.appointments limit 1`;
+    });
+    await expectSqlState(withWorker((tx) => tx`select cancel_reason from app.appointments limit 1`), '42501');
+  });
+
+  it('worker takes a share lock on an appointment through app.worker_lock_appointment; app_api cannot', async () => {
+    await withWorker(async (tx) => {
+      await tx`select app.worker_lock_appointment(${randomUUID()}::uuid)`;
+    });
+    const b = await seedBranch();
+    const actor = await managerActor(b);
+    await expectRule(
+      asApi({ orgId: b.orgId, branchId: b.branchId, actor }, (tx) => tx`select app.worker_lock_appointment(${randomUUID()}::uuid)`),
+      'FORBIDDEN',
+    );
+  });
+
   it('app_api still cannot read reminder_jobs', async () => {
     const b = await seedBranch();
     const { profileId } = await seedProvider(b, 'trainer');
