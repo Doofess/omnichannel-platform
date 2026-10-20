@@ -13,6 +13,7 @@ function testDeps(): AppDeps {
       SUPABASE_JWT_ISSUER: 'http://127.0.0.1:54321/auth/v1',
       SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
       REQUEST_DIGEST_KEY: 'k'.repeat(32),
+      PUSH_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
       VERIFY_MODE: 'fake',
       APPLE_ENABLED: false,
     },

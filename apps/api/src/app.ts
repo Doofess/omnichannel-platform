@@ -9,6 +9,7 @@ import { admissionRoutes } from './routes/admission.js';
 import { bookingContactRoutes } from './routes/booking-contact.js';
 import { bookingReadRoutes } from './routes/booking-read.js';
 import { bookingWriteRoutes } from './routes/booking-write.js';
+import { deviceRoutes } from './routes/devices.js';
 import { importRoutes } from './routes/imports.js';
 import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
@@ -79,6 +80,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', configurationRoutes(deps));
   app.route('/api/v1', accountRoutes(deps));
   app.route('/api/v1', passkeyRoutes(deps));
+  app.route('/api/v1', deviceRoutes(deps));
   app.route('/api/v1', importRoutes(deps));
   // before the read routes: /appointments/outside-branch-hours must not be taken for /appointments/:id
   app.route('/api/v1', bookingContactRoutes(deps));
