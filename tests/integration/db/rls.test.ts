@@ -13,6 +13,7 @@ import {
   expectRule,
   expectSqlState,
   owner,
+  withWorker,
 } from './support/db.js';
 import {
   type Actor,
@@ -1040,9 +1041,9 @@ describe('availability triggers under app_api', () => {
     const b = await seedBranch();
     const trainer = await seedProvider(b, 'trainer');
     const consultant = await seedProvider(b, 'consultant');
-    const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
+    // D186: app_api no longer creates periods; the worker does, so the kind check is exercised through its role
     const run = (profileId: string, startsOn: string, kind: PeriodKind) =>
-      asApi(ctx, (tx) => apiPeriod(tx, b, profileId, startsOn, kind));
+      withWorker((tx) => apiPeriod(tx, b, profileId, startsOn, kind));
 
     await expect(run(trainer.profileId, SUN, 'weekly')).resolves.toBeTypeOf('string');
     // D183: a weekly_ahead period for a trainer, and a weekly one for a consultant (check_period_kind reads the profile)
