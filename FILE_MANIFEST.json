@@ -135,8 +135,8 @@
     },
     {
       "path": "apps/api/src/notify/expo.ts",
-      "bytes": 3540,
-      "sha256": "cc19769e178fd6ce9013cb240ec7af8710af2447024d3c128ded6d73695d101d"
+      "bytes": 3917,
+      "sha256": "a1aeaad9cb1aef070da25605d02c27d5baa031b55e7d43f3a06d1c073a5e3921"
     },
     {
       "path": "apps/api/src/notify/token-crypto.ts",
@@ -230,8 +230,8 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 19547,
-      "sha256": "e7264f7322e58b8a6db83297a7b1043ab750d31e8f34c2409ec4e074e8b358c1"
+      "bytes": 19922,
+      "sha256": "6b8180e247e1dc27b11ed2ddb8dbc452f28623e15e0e206ec621aa2ba692652e"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -245,13 +245,13 @@
     },
     {
       "path": "apps/api/src/worker/push.ts",
-      "bytes": 23013,
-      "sha256": "48d3162120c94f4037be8799c769412432e208d929b9b896c91b8bce78d64421"
+      "bytes": 24929,
+      "sha256": "b54f98362934957e2205e86a145c84bb2fdaad951f92c054ef328c185d572b6f"
     },
     {
       "path": "apps/api/src/worker/recipients.ts",
-      "bytes": 4484,
-      "sha256": "66feca13fdc8ac603af8da345f98dba1801ca97464f0f9026c4feb282d0276d3"
+      "bytes": 4853,
+      "sha256": "f27937d772cf201d8b41391903e2c0c1068043448b1104224003e8542294cdab"
     },
     {
       "path": "apps/api/src/worker/reminders.ts",
@@ -380,18 +380,18 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 34658,
-      "sha256": "10a7b6f483ff10001c08683ad2f576143f5ba8dc4dca807b7db2cbfad36ac13d"
+      "bytes": 36999,
+      "sha256": "d086602c79064617e1c8ecc83157295d92b70905e8f7354552a4cb552f7f117a"
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
-      "bytes": 41042,
-      "sha256": "d22a89ce84dde7d512b9fab14a30105088820a7777d8b909ef16e6d68272cd8c"
+      "bytes": 46795,
+      "sha256": "7348d4a6a54881fe80f3a40ad1edd54c1b79598614bce331189ece0e585cb72f"
     },
     {
       "path": "apps/api/test/worker-reminders.test.ts",
-      "bytes": 16434,
-      "sha256": "735c07d22be628f303d1656294fb2110d2b8a48183e753fb8494be387c0ae82b"
+      "bytes": 17247,
+      "sha256": "a010adc9e5927fb9c34ffeebf4a482ea6e8703af53995ee6104fb539e8f7abd2"
     },
     {
       "path": "apps/api/test/worker-run.test.ts",
