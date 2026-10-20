@@ -94,6 +94,7 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     db: createDb(API_DATABASE_URL, { max: 4 }),
     verifyJwt: createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks: localJwks }),
     verify,
+    smsIssueFloorMs: 0,
     ...overrides,
   };
   const app = createApp(deps);

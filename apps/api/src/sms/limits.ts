@@ -11,3 +11,9 @@ export const RESEND_AFTER_MS = 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 /** Sends per rolling hour, counted separately per account and per phone number (across all sessions). */
 export const MAX_PER_HOUR = 5;
+/**
+ * The least time an issue request takes, sent or not (D181). Only registered numbers reach the SMS provider, so without
+ * a floor the response time would tell a caller whether a number belongs to the gym. Keep it above the provider's usual
+ * send latency.
+ */
+export const ISSUE_RESPONSE_FLOOR_MS = 2000;

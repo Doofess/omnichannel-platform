@@ -17,8 +17,10 @@ import { newUser as rawUser, signToken, testApp } from './support/harness.js';
 
 const { app, db, fake } = testApp();
 const disabled = testApp({ verify: new DisabledVerifyClient() });
+const padded = testApp({ smsIssueFloorMs: 400 });
 afterAll(async () => {
   await db.$client.end({ timeout: 1 });
+  await padded.db.$client.end({ timeout: 1 });
   await disabled.db.$client.end({ timeout: 1 });
 });
 beforeEach(() => {
@@ -215,6 +217,19 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     expect(await challenge(data?.['challenge_id'] as string)).toMatchObject({ state: 'open', attempts: 0, phone_e164: phone });
     // the resend wait applies to it like any other
     await expectProblem(await issue(u, unregisteredPhone()), 429, 'RATE_LIMITED');
+  });
+
+  it('every issue takes at least the response floor, sent or not, so timing does not reveal registration', async () => {
+    const elapsed = async (phone: string) => {
+      const u = await newUser();
+      const t0 = performance.now();
+      const res = await issue(u, phone, undefined, padded.app);
+      expect(res.status).toBe(201);
+      return performance.now() - t0;
+    };
+    expect(await elapsed(unregisteredPhone())).toBeGreaterThanOrEqual(400);
+    expect(await elapsed(randomPhone())).toBeGreaterThanOrEqual(400);
+    expect(padded.fake.calls).toHaveLength(1);
   });
 
   it('the hourly limits still count unregistered numbers', async () => {

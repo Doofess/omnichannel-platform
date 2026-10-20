@@ -14,16 +14,29 @@ import {
   type Attempt,
   type Issued,
 } from '../sms/challenges.js';
+import { ISSUE_RESPONSE_FLOOR_MS } from '../sms/limits.js';
 
 const PHONE = /^\+[1-9]\d{7,14}$/;
 const CODE = /^\d{6}$/;
+
+/** Runs `fn`, then waits until `ms` have passed since the start, whether it returned or threw. The wait comes after the
+ * transaction has finished, so no connection is held while waiting. */
+async function atLeast<T>(ms: number, fn: () => Promise<T>): Promise<T> {
+  const started = performance.now();
+  try {
+    return await fn();
+  } finally {
+    const rest = ms - (performance.now() - started);
+    if (rest > 0) await new Promise((resolve) => setTimeout(resolve, rest));
+  }
+}
 
 /**
  * Attaching a phone number to the account. Supabase Auth sends and checks the code (a phone change on the
  * signed-in user); the API owns the challenge row, the attempt cap, the resend and hourly limits, and the
  * account's verified phone. Mounted behind the auth and acting-role middleware.
  */
-export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv> {
+export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFloorMs'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.post('/', async (c) => {
@@ -31,27 +44,30 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
     const phone = stringField(body, 'phone_e164');
     if (!PHONE.test(phone)) throw new DomainError('PHONE_INVALID');
     const token = bearerToken(c);
-    return runIdempotent<unknown, Issued>(
-      c,
-      'phone_challenge.issue',
-      { phone_e164: phone },
-      async (tx, _op, issued) => {
-        // D181 (SMS pumping): the challenge row and every limit count any number, but only a number staff
-        // registered (or recorded for staff) is sent a code. The response is identical either way; verifying an
-        // unsent challenge fails like a wrong code.
-        const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
-        if (eligible[0]?.ok === true) await deps.verify.requestPhoneChange(token, phone);
-        return {
-          status: 201,
-          data: { challenge_id: issued.id, expires_at: issued.expiresAt, resend_after: issued.resendAfter },
-        };
-      },
-      {
-        prepare: (tx) => startChallenge(tx, { purpose: 'phone_attach', phoneE164: phone }),
-        // A send whose outcome is unknown is not repeated under the same key.
-        recordCodes: ['SMS_UNAVAILABLE'],
-        onReject: failIssue,
-      },
+    // Every outcome (sent, not sent, limited, provider failure, replay) takes the same least time (D181).
+    return atLeast(deps.smsIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS, () =>
+      runIdempotent<unknown, Issued>(
+        c,
+        'phone_challenge.issue',
+        { phone_e164: phone },
+        async (tx, _op, issued) => {
+          // D181 (SMS pumping): the challenge row and every limit count any number, but only a number staff
+          // registered (or recorded for staff) is sent a code. The response is identical either way; verifying an
+          // unsent challenge fails like a wrong code.
+          const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
+          if (eligible[0]?.ok === true) await deps.verify.requestPhoneChange(token, phone);
+          return {
+            status: 201,
+            data: { challenge_id: issued.id, expires_at: issued.expiresAt, resend_after: issued.resendAfter },
+          };
+        },
+        {
+          prepare: (tx) => startChallenge(tx, { purpose: 'phone_attach', phoneE164: phone }),
+          // A send whose outcome is unknown is not repeated under the same key.
+          recordCodes: ['SMS_UNAVAILABLE'],
+          onReject: failIssue,
+        },
+      ),
     );
   });
 
