@@ -585,7 +585,8 @@ describe('roles and grants', () => {
         // session and account rows are created by app.register_session only: no INSERT privilege at all
         ins: !SECURITY_STATE_TABLES.includes(t),
         // session_access takes no UPDATE at all; app_accounts only on two columns (asserted below)
-        upd: !appendOnly && !SECURITY_STATE_TABLES.includes(t),
+        // notification_inbox: column grant on read_at only (asserted below)
+        upd: !appendOnly && !SECURITY_STATE_TABLES.includes(t) && t !== 'notification_inbox',
         del: (CONFIG_DELETABLE as readonly string[]).includes(t),
         trunc: false,
         refs: false,
@@ -680,7 +681,7 @@ describe('roles and grants', () => {
             or has_table_privilege('service_role', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))`,
     );
     expect(tables.map((r) => r['t'])).toEqual([]);
-    // no column-level grants except the two preference columns of app_accounts (they would sidestep the
+    // no column-level grants except the two preference columns of app_accounts and notification_inbox.read_at (they would sidestep the
     // table-level matrix); security state is written by SECURITY DEFINER functions only
     const cols = await asApiRaw(
       (tx) => tx`select c.relname::text || '.' || a.attname::text as col
@@ -691,7 +692,11 @@ describe('roles and grants', () => {
                    and exists (select 1 from aclexplode(a.attacl) x where x.grantee <> 'app_worker'::regrole)
                  order by 1`,
     );
-    expect(cols.map((r) => r['col'])).toEqual(['app_accounts.form_of_address', 'app_accounts.preferred_language']);
+    expect(cols.map((r) => r['col'])).toEqual([
+      'app_accounts.form_of_address',
+      'app_accounts.preferred_language',
+      'notification_inbox.read_at',
+    ]);
     // the Data API is configured without the app schema
     const config = readFileSync(new URL('../../../supabase/config.toml', import.meta.url), 'utf8');
     const m = /^schemas\s*=\s*\[([^\]]*)\]/m.exec(config);
