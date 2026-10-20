@@ -128,7 +128,14 @@ export function inboxRoutes(deps: AppDeps): Hono<AppEnv> {
       const subject = await subjectForms(tx, p.rows);
       return { ...p, items: p.rows.map((r) => project(r, reader, subject)) };
     });
-    return okList(c, result.items, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+    // A worker transaction (≤ 60 s, transaction_timeout) stamps rows with its start and commits later: the next poll
+    // starts two minutes back, and the client drops ids it already holds (Codex T7).
+    return okList(c, result.items, {
+      next_cursor: result.next_cursor,
+      has_more: result.has_more,
+      as_of: ts(now),
+      next_since: ts(now.subtract({ minutes: 2 })),
+    });
   });
 
   routes.get('/branches/:branch_id/me/notifications/:id', async (c) => {

@@ -220,6 +220,11 @@ describe('worker role', () => {
     );
   });
 
+  it('worker sessions cannot hold a transaction open longer than 60 s (inbox since overlap, Codex T7)', async () => {
+    const [r] = await withWorker((tx) => tx`select current_setting('transaction_timeout') as t`);
+    expect(r!['t']).toBe('1min');
+  });
+
   it('worker reads appointment columns but never the free-text cancel_reason (Codex T1 review)', async () => {
     await withWorker(async (tx) => {
       await tx`select id, member_id, provider_staff_id, kind, starts_at, status, version, cancel_return_credit

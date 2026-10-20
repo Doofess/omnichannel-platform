@@ -132,6 +132,16 @@ describe('GET /branches/:branch_id/me/notifications', () => {
     expect((await list(m, 'member', '?cursor=nope')).body['code']).toBe('INVALID_CURSOR');
   });
 
+  it('a notice committed after a poll but stamped before it is returned by the next poll from next_since (Codex T7)', async () => {
+    const m = await newMember();
+    const first = await list(m, 'member');
+    const nextSince = first.body['page']['next_since'] as string;
+    expect(nextSince).toBe('2027-01-03T05:58:00Z'); // two minutes before the read: covers a worker transaction (≤ 60 s) and skew
+    // a worker transaction that began 30 s before the poll commits only after it
+    const late = await put({ member: m.memberId, created: '2027-01-03T05:59:30Z' });
+    expect(ids(await list(m, 'member', `?since=${encodeURIComponent(nextSince)}`))).toContain(late);
+  });
+
   it("a held reminder released after the client's last poll appears in the next since poll", async () => {
     const m = await newMember();
     const lastPoll = '2027-01-03T04:00:00Z';
