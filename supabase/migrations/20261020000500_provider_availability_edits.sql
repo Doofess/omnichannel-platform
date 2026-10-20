@@ -8,7 +8,9 @@
 --    role. The worker, not app_api, creates periods (D186).
 -- 3. trainer_settings is the own trainer's to write (D114); managers lose the write.
 -- 4. app.lock_availability_edit: authority, then the locks in the fixed order, then the edit window against the
---    database clock (D185).
+--    database clock (D185). The first lock is a per-profile advisory lock, shared; the period materializer takes it
+--    exclusive before it inserts periods, so a period cannot appear under an edit that has already listed the
+--    profile's drafts.
 -- 5. app.save_contact_preferences: the own trainer's WhatsApp opt-in and number, version-checked.
 
 -- 1. ownership ---------------------------------------------------------------------------------------------------
@@ -53,14 +55,19 @@ GRANT EXECUTE ON FUNCTION app.actor_owns_profile(uuid) TO app_api;
 
 -- 2. availability policies ---------------------------------------------------------------------------------------
 
--- Periods: no INSERT policy for app_api at all (the worker materializes them, D186). UPDATE: own provider or manager.
+-- Periods: no INSERT policy for app_api at all (the worker materializes them, D186). UPDATE: drafts only, own
+-- provider or manager. The WITH CHECK reads the NEW row's provider_profile_id (a lookup by the row's own id would
+-- see the stored row and let an owner re-point the period at someone else), and the column grant below leaves
+-- override_mode as the only column app_api may change.
 DROP POLICY IF EXISTS availability_periods_insert ON app.availability_periods;
 DROP POLICY IF EXISTS availability_periods_update ON app.availability_periods;
 CREATE POLICY availability_periods_update ON app.availability_periods FOR UPDATE TO app_api
-  USING (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
+  USING (organization_id = app.ctx_org() AND branch_id = app.ctx_branch() AND state = 'draft'
          AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_period(id))))
-  WITH CHECK (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
-         AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_period(id))));
+  WITH CHECK (organization_id = app.ctx_org() AND branch_id = app.ctx_branch() AND state = 'draft'
+         AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_profile(provider_profile_id))));
+REVOKE UPDATE ON app.availability_periods FROM app_api;
+GRANT UPDATE (override_mode) ON app.availability_periods TO app_api;
 
 DROP POLICY IF EXISTS availability_templates_insert ON app.availability_templates;
 DROP POLICY IF EXISTS availability_templates_update ON app.availability_templates;
@@ -73,16 +80,16 @@ CREATE POLICY availability_templates_update ON app.availability_templates FOR UP
   WITH CHECK (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
          AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_profile(provider_profile_id))));
 
--- Template windows: the DELETE policy already says this (20261019002300); INSERT and UPDATE now match it.
+-- The API sets only these columns of an existing template (the profile, kind and scope never change).
+REVOKE UPDATE ON app.availability_templates FROM app_api;
+GRANT UPDATE (explicitly_cleared, revision, initialized_from_hours_revision) ON app.availability_templates TO app_api;
+
+-- Template windows: the DELETE policy already says this (20261019002300); INSERT now matches it. The API deletes and
+-- re-inserts windows, so app_api gets no UPDATE on the window tables at all (no UPDATE policy, no privilege).
 DROP POLICY IF EXISTS availability_template_windows_insert ON app.availability_template_windows;
 DROP POLICY IF EXISTS availability_template_windows_update ON app.availability_template_windows;
 DROP POLICY IF EXISTS availability_template_windows_delete ON app.availability_template_windows;
 CREATE POLICY availability_template_windows_insert ON app.availability_template_windows FOR INSERT TO app_api
-  WITH CHECK (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
-         AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_template(template_id))));
-CREATE POLICY availability_template_windows_update ON app.availability_template_windows FOR UPDATE TO app_api
-  USING (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
-         AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_template(template_id))))
   WITH CHECK (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
          AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_template(template_id))));
 CREATE POLICY availability_template_windows_delete ON app.availability_template_windows FOR DELETE TO app_api
@@ -95,14 +102,54 @@ DROP POLICY IF EXISTS availability_override_windows_delete ON app.availability_o
 CREATE POLICY availability_override_windows_insert ON app.availability_override_windows FOR INSERT TO app_api
   WITH CHECK (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
          AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_period(period_id))));
-CREATE POLICY availability_override_windows_update ON app.availability_override_windows FOR UPDATE TO app_api
-  USING (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
-         AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_period(period_id))))
-  WITH CHECK (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
-         AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_period(period_id))));
+REVOKE UPDATE ON app.availability_template_windows, app.availability_override_windows FROM app_api;
 CREATE POLICY availability_override_windows_delete ON app.availability_override_windows FOR DELETE TO app_api
   USING (organization_id = app.ctx_org() AND branch_id = app.ctx_branch()
          AND ((SELECT app.actor_has_role('manager', true)) OR (SELECT app.actor_owns_period(period_id))));
+
+-- 2b. The override-window guard reads the period it protects. It ran as the caller, so the period's UPDATE policy
+-- (now drafts only) hid a published period from its FOR SHARE and the guard found nothing to refuse. It reads the
+-- period with the owner's rights instead; the lock it takes is the same.
+CREATE OR REPLACE FUNCTION app.guard_period_edit() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_period_id uuid;
+  v_old uuid;
+  v_new uuid;
+  v_state text;
+  v_locks_at timestamptz;
+BEGIN
+  IF TG_TABLE_NAME = 'availability_periods' THEN
+    v_state := OLD.state;
+    v_locks_at := OLD.locks_at;
+    IF v_state = 'published_locked' OR pg_catalog.clock_timestamp() >= v_locks_at THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'PERIOD_LOCKED';
+    END IF;
+    RETURN NEW;
+  END IF;
+  -- override windows: the target period, and for a move also the period the window leaves
+  IF TG_OP <> 'INSERT' THEN
+    v_old := OLD.period_id;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    v_new := NEW.period_id;
+  END IF;
+  FOR v_period_id IN
+    SELECT DISTINCT x.period_id FROM (VALUES (v_old), (v_new)) AS x (period_id)
+    WHERE x.period_id IS NOT NULL
+    ORDER BY x.period_id
+  LOOP
+    SELECT p.state, p.locks_at INTO v_state, v_locks_at
+      FROM app.availability_periods p WHERE p.id = v_period_id FOR SHARE;
+    IF FOUND AND (v_state = 'published_locked' OR pg_catalog.clock_timestamp() >= v_locks_at) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'PERIOD_LOCKED';
+    END IF;
+  END LOOP;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END
+$$;
 
 -- 3. trainer_settings (D114) -------------------------------------------------------------------------------------
 
@@ -118,12 +165,23 @@ CREATE POLICY trainer_settings_update ON app.trainer_settings FOR UPDATE TO app_
               AND (SELECT app.actor_has_role('trainer', true)));
 
 -- 4. lock_availability_edit --------------------------------------------------------------------------------------
+
+-- The per-profile advisory lock key. Edits take it shared (lock_availability_edit); the worker's period
+-- materializer takes it exclusive before inserting that profile's periods. Bookings never take it.
+CREATE FUNCTION app.availability_edit_lock_key(p_profile uuid) RETURNS bigint
+LANGUAGE sql IMMUTABLE
+SET search_path = ''
+AS $$ SELECT pg_catalog.hashtextextended('availability_edit:' OPERATOR(pg_catalog.||) p_profile::text, 0) $$;
+REVOKE ALL ON FUNCTION app.availability_edit_lock_key(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.availability_edit_lock_key(uuid) TO app_api, app_worker;
+
 -- Every template or period edit calls this first, in the edit's own transaction. SELECT ... FOR UPDATE applies the
 -- table's UPDATE policy and the owner-only locks are not the caller's to take, so the function (SECURITY DEFINER)
 -- re-verifies the caller and takes them itself.
 --
 -- Lock order, the same as app.lock_booking_scope and app.worker_lock_period take theirs, so no two of them wait on
--- each other in a cycle: the branch_pilot_settings row FOR SHARE; the period(s) FOR UPDATE, ordered by id; the
+-- each other in a cycle: the profile's advisory lock (shared; bookings never take it, the materializer takes it
+-- exclusive and holds no other lock of this list); the branch_pilot_settings row FOR SHARE; the period(s) FOR UPDATE, ordered by id; the
 -- template FOR UPDATE. A booking holds its period FOR SHARE, so an edit waits for the booking to commit and then
 -- sees it, and a booking that starts later waits for the edit. Released at commit or rollback.
 --
@@ -169,6 +227,10 @@ BEGIN
   IF NOT v_enabled THEN
     RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'PROVIDER_UNAVAILABLE';
   END IF;
+
+  -- 0. the per-profile advisory lock, shared: it waits only for a materializer that is inserting this profile's
+  --    periods, and is taken after the authority check so a stranger never waits on it
+  PERFORM pg_catalog.pg_advisory_xact_lock_shared(app.availability_edit_lock_key(p_profile));
 
   -- 1. the branch guard row
   PERFORM 1 FROM app.branch_pilot_settings s

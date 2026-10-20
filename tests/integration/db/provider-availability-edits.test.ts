@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { asApi, asApiRaw, expectRule, expectSqlState, owner } from './support/db.js';
+import { asApi, asApiRaw, expectRule, expectSqlState, owner, withWorker } from './support/db.js';
 import {
   seedBranch,
   seedBranchIn,
@@ -24,6 +24,11 @@ const FUTURE_B = '2027-01-10';
 const OVERDUE = '2026-01-04';
 
 type Staff = Actor & { staffId: string };
+/** A privilege refusal (not a row-level-security one): SQLSTATE 42501 with "permission denied". */
+async function expectDenied(p: Promise<unknown>, what: string): Promise<void> {
+  await expect(p, what).rejects.toMatchObject({ code: '42501', message: expect.stringContaining('permission denied') });
+}
+
 const ctxOf = (b: Branch, actor: Actor) => ({ orgId: b.orgId, branchId: b.branchId, actor });
 const idsOf = (rows: readonly Record<string, unknown>[]): string[] => rows.map((r) => r['period_id'] as string).sort();
 
@@ -314,6 +319,122 @@ describe('lock order against bookings', () => {
   });
 });
 
+describe('lock order against the period materializer', () => {
+  /** Runs `during` while a transaction holds app.lock_availability_edit(profile, period); always ends that transaction. */
+  async function whileEditing(
+    b: Branch,
+    actor: Actor,
+    profileId: string,
+    periodId: string | null,
+    during: () => Promise<void>,
+  ): Promise<void> {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let heldResolve!: () => void;
+    let heldReject!: (e: unknown) => void;
+    const held = new Promise<void>((resolve, reject) => {
+      heldResolve = resolve;
+      heldReject = reject;
+    });
+    const a = asApi(ctxOf(b, actor), async (tx) => {
+      await tx`select * from app.lock_availability_edit(${profileId}::uuid, ${periodId}::uuid)`;
+      heldResolve();
+      await released;
+    });
+    a.catch(heldReject);
+    try {
+      await held;
+      await during();
+    } finally {
+      release();
+      await a;
+    }
+  }
+
+  const materializerLock = (profileId: string) =>
+    withWorker(async (tx) => {
+      await tx.unsafe(`set local lock_timeout = '200ms'`);
+      await tx`select pg_advisory_xact_lock(app.availability_edit_lock_key(${profileId}::uuid))`;
+    });
+
+  it('materializer_insert_waits_for_an_inflight_edit', async () => {
+    const b = await seedBranch();
+    const t = await providerActor(b, 'trainer');
+    const period = await seedPeriod(b, t.profileId, FUTURE_A);
+    await whileEditing(b, t.actor, t.profileId, period, async () => {
+      // the worker's exclusive per-profile lock cannot be taken while the edit holds the shared one
+      await expectSqlState(materializerLock(t.profileId), '55P03');
+      // another profile is not held back
+      const other = await providerActor(b, 'trainer');
+      await expect(materializerLock(other.profileId)).resolves.toBeUndefined();
+    });
+    await expect(materializerLock(t.profileId)).resolves.toBeUndefined();
+  });
+
+  it('two_edits_of_one_profile_do_not_block_on_the_advisory_lock', async () => {
+    const b = await seedBranch();
+    const t = await providerActor(b, 'trainer');
+    const first = await seedPeriod(b, t.profileId, FUTURE_A);
+    const second = await seedPeriod(b, t.profileId, FUTURE_B);
+    await whileEditing(b, t.actor, t.profileId, first, async () => {
+      // the advisory lock is shared: a second holder gets it at once ...
+      const [got] = await asApi(ctxOf(b, t.actor), (tx) => tx`
+        select pg_try_advisory_xact_lock_shared(app.availability_edit_lock_key(${t.profileId}::uuid)) as got`);
+      expect(got).toEqual({ got: true });
+      // ... and an edit of another period of the same profile is not held back by it
+      await expect(
+        asApi(ctxOf(b, t.actor), async (tx) => {
+          await tx.unsafe(`set local lock_timeout = '200ms'`);
+          return tx`select * from app.lock_availability_edit(${t.profileId}::uuid, ${second}::uuid)`;
+        }),
+      ).resolves.toHaveLength(1);
+    });
+  });
+
+  it('a_stranger_never_waits_on_the_advisory_lock', async () => {
+    const b = await seedBranch();
+    const t = await providerActor(b, 'trainer');
+    const stranger = await providerActor(b, 'trainer');
+    const period = await seedPeriod(b, t.profileId, FUTURE_A);
+    // the exclusive lock is held by the (simulated) materializer; authority is checked before the wait
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let heldResolve!: () => void;
+    let heldReject!: (e: unknown) => void;
+    const held = new Promise<void>((resolve, reject) => {
+      heldResolve = resolve;
+      heldReject = reject;
+    });
+    const worker = withWorker(async (tx) => {
+      await tx`select pg_advisory_xact_lock(app.availability_edit_lock_key(${t.profileId}::uuid))`;
+      heldResolve();
+      await released;
+    });
+    worker.catch(heldReject);
+    try {
+      await held;
+      await expectRule(
+        asApi(ctxOf(b, stranger.actor), async (tx) => {
+          await tx.unsafe(`set local lock_timeout = '200ms'`);
+          return tx`select * from app.lock_availability_edit(${t.profileId}::uuid, ${period}::uuid)`;
+        }),
+        'FORBIDDEN',
+      );
+      // the owner, by contrast, waits for the materializer and gives up
+      await expectSqlState(
+        asApi(ctxOf(b, t.actor), async (tx) => {
+          await tx.unsafe(`set local lock_timeout = '200ms'`);
+          return tx`select * from app.lock_availability_edit(${t.profileId}::uuid, ${period}::uuid)`;
+        }),
+        '55P03',
+      );
+    } finally {
+      release();
+      await worker;
+    }
+  });
+});
+
 describe('table policies: who may write availability', () => {
   const windowRow = (b: Branch, templateId: string, day = 1) => ({
     org: b.orgId,
@@ -338,10 +459,11 @@ describe('table policies: who may write availability', () => {
     const id = seeded?.['id'] as string;
 
     await expectSqlState(insertTemplateWindow(w.receptionist, template), '42501');
-    // UPDATE and DELETE do not see the row any more: zero rows, no error
-    expect(
-      await asApi(ctxOf(w.b, w.receptionist), (tx) => tx`update app.availability_template_windows set local_end = '11:30' where id = ${id} returning id`),
-    ).toHaveLength(0);
+    // app_api has no UPDATE on the window tables at all (the API deletes and re-inserts); DELETE sees no row
+    await expectSqlState(
+      asApi(ctxOf(w.b, w.receptionist), (tx) => tx`update app.availability_template_windows set local_end = '11:30' where id = ${id}`),
+      '42501',
+    );
     expect(
       await asApi(ctxOf(w.b, w.receptionist), (tx) => tx`delete from app.availability_template_windows where id = ${id} returning id`),
     ).toHaveLength(0);
@@ -360,9 +482,6 @@ describe('table policies: who may write availability', () => {
     expect(own?.['id']).toBeTypeOf('string');
     const [byManager] = await insertTemplateWindow(w.manager, template, 2);
     const id = byManager?.['id'] as string;
-    expect(
-      await asApi(ctxOf(w.b, t.actor), (tx) => tx`update app.availability_template_windows set local_end = '12:30' where id = ${id} returning id`),
-    ).toHaveLength(1);
     expect(
       await asApi(ctxOf(w.b, t.actor), (tx) => tx`delete from app.availability_template_windows where id = ${id} returning id`),
     ).toHaveLength(1);
@@ -409,9 +528,10 @@ describe('table policies: who may write availability', () => {
     const [byManager] = await addOverride(w.manager, theirPeriod);
     const theirWindow = byManager?.['id'] as string;
     // the other trainer cannot move, change or delete it
-    expect(
-      await asApi(ctxOf(w.b, mine.actor), (tx) => tx`update app.availability_override_windows set local_end = '13:00' where id = ${theirWindow} returning id`),
-    ).toHaveLength(0);
+    await expectSqlState(
+      asApi(ctxOf(w.b, mine.actor), (tx) => tx`update app.availability_override_windows set local_end = '13:00' where id = ${theirWindow}`),
+      '42501',
+    );
     expect(
       await asApi(ctxOf(w.b, mine.actor), (tx) => tx`delete from app.availability_override_windows where id = ${theirWindow} returning id`),
     ).toHaveLength(0);
@@ -434,6 +554,93 @@ describe('table policies: who may write availability', () => {
     expect(
       await asApi(ctxOf(w.b, asConsultant), (tx) => tx`update app.availability_periods set override_mode = 'replace' where id = ${period} returning id`),
     ).toHaveLength(1);
+  });
+
+  it('owner_cannot_repoint_a_period_to_another_profile', async () => {
+    const mine = await providerActor(w.b, 'trainer');
+    const theirs = await providerActor(w.b, 'trainer');
+    const period = await seedPeriod(w.b, mine.profileId, FUTURE_A);
+    const [other] = await owner`select organization_id::text as o from app.provider_profiles where id = ${theirs.profileId}`;
+    // the WITH CHECK used to look the period up by its stored id, so the old row's owner passed it
+    for (const [actor, label] of [[mine.actor, 'owner'], [w.manager, 'manager']] as const) {
+      await expectDenied(
+        asApi(ctxOf(w.b, actor), (tx) => tx`
+          update app.availability_periods set provider_profile_id = ${theirs.profileId} where id = ${period}`),
+        label,
+      );
+    }
+    await expectDenied(
+      asApi(ctxOf(w.b, mine.actor), (tx) => tx`
+        update app.availability_periods set organization_id = ${other?.['o'] as string} where id = ${period}`),
+      'organization_id',
+    );
+    const [row] = await owner`select provider_profile_id from app.availability_periods where id = ${period}`;
+    expect(row).toEqual({ provider_profile_id: mine.profileId });
+  });
+
+  it('owner_cannot_repoint_template_windows_to_another_template', async () => {
+    const mine = await providerActor(w.b, 'trainer');
+    const theirs = await providerActor(w.b, 'trainer');
+    const myTemplate = await seedTemplate(w.b, mine.profileId, 'weekly');
+    const theirTemplate = await seedTemplate(w.b, theirs.profileId, 'weekly');
+    const [mineWin] = await insertTemplateWindow(mine.actor, myTemplate, 1);
+    const id = mineWin?.['id'] as string;
+    for (const [actor, label] of [[mine.actor, 'owner'], [w.manager, 'manager']] as const) {
+      // refused by privilege (no UPDATE on the table), not merely by the row check
+      await expectDenied(
+        asApi(ctxOf(w.b, actor), (tx) => tx`
+          update app.availability_template_windows set template_id = ${theirTemplate} where id = ${id}`),
+        label,
+      );
+    }
+    const [row] = await owner`select template_id from app.availability_template_windows where id = ${id}`;
+    expect(row).toEqual({ template_id: myTemplate });
+  });
+
+  it('app_api_may_update_only_override_mode_of_a_period', async () => {
+    const t = await providerActor(w.b, 'trainer');
+    const period = await seedPeriod(w.b, t.profileId, FUTURE_A);
+    for (const col of ['state', 'locks_at', 'starts_on', 'ends_on', 'provider_profile_id', 'branch_id', 'organization_id']) {
+      await expectDenied(
+        asApi(ctxOf(w.b, t.actor), (tx) => tx.unsafe(`update app.availability_periods set ${col} = ${col} where id = '${period}'`)),
+        col,
+      );
+    }
+    await expect(
+      asApi(ctxOf(w.b, t.actor), (tx) => tx`
+        update app.availability_periods set override_mode = 'replace' where id = ${period} returning version`),
+    ).resolves.toHaveLength(1);
+    const [row] = await owner`select override_mode, version from app.availability_periods where id = ${period}`;
+    expect(row).toEqual({ override_mode: 'replace', version: '2' });
+    // templates: only the three columns the API sets
+    const template = await seedTemplate(w.b, t.profileId, 'weekly');
+    for (const col of ['period_kind', 'provider_profile_id', 'organization_id', 'version']) {
+      await expectDenied(
+        asApi(ctxOf(w.b, t.actor), (tx) => tx.unsafe(`update app.availability_templates set ${col} = ${col} where id = '${template}'`)),
+        col,
+      );
+    }
+    await expect(
+      asApi(ctxOf(w.b, t.actor), (tx) => tx`
+        update app.availability_templates
+           set explicitly_cleared = true, revision = revision + 1, initialized_from_hours_revision = 1
+         where id = ${template} returning id`),
+    ).resolves.toHaveLength(1);
+  });
+
+  it('own_provider_cannot_update_a_published_period_row_directly', async () => {
+    const t = await providerActor(w.b, 'trainer');
+    const published = await seedPeriod(w.b, t.profileId, FUTURE_A, { state: 'published_locked' });
+    const draft = await seedPeriod(w.b, t.profileId, FUTURE_B);
+    const flip = (actor: Actor, id: string) =>
+      asApi(ctxOf(w.b, actor), (tx) => tx`update app.availability_periods set override_mode = 'replace' where id = ${id} returning id`);
+    // a published row is not visible to the UPDATE policy: no row, and no trigger error either
+    expect(await flip(t.actor, published)).toHaveLength(0);
+    expect(await flip(w.manager, published)).toHaveLength(0);
+    const [row] = await owner`select state, override_mode from app.availability_periods where id = ${published}`;
+    expect(row).toEqual({ state: 'published_locked', override_mode: 'inherit' });
+    // a draft is still theirs
+    expect(await flip(t.actor, draft)).toHaveLength(1);
   });
 
   it('app_api_cannot_insert_periods', async () => {

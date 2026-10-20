@@ -53,6 +53,15 @@ const APPEND_ONLY = [
   'published_availability_windows',
 ] as const;
 
+// Tables app_api updates only through column grants (periods, templates) or not at all (windows: replaced by delete and
+// insert); the exact columns are asserted in app_schema_stays_unexposed.
+const COLUMN_GRANTED_UPDATE = [
+  'availability_periods',
+  'availability_templates',
+  'availability_template_windows',
+  'availability_override_windows',
+] as const;
+
 // Worker-owned: app_api may only read it (operator policy), never write.
 const WORKER_WRITTEN = ['period_publish_failures'] as const;
 
@@ -594,6 +603,7 @@ describe('roles and grants', () => {
           !appendOnly &&
           !SECURITY_STATE_TABLES.includes(t) &&
           t !== 'notification_inbox' &&
+          !(COLUMN_GRANTED_UPDATE as readonly string[]).includes(t) &&
           !(WORKER_WRITTEN as readonly string[]).includes(t),
         del: (CONFIG_DELETABLE as readonly string[]).includes(t),
         trunc: false,
@@ -689,7 +699,7 @@ describe('roles and grants', () => {
             or has_table_privilege('service_role', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))`,
     );
     expect(tables.map((r) => r['t'])).toEqual([]);
-    // no column-level grants except the two preference columns of app_accounts and notification_inbox.read_at (they would sidestep the
+    // no column-level grants except the two preference columns of app_accounts, notification_inbox.read_at, the one column of a period and the three of a template the API sets (they would sidestep the
     // table-level matrix); security state is written by SECURITY DEFINER functions only
     const cols = await asApiRaw(
       (tx) => tx`select c.relname::text || '.' || a.attname::text as col
@@ -703,6 +713,10 @@ describe('roles and grants', () => {
     expect(cols.map((r) => r['col'])).toEqual([
       'app_accounts.form_of_address',
       'app_accounts.preferred_language',
+      'availability_periods.override_mode',
+      'availability_templates.explicitly_cleared',
+      'availability_templates.initialized_from_hours_revision',
+      'availability_templates.revision',
       'notification_inbox.read_at',
     ]);
     // the Data API is configured without the app schema
@@ -1073,15 +1087,18 @@ describe('availability triggers under app_api', () => {
       asApi(ctx, (tx) => tx`update app.availability_periods set override_mode = 'replace' where id = ${past}`),
       'PERIOD_LOCKED',
     );
-    // H3: a published_locked period is immutable
-    await expectRule(
-      asApi(ctx, (tx) => tx`update app.availability_periods set state = 'draft' where id = ${locked}`),
-      'PERIOD_LOCKED',
-    );
-    // H2: an override cannot leave a locked period
+    // H3: a published_locked period is immutable. app_api no longer sees it for UPDATE at all (drafts only) and cannot
+    // write the state column; the trigger guard still refuses the owner connection.
+    await expectSqlState(asApi(ctx, (tx) => tx`update app.availability_periods set state = 'draft' where id = ${locked}`), '42501');
+    await expectRule(owner`update app.availability_periods set state = 'draft' where id = ${locked}`, 'PERIOD_LOCKED');
+    // H2: an override cannot leave a locked period. app_api has no UPDATE on override windows; the guard fires for the owner.
     const [moved] = await owner`select id from app.availability_override_windows where period_id = ${draft} limit 1`;
-    await expectRule(
+    await expectSqlState(
       asApi(ctx, (tx) => tx`update app.availability_override_windows set period_id = ${locked} where id = ${moved?.['id'] as string}`),
+      '42501',
+    );
+    await expectRule(
+      owner`update app.availability_override_windows set period_id = ${locked} where id = ${moved?.['id'] as string}`,
       'PERIOD_LOCKED',
     );
   });
@@ -1093,10 +1110,15 @@ describe('availability triggers under app_api', () => {
     const period = await seedPeriod(b, consultant.profileId, SUN);
     const ctx: ApiContext = { orgId: b.orgId, branchId: b.branchId, actor: await managerActor(b) };
 
-    // re-pointing a weekly_ahead period at a trainer is refused (check_period_kind reads the profile)
-    await expectRule(
+    // re-pointing a weekly_ahead period at a trainer: app_api cannot write the column at all any more; the kind
+    // guard (check_period_kind reads the profile) still refuses the owner connection
+    await expectSqlState(
       asApi(ctx, (tx) => tx`
         update app.availability_periods set provider_profile_id = ${trainer.profileId} where id = ${period}`),
+      '42501',
+    );
+    await expectRule(
+      owner`update app.availability_periods set provider_profile_id = ${trainer.profileId} where id = ${period}`,
       'INVALID_REQUEST',
     );
     // commit A guard: provider_kind cannot change while a period references the profile

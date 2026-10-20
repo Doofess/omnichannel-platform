@@ -104,6 +104,10 @@ async function materializeBranch(
     order by pp.id`);
 
   for (const profile of profiles) {
+    // Exclusive per-profile lock (profiles are walked in id order): an availability edit holds it shared from its first
+    // statement to commit, so periods are never inserted under an edit that has already listed the profile's drafts.
+    // Bookings never take it. Released at commit.
+    await tx.execute(sql`select pg_advisory_xact_lock(app.availability_edit_lock_key(${profile.id}::uuid))`);
     const kind: PeriodKind = periodKindFor(profile.provider_kind);
     const starts = periodStartsToMaterialize({ today, horizonDays });
     for (const startsOn of starts) {
