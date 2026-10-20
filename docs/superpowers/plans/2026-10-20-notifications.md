@@ -22,6 +22,7 @@
 
 **Spec:**
 - `docs/DECISIONS.md`:
+  - D179 (Android hides content until unlock, amending D172).
   - D049, D098, D108–D112, D127, D149.
   - D172–D178 (lock-screen content, language, quiet-hours inbox hold, repeated credit alerts, Expo, desktop popups, staff reminders).
 - `docs/pilot/DATA_MODEL_AND_API.md`:
@@ -379,6 +380,6 @@
 
 ## Open Questions (not decided by this plan)
 
-- **Android lock screen (D172).** Expo's push service has no Android "public version" field. With Expo alone, Android hides the content of a private-channel notification on the lock screen, as iPhone does, instead of showing the time without names. Showing the time on the locked screen needs a native notification module in the app. This is decided in the app plan.
+- **Android lock screen:** settled by D179. Both platforms hide content until unlock; the app plan sets the Android channel to private visibility.
 - **Inbox retention** and whether to mark notices `withdrawn` when an appointment is cancelled: not decided. Notices stay visible.
 - **The Wednesday 18:00 period-lock reminder** (`provider_lock`) and the publication event come with the period job plan.

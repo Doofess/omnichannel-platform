@@ -375,8 +375,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 51537,
-      "sha256": "13bce1d89ecedb200775d96cd8f6890dde72e547f86ed1ad141f5b8b2df9f48d"
+      "bytes": 51777,
+      "sha256": "bcbca8901c8c4a615f07e3749838f3cd106c32a58884873e35d5399c2940e351"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -637,6 +637,11 @@
       "path": "docs/superpowers/plans/2026-10-19-pilot-foundation-domain-and-schema.md",
       "bytes": 49446,
       "sha256": "05bb13168f368bcee2e3eb1a3db10246b21116fa569cecf814ad447816692462"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-20-notifications.md",
+      "bytes": 29194,
+      "sha256": "d30868454270fe20566bb8cb40689bc4bab2136e9d3e31ae2df6b59171c4abb8"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
