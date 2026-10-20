@@ -113,7 +113,7 @@ ID prefixes: `S` shared, `M` member, `T` trainer, `C` consultant, `R` receptioni
 | C-02 | כרטיס חבר | Member record (scoped): phone, active flag, packages with balance and expiry, assigned trainer, appointment list. | D101, D115 | Inactive banner | 3, 9 |
 | C-03 | הוספת חבילה | מספר אימונים שנרכשו (count), optional תוקף. On the member's **first-ever** package: שיוך מאמן is required. Then the button קביעת אימון ראשון goes to T-03 in consultant mode. | D101, D115, D121 | First package without a trainer: blocked | 10 |
 | C-04 | החלפת מאמן | Pick a new trainer. Info: "תורים קיימים עם המאמן הקודם נשארים עד שישונו". Both trainers notified. | D124, D133 | Same trainer chosen | 3 |
-| C-05 | הזמינות שלי (two-week) | Same as T-06 and T-07, with two-week periods anchored on the launch Sunday (D147). | D106, D125, D147 | As T-06 | 10, 11 |
+| C-05 | הזמינות שלי (weekly-ahead) | Same as T-06 and T-07, with one-week periods set two weeks ahead (D183). | D106, D125, D183 | As T-06 | 10, 11 |
 
 ### Receptionist
 
