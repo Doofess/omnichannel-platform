@@ -1,5 +1,7 @@
 # Running the worker on the home Linux machine
 
+Prefer a guided run? `bash scripts/worker-home-host-wizard.sh`
+
 Decision D184 (`docs/DECISIONS.md`): for the pilot the worker runs as an always-on service on your own Linux machine at home. It only makes outbound connections. This is the setup guide for launch item O16 in `docs/pilot/LAUNCH_READINESS.md`.
 
 Commands below are meant to be copied one block at a time. Lines starting with `sudo` need an administrator account. Anything in CAPITALS (like `PROJECT_REF`) is a placeholder you replace.
