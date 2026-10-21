@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@hono/node-server": "2.1.5",
+    "esbuild": "0.28.2",
     "tsx": "4.23.15",
     "vercel": "64.5.0"
   }

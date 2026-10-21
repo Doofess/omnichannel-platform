@@ -1,0 +1,14 @@
+# Vercel CLI uploads from the repo root (project root directory: apps/api) and does not read .gitignore.
+# The API build needs apps/api, packages/*, the root package.json, pnpm files and tsconfig.base.json.
+.env
+.env.*
+!.env.example
+!.env.*.example
+.vercel
+.superpowers
+supabase
+docs
+tests
+deploy
+.github
+FILE_MANIFEST.json

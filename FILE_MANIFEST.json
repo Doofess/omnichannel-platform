@@ -1,5 +1,5 @@
 {
-  "date": "2026-10-20",
+  "date": "2026-10-21",
   "scope": "Current documentation and supplied planning-asset inventory; excludes this manifest, Git metadata, and local bootstrap files",
   "originalHandoffManifest": "docs/history/initial-handoff/FILE_MANIFEST.json",
   "files": [
@@ -24,14 +24,24 @@
       "sha256": "2218c54ac6a0d40e422f1e643c5df24bcbbe62f33ffe335ca2501dc36629c402"
     },
     {
+      "path": ".vercelignore",
+      "bytes": 338,
+      "sha256": "2c2768e384b63d2b2cb8656d53fd9fd38216376f0f157247318e51968b362894"
+    },
+    {
       "path": "AGENTS.md",
       "bytes": 25060,
       "sha256": "08c40c068ca19a4d559d810c673086f47956a2d8cf28588b3fdf7c4020dada96"
     },
     {
+      "path": "apps/api/build-vercel.mjs",
+      "bytes": 828,
+      "sha256": "e6e0779edd8aefc2e7c5c15f8f05e0b9f35a4092ffb0664c706e2824721d86f7"
+    },
+    {
       "path": "apps/api/package.json",
-      "bytes": 550,
-      "sha256": "ba641bb1e40f9ebc7a952cf43350c89ff18e5e9d3168b701ff96d19d6fa807c1"
+      "bytes": 575,
+      "sha256": "284682e80722566fb4e562d6f505af3e6514ba84695936303a1a1e57a4816ca2"
     },
     {
       "path": "apps/api/src/app.ts",
@@ -445,8 +455,8 @@
     },
     {
       "path": "apps/api/vercel.json",
-      "bytes": 21,
-      "sha256": "e01dcb332e8151360f9dfa59762e963574fa15aba734f81ae66b2ca443edd946"
+      "bytes": 104,
+      "sha256": "3153e18a9401a42006bc04a0c944fcefb4b8cc69591630f8d6f4845acd8af051"
     },
     {
       "path": "CLAUDE.md",
@@ -620,8 +630,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 16129,
-      "sha256": "16e9748d0c3762a3341b39b810c259999d57e6eebea5a05de05e6124fe6644ac"
+      "bytes": 18993,
+      "sha256": "9e2cbc07a7b4a24c722813ed85a5d2dd509bbdea1a7459899ff3b02d31cbfc20"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -765,8 +775,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 21859,
-      "sha256": "f5121ef313cf94e97f8328838533c0b20d0628cff9c5bd819e8d99639db27553"
+      "bytes": 22355,
+      "sha256": "a77722505fb259d6de97406751fcacb86a1c9e61b37475e6e0880f306993eb4f"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -820,8 +830,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 57041,
-      "sha256": "07b561831308f491650a1d82348494e4770b1dab7973223f7d5be3ae5a897988"
+      "bytes": 59095,
+      "sha256": "c5a369d9853be93185585164eb28c995e742de0cd5397956a0265925521989f0"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -995,8 +1005,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 167067,
-      "sha256": "e0b35d05ebad83456dcf0d02e1f598052855bbaab2b823bb4f5804af6d6703a4"
+      "bytes": 167135,
+      "sha256": "d5914cf0d0ae7610ac39a644080abdba5471e241b68c25a4e1c2bc330cfa7563"
     },
     {
       "path": "pnpm-workspace.yaml",
