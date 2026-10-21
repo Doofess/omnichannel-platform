@@ -26,7 +26,9 @@ export async function bookStandingOccurrences(
   const branchId = scope.branchId ?? null;
   const { now, due } = await withWorker(db, async (tx) => {
     const now = await clock(tx);
-    // `ends_on` is exclusive; a retired slot, a stopped series and a settled date are not due
+    // `ends_on` is exclusive; a retired slot, a stopped series and a settled date are not due. Periods are never archived,
+    // so the scan starts at today's local date: a past date can no longer be booked and would be rescanned every pass.
+    const today = now.toZonedDateTimeISO(PILOT_TIME_ZONE).toPlainDate().toString();
     const rows = await tx.execute<DueRow>(sql`
       select sl.id::text as slot_id, d.d::date::text as local_date, sl.weekday::int as weekday,
              to_char(sl.local_time, 'HH24:MI') as local_time, sl.duration_minutes::int as duration_minutes
@@ -34,8 +36,8 @@ export async function bookStandingOccurrences(
       join app.standing_series_slots sl on sl.series_id = s.id and sl.retired_at is null
       join app.availability_periods p
         on p.provider_profile_id = s.provider_profile_id and p.organization_id = s.organization_id
-       and p.branch_id = s.branch_id and p.state in ('draft', 'published_locked')
-      cross join lateral generate_series(greatest(p.starts_on, s.books_from)::timestamp, (p.ends_on - 1)::timestamp, interval '1 day') as d(d)
+       and p.branch_id = s.branch_id and p.state in ('draft', 'published_locked') and p.ends_on > ${today}::date
+      cross join lateral generate_series(greatest(p.starts_on, s.books_from, ${today}::date)::timestamp, (p.ends_on - 1)::timestamp, interval '1 day') as d(d)
       where s.state = 'active' and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
         and extract(dow from d.d)::int = sl.weekday
         and not exists (select 1 from app.standing_occurrences o where o.slot_id = sl.id and o.local_date = d.d::date)
