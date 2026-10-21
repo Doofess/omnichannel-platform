@@ -7,17 +7,20 @@ import { materializePeriods, publishDuePeriods, type MaterializeResult, type Pub
 import { processOutbox } from './outbox.js';
 import { checkReceipts, dispatchPush, type DispatchResult } from './push.js';
 import { emitDueReminders, type EmitResult } from './reminders.js';
+import { bookStandingOccurrences, queueStandingHoursNotices } from './standing.js';
 
-// Plan 4, Task 8: the worker runner. One pass runs the steps (periods, reminders, outbox, push, receipts) in order; a failing step is logged by error code only
+// Plan 4, Task 8: the worker runner. One pass runs the steps (periods, standing, standingHours, reminders, outbox, push, receipts) in order; a failing step is logged by error code only
 // (never tokens, message text or the error message) and does not stop the later steps or the loop.
 
 export const PASS_INTERVAL_MS = 15_000;
 
-export type StepName = 'periods' | 'reminders' | 'outbox' | 'push' | 'receipts';
+export type StepName = 'periods' | 'standing' | 'standingHours' | 'reminders' | 'outbox' | 'push' | 'receipts';
 
 export type Steps = {
   materializePeriods: typeof materializePeriods;
   publishDuePeriods: typeof publishDuePeriods;
+  bookStandingOccurrences: typeof bookStandingOccurrences;
+  queueStandingHoursNotices: typeof queueStandingHoursNotices;
   emitDueReminders: typeof emitDueReminders;
   processOutbox: typeof processOutbox;
   dispatchPush: typeof dispatchPush;
@@ -39,6 +42,10 @@ export type RunDeps = {
 export type RunResult = {
   /** `materialized.errors` are notes of a normal outcome; `materialized.failures` and `published.failed` are step failures. */
   periods: { materialized: MaterializeResult | null; published: PublishResult | null } | null;
+  /** Occurrences booked and skipped (a skip is a normal outcome); one that threw is logged and retried. */
+  standing: { booked: number; skipped: number } | null;
+  /** New out-of-hours notices queued for booked standing occurrences. */
+  standingHours: number | null;
   reminders: EmitResult | null;
   outbox: { processed: number; failed: number } | null;
   push: DispatchResult | null;
@@ -54,9 +61,9 @@ function errorCode(err: unknown): string {
 
 export async function runOnce(deps: RunDeps): Promise<RunResult> {
   const runId = deps.runId ?? randomUUID();
-  const steps: Steps = { materializePeriods, publishDuePeriods, emitDueReminders, processOutbox, dispatchPush, checkReceipts, ...deps.steps };
+  const steps: Steps = { materializePeriods, publishDuePeriods, bookStandingOccurrences, queueStandingHoursNotices, emitDueReminders, processOutbox, dispatchPush, checkReceipts, ...deps.steps };
   const scope = { branchId: deps.branchId };
-  const result: RunResult = { periods: null, reminders: null, outbox: null, push: null, receipts: null, errors: {} };
+  const result: RunResult = { periods: null, standing: null, standingHours: null, reminders: null, outbox: null, push: null, receipts: null, errors: {} };
 
   const step = async <T>(name: StepName, fn: () => Promise<T>): Promise<T | null> => {
     try {
@@ -89,6 +96,8 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
     if (published !== null && published.failed > 0) code ??= 'PUBLICATION_FAILED';
     if (code !== undefined) result.errors.periods = code;
   }
+  result.standing = await step('standing', () => steps.bookStandingOccurrences(deps.db, deps.clock, scope));
+  result.standingHours = await step('standingHours', () => steps.queueStandingHoursNotices(deps.db));
   result.reminders = await step('reminders', () => steps.emitDueReminders(deps.db, deps.clock, runId, 50, scope));
   result.outbox = await step('outbox', () => steps.processOutbox(deps.db, deps.clock, runId, 50, scope));
   result.push = await step('push', () => steps.dispatchPush(deps.db, deps.transport, deps.clock, runId, deps.tokenKey, scope));
@@ -144,6 +153,9 @@ export async function main(
           `worker periods: materialized ${m?.periods ?? 0} periods ${m?.jobs ?? 0} jobs, published ${p?.published ?? 0} failed ${p?.failed ?? 0}` +
             (m !== null && m.errors.length > 0 ? `, notes ${m.errors.join(',')}` : ''),
         );
+      }
+      if (pass.standing !== null && (pass.standing.booked > 0 || pass.standing.skipped > 0)) {
+        console.log(`worker standing: booked ${pass.standing.booked} skipped ${pass.standing.skipped}`);
       }
       for (const [name, code] of Object.entries(pass.errors)) console.error(`worker step failed: ${name} ${code}`);
       if (once) break;

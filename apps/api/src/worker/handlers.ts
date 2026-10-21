@@ -9,6 +9,7 @@ import {
   type AppointmentKind,
   type CreditOutcome,
   type Form,
+  type StandingSkipReason,
   type TemplateArgs,
   type TemplateKey,
 } from '@omni/booking-domain';
@@ -106,7 +107,7 @@ async function staffName(tx: Tx, staffId: string): Promise<string> {
 }
 
 type To = { memberId: string } | { staffId: string };
-type Target = { kind: 'appointment' | 'period'; id: string };
+type Target = { kind: 'appointment' | 'period' | 'standing_series'; id: string };
 
 /**
  * One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. No row
@@ -117,7 +118,7 @@ async function put<K extends TemplateKey>(
   to: To,
   key: K,
   args: TemplateArgs[K],
-  category: 'appointment' | 'credit' | 'availability',
+  category: 'appointment' | 'credit' | 'availability' | 'standing',
   target: Target,
 ): Promise<void> {
   if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId))) return;
@@ -442,6 +443,49 @@ const reminderDue: Handler = async (ctx) => {
   if (mayReceive(provider) && member !== null) await give(provider, member.displayName);
 };
 
+/**
+ * standing.occurrence_skipped (plan 8; D190): the series' trainer is told that an occurrence was not booked. The trainee is
+ * told nothing. The notice is about the series, so its target is the series.
+ */
+const standingSkipped: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const seriesId = str(event.payload['series_id'], 'series_id');
+  const rows = await tx.execute<{ member_id: string; trainer_staff_id: string }>(sql`
+    select member_id::text as member_id, trainer_staff_id::text as trainer_staff_id
+    from app.standing_series where id = ${seriesId}::uuid and branch_id = ${event.branchId}::uuid`);
+  const series = rows[0];
+  if (series === undefined) throw new WorkerError('SERIES_NOT_FOUND');
+  const member = await resolveRecipient(tx, { memberId: series.member_id }, event.branchId);
+  if (member === null) return;
+  const ref = { memberId: series.member_id, providerStaffId: series.trainer_staff_id };
+  if ((await staffMayHear(tx, series.trainer_staff_id, event.branchId, ref, ctx.now)) === null) return;
+  await put(ctx, { staffId: series.trainer_staff_id }, 'standing_occurrence_skipped', {
+    member_name: member.displayName,
+    starts_at: instant(event.payload['starts_at'], 'starts_at'),
+    reason: str(event.payload['reason'], 'reason') as StandingSkipReason,
+  }, 'standing', { kind: 'standing_series', id: seriesId });
+};
+
+/**
+ * standing.occurrence_outside_hours (plan 8; D154, D190): a booked standing occurrence the branch hours no longer cover.
+ * The appointment's current provider is told, once, if it is still booked.
+ */
+const standingOutsideHours: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const appointmentId = str(event.payload['appointment_id'], 'appointment_id');
+  const seriesId = str(event.payload['series_id'], 'series_id');
+  const appt = await appointmentOf(tx, appointmentId);
+  if (appt.status !== 'confirmed') return;
+  const member = await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId);
+  if (member === null) return;
+  const ref = { memberId: appt.member_id, providerStaffId: appt.provider_staff_id };
+  if ((await staffMayHear(tx, appt.provider_staff_id, event.branchId, ref, ctx.now)) === null) return;
+  await put(ctx, { staffId: appt.provider_staff_id }, 'standing_occurrence_outside_hours', {
+    member_name: member.displayName,
+    starts_at: Temporal.Instant.from(appt.starts_at),
+  }, 'standing', { kind: 'standing_series', id: seriesId });
+};
+
 export const HANDLERS: Handlers = {
   'appointment.created': created,
   'appointment.moved': changed,
@@ -450,4 +494,6 @@ export const HANDLERS: Handlers = {
   'credit.threshold': creditThreshold,
   'availability.published': availabilityPublished,
   'reminder.due': reminderDue,
+  'standing.occurrence_skipped': standingSkipped,
+  'standing.occurrence_outside_hours': standingOutsideHours,
 };
