@@ -66,7 +66,7 @@ function dateParam(q: Record<string, string>, name: string): Temporal.PlainDate 
 }
 
 /** The profile named in the path, or NOT_FOUND (also for an id from another branch). */
-async function profileOr404(tx: Tx, branchId: string, profileId: string | undefined): Promise<AvailabilityProfile> {
+export async function profileOr404(tx: Tx, branchId: string, profileId: string | undefined): Promise<AvailabilityProfile> {
   if (profileId === undefined || !UUID.test(profileId)) throw new DomainError('NOT_FOUND');
   const profile = await loadProfileById(tx, branchId, profileId);
   if (profile === undefined) throw new DomainError('NOT_FOUND');
@@ -74,7 +74,7 @@ async function profileOr404(tx: Tx, branchId: string, profileId: string | undefi
 }
 
 /** The acting role equals the profile's kind and the profile is the actor's own staff member's. */
-async function isOwnProfile(tx: Tx, actor: ActorContext, profile: AvailabilityProfile): Promise<boolean> {
+export async function isOwnProfile(tx: Tx, actor: ActorContext, profile: AvailabilityProfile): Promise<boolean> {
   if (actor.role !== profile.provider_kind) return false;
   return (await loadViewer(tx, actor)).staffId === profile.staff_id;
 }

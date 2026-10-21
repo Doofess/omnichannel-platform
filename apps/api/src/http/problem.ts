@@ -112,6 +112,17 @@ export class AvailabilityHasBookingsError extends DomainError {
   }
 }
 
+/** OUTSIDE_DEFAULT_WEEK: the indexes of the standing slots (in the request's `slots`) that no template window contains. */
+export class OutsideDefaultWeekError extends DomainError {
+  readonly conflicts: { index: number }[];
+
+  constructor(indexes: readonly number[]) {
+    super('OUTSIDE_DEFAULT_WEEK');
+    this.name = 'OutsideDefaultWeekError';
+    this.conflicts = indexes.map((index) => ({ index }));
+  }
+}
+
 export interface OverlapConflict {
   /** Present only for a conflict the actor may read. */
   appointment_id?: string;
@@ -166,6 +177,12 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
   }
   if (err instanceof AvailabilityHasBookingsError) {
     return problem(err.code, 'The edit would leave confirmed bookings outside the available windows.', requestId, {
+      ...extra,
+      conflicts: err.conflicts,
+    });
+  }
+  if (err instanceof OutsideDefaultWeekError) {
+    return problem(err.code, 'A standing slot lies outside the default week.', requestId, {
       ...extra,
       conflicts: err.conflicts,
     });

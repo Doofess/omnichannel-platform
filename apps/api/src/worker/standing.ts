@@ -1,6 +1,7 @@
 import { PILOT_TIME_ZONE, occurrenceRange } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
+import { findDueOccurrences } from '../standing/due.js';
 import { bookStandingOccurrence } from '../standing/occurrence.js';
 import { withWorker, type WorkerClock, type WorkerDb } from './db.js';
 import { failureCode } from './periods.js';
@@ -9,8 +10,6 @@ import { failureCode } from './periods.js';
 // that have become bookable (a series' provider now has a draft or locked week covering the date); `queueStandingHoursNotices`
 // queues the trainer's notice for a booked occurrence that the branch hours no longer cover. Each occurrence is its own
 // transaction, so one that throws rolls back alone and is retried by the next pass.
-
-type DueRow = { slot_id: string; local_date: string; weekday: number; local_time: string; duration_minutes: number };
 
 /**
  * Books every due (slot, date): an active series' live slot, on a date of an existing draft or published week of the
@@ -26,23 +25,9 @@ export async function bookStandingOccurrences(
   const branchId = scope.branchId ?? null;
   const { now, due } = await withWorker(db, async (tx) => {
     const now = await clock(tx);
-    // `ends_on` is exclusive; a retired slot, a stopped series and a settled date are not due. Periods are never archived,
-    // so the scan starts at today's local date: a past date can no longer be booked and would be rescanned every pass.
     const today = now.toZonedDateTimeISO(PILOT_TIME_ZONE).toPlainDate().toString();
-    const rows = await tx.execute<DueRow>(sql`
-      select sl.id::text as slot_id, d.d::date::text as local_date, sl.weekday::int as weekday,
-             to_char(sl.local_time, 'HH24:MI') as local_time, sl.duration_minutes::int as duration_minutes
-      from app.standing_series s
-      join app.standing_series_slots sl on sl.series_id = s.id and sl.retired_at is null
-      join app.availability_periods p
-        on p.provider_profile_id = s.provider_profile_id and p.organization_id = s.organization_id
-       and p.branch_id = s.branch_id and p.state in ('draft', 'published_locked') and p.ends_on > ${today}::date
-      cross join lateral generate_series(greatest(p.starts_on, s.books_from, ${today}::date)::timestamp, (p.ends_on - 1)::timestamp, interval '1 day') as d(d)
-      where s.state = 'active' and (${branchId}::uuid is null or s.branch_id = ${branchId}::uuid)
-        and extract(dow from d.d)::int = sl.weekday
-        and not exists (select 1 from app.standing_occurrences o where o.slot_id = sl.id and o.local_date = d.d::date)
-      order by d.d, sl.id`);
-    return { now, due: [...rows] };
+    const rows = await findDueOccurrences(tx, { today, branchId });
+    return { now, due: rows };
   });
 
   const result = { booked: 0, skipped: 0 };
