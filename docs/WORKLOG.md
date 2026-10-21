@@ -296,3 +296,21 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Decisions/settled:** D185 (managers edit any provider's default and unlocked draft weeks in the managed branch with a required reason and audit row; nobody edits after the lock; no provider notice; trainer notice and WhatsApp stay the trainer's own), D186 (only the worker creates weeks, so `POST availability-periods` is dropped), D187 (window edges on 15-minute steps; booking starts stay on the :00/:30 grid, D169). Q04 is resolved by D137 + D185. Edits reject removal of booked time with `AVAILABILITY_HAS_BOOKINGS` and a `conflicts` list (D129).
 
 **Deferred/launch:** no client screens yet (T-06, T-07, C-05 and the manager reason field are specified in SCREEN_JOURNEYS). Next: final review and merge, then the worker home-host setup ([WORKER_HOME_HOST.md](pilot/WORKER_HOME_HOST.md)). Cloud provisioning/purchasing remain unauthorized.
+
+## October 21, 2026 — Claude — staging environment handoff
+
+**Done (user-directed):** the user created Supabase project `gymbro-staging` (Frankfurt, Postgres 17.11) after deleting the Tokyo one, chose staging first and Vercel Hobby for now. Claude linked the repo, applied all migrations with `supabase db push`, set both login-role passwords from 1Password, generated `REQUEST_DIGEST_KEY`/`PUSH_TOKEN_KEY` into 1Password, created Vercel project `gymbro-api-staging` (root `apps/api`, Node 24.x, `fra1`) with its environment, and deployed to `https://gymbro-api-staging.vercel.app`. Details: [INFRASTRUCTURE.md](INFRASTRUCTURE.md#staging-environment--october-21-2026).
+
+**Repo changes (branch `chore/vercel-staging-deploy`):** `apps/api/build-vercel.mjs` bundles the API with esbuild (Vercel's runtime cannot load `@omni/booking-domain`, which exports `.ts`); `apps/api/vercel.json` sets the Hono preset, build command and `dist` output; `esbuild` 0.28.2 devDependency (already in the lockfile through tsx); root `.vercelignore` keeps `.env.local`, docs, tests and migrations out of the upload. Earlier attempts (a root entry file, `typeRoots`, a `.js` package export) were reverted: the export change dropped the package from Vercel's file trace.
+
+**Verification:** migration lists match; 44 `app` tables with forced RLS; both roles log in through the pooler, including the exact stored URL; `/api/v1/auth/configuration` 200 and `/api/v1/me` 401 (API problem JSON), `x-vercel-id` `fra1`, on the public URL without a bypass. Typecheck 0, domain 201 passed. `test:db`/`test:api` could not run locally (the Docker database refused connections) and passed in CI on PR #10 at `addd194`: domain 201, db 580, api 759. One PR run first failed `security_epoch_changed_at > moves again on each later bump` (two updates in the same millisecond compare equal as JS dates; a pre-existing flaky test) and passed on re-run. Not verified: a signed-in request.
+
+**Open:** Vercel Pro before real members; SMS (`VERIFY_MODE=disabled`); a staging user to exercise authenticated routes; the worker against staging; Node 24 on Vercel vs Node 26 locally; Free-project pause keep-alive; production role passwords as SCRAM verifiers. Cloud production provisioning and purchasing remain unauthorized.
+
+## October 21, 2026 — Claude — local gate after Docker restart
+
+**Done:** the local Supabase database container had stopped with Docker and not restarted; `supabase stop` then `supabase start` restored it. 28 older migrations in this checkout still had CRLF working copies despite `*.sql text eol=lf` (written before the rule); re-checking them out as LF fixed the local-only `staff-phone` backfill-marker failure (CI was unaffected). The flaky `security_epoch_changed_at > moves again on each later bump` test compared JS Dates (millisecond precision) against `clock_timestamp()` stamps; it and the two other bump comparisons now compare microseconds.
+
+**Verification (local, branch `chore/vercel-staging-deploy`):** db 580 passed, api 759 passed; the fixed file passed 20 of 20 repeated runs; integration typecheck 0. The global `pnpm` shim fails here ("points back at the shim"), so suites ran through `node_modules/.bin/vitest` with the same `--project` arguments.
+
+**Open:** unchanged from the staging handoff; D188–D192 and the standing-appointments plan remain uncommitted for the user's review.
