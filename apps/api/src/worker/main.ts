@@ -42,8 +42,8 @@ export type RunDeps = {
 export type RunResult = {
   /** `materialized.errors` are notes of a normal outcome; `materialized.failures` and `published.failed` are step failures. */
   periods: { materialized: MaterializeResult | null; published: PublishResult | null } | null;
-  /** Occurrences booked and skipped (a skip is a normal outcome); one that threw is logged and retried. */
-  standing: { booked: number; skipped: number } | null;
+  /** Occurrences booked and skipped (a skip is a normal outcome); `failed` threw, were logged by code and retry next pass (a step error). */
+  standing: { booked: number; skipped: number; failed: number } | null;
   /** New out-of-hours notices queued for booked standing occurrences. */
   standingHours: number | null;
   reminders: EmitResult | null;
@@ -97,6 +97,8 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
     if (code !== undefined) result.errors.periods = code;
   }
   result.standing = await step('standing', () => steps.bookStandingOccurrences(deps.db, deps.clock, scope));
+  // an occurrence that threw is logged where it happened; the operator must still see that the pass did not finish cleanly
+  if (result.standing !== null && result.standing.failed > 0) result.errors.standing = 'OCCURRENCE_FAILED';
   result.standingHours = await step('standingHours', () => steps.queueStandingHoursNotices(deps.db));
   result.reminders = await step('reminders', () => steps.emitDueReminders(deps.db, deps.clock, runId, 50, scope));
   result.outbox = await step('outbox', () => steps.processOutbox(deps.db, deps.clock, runId, 50, scope));

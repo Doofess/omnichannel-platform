@@ -224,9 +224,15 @@ async function cancelFuture(
 }
 
 /** Books every due (slot, date) of one series in this transaction, like the worker's pass (the shared scan). */
-async function bookDue(tx: Tx, seriesId: string, clock: Clock, notifySkip: boolean): Promise<OccurrenceOutcome[]> {
+async function bookDue(
+  tx: Tx,
+  seriesId: string,
+  clock: Clock,
+  notifySkip: boolean,
+  reopen: readonly string[] = [],
+): Promise<OccurrenceOutcome[]> {
   const now = await clock();
-  const due = await findDueOccurrences(tx, { today: localDateOf(now).toString(), seriesId });
+  const due = await findDueOccurrences(tx, { today: localDateOf(now).toString(), seriesId, reopen });
   const outcomes: OccurrenceOutcome[] = [];
   for (const row of due) {
     const date = Temporal.PlainDate.from(row.local_date);
@@ -400,7 +406,10 @@ export async function createSeries(env: Env, body: z.output<typeof CreateSeriesB
   return { series, occurrences: occurrences.map(outcomeWire) };
 }
 
-/** `keep` books only weeks created after the existing ones, so a week already settled is not booked again. */
+/**
+ * `keep` books only weeks created after the existing ones, so a week already settled is not booked again. The caller
+ * keeps the series' own `books_from` as a floor: a change never moves the start earlier than the trainer chose.
+ */
 async function keepBooksFrom(tx: Tx, branchId: string, profileId: string, today: Temporal.PlainDate): Promise<Temporal.PlainDate> {
   const rows = await tx.execute<{ last: string | null }>(sql`
     select max(p.ends_on)::text as last from app.availability_periods p
@@ -428,10 +437,14 @@ export async function changeSeries(env: Env, seriesId: string | undefined, body:
   const mode = body.booked_future ?? 'keep';
   const cancelled =
     mode === 'cancel' ? await cancelFuture(tx, actor, current.id, current.trainer_staff_id, reason ?? 'standing series changed', clock, operationId) : [];
-  // keep: only weeks created from now on (the old bookings stay); cancel: today on, or the series' own start if later
+  // keep: only weeks created from now on (the old bookings stay), or the series' own start if later;
+  // cancel: today on, or the series' own start if later
   let booksFrom: Temporal.PlainDate;
-  if (mode === 'keep') booksFrom = await keepBooksFrom(tx, actor.branchId!, profile.id, today);
-  else {
+  if (mode === 'keep') {
+    const after = await keepBooksFrom(tx, actor.branchId!, profile.id, today);
+    const original = Temporal.PlainDate.from(current.books_from);
+    booksFrom = Temporal.PlainDate.compare(original, after) > 0 ? original : after;
+  } else {
     const original = Temporal.PlainDate.from(current.books_from);
     booksFrom = Temporal.PlainDate.compare(original, today) > 0 ? original : today;
   }
@@ -439,7 +452,8 @@ export async function changeSeries(env: Env, seriesId: string | undefined, body:
     select series_id from app.save_standing_series(
       ${current.id}::uuid, ${profile.id}::uuid, ${current.member_id}::uuid, ${current.appointment_type_id}::uuid,
       ${booksFrom.toString()}::date, ${slotsJson(slots)}::text::jsonb, ${body.expected_version}::bigint)`);
-  const occurrences = await bookDue(tx, current.id, clock, !(await isOwnProfile(tx, actor, profile)));
+  // only the bookings this change just cancelled are reopened; a date cancelled or skipped earlier stays settled
+  const occurrences = await bookDue(tx, current.id, clock, !(await isOwnProfile(tx, actor, profile)), cancelled);
   const series = await seriesView(tx, current.id);
   if (reason !== null) {
     await audit(tx, actor, {

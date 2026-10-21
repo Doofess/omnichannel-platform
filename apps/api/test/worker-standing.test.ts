@@ -18,7 +18,7 @@ import type { PushMessage, PushReceipt, PushTicket, PushTransport } from '../src
 import { runOnce } from '../src/worker/main.js';
 import { materializePeriods } from '../src/worker/periods.js';
 import { bookStandingOccurrences, queueStandingHoursNotices } from '../src/worker/standing.js';
-import { addProfile, assignTrainer, type Person } from './support/booking.js';
+import { addProfile, assignTrainer, cancelAppointment, type Person } from './support/booking.js';
 import { testApp } from './support/harness.js';
 
 // Plan 8, Task 5: the worker steps that book standing occurrences (D189) and queue the trainer's out-of-hours notices
@@ -64,7 +64,7 @@ class FakeTransport implements PushTransport {
   }
 }
 
-type World = { b: Branch; trainer: Person; memberId: string; seriesId: string; slotId: string };
+type World = { b: Branch; trainer: Person; memberId: string; seriesId: string; slotId: string; profileId: string; typeId: string };
 
 /** A fresh branch with D150 hours, a trainer, a trainee with ten workouts, and an active Monday 19:00 series. */
 async function newWorld(): Promise<World> {
@@ -87,7 +87,7 @@ async function newWorld(): Promise<World> {
   );
   const seriesId = saved[0]!.series_id;
   const [slot] = await owner`select id from app.standing_series_slots where series_id = ${seriesId}`;
-  return { b, trainer, memberId, seriesId, slotId: slot!['id'] as string };
+  return { b, trainer, memberId, seriesId, slotId: slot!['id'] as string, profileId, typeId };
 }
 
 let w: World;
@@ -129,7 +129,7 @@ describe('standing step in runOnce', () => {
   it('books_four_mondays_notifies_the_trainee_and_books_nothing_the_second_time', async () => {
     const first = await pass(TUE);
     expect(first.errors).toEqual({});
-    expect(first.standing).toEqual({ booked: 4, skipped: 0 });
+    expect(first.standing).toEqual({ booked: 4, skipped: 0, failed: 0 });
     expect(await dates()).toEqual(MONDAYS);
     // the same pass processes the appointment.created events
     expect(await inbox('member', 'appointment_booked_by_staff')).toBe(4);
@@ -140,7 +140,7 @@ describe('standing step in runOnce', () => {
 
     const second = await pass(TUE);
     expect(second.errors).toEqual({});
-    expect(second.standing).toEqual({ booked: 0, skipped: 0 });
+    expect(second.standing).toEqual({ booked: 0, skipped: 0, failed: 0 });
     expect(await dates()).toEqual(MONDAYS);
     expect(await inbox('member', 'appointment_booked_by_staff')).toBe(4);
   });
@@ -149,13 +149,13 @@ describe('standing step in runOnce', () => {
     await seedSpecialHours(w.b, { date: '2027-01-11', closed: true, windows: [] });
     const result = await pass(TUE);
     expect(result.errors).toEqual({});
-    expect(result.standing).toEqual({ booked: 3, skipped: 1 });
+    expect(result.standing).toEqual({ booked: 3, skipped: 1, failed: 0 });
     expect((await occurrences()).filter((r) => r['outcome'] === 'skipped').map((r) => r['local_date'])).toEqual(['2027-01-11']);
     expect(await inbox('trainer', 'standing_occurrence_skipped')).toBe(1);
     expect(await inbox('member', 'standing_occurrence_skipped')).toBe(0);
     expect(await inbox('member', 'appointment_booked_by_staff')).toBe(3);
     // the skip is settled: the next pass neither retries it nor repeats the notice
-    expect((await pass(TUE)).standing).toEqual({ booked: 0, skipped: 0 });
+    expect((await pass(TUE)).standing).toEqual({ booked: 0, skipped: 0, failed: 0 });
     expect(await inbox('trainer', 'standing_occurrence_skipped')).toBe(1);
   });
 
@@ -181,7 +181,7 @@ describe('standing step in runOnce', () => {
     expect(await dates()).toEqual(MONDAYS);
     const later = await pass(SUN); // today is Sunday Jan 3: the horizon now reaches Sunday Jan 31
     expect(later.errors).toEqual({});
-    expect(later.standing).toEqual({ booked: 1, skipped: 0 });
+    expect(later.standing).toEqual({ booked: 1, skipped: 0, failed: 0 });
     expect(await dates()).toEqual([...MONDAYS, '2027-02-01']);
     expect(await inbox('member', 'appointment_booked_by_staff')).toBe(5);
   });
@@ -222,6 +222,45 @@ describe('standing step in runOnce', () => {
     ]);
   });
 
+  it('a_throwing_occurrence_is_a_standing_step_error_and_the_later_steps_still_run', async () => {
+    failOn.add(`${w.slotId}:2027-01-11`);
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const result = await pass(TUE);
+      expect(result.standing).toEqual({ booked: 3, skipped: 0, failed: 1 });
+      expect(result.errors).toEqual({ standing: 'OCCURRENCE_FAILED' });
+      // the pass went on: the steps after the standing one ran and returned their results
+      expect(result.standingHours).not.toBeNull();
+      expect(result.reminders).not.toBeNull();
+      expect(result.receipts).not.toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a_series_saved_with_new_slots_does_not_rebook_a_date_cancelled_by_hand', async () => {
+    await pass(TUE);
+    expect(await dates()).toEqual(MONDAYS);
+    const [hand] = await owner`select id from app.appointments where standing_series_id = ${w.seriesId} and starts_at::date = '2027-01-11'`;
+    await cancelAppointment(hand!['id'] as string);
+    // a cancel-mode edit retires the Monday slot and inserts a new one with a new id, plus a Tuesday slot
+    await withActor(
+      db,
+      { accountId: w.trainer.accountId, sessionId: w.trainer.sessionId, role: 'trainer', orgId: w.b.orgId, branchId: w.b.branchId },
+      (tx) =>
+        tx.execute(sql`
+          select series_id from app.save_standing_series(
+            ${w.seriesId}::uuid, ${w.profileId}::uuid, ${w.memberId}::uuid, ${w.typeId}::uuid, '2027-01-03'::date,
+            ${JSON.stringify([{ weekday: 1, local_time: '19:00', duration_minutes: 60 }, { weekday: 2, local_time: '19:00', duration_minutes: 60 }])}::text::jsonb,
+            1::bigint)`),
+    );
+    expect(await book(TUE)).toEqual({ booked: 4, skipped: 0, failed: 0 }); // the four Tuesdays, no Monday
+    const confirmed = await owner`
+      select to_char(starts_at at time zone 'Asia/Jerusalem', 'YYYY-MM-DD') as day from app.appointments
+       where standing_series_id = ${w.seriesId} and status = 'confirmed' order by starts_at`;
+    expect(confirmed.map((r) => r['day'])).toEqual(['2027-01-04', '2027-01-05', '2027-01-12', '2027-01-18', '2027-01-19', '2027-01-25', '2027-01-26']);
+  });
+
   it('a_failing_standing_step_does_not_stop_the_later_steps', async () => {
     const calls: string[] = [];
     const result = await runOnce({
@@ -258,7 +297,7 @@ describe('bookStandingOccurrences', () => {
     failOn.add(`${w.slotId}:2027-01-11`);
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      expect(await book(TUE)).toEqual({ booked: 3, skipped: 0 });
+      expect(await book(TUE)).toEqual({ booked: 3, skipped: 0, failed: 1 });
       expect(spy).toHaveBeenCalledTimes(1);
       const line = String(spy.mock.calls[0]![0]);
       expect(line).toContain(w.slotId);
@@ -271,33 +310,33 @@ describe('bookStandingOccurrences', () => {
     expect(await dates()).toEqual(['2027-01-04', '2027-01-18', '2027-01-25']);
 
     failOn.clear();
-    expect(await book(TUE)).toEqual({ booked: 1, skipped: 0 });
+    expect(await book(TUE)).toEqual({ booked: 1, skipped: 0, failed: 0 });
     expect(await dates()).toEqual(MONDAYS);
   });
 
   it('leaves_out_occurrences_that_have_started_instead_of_throwing', async () => {
     await materialize(TUE);
     // Monday Jan 18 20:00 local: the 19:00 sessions of Jan 4, 11 and 18 have started, Jan 25 has not
-    expect(await book('2027-01-18T18:00:00Z')).toEqual({ booked: 1, skipped: 0 });
+    expect(await book('2027-01-18T18:00:00Z')).toEqual({ booked: 1, skipped: 0, failed: 0 });
     expect(await dates()).toEqual(['2027-01-25']);
   });
 
   it('books_nothing_before_books_from_or_for_a_stopped_series', async () => {
     await materialize(TUE);
     await owner`update app.standing_series set books_from = '2027-01-11' where id = ${w.seriesId}`;
-    expect(await book('2027-01-12T08:00:00Z')).toEqual({ booked: 2, skipped: 0 });
+    expect(await book('2027-01-12T08:00:00Z')).toEqual({ booked: 2, skipped: 0, failed: 0 });
     expect(await dates()).toEqual(['2027-01-18', '2027-01-25']);
 
     await owner`update app.standing_series set state = 'stopped', stopped_at = now(), stop_reason = 'stopped_by_staff'
                 where id = ${w.seriesId}`;
-    expect(await book(TUE)).toEqual({ booked: 0, skipped: 0 });
+    expect(await book(TUE)).toEqual({ booked: 0, skipped: 0, failed: 0 });
     expect(await dates()).toEqual(['2027-01-18', '2027-01-25']);
   });
 
   it('commits_a_reassigned_stop_and_reports_neither_booked_nor_skipped', async () => {
     await materialize(TUE);
     await owner`update app.trainer_assignments set valid_until = now() where member_id = ${w.memberId}`;
-    expect(await book(TUE)).toEqual({ booked: 0, skipped: 0 });
+    expect(await book(TUE)).toEqual({ booked: 0, skipped: 0, failed: 0 });
     const [s] = await owner`select state, stop_reason from app.standing_series where id = ${w.seriesId}`;
     expect(s).toEqual({ state: 'stopped', stop_reason: 'trainee_reassigned' });
     expect(await dates()).toEqual([]);

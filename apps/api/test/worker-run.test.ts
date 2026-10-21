@@ -172,7 +172,7 @@ describe('worker runner', () => {
         throw Object.assign(new Error('boom'), { code: 'XX001' });
       },
       publishDuePeriods: () => ok('publish', { published: 2, failed: 0 }),
-      bookStandingOccurrences: () => ok('standing', { booked: 0, skipped: 0 }),
+      bookStandingOccurrences: () => ok('standing', { booked: 0, skipped: 0, failed: 0 }),
       queueStandingHoursNotices: () => ok('standingHours', 0),
       emitDueReminders: () => ok('reminders', { emitted: 0, obsolete: 0, dropped: 0, failed: 0 }),
       processOutbox: () => ok('outbox', { processed: 0, failed: 0 }),

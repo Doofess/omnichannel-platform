@@ -251,7 +251,7 @@ describe('standing series routes', () => {
     const sunday = '2027-01-03T08:00:00Z';
     await materializePeriods(wdb, clockAt(sunday), { branchId: w.b.branchId });
     const pass = await bookStandingOccurrences(wdb, clockAt(sunday), { branchId: w.b.branchId });
-    expect(pass).toEqual({ booked: 1, skipped: 0 });
+    expect(pass).toEqual({ booked: 1, skipped: 0, failed: 0 });
     expect((await confirmedOf(seriesId)).map((r) => r['day'])).toEqual([
       '2027-01-04',
       '2027-01-11',
@@ -284,6 +284,96 @@ describe('standing series routes', () => {
     const rows = await owner`select status, cancel_return_credit from app.appointments where id = any(${mondays}::uuid[])`;
     expect(rows.every((r) => r['status'] === 'cancelled' && r['cancel_return_credit'] === true)).toBe(true);
     expect((await confirmedOf(seriesId)).map((r) => r['day'])).toEqual(['2027-01-05', '2027-01-12', '2027-01-19', '2027-01-26']);
+  }, 60_000);
+
+  it('cancel_does_not_rebook_a_date_the_trainer_cancelled_by_hand', async () => {
+    const w = await newWorld();
+    const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }] });
+    const seriesId = created.body['data']['series']['id'] as string;
+    const mondays = await confirmedOf(seriesId);
+    expect(mondays).toHaveLength(4);
+    // the trainer cancels the second Monday by hand, the credit returned
+    const hand = mondays[1]!;
+    expect(hand['day']).toBe('2027-01-11');
+    const [row] = await owner`select version::int as version from app.appointments where id = ${hand['id'] as string}`;
+    const cancel = await app.request(`/api/v1/branches/${w.b.branchId}/appointments/${hand['id'] as string}/cancel`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await tokenFor(w.trainer)}`,
+        'x-acting-role': 'trainer',
+        'content-type': 'application/json',
+        'idempotency-key': randomUUID(),
+      },
+      body: JSON.stringify({ expected_version: row!['version'], confirmed: true, reason: 'by hand', return_credit: true }),
+    });
+    expect(cancel.status, JSON.stringify(await cancel.json())).toBe(200);
+    expect(await used(w)).toBe(3);
+
+    const changed = await send(w, 'PUT', w.trainer, 'trainer', w.profileId, `/${seriesId}`, {
+      expected_version: 1,
+      slots: [{ weekday: 1, local_time: '19:00' }, { weekday: 4, local_time: '17:00' }],
+      booked_future: 'cancel',
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    // only what the change itself cancelled is reopened: the other three Mondays come back, the hand-cancelled one does not
+    expect(changed.body['data']['cancelled']).toHaveLength(3);
+    const occ = changed.body['data']['occurrences'] as Json[];
+    expect(occ.map((o) => o['local_date'])).toEqual([
+      '2027-01-04', '2027-01-07', '2027-01-14', '2027-01-18', '2027-01-21', '2027-01-25', '2027-01-28',
+    ]);
+    expect(occ.every((o) => o['outcome'] === 'booked')).toBe(true);
+    expect((await confirmedOf(seriesId)).map((r) => r['day'])).toEqual([
+      '2027-01-04', '2027-01-07', '2027-01-14', '2027-01-18', '2027-01-21', '2027-01-25', '2027-01-28',
+    ]);
+    // three Mondays and four Thursdays are booked; the cancelled second Monday was not debited again
+    expect(await used(w)).toBe(7);
+  }, 60_000);
+
+  it('a_manager_save_neither_retries_an_earlier_skip_nor_tells_the_trainer_again', async () => {
+    const w = await newWorld({ publishedWeek2: true });
+    await seedSpecialHours(w.b, { date: '2027-01-11', closed: true, windows: [] });
+    const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }] });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const seriesId = created.body['data']['series']['id'] as string;
+    expect((created.body['data']['occurrences'] as Json[]).filter((o) => o['outcome'] === 'skipped')).toHaveLength(1);
+    expect(await skipEvents(w)).toBe(0); // the trainer saved: nobody to tell
+
+    const changed = await send(w, 'PUT', w.manager, 'manager', w.profileId, `/${seriesId}`, {
+      expected_version: 1,
+      slots: [{ weekday: 1, local_time: '19:00' }, { weekday: 4, local_time: '17:00' }],
+      booked_future: 'cancel',
+      reason: 'trainer asked by phone',
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    const occ = changed.body['data']['occurrences'] as Json[];
+    expect(occ.find((o) => o['local_date'] === '2027-01-11')).toBeUndefined();
+    expect(occ.filter((o) => o['outcome'] === 'skipped')).toHaveLength(0);
+    expect(await skipEvents(w)).toBe(0);
+    const skips = await owner`select count(*)::int as n from app.standing_occurrences where series_id = ${seriesId} and outcome = 'skipped'`;
+    expect(skips[0]!['n']).toBe(1);
+  }, 60_000);
+
+  it('keep_does_not_move_books_from_before_the_series_own_start', async () => {
+    const w = await newWorld();
+    // the series starts after the last existing week (which ends 2027-01-31)
+    const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }], books_from: '2027-02-15' });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    expect(created.body['data']['occurrences']).toEqual([]);
+    const seriesId = created.body['data']['series']['id'] as string;
+
+    const changed = await send(w, 'PUT', w.trainer, 'trainer', w.profileId, `/${seriesId}`, {
+      expected_version: 1,
+      slots: [{ weekday: 1, local_time: '19:00' }, { weekday: 4, local_time: '17:00' }],
+      booked_future: 'keep',
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(changed.body['data']['series']['books_from']).toBe('2027-02-15');
+
+    // week 5 (from Sunday Jan 31) exists once the horizon reaches it, but it is before the series' start
+    const sunday = '2027-01-03T08:00:00Z';
+    await materializePeriods(wdb, clockAt(sunday), { branchId: w.b.branchId });
+    expect(await bookStandingOccurrences(wdb, clockAt(sunday), { branchId: w.b.branchId })).toEqual({ booked: 0, skipped: 0, failed: 0 });
+    expect(await confirmedOf(seriesId)).toHaveLength(0);
   }, 60_000);
 
   it('cancel_leaves_an_occurrence_handed_to_another_trainer_and_returns_the_other_credits', async () => {
@@ -370,7 +460,7 @@ describe('standing series routes', () => {
 
     const sunday = '2027-01-03T08:00:00Z';
     await materializePeriods(wdb, clockAt(sunday), { branchId: w.b.branchId });
-    expect(await bookStandingOccurrences(wdb, clockAt(sunday), { branchId: w.b.branchId })).toEqual({ booked: 0, skipped: 0 });
+    expect(await bookStandingOccurrences(wdb, clockAt(sunday), { branchId: w.b.branchId })).toEqual({ booked: 0, skipped: 0, failed: 0 });
     expect(await confirmedOf(seriesId)).toHaveLength(0);
   }, 60_000);
 

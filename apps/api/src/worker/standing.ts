@@ -14,14 +14,15 @@ import { failureCode } from './periods.js';
 /**
  * Books every due (slot, date): an active series' live slot, on a date of an existing draft or published week of the
  * series' provider that falls on the slot's weekday, not before `books_from`, with no occurrence row and a start after
- * now. A date whose wall-clock time does not exist (spring gap) is still due: the booker records that skip. `scope`
- * limits the pass to one branch (tests share a database).
+ * now. A date whose wall-clock time does not exist (spring gap) is still due: the booker records that skip. An
+ * occurrence that throws is counted in `failed` (the runner reports it as a step error). `scope` limits the pass to
+ * one branch (tests share a database).
  */
 export async function bookStandingOccurrences(
   db: WorkerDb,
   clock: WorkerClock,
   scope: { branchId?: string | undefined } = {},
-): Promise<{ booked: number; skipped: number }> {
+): Promise<{ booked: number; skipped: number; failed: number }> {
   const branchId = scope.branchId ?? null;
   const { now, due } = await withWorker(db, async (tx) => {
     const now = await clock(tx);
@@ -30,7 +31,7 @@ export async function bookStandingOccurrences(
     return { now, due: rows };
   });
 
-  const result = { booked: 0, skipped: 0 };
+  const result = { booked: 0, skipped: 0, failed: 0 };
   for (const row of due) {
     const date = Temporal.PlainDate.from(row.local_date);
     const range = occurrenceRange(
@@ -47,6 +48,7 @@ export async function bookStandingOccurrences(
       if (outcome.outcome === 'booked') result.booked += 1;
       else if (outcome.outcome === 'skipped') result.skipped += 1;
     } catch (err) {
+      result.failed += 1;
       console.error(`worker standing occurrence failed: ${row.slot_id} ${row.local_date} ${failureCode(err, 'OCCURRENCE_ERROR')}`);
     }
   }
