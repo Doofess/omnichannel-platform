@@ -14,7 +14,7 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.STAFF_PHONE_MISMATCH).toBe(403);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(71);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(73);
   });
   it('DomainError carries its code', () => {
     const e = new DomainError('NO_CREDIT');

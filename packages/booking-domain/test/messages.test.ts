@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
-import { render, formFromAccount, TEMPLATE_KEYS, type TemplateKey, type TemplateArgs, type Locale } from '../src/index.js';
+import { render, formFromAccount, TEMPLATE_KEYS, STANDING_SKIP_REASONS, type TemplateKey, type TemplateArgs, type Locale } from '../src/index.js';
 
 const at = (local: string) => Temporal.PlainDateTime.from(local).toZonedDateTime('Asia/Jerusalem').toInstant();
 const T = at('2026-11-10T08:05');
@@ -21,16 +21,38 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   slots_published_trainer: { trainer_name: 'Dana', period_start: T },
   slots_published_consultant: { consultant_name: 'Dana', period_start: T },
   provider_lock_reminder: { period_start: at('2027-01-10T00:00'), locks_at: at('2027-01-08T12:00') },
+  standing_occurrence_skipped: { member_name: 'Avi', starts_at: T, reason: 'NO_CREDIT' },
+  standing_occurrence_outside_hours: { member_name: 'Avi', starts_at: T },
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
 const call = (key: TemplateKey, locale: Locale, args: unknown = ARGS[key], subject?: Locale['form']) =>
   render(key, args as never, locale, subject);
 
+describe('standing notices', () => {
+  it('every_skip_reason_renders_in_he_and_en', () => {
+    for (const reason of STANDING_SKIP_REASONS) {
+      for (const locale of [{ language: 'he', form: 'masculine' }, { language: 'he', form: 'feminine' }, EN] as Locale[]) {
+        const r = render('standing_occurrence_skipped', { member_name: 'Avi', starts_at: T, reason }, locale);
+        expect(r.body).toContain('Avi');
+        expect(r.body).toContain('08:05');
+        expect(r.body).not.toMatch(/undefined|\{[a-z_]+\}/);
+      }
+    }
+  });
+  it('copy_is_exact', () => {
+    const en = render('standing_occurrence_skipped', { member_name: 'Avi', starts_at: T, reason: 'NO_CREDIT' }, EN);
+    expect(en.title).toBe('Standing session not booked');
+    expect(en.body).toBe("Avi's session on Tuesday 10/11 at 08:05 wasn't booked: no sessions left on the package. You can book another time from your availability.");
+    const he = render('standing_occurrence_outside_hours', { member_name: 'Avi', starts_at: T }, { language: 'he', form: 'slash' });
+    expect(he.body).toBe('האימון של Avi ביום שלישי 10/11 בשעה 08:05 נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום, אפשר להזיז או לבטל אותו.');
+  });
+});
+
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(14);
+    expect(TEMPLATE_KEYS).toHaveLength(16);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {
