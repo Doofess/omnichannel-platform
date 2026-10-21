@@ -15,6 +15,7 @@
 | Reassign member trainer | No | No | Yes (D124) | No | Yes (D124) |
 | Move/cancel consultant meeting | No | No | Before start has passed only (D141); own meeting, confirm and notify member (D122) | Before start has passed only (D141); confirm and notify member (D122) | Yes within scope, confirm and notify member (D122) |
 | Default/per-period provider availability | No | Own; weekly (D106) | Own; weekly, two weeks ahead (D106/D183) | Reads consultant periods (R-05); never edits | Managed branch, unlocked drafts, reason + audit (D185) |
+| View/manage standing appointments | No | Own provider profile; own current trainees; create/change/stop (D188–D191) | No | No | Any trainer provider in managed branch; writes require reason + audit (D188) |
 | Register member phone | No | Yes | Yes | Yes | Yes (D094) |
 | Revoke admission / set active-inactive / in-person recovery | No | No | No | No | Yes; audited, revoke old sessions/passkeys on recovery (D094/D097) |
 | Add/deactivate staff; grant/remove multiple roles | No | No | No | No | Yes within scope (D137) |
@@ -32,6 +33,8 @@ Members keep existing appointments/history/notices when inactive, cannot move/ca
 ## Pilot notification recipients and contact actions
 
 Members receive reminders 24 h and 2 h before an appointment; offsets already passed at booking are skipped (D108). Reminders due 22:00–07:00 Asia/Jerusalem wait until 07:00; drop a held reminder if it would arrive at or after the appointment start (D109/D127). Staff-caused change notices are immediate. Use push plus an in-app notification inbox; SMS is only for sign-in codes (D110). Notify members when staff book/move/delete and at 1 workout left and 0; notify trainers when trainees self-book, and trainers/consultants before their availability lock (D111). On automatic publication, notify assigned trainees of trainer slots and receptionists of consultant availability (D112). Trainers and consultants receive the pre-lock reminder Wednesday 18:00 Asia/Jerusalem (D126). Notification privacy and remaining expiry/retry behavior still need specification. In the pilot, trainers have a per-appointment action opening WhatsApp with a prepared reminder to the trainee (D116). Opening is not sending or delivery; no WhatsApp Business API in the pilot. Authorize inbox reads, destinations and targets separately; receiving a notice grants no new record/contact permission.
+
+Standing occurrences use normal member booking notices. Skip notices (`standing_occurrence_skipped`) go only to the series trainer by push/inbox, never the trainee; worker skips notify, while an own-trainer save returns skip results without an extra notice. Out-of-hours notices (`standing_occurrence_outside_hours`) go to the booked appointment's current trainer/provider, once per appointment; the booking remains flagged for review. Recipient access is rechecked. Managers receive no additional standing notice merely for managing the series (D190). Change/stop defaults to keeping booked appointments; cancellation returns credits only for future confirmed sessions still with the series trainer, preserving handed-off sessions (D191).
 
 ## Earlier cross-branch proposal — superseded for pilot appointment capabilities
 

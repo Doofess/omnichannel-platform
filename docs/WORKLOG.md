@@ -314,3 +314,13 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Verification (local, branch `chore/vercel-staging-deploy`):** db 580 passed, api 759 passed; the fixed file passed 20 of 20 repeated runs; integration typecheck 0. The global `pnpm` shim fails here ("points back at the shim"), so suites ran through `node_modules/.bin/vitest` with the same `--project` arguments.
 
 **Open:** unchanged from the staging handoff; D188–D192 and the standing-appointments plan remain uncommitted for the user's review.
+
+## October 22, 2026 — Claude — plan 8 standing appointments handoff
+
+**Shipped/review state:** [Plan 8](superpowers/plans/2026-10-21-standing-appointments.md), Tasks 1–6 implemented on `feat/standing-appointments` through `3e3b355`; final review pending. Migration `20261021000100_standing_series.sql`, domain rules/templates, occurrence booker, worker steps and four provider-profile series routes. Task 7 updated docs/pilot/DATA_MODEL_AND_API.md, docs/PERMISSIONS.md, docs/pilot/SCREEN_JOURNEYS.md, docs/STATUS.md, docs/WORKLOG.md and docs/pilot/LAUNCH_READINESS.md (drafted by Codex, reviewed and committed by Claude).
+
+**Decisions/settled:** D188–D191 authorize standing trainer sessions; D192 concerns staging separately. Implementation rulings accepted during execution (listed in the plan 8 pull request) control over older plan wording: 15–240 minute durations in 15-minute steps, 11 skip reasons including `PROVIDER_UNAVAILABLE`, chronological same-day booking, catalogue statuses, all not-ended provider periods locked in ID order before cancellation/booking, and handed-off appointments retained. Own-trainer saves return skip results without an extra skip notice; worker/other-saver skips notify the trainer only. No new business decision added.
+
+**Verification:** controller gate on `3e3b355`: domain 224, db 655, api 829 passed; typecheck 0. Two read-only Codex reviews found six defects (provider eligibility, same-day credit order, self-booked skip reason, two period lock-order cycles, handed-off cancels), all fixed in `3e3b355` test-first. Documentation checked against the committed code.
+
+**Deferred/open:** Final review and merge; client T-09 and related dialogs remain screen proposals. Deploy migration `20261021000100` with matching API and worker (launch gate O18), then verify hosted behavior separately. A repeatedly failing occurrence is logged and retried on later worker passes; a retry cap remains a final-review consideration. No deployment, provisioning, purchase or live messaging performed. Next owner: controller/reviewer; documentation ownership released for review.

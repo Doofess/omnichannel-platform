@@ -104,6 +104,7 @@ ID prefixes: `S` shared, `M` member, `T` trainer, `C` consultant, `R` receptioni
 | T-06 | הזמינות שלי | Two sections. **ברירת מחדל** (default weekly pattern, which starts as the branch opening hours, Sun–Thu 06:00–23:00, Fri 07:00–17:00, Sat 08:00–13:00 + 17:00–22:00, and is trimmed by the trainer, D139/D150; special dates from G-10 shrink it, D151) and **תקופות** (upcoming weeks, each with a status chip: טיוטה / ננעל ופורסם). Shows the countdown "ננעל ומתפרסם ביום שישי 23.10 בשעה 12:00". Window edges move in 15-minute steps (D187). A manager opening a provider's schedule (D185) gets the same screen with a required reason field (שדה סיבה, 1–500 characters) on save. | D106, D112, D113, D125, D139, D185, D187 | Locked week is read-only; removing time that holds a booking is blocked with "יש תור בשעה הזו"; "ניקית את כל השעות" warning | 10, 11 |
 | T-07 | עריכת שבוע | Day columns (one column with a day picker on the phone). Add or remove intervals in 15-minute steps (D187). שמירה saves the draft only. Clear "נשמר כטיוטה" success, never "פורסם". | D106, D129 | Stale version; past lock; booked time (409 with the conflicting times) | 10 |
 | T-08 | הגדרת התראה מינימלית | Stepper 6–36 hours: "מתאמנים יוכלו לקבוע עד X שעות מראש". Only the trainer can edit it. | D114 | Out of range | 10 |
+| T-09 | שעות קבועות | List the trainer's series; setup for an assigned trainee with weekday + time chips (1–14 slots, :00/:30 starts, duration 15–240 in 15-minute steps). Occurrence list shows booked appointments and skip reasons. Change/stop dialog: לשמור תורים קיימים (default) / לבטל ולהחזיר אימונים. Manager uses the same form in a managed branch with required reason + audit. | D188–D191 | Empty; outside default week; duplicate active series; stale version; skip details; reassigned/stopped. No member, consultant or receptionist access. | 10–13, 16, 19 |
 
 ### Consultant
 
@@ -182,6 +183,11 @@ Each step names the actor, the device and the screen.
 2. A manager makes the member inactive (G-03). M-06 shows the banner, existing sessions stay, and staff can still move them (D138), but nobody can book new ones (D098).
 3. The package reaches its expiry date. A session on that date is still bookable (D135). From the next day booking is blocked until a manager extends it (G-07).
 4. Zero balance: the trainer is blocked on T-03, and the manager uses G-06.
+
+**J8 — Standing appointments**
+1. Trainer (phone or desktop) T-09 selects a current trainee and adds Monday 19:00 and Thursday 17:00, 60 minutes each, inside the default week. Saving books eligible future occurrences in existing weeks, uses credits and sends ordinary member booking notices.
+2. The worker books new weeks as they are created. A week with no credit shows a skip reason in T-09 and sends only the trainer a push/inbox notice. The trainee receives no skip notice; the trainer resolves it manually.
+3. Trainer changes a time or stops the series in T-09 and chooses keep (default) or cancel with credit return. Keep preserves bookings; cancel affects only future confirmed sessions still with that trainer. Handed-off sessions remain. A manager doing this supplies a reason; the action is audited.
 
 ## 7. Open design points
 
