@@ -525,8 +525,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 57584,
-      "sha256": "09489a1f91955876125511558e074de276998903f6cb9be7f88d0d3406717344"
+      "bytes": 59160,
+      "sha256": "8fead10a1712b10f78c315831de26877639fdb79fdd754992033b001e6a014df"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1467,6 +1467,11 @@
       "path": "apps/api/test/worker-standing.test.ts",
       "bytes": 18091,
       "sha256": "ed22f1fda5f9bd8a8e12dd77f34bc9b20ab2c890216d3dc31694f36766e9662c"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-22-mobile-foundation.md",
+      "bytes": 39938,
+      "sha256": "2e40817c3558514a0a8e3797062b7dd490f62b25cd3bcf8067198d673b484cae"
     },
     {
       "path": "packages/booking-domain/src/standing.ts",
