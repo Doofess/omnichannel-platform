@@ -306,3 +306,11 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Verification:** migration lists match; 44 `app` tables with forced RLS; both roles log in through the pooler, including the exact stored URL; `/api/v1/auth/configuration` 200 and `/api/v1/me` 401 (API problem JSON), `x-vercel-id` `fra1`, on the public URL without a bypass. Typecheck 0, domain 201 passed. `test:db`/`test:api` could not run locally (the Docker database refused connections) and passed in CI on PR #10 at `addd194`: domain 201, db 580, api 759. One PR run first failed `security_epoch_changed_at > moves again on each later bump` (two updates in the same millisecond compare equal as JS dates; a pre-existing flaky test) and passed on re-run. Not verified: a signed-in request.
 
 **Open:** Vercel Pro before real members; SMS (`VERIFY_MODE=disabled`); a staging user to exercise authenticated routes; the worker against staging; Node 24 on Vercel vs Node 26 locally; Free-project pause keep-alive; production role passwords as SCRAM verifiers. Cloud production provisioning and purchasing remain unauthorized.
+
+## October 21, 2026 — Claude — local gate after Docker restart
+
+**Done:** the local Supabase database container had stopped with Docker and not restarted; `supabase stop` then `supabase start` restored it. 28 older migrations in this checkout still had CRLF working copies despite `*.sql text eol=lf` (written before the rule); re-checking them out as LF fixed the local-only `staff-phone` backfill-marker failure (CI was unaffected). The flaky `security_epoch_changed_at > moves again on each later bump` test compared JS Dates (millisecond precision) against `clock_timestamp()` stamps; it and the two other bump comparisons now compare microseconds.
+
+**Verification (local, branch `chore/vercel-staging-deploy`):** db 580 passed, api 759 passed; the fixed file passed 20 of 20 repeated runs; integration typecheck 0. The global `pnpm` shim fails here ("points back at the shim"), so suites ran through `node_modules/.bin/vitest` with the same `--project` arguments.
+
+**Open:** unchanged from the staging handoff; D188–D192 and the standing-appointments plan remain uncommitted for the user's review.

@@ -11,6 +11,15 @@ const changedAt = async (id: string): Promise<Date> => {
   return r?.['t'] as Date;
 };
 
+// Microseconds since the epoch. The trigger stamps with clock_timestamp(), so two bumps can fall in the same
+// millisecond; comparing JS Dates (millisecond precision) would then see them as equal.
+const changedAtMicros = async (id: string): Promise<bigint> => {
+  const [r] = await owner`
+    select (extract(epoch from security_epoch_changed_at) * 1000000)::bigint::text as t
+    from app.app_accounts where id = ${id}`;
+  return BigInt(r?.['t'] as string);
+};
+
 describe('security_epoch_changed_at', () => {
   it('is never null and predates every session of a never-bumped account', async () => {
     const id = await seedAccount();
@@ -35,32 +44,32 @@ describe('security_epoch_changed_at', () => {
   it('moves again on each later bump, including a jump of more than one', async () => {
     const id = await seedAccount();
     await owner`update app.app_accounts set security_epoch = 1 where id = ${id}`;
-    const first = await changedAt(id);
+    const first = await changedAtMicros(id);
     await owner`update app.app_accounts set security_epoch = 5 where id = ${id}`;
-    expect((await changedAt(id)).getTime()).toBeGreaterThan(first.getTime());
+    expect(await changedAtMicros(id)).toBeGreaterThan(first);
   });
 
   it('is unchanged by updates that leave security_epoch alone or lower it', async () => {
     const id = await seedAccount();
     await owner`update app.app_accounts set security_epoch = 3 where id = ${id}`;
-    const bumped = await changedAt(id);
+    const bumped = await changedAtMicros(id);
     await owner`update app.app_accounts set access_state = 'recovery_locked' where id = ${id}`;
     await owner`update app.app_accounts set security_epoch = 3 where id = ${id}`;
-    expect((await changedAt(id)).getTime()).toBe(bumped.getTime());
+    expect(await changedAtMicros(id)).toBe(bumped);
     await owner`update app.app_accounts set security_epoch = 2 where id = ${id}`;
-    expect((await changedAt(id)).getTime()).toBe(bumped.getTime());
+    expect(await changedAtMicros(id)).toBe(bumped);
   });
 
   it('cannot be written directly, not even backwards', async () => {
     const id = await seedAccount();
     await owner`update app.app_accounts set security_epoch = 1 where id = ${id}`;
-    const bumped = await changedAt(id);
+    const bumped = await changedAtMicros(id);
     await owner`update app.app_accounts set security_epoch_changed_at = '2000-01-01T00:00:00Z' where id = ${id}`;
-    expect((await changedAt(id)).getTime()).toBe(bumped.getTime());
+    expect(await changedAtMicros(id)).toBe(bumped);
     await owner`
       update app.app_accounts set security_epoch = 2, security_epoch_changed_at = '2000-01-01T00:00:00Z'
       where id = ${id}`;
-    expect((await changedAt(id)).getTime()).toBeGreaterThan(bumped.getTime());
+    expect(await changedAtMicros(id)).toBeGreaterThan(bumped);
   });
 });
 
