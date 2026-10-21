@@ -830,8 +830,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 59322,
-      "sha256": "137ff7d2e646c8524f49dc48129a6c6efe3f98ff46f66a2256bc16d534da0bef"
+      "bytes": 60432,
+      "sha256": "4bbe1dd79b35fac48d64c71dd7f96ad45580a37ae6c6b49477ad399e6270f242"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1370,8 +1370,8 @@
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
-      "bytes": 5424,
-      "sha256": "8a7f31997268fbbbe03cbbc3f5e687a94ac25d8d22225be791ccb5faa5ee7077"
+      "bytes": 5836,
+      "sha256": "928e0d7e3617e9a630dd6e2e75e1968d4d1dccbb45794402b719afe45bfc1ed9"
     },
     {
       "path": "tests/integration/db/sms-challenges.test.ts",
