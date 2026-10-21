@@ -28,6 +28,18 @@ describe('validateStandingSlots', () => {
   it('rejects_weekday_7', () => {
     expect(validateStandingSlots([slot(7, '19:00')])).toMatchObject({ ok: false, reason: 'weekday', field: 'slots[0].weekday' });
   });
+  it('accepts_the_staff_duration_rule_15_to_240_in_15_minute_steps', () => {
+    expect(validateStandingSlots([slot(1, '19:00', 45)])).toEqual({ ok: true });
+    expect(validateStandingSlots([slot(1, '19:00', 240)])).toEqual({ ok: true });
+    for (const bad of [0, 10, 20, 255]) {
+      expect(validateStandingSlots([slot(1, '19:00', bad)])).toEqual({
+        ok: false,
+        field: 'slots[0].durationMinutes',
+        reason: 'off_grid',
+      });
+    }
+  });
+
   it('rejects_off_grid_times', () => {
     expect(validateStandingSlots([slot(1, '19:15')])).toMatchObject({ ok: false, reason: 'off_grid' });
   });

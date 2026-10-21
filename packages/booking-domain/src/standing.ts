@@ -38,11 +38,13 @@ export function validateStandingSlots(
       s.localTime.millisecond === 0 &&
       s.localTime.microsecond === 0 &&
       s.localTime.nanosecond === 0 &&
-      start % GRID_MINUTES === 0 &&
-      Number.isInteger(s.durationMinutes) &&
-      s.durationMinutes > 0 &&
-      s.durationMinutes % GRID_MINUTES === 0;
+      start % GRID_MINUTES === 0;
     if (!onGrid) return { ok: false, field: `slots[${i}].localTime`, reason: 'off_grid' };
+    // The staff booking duration rule (booking-write.ts): 15–240 minutes in 15-minute steps.
+    const d = s.durationMinutes;
+    if (!Number.isInteger(d) || d < 15 || d > 240 || d % 15 !== 0) {
+      return { ok: false, field: `slots[${i}].durationMinutes`, reason: 'off_grid' };
+    }
   }
   for (const [i, a] of slots.entries()) {
     for (const [j, b] of slots.entries()) {
