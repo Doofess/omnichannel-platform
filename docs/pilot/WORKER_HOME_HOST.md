@@ -1,5 +1,7 @@
 # Running the worker on the home Linux machine
 
+Prefer a guided run? `bash scripts/worker-home-host-wizard.sh`
+
 Decision D184 (`docs/DECISIONS.md`): for the pilot the worker runs as an always-on service on your own Linux machine at home. It only makes outbound connections. This is the setup guide for launch item O16 in `docs/pilot/LAUNCH_READINESS.md`.
 
 Commands below are meant to be copied one block at a time. Lines starting with `sudo` need an administrator account. Anything in CAPITALS (like `PROJECT_REF`) is a placeholder you replace.
@@ -9,10 +11,12 @@ Commands below are meant to be copied one block at a time. Lines starting with `
 The worker is one program (`apps/api/src/worker/main.ts`) that wakes up every 15 seconds and runs one "pass". Each pass does, in order:
 
 1. **Periods:** creates upcoming availability periods ahead of time (including the Wednesday lock reminder jobs), and publishes every period whose Friday 12:00 lock has passed.
-2. **Reminders:** turns due appointment reminders into notification events.
-3. **Outbox:** turns events into inbox messages and push attempts.
-4. **Push:** sends the push notifications through Expo.
-5. **Receipts:** asks Expo whether the pushes arrived and marks dead device tokens invalid.
+2. **Standing:** books the due occurrences of standing appointment series (D189), or records a skip and notifies the trainer.
+3. **Standing hours:** queues a one-time trainer notice for a standing booking that falls outside branch hours (D190).
+4. **Reminders:** turns due appointment reminders into notification events.
+5. **Outbox:** turns events into inbox messages and push attempts.
+6. **Push:** sends the push notifications through Expo.
+7. **Receipts:** asks Expo whether the pushes arrived and marks dead device tokens invalid.
 
 If the machine or the worker is down:
 
