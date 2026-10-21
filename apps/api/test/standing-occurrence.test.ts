@@ -107,6 +107,43 @@ const usedOf = async (packageId: string) =>
 const outbox = async (s: Scenario, kind: string) =>
   Number((await owner`select count(*)::int as n from app.outbox_events where organization_id = ${s.b.orgId} and event_kind = ${kind}`)[0]!['n']);
 
+describe('bookStandingOccurrence: provider eligibility', () => {
+  it.each(RUNNERS)('skips_PROVIDER_UNAVAILABLE_for_a_disabled_profile_without_a_booking_or_debit as the %s', async (who) => {
+    const s = await scenario();
+    await owner`update app.provider_profiles set enabled = false where id = ${s.profileId}`;
+    expect(await run(who, s, MON)).toEqual({ localDate: MON, localTime: '19:00', outcome: 'skipped', reason: 'PROVIDER_UNAVAILABLE' });
+    expect(await usedOf(s.packageId!)).toBe(0);
+    expect(await occurrences(s)).toEqual([{ local_date: MON, outcome: 'skipped', skip_reason: 'PROVIDER_UNAVAILABLE', appointment_id: null }]);
+    expect(await owner`select 1 from app.appointments where standing_series_id = ${s.seriesId}`).toHaveLength(0);
+  });
+
+  it.each(RUNNERS)('checks_the_provider_after_the_type_and_before_the_window as the %s', async (who) => {
+    const s = await scenario();
+    await owner`update app.provider_profiles set enabled = false where id = ${s.profileId}`;
+    await owner`update app.appointment_types set enabled = false where id = ${s.typeId}`;
+    expect(await run(who, s, MON)).toMatchObject({ outcome: 'skipped', reason: 'TYPE_DISABLED' });
+    const u = await scenario();
+    await owner`update app.provider_profiles set enabled = false where id = ${u.profileId}`;
+    await addTemplate(u.b, u.profileId, 'weekly', [[1, '09:00', '12:00']]); // the window lookup would say OUTSIDE_AVAILABILITY
+    expect(await run(who, u, MON)).toMatchObject({ outcome: 'skipped', reason: 'PROVIDER_UNAVAILABLE' });
+  });
+
+  it('skips_PROVIDER_UNAVAILABLE_for_a_revoked_trainer_grant', async () => {
+    const s = await scenario();
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${s.trainer.staffId} and role = 'trainer'`;
+    expect(await run('worker', s, MON)).toEqual({ localDate: MON, localTime: '19:00', outcome: 'skipped', reason: 'PROVIDER_UNAVAILABLE' });
+    expect(await usedOf(s.packageId!)).toBe(0);
+    expect(await owner`select 1 from app.appointments where standing_series_id = ${s.seriesId}`).toHaveLength(0);
+  });
+
+  it('skips_PROVIDER_UNAVAILABLE_for_a_disabled_staff_member', async () => {
+    const s = await scenario();
+    await owner`update app.staff_members set state = 'disabled' where id = ${s.trainer.staffId}`;
+    expect(await run('worker', s, MON)).toMatchObject({ outcome: 'skipped', reason: 'PROVIDER_UNAVAILABLE' });
+    expect(await usedOf(s.packageId!)).toBe(0);
+  });
+});
+
 describe.each(RUNNERS)('bookStandingOccurrence as the %s', (who) => {
   it('books_an_occurrence_into_a_draft_week', async () => {
     const s = await scenario();
@@ -248,6 +285,17 @@ describe.each(RUNNERS)('bookStandingOccurrence as the %s', (who) => {
     const out = await run(who, s, MON);
     expect(out).toEqual({ localDate: MON, localTime: '19:00', outcome: 'skipped', reason: 'MEMBER_OVERLAP' });
     expect(await usedOf(s.packageId!)).toBe(1); // only the other session's credit
+  });
+
+  it('skips_SLOT_UNAVAILABLE_when_the_trainee_already_booked_the_same_trainer_then', async () => {
+    const s = await scenario();
+    await bookTrainerSession(owner, s.b, {
+      packageId: s.packageId!, memberId: s.memberId, staffId: s.trainer.staffId, profileId: s.profileId,
+      typeId: s.typeId, periodId: s.periodId, startsAt: at(MON, '19:30'), minutes: 60, accountId: s.trainer.accountId,
+    });
+    const out = await run(who, s, MON);
+    expect(out).toEqual({ localDate: MON, localTime: '19:00', outcome: 'skipped', reason: 'SLOT_UNAVAILABLE' });
+    expect(await usedOf(s.packageId!)).toBe(1); // only the self-booked session's credit
   });
 
   it('reports_inactive_for_a_stopped_series_and_writes_nothing', async () => {

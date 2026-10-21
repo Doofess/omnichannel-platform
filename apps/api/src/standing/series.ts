@@ -23,14 +23,19 @@ import { bookStandingOccurrence, type OccurrenceOutcome } from './occurrence.js'
 // Standing series writes and reads over HTTP (plan 8, Task 6; D188, D191). Every write is one transaction, in this order:
 //   1. authority (the own trainer or a manager), then the manager's reason;
 //   2. the slots: validateStandingSlots, then slotsOutsideTemplate against the provider's default week;
-//   3. app.lock_booking_scope: the member, the trainer's assignment and settings, and no period;
-//   4. for booked_future = 'cancel', the series' future confirmed appointments are cancelled with their credit back;
+//   3. lockSeriesScope: app.lock_booking_scope for the member and the trainer's assignment and settings, then once per
+//      availability period of the profile that has not ended (FOR SHARE, ascending id), before any cancel or booking;
+//   4. for booked_future = 'cancel', the series' future confirmed appointments with the series' trainer are cancelled
+//      with their credit back (one handed to another provider is theirs and stays);
 //   5. books_from, then app.save_standing_series / app.stop_standing_series (they lock the series row);
 //   6. on create and change, every due (slot, date) of this series is booked or recorded as a skip;
 //   7. the audit row for a manager.
 // Lock order: the weekly worker's booker locks the branch settings and the member before the series row. Step 3
 // therefore comes before any cancel or save, which lock the series: taking the series first here would deadlock
-// against the worker. The unlocked reads before step 3 take no row lock.
+// against the worker. The periods are all taken in step 3, ascending by id, whatever dates are booked later: a template
+// edit locks every draft period of the profile in id order and a publication locks a period before its appointments, so
+// taking periods one occurrence at a time (in date order) or after the appointments would form cycles with them. The
+// occurrences are still booked chronologically. The unlocked reads before step 3 take no row lock.
 
 const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -154,15 +159,43 @@ async function loadSeries(tx: Tx, id: string | undefined, profileId: string): Pr
   return row;
 }
 
-async function lockScope(tx: Tx, memberId: string, trainerStaffId: string): Promise<void> {
+/**
+ * Step 3 for the three writes: the member and the trainer's settings (no period), then, once, a FOR SHARE on every
+ * availability period of this provider profile in this branch that has not ended, in every state, in ascending id.
+ * app_api has no right to lock periods itself, so each goes through app.lock_booking_scope, which re-takes the rows it
+ * already holds and then the period. Taking them all here, before any cancel or booking, keeps this transaction out of
+ * the cycles that a template edit (every draft period of the profile, ascending id) and a publication (period, then
+ * appointments) would otherwise form with the per-occurrence period locks of bookDue and the appointment locks of
+ * cancelFuture.
+ */
+export async function lockSeriesScope(
+  tx: Tx,
+  branchId: string,
+  profileId: string,
+  memberId: string,
+  trainerStaffId: string,
+  today: Temporal.PlainDate,
+): Promise<void> {
   await tx.execute(sql`select app.lock_booking_scope(${memberId}::uuid, ${trainerStaffId}::uuid, null::uuid)`);
+  const periods = await tx.execute<{ id: string }>(sql`
+    select p.id::text as id from app.availability_periods p
+    where p.branch_id = ${branchId}::uuid and p.provider_profile_id = ${profileId}::uuid and p.ends_on > ${today.toString()}::date
+    order by p.id`);
+  for (const period of periods) {
+    await tx.execute(sql`select app.lock_booking_scope(${memberId}::uuid, ${trainerStaffId}::uuid, ${period.id}::uuid)`);
+  }
 }
 
-/** The series' confirmed appointments that start after now, cancelled one by one with the credit returned (D191). */
+/**
+ * The series' confirmed appointments that start after now, cancelled one by one with the credit returned (D191). One
+ * that was handed to another provider now belongs to that provider (its cancellation is not the series trainer's to
+ * make), so only appointments still with the series' trainer are cancelled.
+ */
 async function cancelFuture(
   tx: Tx,
   actor: ActorContext,
   seriesId: string,
+  trainerStaffId: string,
   reason: string,
   clock: Clock,
   operationId: string,
@@ -172,6 +205,7 @@ async function cancelFuture(
     select a.id::text as id, a.version::int as version
     from app.appointments a
     where a.standing_series_id = ${seriesId}::uuid and a.status = 'confirmed' and a.starts_at > ${now.toString()}::timestamptz
+      and a.provider_staff_id = ${trainerStaffId}::uuid
     order by a.starts_at, a.id`);
   const cancelled: string[] = [];
   for (const row of rows) {
@@ -344,7 +378,7 @@ export async function createSeries(env: Env, body: z.output<typeof CreateSeriesB
   await assertInsideDefaultWeek(tx, actor.branchId!, profile.id, slots, today);
   await assertAssigned(tx, body.member_id, profile.staff_id);
 
-  await lockScope(tx, body.member_id, profile.staff_id);
+  await lockSeriesScope(tx, actor.branchId!, profile.id, body.member_id, profile.staff_id, today);
   const saved = await tx.execute<{ series_id: string }>(sql`
     select series_id::text as series_id from app.save_standing_series(
       null::uuid, ${profile.id}::uuid, ${body.member_id}::uuid, ${body.appointment_type_id}::uuid,
@@ -389,11 +423,11 @@ export async function changeSeries(env: Env, seriesId: string | undefined, body:
   const today = localDateOf(await clock());
   await assertInsideDefaultWeek(tx, actor.branchId!, profile.id, slots, today);
 
-  await lockScope(tx, current.member_id, current.trainer_staff_id);
+  await lockSeriesScope(tx, actor.branchId!, profile.id, current.member_id, current.trainer_staff_id, today);
   const before = await seriesView(tx, current.id);
   const mode = body.booked_future ?? 'keep';
   const cancelled =
-    mode === 'cancel' ? await cancelFuture(tx, actor, current.id, reason ?? 'standing series changed', clock, operationId) : [];
+    mode === 'cancel' ? await cancelFuture(tx, actor, current.id, current.trainer_staff_id, reason ?? 'standing series changed', clock, operationId) : [];
   // keep: only weeks created from now on (the old bookings stay); cancel: today on, or the series' own start if later
   let booksFrom: Temporal.PlainDate;
   if (mode === 'keep') booksFrom = await keepBooksFrom(tx, actor.branchId!, profile.id, today);
@@ -428,11 +462,12 @@ export async function stopSeries(env: Env, seriesId: string | undefined, body: z
   const current = await loadSeries(tx, seriesId, profile.id);
   if (body.expected_version !== current.version) throw new VersionConflictError(current.version);
 
-  await lockScope(tx, current.member_id, current.trainer_staff_id);
+  const today = localDateOf(await clock());
+  await lockSeriesScope(tx, actor.branchId!, profile.id, current.member_id, current.trainer_staff_id, today);
   const before = await seriesView(tx, current.id);
   const cancelled =
     (body.booked_future ?? 'keep') === 'cancel'
-      ? await cancelFuture(tx, actor, current.id, reason ?? 'standing series stopped', clock, operationId)
+      ? await cancelFuture(tx, actor, current.id, current.trainer_staff_id, reason ?? 'standing series stopped', clock, operationId)
       : [];
   await tx.execute(sql`
     select app.stop_standing_series(${current.id}::uuid, ${body.expected_version}::bigint, 'stopped_by_staff'::text)`);

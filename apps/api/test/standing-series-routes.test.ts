@@ -15,7 +15,8 @@ import {
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { createDb } from '../src/db/client.js';
+import { createDb, withActor } from '../src/db/client.js';
+import { lockSeriesScope } from '../src/standing/series.js';
 import { materializePeriods } from '../src/worker/periods.js';
 import { bookStandingOccurrences } from '../src/worker/standing.js';
 import { addProfile, addTemplate, addWindow, assignTrainer, at, type Person } from './support/booking.js';
@@ -130,6 +131,16 @@ const skipEvents = async (w: World): Promise<number> =>
 const confirmedOf = async (seriesId: string) =>
   owner`select id::text as id, to_char(starts_at at time zone 'Asia/Jerusalem', 'YYYY-MM-DD') as day
         from app.appointments where standing_series_id = ${seriesId} and status = 'confirmed' order by starts_at`;
+
+/** What a confirmed hand-off leaves behind: the appointment moved to the other trainer (and that trainer's week), still in its series. */
+async function handOff(w: World, appointmentId: string): Promise<void> {
+  const [a] = await owner`select starts_at from app.appointments where id = ${appointmentId}`;
+  const sunday = SUNDAYS.filter((s) => Temporal.Instant.from(`${s}T00:00:00+02:00`).epochMilliseconds <= new Date(a!['starts_at'] as Date).getTime()).pop()!;
+  const periodId = await seedPeriod(w.b, w.otherProfileId, sunday);
+  await owner`update app.appointments set provider_staff_id = ${w.otherTrainer.staffId}, provider_profile_id = ${w.otherProfileId},
+                     availability_period_id = ${periodId}
+              where id = ${appointmentId}`;
+}
 
 describe('standing series routes', () => {
   it('books_four_weeks_of_two_slots_and_spends_eight_credits', async () => {
@@ -273,6 +284,72 @@ describe('standing series routes', () => {
     const rows = await owner`select status, cancel_return_credit from app.appointments where id = any(${mondays}::uuid[])`;
     expect(rows.every((r) => r['status'] === 'cancelled' && r['cancel_return_credit'] === true)).toBe(true);
     expect((await confirmedOf(seriesId)).map((r) => r['day'])).toEqual(['2027-01-05', '2027-01-12', '2027-01-19', '2027-01-26']);
+  }, 60_000);
+
+  it('cancel_leaves_an_occurrence_handed_to_another_trainer_and_returns_the_other_credits', async () => {
+    const w = await newWorld();
+    const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }] });
+    const seriesId = created.body['data']['series']['id'] as string;
+    const mondays = (await confirmedOf(seriesId)).map((r) => r['id'] as string);
+    expect(mondays).toHaveLength(4);
+    // the hand-off keeps standing_series_id and moves the appointment to the other trainer
+    const handed = mondays[1]!;
+    await handOff(w, handed);
+
+    const changed = await send(w, 'PUT', w.trainer, 'trainer', w.profileId, `/${seriesId}`, {
+      expected_version: 1,
+      slots: [{ weekday: 2, local_time: '19:00' }],
+      booked_future: 'cancel',
+    });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect([...(changed.body['data']['cancelled'] as string[])].sort()).toEqual(mondays.filter((m) => m !== handed).sort());
+    const [kept] = await owner`select status from app.appointments where id = ${handed}`;
+    expect(kept!['status']).toBe('confirmed');
+    // three credits came back and four Tuesdays were booked; the handed-off Monday still holds its credit: 1 + 4
+    expect(await used(w)).toBe(5);
+  }, 60_000);
+
+  it('stop_with_cancel_leaves_an_occurrence_handed_to_another_trainer', async () => {
+    const w = await newWorld();
+    const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }] });
+    const seriesId = created.body['data']['series']['id'] as string;
+    const mondays = (await confirmedOf(seriesId)).map((r) => r['id'] as string);
+    const handed = mondays[0]!;
+    await handOff(w, handed);
+    const stopped = await send(w, 'POST', w.trainer, 'trainer', w.profileId, `/${seriesId}/stop`, {
+      expected_version: 1,
+      booked_future: 'cancel',
+    });
+    expect(stopped.status, JSON.stringify(stopped.body)).toBe(200);
+    expect([...(stopped.body['data']['cancelled'] as string[])].sort()).toEqual(mondays.filter((m) => m !== handed).sort());
+    expect(await used(w)).toBe(1);
+  }, 60_000);
+
+  it('lockSeriesScope_share_locks_every_period_of_the_profile_that_has_not_ended', async () => {
+    const w = await newWorld();
+    const old = await seedPeriod(w.b, w.profileId, '2025-01-05'); // ended before today: not locked
+    const published = await seedPeriod(w.b, w.profileId, '2027-01-31', { state: 'published_locked' });
+    const other = await seedPeriod(w.b, w.otherProfileId, '2027-01-03'); // another provider's: not locked
+    const live = (await owner`select id::text as id from app.availability_periods where provider_profile_id = ${w.profileId} and ends_on > '2027-01-01'`).map((r) => r['id'] as string);
+    expect(live).toContain(published);
+    const ctx = { accountId: w.trainer.accountId, sessionId: w.trainer.sessionId, role: 'trainer' as const, orgId: w.b.orgId, branchId: w.b.branchId };
+    const nowait = async (id: string): Promise<string> => {
+      try {
+        await owner.begin(async (tx) => {
+          await tx`set local lock_timeout = '1s'`;
+          await tx`select 1 from app.availability_periods where id = ${id} for update nowait`;
+        });
+        return 'free';
+      } catch (e) {
+        return (e as { code?: string }).code ?? 'error';
+      }
+    };
+    await withActor(db, ctx, async (tx) => {
+      await lockSeriesScope(tx, w.b.branchId, w.profileId, w.memberId, w.trainer.staffId, Temporal.PlainDate.from('2027-01-01'));
+      for (const id of live) expect(await nowait(id)).toBe('55P03');
+      expect(await nowait(old)).toBe('free');
+      expect(await nowait(other)).toBe('free');
+    });
   }, 60_000);
 
   it('stop_with_cancel_lists_the_cancelled_and_the_worker_books_nothing_after', async () => {

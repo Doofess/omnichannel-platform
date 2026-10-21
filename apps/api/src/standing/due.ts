@@ -12,7 +12,8 @@ export type DueRow = { slot_id: string; local_date: string; weekday: number; loc
  * retired slot, a stopped series and a settled date are not due. Periods are never archived, so the scan starts at
  * `today` (the local date): a past date can no longer be booked and would be rescanned on every pass. `branchId` and
  * `seriesId` narrow the scan (the worker passes the first for tests, the save path the second). The caller still
- * leaves out an occurrence whose start is not after now.
+ * leaves out an occurrence whose start is not after now. Rows come in date, then local time, then slot id order, so on
+ * a day with one credit left the earlier session takes it.
  */
 export async function findDueOccurrences(
   tx: Tx,
@@ -33,6 +34,6 @@ export async function findDueOccurrences(
       and (${seriesId}::uuid is null or s.id = ${seriesId}::uuid)
       and extract(dow from d.d)::int = sl.weekday
       and not exists (select 1 from app.standing_occurrences o where o.slot_id = sl.id and o.local_date = d.d::date)
-    order by d.d, sl.id`);
+    order by d.d, sl.local_time, sl.id`);
   return [...rows];
 }

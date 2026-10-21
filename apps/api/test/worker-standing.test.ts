@@ -186,6 +186,42 @@ describe('standing step in runOnce', () => {
     expect(await inbox('member', 'appointment_booked_by_staff')).toBe(5);
   });
 
+  it('books_the_earlier_slot_of_a_day_first_when_one_credit_is_left', async () => {
+    // a second trainee of the same trainer with ONE credit and two Monday slots; the 18:00 slot has the smaller id
+    const [series] = await owner`select provider_profile_id, appointment_type_id from app.standing_series where id = ${w.seriesId}`;
+    const { memberId } = await seedMember(w.b);
+    await assignTrainer(w.b, memberId, w.trainer.staffId);
+    await seedPackage(w.b, memberId, { count: 1 });
+    const saved = await withActor(
+      db,
+      { accountId: w.trainer.accountId, sessionId: w.trainer.sessionId, role: 'trainer', orgId: w.b.orgId, branchId: w.b.branchId },
+      (tx) =>
+        tx.execute<{ series_id: string }>(sql`
+          select series_id::text as series_id from app.save_standing_series(
+            null::uuid, ${series!['provider_profile_id'] as string}::uuid, ${memberId}::uuid,
+            ${series!['appointment_type_id'] as string}::uuid, '2027-01-03'::date,
+            ${JSON.stringify([{ weekday: 1, local_time: '18:00', duration_minutes: 60 }])}::text::jsonb, null::bigint)`),
+    );
+    const seriesId = saved[0]!.series_id;
+    const [evening] = await owner`select id from app.standing_series_slots where series_id = ${seriesId}`;
+    const [morning] = await owner`
+      insert into app.standing_series_slots (id, organization_id, branch_id, series_id, weekday, local_time, duration_minutes)
+      values (${`ffffffff-ffff-4fff-bfff-${randomBytes(6).toString('hex')}`}::uuid, ${w.b.orgId}, ${w.b.branchId}, ${seriesId}, 1, '09:00', 60)
+      returning id`;
+    expect((evening!['id'] as string) < (morning!['id'] as string)).toBe(true);
+    await materialize(TUE);
+    await book(TUE);
+    const rows = await owner`
+      select o.local_date::text as local_date, to_char(sl.local_time, 'HH24:MI') as local_time, o.outcome, o.skip_reason
+        from app.standing_occurrences o join app.standing_series_slots sl on sl.id = o.slot_id
+       where o.series_id = ${seriesId} and o.local_date = '2027-01-04'
+       order by sl.local_time`;
+    expect(rows).toEqual([
+      { local_date: '2027-01-04', local_time: '09:00', outcome: 'booked', skip_reason: null },
+      { local_date: '2027-01-04', local_time: '18:00', outcome: 'skipped', skip_reason: 'NO_CREDIT' },
+    ]);
+  });
+
   it('a_failing_standing_step_does_not_stop_the_later_steps', async () => {
     const calls: string[] = [];
     const result = await runOnce({

@@ -699,14 +699,14 @@ describe('standing series: table constraints', () => {
       await expectSqlState(insertOccurrence(seriesId, slotId, '2027-02-10', 'pending', null, null), '23514', 'standing_occurrences_outcome_check');
     });
 
-    it('skip_reason_is_one_of_the_ten_domain_values', async () => {
+    it('skip_reason_is_one_of_the_eleven_domain_values', async () => {
       const { seriesId } = await seededSeries([WED_0800]);
       const [slot] = await owner`select id from app.standing_series_slots where series_id = ${seriesId}`;
       const slotId = slot!['id'] as string;
       await expectSqlState(insertOccurrence(seriesId, slotId, '2027-02-10', 'skipped', 'BECAUSE', null), '23514', 'standing_occurrences_skip_reason_check');
       const reasons = [
         'OUTSIDE_BRANCH_HOURS', 'OUTSIDE_AVAILABILITY', 'NO_CREDIT', 'PACKAGE_EXPIRED', 'POLICY_UNRESOLVED',
-        'MEMBER_OVERLAP', 'SLOT_UNAVAILABLE', 'MEMBER_INACTIVE', 'TYPE_DISABLED', 'INVALID_LOCAL_TIME',
+        'MEMBER_OVERLAP', 'SLOT_UNAVAILABLE', 'MEMBER_INACTIVE', 'TYPE_DISABLED', 'PROVIDER_UNAVAILABLE', 'INVALID_LOCAL_TIME',
       ];
       for (const [i, reason] of reasons.entries()) {
         await insertOccurrence(seriesId, slotId, `2027-03-${String(i + 1).padStart(2, '0')}`, 'skipped', reason, null);

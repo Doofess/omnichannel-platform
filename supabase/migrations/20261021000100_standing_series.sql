@@ -126,7 +126,7 @@ CREATE TABLE app.standing_occurrences (
   CONSTRAINT standing_occurrences_skip_reason_check CHECK (
     skip_reason IS NULL OR skip_reason IN (
       'OUTSIDE_BRANCH_HOURS', 'OUTSIDE_AVAILABILITY', 'NO_CREDIT', 'PACKAGE_EXPIRED', 'POLICY_UNRESOLVED',
-      'MEMBER_OVERLAP', 'SLOT_UNAVAILABLE', 'MEMBER_INACTIVE', 'TYPE_DISABLED', 'INVALID_LOCAL_TIME')
+      'MEMBER_OVERLAP', 'SLOT_UNAVAILABLE', 'MEMBER_INACTIVE', 'TYPE_DISABLED', 'PROVIDER_UNAVAILABLE', 'INVALID_LOCAL_TIME')
   )
 );
 CREATE INDEX standing_occurrences_series_idx ON app.standing_occurrences (series_id, local_date);
@@ -740,11 +740,13 @@ BEGIN
   END IF;
 
   -- the member own confirmed appointments (the app.member_busy predicate; that function judges for an API actor,
-  -- so it cannot be called here)
+  -- so it cannot be called here). One with the series trainer is left to the provider exclusion constraint below, which
+  -- records SLOT_UNAVAILABLE: the trainer's time is what is taken.
   IF EXISTS (
     SELECT 1 FROM app.appointments a
      WHERE a.organization_id = v_s.organization_id AND a.branch_id = v_s.branch_id AND a.member_id = v_s.member_id
        AND a.status = 'confirmed' AND a.starts_at < p_ends_at AND a.ends_at > p_starts_at
+       AND a.provider_staff_id <> v_s.trainer_staff_id
   ) THEN
     v_reason := 'MEMBER_OVERLAP';
   END IF;

@@ -107,7 +107,7 @@ describe('occurrenceDates', () => {
 
 describe('codes', () => {
   it('lists_every_skip_reason', () => {
-    expect(STANDING_SKIP_REASONS).toHaveLength(10);
+    expect(STANDING_SKIP_REASONS).toHaveLength(11);
     expect(ERROR_HTTP_STATUS.STANDING_SERIES_EXISTS).toBe(409);
     expect(ERROR_HTTP_STATUS.OUTSIDE_DEFAULT_WEEK).toBe(422);
   });

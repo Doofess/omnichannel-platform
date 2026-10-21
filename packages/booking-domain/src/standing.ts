@@ -14,6 +14,7 @@ export const STANDING_SKIP_REASONS = [
   'SLOT_UNAVAILABLE',
   'MEMBER_INACTIVE',
   'TYPE_DISABLED',
+  'PROVIDER_UNAVAILABLE',
   'INVALID_LOCAL_TIME',
 ] as const;
 export type StandingSkipReason = (typeof STANDING_SKIP_REASONS)[number];

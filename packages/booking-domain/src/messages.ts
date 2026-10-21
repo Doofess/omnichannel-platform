@@ -144,6 +144,7 @@ const SKIP_REASON_HE: Record<StandingSkipReason, string> = {
   SLOT_UNAVAILABLE: 'השעה כבר תפוסה',
   MEMBER_INACTIVE: 'המנוי לא פעיל',
   TYPE_DISABLED: 'סוג האימון לא זמין',
+  PROVIDER_UNAVAILABLE: 'המאמן לא זמין לקביעת אימונים',
   INVALID_LOCAL_TIME: 'השעה לא קיימת בגלל מעבר שעון',
 };
 const SKIP_REASON_EN: Record<StandingSkipReason, string> = {
@@ -156,6 +157,7 @@ const SKIP_REASON_EN: Record<StandingSkipReason, string> = {
   SLOT_UNAVAILABLE: 'that time is already taken',
   MEMBER_INACTIVE: "the membership isn't active",
   TYPE_DISABLED: "the session type isn't available",
+  PROVIDER_UNAVAILABLE: "the trainer isn't available for bookings",
   INVALID_LOCAL_TIME: 'the clocks change at that time',
 };
 

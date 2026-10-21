@@ -315,6 +315,19 @@ describe('app.book_standing_occurrence: skips', () => {
     expect(await usedOf(s.packageId)).toBe(1); // only the other session's debit
   });
 
+  it('a_booking_of_the_trainee_with_the_same_trainer_is_a_slot_unavailable_skip_that_keeps_the_credit', async () => {
+    const s = await scenario();
+    await bookTrainerSession(owner, s.b, {
+      memberId: s.memberId, staffId: s.trainer.staffId, profileId: s.profileId, typeId: s.typeId, periodId: s.periodId,
+      packageId: s.packageId, startsAt: at(MON, '19:30'), minutes: 60, accountId: s.trainer.accountId,
+    });
+    const { book } = await lockAndBook(s);
+    expect(book).toMatchObject({ appointment_id: null, skip_reason: 'SLOT_UNAVAILABLE' });
+    expect(await occurrences(s)).toEqual([{ outcome: 'skipped', skip_reason: 'SLOT_UNAVAILABLE', appointment_id: null }]);
+    expect(await usedOf(s.packageId)).toBe(1); // only the self-booked session's debit; the skip rolled its own back
+    expect(await count(owner`select count(*)::int as n from app.appointments where standing_series_id = ${s.seriesId}`)).toBe(0);
+  });
+
   it('special_hours_closing_the_date_is_an_outside_branch_hours_skip_and_rolls_back_the_debit', async () => {
     const s = await scenario();
     await seedSpecialHours(s.b, { date: MON, closed: true, windows: [] });
