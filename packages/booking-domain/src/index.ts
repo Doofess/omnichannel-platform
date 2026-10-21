@@ -12,3 +12,4 @@ export * from './package-expiry.js';
 export * from './availability.js';
 export * from './availability-edit.js';
 export * from './permissions.js';
+export * from './standing.js';

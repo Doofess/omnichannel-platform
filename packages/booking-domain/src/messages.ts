@@ -1,6 +1,7 @@
 import { Temporal } from 'temporal-polyfill';
 import { DomainError } from './errors.js';
 import { PILOT_TIME_ZONE } from './time.js';
+import { STANDING_SKIP_REASONS, type StandingSkipReason } from './standing.js';
 
 /**
  * Notification copy (D172, D173, D149, D152). Every string lives in the MESSAGES table below.
@@ -80,6 +81,10 @@ export type TemplateArgs = {
     period_start: Temporal.Instant;
     locks_at: Temporal.Instant;
   };
+  /** Trainer-facing (D190): a standing occurrence was not booked. Never sent to the trainee. */
+  standing_occurrence_skipped: { member_name: string; starts_at: Temporal.Instant; reason: StandingSkipReason };
+  /** Trainer-facing (D190): a booked standing occurrence is now outside branch hours (D154). */
+  standing_occurrence_outside_hours: { member_name: string; starts_at: Temporal.Instant };
 };
 
 export type TemplateKey = keyof TemplateArgs;
@@ -99,6 +104,8 @@ export const TEMPLATE_KEYS = [
   'slots_published_trainer',
   'slots_published_consultant',
   'provider_lock_reminder',
+  'standing_occurrence_skipped',
+  'standing_occurrence_outside_hours',
 ] as const satisfies readonly TemplateKey[];
 
 // --- formatting -----------------------------------------------------------------------------
@@ -120,6 +127,39 @@ const T = (i: Temporal.Instant) => {
 const dtEn = (i: Temporal.Instant) => `${D(i)} at ${T(i)}`;
 /** "10/11 בשעה 08:05". */
 const dtHe = (i: Temporal.Instant) => `${D(i)} בשעה ${T(i)}`;
+
+const WEEKDAY_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const WEEKDAY_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** "יום שלישי" (Saturday is "יום שבת"), Asia/Jerusalem. */
+const dayHe = (i: Temporal.Instant) => `יום ${WEEKDAY_HE[zoned(i).dayOfWeek % 7]}`;
+const dayEn = (i: Temporal.Instant) => WEEKDAY_EN[zoned(i).dayOfWeek % 7];
+
+const SKIP_REASON_HE: Record<StandingSkipReason, string> = {
+  OUTSIDE_BRANCH_HOURS: 'המכון סגור בשעה הזו',
+  OUTSIDE_AVAILABILITY: 'השעה לא בזמינות השבוע',
+  NO_CREDIT: 'לא נשארו אימונים בכרטיסייה',
+  PACKAGE_EXPIRED: 'תוקף הכרטיסייה פג',
+  POLICY_UNRESOLVED: 'צריך בירור בקבלה לגבי הכרטיסייה',
+  MEMBER_OVERLAP: 'כבר יש למתאמן אימון בשעה הזו',
+  SLOT_UNAVAILABLE: 'השעה כבר תפוסה',
+  MEMBER_INACTIVE: 'המנוי לא פעיל',
+  TYPE_DISABLED: 'סוג האימון לא זמין',
+  PROVIDER_UNAVAILABLE: 'המאמן לא זמין לקביעת אימונים',
+  INVALID_LOCAL_TIME: 'השעה לא קיימת בגלל מעבר שעון',
+};
+const SKIP_REASON_EN: Record<StandingSkipReason, string> = {
+  OUTSIDE_BRANCH_HOURS: 'the gym is closed then',
+  OUTSIDE_AVAILABILITY: "that time isn't in this week's availability",
+  NO_CREDIT: 'no sessions left on the package',
+  PACKAGE_EXPIRED: 'the package has expired',
+  POLICY_UNRESOLVED: 'the package needs a check at the front desk',
+  MEMBER_OVERLAP: 'the trainee already has a booking then',
+  SLOT_UNAVAILABLE: 'that time is already taken',
+  MEMBER_INACTIVE: "the membership isn't active",
+  TYPE_DISABLED: "the session type isn't available",
+  PROVIDER_UNAVAILABLE: "the trainer isn't available for bookings",
+  INVALID_LOCAL_TIME: 'the clocks change at that time',
+};
 
 const workoutsEn = (n: number) => (n === 0 ? 'no workouts' : n === 1 ? '1 workout' : `${n} workouts`);
 const leftHe = (n: number) => (n === 0 ? 'לא נשארו אימונים' : n === 1 ? 'נשאר אימון אחד' : `נשארו ${n} אימונים`);
@@ -155,7 +195,7 @@ const CREDIT_EN: Record<CreditOutcome, string> = {
 
 // --- argument validation --------------------------------------------------------------------
 
-type ArgKind = 'string' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind' | 'form';
+type ArgKind = 'string' | 'skip_reason' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind' | 'form';
 type Schema<A> = { [P in keyof A]-?: ArgKind };
 
 function checkArg(kind: ArgKind, v: unknown): boolean {
@@ -170,6 +210,8 @@ function checkArg(kind: ArgKind, v: unknown): boolean {
       return v === 'trainer_session' || v === 'consultant_meeting';
     case 'credit_outcome':
       return typeof v === 'string' && Object.hasOwn(CREDIT_HE, v);
+    case 'skip_reason':
+      return typeof v === 'string' && (STANDING_SKIP_REASONS as readonly string[]).includes(v);
     case 'form':
       return typeof v === 'string' && Object.hasOwn(OTHER_TRAINER_HE, v);
   }
@@ -404,6 +446,32 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     en: (a) => ({
       title: 'Availability locks on Friday',
       body: `Your availability for the week starting ${D(a.period_start)} locks and is published on ${dtEn(a.locks_at)}. You can change it until then.`,
+    }),
+  },
+
+  standing_occurrence_skipped: {
+    args: { member_name: 'string', starts_at: 'instant', reason: 'skip_reason' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'אימון קבוע לא נקבע',
+      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. אפשר לקבוע מועד אחר דרך הזמינות.`,
+    })),
+    en: (a) => ({
+      title: 'Standing session not booked',
+      body: `${a.member_name}'s session on ${dayEn(a.starts_at)} ${D(a.starts_at)} at ${T(a.starts_at)} wasn't booked: ${SKIP_REASON_EN[a.reason]}. You can book another time from your availability.`,
+    }),
+  },
+
+  standing_occurrence_outside_hours: {
+    args: { member_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'אימון קבוע מחוץ לשעות הפעילות',
+      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום, אפשר להזיז או לבטל אותו.`,
+    })),
+    en: (a) => ({
+      title: 'Standing session outside opening hours',
+      body: `${a.member_name}'s session on ${dayEn(a.starts_at)} ${D(a.starts_at)} at ${T(a.starts_at)} is now outside the gym's hours. It's still booked; move or cancel it.`,
     }),
   },
 };

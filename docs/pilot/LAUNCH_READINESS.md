@@ -116,6 +116,8 @@ These are proposed operational launch gates for the staff-only Windows client, n
 
 - [x] **O17 — Consultant cycle anchor.** **Retired by D183 (2026-10-20); no longer a launch blocker.** Consultants set one week at a time, two weeks ahead, so `branch_pilot_settings.consultant_anchor_sunday` is dropped and no Sunday needs naming. Historical text: set `branch_pilot_settings.consultant_anchor_sunday` to the consultants' cycle start Sunday before launch. The user confirmed on 2026-10-20 a fixed 14-day cycle from a Sunday they will name; without it consultants get no periods and each worker pass reports `CONFIGURATION_INCOMPLETE`. **Owner:** user names the Sunday; build sets it. Close with the stored date and a materialized consultant period. [Plan 5](../superpowers/plans/2026-10-20-period-publication.md).
 
+- [ ] **O18 — Standing appointments deployment.** Deploy `20261021000100_standing_series.sql` together with the matching API and worker build (plan 8): the routes and `standing` / `standingHours` worker steps depend on its tables, functions and grants. **Owner:** build. Close with deployment evidence for all three and synthetic occurrence/skip/out-of-hours notification checks; local implementation verification alone does not close this gate.
+
 ## Primary-source ledger
 
 **All entries: accessed 2026-10-19.** Sources are platform owners, Israeli authorities or the official consolidated-regulation publisher; no secondary legal article establishes a duty here. Access date identifies this research pass, not a guarantee that a page is a point-in-time legal archive. Specific legal applicability and source versions require professional confirmation.

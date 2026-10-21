@@ -68,7 +68,7 @@ async function lockEdit(tx: Tx, profileId: string, periodId: string | null): Pro
 }
 
 /** The manager's reason for editing someone else's availability: 1 to 500 characters once trimmed. */
-function reasonOf(actor: ActorContext, body: { reason?: string | undefined }): string | null {
+export function reasonOf(actor: ActorContext, body: { reason?: string | undefined }): string | null {
   if (actor.role !== 'manager') return null; // the own provider's edit is not audited and its reason is not read
   const reason = body.reason?.trim() ?? '';
   if (reason.length < 1 || reason.length > 500) {
@@ -168,13 +168,18 @@ async function insertWindows(
     values ${sql.join(values, sql`, `)}`);
 }
 
-async function audit(
+export async function audit(
   tx: Tx,
   actor: ActorContext,
   a: {
-    subjectKind: 'availability_template' | 'availability_period';
+    subjectKind: 'availability_template' | 'availability_period' | 'standing_series';
     subjectId: string;
-    action: 'availability_template_updated' | 'availability_period_updated';
+    action:
+      | 'availability_template_updated'
+      | 'availability_period_updated'
+      | 'standing_series_created'
+      | 'standing_series_updated'
+      | 'standing_series_stopped';
     before: unknown;
     after: unknown;
     reason: string;
