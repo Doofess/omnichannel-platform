@@ -62,8 +62,13 @@ const COLUMN_GRANTED_UPDATE = [
   'availability_override_windows',
 ] as const;
 
-// Worker-owned: app_api may only read it (operator policy), never write.
-const WORKER_WRITTEN = ['period_publish_failures'] as const;
+// Worker-owned or written only through SECURITY DEFINER functions: app_api may only read these, never write.
+const WORKER_WRITTEN = [
+  'period_publish_failures',
+  'standing_occurrences',
+  'standing_series',
+  'standing_series_slots',
+] as const;
 
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [
@@ -117,6 +122,9 @@ const SCOPE_BRANCH = [
   'published_availability_windows',
   'recovery_requests',
   'reminder_jobs',
+  'standing_occurrences',
+  'standing_series',
+  'standing_series_slots',
   'staff_role_grants',
   'trainer_assignments',
   'workout_packages',
