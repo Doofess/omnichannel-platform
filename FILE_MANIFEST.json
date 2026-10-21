@@ -260,8 +260,8 @@
     },
     {
       "path": "apps/api/src/worker/main.ts",
-      "bytes": 8174,
-      "sha256": "04975896657f6e34a62ff738ac3ee10eb8ae07a9f324eee5b54396f6f31cbb2b"
+      "bytes": 8456,
+      "sha256": "3ae831e24d03877aac030ff6f6a14b8842f2e26471e7a0925024b77a6de120b4"
     },
     {
       "path": "apps/api/src/worker/outbox.ts",
@@ -445,8 +445,8 @@
     },
     {
       "path": "apps/api/test/worker-run.test.ts",
-      "bytes": 11377,
-      "sha256": "5d214c246ef41a7890389225986c0b05537ca608ec99d90b912e11de5a711554"
+      "bytes": 11388,
+      "sha256": "4a33d8a1ad36e1f3c718535b11b420371b77e2128e1d072940e5067c64afd5c1"
     },
     {
       "path": "apps/api/tsconfig.json",
@@ -665,8 +665,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 157782,
-      "sha256": "7f5f80d2d70cb648bc70906d1063ea28c3c8863daf356ce29721661fda18493a"
+      "bytes": 158019,
+      "sha256": "b546857d2f6ab1d1548248a81e614499e679a7ac2825b6bd95c6eab43096f161"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -1435,8 +1435,8 @@
     },
     {
       "path": "apps/api/src/standing/due.ts",
-      "bytes": 2633,
-      "sha256": "6e7f81af13a098106c7edd51931a2c174f1252a56d0b8b034af0577a42feb251"
+      "bytes": 3483,
+      "sha256": "d56ad928fdde084a55f6fdb91da1f66440d503c20311159c4f22190897bb4fd1"
     },
     {
       "path": "apps/api/src/standing/occurrence.ts",
@@ -1445,13 +1445,13 @@
     },
     {
       "path": "apps/api/src/standing/series.ts",
-      "bytes": 22842,
-      "sha256": "f762b274d02b85793dc469a71dc2b5316f9f03ef98f8f78274a9d0a6480800cc"
+      "bytes": 23348,
+      "sha256": "b7c4be9a156c291e409241ae74c6412e95bf0cd39b58a4127f28ece44ee6d505"
     },
     {
       "path": "apps/api/src/worker/standing.ts",
-      "bytes": 3182,
-      "sha256": "5ae415d27d6da585ca44d0479cec845f556952549b390cb2cfa2802215747da7"
+      "bytes": 3328,
+      "sha256": "833ec110c821b5cad8c7da6913d799f041ae0d2ddde7d68ffc72d18e5262671c"
     },
     {
       "path": "apps/api/test/standing-occurrence.test.ts",
@@ -1460,13 +1460,13 @@
     },
     {
       "path": "apps/api/test/standing-series-routes.test.ts",
-      "bytes": 21001,
-      "sha256": "d5edf615c59acd0d53ec8331c60d6322bff6651c31557b6b4ba8f61c4d430a78"
+      "bytes": 26246,
+      "sha256": "196f1f6abe4c648c377fea76de236c933c396721dfd3352b65cf369129f6873a"
     },
     {
       "path": "apps/api/test/worker-standing.test.ts",
-      "bytes": 15660,
-      "sha256": "7f78a72748d3f8fd202f23b32aefc9c73bd0b1f05a2775ede9d49b1425493f04"
+      "bytes": 18091,
+      "sha256": "ed22f1fda5f9bd8a8e12dd77f34bc9b20ab2c890216d3dc31694f36766e9662c"
     },
     {
       "path": "packages/booking-domain/src/standing.ts",
