@@ -1,0 +1,100 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent } from '@testing-library/react-native';
+import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { I18nManager, Text } from 'react-native';
+import RootLayout from '../../src/app/_layout';
+import Account from '../../src/app/(tabs)/account';
+import TabsLayout from '../../src/app/(tabs)/_layout';
+import Home from '../../src/app/(tabs)/home';
+import InboxLayout from '../../src/app/(tabs)/inbox/_layout';
+import Inbox from '../../src/app/(tabs)/inbox/index';
+import InboxItem from '../../src/app/(tabs)/inbox/[id]';
+import { he } from '../screens/helpers';
+import { mockApi, resetMocks } from '../screens/mocks';
+import { memberMe, memberTrainerMe, note, page } from './fixtures';
+
+jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn(async () => {}) }));
+jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
+jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
+jest.mock('../../src/session/api', () => ({
+  useApi: () => require('../screens/mocks').mockApi,
+  newIdempotencyKey: () => require('../screens/mocks').nextKey(),
+}));
+jest.mock('../../src/env', () => require('../screens/mocks').envMock);
+
+const routes = {
+  _layout: RootLayout,
+  index: () => <Text>index</Text>,
+  'sign-in': () => <Text>sign-in</Text>,
+  'staff-step-up': () => <Text>step-up</Text>,
+  '(tabs)/_layout': TabsLayout,
+  '(tabs)/home': Home,
+  '(tabs)/account': Account,
+  '(tabs)/inbox/_layout': InboxLayout,
+  '(tabs)/inbox/index': Inbox,
+  '(tabs)/inbox/[id]': InboxItem,
+};
+
+// renderRouter installs fake timers, which starve React's scheduler; switch back to real ones right after rendering.
+beforeEach(async () => {
+  resetMocks();
+  await AsyncStorage.clear();
+  mockApi.notifications.mockResolvedValue(page([note('n1', '2026-10-21T08:00:00Z')]));
+  mockApi.notification.mockResolvedValue(note('n1', '2026-10-21T08:00:00Z'));
+  mockApi.markNotificationRead.mockResolvedValue({ id: 'n1', read_at: '2026-10-22T08:00:00Z' });
+});
+afterEach(() => jest.restoreAllMocks());
+
+it('tabs: the gate lands on home with the role placeholder, and the active tab carries the accent bar', async () => {
+  mockApi.me.mockResolvedValue(memberMe);
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  expect(await screen.findByText(he('home.placeholder.member'))).toBeTruthy();
+  expect(screen.getByTestId('tab-active-home')).toBeTruthy();
+  expect(screen.queryByTestId('tab-active-account')).toBeNull();
+  expect(screen.getByText(he('tabs.inbox'))).toBeTruthy();
+  // The tabs are labels only: React Navigation's missing-icon placeholder must not render (it shows as a box).
+  expect(screen.queryAllByText(String.fromCodePoint(0x23f7))).toHaveLength(0);
+});
+
+it('tabs: an English account on a Hebrew device keeps the layout left-to-right', async () => {
+  const force = jest.spyOn(I18nManager, 'forceRTL').mockImplementation(() => {});
+  jest.spyOn(I18nManager, 'allowRTL').mockImplementation(() => {});
+  mockApi.me.mockResolvedValue({ ...memberMe, language: 'en' });
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  await waitFor(() => expect(force).toHaveBeenCalledWith(false));
+  expect(force).not.toHaveBeenCalledWith(true);
+});
+
+it('tabs: an admitted user can move to the inbox and account without the gate sending them back', async () => {
+  mockApi.me.mockResolvedValue(memberMe);
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  await fireEvent.press(screen.getByTestId('tab-account'));
+  await waitFor(() => expect(screen).toHavePathname('/account'));
+  expect(await screen.findByTestId('sign-out')).toBeTruthy();
+  expect(screen.getByTestId('tab-active-account')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('tab-inbox'));
+  await waitFor(() => expect(screen).toHavePathname('/inbox'));
+  expect(await screen.findByTestId('inbox-item-n1')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('inbox-item-n1'));
+  await waitFor(() => expect(screen).toHavePathname('/inbox/n1'));
+  expect(await screen.findByText('title-n1')).toBeTruthy();
+});
+
+it('tabs: choosing the trainer role re-runs the gate and lands on staff step-up', async () => {
+  await AsyncStorage.setItem('acting-role', 'member');
+  mockApi.me.mockResolvedValue(memberTrainerMe);
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  await fireEvent.press(screen.getByTestId('tab-account'));
+  await waitFor(() => expect(screen).toHavePathname('/account'));
+  await fireEvent.press(await screen.findByTestId('role-trainer'));
+  await waitFor(() => expect(screen).toHavePathname('/staff-step-up'));
+  expect(await AsyncStorage.getItem('acting-role')).toBe('trainer');
+});

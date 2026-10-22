@@ -1,8 +1,9 @@
+import { PHONE_E164, PhoneVerifyBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
-import { bearerToken, idParam, jsonObject, stringField } from '../http/body.js';
+import { bearerToken, idParam, jsonObject, parseBody, stringField } from '../http/body.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import {
   bare,
@@ -15,9 +16,6 @@ import {
   type Issued,
 } from '../sms/challenges.js';
 import { ISSUE_COMMIT_MARGIN_MS, ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../sms/limits.js';
-
-const PHONE = /^\+[1-9]\d{7,14}$/;
-const CODE = /^\d{6}$/;
 
 /**
  * Waits for a provider send for at most `deadlineMs`. A failure or a timeout is logged, never answered (D181): an error
@@ -67,7 +65,9 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
   routes.post('/', async (c) => {
     const body = await jsonObject(c);
     const phone = stringField(body, 'phone_e164');
-    if (!PHONE.test(phone)) throw new DomainError('PHONE_INVALID');
+    // By hand rather than parseBody: a malformed number is PHONE_INVALID (not INVALID_REQUEST), judged before the
+    // response floor starts. PhoneChallengeBody in @omni/api-contract describes the same body for clients.
+    if (!PHONE_E164.test(phone)) throw new DomainError('PHONE_INVALID');
     const token = bearerToken(c);
     // Every outcome (sent, not sent, limited, provider failure, replay) takes the same least time (D181), and the send
     // may use only what is left of it, so a registered number never answers later than an unregistered one.
@@ -106,9 +106,7 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
 
   routes.post('/:id/verify', async (c) => {
     const id = idParam(c);
-    const body = await jsonObject(c);
-    const code = stringField(body, 'code');
-    if (!CODE.test(code)) throw new DomainError('INVALID_REQUEST');
+    const { code } = parseBody(await jsonObject(c), PhoneVerifyBody);
     const token = bearerToken(c);
     const accountId = c.get('actor').accountId;
     return runIdempotent<unknown, Attempt>(

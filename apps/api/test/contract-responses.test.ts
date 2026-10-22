@@ -1,0 +1,304 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  ADMISSION_STATES,
+  AdmissionResult,
+  AuthConfiguration,
+  CHALLENGE_METHODS,
+  Me,
+  MeBranch,
+  Notification,
+  NOTIFICATION_KINDS,
+  NotificationRead,
+  Ok,
+  OkList,
+  PhoneChallengeBody,
+  PhoneChallengeIssued,
+  PhoneVerified,
+  Preferences,
+  Problem,
+  SessionTokens,
+  STAFF_ROLES,
+  StaffChallengeIssued,
+  StaffVerified,
+} from '@omni/api-contract';
+import { owner } from '../../../tests/integration/db/support/db.js';
+import {
+  randomPhone,
+  registerPhone,
+  seedBranch,
+  seedMember,
+  seedMemberActor,
+  seedOrg,
+  seedStaff,
+  seedStaffActor,
+  seedVerifiedActor,
+  type Actor,
+  type Branch,
+} from '../../../tests/integration/db/support/fixtures.js';
+import { newUser, testApp, tokenFor } from './support/harness.js';
+
+// The contract package describes what the API sends and accepts. Here every in-scope route is called once on its
+// success path and its body is parsed with the STRICT form of the contract schema, so a field the server adds or
+// renames fails here, on the server side, while an installed app (which parses tolerantly) keeps working.
+
+const NOW = '2027-01-03T06:00:00Z';
+const { app, db } = testApp({ now: () => new Date(NOW) });
+afterAll(async () => {
+  await db.$client.end({ timeout: 1 });
+});
+
+/** Strict twins of the tolerant response schemas. */
+const MeStrict = Me.extend({ branches: z.array(MeBranch.strict()) }).strict();
+const strict = {
+  configuration: AuthConfiguration.strict(),
+  preferences: Preferences.strict(),
+  phoneIssued: PhoneChallengeIssued.strict(),
+  phoneVerified: PhoneVerified.extend({ session: SessionTokens.strict().optional() }).strict(),
+  admission: AdmissionResult.extend({ member: AdmissionResult.shape.member.unwrap().strict().optional() }).strict(),
+  staffIssued: StaffChallengeIssued.strict(),
+  staffVerified: StaffVerified.extend({ session: SessionTokens.strict().optional() }).strict(),
+  notification: Notification.extend({ target: Notification.shape.target.strict() }).strict(),
+  read: NotificationRead.strict(),
+};
+
+async function send(
+  method: string,
+  path: string,
+  token: string | null,
+  body?: unknown,
+  opts: { key?: string | null; role?: string } = {},
+): Promise<Response> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token !== null) headers['authorization'] = `Bearer ${token}`;
+  if (opts.role !== undefined) headers['x-acting-role'] = opts.role;
+  if (method !== 'GET' && opts.key !== null) headers['idempotency-key'] = opts.key ?? randomUUID();
+  return app.request(`/api/v1${path}`, {
+    method,
+    headers,
+    ...(body === undefined ? {} : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
+  });
+}
+async function parsed<S extends z.ZodType>(res: Response, status: number, schema: S): Promise<z.output<S>> {
+  const text = await res.text();
+  expect(res.status, text).toBe(status);
+  return schema.parse(JSON.parse(text));
+}
+/** A 400 whose body is a Problem with INVALID_REQUEST; returns the raw text so a test can search it. */
+async function invalid(res: Response, code = 'INVALID_REQUEST'): Promise<{ problem: Problem; text: string }> {
+  const text = await res.text();
+  expect(res.status, text).toBe(400);
+  const problem = Problem.parse(JSON.parse(text));
+  expect(problem.code).toBe(code);
+  return { problem, text };
+}
+
+describe('account routes', () => {
+  it('GET /auth/configuration', async () => {
+    const body = await parsed(await send('GET', '/auth/configuration', null), 200, Ok(strict.configuration));
+    for (const m of body.data.signup_methods) expect(['google', 'email_password', 'apple']).toContain(m);
+  });
+
+  it('GET /me for an account with no branch, a member and a staff grant', async () => {
+    const b = await seedBranch();
+    const bare = await newUser();
+    await send('GET', '/me', bare.token); // registers the session
+    const empty = await parsed(await send('GET', '/me', bare.token), 200, Ok(MeStrict));
+    expect(empty.data.branches).toEqual([]);
+
+    const member = await seedMemberActor(b);
+    const m = await parsed(await send('GET', '/me', await tokenFor(member)), 200, Ok(MeStrict));
+    expect(m.data.branches[0]).toMatchObject({ branch_id: b.branchId, admission: 'admitted' });
+
+    const staff = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    const s = await parsed(await send('GET', '/me', await tokenFor(staff)), 200, Ok(MeStrict));
+    expect(s.data.branches[0]?.staff_roles).toEqual(['manager']);
+    for (const role of s.data.branches[0]?.staff_roles ?? []) expect(STAFF_ROLES).toContain(role);
+  });
+
+  it('PUT /me/signup-profile and PATCH /me/preferences', async () => {
+    const u = await seedVerifiedActor();
+    const token = await tokenFor(u);
+    const me = await parsed(await send('GET', '/me', token), 200, Ok(MeStrict));
+    const first = await parsed(
+      await send('PUT', '/me/signup-profile', token, { form_of_address: 'feminine', expected_version: me.data.account_version }),
+      200,
+      Ok(strict.preferences),
+    );
+    const second = await parsed(
+      await send('PATCH', '/me/preferences', token, { language: 'en', expected_version: first.data.version }),
+      200,
+      Ok(strict.preferences),
+    );
+    expect(second.data).toMatchObject({ language: 'en', form_of_address: 'feminine' });
+
+    await invalid(await send('PUT', '/me/signup-profile', token, { form_of_address: 'other', expected_version: 1 }));
+    await invalid(await send('PATCH', '/me/preferences', token, { expected_version: 1 }));
+    await invalid(await send('POST', '/auth/signout', token, { installation_id: 'nope' }));
+  });
+});
+
+describe('phone challenge routes', () => {
+  it('issue and verify', async () => {
+    const u = await newUser();
+    await send('GET', '/me/_whoami', u.token); // registers the session
+    const phone = randomPhone();
+    await seedStaff(await seedOrg(), phone);
+    // The body the route accepts parses with the contract schema, and the route refuses what the schema refuses.
+    expect(PhoneChallengeBody.safeParse({ phone_e164: phone }).success).toBe(true);
+    const issued = await parsed(
+      await send('POST', '/auth/phone-challenges', u.token, { phone_e164: phone }),
+      201,
+      Ok(strict.phoneIssued),
+    );
+    for (const bad of ['0501234567', '+97250', '']) {
+      expect(PhoneChallengeBody.safeParse({ phone_e164: bad }).success).toBe(false);
+      await invalid(await send('POST', '/auth/phone-challenges', u.token, { phone_e164: bad }), 'PHONE_INVALID');
+    }
+
+    await owner`update auth.users set phone = ${phone.slice(1)}, phone_confirmed_at = now() where id = ${u.userId}`;
+    const verified = await parsed(
+      await send('POST', `/auth/phone-challenges/${issued.data.challenge_id}/verify`, u.token, { code: '123456' }),
+      200,
+      Ok(strict.phoneVerified),
+    );
+    expect(verified.data.verified).toBe(true);
+    expect(verified.data.session?.access_token).toBeDefined(); // first response only
+  });
+
+  it('a malformed code is INVALID_REQUEST and the code is never echoed', async () => {
+    const u = await newUser();
+    await send('GET', '/me/_whoami', u.token);
+    const id = randomUUID();
+    for (const code of ['98765x', '9876543', '12 456']) {
+      const { text } = await invalid(await send('POST', `/auth/phone-challenges/${id}/verify`, u.token, { code }));
+      expect(text).not.toContain(code);
+    }
+    const extra = await invalid(await send('POST', `/auth/phone-challenges/${id}/verify`, u.token, { code: '123456', x: 1 }));
+    expect(extra.problem.field_errors?.map((e) => e.field)).toContain('x');
+    expect(extra.text).not.toContain('123456');
+  });
+});
+
+describe('admission check', () => {
+  async function user(phone?: string): Promise<Actor & { token: string }> {
+    const actor = await seedVerifiedActor(phone);
+    return { ...actor, token: await tokenFor(actor) };
+  }
+
+  it('answers pending, admitted and the unknown-branch case with the same shape', async () => {
+    const b = await seedBranch();
+    const pending = await user();
+    const p = await parsed(await send('POST', '/me/admission-checks', pending.token, { branch_id: b.branchId }), 200, Ok(strict.admission));
+    expect(p.data.state).toBe('pending');
+
+    const phone = randomPhone();
+    const { memberId } = await seedMember(b, { phone });
+    await registerPhone(b, memberId);
+    const admitted = await user(phone);
+    const a = await parsed(await send('POST', '/me/admission-checks', admitted.token, { branch_id: b.branchId }), 200, Ok(strict.admission));
+    expect(a.data).toMatchObject({ state: 'admitted', member: { id: memberId, branch_id: b.branchId, active: true } });
+    expect(ADMISSION_STATES).toContain(a.data.state);
+
+    // an unknown branch answers exactly like a branch that does not know the phone
+    const unknown = await parsed(await send('POST', '/me/admission-checks', pending.token, { branch_id: randomUUID() }), 200, Ok(strict.admission));
+    expect(unknown.data).toEqual({ state: 'pending', branch_whatsapp_url: null });
+  });
+
+  it('a bad body is INVALID_REQUEST', async () => {
+    const u = await user();
+    for (const body of [{}, { branch_id: 'nope' }, { branch_id: randomUUID(), organization_id: randomUUID() }, '[]']) {
+      await invalid(await send('POST', '/me/admission-checks', u.token, body));
+    }
+  });
+});
+
+describe('staff step-up routes', () => {
+  async function staff(b: Branch): Promise<Actor & { phone: string }> {
+    const phone = randomPhone();
+    const actor = await seedStaffActor(b, 'manager', { write: true, assurance: 'none', phone });
+    return { ...actor, phone };
+  }
+
+  it('issue and verify', async () => {
+    const b = await seedBranch();
+    const s = await staff(b);
+    const token = await tokenFor(s);
+    const issued = await parsed(
+      await send('POST', '/auth/staff-challenges', token, { branch_id: b.branchId, method: 'sms' }),
+      201,
+      Ok(strict.staffIssued),
+    );
+    expect(CHALLENGE_METHODS).toContain(issued.data.method);
+    const verified = await parsed(
+      await send('POST', `/auth/staff-challenges/${issued.data.challenge_id}/verify`, token, { sms_code: '123456' }),
+      200,
+      Ok(strict.staffVerified),
+    );
+    expect(verified.data.staff_assured).toBe(true);
+  });
+
+  it('a bad body is INVALID_REQUEST and the code is never echoed', async () => {
+    const b = await seedBranch();
+    const s = await staff(b);
+    const token = await tokenFor(s);
+    for (const body of [{ branch_id: 'nope', method: 'sms' }, { method: 'sms' }, { branch_id: b.branchId, method: 'carrier-pigeon' }, 'not json']) {
+      await invalid(await send('POST', '/auth/staff-challenges', token, body));
+    }
+    const id = randomUUID();
+    for (const sms_code of ['98765x', '9876543']) {
+      const { text } = await invalid(await send('POST', `/auth/staff-challenges/${id}/verify`, token, { sms_code }));
+      expect(text).not.toContain(sms_code);
+    }
+    await invalid(await send('POST', `/auth/staff-challenges/${id}/verify`, token, { code: '123456' }));
+  });
+});
+
+describe('inbox routes', () => {
+  async function put(b: Branch, memberId: string): Promise<string> {
+    const event = randomUUID();
+    await owner`
+      insert into app.outbox_events
+        (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind,
+         payload_version, payload, dedup_key, occurred_at, available_at)
+      values (${event}, ${b.orgId}, ${b.branchId}, 'test_aggregate', ${randomUUID()}, 1, 'test_event',
+              1, '{}'::jsonb, ${'dedup-' + event}, now(), now())`;
+    const [row] = await owner`
+      insert into app.notification_inbox
+        (organization_id, branch_id, recipient_member_id, source_event_id, kind, template_key,
+         template_args, target_kind, target_id, not_before, created_at, visibility_state)
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${event}, 'appointment', 'reminder_24h',
+              ${owner.json({ appointment_kind: 'trainer_session', counterpart_name: 'Dana', starts_at: '2027-01-04T08:00:00Z' } as never)},
+              'appointment', ${randomUUID()}, '2027-01-03T05:00:00Z', '2027-01-03T05:00:00Z', 'visible')
+      returning id::text as id`;
+    return row!['id'] as string;
+  }
+
+  it('list, get one and mark read', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const id = await put(b, m.memberId);
+    const token = await tokenFor(m);
+    const base = `/branches/${b.branchId}/me/notifications`;
+
+    const list = await parsed(await send('GET', base, token, undefined, { role: 'member' }), 200, OkList(strict.notification));
+    expect(list.data.map((n) => n.id)).toEqual([id]);
+    expect(NOTIFICATION_KINDS).toContain(list.data[0]?.kind);
+    expect(list.page.next_since).toBeDefined();
+
+    const one = await parsed(await send('GET', `${base}/${id}`, token, undefined, { role: 'member' }), 200, Ok(strict.notification));
+    expect(one.data.read_at).toBeNull();
+    const read = await parsed(await send('POST', `${base}/${id}/read`, token, undefined, { role: 'member' }), 200, Ok(strict.read));
+    expect(read.data.id).toBe(id);
+  });
+
+  it('a bad query is INVALID_REQUEST', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const token = await tokenFor(m);
+    for (const q of ['?unread_only=yes', '?bogus=1', '?limit=0', '?limit=2x']) {
+      await invalid(await send('GET', `/branches/${b.branchId}/me/notifications${q}`, token, undefined, { role: 'member' }));
+    }
+  });
+});

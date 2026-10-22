@@ -129,7 +129,7 @@ Before implementation, walk through representative member/staff/teacher/manager 
 
 Common branch-information menu proposal: small destination map, supplied address, Google Maps/Apple Maps/Waze links and member WhatsApp contact; see [BRANCH_INFORMATION.md](BRANCH_INFORMATION.md). Common-info pilot placement remains open; pending and appointment-detail WhatsApp actions are already required by D093/D104. Use Hebrew-first labels with text beside icons and external-app/browser fallbacks. Member-initiated WhatsApp contact is distinct from staff reminder actions.
 
-Existing component/icon/font assets are compared in [UI_LIBRARIES_AND_ASSETS.md](research/UI_LIBRARIES_AND_ASSETS.md); no final component stack chosen. Future workout-manager and weekly-layout screens are documented in [research](research/README.md), outside the appointment-only pilot. Do not add a full-program generator to the explicitly requested layout suggestion.
+Existing component/icon/font assets are compared in [UI_LIBRARIES_AND_ASSETS.md](research/UI_LIBRARIES_AND_ASSETS.md); for the phone app D194 chooses in-house React Native components with the D143/D144 tokens and Expo Router (Expo SDK 58), not React Native Paper or Tamagui; the desktop component stack is not chosen. Future workout-manager and weekly-layout screens are documented in [research](research/README.md), outside the appointment-only pilot. Do not add a full-program generator to the explicitly requested layout suggestion.
 
 ## D117–D128 pilot screen and release additions
 

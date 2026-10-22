@@ -1,34 +1,13 @@
+import { PreferencesBody, SignoutBody, SignupProfileBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { z } from 'zod';
 import type { AppDeps, AppEnv } from '../app.js';
 import { withActor, type Tx } from '../db/client.js';
 import { jsonObject, optionalJsonObject, parseBody } from '../http/body.js';
 import { VersionConflictError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
-
-const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
-const EXPECTED_VERSION = z.number().int().min(1);
-
-const PreferencesBody = z
-  .strictObject({
-    language: z.enum(['he', 'en']).optional(),
-    form_of_address: FORM_OF_ADDRESS.optional(),
-    expected_version: EXPECTED_VERSION,
-  })
-  .refine((b) => b.language !== undefined || b.form_of_address !== undefined, {
-    path: ['language'],
-    message: 'Provide language or form_of_address.',
-  });
-
-const SignupProfileBody = z.strictObject({
-  form_of_address: FORM_OF_ADDRESS,
-  expected_version: EXPECTED_VERSION,
-});
-
-const SignoutBody = z.strictObject({ installation_id: z.uuid().optional() });
 
 interface AccountRow extends Record<string, unknown> {
   id: string;

@@ -1,0 +1,105 @@
+import { z } from 'zod';
+
+// Values the server may extend are open: the known ones are listed for the client's switch statements, and any other
+// string still parses (an old app shows a generic row or hides the feature instead of failing the whole response).
+const open = <const T extends readonly [string, ...string[]]>(known: T) => z.union([z.enum(known), z.string()]);
+
+export const SIGNUP_METHODS = ['google', 'email_password', 'apple'] as const;
+export const STAFF_ROLES = ['trainer', 'consultant', 'receptionist', 'manager'] as const;
+export const ADMISSION_STATES = ['admitted', 'pending', 'revoked'] as const;
+export const NOTIFICATION_KINDS = ['appointment'] as const;
+export const CHALLENGE_METHODS = ['sms', 'passkey'] as const;
+
+const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
+
+export const AuthConfiguration = z.object({
+  signup_methods: z.array(open(SIGNUP_METHODS)),
+  passkey_supported: z.boolean(),
+  phone_code_digits: z.number().int(),
+});
+export type AuthConfiguration = z.output<typeof AuthConfiguration>;
+
+export const MeBranch = z.object({
+  branch_id: z.string(),
+  // `jsonb_strip_nulls` in app.me_branches() leaves these out when there is nothing to say.
+  admission: open(ADMISSION_STATES).optional(),
+  member_id: z.string().optional(),
+  member_active: z.boolean().optional(),
+  staff_roles: z.array(open(STAFF_ROLES)),
+  staff_step_up_required: z.boolean(),
+});
+export type MeBranch = z.output<typeof MeBranch>;
+
+export const Me = z.object({
+  account_id: z.string(),
+  account_version: z.number().int(),
+  language: z.enum(['he', 'en']),
+  form_of_address: FORM_OF_ADDRESS.optional(),
+  profile_completion_required: z.boolean(),
+  phone_verification_required: z.boolean(),
+  branches: z.array(MeBranch),
+  capabilities: z.array(z.string()),
+  passkey_enrollment_available: z.boolean(),
+});
+export type Me = z.output<typeof Me>;
+
+export const Preferences = z.object({
+  language: z.enum(['he', 'en']),
+  form_of_address: FORM_OF_ADDRESS.optional(),
+  version: z.number().int(),
+  updated_at: z.string(),
+});
+export type Preferences = z.output<typeof Preferences>;
+
+export const PhoneChallengeIssued = z.object({
+  challenge_id: z.string(),
+  expires_at: z.string(),
+  resend_after: z.string(),
+});
+export type PhoneChallengeIssued = z.output<typeof PhoneChallengeIssued>;
+
+/** The fresh Supabase session a verification returns: sent once with the first response, never on a replay. */
+export const SessionTokens = z.object({
+  access_token: z.string(),
+  refresh_token: z.string(),
+  expires_in: z.number().int(),
+});
+export type SessionTokens = z.output<typeof SessionTokens>;
+
+export const PhoneVerified = z.object({
+  verified: z.literal(true),
+  next: open(['admission']),
+  session: SessionTokens.optional(),
+});
+export type PhoneVerified = z.output<typeof PhoneVerified>;
+
+export const AdmissionResult = z.object({
+  state: open(ADMISSION_STATES),
+  member: z.object({ id: z.string(), branch_id: z.string(), active: z.boolean() }).optional(),
+  branch_whatsapp_url: z.string().nullable(),
+});
+export type AdmissionResult = z.output<typeof AdmissionResult>;
+
+export const StaffChallengeIssued = z.object({
+  challenge_id: z.string(),
+  method: open(CHALLENGE_METHODS),
+  expires_at: z.string(),
+});
+export type StaffChallengeIssued = z.output<typeof StaffChallengeIssued>;
+
+export const StaffVerified = z.object({ staff_assured: z.literal(true), session: SessionTokens.optional() });
+export type StaffVerified = z.output<typeof StaffVerified>;
+
+export const Notification = z.object({
+  id: z.string(),
+  kind: open(NOTIFICATION_KINDS),
+  title: z.string(),
+  body: z.string(),
+  target: z.object({ kind: z.string(), id: z.string() }),
+  created_at: z.string(),
+  read_at: z.string().nullable(),
+});
+export type Notification = z.output<typeof Notification>;
+
+export const NotificationRead = z.object({ id: z.string(), read_at: z.string() });
+export type NotificationRead = z.output<typeof NotificationRead>;
