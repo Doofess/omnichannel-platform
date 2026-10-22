@@ -22,7 +22,7 @@ export type AuthConfiguration = z.output<typeof AuthConfiguration>;
 export const MeBranch = z.object({
   branch_id: z.string(),
   // `jsonb_strip_nulls` in app.me_branches() leaves these out when there is nothing to say.
-  admission: z.enum(['admitted', 'revoked', 'pending']).optional(),
+  admission: open(ADMISSION_STATES).optional(),
   member_id: z.string().optional(),
   member_active: z.boolean().optional(),
   staff_roles: z.array(open(STAFF_ROLES)),
@@ -68,7 +68,7 @@ export type SessionTokens = z.output<typeof SessionTokens>;
 
 export const PhoneVerified = z.object({
   verified: z.literal(true),
-  next: z.literal('admission'),
+  next: open(['admission']),
   session: SessionTokens.optional(),
 });
 export type PhoneVerified = z.output<typeof PhoneVerified>;
