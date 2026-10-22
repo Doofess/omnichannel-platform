@@ -39,12 +39,22 @@ export async function optionalJsonObject(c: Context<AppEnv>): Promise<Record<str
  * reported under its own name so a client sees which field was refused.
  */
 export function parseBody<S extends z.ZodType>(body: Record<string, unknown>, schema: S): z.output<S> {
-  const r = schema.safeParse(body);
+  return parseWith(body, schema, 'Unknown field.');
+}
+
+/** Like `parseBody`, for a query string; an unknown parameter is named the same way. */
+export function parseQuery<S extends z.ZodType>(query: Record<string, string>, schema: S): z.output<S> {
+  return parseWith(query, schema, 'Unknown query parameter.');
+}
+
+// Zod issue messages never carry the input value, so a refused secret (an SMS code) is not echoed in field_errors.
+function parseWith<S extends z.ZodType>(input: unknown, schema: S, unknownMessage: string): z.output<S> {
+  const r = schema.safeParse(input);
   if (r.success) return r.data;
   throw new InvalidRequestError(
     r.error.issues.flatMap((i) =>
       i.code === 'unrecognized_keys'
-        ? i.keys.map((k) => ({ field: [...i.path, k].join('.'), message: 'Unknown field.' }))
+        ? i.keys.map((k) => ({ field: [...i.path, k].join('.'), message: unknownMessage }))
         : [{ field: i.path.join('.'), message: i.message }],
     ),
   );

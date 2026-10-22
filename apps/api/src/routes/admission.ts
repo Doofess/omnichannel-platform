@@ -1,10 +1,11 @@
+import { AdmissionCheckBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { branchOrg } from '../auth/actor.js';
 import { waUrl } from '../booking/whatsapp.js';
-import { jsonObject, stringField, UUID } from '../http/body.js';
+import { jsonObject, parseBody } from '../http/body.js';
 import { mapPgError, RetryableError } from '../http/problem.js';
 import { runIdempotent } from '../ops/idempotency.js';
 
@@ -30,10 +31,7 @@ export function admissionRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.post('/', async (c) => {
-    const body = await jsonObject(c);
-    if (Object.keys(body).some((k) => k !== 'branch_id')) throw new DomainError('INVALID_REQUEST');
-    const branchId = stringField(body, 'branch_id');
-    if (!UUID.test(branchId)) throw new DomainError('INVALID_REQUEST');
+    const { branch_id: branchId } = parseBody(await jsonObject(c), AdmissionCheckBody);
 
     const account = c.get('actor');
     const orgId = await branchOrg(deps.db, account.accountId, branchId);

@@ -1,0 +1,62 @@
+import { z } from 'zod';
+
+// Request schemas are strict: an unknown key is refused (and named in `field_errors`), so a client typo is caught
+// instead of silently ignored. The API parses with these same schemas.
+
+const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
+const EXPECTED_VERSION = z.number().int().min(1);
+// Any 8-4-4-4-12 hex id, as the API has always accepted (an id of another version names no row and is NOT_FOUND).
+const ID = z.guid();
+const CODE = z.string().regex(/^\d{6}$/, 'Must be a six-digit code.');
+
+export const PHONE_E164 = /^\+[1-9]\d{7,14}$/;
+
+export const PhoneChallengeBody = z.strictObject({
+  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
+});
+export type PhoneChallengeBody = z.output<typeof PhoneChallengeBody>;
+
+export const PhoneVerifyBody = z.strictObject({ code: CODE });
+export type PhoneVerifyBody = z.output<typeof PhoneVerifyBody>;
+
+export const AdmissionCheckBody = z.strictObject({ branch_id: ID });
+export type AdmissionCheckBody = z.output<typeof AdmissionCheckBody>;
+
+export const StaffChallengeBody = z.strictObject({ branch_id: ID, method: z.enum(['sms', 'passkey']) });
+export type StaffChallengeBody = z.output<typeof StaffChallengeBody>;
+
+export const StaffVerifyBody = z.strictObject({ sms_code: CODE });
+export type StaffVerifyBody = z.output<typeof StaffVerifyBody>;
+
+export const PreferencesBody = z
+  .strictObject({
+    language: z.enum(['he', 'en']).optional(),
+    form_of_address: FORM_OF_ADDRESS.optional(),
+    expected_version: EXPECTED_VERSION,
+  })
+  .refine((b) => b.language !== undefined || b.form_of_address !== undefined, {
+    path: ['language'],
+    message: 'Provide language or form_of_address.',
+  });
+export type PreferencesBody = z.output<typeof PreferencesBody>;
+
+export const SignupProfileBody = z.strictObject({
+  form_of_address: FORM_OF_ADDRESS,
+  expected_version: EXPECTED_VERSION,
+});
+export type SignupProfileBody = z.output<typeof SignupProfileBody>;
+
+export const SignoutBody = z.strictObject({ installation_id: z.uuid().optional() });
+export type SignoutBody = z.output<typeof SignoutBody>;
+
+/**
+ * Inbox query string. Every value is text on the wire; the API checks the range of `limit`, the instant in `since`
+ * and the cursor itself.
+ */
+export const InboxQuery = z.strictObject({
+  unread_only: z.enum(['true', 'false'], { error: 'Must be true or false.' }).optional(),
+  since: z.string().optional(),
+  cursor: z.string().optional(),
+  limit: z.string().regex(/^[0-9]{1,4}$/, 'Must be an integer.').optional(),
+});
+export type InboxQuery = z.output<typeof InboxQuery>;

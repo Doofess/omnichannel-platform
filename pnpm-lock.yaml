@@ -190,6 +190,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@omni/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
       '@omni/booking-domain':
         specifier: workspace:*
         version: link:../../packages/booking-domain
@@ -224,6 +227,15 @@ importers:
       vercel:
         specifier: 64.5.0
         version: 64.5.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
+
+  packages/api-contract:
+    dependencies:
+      '@omni/booking-domain':
+        specifier: workspace:*
+        version: link:../booking-domain
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/booking-domain:
     dependencies:

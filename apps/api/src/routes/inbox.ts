@@ -1,3 +1,4 @@
+import { InboxQuery } from '@omni/api-contract';
 import { DomainError, formFromAccount, render, type Form, type Language, type TemplateKey } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -5,8 +6,7 @@ import { Temporal } from 'temporal-polyfill';
 import type { AppDeps, AppEnv } from '../app.js';
 import { CURSOR_TS_ID, decodeCursor, paginate, parseLimit } from '../booking/load.js';
 import { withActor, type Tx } from '../db/client.js';
-import { idParam } from '../http/body.js';
-import { InvalidRequestError } from '../http/problem.js';
+import { idParam, parseQuery } from '../http/body.js';
 import { ok, okList } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { instantParam, nowOf, ts } from './booking-read.js';
@@ -17,7 +17,6 @@ import { instantParam, nowOf, ts } from './booking-read.js';
 // current language and form of address (D173); template_args never leave the server. The target is not embedded: the
 // client opens it through its own endpoint, which authorizes again (Review Focus 5).
 
-const QUERY_KEYS = new Set(['unread_only', 'since', 'cursor', 'limit']);
 const US = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
 const SHOWN = sql`greatest(n.created_at, n.not_before)`;
 
@@ -101,15 +100,10 @@ export function inboxRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.get('/branches/:branch_id/me/notifications', async (c) => {
     const actor = c.get('actor');
     const q = c.req.query();
-    for (const key of Object.keys(q)) {
-      if (!QUERY_KEYS.has(key)) throw new InvalidRequestError([{ field: key, message: 'Unknown query parameter.' }]);
-    }
-    const limit = parseLimit(q['limit']);
-    const after = decodeCursor(q['cursor'], CURSOR_TS_ID);
-    const unreadRaw = q['unread_only'];
-    if (unreadRaw !== undefined && unreadRaw !== 'true' && unreadRaw !== 'false') {
-      throw new InvalidRequestError([{ field: 'unread_only', message: 'Must be true or false.' }]);
-    }
+    const query = parseQuery(q, InboxQuery);
+    const limit = parseLimit(query.limit);
+    const after = decodeCursor(query.cursor, CURSOR_TS_ID);
+    const unreadRaw = query.unread_only;
     const since = instantParam(q, 'since', false);
     const now = nowOf(deps);
 

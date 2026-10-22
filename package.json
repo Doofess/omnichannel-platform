@@ -10,7 +10,7 @@
     "worker": "pnpm --filter @omni/api exec tsx src/worker/main.ts",
     "test:db": "vitest run --project db",
     "test:api": "vitest run --project api",
-    "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json",
+    "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset"

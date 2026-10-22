@@ -1,9 +1,10 @@
+import { StaffChallengeBody, StaffVerifyBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import type { Tx } from '../db/client.js';
-import { UUID, bearerToken, idParam, jsonObject, stringField } from '../http/body.js';
+import { bearerToken, idParam, jsonObject, parseBody } from '../http/body.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import {
   beginAttempt,
@@ -15,8 +16,6 @@ import {
   type Attempt,
   type Issued,
 } from '../sms/challenges.js';
-
-const CODE = /^\d{6}$/;
 
 async function requireGrant(tx: Tx, branchId: string): Promise<void> {
   const grants = await tx.execute<{ role: string }>(sql`select app.account_staff_grants(${branchId}::uuid) as role`);
@@ -33,10 +32,7 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
   const routes = new Hono<AppEnv>();
 
   routes.post('/', async (c) => {
-    const body = await jsonObject(c);
-    const branchId = stringField(body, 'branch_id');
-    const method = stringField(body, 'method');
-    if (!UUID.test(branchId) || (method !== 'sms' && method !== 'passkey')) throw new DomainError('INVALID_REQUEST');
+    const { branch_id: branchId, method } = parseBody(await jsonObject(c), StaffChallengeBody);
     // Passkey assurance is not offered in the pilot; nothing else happens for it.
     if (method === 'passkey') throw new DomainError('AUTH_METHOD_UNAVAILABLE');
     const token = bearerToken(c);
@@ -78,9 +74,7 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
 
   routes.post('/:id/verify', async (c) => {
     const id = idParam(c);
-    const body = await jsonObject(c);
-    const code = stringField(body, 'sms_code');
-    if (!CODE.test(code)) throw new DomainError('INVALID_REQUEST');
+    const { sms_code: code } = parseBody(await jsonObject(c), StaffVerifyBody);
     const token = bearerToken(c);
     return runIdempotent<unknown, Attempt>(
       c,
