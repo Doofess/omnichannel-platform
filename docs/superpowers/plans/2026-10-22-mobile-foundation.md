@@ -133,6 +133,7 @@ apps/mobile/                        @omni/mobile (Expo SDK 58)
   - `apps/api/test/contract-responses.test.ts`.
 
 **Interfaces:**
+- Response schemas use `z.object`, which tolerates unknown keys, and open enums for values the server may extend: notification kind, admission `state`, `signup_methods`, `staff_roles` and `capabilities`. Installed store apps lag the API (D119), so an additive server change must not break them. Request schemas stay strict. `contract-responses.test.ts` parses with `.strict()` variants, so drift is still caught on the server side.
 - Produces, from `@omni/api-contract`. Every schema is exported along with `type X = z.output<typeof X>`.
   - **Envelopes:**
     - `Ok(data)`, which wraps as `{data, operation_id?, request_id}`.
@@ -373,8 +374,8 @@ apps/mobile/                        @omni/mobile (Expo SDK 58)
 - The `nextRoute` rules are listed in order, and the first match wins:
   1. No session goes to `/sign-in`.
   2. `me` undefined is `loading`.
-  3. `profile_completion_required` goes to `/form-of-address`.
-  4. `phone_verification_required` goes to `/phone`.
+  3. `phone_verification_required` goes to `/phone`.
+  4. `profile_completion_required` goes to `/form-of-address`. S-08 comes after S-02, per the SCREEN_JOURNEYS S-08 row and journey J1.
   5. `rolesAt(me, pilotBranchId)` empty goes to `/pending`.
   6. An acting role (or the default role) that is a staff role at a branch with `staff_step_up_required` goes to `/staff-step-up`.
   7. Otherwise `/home`.
@@ -423,7 +424,8 @@ What each screen does:
 - **S-02:**
   - The phone field defaults to `+972` and normalizes local `05X…` to E.164 before sending.
   - It calls `startPhoneChallenge`, then shows `CodeField`, then calls `verifyPhoneChallenge`.
-  - On success, call `supabase.auth.refreshSession()`, then invalidate `['me']`.
+  - On success, call `supabase.auth.refreshSession()`, then `checkAdmission({branch_id: EXPO_PUBLIC_PILOT_BRANCH_ID})`, then invalidate `['me']`. The verify answers `next: 'admission'`, and `me.branches` has no entry for a branch until a check has run, so without this call a pre-registered member would land on S-03.
+  - A failed admission check (network error or rate limit) still invalidates `['me']`; S-03 then offers the check again.
   - It always shows the D181 neutral text, so it never reveals whether the number is registered.
   - Resend is disabled for the countdown. Use `retry_after_seconds` from `RATE_LIMITED` or the challenge response, and otherwise 60 s, matching `max_frequency = "60s"`.
   - A "change number" link returns to the phone field.
@@ -439,6 +441,7 @@ What each screen does:
   - **Sign-in:** a valid email and password call `signInWithPassword` once. `signup_methods: ['google','email_password']` with no native flag renders no Google button.
   - **Form of address:** tapping לשון נקבה calls `putSignupProfile({form_of_address:'feminine', expected_version: 3})` for `me.account_version 3`.
   - **Phone:**
+    - After a successful verify, `checkAdmission` is called once with the pilot branch id, before `['me']` is invalidated.
     - `0500009999` is sent as `+972500009999`.
     - Pressing verify twice while pending sends one request.
     - After an `ApiNetworkError`, the retry sends the **same** `Idempotency-Key` (Review Focus 2).
