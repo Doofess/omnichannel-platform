@@ -228,6 +228,15 @@ importers:
         specifier: 64.5.0
         version: 64.5.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
 
+  packages/api-client:
+    dependencies:
+      '@omni/api-contract':
+        specifier: workspace:*
+        version: link:../api-contract
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/api-contract:
     dependencies:
       '@omni/booking-domain':
