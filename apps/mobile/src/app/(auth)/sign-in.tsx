@@ -91,7 +91,10 @@ export default function SignIn() {
   return (
     <Screen>
       <View style={styles.logoWrap}>
-        <Image source={require('../../../assets/logo.png')} style={styles.logo} accessibilityIgnoresInvertColors />
+        {/* The logo is opaque: on a deliberate white tile it reads the same in both themes. */}
+        <View style={styles.logoTile}>
+          <Image source={require('../../../assets/logo.png')} style={styles.logo} accessibilityIgnoresInvertColors />
+        </View>
       </View>
       <Text variant="title">{mode === 'signIn' ? t('signIn.title') : t('signIn.signUp')}</Text>
       {showGoogle ? <Button title={t('signIn.google')} variant="secondary" onPress={nativeUnavailable} /> : null}
@@ -129,5 +132,6 @@ export default function SignIn() {
 
 const styles = StyleSheet.create({
   logoWrap: { alignItems: 'center' },
-  logo: { width: 112, height: 112, borderRadius: 24 },
+  logoTile: { backgroundColor: '#FFFFFF', borderRadius: 28, padding: 8 },
+  logo: { width: 112, height: 112, borderRadius: 20 },
 });

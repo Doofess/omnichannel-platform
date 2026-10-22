@@ -2,7 +2,7 @@
 
 export const PILOT_BRANCH = '11111111-1111-4111-8111-111111111111';
 
-export const mockSession = { access_token: 'tok', user: { id: 'u1' } };
+export const mockSession = { access_token: 'tok', user: { id: 'u1', phone: '972500009999' } };
 
 export const mockSupabase = {
   auth: {
@@ -26,6 +26,11 @@ export const mockApi = {
   checkAdmission: jest.fn(),
   startStaffChallenge: jest.fn(),
   verifyStaffChallenge: jest.fn(),
+  notifications: jest.fn(),
+  notification: jest.fn(),
+  markNotificationRead: jest.fn(),
+  patchPreferences: jest.fn(),
+  signOut: jest.fn(),
 };
 
 let keyCounter = 0;

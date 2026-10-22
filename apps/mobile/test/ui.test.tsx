@@ -113,3 +113,19 @@ it('CodeField takes digits only and signals one-time-code autofill', async () =>
   await fireEvent.changeText(input, '12a3b4567');
   expect(onChange).toHaveBeenCalledWith('123456');
 });
+
+describe('Banner announcements', () => {
+  it('an error is an accessible alert in an assertive live region, other kinds are polite', async () => {
+    await withTheme(
+      'light',
+      <>
+        <Banner kind="error" message="bad" />
+        <Banner kind="info" message="fyi" testID="info" />
+      </>,
+    );
+    const alert = await screen.findByRole('alert');
+    expect(alert.props.accessible).toBe(true);
+    expect(alert.props.accessibilityLiveRegion).toBe('assertive');
+    expect(screen.getByTestId('info').props.accessibilityLiveRegion).toBe('polite');
+  });
+});

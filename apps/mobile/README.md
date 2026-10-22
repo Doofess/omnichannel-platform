@@ -28,3 +28,4 @@ Copy `.env.example` to `.env.local` (gitignored). The app only ever holds the Su
 - Metro resolution: the shared packages import siblings as `./x.js` pointing at `./x.ts`. `metro.config.js` retries those as `.ts`/`.tsx`. Workspace packages resolve under pnpm's isolated install, so `nodeLinker: hoisted` was not needed.
 - `@react-native-async-storage/async-storage` is pinned to 2.2.0, the version Expo SDK 58 bundles.
 - Direction: Hebrew is RTL. A change of direction needs one app reload (`src/i18n/reload.ts`).
+- Account deletion (S-06) is not in this plan: the API has no route for it yet. Sign-out ends the server session and clears this device.
