@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { ERROR_HTTP_STATUS, type ErrorCode, type Form } from '@omni/booking-domain';
+import { en, he, errorMessage, formFor, t, type StringKey } from '../src/index.js';
+
+const FORMS: Form[] = ['masculine', 'feminine', 'slash'];
+const LRI = '⁦';
+const PDI = '⁩';
+
+describe('catalogs', () => {
+  it('every en key exists in he and vice versa', () => {
+    expect(Object.keys(he).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('every gendered he entry has all three non-empty forms', () => {
+    for (const [key, value] of Object.entries(he)) {
+      if (typeof value === 'string') {
+        expect(value.length, key).toBeGreaterThan(0);
+      } else {
+        for (const f of FORMS) expect(value[f]?.length, `${key}.${f}`).toBeGreaterThan(0);
+      }
+    }
+    for (const [key, value] of Object.entries(en)) expect(value.length, key).toBeGreaterThan(0);
+  });
+
+  it('has Hebrew and English copy for every ErrorCode', () => {
+    for (const code of Object.keys(ERROR_HTTP_STATUS) as ErrorCode[]) {
+      for (const lang of ['he', 'en'] as const) {
+        for (const form of FORMS) {
+          expect(errorMessage(code, { lang, form }).length, `${code}/${lang}/${form}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('has a home placeholder per role', () => {
+    for (const r of ['member', 'trainer', 'consultant', 'receptionist', 'manager']) {
+      expect(`home.placeholder.${r}` in en).toBe(true);
+    }
+  });
+});
+
+describe('formFor', () => {
+  it('maps missing and prefer_not_to_say to slash', () => {
+    expect(formFor(undefined)).toBe('slash');
+    expect(formFor(null)).toBe('slash');
+    expect(formFor('prefer_not_to_say')).toBe('slash');
+    expect(formFor('masculine')).toBe('masculine');
+    expect(formFor('feminine')).toBe('feminine');
+  });
+});
+
+describe('t', () => {
+  it('renders the S-03 pending text per form', () => {
+    const slash = t('pending.body', { lang: 'he', form: 'slash' });
+    const fem = t('pending.body', { lang: 'he', form: 'feminine' });
+    const masc = t('pending.body', { lang: 'he', form: 'masculine' });
+    expect(slash).toContain('פנה/י');
+    expect(fem).toContain('פני');
+    expect(fem).not.toContain('/');
+    expect(masc).toContain('פנה ');
+    expect(masc).not.toContain('/');
+  });
+
+  it('isolates the phone number as LTR', () => {
+    const s = t('phone.codeSentTo', { lang: 'he', form: 'slash' }, { phone: '+972500009999' });
+    expect(s).toContain(`${LRI}+972500009999${PDI}`);
+    expect(t('phone.codeSentTo', { lang: 'en', form: 'slash' }, { phone: '+972500009999' })).toContain(
+      `${LRI}+972500009999${PDI}`,
+    );
+  });
+
+  it('does not isolate other args such as seconds', () => {
+    expect(t('common.tryAgainIn', { lang: 'en', form: 'slash' }, { seconds: 30 })).toBe('Try again in 30 seconds');
+  });
+
+  it('throws on a missing arg', () => {
+    expect(() => t('phone.codeSentTo', { lang: 'he', form: 'slash' })).toThrow();
+  });
+
+  it('every key resolves in both languages when all its args are supplied', () => {
+    const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00' };
+    for (const key of Object.keys(en) as StringKey[]) {
+      for (const lang of ['he', 'en'] as const) {
+        expect(t(key, { lang, form: 'slash' }, args).length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
