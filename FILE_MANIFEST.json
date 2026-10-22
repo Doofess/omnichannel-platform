@@ -5,8 +5,8 @@
   "files": [
     {
       "path": ".gitattributes",
-      "bytes": 199,
-      "sha256": "f0445e06b9ea695588a5367a23763c962da95e400e5c7d3f8f32311bc3aee1cd"
+      "bytes": 216,
+      "sha256": "ea38f44f2ef27f20a6789cf451cd981cec743cb5a812ef9a5270660da4b52a93"
     },
     {
       "path": ".github/workflows/ci.yml",
@@ -715,8 +715,8 @@
     },
     {
       "path": "docs/pilot/WORKER_HOME_HOST.md",
-      "bytes": 18797,
-      "sha256": "fb619ad9b1c7b2b81b93532d981aff4006844d2f491eeb263a7242a464a746eb"
+      "bytes": 19106,
+      "sha256": "88198d8a3b8390002201090f765c55a0a76ac958984418be4cc333218ad785a5"
     },
     {
       "path": "docs/PROJECT.md",
@@ -1482,6 +1482,11 @@
       "path": "packages/booking-domain/test/standing.test.ts",
       "bytes": 4522,
       "sha256": "8bc696fc7431a4e6205a265e560be54858e0b2a2a0d6ee320f3ec4829df253b8"
+    },
+    {
+      "path": "scripts/worker-home-host-wizard.sh",
+      "bytes": 27884,
+      "sha256": "7aea3d5a11e58b80e3db6bea85303612c4cbc1aa2a43d90cbf0210a28e77f7e0"
     },
     {
       "path": "supabase/migrations/20261021000100_standing_series.sql",
