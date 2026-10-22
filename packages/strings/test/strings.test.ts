@@ -77,6 +77,16 @@ describe('t', () => {
     expect(() => t('phone.codeSentTo', { lang: 'he', form: 'slash' })).toThrow();
   });
 
+  it('a release build shows the placeholder instead of crashing on a missing arg', () => {
+    const before = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(t('phone.codeSentTo', { lang: 'en', form: 'slash' })).toContain('{phone}');
+    } finally {
+      process.env.NODE_ENV = before;
+    }
+  });
+
   it('every key resolves in both languages when all its args are supplied', () => {
     const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00' };
     for (const key of Object.keys(en) as StringKey[]) {

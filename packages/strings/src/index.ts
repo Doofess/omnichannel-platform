@@ -26,7 +26,13 @@ function pick(entry: HeEntry, form: Form): string {
 function fill(template: string, args: Record<string, string | number> | undefined): string {
   return template.replace(/\{(\w+)\}/g, (_m, name: string) => {
     const value = args?.[name];
-    if (value === undefined) throw new Error(`Missing string argument "${name}"`);
+    if (value === undefined) {
+      // Development and tests fail loudly; a release build shows the placeholder rather than crashing a screen.
+      if (typeof process === 'undefined' || process.env.NODE_ENV !== 'production') {
+        throw new Error(`Missing string argument "${name}"`);
+      }
+      return `{${name}}`;
+    }
     return ISOLATED_ARGS.has(name) ? `${LRI}${value}${PDI}` : String(value);
   });
 }

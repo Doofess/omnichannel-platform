@@ -119,7 +119,7 @@ export const he: Record<StringKey, HeEntry> = {
   'account.form.masculine': 'זכר', // verbatim
   'account.form.feminine': 'נקבה', // verbatim
   'account.form.preferNotToSay': 'לא לציין', // verbatim
-  'account.roles.label': 'עובד/ת בתור', // draft copy
+  'account.roles.label': 'תפקיד פעיל', // draft copy
   'account.role.member': 'מתאמן/ת', // draft copy
   'account.role.trainer': 'מאמן/ת', // draft copy
   'account.role.consultant': 'יועץ/ת', // draft copy

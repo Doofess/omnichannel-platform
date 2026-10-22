@@ -84,7 +84,7 @@ export const en = {
   'account.form.masculine': 'Masculine',
   'account.form.feminine': 'Feminine',
   'account.form.preferNotToSay': 'Prefer not to say',
-  'account.roles.label': 'Working as',
+  'account.roles.label': 'Active role',
   'account.role.member': 'Member',
   'account.role.trainer': 'Trainer',
   'account.role.consultant': 'Consultant',
