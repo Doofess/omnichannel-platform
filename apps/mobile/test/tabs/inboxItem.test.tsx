@@ -3,6 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react-native';
 import InboxItem from '../../src/app/(tabs)/inbox/[id]';
 import { he, queryClient, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
+import { formatWhen } from '../../src/ui/formatWhen';
 import { memberMe, note } from './fixtures';
 
 jest.mock('expo-router', () => ({
@@ -53,4 +54,13 @@ it('tabs: NOT_FOUND shows the no longer exists state', async () => {
   await renderScreen(<InboxItem />, memberMe);
   expect(await screen.findByText(he('inbox.gone'))).toBeTruthy();
   expect(mockApi.markNotificationRead).not.toHaveBeenCalled();
+});
+
+it('tabs: the item date is plain text in branch time, not wrapped in a left-to-right isolate', async () => {
+  mockApi.notification.mockResolvedValue(note('n1', '2026-10-21T08:00:00Z', '2026-10-21T09:00:00Z'));
+  await renderScreen(<InboxItem />, memberMe);
+  await screen.findByText('title-n1');
+  const shown = screen.getByText(formatWhen('2026-10-21T08:00:00Z', 'he'));
+  expect(shown).toBeTruthy();
+  expect(JSON.stringify(shown.props.children)).not.toMatch(/[⁦⁩]/);
 });

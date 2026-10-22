@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 // Request schemas are strict: an unknown key is refused (and named in `field_errors`), so a client typo is caught
-// instead of silently ignored. The API parses with these same schemas.
+// instead of silently ignored. The API parses most requests with these same schemas; the phone-challenge issue route
+// checks its body by hand (against PHONE_E164 below) so a malformed number stays PHONE_INVALID and the response floor
+// is not affected, and PhoneChallengeBody only describes that body for clients.
 
 const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 const EXPECTED_VERSION = z.number().int().min(1);

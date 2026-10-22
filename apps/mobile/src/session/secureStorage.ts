@@ -9,6 +9,9 @@ import * as SecureStore from 'expo-secure-store';
 const toHex = (b: Uint8Array) => aesjs.utils.hex.fromBytes(b);
 const fromHex = (s: string) => aesjs.utils.hex.toBytes(s);
 
+/** The key the Supabase client keeps its session under. */
+export const AUTH_STORAGE_KEY = 'omni-auth';
+
 export const largeSecureStore = {
   async getItem(key: string): Promise<string | null> {
     const stored = await AsyncStorage.getItem(key);

@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 import { isRateLimited, retryAfter, useErrorText } from '../../auth/errors';
 import { useSingleFlight } from '../../auth/useActions';
 import { useAdmissionCheck, useLastAdmission } from '../../auth/useAdmissionCheck';
+import { useSignOutAction } from '../../auth/useSignOutAction';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
@@ -18,6 +19,7 @@ export default function Pending() {
   const admission = useLastAdmission();
   const { pending, run } = useSingleFlight();
   const countdown = useCountdown(0);
+  const leaving = useSignOutAction();
   const [error, setError] = useState<string | null>(null);
   const [stillPending, setStillPending] = useState(false);
 
@@ -54,6 +56,13 @@ export default function Pending() {
         loading={pending}
         disabled={countdown.running}
         testID="check-again"
+      />
+      <Button
+        title={t('account.signOut')}
+        variant="secondary"
+        disabled={leaving.pending}
+        onPress={() => void leaving.signOut()}
+        testID="sign-out"
       />
     </Screen>
   );

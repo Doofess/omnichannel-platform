@@ -13,7 +13,7 @@ import { he } from '../screens/helpers';
 import { mockApi, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe, note, page } from './fixtures';
 
-jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn() }));
+jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn(async () => {}) }));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({

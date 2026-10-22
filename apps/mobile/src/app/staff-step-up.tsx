@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import type { SessionTokens } from '@omni/api-contract';
+import { useRef, useState } from 'react';
 import { adoptSession } from '../auth/adoptSession';
 import { isRateLimited, retryAfter, useErrorText } from '../auth/errors';
 import { useIdempotentCall, useSingleFlight } from '../auth/useActions';
+import { useSignOutAction } from '../auth/useSignOutAction';
 import { pilotBranchId } from '../env';
 import { rolesAt } from '../gate';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -29,9 +31,12 @@ export default function StaffStepUp() {
   const call = useIdempotentCall();
   const { pending, run } = useSingleFlight();
   const countdown = useCountdown(0);
+  const leaving = useSignOutAction();
   const [challenge, setChallenge] = useState<{ id: string; expiresAt: number } | null>(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // A code that verified must not be spent again when only adopting its session failed.
+  const verified = useRef<{ session: Pick<SessionTokens, 'access_token' | 'refresh_token'> | undefined } | null>(null);
 
   // A failure to read the configuration only hides the optional passkey button.
   const config = useQuery({ queryKey: ['auth-configuration'], queryFn: () => api.authConfiguration(), retry: false });
@@ -48,6 +53,7 @@ export default function StaffStepUp() {
         const expiresAt = Date.parse(issued.expires_at);
         setChallenge({ id: issued.challenge_id, expiresAt: Number.isFinite(expiresAt) ? expiresAt : Infinity });
         setCode('');
+        verified.current = null;
         countdown.start(RESEND_SECONDS);
       } catch (e) {
         if (isRateLimited(e)) countdown.start(retryAfter(e));
@@ -64,10 +70,14 @@ export default function StaffStepUp() {
         return;
       }
       try {
-        const answer = await call(`staff-verify:${challenge.id}:${code}`, (key) =>
-          api.verifyStaffChallenge(challenge.id, { sms_code: code }, { idempotencyKey: key }),
-        );
-        await adoptSession(answer.session);
+        if (!verified.current) {
+          const answer = await call(`staff-verify:${challenge.id}:${code}`, (key) =>
+            api.verifyStaffChallenge(challenge.id, { sms_code: code }, { idempotencyKey: key }),
+          );
+          verified.current = { session: answer.session };
+        }
+        await adoptSession(verified.current.session);
+        verified.current = null;
         await queryClient.invalidateQueries({ queryKey: ['me'] });
       } catch (e) {
         setError(errorText(e));
@@ -115,6 +125,13 @@ export default function StaffStepUp() {
       {canContinueAsMember ? (
         <Button title={t('staff.switchToMember')} variant="secondary" onPress={() => void acting.setRole('member')} />
       ) : null}
+      <Button
+        title={t('account.signOut')}
+        variant="secondary"
+        disabled={leaving.pending}
+        onPress={() => void leaving.signOut()}
+        testID="sign-out"
+      />
     </Screen>
   );
 }

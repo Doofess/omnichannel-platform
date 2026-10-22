@@ -4,6 +4,7 @@ import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 import RootLayout from '../src/app/_layout';
+import { largeSecureStore } from '../src/session/secureStorage';
 import { supabase } from '../src/session/supabase';
 
 const mockListeners: ((event: string, session: unknown) => void)[] = [];
@@ -23,14 +24,20 @@ jest.mock('../src/session/supabase', () => ({
         mockListeners.forEach((l) => l('SIGNED_OUT', null));
         return { error: null };
       }),
+      stopAutoRefresh: jest.fn(async () => {}),
+      startAutoRefresh: jest.fn(async () => {}),
     },
   },
+}));
+jest.mock('../src/session/secureStorage', () => ({
+  AUTH_STORAGE_KEY: 'omni-auth',
+  largeSecureStore: { removeItem: jest.fn(async () => {}) },
 }));
 
 const mockMe = jest.fn();
 jest.mock('../src/session/api', () => ({ useApi: () => ({ me: mockMe }) }));
 jest.mock('../src/env', () => ({ pilotBranchId: () => 'branch-1' }));
-jest.mock('../src/i18n/reload', () => ({ reloadApp: jest.fn() }));
+jest.mock('../src/i18n/reload', () => ({ reloadApp: jest.fn(async () => {}) }));
 
 function Probe({ label }: { label: string }) {
   const qc = useQueryClient();
@@ -87,6 +94,41 @@ it('a SESSION_REVOKED answer signs out once, clears the cache and lands on sign-
   expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
   expect(mockMe).toHaveBeenCalledTimes(1);
   clear.mockRestore();
+});
+
+const revoked = () =>
+  new ApiProblem({ status: 401, code: 'SESSION_REVOKED', message: 'GET /api/v1/me failed: SESSION_REVOKED' });
+
+it('a local sign-out that comes back with an error still forgets the stored session and stops refreshing', async () => {
+  mockMe.mockRejectedValue(revoked());
+  (supabase.auth.signOut as jest.Mock).mockResolvedValueOnce({ error: new Error('could not read the session') });
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+
+  await waitFor(() => expect(screen).toHavePathname('/sign-in'));
+  expect(supabase.auth.stopAutoRefresh).toHaveBeenCalledTimes(1);
+  expect(largeSecureStore.removeItem).toHaveBeenCalledWith('omni-auth');
+});
+
+it('a local sign-out that throws is handled the same way', async () => {
+  mockMe.mockRejectedValue(revoked());
+  (supabase.auth.signOut as jest.Mock).mockRejectedValueOnce(new Error('boom'));
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+
+  await waitFor(() => expect(screen).toHavePathname('/sign-in'));
+  expect(supabase.auth.stopAutoRefresh).toHaveBeenCalledTimes(1);
+  expect(largeSecureStore.removeItem).toHaveBeenCalledWith('omni-auth');
+});
+
+it('a clean local sign-out leaves refreshing and storage to the library', async () => {
+  mockMe.mockRejectedValue(revoked());
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+
+  await waitFor(() => expect(screen).toHavePathname('/sign-in'));
+  expect(supabase.auth.stopAutoRefresh).not.toHaveBeenCalled();
+  expect(largeSecureStore.removeItem).not.toHaveBeenCalled();
 });
 
 it('an admitted member whose me() succeeds lands on home', async () => {

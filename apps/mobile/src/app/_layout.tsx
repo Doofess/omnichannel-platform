@@ -50,7 +50,7 @@ function Shell() {
   const lang = directionLang({ ready, signedIn: session !== null, language: me.data?.language }, deviceLang());
   useEffect(() => {
     // Direction follows the language in use; a flip needs one restart to apply.
-    if (lang !== null && applyDirection(lang)) void reloadApp();
+    if (lang !== null && applyDirection(lang)) void reloadApp(lang).catch(() => {});
   }, [lang]);
   return (
     <LocaleProvider me={me.data ?? null}>

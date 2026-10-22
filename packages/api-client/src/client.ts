@@ -33,6 +33,16 @@ export interface ApiClientOptions {
   getAccessToken: () => Promise<string | null>;
   fetch?: typeof fetch;
   newIdempotencyKey?: () => string;
+  /**
+   * Called with every ApiProblem just before it is thrown, so the app can react to a session that ended (for
+   * example UNAUTHENTICATED) from any call without each caller handling it. A throwing hook is ignored.
+   */
+  onProblem?: (problem: ApiProblem) => void;
+  /**
+   * Gives up on a request that has not fully answered after this long. A stalled connection never ends on its own
+   * on Android. Keep it well above the server's 2.5 s SMS response floor. Default 30000.
+   */
+  timeoutMs?: number;
 }
 
 export interface Mutation {
@@ -83,6 +93,17 @@ export function createApiClient(o: ApiClientOptions) {
   const base = o.baseUrl.replace(/\/+$/, '');
   const doFetch = o.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a));
   const makeKey = o.newIdempotencyKey ?? defaultKey;
+  const timeoutMs = o.timeoutMs ?? 30_000;
+
+  const problem = (init: ConstructorParameters<typeof ApiProblem>[0]): ApiProblem => {
+    const p = new ApiProblem(init);
+    try {
+      o.onProblem?.(p);
+    } catch {
+      // The caller still gets the problem itself.
+    }
+    return p;
+  };
 
   async function call(method: string, path: string, schema: z.ZodType, opts: CallOpts = {}): Promise<unknown> {
     const route = `${method} /api/v1${path}`;
@@ -96,23 +117,32 @@ export function createApiClient(o: ApiClientOptions) {
       headers['content-type'] = 'application/json';
       init.body = JSON.stringify(opts.body);
     }
+    // One timer covers the whole exchange, body included; every exit below goes through the finally.
+    const controller = new AbortController();
+    init.signal = controller.signal;
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let payload: unknown;
     let res: Response;
     try {
-      res = await doFetch(`${base}/api/v1${path}${opts.query ?? ''}`, init);
-    } catch {
-      // The cause is dropped on purpose: it must not carry request details.
-      throw new ApiNetworkError(`Network failure on ${route}`);
-    }
-    let payload: unknown;
-    try {
-      payload = await res.json();
-    } catch {
-      payload = undefined;
+      try {
+        res = await doFetch(`${base}/api/v1${path}${opts.query ?? ''}`, init);
+      } catch {
+        // The cause is dropped on purpose: it must not carry request details.
+        throw new ApiNetworkError(`${controller.signal.aborted ? 'Timeout' : 'Network failure'} on ${route}`);
+      }
+      try {
+        payload = await res.json();
+      } catch {
+        if (controller.signal.aborted) throw new ApiNetworkError(`Timeout on ${route}`);
+        payload = undefined;
+      }
+    } finally {
+      clearTimeout(timer);
     }
     if (!res.ok) {
       const p = Problem.safeParse(payload);
       if (p.success) {
-        throw new ApiProblem({
+        throw problem({
           status: res.status,
           code: p.data.code,
           message: `${route} failed: ${p.data.code}`,
@@ -121,7 +151,7 @@ export function createApiClient(o: ApiClientOptions) {
           requestId: p.data.request_id,
         });
       }
-      throw new ApiProblem({
+      throw problem({
         status: res.status,
         code: 'TEMPORARILY_UNAVAILABLE',
         message: `${route} failed with status ${res.status}`,

@@ -17,7 +17,9 @@ export function formFor(f: FormOfAddress | null | undefined): Form {
 
 const LRI = '⁦';
 const PDI = '⁩';
-const ISOLATED_ARGS = new Set(['phone', 'email', 'code', 'date', 'time']);
+// Only values that are LTR text in any language. Dates and times are locale-formatted (a Hebrew month name inside
+// an LTR isolate reads in the wrong order), so they stay out and flow with the surrounding text.
+const ISOLATED_ARGS = new Set(['phone', 'email', 'code']);
 
 function pick(entry: HeEntry, form: Form): string {
   return typeof entry === 'string' ? entry : entry[form];

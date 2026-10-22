@@ -7,6 +7,7 @@ import { LtrSentence } from '../../auth/LtrSentence';
 import { normalizePhone, secondsUntil } from '../../auth/phone';
 import { useIdempotentCall, useSingleFlight } from '../../auth/useActions';
 import { useAdmissionCheck } from '../../auth/useAdmissionCheck';
+import { useSignOutAction } from '../../auth/useSignOutAction';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { useApi } from '../../session/api';
 import { Banner } from '../../ui/Banner';
@@ -31,6 +32,7 @@ export default function Phone() {
   const checkAdmission = useAdmissionCheck();
   const { pending, run } = useSingleFlight();
   const countdown = useCountdown(0);
+  const leaving = useSignOutAction();
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [input, setInput] = useState('+972');
   const [phone, setPhone] = useState('');
@@ -141,6 +143,13 @@ export default function Phone() {
           <Button title={t('phone.changeNumber')} variant="secondary" onPress={changeNumber} testID="change-number" />
         </>
       )}
+    <Button
+        title={t('account.signOut')}
+        variant="secondary"
+        disabled={leaving.pending}
+        onPress={() => void leaving.signOut()}
+        testID="sign-out"
+      />
     </Screen>
   );
 }

@@ -135,3 +135,26 @@ describe('Banner announcements', () => {
     expect(screen.getByTestId('info').props.accessibilityLiveRegion).toBe('polite');
   });
 });
+
+describe('TextField direction', () => {
+  const style = (id: string) => flat(screen.getByTestId(id).props.style);
+
+  it('phone and email inputs stay left to right and left aligned in an RTL layout', async () => {
+    await withTheme(
+      'light',
+      <>
+        <TextField label="p" value="" onChangeText={() => {}} keyboardType="phone-pad" testID="phone" />
+        <TextField label="e" value="" onChangeText={() => {}} keyboardType="email-address" testID="email" />
+      </>,
+    );
+    for (const id of ['phone', 'email']) {
+      expect(style(id)).toMatchObject({ writingDirection: 'ltr', textAlign: 'left' });
+    }
+  });
+
+  it('other inputs follow the layout direction', async () => {
+    await withTheme('light', <TextField label="n" value="" onChangeText={() => {}} secure testID="plain" />);
+    expect(style('plain').writingDirection).toBeUndefined();
+    expect(style('plain').textAlign).toBeUndefined();
+  });
+});

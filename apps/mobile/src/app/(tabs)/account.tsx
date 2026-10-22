@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../../auth/errors';
 import { useIdempotentCall, useSingleFlight } from '../../auth/useActions';
+import { useSignOutAction } from '../../auth/useSignOutAction';
 import { pilotBranchId } from '../../env';
 import { rolesAt } from '../../gate';
 import { applyDirection, useLocale } from '../../i18n/LocaleProvider';
 import { reloadApp } from '../../i18n/reload';
-import { newIdempotencyKey, useApi } from '../../session/api';
+import { useApi } from '../../session/api';
 import { useActingRole, useMe, useSession } from '../../session/SessionProvider';
 import { type ThemePreference, useTheme } from '../../theme/ThemeProvider';
 import { Banner } from '../../ui/Banner';
@@ -27,7 +28,8 @@ export default function Account() {
   const api = useApi();
   const queryClient = useQueryClient();
   const me = useMe();
-  const { session, signOut } = useSession();
+  const { session } = useSession();
+  const leaving = useSignOutAction();
   const { t } = useLocale();
   const errorText = useErrorText();
   const theme = useTheme();
@@ -52,7 +54,7 @@ export default function Account() {
             api.patchPreferences({ ...change, expected_version: expected }, { idempotencyKey: key }),
           );
           await queryClient.invalidateQueries({ queryKey: ['me'] });
-          if ('language' in change && applyDirection(change.language)) void reloadApp();
+          if ('language' in change && applyDirection(change.language)) void reloadApp(change.language).catch(() => {});
           return;
         } catch (e) {
           if (attempt === 0 && isApiProblem(e) && e.code === 'VERSION_CONFLICT') {
@@ -72,16 +74,6 @@ export default function Account() {
     setError(null);
     theme.setPreference(p).catch(() => setError(errorText(null)));
   };
-
-  const leave = () =>
-    run(async () => {
-      try {
-        await api.signOut({}, { idempotencyKey: newIdempotencyKey() });
-      } catch {
-        // The server may be unreachable or already have ended the session; this device signs out either way.
-      }
-      await signOut();
-    });
 
   const themes: [ThemePreference, string][] = [
     ['light', t('account.theme.light')],
@@ -176,7 +168,13 @@ export default function Account() {
         </View>
       ) : null}
 
-      <Button title={t('account.signOut')} variant="danger" loading={pending} onPress={leave} testID="sign-out" />
+      <Button
+        title={t('account.signOut')}
+        variant="danger"
+        loading={leaving.pending}
+        onPress={() => void leaving.signOut()}
+        testID="sign-out"
+      />
     </Screen>
   );
 }

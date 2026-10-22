@@ -9,7 +9,6 @@ import { useActingRole } from '../../../session/SessionProvider';
 import { Banner } from '../../../ui/Banner';
 import { Button } from '../../../ui/Button';
 import { formatWhen } from '../../../ui/formatWhen';
-import { Ltr } from '../../../ui/Ltr';
 import { Screen } from '../../../ui/Screen';
 import { Text } from '../../../ui/Text';
 
@@ -55,9 +54,7 @@ export default function InboxItem() {
         <>
           <Text variant="title">{item.data.title}</Text>
           <Text>{item.data.body}</Text>
-          <Text variant="muted">
-            <Ltr>{formatWhen(item.data.created_at, lang)}</Ltr>
-          </Text>
+          <Text variant="muted">{formatWhen(item.data.created_at, lang)}</Text>
         </>
       ) : null}
     </Screen>

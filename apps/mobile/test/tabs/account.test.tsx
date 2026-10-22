@@ -7,7 +7,7 @@ import { he, isolated, queryClient, renderScreen } from '../screens/helpers';
 import { mockApi, mockSupabase, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe } from './fixtures';
 
-jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn() }));
+jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn(async () => {}) }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
   useApi: () => require('../screens/mocks').mockApi,
@@ -17,7 +17,7 @@ jest.mock('../../src/env', () => require('../screens/mocks').envMock);
 
 beforeEach(() => {
   resetMocks();
-  (reloadApp as jest.Mock).mockReset();
+  (reloadApp as jest.Mock).mockReset().mockResolvedValue(undefined);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -38,7 +38,8 @@ it('tabs: switching to English saves against the account version, then reloads w
     { idempotencyKey: expect.any(String) },
   );
   await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me'] }));
-  await waitFor(() => expect(reloadApp).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(reloadApp).toHaveBeenCalledWith('en'));
+  expect(reloadApp).toHaveBeenCalledTimes(1);
 });
 
 it('tabs: a VERSION_CONFLICT on the form of address refetches me and retries once', async () => {

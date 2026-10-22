@@ -23,7 +23,7 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: 'dev.omni.pilot' },
   plugins: [
     'expo-router',
-    ['expo-localization', { supportsRTL: true }],
+    'expo-localization',
     ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/images/splash-icon.png', imageWidth: 76 }],
     ...(isDevelopment ? [['expo-build-properties', { android: { usesCleartextTraffic: true } }] as [string, object]] : []),
   ],

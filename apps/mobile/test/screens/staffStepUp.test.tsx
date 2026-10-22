@@ -79,6 +79,23 @@ it('sends again under a new key after SMS_UNAVAILABLE, which the server pins to 
   expect(second).not.toBe(first);
 });
 
+it('a retry after a failed adoption adopts again without spending the used code a second time', async () => {
+  mockApi.verifyStaffChallenge.mockResolvedValue({ staff_assured: true, session: tokens });
+  mockSupabase.auth.setSession
+    .mockResolvedValueOnce({ data: {}, error: new Error('storage') })
+    .mockResolvedValue({ data: {}, error: null });
+  await toCodeStep();
+  const invalidate = jest.spyOn(queryClient(), 'invalidateQueries');
+  await fireEvent.changeText(screen.getByTestId('code-input'), '246810');
+  await fireEvent.press(screen.getByTestId('verify'));
+  await waitFor(() => expect(mockSupabase.auth.setSession).toHaveBeenCalledTimes(1));
+  expect(invalidate).not.toHaveBeenCalled();
+  await fireEvent.press(await screen.findByTestId('verify'));
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me'] }));
+  expect(mockApi.verifyStaffChallenge).toHaveBeenCalledTimes(1);
+  expect(mockSupabase.auth.setSession).toHaveBeenCalledTimes(2);
+});
+
 it('a verify without a session in the answer refreshes the current one', async () => {
   mockApi.verifyStaffChallenge.mockResolvedValue({ staff_assured: true });
   mockSupabase.auth.refreshSession.mockResolvedValue({ data: {}, error: null });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiNetworkError, ApiProblem, createApiClient, newIdempotencyKey } from '../src/index.js';
 
 interface Recorded {
@@ -98,5 +98,150 @@ describe('api client', () => {
     const { client } = setup(() => new Response('nope', { status: 500 }));
     const e = (await client.verifyPhoneChallenge('c1', { code: '123456' }).catch((x: unknown) => x)) as Error;
     expect(e.message).not.toContain('123456');
+  });
+
+  describe('onProblem', () => {
+    const unauthenticated = () =>
+      json({ type: 't', title: 'T', status: 401, code: 'UNAUTHENTICATED', detail: 'd', request_id: 'r' }, 401);
+
+    it('is called with the problem before it is thrown', async () => {
+      const seen: ApiProblem[] = [];
+      const client = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        fetch: (async () => unauthenticated()) as unknown as typeof fetch,
+        onProblem: (p) => seen.push(p),
+      });
+      const e = await client.me().catch((x: unknown) => x);
+      expect(seen).toEqual([e]);
+      expect((e as ApiProblem).code).toBe('UNAUTHENTICATED');
+    });
+
+    it('also sees the synthetic problem for an unreadable error body', async () => {
+      const seen: ApiProblem[] = [];
+      const client = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        fetch: (async () => new Response('<html>', { status: 502 })) as unknown as typeof fetch,
+        onProblem: (p) => seen.push(p),
+      });
+      await client.me().catch(() => undefined);
+      expect(seen.map((p) => p.code)).toEqual(['TEMPORARILY_UNAVAILABLE']);
+    });
+
+    it('is not called for successes or network failures, and a throwing hook does not hide the problem', async () => {
+      const onProblem = vi.fn(() => {
+        throw new Error('hook bug');
+      });
+      const ok = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        fetch: (async () => json(okPrefs)) as unknown as typeof fetch,
+        onProblem,
+      });
+      await ok.patchPreferences({ language: 'he', expected_version: 1 });
+      const down = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        fetch: (async () => {
+          throw new TypeError('offline');
+        }) as unknown as typeof fetch,
+        onProblem,
+      });
+      await expect(down.me()).rejects.toBeInstanceOf(ApiNetworkError);
+      expect(onProblem).not.toHaveBeenCalled();
+
+      const bad = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        fetch: (async () => unauthenticated()) as unknown as typeof fetch,
+        onProblem,
+      });
+      await expect(bad.me()).rejects.toBeInstanceOf(ApiProblem);
+      expect(onProblem).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('timeout', () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** A fetch that never answers on its own and only ends when the request is aborted, as the platform's does. */
+    const abortAware = ((_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      })) as unknown as typeof fetch;
+
+    it('ends a stalled request with a retryable ApiNetworkError after the default 30 s', async () => {
+      vi.useFakeTimers();
+      const client = createApiClient({ baseUrl: 'http://x:1', getAccessToken: async () => 'tok', fetch: abortAware });
+      const result = client.me().catch((x: unknown) => x);
+      await vi.advanceTimersByTimeAsync(29_999);
+      let settled = false;
+      void result.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await result).toBeInstanceOf(ApiNetworkError);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('honours timeoutMs and aborts the request it started', async () => {
+      vi.useFakeTimers();
+      let signal: AbortSignal | undefined;
+      const client = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        timeoutMs: 50,
+        fetch: ((u: string, init: RequestInit) => {
+          signal = init.signal ?? undefined;
+          return abortAware(u, init);
+        }) as unknown as typeof fetch,
+      });
+      const result = client.me().catch((x: unknown) => x);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await result).toBeInstanceOf(ApiNetworkError);
+      expect(signal?.aborted).toBe(true);
+    });
+
+    it('also ends a response whose body never arrives', async () => {
+      vi.useFakeTimers();
+      const client = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        timeoutMs: 50,
+        fetch: ((_u: string, init: RequestInit) => {
+          const res = {
+            ok: true,
+            status: 200,
+            json: () =>
+              new Promise((_resolve, reject) => {
+                init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+              }),
+          } as unknown as Response;
+          return Promise.resolve(res);
+        }) as unknown as typeof fetch,
+      });
+      const result = client.me().catch((x: unknown) => x);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await result).toBeInstanceOf(ApiNetworkError);
+    });
+
+    it('clears the timer after a success and after a problem', async () => {
+      vi.useFakeTimers();
+      const ok = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        fetch: (async () => json(okPrefs)) as unknown as typeof fetch,
+      });
+      await ok.patchPreferences({ language: 'he', expected_version: 1 });
+      expect(vi.getTimerCount()).toBe(0);
+      const bad = createApiClient({
+        baseUrl: 'http://x:1',
+        getAccessToken: async () => 'tok',
+        fetch: (async () => new Response('x', { status: 500 })) as unknown as typeof fetch,
+      });
+      await bad.me().catch(() => undefined);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { isApiProblem, useErrorText } from '../../auth/errors';
 import { useIdempotentCall, useSingleFlight } from '../../auth/useActions';
+import { useSignOutAction } from '../../auth/useSignOutAction';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { useApi } from '../../session/api';
 import { useMe } from '../../session/SessionProvider';
@@ -21,6 +22,7 @@ export default function FormOfAddress() {
   const errorText = useErrorText();
   const call = useIdempotentCall();
   const { pending, run } = useSingleFlight();
+  const leaving = useSignOutAction();
   const [error, setError] = useState<string | null>(null);
 
   const save = (choice: Choice) =>
@@ -63,6 +65,13 @@ export default function FormOfAddress() {
         variant="secondary"
         disabled={pending}
         onPress={() => save('prefer_not_to_say')}
+      />
+      <Button
+        title={t('account.signOut')}
+        variant="secondary"
+        disabled={leaving.pending}
+        onPress={() => void leaving.signOut()}
+        testID="sign-out"
       />
     </Screen>
   );

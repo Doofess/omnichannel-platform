@@ -24,6 +24,8 @@ import { pilotBranchId } from '../env';
 import { resolveActingRole, rolesAt } from '../gate';
 import { useApi } from './api';
 import './queryManagers';
+import { AUTH_STORAGE_KEY, largeSecureStore } from './secureStorage';
+import { endsSession, setSessionEndHandler } from './sessionEnd';
 import { supabase } from './supabase';
 
 const ACTING_ROLE_KEY = 'acting-role';
@@ -47,7 +49,7 @@ const SessionContext = createContext<SessionValue | null>(null);
 function createQueryClient(on: { sessionEnded: () => void }): QueryClient {
   const handle = (error: unknown) => {
     if (!isProblem(error)) return;
-    if (error.code === 'UNAUTHENTICATED' || error.code === 'SESSION_REVOKED') on.sessionEnded();
+    if (endsSession(error.code)) on.sessionEnded();
     else if (error.code === 'ADMISSION_REQUIRED' || error.code === 'STAFF_STEP_UP_REQUIRED') {
       void client.invalidateQueries({ queryKey: ['me'] });
     }
@@ -72,6 +74,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [roleLoaded, setRoleLoaded] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const signingOut = useRef<Promise<void> | null>(null);
+  const refreshStopped = useRef(false);
   const endSession = useRef<() => void>(() => {});
   const [queryClient] = useState(() => createQueryClient({ sessionEnded: () => endSession.current() }));
 
@@ -86,15 +89,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  /**
+   * Fallback when the library's own local sign-out failed: without this a later token refresh could sign the user
+   * straight back in from the session that is still stored.
+   */
+  const forgetStoredSession = useCallback(async () => {
+    refreshStopped.current = true;
+    try {
+      await supabase.auth.stopAutoRefresh();
+    } catch {
+      // Best effort: the stored session is removed next either way.
+    }
+    try {
+      await largeSecureStore.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // The signed-out state still holds for this run.
+    }
+  }, []);
+
   // Concurrent failing queries share one in-flight sign-out.
   const signOut = useCallback((): Promise<void> => {
     if (signingOut.current) return signingOut.current;
     const run = (async () => {
       try {
         // Local scope: a revoked session must not need the network to be forgotten.
-        await supabase.auth.signOut({ scope: 'local' });
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        // auth-js resolves with an error, without removing the stored session, when it cannot load it.
+        if (error) await forgetStoredSession();
       } catch {
-        // The local session is dropped below either way.
+        await forgetStoredSession();
       } finally {
         apply(null);
         queryClient.clear();
@@ -106,7 +129,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     });
     signingOut.current = run;
     return run;
-  }, [apply, queryClient]);
+  }, [apply, queryClient, forgetStoredSession]);
 
   endSession.current = () => {
     // A late failure after the session is already gone has nothing left to end.
@@ -121,7 +144,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       .then(({ data }) => alive && apply(data.session))
       .catch(() => {})
       .finally(() => alive && setReady(true));
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => {
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // Refreshing was stopped by a failed sign-out; a new sign-in needs it back.
+      if (event === 'SIGNED_IN' && refreshStopped.current) {
+        refreshStopped.current = false;
+        void supabase.auth.startAutoRefresh();
+      }
       apply(next);
       setReady(true);
     });
@@ -130,6 +158,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       data.subscription.unsubscribe();
     };
   }, [apply]);
+
+  useEffect(() => {
+    setSessionEndHandler(() => endSession.current());
+    return () => setSessionEndHandler(null);
+  }, []);
 
   useEffect(() => {
     let alive = true;
