@@ -22,3 +22,8 @@ export const supabasePublishableKey = () =>
 export const apiUrl = () => required('EXPO_PUBLIC_API_URL', process.env.EXPO_PUBLIC_API_URL ?? extra().apiUrl);
 export const pilotBranchId = () =>
   required('EXPO_PUBLIC_PILOT_BRANCH_ID', process.env.EXPO_PUBLIC_PILOT_BRANCH_ID ?? extra().pilotBranchId);
+
+// Native sign-in needs a store-registered client (Google OAuth client, Apple capability). None exists in the
+// foundation plan, so these read an optional `extra` flag that nothing sets; a later plan turns them on per build.
+export const googleSignInEnabled = (): boolean => extra().googleSignInEnabled === 'true';
+export const appleSignInEnabled = (): boolean => extra().appleSignInEnabled === 'true';

@@ -1,0 +1,55 @@
+// Shared test doubles for the onboarding screens. `jest.mock` factories in each test file pull these in lazily.
+
+export const PILOT_BRANCH = '11111111-1111-4111-8111-111111111111';
+
+export const mockSession = { access_token: 'tok', user: { id: 'u1' } };
+
+export const mockSupabase = {
+  auth: {
+    getSession: jest.fn(async () => ({ data: { session: mockSession }, error: null })),
+    onAuthStateChange: jest.fn(() => ({ data: { subscription: { unsubscribe: jest.fn() } } })),
+    signOut: jest.fn(async () => ({ error: null })),
+    signInWithPassword: jest.fn(),
+    signUp: jest.fn(),
+    resetPasswordForEmail: jest.fn(),
+    setSession: jest.fn(),
+    refreshSession: jest.fn(),
+  },
+};
+
+export const mockApi = {
+  me: jest.fn(),
+  authConfiguration: jest.fn(),
+  putSignupProfile: jest.fn(),
+  startPhoneChallenge: jest.fn(),
+  verifyPhoneChallenge: jest.fn(),
+  checkAdmission: jest.fn(),
+  startStaffChallenge: jest.fn(),
+  verifyStaffChallenge: jest.fn(),
+};
+
+let keyCounter = 0;
+export const nextKey = () => `test-key-${String(++keyCounter).padStart(8, '0')}`;
+
+export const envMock = {
+  pilotBranchId: () => PILOT_BRANCH,
+  googleSignInEnabled: () => false,
+  appleSignInEnabled: () => false,
+};
+
+export function resetMocks() {
+  keyCounter = 0;
+  for (const fn of [...Object.values(mockSupabase.auth), ...Object.values(mockApi)]) {
+    (fn as jest.Mock).mockReset();
+  }
+  mockSupabase.auth.getSession.mockImplementation(async () => ({ data: { session: mockSession }, error: null }));
+  mockSupabase.auth.onAuthStateChange.mockImplementation(() => ({
+    data: { subscription: { unsubscribe: jest.fn() } },
+  }));
+  mockSupabase.auth.signOut.mockImplementation(async () => ({ error: null }));
+  mockApi.authConfiguration.mockResolvedValue({
+    signup_methods: ['google', 'email_password'],
+    passkey_supported: false,
+    phone_code_digits: 6,
+  });
+}

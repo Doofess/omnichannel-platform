@@ -1,6 +1,6 @@
-import { ApiProblem } from '@omni/api-client';
+import { ApiNetworkError, ApiProblem } from '@omni/api-client';
 import { QueryClient, useQueryClient } from '@tanstack/react-query';
-import { act } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Text } from 'react-native';
 import RootLayout from '../src/app/_layout';
@@ -104,3 +104,19 @@ it('with no stored session the app opens on sign-in without calling the API', as
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(mockMe).not.toHaveBeenCalled();
 });
+
+it('a me() that fails offline shows a retry instead of loading forever, and retry reaches home', async () => {
+  mockMe.mockRejectedValue(new ApiNetworkError('Network failure on GET /api/v1/me'));
+  // renderRouter installs fake timers, which also drive TanStack's two retries with backoff.
+  const view = await renderRouter(routes, { initialUrl: '/' });
+  const retry = await view.findByTestId('gate-retry', {}, { timeout: 10_000 });
+  expect(supabaseSignOutCalls()).toBe(0);
+  mockMe.mockResolvedValue(admittedMember);
+  await fireEvent.press(retry);
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  expect(view.queryByTestId('gate-retry')).toBeNull();
+}, 20_000);
+
+function supabaseSignOutCalls() {
+  return (supabase.auth.signOut as jest.Mock).mock.calls.length;
+}

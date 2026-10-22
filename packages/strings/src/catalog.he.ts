@@ -46,6 +46,7 @@ export const he: Record<StringKey, HeEntry> = {
     'שלחנו הודעת אימות אל {email}. פתח/י אותה ואז היכנס/י.',
   ), // draft copy
   'signIn.wrongCredentials': 'האימייל או הסיסמה שגויים.', // draft copy
+  'signIn.enterEmail': g('הזן קודם את כתובת האימייל.', 'הזיני קודם את כתובת האימייל.', 'הזן/י קודם את כתובת האימייל.'), // draft copy
   'signIn.emailNotConfirmed': 'כתובת האימייל עדיין לא אומתה. כדאי לבדוק בתיבת הדואר.', // draft copy
 
   'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)

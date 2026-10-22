@@ -20,6 +20,7 @@ export const en = {
   'signIn.resetSent': 'If the email is registered, we sent a link to reset your password.',
   'signIn.checkEmail': 'We sent a verification email to {email}. Open it, then sign in.',
   'signIn.wrongCredentials': 'Wrong email or password.',
+  'signIn.enterEmail': 'Enter your email address first.',
   'signIn.emailNotConfirmed': 'The email address is not verified yet. Check your inbox.',
 
   'formOfAddress.title': 'How should we address you?',
