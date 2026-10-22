@@ -33,9 +33,9 @@ omnichannel-platform/
     api/                 # future central backend, when needed
   packages/
     booking-domain/      # framework-independent business rules
-    api-contracts/       # validation schemas and public contracts
-    api-client/          # shared mobile/Electron HTTP client
-    i18n/                # shared Hebrew strings (English secondary)
+    api-contract/        # shared Zod request/response schemas (D195): responses forward-compatible with open enums, requests strict; used by apps/api routes and packages/api-client
+    api-client/          # typed fetch client over api-contract, shared mobile/Electron
+    strings/             # he/en message catalogs (Hebrew default, English secondary); used by apps/mobile
     shared-types/
   supabase/
     migrations/
