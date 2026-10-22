@@ -1,0 +1,56 @@
+import type { Form } from '@omni/booking-domain';
+import type { Me } from '@omni/api-contract';
+import { formFor, t as translate, type Lang, type StringKey } from '@omni/strings';
+import { getLocales } from 'expo-localization';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { I18nManager } from 'react-native';
+
+type LocaleValue = {
+  lang: Lang;
+  form: Form;
+  isRTL: boolean;
+  t: (k: StringKey, args?: Record<string, string | number>) => string;
+};
+
+const LocaleContext = createContext<LocaleValue | null>(null);
+
+/** Before sign-in the language follows the device: Hebrew for he/iw, otherwise English. */
+export function deviceLang(): Lang {
+  const code = getLocales()[0]?.languageCode?.toLowerCase() ?? '';
+  return code.startsWith('he') || code.startsWith('iw') ? 'he' : 'en';
+}
+
+/** Sets the layout direction for a language. Returns true when the app must reload for it to apply. */
+export function applyDirection(lang: Lang): boolean {
+  const rtl = lang === 'he';
+  I18nManager.allowRTL(rtl);
+  I18nManager.forceRTL(rtl);
+  return I18nManager.isRTL !== rtl;
+}
+
+export function LocaleProvider({
+  me,
+  children,
+}: {
+  me?: Pick<Me, 'language' | 'form_of_address'> | null;
+  children: ReactNode;
+}) {
+  const lang: Lang = me?.language ?? deviceLang();
+  const form = formFor(me?.form_of_address);
+  const value = useMemo<LocaleValue>(
+    () => ({
+      lang,
+      form,
+      isRTL: lang === 'he',
+      t: (k, args) => translate(k, { lang, form }, args),
+    }),
+    [lang, form],
+  );
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+}
+
+export function useLocale(): LocaleValue {
+  const v = useContext(LocaleContext);
+  if (!v) throw new Error('useLocale must be used inside LocaleProvider');
+  return v;
+}

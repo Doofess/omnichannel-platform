@@ -1,0 +1,115 @@
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
+import * as RN from 'react-native';
+import { StyleSheet } from 'react-native';
+import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { tokens } from '../src/theme/tokens';
+import { Banner } from '../src/ui/Banner';
+import { Button } from '../src/ui/Button';
+import { CodeField } from '../src/ui/CodeField';
+import { ListRow } from '../src/ui/ListRow';
+import { Ltr } from '../src/ui/Ltr';
+import { Screen } from '../src/ui/Screen';
+import { Text } from '../src/ui/Text';
+import { TextField } from '../src/ui/TextField';
+
+afterEach(() => jest.restoreAllMocks());
+
+async function withTheme(scheme: 'light' | 'dark', ui: ReactElement) {
+  jest.spyOn(RN, 'useColorScheme').mockReturnValue(scheme);
+  return await render(<ThemeProvider>{ui}</ThemeProvider>);
+}
+
+type Node = { props: { style?: unknown }; parent: Node | null };
+
+function flat(style: unknown): Record<string, unknown> {
+  return (StyleSheet.flatten(style as never) ?? {}) as Record<string, unknown>;
+}
+
+function fillBehind(node: Node): unknown {
+  let cur: Node | null = node.parent;
+  while (cur) {
+    const bg = flat(cur.props?.style).backgroundColor;
+    if (bg) return bg;
+    cur = cur.parent;
+  }
+  return undefined;
+}
+
+describe.each(['light', 'dark'] as const)('primary Button in %s', (scheme) => {
+  it('is dark text on the yellow fill', async () => {
+    await withTheme(scheme, <Button title="Go" onPress={() => {}} testID="b" />);
+    const label = screen.getByText('Go') as unknown as Node;
+    expect(flat(label.props.style).color).toBe('#111111');
+    expect(fillBehind(label)).toBe('#FFC800');
+  });
+});
+
+it('never renders yellow text on a white or surface background (light theme)', async () => {
+  await withTheme(
+    'light',
+    <Screen>
+      <Text>plain</Text>
+      <Text variant="title">title</Text>
+      <Text variant="muted">muted</Text>
+      <Button title="primary" onPress={() => {}} />
+      <Button title="secondary" variant="secondary" onPress={() => {}} />
+      <Button title="danger" variant="danger" onPress={() => {}} />
+      <TextField label="Label" value="v" onChangeText={() => {}} error="bad" />
+      <CodeField length={6} value="12" onChange={() => {}} />
+      <ListRow title="row" subtitle="sub" onPress={() => {}} />
+      <Banner kind="error" message="oops" />
+      <Banner kind="success" message="ok" />
+      <Ltr>+972 50-000-9999</Ltr>
+    </Screen>,
+  );
+  const texts = screen.getAllByText(/.+/);
+  expect(texts.length).toBeGreaterThan(8);
+  for (const t of texts) {
+    const color = String(flat(t.props.style).color ?? '').toUpperCase();
+    expect(color).not.toBe('#FFC800');
+    const bg = String(fillBehind(t as unknown as Node) ?? tokens.light.bg).toUpperCase();
+    if (color === '#FFC800') {
+      expect([tokens.light.bg, tokens.light.surface].map((c) => c.toUpperCase())).not.toContain(bg);
+    }
+  }
+});
+
+describe('Button press guard', () => {
+  it.each([{ disabled: true }, { loading: true }])('ignores presses when %o', async (flag) => {
+    const onPress = jest.fn();
+    await withTheme('light', <Button title="Send" onPress={onPress} testID="b" {...flag} />);
+    await fireEvent.press(screen.getByTestId('b'));
+    await fireEvent.press(screen.getByTestId('b'));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('calls onPress when enabled', async () => {
+    const onPress = jest.fn();
+    await withTheme('light', <Button title="Send" onPress={onPress} testID="b" />);
+    await fireEvent.press(screen.getByTestId('b'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('Ltr isolates a phone number inside RTL text', async () => {
+  await withTheme(
+    'light',
+    <Text>
+      {'שלום '}
+      <Ltr>+972 50-000-9999</Ltr>
+    </Text>,
+  );
+  const phone = screen.getByText('+972 50-000-9999');
+  expect(flat(phone.props.style).writingDirection).toBe('ltr');
+});
+
+it('CodeField takes digits only and signals one-time-code autofill', async () => {
+  const onChange = jest.fn();
+  await withTheme('light', <CodeField length={6} value="" onChange={onChange} testID="code" />);
+  const input = screen.getByTestId('code');
+  expect(input.props.textContentType).toBe('oneTimeCode');
+  expect(input.props.autoComplete).toBe('sms-otp');
+  await fireEvent.changeText(input, '12a3b4567');
+  expect(onChange).toHaveBeenCalledWith('123456');
+});
