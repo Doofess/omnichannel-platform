@@ -1,3 +1,4 @@
+import { ApiProblem } from '@omni/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import StaffStepUp from '../../src/app/staff-step-up';
 import { he, queryClient, renderScreen, staffMe } from './helpers';
@@ -63,6 +64,19 @@ it('starts an SMS challenge for the pilot branch, then verifies the six-digit co
   expect(logged).not.toContain('246810');
   expect(logged).not.toContain('access-secret');
   expect(logged).not.toContain('refresh-secret');
+});
+
+it('sends again under a new key after SMS_UNAVAILABLE, which the server pins to the old key', async () => {
+  mockApi.startStaffChallenge.mockRejectedValueOnce(
+    new ApiProblem({ status: 503, code: 'SMS_UNAVAILABLE', message: 'x' }),
+  );
+  await renderScreen(<StaffStepUp />, { ...staffMe(), form_of_address: 'prefer_not_to_say' });
+  await fireEvent.press(await screen.findByTestId('send-code'));
+  await waitFor(() => expect(mockApi.startStaffChallenge).toHaveBeenCalledTimes(1));
+  await fireEvent.press(await screen.findByTestId('send-code'));
+  await screen.findByTestId('code-input');
+  const [first, second] = mockApi.startStaffChallenge.mock.calls.map((c) => c[1].idempotencyKey);
+  expect(second).not.toBe(first);
 });
 
 it('a verify without a session in the answer refreshes the current one', async () => {

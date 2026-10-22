@@ -84,6 +84,11 @@ describe('Button press guard', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('keeps its title as the accessible name while loading', async () => {
+    await withTheme('light', <Button title="Send" onPress={() => {}} testID="b" loading />);
+    expect(screen.getByTestId('b').props.accessibilityLabel).toBe('Send');
+  });
+
   it('calls onPress when enabled', async () => {
     const onPress = jest.fn();
     await withTheme('light', <Button title="Send" onPress={onPress} testID="b" />);
@@ -100,7 +105,8 @@ it('Ltr isolates a phone number inside RTL text', async () => {
       <Ltr>+972 50-000-9999</Ltr>
     </Text>,
   );
-  const phone = screen.getByText('+972 50-000-9999');
+  // writingDirection is iOS-only; Android lays the number out by the LRI/PDI isolates around it.
+  const phone = screen.getByText('\u2066+972 50-000-9999\u2069');
   expect(flat(phone.props.style).writingDirection).toBe('ltr');
 });
 

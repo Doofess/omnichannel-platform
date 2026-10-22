@@ -20,6 +20,16 @@ export function deviceLang(): Lang {
   return code.startsWith('he') || code.startsWith('iw') ? 'he' : 'en';
 }
 
+/**
+ * The language the layout direction follows: the account's once it is known, the device's when signed out, and
+ * null while either is still loading (applying the device language then would flip a signed-in English account).
+ */
+export function directionLang(state: { ready: boolean; signedIn: boolean; language?: Lang }, device: Lang): Lang | null {
+  if (!state.ready) return null;
+  if (!state.signedIn) return device;
+  return state.language ?? null;
+}
+
 /** Sets the layout direction for a language. Returns true when the app must reload for it to apply. */
 export function applyDirection(lang: Lang): boolean {
   const rtl = lang === 'he';

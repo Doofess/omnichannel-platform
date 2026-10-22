@@ -31,6 +31,10 @@ export default function TabsLayout() {
     title,
     tabBarButtonTestID: `tab-${name}`,
     tabBarLabel: ({ focused }: { focused: boolean }) => <TabLabel focused={focused} name={name} title={title} />,
+    // Labels only. Without an icon React Navigation draws a placeholder glyph, and its slot pushed the label
+    // under Android's gesture bar.
+    tabBarIcon: () => null,
+    tabBarIconStyle: { display: 'none' as const },
   });
   return (
     <Tabs

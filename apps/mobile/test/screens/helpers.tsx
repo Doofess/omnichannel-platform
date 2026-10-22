@@ -80,3 +80,6 @@ export async function renderScreen(
   if (!signedOut) await waitFor(() => expect(screen.getByTestId('screen-ready')).toBeTruthy());
   return view;
 }
+
+/** How `Ltr` renders text: inside LRI/PDI isolates. */
+export const isolated = (text: string) => `\u2066${text}\u2069`;

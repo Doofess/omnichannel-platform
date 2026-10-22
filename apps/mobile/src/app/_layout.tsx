@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { nextRoute, shouldRedirect } from '../gate';
-import { applyDirection, deviceLang, LocaleProvider, useLocale } from '../i18n/LocaleProvider';
+import { applyDirection, deviceLang, directionLang, LocaleProvider, useLocale } from '../i18n/LocaleProvider';
 import { reloadApp } from '../i18n/reload';
 import { SessionProvider, useActingRole, useMe, useSession } from '../session/SessionProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
@@ -45,7 +45,13 @@ function GateRedirect() {
 
 function Shell() {
   const { name } = useTheme();
+  const { session, ready } = useSession();
   const me = useMe();
+  const lang = directionLang({ ready, signedIn: session !== null, language: me.data?.language }, deviceLang());
+  useEffect(() => {
+    // Direction follows the language in use; a flip needs one restart to apply.
+    if (lang !== null && applyDirection(lang)) void reloadApp();
+  }, [lang]);
   return (
     <LocaleProvider me={me.data ?? null}>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
@@ -56,10 +62,6 @@ function Shell() {
 }
 
 export default function RootLayout() {
-  useEffect(() => {
-    // Direction follows the language; a flip needs one restart to apply.
-    if (applyDirection(deviceLang())) void reloadApp();
-  }, []);
   return (
     <SafeAreaProvider>
       <ThemeProvider>

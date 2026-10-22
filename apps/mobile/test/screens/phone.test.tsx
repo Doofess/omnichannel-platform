@@ -1,7 +1,7 @@
 import { ApiNetworkError, ApiProblem } from '@omni/api-client';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Phone from '../../src/app/(onboarding)/phone';
-import { baseMe, he, queryClient, renderScreen } from './helpers';
+import { baseMe, he, isolated, queryClient, renderScreen } from './helpers';
 import { mockApi, mockSupabase, PILOT_BRANCH, resetMocks } from './mocks';
 
 jest.mock('../../src/session/supabase', () => ({ supabase: require('./mocks').mockSupabase }));
@@ -68,7 +68,7 @@ it('shows the number inside an Ltr isolate and always the neutral D181 text', as
   await fireEvent.changeText(screen.getByTestId('phone-input'), '0500009999');
   await fireEvent.press(screen.getByTestId('send-code'));
   await screen.findByTestId('code-input');
-  const number = screen.getByText(PHONE);
+  const number = screen.getByText(isolated(PHONE));
   expect(number.props.style).toEqual(expect.objectContaining({ writingDirection: 'ltr' }));
   expect(screen.getByText(he('phone.neutral'))).toBeTruthy();
 });

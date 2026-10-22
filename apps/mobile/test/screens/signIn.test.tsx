@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import SignIn from '../../src/app/(auth)/sign-in';
-import { he, renderScreen } from './helpers';
+import { he, isolated, renderScreen } from './helpers';
 import { mockApi, mockSupabase, resetMocks } from './mocks';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
@@ -73,7 +73,7 @@ it('sign-up with no session yet shows the check-your-email state, with the addre
       password: 'a long password',
     }),
   );
-  const address = await screen.findByText('new@example.test');
+  const address = await screen.findByText(isolated('new@example.test'));
   expect(address.props.style).toEqual(expect.objectContaining({ writingDirection: 'ltr' }));
 });
 

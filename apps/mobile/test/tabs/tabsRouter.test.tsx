@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { Text } from 'react-native';
+import { I18nManager, Text } from 'react-native';
 import RootLayout from '../../src/app/_layout';
 import Account from '../../src/app/(tabs)/account';
 import TabsLayout from '../../src/app/(tabs)/_layout';
@@ -14,6 +14,7 @@ import { mockApi, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe, note, page } from './fixtures';
 
 jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn() }));
+jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
   useApi: () => require('../screens/mocks').mockApi,
@@ -42,6 +43,7 @@ beforeEach(async () => {
   mockApi.notification.mockResolvedValue(note('n1', '2026-10-21T08:00:00Z'));
   mockApi.markNotificationRead.mockResolvedValue({ id: 'n1', read_at: '2026-10-22T08:00:00Z' });
 });
+afterEach(() => jest.restoreAllMocks());
 
 it('tabs: the gate lands on home with the role placeholder, and the active tab carries the accent bar', async () => {
   mockApi.me.mockResolvedValue(memberMe);
@@ -52,6 +54,19 @@ it('tabs: the gate lands on home with the role placeholder, and the active tab c
   expect(screen.getByTestId('tab-active-home')).toBeTruthy();
   expect(screen.queryByTestId('tab-active-account')).toBeNull();
   expect(screen.getByText(he('tabs.inbox'))).toBeTruthy();
+  // The tabs are labels only: React Navigation's missing-icon placeholder must not render (it shows as a box).
+  expect(screen.queryAllByText(String.fromCodePoint(0x23f7))).toHaveLength(0);
+});
+
+it('tabs: an English account on a Hebrew device keeps the layout left-to-right', async () => {
+  const force = jest.spyOn(I18nManager, 'forceRTL').mockImplementation(() => {});
+  jest.spyOn(I18nManager, 'allowRTL').mockImplementation(() => {});
+  mockApi.me.mockResolvedValue({ ...memberMe, language: 'en' });
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  await waitFor(() => expect(force).toHaveBeenCalledWith(false));
+  expect(force).not.toHaveBeenCalledWith(true);
 });
 
 it('tabs: an admitted user can move to the inbox and account without the gate sending them back', async () => {

@@ -2,10 +2,15 @@ import { useCallback, useRef, useState } from 'react';
 import { newIdempotencyKey } from '../session/api';
 import { isApiProblem } from './errors';
 
-/** A request that may have reached the server (a timeout, a 5xx, "still running") is retried under its own key. */
+/**
+ * A request that may have reached the server (a timeout, a 5xx, "still running") is retried under its own key.
+ * SMS_UNAVAILABLE is the exception: the server pins it to the key so an SMS send is never repeated by a replay,
+ * and pressing send again must start a new attempt.
+ */
 function isRetryable(error: unknown): boolean {
   if (error instanceof Error && error.name === 'ApiNetworkError') return true;
-  return isApiProblem(error) && (error.status >= 500 || error.code === 'OPERATION_IN_PROGRESS');
+  if (!isApiProblem(error) || error.code === 'SMS_UNAVAILABLE') return false;
+  return error.status >= 500 || error.code === 'OPERATION_IN_PROGRESS';
 }
 
 /**

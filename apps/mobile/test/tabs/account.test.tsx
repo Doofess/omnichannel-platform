@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { I18nManager } from 'react-native';
 import Account from '../../src/app/(tabs)/account';
 import { reloadApp } from '../../src/i18n/reload';
-import { he, queryClient, renderScreen } from '../screens/helpers';
+import { he, isolated, queryClient, renderScreen } from '../screens/helpers';
 import { mockApi, mockSupabase, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe } from './fixtures';
 
@@ -23,7 +23,7 @@ afterEach(() => jest.restoreAllMocks());
 
 it('tabs: shows the verified phone', async () => {
   await renderScreen(<Account />, memberMe);
-  expect(await screen.findByText('+972500009999')).toBeTruthy();
+  expect(await screen.findByText(isolated('+972500009999'))).toBeTruthy();
 });
 
 it('tabs: switching to English saves against the account version, then reloads when the layout is RTL', async () => {
