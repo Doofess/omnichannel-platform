@@ -441,3 +441,15 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 - Import template columns: couples counts, partner link, couple trainer, membership expiry.
 
 **Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: trainer and consultant profile cards (D207)
+
+**Changed:** `docs/DECISIONS.md` (D207), `docs/pilot/README.md` (D207 section), `docs/STATUS.md`, this log.
+
+**Decision source:** the user's request for profile cards (photo, background, name, bio, certificate preview tiles with a larger viewer, phone, WhatsApp link, optional social links with vendor logos) and four answers: first pilot in its own plan; self-edit, live, manager can hide; own verified phone, opt-in; signed-in users of the branch.
+
+**Claude proposals, not confirmed:** PDF/JPEG/PNG certificates with a size cap; the list of social platforms; vendor logos per brand guidelines.
+
+**Next:** plan after plan 13 and the couples-workouts plan.
+
+**Verification:** docs only; no code changed.
