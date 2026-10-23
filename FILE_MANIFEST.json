@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 25136,
-      "sha256": "ac8495cae1fe734ad8e029a967b71fab960fd55d8828723770ae0365c989d2df"
+      "bytes": 25690,
+      "sha256": "b2452bf6db9ba170fcb01ea9d51665fb547f6764d0837393ed09c29a6a8fb4f9"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -525,8 +525,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 63167,
-      "sha256": "f23ebb98e14d1c0741853466fbc7a6565f1394fad204c2a5c0243c033372c385"
+      "bytes": 64579,
+      "sha256": "01d21366c8e391ddb3fd2cbf5e823e572e660c0b22acd2f7aa02474cd3438d58"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -780,8 +780,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 25997,
-      "sha256": "df1b749da950d3cf6324e7ea2c94a794f6db7a1fba5e3d160b5b396f22c7afe7"
+      "bytes": 26289,
+      "sha256": "2b3f24b92b20a47aa403f4366d85469295f107a83088b394b656833c40bf771b"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
