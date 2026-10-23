@@ -33,7 +33,7 @@ describe('nextRoute', () => {
     expect(nextRoute({ ...base, me: m })).toBe('/phone');
   });
   it('D201: an open desk request goes to the desk-pending screen instead of the phone screen', () => {
-    const desk = { branch_id: BRANCH, phone_e164: '+972500009999', requested_at: '2026-10-23T08:00:00Z' };
+    const desk = { branch_id: BRANCH, phone_e164: '+972500009999', requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3' };
     expect(nextRoute({ ...base, me: me({ phone_verification_required: true, desk_verification: desk }) })).toBe(
       '/desk-pending',
     );

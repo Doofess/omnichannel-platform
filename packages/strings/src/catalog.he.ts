@@ -87,7 +87,8 @@ export const he: Record<StringKey, HeEntry> = {
   'pending.stillPending': 'המספר שלך עדיין לא רשום.', // draft copy
 
   'deskPending.title': 'אימות בקבלה', // draft copy
-  'deskPending.body': 'הציגו את המסך הזה בקבלה. איש צוות יאשר שזה אתם.', // draft copy (plural, form-neutral)
+  'deskPending.reference': 'מספר הבקשה שלך', // draft copy
+  'deskPending.body': 'הציגו את המסך הזה בקבלה. איש צוות יבדוק תעודה מזהה ואת מספר הבקשה.', // draft copy (plural, form-neutral)
   'deskPending.checkAgain': 'בדיקה חוזרת', // draft copy
   'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ', // draft copy
 
@@ -97,7 +98,7 @@ export const he: Record<StringKey, HeEntry> = {
   'desk.noMember': 'אין מנוי עם המספר הזה', // draft copy
   'desk.approve': 'אישור', // draft copy
   'desk.decline': 'דחייה', // draft copy
-  'desk.confirmApprove': 'לאשר את {name}? יש לבדוק תעודה מזהה קודם.', // draft copy
+  'desk.confirmApprove': 'לאשר את {name}? יש לבדוק תעודה מזהה ושבמסך מופיע {reference}.', // draft copy
   'desk.confirmDecline': 'לדחות את הבקשה?', // draft copy
 
   'tabs.home': 'בית', // verbatim (M-01 title)

@@ -86,7 +86,7 @@ describe('response schemas tolerate additive server changes', () => {
 
   it('Me carries the open desk request or null; a server without the field parses as null', () => {
     expect(Me.parse(me).desk_verification).toBeNull();
-    const open = { branch_id: ID, phone_e164: '+972500001234', requested_at: '2027-01-03T03:00:00Z' };
+    const open = { branch_id: ID, phone_e164: '+972500001234', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3' };
     expect(Me.parse({ ...me, desk_verification: open }).desk_verification).toEqual(open);
     expect(Me.parse({ ...me, desk_verification: null }).desk_verification).toBeNull();
   });
@@ -97,10 +97,10 @@ describe('response schemas tolerate additive server changes', () => {
     expect(DeskRequestBody.safeParse({ branch_id: ID, phone_e164: '+972500009999', extra: 1 }).success).toBe(false);
     expect(DeskApproveBody.safeParse({ member_id: ID }).success).toBe(true);
     expect(DeskApproveBody.safeParse({ member_id: 'nope' }).success).toBe(false);
-    expect(DeskRequestOpened.parse({ state: 'open', requested_at: '2027-01-03T03:00:00Z' }).state).toBe('open');
+    expect(DeskRequestOpened.parse({ state: 'open', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3' }).state).toBe('open');
     expect(DeskDecision.parse({ state: 'approved', member_id: ID }).member_id).toBe(ID);
     expect(DeskDecision.parse({ state: 'declined' }).state).toBe('declined');
-    const item = { id: ID, phone_e164: '+972500009999', requested_at: '2027-01-03T03:00:00Z', member: null, version: 1 };
+    const item = { id: ID, phone_e164: '+972500009999', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3', member: null, version: 1 };
     expect(DeskRequestList.parse({ items: [item, { ...item, member: { id: ID, display_name: 'A' } }] }).items).toHaveLength(2);
   });
 

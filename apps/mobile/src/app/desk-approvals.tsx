@@ -62,7 +62,7 @@ export default function DeskApprovals() {
   const approve = (item: DeskRequestItem) => {
     const member = item.member;
     if (!member) return;
-    confirm(t('desk.confirmApprove', { name: member.display_name }), () =>
+    confirm(t('desk.confirmApprove', { name: member.display_name, reference: `${LRI}${item.reference}${PDI}` }), () =>
       void act(() =>
         call(`desk-approve:${item.id}:${item.version}`, (key) =>
           api.approveDeskRequest(branchId, item.id, { member_id: member.id }, { idempotencyKey: key }, actingRole),
@@ -90,7 +90,7 @@ export default function DeskApprovals() {
         <View key={item.id} style={styles.item}>
           <ListRow
             title={item.member?.display_name ?? t('desk.noMember')}
-            subtitle={`${LRI}${item.phone_e164}${PDI} · ${LRI}${formatWhen(item.requested_at, lang)}${PDI}`}
+            subtitle={`${LRI}${item.reference}${PDI} · ${LRI}${item.phone_e164}${PDI} · ${LRI}${formatWhen(item.requested_at, lang)}${PDI}`}
           />
           <Button
             title={t('desk.approve')}

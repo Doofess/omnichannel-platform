@@ -52,6 +52,10 @@ export default function DeskPending() {
       <Text>{t('deskPending.body')}</Text>
       {desk ? (
         <>
+          <Text variant="muted">{t('deskPending.reference')}</Text>
+          <Text variant="title">
+            <Ltr>{desk.reference}</Ltr>
+          </Text>
           <LtrSentence text={`⁦${desk.phone_e164}⁩`} value={desk.phone_e164} />
           <Text variant="muted">
             <Ltr>{formatWhen(desk.requested_at, lang)}</Ltr>

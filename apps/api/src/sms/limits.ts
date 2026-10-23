@@ -12,7 +12,8 @@ export const RESEND_AFTER_MS = 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 /**
  * Failed code checks per phone number in a rolling 24 hours, summed over every phone-attach challenge of every account
- * (D198). Past it the check answers RATE_LIMITED with the wait. Staff step-up is not counted.
+ * (D198). Past it the check answers RATE_LIMITED with the wait. Staff verify through phone attach like members, so their
+ * failed checks are counted too.
  */
 export const MAX_FAILED_CHECKS_PER_DAY = 10;
 /** Sends per rolling hour, counted separately per account and per phone number (across all sessions). */

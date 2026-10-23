@@ -80,7 +80,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   RATE_LIMITED: g('בוצעו יותר מדי ניסיונות. המתן מעט ונסה שוב.', 'בוצעו יותר מדי ניסיונות. המתיני מעט ונסי שוב.', 'בוצעו יותר מדי ניסיונות. המתן/י מעט ונסה/י שוב.'),
   INTERNAL_ERROR: g('משהו השתבש. נסה שוב.', 'משהו השתבש. נסי שוב.', 'משהו השתבש. נסה/י שוב.'),
   TEMPORARILY_UNAVAILABLE: g('השירות אינו זמין כרגע. נסה שוב בעוד רגע.', 'השירות אינו זמין כרגע. נסי שוב בעוד רגע.', 'השירות אינו זמין כרגע. נסה/י שוב בעוד רגע.'),
-  SMS_UNAVAILABLE: g('לא ניתן לשלוח הודעת SMS כרגע. נסה שוב בעוד רגע.', 'לא ניתן לשלוח הודעת SMS כרגע. נסי שוב בעוד רגע.', 'לא ניתן לשלוח הודעת SMS כרגע. נסה/י שוב בעוד רגע.'),
+  SMS_UNAVAILABLE: g('לא ניתן לשלוח קוד בוואטסאפ כרגע. נסה שוב בעוד רגע.', 'לא ניתן לשלוח קוד בוואטסאפ כרגע. נסי שוב בעוד רגע.', 'לא ניתן לשלוח קוד בוואטסאפ כרגע. נסה/י שוב בעוד רגע.'), // draft copy
   CONFIGURATION_INCOMPLETE: 'ההגדרות של השירות אינן מלאות.',
   NOTICE_NOT_CONFIGURED: 'ההודעה מראש עדיין לא הוגדרה.',
 };
@@ -157,7 +157,7 @@ export const enErrors: Record<ErrorCode, string> = {
   RATE_LIMITED: 'Too many attempts. Wait a little and try again.',
   INTERNAL_ERROR: 'Something went wrong. Please try again.',
   TEMPORARILY_UNAVAILABLE: 'The service is unavailable right now. Try again in a moment.',
-  SMS_UNAVAILABLE: 'We cannot send an SMS right now. Try again in a moment.',
+  SMS_UNAVAILABLE: 'We cannot send a WhatsApp code right now. Try again in a moment.',
   CONFIGURATION_INCOMPLETE: 'The service configuration is incomplete.',
   NOTICE_NOT_CONFIGURED: 'Advance notice has not been configured yet.',
 };

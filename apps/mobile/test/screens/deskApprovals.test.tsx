@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import DeskApprovals from '../../src/app/desk-approvals';
 import Home from '../../src/app/(tabs)/home';
-import { baseMe, he, renderScreen } from './helpers';
+import { baseMe, he, isolated, renderScreen } from './helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from './mocks';
 
 const mockPush = jest.fn();
@@ -25,8 +25,8 @@ const meAs = (role: string) => ({
 });
 const rows = {
   items: [
-    { id: 'r1', phone_e164: '+972500000001', requested_at: '2026-10-23T08:00:00Z', member: { id: 'm1', display_name: 'Dana Levi' }, version: 1 },
-    { id: 'r2', phone_e164: '+972500000002', requested_at: '2026-10-23T09:00:00Z', member: null, version: 1 },
+    { id: 'r1', phone_e164: '+972500000001', requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3', member: { id: 'm1', display_name: 'Dana Levi' }, version: 1 },
+    { id: 'r2', phone_e164: '+972500000002', requested_at: '2026-10-23T09:00:00Z', reference: 'D4E5F6', member: null, version: 1 },
   ],
 };
 
@@ -53,6 +53,13 @@ it('lists the rows, and Approve is disabled without a member', async () => {
   expect(mockApi.listDeskRequests).toHaveBeenCalledWith(PILOT_BRANCH, 'receptionist');
 });
 
+it('shows each row reference in an LTR isolate', async () => {
+  await renderScreen(<DeskApprovals />, meAs('receptionist'));
+  await screen.findByText('Dana Levi');
+  expect(screen.getByText(new RegExp('⁦A1B2C3⁩'))).toBeTruthy();
+  expect(screen.getByText(new RegExp('⁦D4E5F6⁩'))).toBeTruthy();
+});
+
 it('a manager acts as manager', async () => {
   await renderScreen(<DeskApprovals />, meAs('manager'));
   await screen.findByText('Dana Levi');
@@ -64,7 +71,12 @@ it('approving confirms, then sends the member id', async () => {
   mockApi.approveDeskRequest.mockResolvedValue({ state: 'approved', member_id: 'm1' });
   await renderScreen(<DeskApprovals />, meAs('receptionist'));
   await fireEvent.press(await screen.findByTestId('desk-approve-r1'));
-  expect(alert).toHaveBeenCalledWith(he('desk.confirmApprove', { name: 'Dana Levi' }), undefined, expect.any(Array));
+  expect(alert).toHaveBeenCalledWith(
+    he('desk.confirmApprove', { name: 'Dana Levi', reference: isolated('A1B2C3') }),
+    undefined,
+    expect.any(Array),
+  );
+  expect(alert.mock.calls[0]?.[0]).toContain('A1B2C3');
   await waitFor(() =>
     expect(mockApi.approveDeskRequest).toHaveBeenCalledWith(
       PILOT_BRANCH,

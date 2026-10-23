@@ -34,6 +34,8 @@ export const MeDeskVerification = z.object({
   branch_id: z.string(),
   phone_e164: z.string(),
   requested_at: z.string(),
+  /** Six characters the member's screen and the staff row both show; staff match them before approving. */
+  reference: z.string(),
 });
 export type MeDeskVerification = z.output<typeof MeDeskVerification>;
 
@@ -92,7 +94,7 @@ export const AdmissionResult = z.object({
 });
 export type AdmissionResult = z.output<typeof AdmissionResult>;
 
-export const DeskRequestOpened = z.object({ state: open(['open']), requested_at: z.string() });
+export const DeskRequestOpened = z.object({ state: open(['open']), requested_at: z.string(), reference: z.string() });
 export type DeskRequestOpened = z.output<typeof DeskRequestOpened>;
 
 export const DeskRequestWithdrawn = z.object({ state: open(['withdrawn']) });
@@ -104,6 +106,7 @@ export const DeskRequestItem = z.object({
   id: z.string(),
   phone_e164: z.string(),
   requested_at: z.string(),
+  reference: z.string(),
   member: z.object({ id: z.string(), display_name: z.string() }).nullable(),
   version: z.number().int(),
 });

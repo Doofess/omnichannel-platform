@@ -79,6 +79,7 @@ DECLARE
   v_org     uuid;
   v_held    text;
   v_at      timestamptz;
+  v_ref     text;
 BEGIN
   IF v_account IS NULL OR v_session IS NULL THEN
     RAISE EXCEPTION 'UNAUTHENTICATED';
@@ -108,14 +109,16 @@ BEGIN
   UPDATE app.desk_verification_requests
      SET state = 'withdrawn'
    WHERE account_id = v_account AND state = 'open';
-  INSERT INTO app.desk_verification_requests (organization_id, branch_id, account_id, phone_e164)
+  -- The reference is derived from the random request id, so an account cannot choose it; staff match it to the
+  -- member's screen to tell this account's request from another account's request for the same phone.
+  INSERT INTO app.desk_verification_requests AS r (organization_id, branch_id, account_id, phone_e164)
   VALUES (v_org, p_branch, v_account, p_phone)
-  RETURNING created_at INTO v_at;
+  RETURNING r.created_at, upper(substr(replace(r.id::text, '-', ''), 1, 6)) INTO v_at, v_ref;
   INSERT INTO app.admission_events
     (organization_id, branch_id, account_id, event_kind, actor_role, actor_user_id, actor_session_id)
   VALUES (v_org, p_branch, v_account, 'desk_request', 'member', v_account, v_session);
 
-  RETURN pg_catalog.jsonb_build_object('state', 'open', 'requested_at', v_at);
+  RETURN pg_catalog.jsonb_build_object('state', 'open', 'requested_at', v_at, 'reference', v_ref);
 END
 $$;
 
@@ -150,7 +153,8 @@ BEGIN
     RAISE EXCEPTION 'UNAUTHENTICATED';
   END IF;
   SELECT pg_catalog.jsonb_build_object(
-           'branch_id', r.branch_id, 'phone_e164', r.phone_e164, 'requested_at', r.created_at)
+           'branch_id', r.branch_id, 'phone_e164', r.phone_e164, 'requested_at', r.created_at,
+           'reference', upper(substr(replace(r.id::text, '-', ''), 1, 6)))
     INTO v_result
     FROM app.desk_verification_requests r
     JOIN app.app_accounts a ON a.id = r.account_id
@@ -164,7 +168,8 @@ $$;
 -- Open requests of the acting branch whose account still has no verified phone, oldest first. The member is the
 -- branch's registered member for that phone, if any: staff see who they would bind.
 CREATE FUNCTION app.desk_requests_open()
-RETURNS TABLE (id uuid, phone_e164 text, requested_at timestamptz, member_id uuid, member_name text, version bigint)
+RETURNS TABLE (id uuid, phone_e164 text, requested_at timestamptz, reference text, member_id uuid, member_name text,
+               version bigint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
@@ -175,7 +180,8 @@ BEGIN
     RAISE EXCEPTION 'STAFF_GRANT_REQUIRED';
   END IF;
   RETURN QUERY
-  SELECT r.id, r.phone_e164, r.created_at, m.id, c.display_name, r.version
+  SELECT r.id, r.phone_e164, r.created_at, upper(substr(replace(r.id::text, '-', ''), 1, 6)), m.id, c.display_name,
+         r.version
     FROM app.desk_verification_requests r
     JOIN app.app_accounts a ON a.id = r.account_id
     LEFT JOIN app.phone_registry rg

@@ -15,7 +15,7 @@ const me = {
   ...baseMe,
   phone_verification_required: true,
   form_of_address: 'prefer_not_to_say',
-  desk_verification: { branch_id: 'b', phone_e164: PHONE, requested_at: '2026-10-23T08:00:00Z' },
+  desk_verification: { branch_id: 'b', phone_e164: PHONE, requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3' },
 };
 
 beforeEach(() => resetMocks());
@@ -26,6 +26,12 @@ it('shows the title, the instruction and the phone in an LTR isolate', async () 
   expect(screen.getByText(he('deskPending.title'))).toBeTruthy();
   expect(screen.getByText(he('deskPending.body'))).toBeTruthy();
   expect(screen.getByText(isolated(PHONE))).toBeTruthy();
+});
+
+it('shows the request reference in an LTR isolate with its label', async () => {
+  await renderScreen(<DeskPending />, me);
+  expect(screen.getByText(he('deskPending.reference'))).toBeTruthy();
+  expect(screen.getByText(isolated('A1B2C3'))).toBeTruthy();
 });
 
 it('check again refreshes me', async () => {

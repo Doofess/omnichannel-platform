@@ -52,7 +52,8 @@ export const en = {
   'pending.stillPending': 'Your number is still not registered.',
 
   'deskPending.title': 'Verify at reception',
-  'deskPending.body': "Show this screen at reception. A staff member will confirm it's you.",
+  'deskPending.reference': 'Your reference',
+  'deskPending.body': 'Show this screen at reception. Staff will check your ID and this reference.',
   'deskPending.checkAgain': 'Check again',
   'deskPending.useCode': 'Try a WhatsApp code again',
 
@@ -62,7 +63,7 @@ export const en = {
   'desk.noMember': 'No member with this phone',
   'desk.approve': 'Approve',
   'desk.decline': 'Decline',
-  'desk.confirmApprove': 'Approve {name}? Check their ID first.',
+  'desk.confirmApprove': 'Approve {name}? Check their ID and that their screen shows {reference}.',
   'desk.confirmDecline': 'Decline this request?',
 
   'tabs.home': 'Home',

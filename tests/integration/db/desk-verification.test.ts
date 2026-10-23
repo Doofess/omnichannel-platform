@@ -18,7 +18,7 @@ import {
 
 // D201: a member whose WhatsApp code never arrives opens a desk request; a receptionist or manager approves it.
 
-type Opened = { state: string; requested_at: string };
+type Opened = { state: string; requested_at: string; reference: string };
 
 /** An account with a session and no verified phone: the state of a member waiting for a code. */
 async function waitingActor(): Promise<Actor> {
@@ -49,7 +49,7 @@ function withdraw(b: Branch, actor: Actor): Promise<void> {
 function mine(b: Branch, actor: Actor) {
   return asApi(ctxOf(b, actor), async (tx) => {
     const [r] = await tx`select app.desk_request_mine() as r`;
-    return r?.['r'] as { branch_id: string; phone_e164: string; requested_at: string } | null;
+    return r?.['r'] as { branch_id: string; phone_e164: string; requested_at: string; reference: string } | null;
   });
 }
 
@@ -57,6 +57,7 @@ type Listed = {
   id: string;
   phone_e164: string;
   requested_at: Date;
+  reference: string;
   member_id: string | null;
   member_name: string | null;
   version: string;
@@ -132,9 +133,9 @@ describe('app.desk_request_open', () => {
     const a2 = await waitingActor();
     const r1 = await open(b, a1, m.phone);
     const r2 = await open(b, a2, randomPhone());
-    expect(Object.keys(r1).sort()).toEqual(['requested_at', 'state']);
-    expect(Object.keys(r2).sort()).toEqual(['requested_at', 'state']);
-    expect({ ...r1, requested_at: 'x' }).toEqual({ ...r2, requested_at: 'x' });
+    expect(Object.keys(r1).sort()).toEqual(['reference', 'requested_at', 'state']);
+    expect(Object.keys(r2).sort()).toEqual(['reference', 'requested_at', 'state']);
+    expect({ ...r1, requested_at: 'x', reference: 'x' }).toEqual({ ...r2, requested_at: 'x', reference: 'x' });
     expect(r1.state).toBe('open');
     const [row] = await owner`select created_at from app.desk_verification_requests where account_id = ${a1.accountId}`;
     expect(new Date(r1.requested_at).getTime()).toBe((row?.['created_at'] as Date).getTime());
@@ -214,6 +215,24 @@ describe('app.desk_requests_open', () => {
       expect(rows[1]).toMatchObject({ member_id: null, member_name: null });
       expect(rows[0]!.requested_at.getTime()).toBeLessThanOrEqual(rows[1]!.requested_at.getTime());
     }
+  });
+
+  it('gives each request its own reference that matches what its account was shown', async () => {
+    const b = await seedBranch();
+    const m = await registered(b);
+    const a1 = await waitingActor();
+    const a2 = await waitingActor();
+    const o1 = await open(b, a1, m.phone);
+    const o2 = await open(b, a2, m.phone);
+    const rows = await list(b, await seedStaffActor(b, 'receptionist'));
+    expect(rows).toHaveLength(2);
+    const [r1, r2] = rows as [Listed, Listed];
+    expect(r1.reference).toMatch(/^[0-9A-F]{6}$/);
+    expect(r2.reference).toMatch(/^[0-9A-F]{6}$/);
+    expect(r1.reference).not.toBe(r2.reference);
+    expect([r1.reference, r2.reference]).toEqual([o1.reference, o2.reference]);
+    expect((await mine(b, a1))?.reference).toBe(o1.reference);
+    expect((await mine(b, a2))?.reference).toBe(o2.reference);
   });
 
   it('a revoked member is not named', async () => {

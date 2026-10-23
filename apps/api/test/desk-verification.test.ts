@@ -75,11 +75,12 @@ describe('desk verification over the API (D201)', () => {
     const openedBody = await json(opened);
     expect(openedBody.data).toMatchObject({ state: 'open' });
     expect(typeof openedBody.data?.['requested_at']).toBe('string');
+    expect(openedBody.data?.['reference']).toMatch(/^[0-9A-F]{6}$/);
 
     const mine = await json(await send('GET', '/api/v1/me', member.token));
     expect(mine.data).toMatchObject({
       phone_verification_required: true,
-      desk_verification: { branch_id: b.branchId, phone_e164: m.phone },
+      desk_verification: { branch_id: b.branchId, phone_e164: m.phone, reference: openedBody.data?.['reference'] },
     });
 
     const items = await listItems(b, rec.token, 'receptionist');
@@ -88,7 +89,16 @@ describe('desk verification over the API (D201)', () => {
       phone_e164: m.phone,
       member: { id: m.memberId, display_name: `member-${m.customerId}` },
     });
-    expect(Object.keys(items[0] ?? {}).sort()).toEqual(['id', 'member', 'phone_e164', 'requested_at', 'version']);
+    expect(Object.keys(items[0] ?? {}).sort()).toEqual([
+      'id',
+      'member',
+      'phone_e164',
+      'reference',
+      'requested_at',
+      'version',
+    ]);
+    const meDesk = mine.data?.['desk_verification'] as Record<string, unknown>;
+    expect(items[0]?.['reference']).toBe(meDesk['reference']);
     const id = items[0]?.['id'] as string;
 
     const approved = await send(

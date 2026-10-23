@@ -34,6 +34,7 @@ interface ListedRow extends Record<string, unknown> {
   id: string;
   phone_e164: string;
   requested_at: Date | string;
+  reference: string;
   member_id: string | null;
   member_name: string | null;
   version: number;
@@ -105,7 +106,7 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const rows = await withActor(deps.db, actor, async (tx) => {
       try {
         return await tx.execute<ListedRow>(sql`
-          select id, phone_e164, requested_at, member_id, member_name, version::int as version
+          select id, phone_e164, requested_at, reference, member_id, member_name, version::int as version
           from app.desk_requests_open()`);
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
@@ -116,6 +117,7 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         id: r.id,
         phone_e164: r.phone_e164,
         requested_at: iso(r.requested_at),
+        reference: r.reference,
         member: r.member_id === null ? null : { id: r.member_id, display_name: r.member_name ?? '' },
         version: r.version,
       })),
