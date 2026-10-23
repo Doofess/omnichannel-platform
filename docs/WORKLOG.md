@@ -516,7 +516,7 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 - Isolation: from `C:/dev/claude-setup`, `claude mcp list` and the plugin listing are unchanged and the enabled plugin set is identical; the user `settings.json` hash (without `advisorModel`) is unchanged.
 - Always-on tokens removed here (`claude plugin details`): modern-web-guidance ~748, mcp-server-dev ~504, good-css ~126; CLAUDE.md about 1.4k fewer tokens; the connectors' tool lists are no longer loaded.
 
-**User to do once:** approve the `dbhub` server prompt; turn the Expo MCP off with `/mcp` until an Expo account exists.
+**User to do once:** turn the Expo MCP off with `/mcp` until an Expo account exists. (`dbhub` needs no approval: `enabledMcpjsonServers` in the project settings already approves it; its first start downloads the npm package.)
 
 **Next:** Opus review, PR with auto-merge; then the AGENTS.md dedupe PR (WORKLOG handoff for Codex). Open worktrees pick the setup up when they merge `main`.
 

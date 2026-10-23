@@ -1,11 +1,32 @@
-// PreToolUse (Read|Edit|Write|NotebookEdit): protect applied migrations and secret .env files.
-import { ENV_REASON, absPath, appliedMigrationReason, isBlockedEnvPath, migrationStatus, runPre, warn } from './lib.mjs';
+// PreToolUse (Read|Edit|Write|NotebookEdit|Grep): protect applied migrations and secret .env files.
+import fs from 'node:fs';
+import { ENV_REASON, absPath, appliedMigrationReason, globMayMatchBlockedEnv, isBlockedEnvPath, migrationStatus, runPre, warn } from './lib.mjs';
+
+const isFile = (p) => {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+};
 
 runPre((input) => {
   const ti = input.tool_input ?? {};
+  const tool = input.tool_name;
+
+  if (tool === 'Grep') {
+    // Grep prints matching lines, so it reads secret files like Read does: by path, or by a glob over a directory.
+    if (ti.path) {
+      const abs = absPath(ti.path, input.cwd);
+      if (isBlockedEnvPath(abs)) return ENV_REASON(ti.path);
+      if (isFile(abs)) return undefined; // an explicit file ignores the glob
+    }
+    if (ti.glob && globMayMatchBlockedEnv(ti.glob)) return ENV_REASON(`Grep glob "${ti.glob}" (it can select .env files)`);
+    return undefined;
+  }
+
   const file = ti.file_path ?? ti.notebook_path;
   if (!file) return undefined;
-  const tool = input.tool_name;
   const abs = absPath(file, input.cwd);
 
   // Read shows the contents; Edit echoes the surrounding lines back in its result.

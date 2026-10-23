@@ -27,6 +27,8 @@ describe('line-endings', () => {
     assert.equal(out.json?.decision, 'block');
     assert.match(out.json.reason, /byte-preserving/);
     assert.match(out.json.reason, /docs\/a\.md/);
+    assert.match(out.json.reason, /original line endings/);
+    assert.doesNotMatch(out.json.reason, /git checkout|git restore/i);
   });
 
   it('blocks a tracked CRLF .json rewritten with LF', () => {

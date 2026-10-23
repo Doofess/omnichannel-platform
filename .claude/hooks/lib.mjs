@@ -315,3 +315,58 @@ export function isBlockedEnvPath(p) {
 export const ENV_REASON = (p) =>
   `${p} can hold real secrets, so Claude must not read it. Read the .env.example next to it for the variable names, ` +
   'or apps/api/.env.op for the op:// references, and fetch values with the 1Password `op` CLI only when a command needs them.';
+
+// Representative blocked names used to decide whether a glob can select a secret env file.
+const ENV_SAMPLES = [
+  '.env', '.env.local', '.env.production', '.env.staging', '.env.development', '.env.test',
+  '.env.production.local', '.env.staging.local', '.env.development.local', '.env.test.local',
+];
+
+function expandBraces(p) {
+  const m = /\{([^{}]*)\}/.exec(p);
+  if (!m) return [p];
+  return m[1].split(',').flatMap((alt) => expandBraces(p.slice(0, m.index) + alt + p.slice(m.index + m[0].length)));
+}
+
+function globToRegex(p) {
+  let out = '';
+  for (let i = 0; i < p.length; i += 1) {
+    const c = p[i];
+    if (c === '*') {
+      while (p[i + 1] === '*') i += 1;
+      out += '[^/]*';
+    } else if (c === '?') out += '[^/]';
+    else if (c === '[') {
+      const end = p.indexOf(']', i + 2);
+      if (end === -1) out += '\\[';
+      else {
+        const neg = p[i + 1] === '!';
+        out += `[${neg ? '^' : ''}${p.slice(neg ? i + 2 : i + 1, end).replace(/\\/g, '\\\\')}]`;
+        i = end;
+      }
+    } else out += c.replace(/[.+^$()|\\/-]/g, '\\$&');
+  }
+  return new RegExp(`^${out}$`, 'i');
+}
+
+/**
+ * Can this glob (or shell word with wildcards) select a blocked env file such as `.env` or `.env.local`?
+ * Only the last path segment is judged. Negated globs (`!...`) never select. With `dotfiles: false`
+ * (shell globbing) a wildcard does not match a leading dot, so the segment must start with a literal dot.
+ */
+export function globMayMatchBlockedEnv(glob, { dotfiles = true } = {}) {
+  const g = String(glob ?? '').trim().replaceAll('\\', '/');
+  if (!g || g.startsWith('!')) return false;
+  for (const alt of expandBraces(g)) {
+    const seg = alt.slice(alt.lastIndexOf('/') + 1);
+    if (!dotfiles && !seg.startsWith('.')) continue;
+    let re;
+    try {
+      re = globToRegex(seg);
+    } catch {
+      continue;
+    }
+    if (ENV_SAMPLES.some((n) => re.test(n))) return true;
+  }
+  return false;
+}

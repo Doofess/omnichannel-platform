@@ -99,6 +99,9 @@ function manifestProblems(repo, env, files) {
   const problems = [];
   for (const f of files) {
     if (f.path === MANIFEST) continue; // the manifest cannot hash itself
+    // Only docs/ and root-level *.md (AGENTS.md, CLAUDE.md, README.md) must stay fresh; the manifest also
+    // lists code paths, but code-only commits get no manifest check.
+    if (!(f.path.startsWith('docs/') || (!f.path.includes('/') && /\.md$/i.test(f.path)))) continue;
     const entry = entries.get(f.path);
     if (entry) {
       const data = git(['show', `:${f.path}`], { cwd: repo, env, buffer: true });

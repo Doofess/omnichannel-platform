@@ -119,6 +119,53 @@ describe('guard-files: .env files', () => {
   }
 });
 
+describe('guard-files: Grep and .env files', () => {
+  for (const name of ['.env', '.env.local', 'apps/api/.env', 'apps/mobile/.env.production']) {
+    it(`denies Grep with path ${name}`, () => {
+      const repo = repoWithApplied();
+      for (const output_mode of ['content', 'count', 'files_with_matches']) {
+        const r = call(repo, 'Grep', { pattern: 'KEY', path: path.join(repo, name), output_mode });
+        assert.equal(decisionOf(r), 'deny');
+        assert.match(reasonOf(r), /\.env\.example|op/);
+      }
+    });
+  }
+
+  for (const glob of ['.env*', '*.env', '**/.env.local', '.env', '**/.env.*', '{.env,.env.local}', '*.{ts,env}']) {
+    it(`denies Grep over a directory with glob ${glob}`, () => {
+      const repo = repoWithApplied();
+      for (const output_mode of ['content', 'count', 'files_with_matches']) {
+        assert.equal(decisionOf(call(repo, 'Grep', { pattern: 'KEY', path: repo, glob, output_mode })), 'deny');
+      }
+    });
+  }
+
+  it('denies Grep with a targeting glob when no path is given (cwd)', () => {
+    const repo = repoWithApplied();
+    assert.equal(decisionOf(call(repo, 'Grep', { pattern: 'KEY', glob: '.env*', output_mode: 'content' })), 'deny');
+  });
+
+  for (const name of ['.env.example', '.env.staging.example', 'apps/api/.env.op', 'docs/x.md']) {
+    it(`allows Grep with path ${name}`, () => {
+      const repo = repoWithApplied();
+      assert.equal(decisionOf(call(repo, 'Grep', { pattern: 'KEY', path: path.join(repo, name), output_mode: 'content' })), null);
+    });
+  }
+
+  for (const glob of ['*.ts', '**/*.md', '.env.example', '.env.*.example', 'src/**/*.{ts,tsx}', '!.env']) {
+    it(`allows Grep over a directory with glob ${glob}`, () => {
+      const repo = repoWithApplied();
+      assert.equal(decisionOf(call(repo, 'Grep', { pattern: 'KEY', path: repo, glob, output_mode: 'content' })), null);
+    });
+  }
+
+  it('allows Grep without a glob or with a plain directory', () => {
+    const repo = repoWithApplied();
+    assert.equal(decisionOf(call(repo, 'Grep', { pattern: 'KEY' })), null);
+    assert.equal(decisionOf(call(repo, 'Grep', { pattern: 'KEY', path: path.join(repo, 'docs') })), null);
+  });
+});
+
 describe('guard-files: robustness', () => {
   it('ignores input without a path', () => {
     const r = run(SCRIPT, { tool_name: 'Read', tool_input: {}, cwd: process.cwd() });

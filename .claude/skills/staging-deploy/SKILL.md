@@ -10,27 +10,37 @@ Staging is Supabase project `gymbro-staging` (ref `gjfthqplmcusedzpkcka`) and Ve
 
 1. **Check the checkout.** `git switch main && git pull --ff-only`, then `git status --short` must print nothing. Note `git rev-parse --short HEAD`.
 
-2. **Load the 1Password service account** (D199). Never print secret values.
+2. **Dry run.** Shell state does not persist between Bash calls, so each `op run` command below is one self-contained Bash call: it loads the 1Password service account (D199), writes a scratch env file outside the repo that holds only an `op://` reference, runs `op run`, and deletes the file on exit. Never print secret values.
 
    ```bash
    export OP_SERVICE_ACCOUNT_TOKEN="$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('OP_SERVICE_ACCOUNT_TOKEN','User')" | tr -d '\r\n')"
-   ```
-
-   Write a scratch env file outside the repo that holds only a reference:
-
-   ```
-   SUPABASE_DB_PASSWORD=op://Projects/GymBro - Supabase/Supabase staging - db owner
-   ```
-
-3. **Dry run.**
-
-   ```bash
+   ENV_FILE="$(cygpath -w "$(mktemp)")"
+   trap 'rm -f "$ENV_FILE"' EXIT
+   printf '%s\n' 'SUPABASE_DB_PASSWORD=op://Projects/GymBro - Supabase/Supabase staging - db owner' > "$ENV_FILE"
    op run --env-file="$ENV_FILE" -- npx supabase db push --linked --dry-run
    ```
 
    The output must list only migrations that are on `main` and newer than the last one in `docs/INFRASTRUCTURE.md`. Stop if it lists anything else, reports drift, or asks to repair history. Show the list to the user.
 
-4. **Push.** Run the same command with `--yes` in place of `--dry-run`. `op run` masks the password in the output. Then run `npx supabase migration list --linked` through `op run` the same way, and check that local and remote match.
+3. **Push.** Run the same self-contained call with `--yes` in place of `--dry-run`. `op run` masks the password in the output.
+
+   ```bash
+   export OP_SERVICE_ACCOUNT_TOKEN="$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('OP_SERVICE_ACCOUNT_TOKEN','User')" | tr -d '\r\n')"
+   ENV_FILE="$(cygpath -w "$(mktemp)")"
+   trap 'rm -f "$ENV_FILE"' EXIT
+   printf '%s\n' 'SUPABASE_DB_PASSWORD=op://Projects/GymBro - Supabase/Supabase staging - db owner' > "$ENV_FILE"
+   op run --env-file="$ENV_FILE" -- npx supabase db push --linked --yes
+   ```
+
+4. **Check the history.** Another self-contained call, then confirm that local and remote match.
+
+   ```bash
+   export OP_SERVICE_ACCOUNT_TOKEN="$(powershell.exe -NoProfile -Command "[Environment]::GetEnvironmentVariable('OP_SERVICE_ACCOUNT_TOKEN','User')" | tr -d '\r\n')"
+   ENV_FILE="$(cygpath -w "$(mktemp)")"
+   trap 'rm -f "$ENV_FILE"' EXIT
+   printf '%s\n' 'SUPABASE_DB_PASSWORD=op://Projects/GymBro - Supabase/Supabase staging - db owner' > "$ENV_FILE"
+   op run --env-file="$ENV_FILE" -- npx supabase migration list --linked
+   ```
 
 5. **Deploy the API.** From the repo root, run `apps/api/node_modules/.bin/vercel deploy --prod --yes`. Note the deployment URL it prints.
 
@@ -47,6 +57,5 @@ Staging is Supabase project `gymbro-staging` (ref `gjfthqplmcusedzpkcka`) and Ve
    - Update the staging row in `docs/INFRASTRUCTURE.md` with the last migration, the API commit and today's date.
    - Append a `docs/WORKLOG.md` handoff.
    - Ship both on a docs branch with a PR, because `main` is protected.
-   - Delete the scratch env file.
 
 Staging keeps `VERIFY_MODE=disabled` until the user approves a live WhatsApp send. This skill never changes Vercel environment variables, and it never sends a message.

@@ -71,6 +71,29 @@ describe('pre-commit: manifest', () => {
     assert.equal(decisionOf(commit(repo, 'git commit -m x')), null);
   });
 
+  it('allows a code commit whose manifest entry is stale (code is outside the manifest check)', () => {
+    const repo = makeRepo({ 'docs/a.md': '# a\n', 'package.json': '{"name":"x"}\n', 'apps/api/src/app.ts': 'export const a = 1;\n' });
+    write(repo, 'FILE_MANIFEST.json', manifestFor(repo, ['docs/a.md', 'package.json', 'apps/api/src/app.ts']));
+    git(repo, 'add', 'FILE_MANIFEST.json');
+    git(repo, 'commit', '-q', '-m', 'manifest');
+    write(repo, 'apps/api/src/app.ts', 'export const a = 2;\n');
+    write(repo, 'package.json', '{"name":"y"}\n');
+    git(repo, 'add', 'apps/api/src/app.ts', 'package.json');
+    assert.equal(decisionOf(commit(repo, 'git commit -m x')), null);
+  });
+
+  it('denies a stale root-level markdown entry', () => {
+    const repo = makeRepo({ 'AGENTS.md': '# agents\n', 'docs/a.md': '# a\n' });
+    write(repo, 'FILE_MANIFEST.json', manifestFor(repo, ['AGENTS.md', 'docs/a.md']));
+    git(repo, 'add', 'FILE_MANIFEST.json');
+    git(repo, 'commit', '-q', '-m', 'manifest');
+    write(repo, 'AGENTS.md', '# agents changed\n');
+    git(repo, 'add', 'AGENTS.md');
+    const r = commit(repo, 'git commit -m x');
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /AGENTS\.md/);
+  });
+
   it('allows a repo without any manifest', () => {
     const repo = makeRepo({ 'docs/a.md': '# a\n' });
     write(repo, 'docs/b.md', '# b\n');

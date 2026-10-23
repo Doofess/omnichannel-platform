@@ -32,8 +32,10 @@ try {
         if (raw !== null && ignoring !== null && raw > ignoring) {
           printBlock(
             `${rel} had its line endings changed (CRLF/LF) by this edit. Docs and JSON must keep their original ` +
-              'bytes: restore the file (`git checkout HEAD -- ' + rel + '`) and redo the change with a byte-preserving ' +
-              'script (Python reading and writing bytes, written with the Write tool) instead of the Edit/Write tools.',
+              'bytes. Do not check out or restore the whole file (that would also throw away your changes): ' +
+              'restore the original line endings of the changed lines with a byte-preserving script ' +
+              '(Python reading and writing bytes, saved with the Write tool; compare with `git show HEAD:' + rel +
+              '` and fix only the lines whose CRLF/LF was converted), and use such a script for further edits instead of the Edit/Write tools.',
           );
         }
       }

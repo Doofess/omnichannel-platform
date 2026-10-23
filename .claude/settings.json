@@ -9,10 +9,19 @@
   },
   "disableClaudeAiConnectors": true,
   "enabledMcpjsonServers": ["dbhub"],
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.staging)",
+      "Read(**/.env.production)"
+    ]
+  },
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Read|Edit|Write|NotebookEdit",
+        "matcher": "Read|Edit|Write|NotebookEdit|Grep",
         "hooks": [
           {
             "type": "command",
@@ -36,14 +45,16 @@
             "if": "Bash(git commit*)",
             "command": "node",
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
-            "timeout": 60
+            "timeout": 60,
+            "onFailure": "block"
           },
           {
             "type": "command",
             "if": "Bash(git -C * commit*)",
             "command": "node",
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
-            "timeout": 60
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       },
@@ -61,14 +72,16 @@
             "if": "PowerShell(git commit*)",
             "command": "node",
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
-            "timeout": 60
+            "timeout": 60,
+            "onFailure": "block"
           },
           {
             "type": "command",
             "if": "PowerShell(git -C * commit*)",
             "command": "node",
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
-            "timeout": 60
+            "timeout": 60,
+            "onFailure": "block"
           }
         ]
       }
