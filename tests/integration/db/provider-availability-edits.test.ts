@@ -11,6 +11,7 @@ import {
   seedStaffActor,
   type Actor,
   type Branch,
+  randomPhone,
 } from './support/fixtures.js';
 
 // Plan 7, Task 2 (D114, D185, D186): provider availability edits. app.lock_availability_edit is the one door a
@@ -85,7 +86,7 @@ async function buildWorld() {
   const receptionist = (await seedStaffActor(b, 'receptionist', { write: true })) as Staff;
   const manager = (await seedStaffActor(b, 'manager', { write: true })) as Staff;
   const readOnlyManager = (await seedStaffActor(b, 'manager', { write: false })) as Staff;
-  const unassuredManager = (await seedStaffActor(b, 'manager', { write: true, assurance: 'none' })) as Staff;
+  const unassuredManager = (await seedStaffActor(b, 'manager', { write: true, staffPhone: randomPhone() })) as Staff;
   // a trainer who is also a consultant (two profiles, one staff member)
   const dual = (await seedStaffActor(b, 'trainer', { write: true })) as Staff;
   const dualTrainerProfile = await profileFor(b, dual.staffId, 'trainer');

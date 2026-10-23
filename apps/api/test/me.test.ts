@@ -132,7 +132,6 @@ describe('GET /me', () => {
         member_id: m.memberId,
         member_active: true,
         staff_roles: [],
-        staff_step_up_required: false,
       },
     ]);
   });
@@ -153,7 +152,7 @@ describe('GET /me', () => {
     expect(((await check.json()) as Envelope).data?.['state']).toBe('pending');
     const data = await me(token);
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_step_up_required: false },
+      { branch_id: b.branchId, admission: 'pending', staff_roles: [] },
     ]);
   });
 
@@ -163,23 +162,18 @@ describe('GET /me', () => {
     await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
     const data = await me(await actorToken(m));
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_step_up_required: false },
+      { branch_id: b.branchId, admission: 'revoked', staff_roles: [] },
     ]);
   });
 
-  it('for staff lists roles and step_up_required true until step-up', async () => {
+  it('for staff lists roles, with no step-up key (D202)', async () => {
     const b = await seedBranch();
     const s = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
     await owner`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
-    const before = await me(await actorToken(s));
-    expect(before['branches']).toEqual([
-      { branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_step_up_required: true },
-    ]);
-    await owner`update app.session_access set staff_assurance = 'sms', assured_at = now() where id = ${s.sessionId}`;
-    const after = await me(await actorToken(s));
-    expect((after['branches'] as { staff_step_up_required: boolean }[])[0]?.staff_step_up_required).toBe(false);
+    const data = await me(await actorToken(s));
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'] }]);
   });
 
   it('omits revoked grants and disabled staff', async () => {
@@ -208,7 +202,6 @@ describe('GET /me', () => {
       admission: 'admitted',
       member_id: m.memberId,
       staff_roles: ['receptionist'],
-      staff_step_up_required: true,
     });
   });
 

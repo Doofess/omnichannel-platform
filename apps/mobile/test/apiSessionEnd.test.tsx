@@ -35,7 +35,7 @@ const admittedMember = {
   profile_completion_required: false,
   phone_verification_required: false,
   verified_phone_e164: null,
-  branches: [{ branch_id: 'branch-1', admission: 'admitted', staff_roles: [], staff_step_up_required: false }],
+  branches: [{ branch_id: 'branch-1', admission: 'admitted', staff_roles: [] }],
   capabilities: [],
   passkey_enrollment_available: false,
 };

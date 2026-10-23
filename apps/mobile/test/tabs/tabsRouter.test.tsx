@@ -26,7 +26,6 @@ const routes = {
   _layout: RootLayout,
   index: () => <Text>index</Text>,
   'sign-in': () => <Text>sign-in</Text>,
-  'staff-step-up': () => <Text>step-up</Text>,
   '(tabs)/_layout': TabsLayout,
   '(tabs)/home': Home,
   '(tabs)/account': Account,
@@ -86,7 +85,7 @@ it('tabs: an admitted user can move to the inbox and account without the gate se
   expect(await screen.findByText('title-n1')).toBeTruthy();
 });
 
-it('tabs: choosing the trainer role re-runs the gate and lands on staff step-up', async () => {
+it('tabs: choosing the trainer role keeps the user on the app (no step-up, D202)', async () => {
   await AsyncStorage.setItem('acting-role', 'member');
   mockApi.me.mockResolvedValue(memberTrainerMe);
   renderRouter(routes, { initialUrl: '/' });
@@ -95,6 +94,7 @@ it('tabs: choosing the trainer role re-runs the gate and lands on staff step-up'
   await fireEvent.press(screen.getByTestId('tab-account'));
   await waitFor(() => expect(screen).toHavePathname('/account'));
   await fireEvent.press(await screen.findByTestId('role-trainer'));
-  await waitFor(() => expect(screen).toHavePathname('/staff-step-up'));
+  await waitFor(() => expect(AsyncStorage.getItem('acting-role')).resolves.toBe('trainer'));
+  expect(screen).toHavePathname('/account');
   expect(await AsyncStorage.getItem('acting-role')).toBe('trainer');
 });

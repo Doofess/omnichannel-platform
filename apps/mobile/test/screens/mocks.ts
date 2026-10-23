@@ -24,8 +24,6 @@ export const mockApi = {
   startPhoneChallenge: jest.fn(),
   verifyPhoneChallenge: jest.fn(),
   checkAdmission: jest.fn(),
-  startStaffChallenge: jest.fn(),
-  verifyStaffChallenge: jest.fn(),
   notifications: jest.fn(),
   notification: jest.fn(),
   markNotificationRead: jest.fn(),

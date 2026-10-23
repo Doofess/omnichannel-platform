@@ -17,7 +17,6 @@ import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
 import { providerAvailabilityRoutes } from './routes/provider-availability.js';
 import { standingSeriesRoutes } from './routes/standing-series.js';
-import { staffChallengeRoutes } from './routes/staff.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionInfo } from './auth/session.js';
@@ -82,7 +81,6 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   });
   app.route('/api/v1/operations', operationsRoutes(deps));
   app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
-  app.route('/api/v1/auth/staff-challenges', staffChallengeRoutes(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
   app.route('/api/v1', configurationRoutes(deps));
   app.route('/api/v1', accountRoutes(deps));

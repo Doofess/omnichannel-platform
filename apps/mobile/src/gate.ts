@@ -1,7 +1,7 @@
 import type { ActingRole } from '@omni/api-client';
 import type { Me } from '@omni/api-contract';
 
-export type Route = '/sign-in' | '/form-of-address' | '/phone' | '/pending' | '/staff-step-up' | '/home';
+export type Route = '/sign-in' | '/form-of-address' | '/phone' | '/pending' | '/home';
 
 const STAFF_ORDER = ['manager', 'receptionist', 'consultant', 'trainer'] as const;
 const KNOWN_STAFF: readonly string[] = STAFF_ORDER;
@@ -40,13 +40,10 @@ export function nextRoute(s: {
   if (me.profile_completion_required) return '/form-of-address';
   const roles = rolesAt(me, s.pilotBranchId);
   if (roles.length === 0) return '/pending';
-  const role = resolveActingRole(roles, s.actingRole);
-  const branch = me.branches.find((b) => b.branch_id === s.pilotBranchId);
-  if (role && role !== 'member' && branch?.staff_step_up_required) return '/staff-step-up';
   return '/home';
 }
 
-const GATE_ROUTES: readonly string[] = ['/', '/sign-in', '/form-of-address', '/phone', '/pending', '/staff-step-up'];
+const GATE_ROUTES: readonly string[] = ['/', '/sign-in', '/form-of-address', '/phone', '/pending'];
 
 /**
  * Whether the app at `pathname` must be sent to the gate target. Gate screens and the entry route always follow

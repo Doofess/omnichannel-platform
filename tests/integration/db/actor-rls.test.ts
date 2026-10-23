@@ -23,6 +23,7 @@ import {
   seedType,
   type Actor,
   type Branch,
+  randomPhone,
 } from './support/fixtures.js';
 
 // Per-actor RLS (plan 2, Task 3). Every assertion runs as app_api through asApi (or, for the
@@ -111,16 +112,16 @@ describe('per-actor row level security', () => {
     });
   });
 
-  it('trainer without step-up (staff_assurance none) sees zero member_records', async () => {
+  it('trainer whose staff phone differs from the verified phone sees zero member_records', async () => {
     const b = await seedBranch();
     const memberId = await plainMember(b);
-    const trainer = await seedStaffActor(b, 'trainer', { assurance: 'none' });
+    const trainer = await seedStaffActor(b, 'trainer', { staffPhone: randomPhone() });
     await assign(b, memberId, trainer.staffId!);
     await asApi(ctxOf(b, trainer), async (tx) => {
       expect(await count(tx, 'select count(*)::int as n from app.member_records')).toBe(0);
       expect(await count(tx, 'select count(*)::int as n from app.trainer_assignments')).toBe(0);
     });
-    // the same trainer after step-up sees the trainee
+    // a trainer whose phones agree sees the trainee
     const stepped = await seedStaffActor(b, 'trainer');
     await assign(b, await plainMember(b), stepped.staffId!);
     await asApi(ctxOf(b, stepped), async (tx) => {

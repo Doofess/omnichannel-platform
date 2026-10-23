@@ -13,8 +13,6 @@ import {
   Problem,
   SignoutBody,
   SignupProfileBody,
-  StaffChallengeBody,
-  StaffVerifyBody,
 } from '../src/index.js';
 
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -26,14 +24,11 @@ describe('request schemas are strict', () => {
     expect(PhoneChallengeBody.safeParse({ phone_e164: '+972500009999', extra: 1 }).success).toBe(false);
   });
 
-  it('PhoneVerifyBody and StaffVerifyBody take exactly six digits', () => {
+  it('PhoneVerifyBody takes exactly six digits', () => {
     expect(PhoneVerifyBody.safeParse({ code: '123456' }).success).toBe(true);
     for (const code of ['12345', '12345a', '1234567', '12 456', 123456]) {
       expect(PhoneVerifyBody.safeParse({ code }).success, String(code)).toBe(false);
     }
-    expect(StaffVerifyBody.safeParse({ sms_code: '000000' }).success).toBe(true);
-    expect(StaffVerifyBody.safeParse({ sms_code: '12345' }).success).toBe(false);
-    expect(StaffVerifyBody.safeParse({ code: '123456' }).success).toBe(false);
   });
 
   it('a refused code never appears in the issues', () => {
@@ -41,13 +36,10 @@ describe('request schemas are strict', () => {
     expect(JSON.stringify(r.error?.issues)).not.toContain('98765x');
   });
 
-  it('AdmissionCheckBody and StaffChallengeBody name a branch id', () => {
+  it('AdmissionCheckBody names a branch id', () => {
     expect(AdmissionCheckBody.safeParse({ branch_id: ID }).success).toBe(true);
     expect(AdmissionCheckBody.safeParse({ branch_id: 'nope' }).success).toBe(false);
     expect(AdmissionCheckBody.safeParse({ branch_id: ID, organization_id: ID }).success).toBe(false);
-    expect(StaffChallengeBody.safeParse({ branch_id: ID, method: 'sms' }).success).toBe(true);
-    expect(StaffChallengeBody.safeParse({ branch_id: ID, method: 'passkey' }).success).toBe(true);
-    expect(StaffChallengeBody.safeParse({ branch_id: ID, method: 'carrier-pigeon' }).success).toBe(false);
   });
 
   it('PreferencesBody needs a language or a form of address', () => {
@@ -75,7 +67,7 @@ describe('response schemas tolerate additive server changes', () => {
     profile_completion_required: false,
     phone_verification_required: false,
     verified_phone_e164: null,
-    branches: [{ branch_id: ID, staff_roles: [], staff_step_up_required: false }],
+    branches: [{ branch_id: ID, staff_roles: [] }],
     capabilities: [],
     passkey_enrollment_available: false,
   };
@@ -97,7 +89,7 @@ describe('response schemas tolerate additive server changes', () => {
       ...me,
       new_flag: true,
       capabilities: ['inbox', 'future_thing'],
-      branches: [{ branch_id: ID, staff_roles: ['trainer', 'night_owl'], staff_step_up_required: true, extra: 1 }],
+      branches: [{ branch_id: ID, staff_roles: ['trainer', 'night_owl'], extra: 1 }],
     });
     expect(parsed.branches[0]?.staff_roles).toEqual(['trainer', 'night_owl']);
     expect(parsed.capabilities).toEqual(['inbox', 'future_thing']);

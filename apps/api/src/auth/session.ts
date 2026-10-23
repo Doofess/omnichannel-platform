@@ -7,7 +7,6 @@ export interface SessionInfo {
   accountId: string;
   sessionId: string;
   accessState: 'enabled' | 'recovery_locked';
-  staffAssurance: 'none' | 'sms' | 'passkey';
 }
 
 interface SessionRow extends Record<string, unknown> {
@@ -15,7 +14,6 @@ interface SessionRow extends Record<string, unknown> {
   session_epoch: string;
   account_epoch: string;
   unexpired: boolean;
-  staff_assurance: SessionInfo['staffAssurance'];
   access_state: string;
 }
 
@@ -44,7 +42,7 @@ export async function resolveSession(db: Db, token: VerifiedToken): Promise<Sess
 
     const rows = await tx.execute<SessionRow>(sql`
       select s.state, s.security_epoch::text as session_epoch, a.security_epoch::text as account_epoch,
-             s.expires_at > now() as unexpired, s.staff_assurance, a.access_state
+             s.expires_at > now() as unexpired, a.access_state
       from app.session_access s
       join app.app_accounts a on a.id = s.account_id
       where s.id = ${sessionId}::uuid and s.account_id = ${accountId}::uuid`);
@@ -58,6 +56,6 @@ export async function resolveSession(db: Db, token: VerifiedToken): Promise<Sess
     ) {
       throw new DomainError('SESSION_REVOKED');
     }
-    return { accountId, sessionId, accessState: row.access_state, staffAssurance: row.staff_assurance };
+    return { accountId, sessionId, accessState: row.access_state };
   });
 }

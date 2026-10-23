@@ -2,8 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import FormOfAddress from '../../src/app/(onboarding)/form-of-address';
 import Pending from '../../src/app/(onboarding)/pending';
 import Phone from '../../src/app/(onboarding)/phone';
-import StaffStepUp from '../../src/app/staff-step-up';
-import { baseMe, he, renderScreen, staffMe } from './helpers';
+import { baseMe, he, renderScreen } from './helpers';
 import { mockApi, mockSupabase, resetMocks } from './mocks';
 
 jest.mock('../../src/session/supabase', () => ({ supabase: require('./mocks').mockSupabase }));
@@ -19,7 +18,6 @@ const withForm = { form_of_address: 'prefer_not_to_say' };
 const screens: [string, () => React.ReactElement, unknown][] = [
   ['phone (S-02)', () => <Phone />, { ...baseMe, phone_verification_required: true, ...withForm }],
   ['pending (S-03)', () => <Pending />, { ...baseMe, ...withForm }],
-  ['staff step-up (S-04)', () => <StaffStepUp />, { ...staffMe(), ...withForm }],
   ['form of address (S-08)', () => <FormOfAddress />, { ...baseMe, profile_completion_required: true }],
 ];
 

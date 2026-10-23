@@ -4,13 +4,13 @@ import { PILOT_BRANCH } from '../screens/mocks';
 export const memberMe = {
   ...baseMe,
   form_of_address: 'prefer_not_to_say',
-  branches: [{ branch_id: PILOT_BRANCH, admission: 'admitted', staff_roles: [], staff_step_up_required: false }],
+  branches: [{ branch_id: PILOT_BRANCH, admission: 'admitted', staff_roles: [] }],
 };
 
-/** A member who is also a trainer; trainers must step up before acting. */
+/** A member who is also a trainer; the acting role is chosen in Account. */
 export const memberTrainerMe = {
   ...memberMe,
-  branches: [{ branch_id: PILOT_BRANCH, admission: 'admitted', staff_roles: ['trainer'], staff_step_up_required: true }],
+  branches: [{ branch_id: PILOT_BRANCH, admission: 'admitted', staff_roles: ['trainer'] }],
 };
 
 export const note = (id: string, createdAt: string, readAt: string | null = null) => ({

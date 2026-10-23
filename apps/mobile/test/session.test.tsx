@@ -52,7 +52,6 @@ const routes = {
   phone: () => <Text>phone</Text>,
   pending: () => <Text>pending</Text>,
   'form-of-address': () => <Text>form</Text>,
-  'staff-step-up': () => <Text>step-up</Text>,
 };
 
 const admittedMember = {
@@ -61,7 +60,7 @@ const admittedMember = {
   language: 'he',
   profile_completion_required: false,
   phone_verification_required: false,
-  branches: [{ branch_id: 'branch-1', admission: 'admitted', staff_roles: [], staff_step_up_required: false }],
+  branches: [{ branch_id: 'branch-1', admission: 'admitted', staff_roles: [] }],
   capabilities: [],
   passkey_enrollment_available: false,
 };

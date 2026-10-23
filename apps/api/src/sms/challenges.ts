@@ -4,7 +4,7 @@ import type { Tx } from '../db/client.js';
 import { RetryableError } from '../http/problem.js';
 import { CHALLENGE_TTL_MS, MAX_ATTEMPTS, MAX_FAILED_CHECKS_PER_DAY, MAX_PER_HOUR, RESEND_AFTER_MS } from './limits.js';
 
-export type Purpose = 'phone_attach' | 'staff_step_up';
+export type Purpose = 'phone_attach';
 
 /** What a verify call needs from its challenge row, after the attempt has been counted. */
 export interface Attempt {

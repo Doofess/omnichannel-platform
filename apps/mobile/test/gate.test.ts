@@ -11,7 +11,7 @@ function me(over: Partial<Me> = {}, branch: Partial<Me['branches'][number]> | nu
     profile_completion_required: false,
     phone_verification_required: false,
     verified_phone_e164: null,
-    branches: branch === null ? [] : [{ branch_id: BRANCH, staff_roles: [], staff_step_up_required: false, ...branch }],
+    branches: branch === null ? [] : [{ branch_id: BRANCH, staff_roles: [], ...branch }],
     capabilities: [],
     passkey_enrollment_available: false,
     ...over,
@@ -54,25 +54,21 @@ describe('nextRoute', () => {
   it('an admitted member goes home', () => {
     expect(nextRoute({ ...base, me: me({}, { admission: 'admitted' }) })).toBe('/home');
   });
-  it('a staff role with step-up required goes to staff step-up', () => {
-    const m = me({}, { staff_roles: ['receptionist'], staff_step_up_required: true });
-    expect(nextRoute({ ...base, me: m })).toBe('/staff-step-up');
+  it('D202: a manager whose phone is verified goes home with no step-up', () => {
+    const m = me({ phone_verification_required: false }, { staff_roles: ['manager'] });
+    expect(nextRoute({ ...base, me: m })).toBe('/home');
   });
-  it('a staff role without step-up goes home', () => {
+  it('D202: staff without a verified phone go to the phone screen', () => {
+    const m = me({ phone_verification_required: true }, { staff_roles: ['manager'] });
+    expect(nextRoute({ ...base, me: m })).toBe('/phone');
+  });
+  it('a staff role goes home', () => {
     expect(nextRoute({ ...base, me: me({}, { staff_roles: ['receptionist'] }) })).toBe('/home');
   });
-  it('member who is also a trainer: the acting role decides', () => {
-    const m = me({}, { admission: 'admitted', staff_roles: ['trainer'], staff_step_up_required: true });
-    expect(nextRoute({ ...base, me: m, actingRole: 'trainer' })).toBe('/staff-step-up');
+  it('member who is also a trainer goes home under either acting role', () => {
+    const m = me({}, { admission: 'admitted', staff_roles: ['trainer'] });
+    expect(nextRoute({ ...base, me: m, actingRole: 'trainer' })).toBe('/home');
     expect(nextRoute({ ...base, me: m, actingRole: 'member' })).toBe('/home');
-  });
-  it('without a stored acting role the default staff role is used', () => {
-    const m = me({}, { admission: 'admitted', staff_roles: ['trainer'], staff_step_up_required: true });
-    expect(nextRoute({ ...base, me: m })).toBe('/staff-step-up');
-  });
-  it('a stored acting role that is no longer held falls back to the default', () => {
-    const m = me({}, { admission: 'admitted', staff_roles: ['trainer'], staff_step_up_required: true });
-    expect(nextRoute({ ...base, me: m, actingRole: 'manager' })).toBe('/staff-step-up');
   });
 });
 
@@ -101,6 +97,6 @@ describe('shouldRedirect', () => {
   });
   it('pulls a user out of the app when the gate says otherwise', () => {
     expect(shouldRedirect('/inbox/3', '/sign-in')).toBe(true);
-    expect(shouldRedirect('/home', '/staff-step-up')).toBe(true);
+    expect(shouldRedirect('/home', '/phone')).toBe(true);
   });
 });

@@ -24,12 +24,6 @@ export type PhoneVerifyBody = z.output<typeof PhoneVerifyBody>;
 export const AdmissionCheckBody = z.strictObject({ branch_id: ID });
 export type AdmissionCheckBody = z.output<typeof AdmissionCheckBody>;
 
-export const StaffChallengeBody = z.strictObject({ branch_id: ID, method: z.enum(['sms', 'passkey']) });
-export type StaffChallengeBody = z.output<typeof StaffChallengeBody>;
-
-export const StaffVerifyBody = z.strictObject({ sms_code: CODE });
-export type StaffVerifyBody = z.output<typeof StaffVerifyBody>;
-
 export const PreferencesBody = z
   .strictObject({
     language: z.enum(['he', 'en']).optional(),

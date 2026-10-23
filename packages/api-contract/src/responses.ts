@@ -26,7 +26,6 @@ export const MeBranch = z.object({
   member_id: z.string().optional(),
   member_active: z.boolean().optional(),
   staff_roles: z.array(open(STAFF_ROLES)),
-  staff_step_up_required: z.boolean(),
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
@@ -82,16 +81,6 @@ export const AdmissionResult = z.object({
   branch_whatsapp_url: z.string().nullable(),
 });
 export type AdmissionResult = z.output<typeof AdmissionResult>;
-
-export const StaffChallengeIssued = z.object({
-  challenge_id: z.string(),
-  method: open(CHALLENGE_METHODS),
-  expires_at: z.string(),
-});
-export type StaffChallengeIssued = z.output<typeof StaffChallengeIssued>;
-
-export const StaffVerified = z.object({ staff_assured: z.literal(true), session: SessionTokens.optional() });
-export type StaffVerified = z.output<typeof StaffVerified>;
 
 export const Notification = z.object({
   id: z.string(),
