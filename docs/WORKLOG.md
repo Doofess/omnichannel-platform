@@ -477,3 +477,13 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **To recheck in the plan:** Apple shares no photo or phone; Google's phone number needs an extra People API permission and Google's scope review; Microsoft photo and phone come through Graph.
 
 **Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: personal appointment colours and glass (D210-D211)
+
+**Changed:** `docs/DECISIONS.md` (D210, D211), `docs/research/APPOINTMENT_COLOURS.md` (new, Sonnet research verified for sourcing tags), `docs/research/README.md`, `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`, this log.
+
+**Decision source:** the user's requests for private per-user appointment colours with distinct type defaults, and for less flat controls with an Apple-glass-like effect; answers: per type plus per appointment; glass on floating parts, depth on buttons.
+
+**Proposals awaiting the user:** the six-colour palette and type defaults (Blue, Teal, Berry); tinted blocks with a leading bar; the picker placement.
+
+**Verification:** docs only; no code changed. No device testing of colours or glass.

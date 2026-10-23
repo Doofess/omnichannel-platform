@@ -10,4 +10,5 @@ Further planning:
 - [Sports science and biomechanics](TRAINING_SCIENCE.md), [source ledger](TRAINING_SOURCES.md)
 - [Weekly layout suggestions only](WEEKLY_LAYOUTS.md)
 - [Existing UI libraries and assets](UI_LIBRARIES_AND_ASSETS.md)
+- [Appointment colours](APPOINTMENT_COLOURS.md) (first-pilot research behind D210; recommendations are proposals)
 - [Branch map and member WhatsApp contact](../BRANCH_INFORMATION.md)

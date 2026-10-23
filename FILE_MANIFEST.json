@@ -475,8 +475,8 @@
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
-      "bytes": 8115,
-      "sha256": "3c10e2bf18d9baa17d215e7d6a0f10292d312f2a9013db61d43f551927c5a4bf"
+      "bytes": 8511,
+      "sha256": "96f5c35425bd24735b48a0e69b39e4d92c5129bf956c004d6afefc6fecdbe5d2"
     },
     {
       "path": "docs/CLASSES_AND_NOTIFICATIONS.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 68679,
-      "sha256": "97018f9217c2ed151e01a704891b1162e60701f7b7b21043c531064a1ab2e35b"
+      "bytes": 77835,
+      "sha256": "c172e8c476256d86da0c581359e6bcd2dc37dc6f934267e8a625e437636d3ecd"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 21065,
-      "sha256": "21162dbdbdb8e314bac4067c0fa4dfcb4dcbfb2ff5aa43b6ecbae7e8e2c09034"
+      "bytes": 24408,
+      "sha256": "c8765df1985e4e387bd16bf7bd258e44e2fe56d439a30357ff216e856927849f"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -725,8 +725,8 @@
     },
     {
       "path": "docs/research/README.md",
-      "bytes": 945,
-      "sha256": "dae1c676e565211ffd7ac29d75381b37a486baf6154b7ebcb0062f7f3379d611"
+      "bytes": 1059,
+      "sha256": "acace8dfd401886865175d39dff70d276ee2e73e5666074e9e2a6c56af43f6fb"
     },
     {
       "path": "docs/research/TRAINING_PROGRAMS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 28576,
-      "sha256": "f51d855f8edc5ddbe7d269854a8be10201ec6762594cd8e398b6d80a03a45836"
+      "bytes": 30204,
+      "sha256": "5e4b7616a87dff1a0f80d13fa831638b0a49a5d08a2b427d430d724cd731376c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 89356,
-      "sha256": "9e07650452fac0a2ca3bdce7630ecb91a73822c3a03175a039a7ce8c66fa0d9c"
+      "bytes": 92825,
+      "sha256": "f92f9ee2678f3153f86ffeadc25f62eff71823348e277f6ffd5311f46c088575"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -2117,6 +2117,11 @@
       "path": "tests/integration/db/desk-verification.test.ts",
       "bytes": 25641,
       "sha256": "295daa22d63d980bbc2a407ff696cdc57013d2acf83bca56f96ffa4c90efbc7c"
+    },
+    {
+      "path": "docs/research/APPOINTMENT_COLOURS.md",
+      "bytes": 24197,
+      "sha256": "f7d9488080f5ab224d7110b3ee3cef815e24f874ad89e192098198e96971b6fd"
     }
   ]
 }
