@@ -549,3 +549,19 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** Opus review, PR with auto-merge; then the AGENTS.md dedupe PR (WORKLOG handoff for Codex). Open worktrees pick the setup up when they merge `main`.
 
 **Branch:** `chore/claude-code-setup`.
+
+## 2026-10-24 — Claude: AGENTS.md dedupe and staging record
+
+**Changed:** `AGENTS.md` (rewritten as one current paragraph per topic: session start, authority and history, product and rollout, pilot identity and admission, pilot booking rules, experience and language, broader roadmap, technical baseline, working practice), `docs/INFRASTRUCTURE.md` (staging row: last migration `20261024000400`, API `eb78119`; environment table row now names the public Vercel Hobby staging project, D192), `docs/STATUS.md` (plan 12, plan 13 and the Claude Code setup marked merged; staging line), `FILE_MANIFEST.json`.
+
+**Decision source:** the user approved the dedupe on 2026-10-24 ("keep every rule, drop superseded SMS/Twilio/step-up wording"). No new rule or decision. Wording dropped because later decisions replace it: SMS/Twilio Verify/Send SMS hook/019-Inforu quotes (D200-D203), staff code at every sign-in and passkey-as-SMS-fallback (D096/D160 as revised by D202), staging "Supabase Free + Vercel preview" (D192), consultant two-week cycle and launch anchor (D147 replaced by D183), the D123 member warn assumption (D130), the old "handoff contains no application implementation" sentence, the done "research SMS sender/cost and native auth fit" to-do, and the status sentence "no account, import, purchase or release has occurred" (status belongs in STATUS.md).
+
+**Codex:** AGENTS.md is your instruction file. The rules are the same; only the layout changed. Topic documents are named in each section. A fresh agent compared the old and new files sentence by sentence; every gap it found was restored before commit.
+
+**Verification:** `wc -c AGENTS.md` 25,690 before, 20,341 after. All four edited docs stay LF-only (byte count check). Rule-by-rule checklist in the PR body. Staging update itself (done 2026-10-24 01:30): `supabase db push` applied `20261024000100`..`0400` (local = remote), `vercel deploy --prod` from `eb78119`, `GET /api/v1/auth/configuration` 200, `GET /api/v1/me` 401 `UNAUTHENTICATED` problem+json. `VERIFY_MODE` stays disabled; nothing was sent.
+
+**Open:** AGENTS.md now points to the ledger through D212, but D205-D212 (recorded, not built) have no summary paragraph there yet; add one when they are built.
+
+**Next:** merge this PR; then the build order discussion (couples workouts, then D207-D209, then D210-D212).
+
+**Branch:** `docs/agents-dedupe`.
