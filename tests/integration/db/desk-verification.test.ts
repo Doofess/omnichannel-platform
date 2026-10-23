@@ -977,74 +977,110 @@ async function waitBlockedBy(pid: number, by: number): Promise<void> {
   }
 }
 
+/**
+ * Waits (bounded) until backend `attach` queues behind backend `hold` ('ordered'), or `hold` queues behind
+ * `attach` or the attach already finished ('raced'). desk_request_open updates the account row, so when it commits the new row version is
+ * free and either waiter may lock it first.
+ */
+async function accountQueueOrder(attach: number, hold: number, attachDone: () => boolean): Promise<'ordered' | 'raced'> {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const [r] = await owner`
+      select ${hold}::int = any(pg_blocking_pids(${attach}::int)) as ordered,
+             ${attach}::int = any(pg_blocking_pids(${hold}::int)) as raced`;
+    if (r?.['ordered'] === true) return 'ordered';
+    if (r?.['raced'] === true || attachDone()) return 'raced';
+    if (Date.now() > deadline) throw new Error(`backends ${attach} and ${hold} never queued on the account row`);
+    await sleep(25);
+  }
+}
+
+/** One attempt at the F1 interleaving; 'raced' when the attach took the account row first (scenario not formed). */
+async function attachVsReplacedRequest(): Promise<'checked' | 'raced'> {
+  const w = await world();
+  const second = await registered(w.b);
+  const attachPhone = randomPhone();
+  const challengeId = await attachChallenge(w.waiting, attachPhone);
+  const pids: Record<string, number> = {};
+
+  // conn1: the member opens a replacement request (holds the old request and the account, uncommitted).
+  const replacing = await holding(ctxOf(w.b, w.waiting), async (tx) => {
+    const [p] = await tx`select pg_backend_pid() as pid`;
+    pids['open'] = p?.['pid'] as number;
+    await tx`select app.desk_request_open(${w.b.branchId}::uuid, ${second.phone})`;
+  });
+  // conn2: the phone attach parks on the old request.
+  const attaching = asApi(accountCtx(w.waiting), async (tx) => {
+    const [p] = await tx`select pg_backend_pid() as pid`;
+    pids['attach'] = p?.['pid'] as number;
+    await tx`select app.complete_phone_attach(${challengeId}::uuid)`;
+  });
+  let attachDone = false;
+  void attaching.then(
+    () => (attachDone = true),
+    () => (attachDone = true),
+  );
+  while (pids['attach'] === undefined) await sleep(10);
+  await waitBlockedBy(pids['attach'], pids['open']!);
+  // conn4: queues for the account row behind conn1, so that conn2 usually queues behind conn4 once conn1 commits.
+  const c4 = connect();
+  const [p4] = await c4`select pg_backend_pid() as pid`;
+  pids['hold'] = p4?.['pid'] as number;
+  let releaseHold!: () => void;
+  const holdGate = new Promise<void>((resolve) => (releaseHold = resolve));
+  const holdingAccount = c4.begin(async (tx) => {
+    await tx`select 1 from app.app_accounts where id = ${w.waiting.accountId} for update`;
+    await holdGate;
+  });
+  try {
+    await waitBlockedBy(pids['hold']!, pids['open']!);
+    replacing.release();
+    await replacing.done;
+    if ((await accountQueueOrder(pids['attach']!, pids['hold']!, () => attachDone)) === 'raced') {
+      await attaching.catch(() => undefined);
+      return 'raced';
+    }
+
+    // conn3: staff approve the new request; they take it and then queue for the account row behind conn2 and conn4.
+    const [r2] = await owner`
+      select id from app.desk_verification_requests where account_id = ${w.waiting.accountId} and state = 'open'`;
+    expect(r2).toBeDefined();
+    const approving = asApi(ctxOf(w.b, w.staff), async (tx) => {
+      const [p] = await tx`select pg_backend_pid() as pid`;
+      pids['approve'] = p?.['pid'] as number;
+      await tx`select app.desk_request_approve(${r2?.['id']}::uuid, ${second.memberId}::uuid, null::uuid)`;
+    });
+    while (pids['approve'] === undefined) await sleep(10);
+    await waitBlockedBy(pids['approve'], pids['attach']!);
+
+    releaseHold();
+    await holdingAccount;
+    const settled = await Promise.allSettled([attaching, approving]);
+    const codes = settled.map((s) => (s.status === 'rejected' ? (s.reason as { code?: string }).code : 'ok'));
+    expect(codes).not.toContain('40P01');
+    expect(settled[0]?.status).toBe('fulfilled');
+    expect(settled[1]).toMatchObject({ status: 'rejected', reason: { message: 'DESK_REQUEST_CLOSED' } });
+
+    // Exactly one verified phone outcome: the attach. The new request is never approved and is not offered.
+    expect(await phoneOf(w.waiting.accountId)).toBe(attachPhone);
+    expect(await bindings(w.b, w.waiting.accountId)).toHaveLength(0);
+    expect((await stateOf(r2?.['id'] as string))?.['state']).toBe('open');
+    expect(await list(w.b, w.staff)).toHaveLength(0);
+    expect(await mine(w.b, w.waiting)).toBeNull();
+    return 'checked';
+  } finally {
+    releaseHold();
+    await holdingAccount.catch(() => undefined);
+    await c4.end();
+  }
+}
+
 describe('attach vs a replaced request: no deadlock (fix pass F1)', () => {
   it('an attach that waited on a replaced request leaves the new request alone and the approval of it does not deadlock', async () => {
-    const w = await world();
-    const second = await registered(w.b);
-    const attachPhone = randomPhone();
-    const challengeId = await attachChallenge(w.waiting, attachPhone);
-    const pids: Record<string, number> = {};
-
-    // conn1: the member opens a replacement request (holds the old request and the account, uncommitted).
-    const replacing = await holding(ctxOf(w.b, w.waiting), async (tx) => {
-      const [p] = await tx`select pg_backend_pid() as pid`;
-      pids['open'] = p?.['pid'] as number;
-      await tx`select app.desk_request_open(${w.b.branchId}::uuid, ${second.phone})`;
-    });
-    // conn2: the phone attach parks on the old request.
-    const attaching = asApi(accountCtx(w.waiting), async (tx) => {
-      const [p] = await tx`select pg_backend_pid() as pid`;
-      pids['attach'] = p?.['pid'] as number;
-      await tx`select app.complete_phone_attach(${challengeId}::uuid)`;
-    });
-    while (pids['attach'] === undefined) await sleep(10);
-    await waitBlockedBy(pids['attach'], pids['open']!);
-    // conn4: queues for the account row behind conn1, so that conn2 queues behind conn4 once conn1 commits.
-    const c4 = connect();
-    const [p4] = await c4`select pg_backend_pid() as pid`;
-    pids['hold'] = p4?.['pid'] as number;
-    let releaseHold!: () => void;
-    const holdGate = new Promise<void>((resolve) => (releaseHold = resolve));
-    const holdingAccount = c4.begin(async (tx) => {
-      await tx`select 1 from app.app_accounts where id = ${w.waiting.accountId} for update`;
-      await holdGate;
-    });
-    try {
-      await waitBlockedBy(pids['hold']!, pids['open']!);
-      replacing.release();
-      await replacing.done;
-      await waitBlockedBy(pids['attach']!, pids['hold']!);
-
-      // conn3: staff approve the new request; they take it and then queue for the account row behind conn2 and conn4.
-      const [r2] = await owner`
-        select id from app.desk_verification_requests where account_id = ${w.waiting.accountId} and state = 'open'`;
-      expect(r2).toBeDefined();
-      const approving = asApi(ctxOf(w.b, w.staff), async (tx) => {
-        const [p] = await tx`select pg_backend_pid() as pid`;
-        pids['approve'] = p?.['pid'] as number;
-        await tx`select app.desk_request_approve(${r2?.['id']}::uuid, ${second.memberId}::uuid, null::uuid)`;
-      });
-      while (pids['approve'] === undefined) await sleep(10);
-      await waitBlockedBy(pids['approve'], pids['attach']!);
-
-      releaseHold();
-      await holdingAccount;
-      const settled = await Promise.allSettled([attaching, approving]);
-      const codes = settled.map((s) => (s.status === 'rejected' ? (s.reason as { code?: string }).code : 'ok'));
-      expect(codes).not.toContain('40P01');
-      expect(settled[0]?.status).toBe('fulfilled');
-      expect(settled[1]).toMatchObject({ status: 'rejected', reason: { message: 'DESK_REQUEST_CLOSED' } });
-
-      // Exactly one verified phone outcome: the attach. The new request is never approved and is not offered.
-      expect(await phoneOf(w.waiting.accountId)).toBe(attachPhone);
-      expect(await bindings(w.b, w.waiting.accountId)).toHaveLength(0);
-      expect((await stateOf(r2?.['id'] as string))?.['state']).toBe('open');
-      expect(await list(w.b, w.staff)).toHaveLength(0);
-      expect(await mine(w.b, w.waiting)).toBeNull();
-    } finally {
-      releaseHold();
-      await holdingAccount.catch(() => undefined);
-      await c4.end();
+    // The lock queue on the account row is a race (see accountQueueOrder); retry on fresh data until it forms.
+    for (let attempt = 1; attempt <= 8; attempt++) {
+      if ((await attachVsReplacedRequest()) === 'checked') return;
     }
-  });
+    throw new Error('the attach took the account row first in all 8 attempts; the interleaving never formed');
+  }, 120_000);
 });
