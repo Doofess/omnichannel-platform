@@ -58,6 +58,14 @@ describe('api client', () => {
     expect(headers(calls[0]!).get('x-acting-role')).toBe('member');
   });
 
+  it('sends the given acting role on every staff desk call', async () => {
+    const { client, calls } = setup(() => json({ data: {}, request_id: 'r' }));
+    await client.listDeskRequests('b1', 'manager').catch(() => undefined);
+    await client.approveDeskRequest('b1', 'r1', { member_id: 'm', staff_id: null }, 'manager').catch(() => undefined);
+    await client.declineDeskRequest('b1', 'r1', 'receptionist').catch(() => undefined);
+    expect(calls.map((c) => headers(c).get('x-acting-role'))).toEqual(['manager', 'manager', 'receptionist']);
+  });
+
   it('maps a 429 problem to ApiProblem', async () => {
     const { client } = setup(() =>
       json(

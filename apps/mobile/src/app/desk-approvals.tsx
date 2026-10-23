@@ -66,22 +66,25 @@ export default function DeskApprovals() {
     confirm(t('desk.confirmApprove', { name: nameOf(item), reference: `${LRI}${item.reference}${PDI}` }), () =>
       void act(() =>
         call(`desk-approve:${item.id}:${item.version}`, (key) =>
-          api.approveDeskRequest(branchId, item.id, body, { idempotencyKey: key }, actingRole),
+          api.approveDeskRequest(branchId, item.id, body, actingRole, { idempotencyKey: key }),
         ),
       ),
     );
   };
 
-  const nameOf = (item: DeskRequestItem): string =>
-    item.member && item.staff && item.member.display_name !== item.staff.display_name
-      ? `${item.member.display_name} / ${item.staff.display_name}`
-      : (item.member?.display_name ?? item.staff?.display_name ?? t('desk.noMatch'));
+  const nameOf = (item: DeskRequestItem): string => {
+    const named = (n: string) => n.trim() || t('desk.noName');
+    if (item.member && item.staff && item.member.display_name !== item.staff.display_name)
+      return `${named(item.member.display_name)} / ${named(item.staff.display_name)}`;
+    const one = item.member ?? item.staff;
+    return one ? named(one.display_name) : t('desk.noMatch');
+  };
 
   const decline = (item: DeskRequestItem) =>
     confirm(t('desk.confirmDecline'), () =>
       void act(() =>
         call(`desk-decline:${item.id}:${item.version}`, (key) =>
-          api.declineDeskRequest(branchId, item.id, { idempotencyKey: key }, actingRole),
+          api.declineDeskRequest(branchId, item.id, actingRole, { idempotencyKey: key }),
         ),
       ),
     );

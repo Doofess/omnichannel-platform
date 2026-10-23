@@ -90,11 +90,13 @@ export const he: Record<StringKey, HeEntry> = {
   'deskPending.reference': 'מספר הבקשה שלך', // draft copy
   'deskPending.body': 'הציגו את המסך הזה בקבלה. איש צוות יבדוק תעודה מזהה ואת מספר הבקשה.', // draft copy (plural, form-neutral)
   'deskPending.checkAgain': 'בדיקה חוזרת', // draft copy
+  'deskPending.declined': g('הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.'),
   'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ', // draft copy
 
   'desk.open': 'ממתינים לאישור', // draft copy
   'desk.title': 'ממתינים לאישור', // draft copy
   'desk.empty': 'אף אחד לא ממתין לאישור.', // draft copy
+  'desk.noName': 'לא הוזן שם',
   'desk.noMatch': 'לא נמצאו מנוי או איש צוות עם הטלפון הזה', // draft copy
   'desk.staffBadge': 'צוות', // draft copy
   'desk.approve': 'אישור', // draft copy

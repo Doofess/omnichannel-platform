@@ -193,9 +193,9 @@ export function createApiClient(o: ApiClientOptions) {
     checkAdmission: (b: AdmissionCheckBody, m?: Mutation) => post('/me/admission-checks', AdmissionResult, b, m),
     openDeskRequest: (b: DeskRequestBody, m?: Mutation) => post('/auth/desk-verification', DeskRequestOpened, b, m),
     withdrawDeskRequest: (m?: Mutation) => post('/auth/desk-verification/withdraw', DeskRequestWithdrawn, {}, m),
-    listDeskRequests: (branchId: string, role: ActingRole = 'receptionist') =>
+    listDeskRequests: (branchId: string, role: ActingRole) =>
       one('GET', `/branches/${encodeURIComponent(branchId)}/desk-verifications`, DeskRequestList, { role }),
-    approveDeskRequest: (branchId: string, id: string, b: DeskApproveBody, m?: Mutation, role: ActingRole = 'receptionist') =>
+    approveDeskRequest: (branchId: string, id: string, b: DeskApproveBody, role: ActingRole, m?: Mutation) =>
       post(
         `/branches/${encodeURIComponent(branchId)}/desk-verifications/${encodeURIComponent(id)}/approve`,
         DeskDecision,
@@ -203,7 +203,7 @@ export function createApiClient(o: ApiClientOptions) {
         m,
         role,
       ),
-    declineDeskRequest: (branchId: string, id: string, m?: Mutation, role: ActingRole = 'receptionist') =>
+    declineDeskRequest: (branchId: string, id: string, role: ActingRole, m?: Mutation) =>
       post(
         `/branches/${encodeURIComponent(branchId)}/desk-verifications/${encodeURIComponent(id)}/decline`,
         DeskDecision,

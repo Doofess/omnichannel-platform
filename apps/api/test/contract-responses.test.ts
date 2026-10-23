@@ -47,7 +47,10 @@ afterAll(async () => {
 });
 
 /** Strict twins of the tolerant response schemas. */
-const MeStrict = Me.extend({ branches: z.array(MeBranch.strict()) }).strict();
+// staff_step_up_required is the one undeclared key: pre-plan-12 dev builds parse it (see routes/me.ts).
+const MeStrict = Me.extend({
+  branches: z.array(MeBranch.extend({ staff_step_up_required: z.literal(false) }).strict()),
+}).strict();
 const strict = {
   configuration: AuthConfiguration.strict(),
   preferences: Preferences.strict(),

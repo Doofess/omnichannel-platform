@@ -56,10 +56,12 @@ export const en = {
   'deskPending.body': 'Show this screen at reception. Staff will check your ID and this reference.',
   'deskPending.checkAgain': 'Check again',
   'deskPending.useCode': 'Try a WhatsApp code again',
+  'deskPending.declined': 'Reception declined your request. You can ask again at the desk.',
 
   'desk.open': 'Waiting for approval',
   'desk.title': 'Waiting for approval',
   'desk.empty': 'No one is waiting for approval.',
+  'desk.noName': 'Name not set',
   'desk.noMatch': 'No member or staff with this phone',
   'desk.staffBadge': 'Staff',
   'desk.approve': 'Approve',

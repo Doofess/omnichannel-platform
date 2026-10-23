@@ -133,6 +133,7 @@ describe('GET /me', () => {
         member_id: m.memberId,
         member_active: true,
         staff_roles: [],
+        staff_step_up_required: false,
       },
     ]);
   });
@@ -153,7 +154,7 @@ describe('GET /me', () => {
     expect(((await check.json()) as Envelope).data?.['state']).toBe('pending');
     const data = await me(token);
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'pending', staff_roles: [] },
+      { branch_id: b.branchId, admission: 'pending', staff_roles: [], staff_step_up_required: false },
     ]);
   });
 
@@ -163,18 +164,26 @@ describe('GET /me', () => {
     await owner`update app.member_auth_bindings set revoked_at = now(), revocation_reason = 'test' where account_id = ${m.accountId}`;
     const data = await me(await actorToken(m));
     expect(data['branches']).toEqual([
-      { branch_id: b.branchId, admission: 'revoked', staff_roles: [] },
+      { branch_id: b.branchId, admission: 'revoked', staff_roles: [], staff_step_up_required: false },
     ]);
   });
 
-  it('for staff lists roles, with no extra assurance key (D202)', async () => {
+  it('for staff lists roles; the old-build step-up flag is always false (D202)', async () => {
     const b = await seedBranch();
     const s = await seedStaffActor(b, 'manager', { write: true });
     await owner`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'] }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_step_up_required: false }]);
+  });
+
+  it('every branch carries staff_step_up_required false for pre-plan-12 builds', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'manager', { write: true });
+    const rows = (await me(await actorToken(s)))['branches'] as Record<string, unknown>[];
+    expect(rows).toHaveLength(1);
+    for (const row of rows) expect(row['staff_step_up_required']).toBe(false);
   });
 
   it('omits revoked grants and disabled staff', async () => {

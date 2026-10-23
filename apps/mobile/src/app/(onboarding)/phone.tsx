@@ -12,6 +12,7 @@ import { useSignOutAction } from '../../auth/useSignOutAction';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { pilotBranchId } from '../../env';
 import { useApi } from '../../session/api';
+import { useMe } from '../../session/SessionProvider';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { CodeField } from '../../ui/CodeField';
@@ -36,6 +37,7 @@ export default function Phone() {
   const { pending, run } = useSingleFlight();
   const countdown = useCountdown(0);
   const leaving = useSignOutAction();
+  const declined = useMe().data?.desk_verification?.state === 'declined';
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [input, setInput] = useState('+972');
   const [phone, setPhone] = useState('');
@@ -123,6 +125,7 @@ export default function Phone() {
     <Screen>
       <Text variant="title">{t('phone.title')}</Text>
       <Text variant="muted">{t('phone.neutral')}</Text>
+      {declined ? <Banner kind="error" message={t('deskPending.declined')} /> : null}
       {step === 'phone' ? (
         <TextField
           label={t('phone.field')}

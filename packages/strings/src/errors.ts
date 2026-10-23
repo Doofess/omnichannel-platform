@@ -37,7 +37,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   PHONE_ALREADY_REGISTERED: 'המספר הזה כבר רשום.',
   PHONE_ALREADY_BOUND: 'המספר הזה כבר מקושר לחשבון אחר.',
   PHONE_CHANGE_NOT_ALLOWED: g('לא ניתן להחליף מספר כרגע. פנה לקבלה.', 'לא ניתן להחליף מספר כרגע. פני לקבלה.', 'לא ניתן להחליף מספר כרגע. פנה/י לקבלה.'),
-  DESK_REQUEST_CLOSED: 'הבקשה כבר טופלה או בוטלה. רעננו את הרשימה.',
+  DESK_REQUEST_CLOSED: 'הבקשה הזאת כבר לא פתוחה.', // draft copy
   IDENTITY_BINDING_CONFLICT: g('החשבון הזה כבר מקושר לזהות אחרת. פנה לקבלה.', 'החשבון הזה כבר מקושר לזהות אחרת. פני לקבלה.', 'החשבון הזה כבר מקושר לזהות אחרת. פנה/י לקבלה.'),
   RECOVERY_IN_PROGRESS: 'שחזור החשבון כבר בתהליך.',
   REVOCATION_UNCONFIRMED: 'ביטול הגישה עדיין לא אושר.',
@@ -114,7 +114,7 @@ export const enErrors: Record<ErrorCode, string> = {
   PHONE_ALREADY_REGISTERED: 'This number is already registered.',
   PHONE_ALREADY_BOUND: 'This number is already linked to another account.',
   PHONE_CHANGE_NOT_ALLOWED: 'The number cannot be changed right now. Please contact the front desk.',
-  DESK_REQUEST_CLOSED: 'This request was already handled or withdrawn. Refresh the list.',
+  DESK_REQUEST_CLOSED: 'This request is no longer open.',
   IDENTITY_BINDING_CONFLICT: 'This account is already linked to a different identity. Please contact the front desk.',
   RECOVERY_IN_PROGRESS: 'Account recovery is already in progress.',
   REVOCATION_UNCONFIRMED: 'The access removal has not been confirmed yet.',

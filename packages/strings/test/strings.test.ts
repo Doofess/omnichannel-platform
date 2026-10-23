@@ -22,6 +22,10 @@ describe('catalogs', () => {
     for (const [key, value] of Object.entries(en)) expect(value.length, key).toBeGreaterThan(0);
   });
 
+  it('a closed desk request reads neutrally, for members and staff', () => {
+    expect(errorMessage('DESK_REQUEST_CLOSED', { lang: 'en', form: 'slash' })).toBe('This request is no longer open.');
+  });
+
   it('has Hebrew and English copy for every ErrorCode', () => {
     for (const code of Object.keys(ERROR_HTTP_STATUS) as ErrorCode[]) {
       for (const lang of ['he', 'en'] as const) {

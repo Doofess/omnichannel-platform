@@ -239,3 +239,18 @@ it('D201: the copy says WhatsApp', async () => {
   await toCodeStep();
   expect(screen.getByText(/שלחנו קוד בוואטסאפ/)).toBeTruthy();
 });
+
+it('shows the declined message above the form when reception declined the request', async () => {
+  const declined = {
+    ...meNeedingPhone,
+    desk_verification: { state: 'declined' as const, decided_at: '2026-10-23T08:00:00Z' },
+  };
+  await renderScreen(<Phone />, declined);
+  expect(screen.getByText(he('deskPending.declined'))).toBeTruthy();
+  expect(screen.getByTestId('phone-input')).toBeTruthy();
+});
+
+it('shows no declined message without a declined request', async () => {
+  await renderScreen(<Phone />, meNeedingPhone);
+  expect(screen.queryByText(he('deskPending.declined'))).toBeNull();
+});

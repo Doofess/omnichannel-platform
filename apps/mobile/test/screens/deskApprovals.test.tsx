@@ -94,8 +94,8 @@ it('approving confirms, then sends the member id', async () => {
       PILOT_BRANCH,
       'r1',
       { member_id: 'm1', staff_id: null },
-      { idempotencyKey: expect.any(String) },
       'receptionist',
+      { idempotencyKey: expect.any(String) },
     ),
   );
 });
@@ -110,8 +110,8 @@ it('approving a staff-only row sends the staff id and no member id', async () =>
       PILOT_BRANCH,
       'r3',
       { member_id: null, staff_id: 's1' },
-      { idempotencyKey: expect.any(String) },
       'receptionist',
+      { idempotencyKey: expect.any(String) },
     ),
   );
 });
@@ -126,8 +126,8 @@ it('approving a member who is also staff sends both ids as shown', async () => {
       PILOT_BRANCH,
       'r4',
       { member_id: 'm4', staff_id: 's4' },
-      { idempotencyKey: expect.any(String) },
       'receptionist',
+      { idempotencyKey: expect.any(String) },
     ),
   );
 });
@@ -138,7 +138,7 @@ it('declining confirms, then declines', async () => {
   await renderScreen(<DeskApprovals />, meAs('receptionist'));
   await fireEvent.press(await screen.findByTestId('desk-decline-r2'));
   await waitFor(() =>
-    expect(mockApi.declineDeskRequest).toHaveBeenCalledWith(PILOT_BRANCH, 'r2', { idempotencyKey: expect.any(String) }, 'receptionist'),
+    expect(mockApi.declineDeskRequest).toHaveBeenCalledWith(PILOT_BRANCH, 'r2', 'receptionist', { idempotencyKey: expect.any(String) }),
   );
 });
 
@@ -156,6 +156,18 @@ it('VERSION_CONFLICT reloads the list and shows the error', async () => {
   await fireEvent.press(await screen.findByTestId('desk-approve-r1'));
   await waitFor(() => expect(mockApi.listDeskRequests).toHaveBeenCalledTimes(2));
   expect(await screen.findByRole('alert')).toBeTruthy();
+});
+
+it('an empty display name shows the unnamed text, for a member and for a staff subject', async () => {
+  mockApi.listDeskRequests.mockResolvedValue({
+    items: [
+      { id: 'n1', phone_e164: '+972500000005', requested_at: '2026-10-23T08:00:00Z', reference: 'AAAAAA', member: { id: 'm5', display_name: '' }, staff: null, version: 1 },
+      { id: 'n2', phone_e164: '+972500000006', requested_at: '2026-10-23T09:00:00Z', reference: 'BBBBBB', member: null, staff: { id: 's6', display_name: '' }, version: 1 },
+    ],
+  });
+  await renderScreen(<DeskApprovals />, meAs('receptionist'));
+  await screen.findAllByText(he('desk.noName'));
+  expect(screen.getAllByText(he('desk.noName'))).toHaveLength(2);
 });
 
 it('home links to the approvals for a receptionist and a manager, not for a trainer', async () => {
