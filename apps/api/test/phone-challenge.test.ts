@@ -12,12 +12,12 @@ import {
   seedStaff,
   seedMemberActor,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { DisabledCodeSender, FakeCodeSender, type CodeLocale } from '../src/sms/code-sender.js';
+import { DisabledCodeSender, FakeCodeSender, type CodeLocale } from '../src/verification/code-sender.js';
 import { newUser as rawUser, signToken, testApp } from './support/harness.js';
 
 const { app, db, fake } = testApp();
 const disabled = testApp({ codeSender: new DisabledCodeSender() });
-const padded = testApp({ smsIssueFloorMs: 400 });
+const padded = testApp({ codeIssueFloorMs: 400 });
 /** A channel that never answers: the send outlives its deadline. */
 class HangingCodeSender extends FakeCodeSender {
   override async send(phoneE164: string, code: string, locale: CodeLocale): Promise<void> {
@@ -25,9 +25,9 @@ class HangingCodeSender extends FakeCodeSender {
     return new Promise<never>(() => {});
   }
 }
-const hanging = testApp({ codeSender: new HangingCodeSender(), smsIssueFloorMs: 400, smsSendDeadlineMs: 150 });
+const hanging = testApp({ codeSender: new HangingCodeSender(), codeIssueFloorMs: 400, codeSendDeadlineMs: 150 });
 // The fixed send deadline is far above the floor: the floor's remaining time must bound the wait instead.
-const hangingLong = testApp({ codeSender: new HangingCodeSender(), smsIssueFloorMs: 400, smsSendDeadlineMs: 5000 });
+const hangingLong = testApp({ codeSender: new HangingCodeSender(), codeIssueFloorMs: 400, codeSendDeadlineMs: 5000 });
 afterAll(async () => {
   await db.$client.end({ timeout: 1 });
   await padded.db.$client.end({ timeout: 1 });
@@ -95,9 +95,9 @@ async function expectProblem(res: Response, status: number, code: string) {
   expect((await json(res)).code).toBe(code);
 }
 const clearResend = (accountId: string) =>
-  owner`update app.sms_challenges set resend_after = now() - interval '1 second' where account_id = ${accountId}`;
+  owner`update app.phone_challenges set resend_after = now() - interval '1 second' where account_id = ${accountId}`;
 async function challenge(id: string) {
-  const [r] = await owner`select state, attempts, phone_e164, provider_challenge_id from app.sms_challenges where id = ${id}`;
+  const [r] = await owner`select state, attempts, phone_e164, provider_challenge_id from app.phone_challenges where id = ${id}`;
   return r as { state: string; attempts: number; phone_e164: string; provider_challenge_id: string | null };
 }
 async function account(id: string) {
@@ -107,7 +107,7 @@ async function account(id: string) {
 const sentCount = () => fake.sent.length;
 async function aged(accountId: string, sessionId: string, phone: string, minutes: number, attempts = 0) {
   await owner`
-    insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after, created_at)
+    insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after, created_at)
     values (${accountId}, ${sessionId}, 'phone_attach', ${phone}, 'failed', ${attempts}, ${Math.max(5, attempts)},
             now() - make_interval(mins => ${minutes}) + interval '5 minutes',
             now() - make_interval(mins => ${minutes}) + interval '1 minute',
@@ -202,7 +202,7 @@ describe('POST /auth/phone-challenges', () => {
     fake.failNext('PHONE_ALREADY_BOUND');
     const phone = randomPhone();
     expect((await issue(u, phone)).status).toBe(201);
-    const [r] = await owner`select state from app.sms_challenges where account_id = ${u.userId}`;
+    const [r] = await owner`select state from app.phone_challenges where account_id = ${u.userId}`;
     expect(r?.['state']).toBe('open');
   });
 });
@@ -237,7 +237,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
   });
 
   it('a sender failure on a registered number answers like an unregistered one (no error code oracle)', async () => {
-    for (const code of ['SMS_UNAVAILABLE', 'RATE_LIMITED'] as const) {
+    for (const code of ['CODE_UNAVAILABLE', 'RATE_LIMITED'] as const) {
       const u = await newUser();
       fake.failNext(code);
       const res = await issue(u, randomPhone());
@@ -332,7 +332,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     expect(second.status).toBe(201);
     expect((await json(second)).data?.['challenge_id']).toBe(first.data?.['challenge_id']);
     expect(fake.sent).toHaveLength(0);
-    expect(await owner`select 1 from app.sms_challenges where account_id = ${u.userId}`).toHaveLength(1);
+    expect(await owner`select 1 from app.phone_challenges where account_id = ${u.userId}`).toHaveLength(1);
   });
 
   it('a number staff register after the first issue is sent to on a new issue once the wait is over', async () => {
@@ -387,7 +387,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
   it('stores only a digest of the code, never the code', async () => {
     const u = await newUser();
     const { id } = await issued(u);
-    const [r] = await owner`select code_digest, to_jsonb(c)::text as dump from app.sms_challenges c where id = ${id}`;
+    const [r] = await owner`select code_digest, to_jsonb(c)::text as dump from app.phone_challenges c where id = ${id}`;
     expect(Buffer.from(r?.['code_digest'] as Uint8Array)).toHaveLength(32);
     expect(r?.['dump']).not.toContain('123456');
   });
@@ -470,7 +470,7 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
   it('an expired challenge is CHALLENGE_EXPIRED', async () => {
     const u = await newUser();
     const { id, phone } = await issued(u);
-    await owner`update app.sms_challenges set expires_at = now() - interval '1 second' where id = ${id}`;
+    await owner`update app.phone_challenges set expires_at = now() - interval '1 second' where id = ${id}`;
     await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
     expect((await challenge(id)).attempts).toBe(0);
     expect((await account(u.userId)).verified_phone_e164).toBeNull();
@@ -515,7 +515,7 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
       return { a, b, c, id, key };
     }
 
-    /** A paused number gets no new sends either (no useless paid SMS), and the answer is the same for any number (D181). */
+    /** A paused number gets no new sends either (no useless paid send), and the answer is the same for any number (D181). */
     async function expectNoSend(phone: string) {
       const d = await newUser();
       fake.reset();
@@ -524,7 +524,7 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
       expect(Number(res.headers.get('retry-after')) % 3600).toBe(0);
       expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
       expect(sentCount()).toBe(0);
-      const [row] = await owner`select count(*)::int as n from app.sms_challenges where account_id = ${d.userId}`;
+      const [row] = await owner`select count(*)::int as n from app.phone_challenges where account_id = ${d.userId}`;
       expect(row?.['n']).toBe(0);
     }
 
@@ -533,7 +533,7 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
       const { a, b, c, id, key } = await capSequence(phone);
       await expectNoSend(phone);
       // the pause is a rate limit, not a verdict: age the failed checks out and the same key goes through
-      await owner`update app.sms_challenges set created_at = created_at - interval '25 hours'
+      await owner`update app.phone_challenges set created_at = created_at - interval '25 hours'
                   where account_id in (${a.userId}, ${b.userId})`;
       const res = await verify(c, id, '123456', key);
       expect(res.status).toBe(200);
@@ -566,17 +566,6 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
       const results = await Promise.all(users.map((u, i) => verify(u, ids[i]!, '000000')));
       expect(results.map((r) => r.status).sort()).toEqual([401, 429, 429]);
     });
-  });
-
-  it('a staff step-up challenge id is NOT_FOUND on the phone route', async () => {
-    const u = await newUser();
-    const b = await seedBranch();
-    const [row] = await owner`
-      insert into app.sms_challenges (account_id, session_id, purpose, branch_id, phone_e164, expires_at, resend_after)
-      values (${u.userId}, ${u.sessionId}, 'staff_step_up', ${b.branchId}, ${randomPhone()},
-              now() + interval '5 minutes', now() + interval '1 minute')
-      returning id`;
-    await expectProblem(await verify(u, row?.['id'] as string, '123456'), 404, 'NOT_FOUND');
   });
 
   it("another account's challenge is NOT_FOUND", async () => {
@@ -721,7 +710,7 @@ describe('send limits', () => {
     const res = await issue(u, phone, key);
     expect(res.status).toBe(201);
     expect(res.headers.get('retry-after')).toBeNull();
-    const [r] = await owner`select state from app.sms_challenges where account_id = ${u.userId}`;
+    const [r] = await owner`select state from app.phone_challenges where account_id = ${u.userId}`;
     expect(r?.['state']).toBe('open');
   });
 
@@ -759,7 +748,7 @@ describe('send limits', () => {
     const statuses = results.map((r) => r.status).sort();
     expect(statuses).toEqual([201, 429, 429, 429, 429, 429, 429, 429]);
     expect(sentCount()).toBe(1);
-    const [n] = await owner`select count(*)::int as n from app.sms_challenges where account_id = ${u.userId}`;
+    const [n] = await owner`select count(*)::int as n from app.phone_challenges where account_id = ${u.userId}`;
     expect(n?.['n']).toBe(1);
   });
 
@@ -788,10 +777,10 @@ describe('without a channel', () => {
     const key = randomUUID();
     const phone = randomPhone();
     expect((await issue(u, phone, key, disabled.app)).status).toBe(201);
-    const rows = await owner`select state from app.sms_challenges where account_id = ${u.userId}`;
+    const rows = await owner`select state from app.phone_challenges where account_id = ${u.userId}`;
     expect(rows.map((r) => r['state'])).toEqual(['open']);
     expect((await issue(u, phone, key, disabled.app)).status).toBe(201);
-    expect(await owner`select 1 from app.sms_challenges where account_id = ${u.userId}`).toHaveLength(1);
+    expect(await owner`select 1 from app.phone_challenges where account_id = ${u.userId}`).toHaveLength(1);
   });
 
   it('a brand-new account can issue (the session is registered on first sight)', async () => {

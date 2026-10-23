@@ -21,7 +21,7 @@ const EnvSchema = z
     ),
     VERIFY_MODE: z.enum(['whatsapp', 'dev', 'disabled', 'fake']),
     // base64 of at least 32 bytes: HMAC key for the stored code digests (D200). Required for whatsapp and dev;
-    // disabled and fake make a random one at start-up. Unknown keys (stale values from the previous SMS provider) are ignored.
+    // disabled and fake make a random one at start-up. Unknown keys (stale values from a previous code provider) are ignored.
     VERIFY_CODE_KEY: z.string().optional(),
     // Meta WhatsApp Cloud API (D200). The three values are required when VERIFY_MODE=whatsapp; the Graph version has a default.
     WHATSAPP_ACCESS_TOKEN: z.string().optional(),

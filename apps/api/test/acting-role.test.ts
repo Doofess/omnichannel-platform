@@ -4,6 +4,8 @@ import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   seedBranch,
   seedBranchIn,
+  seedMember,
+  registerPhone,
   seedMemberActor,
   seedSession,
   seedStaffActor,
@@ -85,7 +87,7 @@ describe('acting-role resolution', () => {
     await expectProblem(await whoami(member, b.branchId, 'manager'), 403, 'STAFF_GRANT_REQUIRED');
     // A pure account with no staff or member rows at all.
     const accountId = await seedAccount();
-    const bare: Actor = { accountId, sessionId: await seedSession(accountId, { staffAssurance: 'sms' }), role: 'account' };
+    const bare: Actor = { accountId, sessionId: await seedSession(accountId), role: 'account' };
     for (const role of ['manager', 'trainer', 'consultant', 'receptionist']) {
       await expectProblem(await whoami(bare, b.branchId, role), 403, 'STAFF_GRANT_REQUIRED');
     }
@@ -116,18 +118,36 @@ describe('acting-role resolution', () => {
 
   it('D202: a staff session that never stepped up is authorized when the verified phone matches', async () => {
     const b = await fixtureBranch();
-    const staff = await seedStaffActor(b, 'receptionist', { assurance: 'none' });
+    const staff = await seedStaffActor(b, 'receptionist');
     expect((await whoami(staff, b.branchId, 'receptionist')).status).toBe(200);
   });
 
   it('D202: a verified phone that differs from the staff phone → 403 STAFF_PHONE_MISMATCH, at once', async () => {
     const b = await fixtureBranch();
-    const staff = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    const staff = await seedStaffActor(b, 'manager', { write: true });
     expect((await whoami(staff, b.branchId, 'manager')).status).toBe(200);
     await owner`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${staff.staffId!}`;
     await expectProblem(await whoami(staff, b.branchId, 'manager'), 403, 'STAFF_PHONE_MISMATCH');
     const other = await seedStaffActor(b, 'manager', { write: true, staffPhone: randomPhone() });
     await expectProblem(await whoami(other, b.branchId, 'manager'), 403, 'STAFF_PHONE_MISMATCH');
+  });
+
+  it('a staff account whose phone mismatches the staff phone still acts as a member: 200 for member reads, 403 for staff', async () => {
+    const b = await fixtureBranch();
+    const staff = await seedStaffActor(b, 'manager', { write: true, staffPhone: randomPhone() });
+    // the same account is also a member of the branch (bound with its own verified phone)
+    const { memberId } = await seedMember(b, { phone: staff.phone! });
+    await registerPhone(b, memberId);
+    await owner`
+      insert into app.member_auth_bindings
+        (organization_id, branch_id, member_id, account_id, verified_phone_e164, phone_proof_revision,
+         registry_revision, bound_at)
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${staff.accountId}, ${staff.phone!}, 1, 1, now())`;
+    const token = await tokenFor(staff);
+    const meRes = await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } });
+    expect(meRes.status).toBe(200);
+    expect((await whoami(staff, b.branchId, 'member')).status).toBe(200);
+    await expectProblem(await whoami(staff, b.branchId, 'manager'), 403, 'STAFF_PHONE_MISMATCH');
   });
 
   it('D202: no verified phone → 403 PHONE_NOT_VERIFIED', async () => {

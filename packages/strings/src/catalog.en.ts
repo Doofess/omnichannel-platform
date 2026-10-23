@@ -6,7 +6,7 @@ export const en = {
   'common.loading': 'Loading…',
   'common.networkError': 'No connection. Check your internet and try again.',
   'common.unexpectedError': 'Something went wrong. Please try again.',
-  'common.tryAgainIn': 'Try again in {seconds} seconds',
+  'common.tryAgainIn': 'You can try again in {seconds} s',
 
   'signIn.title': 'Sign in',
   'signIn.google': 'Continue with Google',
@@ -25,7 +25,7 @@ export const en = {
 
   'formOfAddress.title': 'How should we address you?',
   'formOfAddress.subtitle':
-    'This only chooses the Hebrew wording. Nobody else sees it, and you can change it later in Account.',
+    'This only sets the Hebrew wording. You can change it any time in Account.',
   'formOfAddress.masculine': 'Masculine',
   'formOfAddress.feminine': 'Feminine',
   'formOfAddress.preferNotToSay': 'Prefer not to say',
@@ -40,13 +40,13 @@ export const en = {
   'phone.verify': 'Verify',
   'phone.resend': 'Resend code',
   'phone.changeNumber': 'Change number',
-  'phone.deskInstead': "Didn't get a code? Verify at the desk",
+  'phone.deskInstead': "Didn't get a code? Verify at reception",
   'phone.wrongCode': 'The code is wrong. Check it and try again.',
   'phone.checkFailed': 'We could not check the code. Request a new one.',
 
   'pending.title': 'Your account is awaiting approval',
   'pending.body':
-    'Your number is not registered at the branch yet. Please contact the front desk to complete registration.',
+    'Your number is not registered at the branch yet. Please contact reception to complete registration.',
   'pending.whatsapp': 'Message the branch on WhatsApp',
   'pending.checkAgain': 'Check again',
   'pending.stillPending': 'Your number is still not registered.',
@@ -56,11 +56,15 @@ export const en = {
   'deskPending.body': 'Show this screen at reception. Staff will check your ID and this reference.',
   'deskPending.checkAgain': 'Check again',
   'deskPending.useCode': 'Try a WhatsApp code again',
+  'deskPending.declined': 'Reception declined your request. You can ask again at reception.',
+  'deskPending.expired': 'Your reception request expired after 24 hours. You can send a new one.',
 
   'desk.open': 'Waiting for approval',
   'desk.title': 'Waiting for approval',
   'desk.empty': 'No one is waiting for approval.',
-  'desk.noMember': 'No member with this phone',
+  'desk.noName': 'Name not set',
+  'desk.noMatch': 'No member or staff with this phone',
+  'desk.staffBadge': 'Staff',
   'desk.approve': 'Approve',
   'desk.decline': 'Decline',
   'desk.confirmApprove': 'Approve {name}? Check their ID and that their screen shows {reference}.',

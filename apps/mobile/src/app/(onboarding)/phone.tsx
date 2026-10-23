@@ -12,6 +12,7 @@ import { useSignOutAction } from '../../auth/useSignOutAction';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { pilotBranchId } from '../../env';
 import { useApi } from '../../session/api';
+import { useMe } from '../../session/SessionProvider';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { CodeField } from '../../ui/CodeField';
@@ -36,6 +37,9 @@ export default function Phone() {
   const { pending, run } = useSingleFlight();
   const countdown = useCountdown(0);
   const leaving = useSignOutAction();
+  const deskState = useMe().data?.desk_verification?.state;
+  const declined = deskState === 'declined';
+  const expired = deskState === 'expired';
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [input, setInput] = useState('+972');
   const [phone, setPhone] = useState('');
@@ -100,7 +104,7 @@ export default function Phone() {
         }
       } catch (e) {
         // The server ended the challenge: the outcome of the check is unknown, so only a new code can go on (D198).
-        setError(isApiProblem(e) && e.code === 'SMS_UNAVAILABLE' ? t('phone.checkFailed') : errorText(e));
+        setError(isApiProblem(e) && e.code === 'CODE_UNAVAILABLE' ? t('phone.checkFailed') : errorText(e));
         return;
       }
       const outcome = await checkAdmission();
@@ -123,6 +127,8 @@ export default function Phone() {
     <Screen>
       <Text variant="title">{t('phone.title')}</Text>
       <Text variant="muted">{t('phone.neutral')}</Text>
+      {declined ? <Banner kind="error" message={t('deskPending.declined')} /> : null}
+      {expired ? <Banner kind="error" message={t('deskPending.expired')} /> : null}
       {step === 'phone' ? (
         <TextField
           label={t('phone.field')}

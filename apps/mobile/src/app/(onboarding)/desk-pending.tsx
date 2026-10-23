@@ -23,7 +23,8 @@ export default function DeskPending() {
   const call = useIdempotentCall();
   const { pending, run } = useSingleFlight();
   const leaving = useSignOutAction();
-  const desk = useMe().data?.desk_verification;
+  const deskState = useMe().data?.desk_verification;
+  const desk = deskState?.state === 'open' ? deskState : null;
   const [error, setError] = useState<string | null>(null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['me'] });

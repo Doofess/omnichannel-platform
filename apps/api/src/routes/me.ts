@@ -88,7 +88,10 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         phone_verification_required: account.phone_ok !== true,
         verified_phone_e164: account.verified_phone_e164,
         desk_verification: desk[0]?.r ?? null,
-        branches: branches[0]?.r ?? [],
+        branches: ((branches[0]?.r ?? []) as Record<string, unknown>[]).map((b) => ({
+          ...b,
+          staff_step_up_required: false, // naming-guard: allow — remove at the first store release (pre-plan-12 dev builds parse it)
+        })),
         capabilities: [],
         passkey_enrollment_available: false,
       };

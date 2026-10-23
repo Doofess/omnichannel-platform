@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { codeDigest, codeMatches, newCode, unguessable } from '../src/sms/codes.js';
+import { codeDigest, codeMatches, newCode, unguessable } from '../src/verification/codes.js';
 
 const key = randomBytes(32);
 const id = '11111111-1111-4111-8111-111111111111';

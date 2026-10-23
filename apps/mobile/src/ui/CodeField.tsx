@@ -8,7 +8,7 @@ export type CodeFieldProps = {
   testID?: string;
 };
 
-/** One-time code entry: digits only, with SMS autofill hints. The code is never logged. */
+/** One-time code entry: digits only, with one-time-code autofill hints. The code is never logged. */
 export function CodeField({ length, value, onChange, testID }: CodeFieldProps) {
   const { colors } = useTheme();
   return (
@@ -19,7 +19,7 @@ export function CodeField({ length, value, onChange, testID }: CodeFieldProps) {
       maxLength={length}
       keyboardType="number-pad"
       textContentType="oneTimeCode"
-      autoComplete="sms-otp"
+      autoComplete="one-time-code"
       autoCorrect={false}
       style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
     />

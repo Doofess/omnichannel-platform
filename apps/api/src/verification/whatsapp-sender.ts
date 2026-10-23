@@ -23,7 +23,7 @@ function metaCode(body: unknown): number | null {
 /**
  * Delivers the code as a WhatsApp authentication template through the Meta Cloud API (D200). Codes only. The code is the
  * template's body parameter and, for the copy-code button, its url-button parameter (at most 15 characters).
- * A failure throws SMS_UNAVAILABLE after logging the HTTP status and Meta's numeric error code, never the code, the
+ * A failure throws CODE_UNAVAILABLE after logging the HTTP status and Meta's numeric error code, never the code, the
  * phone, the token or the response body.
  */
 export class WhatsAppCodeSender implements CodeSender {
@@ -78,7 +78,7 @@ export class WhatsAppCodeSender implements CodeSender {
     }
     if (!ok) {
       console.error(JSON.stringify({ level: 'error', event: 'whatsapp_send_failed', status, meta_code: meta }));
-      throw new DomainError('SMS_UNAVAILABLE');
+      throw new DomainError('CODE_UNAVAILABLE');
     }
   }
 }

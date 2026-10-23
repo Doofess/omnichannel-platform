@@ -37,6 +37,8 @@ interface ListedRow extends Record<string, unknown> {
   reference: string;
   member_id: string | null;
   member_name: string | null;
+  staff_id: string | null;
+  staff_name: string | null;
   version: number;
 }
 
@@ -106,7 +108,8 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const rows = await withActor(deps.db, actor, async (tx) => {
       try {
         return await tx.execute<ListedRow>(sql`
-          select id, phone_e164, requested_at, reference, member_id, member_name, version::int as version
+          select id, phone_e164, requested_at, reference, member_id, member_name, staff_id, staff_name,
+                 version::int as version
           from app.desk_requests_open()`);
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
@@ -119,6 +122,7 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         requested_at: iso(r.requested_at),
         reference: r.reference,
         member: r.member_id === null ? null : { id: r.member_id, display_name: r.member_name ?? '' },
+        staff: r.staff_id === null ? null : { id: r.staff_id, display_name: r.staff_name ?? '' },
         version: r.version,
       })),
     });
@@ -131,7 +135,7 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     return runIdempotent(c, 'desk_request.approve', { id, ...body }, async (tx) => {
       const data = await callJson(
         tx,
-        sql`select app.desk_request_approve(${id}::uuid, ${body.member_id}::uuid) as r`,
+        sql`select app.desk_request_approve(${id}::uuid, ${body.member_id}::uuid, ${body.staff_id}::uuid) as r`,
       );
       return { status: 200, data };
     });

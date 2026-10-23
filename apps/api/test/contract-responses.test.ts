@@ -47,7 +47,10 @@ afterAll(async () => {
 });
 
 /** Strict twins of the tolerant response schemas. */
-const MeStrict = Me.extend({ branches: z.array(MeBranch.strict()) }).strict();
+// staff_step_up_required is the one undeclared key: pre-plan-12 dev builds parse it (see routes/me.ts).
+const MeStrict = Me.extend({
+  branches: z.array(MeBranch.extend({ staff_step_up_required: z.literal(false) }).strict()),
+}).strict();
 const strict = {
   configuration: AuthConfiguration.strict(),
   preferences: Preferences.strict(),
@@ -106,7 +109,7 @@ describe('account routes', () => {
     const m = await parsed(await send('GET', '/me', await tokenFor(member)), 200, Ok(MeStrict));
     expect(m.data.branches[0]).toMatchObject({ branch_id: b.branchId, admission: 'admitted' });
 
-    const staff = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    const staff = await seedStaffActor(b, 'manager', { write: true });
     const s = await parsed(await send('GET', '/me', await tokenFor(staff)), 200, Ok(MeStrict));
     expect(s.data.branches[0]?.staff_roles).toEqual(['manager']);
     for (const role of s.data.branches[0]?.staff_roles ?? []) expect(STAFF_ROLES).toContain(role);

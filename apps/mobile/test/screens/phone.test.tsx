@@ -208,7 +208,7 @@ it('never logs the code or the tokens', async () => {
 });
 
 it('a check that cannot be completed asks for a new code', async () => {
-  mockApi.verifyPhoneChallenge.mockRejectedValue(new ApiProblem({ status: 503, code: 'SMS_UNAVAILABLE', message: 'x' }));
+  mockApi.verifyPhoneChallenge.mockRejectedValue(new ApiProblem({ status: 503, code: 'CODE_UNAVAILABLE', message: 'x' }));
   await toCodeStep();
   await enterCode();
   await fireEvent.press(screen.getByTestId('verify'));
@@ -238,4 +238,30 @@ it('D201: the desk option is hidden during the resend wait, then opens a request
 it('D201: the copy says WhatsApp', async () => {
   await toCodeStep();
   expect(screen.getByText(/שלחנו קוד בוואטסאפ/)).toBeTruthy();
+});
+
+it('shows the declined message above the form when reception declined the request', async () => {
+  const declined = {
+    ...meNeedingPhone,
+    desk_verification: { state: 'declined' as const, decided_at: '2026-10-23T08:00:00Z' },
+  };
+  await renderScreen(<Phone />, declined);
+  expect(screen.getByText(he('deskPending.declined'))).toBeTruthy();
+  expect(screen.getByTestId('phone-input')).toBeTruthy();
+});
+
+it('shows the expired message above the form when the desk request expired', async () => {
+  const expired = {
+    ...meNeedingPhone,
+    desk_verification: { state: 'expired' as const, requested_at: '2026-10-22T08:00:00Z' },
+  };
+  await renderScreen(<Phone />, expired);
+  expect(screen.getByText(he('deskPending.expired'))).toBeTruthy();
+  expect(screen.queryByText(he('deskPending.declined'))).toBeNull();
+  expect(screen.getByTestId('phone-input')).toBeTruthy();
+});
+
+it('shows no declined message without a declined request', async () => {
+  await renderScreen(<Phone />, meNeedingPhone);
+  expect(screen.queryByText(he('deskPending.declined'))).toBeNull();
 });

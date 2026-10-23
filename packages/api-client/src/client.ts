@@ -42,7 +42,7 @@ export interface ApiClientOptions {
   onProblem?: (problem: ApiProblem) => void;
   /**
    * Gives up on a request that has not fully answered after this long. A stalled connection never ends on its own
-   * on Android. Keep it well above the server's 2.5 s SMS response floor. Default 30000.
+   * on Android. Keep it well above the server's 2.5 s code-issue response floor. Default 30000.
    */
   timeoutMs?: number;
 }
@@ -193,9 +193,9 @@ export function createApiClient(o: ApiClientOptions) {
     checkAdmission: (b: AdmissionCheckBody, m?: Mutation) => post('/me/admission-checks', AdmissionResult, b, m),
     openDeskRequest: (b: DeskRequestBody, m?: Mutation) => post('/auth/desk-verification', DeskRequestOpened, b, m),
     withdrawDeskRequest: (m?: Mutation) => post('/auth/desk-verification/withdraw', DeskRequestWithdrawn, {}, m),
-    listDeskRequests: (branchId: string, role: ActingRole = 'receptionist') =>
+    listDeskRequests: (branchId: string, role: ActingRole) =>
       one('GET', `/branches/${encodeURIComponent(branchId)}/desk-verifications`, DeskRequestList, { role }),
-    approveDeskRequest: (branchId: string, id: string, b: DeskApproveBody, m?: Mutation, role: ActingRole = 'receptionist') =>
+    approveDeskRequest: (branchId: string, id: string, b: DeskApproveBody, role: ActingRole, m?: Mutation) =>
       post(
         `/branches/${encodeURIComponent(branchId)}/desk-verifications/${encodeURIComponent(id)}/approve`,
         DeskDecision,
@@ -203,7 +203,7 @@ export function createApiClient(o: ApiClientOptions) {
         m,
         role,
       ),
-    declineDeskRequest: (branchId: string, id: string, m?: Mutation, role: ActingRole = 'receptionist') =>
+    declineDeskRequest: (branchId: string, id: string, role: ActingRole, m?: Mutation) =>
       post(
         `/branches/${encodeURIComponent(branchId)}/desk-verifications/${encodeURIComponent(id)}/decline`,
         DeskDecision,

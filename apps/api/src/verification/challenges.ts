@@ -49,13 +49,13 @@ export async function startChallenge(
     if (current != null && current !== input.phoneE164) throw new DomainError('PHONE_CHANGE_NOT_ALLOWED');
   }
   const gate = await tx.execute<{ wait: number }>(
-    sql`select app.sms_issue_wait(${input.purpose}, ${input.phoneE164}, ${MAX_PER_HOUR}) as wait`,
+    sql`select app.code_issue_wait(${input.purpose}, ${input.phoneE164}, ${MAX_PER_HOUR}) as wait`,
   );
   let wait = Number(gate[0]?.wait ?? 0);
   if (input.purpose === 'phone_attach') {
     // A number paused by the failed-check cap gets no new, useless paid codes either (D198).
     const checks = await tx.execute<{ wait: number }>(
-      sql`select app.sms_phone_check_wait(${input.phoneE164}, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
+      sql`select app.code_phone_check_wait(${input.phoneE164}, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
     );
     wait = Math.max(wait, Number(checks[0]?.wait ?? 0));
   }
@@ -64,7 +64,7 @@ export async function startChallenge(
   const id = randomUUID();
   const digest = input.codeDigestFor(id);
   const rows = await tx.execute<{ id: string; expires_at: string; resend_after: string }>(sql`
-    insert into app.sms_challenges
+    insert into app.phone_challenges
       (id, account_id, session_id, purpose, branch_id, phone_e164, code_digest, max_attempts, expires_at, resend_after)
     values (${id}::uuid, app.ctx_account(), app.ctx_session(), ${input.purpose}, ${input.branchId ?? null}::uuid,
             ${input.phoneE164}, ${digest}, ${MAX_ATTEMPTS},
@@ -84,13 +84,13 @@ export async function startChallenge(
  */
 export async function beginAttempt(tx: Tx, id: string, purpose: Purpose): Promise<Attempt> {
   const seen = await tx.execute<{ purpose: string }>(
-    sql`select purpose from app.sms_challenges where id = ${id}::uuid`,
+    sql`select purpose from app.phone_challenges where id = ${id}::uuid`,
   );
   if (seen[0] === undefined || seen[0].purpose !== purpose) throw new DomainError('NOT_FOUND');
   // The per-number failed-check cap (D198). It takes the per-phone lock, held to the end of this transaction, so
   // the check below and the increment that follows are one step: concurrent checks cannot all slip under the cap.
   const gate = await tx.execute<{ wait: number }>(
-    sql`select app.sms_check_wait(${id}::uuid, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
+    sql`select app.code_check_wait(${id}::uuid, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
   );
   const wait = Number(gate[0]?.wait ?? 0);
   if (wait > 0) throw new RetryableError('RATE_LIMITED', wait, 'Too many code checks');
@@ -102,7 +102,7 @@ export async function beginAttempt(tx: Tx, id: string, purpose: Purpose): Promis
     branch_id: string | null;
     code_digest: Buffer | null;
   }>(sql`
-    update app.sms_challenges
+    update app.phone_challenges
     set attempts = attempts + 1
     where id = ${id}::uuid and purpose = ${purpose} and state = 'open'
       and expires_at > now() and attempts < max_attempts
@@ -122,14 +122,14 @@ export async function beginAttempt(tx: Tx, id: string, purpose: Purpose): Promis
 /** open to verified, once. A challenge already used or failed is CHALLENGE_EXPIRED. */
 export async function markVerified(tx: Tx, id: string): Promise<void> {
   const rows = await tx.execute<{ id: string }>(
-    sql`update app.sms_challenges set state = 'verified' where id = ${id}::uuid and state = 'open' returning id`,
+    sql`update app.phone_challenges set state = 'verified' where id = ${id}::uuid and state = 'open' returning id`,
   );
   if (rows[0] === undefined) throw new DomainError('CHALLENGE_EXPIRED');
 }
 
 /** open to failed; a no-op on a challenge that is already terminal. */
 export async function markFailed(tx: Tx, id: string): Promise<void> {
-  await tx.execute(sql`update app.sms_challenges set state = 'failed' where id = ${id}::uuid and state = 'open'`);
+  await tx.execute(sql`update app.phone_challenges set state = 'failed' where id = ${id}::uuid and state = 'open'`);
 }
 
 /** A rejected issue ends its challenge. */

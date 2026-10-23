@@ -8,7 +8,6 @@ export const SIGNUP_METHODS = ['google', 'email_password', 'apple'] as const;
 export const STAFF_ROLES = ['trainer', 'consultant', 'receptionist', 'manager'] as const;
 export const ADMISSION_STATES = ['admitted', 'pending', 'revoked'] as const;
 export const NOTIFICATION_KINDS = ['appointment'] as const;
-export const CHALLENGE_METHODS = ['sms', 'passkey'] as const;
 
 const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 
@@ -29,14 +28,26 @@ export const MeBranch = z.object({
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
-/** The caller's open desk verification request (D201). */
-export const MeDeskVerification = z.object({
+/** The caller's open desk verification request (D201). `state` is absent from an older server: it reads as open. */
+export const MeDeskOpen = z.object({
+  state: z.literal('open').default('open'),
   branch_id: z.string(),
   phone_e164: z.string(),
   requested_at: z.string(),
   /** Six characters the member's screen and the staff row both show; staff match them before approving. */
   reference: z.string(),
 });
+/** The caller's latest request was declined at the desk within the last 24 hours and none is open. */
+export const MeDeskDeclined = z.object({
+  state: z.literal('declined'),
+  decided_at: z.string(),
+});
+/** The caller's latest request stayed open past its 24 hours: it expired, and the member may send a new one. */
+export const MeDeskExpired = z.object({
+  state: z.literal('expired'),
+  requested_at: z.string(),
+});
+export const MeDeskVerification = z.union([MeDeskDeclined, MeDeskExpired, MeDeskOpen]);
 export type MeDeskVerification = z.output<typeof MeDeskVerification>;
 
 export const Me = z.object({
@@ -49,7 +60,7 @@ export const Me = z.object({
   /** The number the account verified, or null. The API holds it; the app reads it from here. Absent (an older
    *  server, e.g. after a rollback) reads as null. */
   verified_phone_e164: z.string().nullable().default(null),
-  /** The open desk request while the account has no verified phone. Absent (an older server) reads as null. */
+  /** The open, just declined or expired desk request while the account has no verified phone. Absent reads as null. */
   desk_verification: MeDeskVerification.nullable().default(null),
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),
@@ -101,13 +112,15 @@ export const DeskRequestWithdrawn = z.object({ state: open(['withdrawn']) });
 export type DeskRequestWithdrawn = z.output<typeof DeskRequestWithdrawn>;
 
 /** One waiting request as the receptionist or manager sees it. `member` is the branch's registered member for the
- *  phone, or null when the phone names none. */
+ *  phone, or null when the phone names none; `staff` is the organization's staff member recorded with the phone
+ *  (active, with a live grant in the branch, not linked to another account), or null (D203). */
 export const DeskRequestItem = z.object({
   id: z.string(),
   phone_e164: z.string(),
   requested_at: z.string(),
   reference: z.string(),
   member: z.object({ id: z.string(), display_name: z.string() }).nullable(),
+  staff: z.object({ id: z.string(), display_name: z.string() }).nullable(),
   version: z.number().int(),
 });
 export type DeskRequestItem = z.output<typeof DeskRequestItem>;
@@ -117,7 +130,8 @@ export type DeskRequestList = z.output<typeof DeskRequestList>;
 
 export const DeskDecision = z.object({
   state: open(['approved', 'declined']),
-  member_id: z.string().optional(),
+  member_id: z.string().nullable().optional(),
+  staff_id: z.string().nullable().optional(),
 });
 export type DeskDecision = z.output<typeof DeskDecision>;
 

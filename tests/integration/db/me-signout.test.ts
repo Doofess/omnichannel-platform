@@ -40,7 +40,7 @@ describe('app.me_branches()', () => {
         staff_roles: [],
       },
     ]);
-    const s = await seedStaffActor(b, 'manager', { assurance: 'none' });
+    const s = await seedStaffActor(b, 'manager');
     expect(await branches(s)).toEqual([
       { branch_id: b.branchId, staff_roles: ['manager'] },
     ]);
