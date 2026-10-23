@@ -11,4 +11,5 @@ Further planning:
 - [Weekly layout suggestions only](WEEKLY_LAYOUTS.md)
 - [Existing UI libraries and assets](UI_LIBRARIES_AND_ASSETS.md)
 - [Appointment colours](APPOINTMENT_COLOURS.md) (first-pilot research behind D210; recommendations are proposals)
+- [Israeli holidays on the calendar](ISRAELI_HOLIDAYS.md) (first-pilot research behind D212: data source licences, observance list with 2026-2027 dates, display patterns)
 - [Branch map and member WhatsApp contact](../BRANCH_INFORMATION.md)

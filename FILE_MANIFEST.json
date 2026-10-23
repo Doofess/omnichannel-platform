@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 77835,
-      "sha256": "c172e8c476256d86da0c581359e6bcd2dc37dc6f934267e8a625e437636d3ecd"
+      "bytes": 80469,
+      "sha256": "9c26dfbc2da6cbae48b77df8ddd2295f3198eab2a3faee8be3a3b994bd2c3470"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 24408,
-      "sha256": "c8765df1985e4e387bd16bf7bd258e44e2fe56d439a30357ff216e856927849f"
+      "bytes": 25197,
+      "sha256": "769c764e54bc15fcea2fd9a32d9e68f6db9ab6cc0ebfe4538248e40acee61718"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -725,8 +725,8 @@
     },
     {
       "path": "docs/research/README.md",
-      "bytes": 1059,
-      "sha256": "acace8dfd401886865175d39dff70d276ee2e73e5666074e9e2a6c56af43f6fb"
+      "bytes": 1230,
+      "sha256": "16511f75cb0dd49b0aac8f1968a749227dd3d77b6c530219ffc2fbecef93612f"
     },
     {
       "path": "docs/research/TRAINING_PROGRAMS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 30204,
-      "sha256": "5e4b7616a87dff1a0f80d13fa831638b0a49a5d08a2b427d430d724cd731376c"
+      "bytes": 30513,
+      "sha256": "f9f9f54583d0b6063409010cb257ac91ca6bd16d375971fc88f86fc8c10897bc"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 92825,
-      "sha256": "f92f9ee2678f3153f86ffeadc25f62eff71823348e277f6ffd5311f46c088575"
+      "bytes": 93914,
+      "sha256": "87e8f54342b63f9347595dd810038fe1b5b75dcd9a2bd0370aaf1fa23244553c"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -2122,6 +2122,11 @@
       "path": "docs/research/APPOINTMENT_COLOURS.md",
       "bytes": 24197,
       "sha256": "f7d9488080f5ab224d7110b3ee3cef815e24f874ad89e192098198e96971b6fd"
+    },
+    {
+      "path": "docs/research/ISRAELI_HOLIDAYS.md",
+      "bytes": 29611,
+      "sha256": "56dc20e481ac19d2dbba1c9cb32c7cecd78a55c6ede17d360126641fa6fae9ad"
     }
   ]
 }

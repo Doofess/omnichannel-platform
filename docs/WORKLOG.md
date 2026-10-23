@@ -487,3 +487,15 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Proposals awaiting the user:** the six-colour palette and type defaults (Blue, Teal, Berry); tinted blocks with a leading bar; the picker placement.
 
 **Verification:** docs only; no code changed. No device testing of colours or glass.
+
+## 2026-10-23 — Claude: Israeli holidays on the calendar (D212)
+
+**Changed:** `docs/DECISIONS.md` (D212), `docs/research/ISRAELI_HOLIDAYS.md` (new, Sonnet research), `docs/research/README.md`, `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`, this log.
+
+**Decision source:** the user's request for Israeli holidays and dates on every user's calendar; answers: first pilot; Hebrew date only on days remembered by it (ט׳ באב); holidays, eves, memorial days; add Tu BiShvat, Lag BaOmer, Tu B'Av, Rabin Memorial Day and the Swords of Iron memorial day; omit Shushan Purim for Tel Aviv.
+
+**Claude rulings:** reviewed per-year table generated offline (Hebcal is GPL; it must not ship in the apps); "(נדחה)" on shifted days; neutral text markers; short Hebrew names (יום השואה והגבורה, יום הזיכרון).
+
+**To recheck:** the Swords of Iron memorial day's official date and status; Rabin Memorial Day shift rules.
+
+**Verification:** docs only; no code changed. The research cross-checked 2026-2027 dates with two independent sources; no device test.
