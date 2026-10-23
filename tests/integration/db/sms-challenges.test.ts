@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
-import { expectSqlState, owner } from './support/db.js';
+import { connect, expectSqlState, owner } from './support/db.js';
 import {
   randomPhone,
   registerPhone,
@@ -273,16 +273,52 @@ describe('app.sms_check_wait', () => {
     await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 20 * 60, 'failed', 6);
     await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 60, 'failed', 4);
     const own = await insertChallenge(a, { phone });
-    const w = await wait(a, own);
     // the 20 h row carries 6 checks: once it ages out (in 4 h) the sum drops to 4
-    expect(w).toBeGreaterThan(4 * 3600 - 60);
-    expect(w).toBeLessThanOrEqual(4 * 3600);
+    expect(await wait(a, own)).toBe(4 * 3600);
   });
 
-  it('verified challenges and rows older than 24 h do not count', async () => {
+  it('the wait is rounded up to a whole hour, at least one hour', async () => {
     const phone = randomPhone();
     const a = { actor: await plainActor() };
-    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 120, 'verified', 4);
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 23 * 60 + 40, 'failed', 10); // ages out in 20 minutes
+    const own = await insertChallenge(a, { phone });
+    expect(await wait(a, own)).toBe(3600);
+    const b = { actor: await plainActor() };
+    const phone2 = randomPhone();
+    await ownerChallenge(b.actor.accountId, b.actor.sessionId, phone2, 21 * 60 + 30, 'failed', 10); // 2 h 30 min left
+    expect(await wait(b, await insertChallenge(b, { phone: phone2 }))).toBe(3 * 3600);
+  });
+
+  it('a later row with no attempts cannot win the pick', async () => {
+    const phone = randomPhone();
+    const a = { actor: await plainActor() };
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 120, 'failed', 10);
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 60, 'failed', 0);
+    const own = await insertChallenge(a, { phone });
+    expect(await wait(a, own)).toBe(22 * 3600); // the 2 h old row, not the 1 h old one
+  });
+
+  it('verified challenges do not count', async () => {
+    const phone = randomPhone();
+    const a = { actor: await plainActor() };
+    const verified = await owner`
+      insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts,
+                                      expires_at, resend_after, created_at)
+      values (${a.actor.accountId}, ${a.actor.sessionId}, 'phone_attach', ${phone}, 'verified', 6, 6,
+              now() - interval '2 hours' + interval '5 minutes', now() - interval '2 hours' + interval '1 minute',
+              now() - interval '2 hours')
+      returning id`;
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 23 * 60, 'failed', 4);
+    const own = await insertChallenge(a, { phone });
+    expect(await wait(a, own)).toBe(0); // 4 of 10: the verified row's 6 do not count
+    // the same row failed instead would bring the number to the cap
+    await owner`update app.sms_challenges set state = 'failed' where id = ${verified[0]?.['id'] as string}`;
+    expect(await wait(a, own)).toBeGreaterThan(0);
+  });
+
+  it('rows older than 24 h do not count', async () => {
+    const phone = randomPhone();
+    const a = { actor: await plainActor() };
     await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 25 * 60, 'failed', 10);
     const own = await insertChallenge(a, { phone });
     expect(await wait(a, own)).toBe(0);
@@ -302,6 +338,84 @@ describe('app.sms_check_wait', () => {
     }
     const own = await insertChallenge(c, { purpose: 'staff_step_up', branchId: b.branchId, phone });
     expect(await wait(c, own)).toBe(0);
+  });
+
+  it('step-up rows for the number are not counted in a phone_attach count', async () => {
+    const b: Branch = await seedBranch();
+    const phone = randomPhone();
+    const a = { actor: await plainActor() };
+    const other = { actor: await plainActor() };
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 60, 'failed', 5);
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 70, 'failed', 4); // 9 of 10
+    for (let i = 0; i < 2; i += 1) {
+      await ownerChallenge(other.actor.accountId, other.actor.sessionId, phone, 80 + i, 'failed', 5, {
+        purpose: 'staff_step_up',
+        branchId: b.branchId,
+      });
+    }
+    expect(await wait(a, await insertChallenge(a, { phone }))).toBe(0);
+  });
+
+  it('another session of the same account reads nothing', async () => {
+    const phone = randomPhone();
+    const a = { actor: await plainActor() };
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 60, 'failed', 5);
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 70, 'failed', 5);
+    const own = await insertChallenge(a, { phone });
+    expect(await wait(a, own)).toBeGreaterThan(0);
+    const second = await seedSession(a.actor.accountId);
+    expect(await wait({ actor: { ...a.actor, sessionId: second } }, own)).toBe(0);
+  });
+
+  it('concurrent checks queue on the per-number lock: the second sees the first attempt', async () => {
+    const phone = randomPhone();
+    const a = { actor: await plainActor() };
+    const b = { actor: await plainActor() };
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 120, 'failed', 5);
+    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 130, 'failed', 4); // 9 of 10
+    const idA = await insertChallenge(a, { phone });
+    const idB = await insertChallenge(b, { phone });
+    const conn1 = connect();
+    const conn2 = connect();
+    try {
+      const asCaller = async (tx: postgres.TransactionSql, c: Ctx) => {
+        await tx`SET LOCAL ROLE app_api`;
+        await tx`select set_config('app.account_id', ${c.actor.accountId}, true)`;
+        await tx`select set_config('app.session_id', ${c.actor.sessionId}, true)`;
+        await tx`select set_config('app.acting_role', 'account', true)`;
+      };
+      let release!: () => void;
+      const hold = new Promise<void>((r) => {
+        release = r;
+      });
+      let firstWait!: (w: number) => void;
+      const first = new Promise<number>((r) => {
+        firstWait = r;
+      });
+      // Connection 1: passes the gate, counts its attempt, and keeps the transaction open.
+      const t1 = conn1.begin(async (tx) => {
+        await asCaller(tx, a);
+        const [r] = await tx`select app.sms_check_wait(${idA}::uuid, 10::int) as w`;
+        await tx`update app.sms_challenges set attempts = attempts + 1 where id = ${idA}`;
+        firstWait(Number(r?.['w']));
+        await hold;
+      });
+      expect(await first).toBe(0);
+      // Connection 2: the same number; it must wait for connection 1's lock.
+      const t2 = conn2.begin(async (tx) => {
+        await asCaller(tx, b);
+        const [r] = await tx`select app.sms_check_wait(${idB}::uuid, 10::int) as w`;
+        return Number(r?.['w']);
+      });
+      const early = await Promise.race([t2.then(() => 'done'), new Promise((r) => setTimeout(() => r('pending'), 300))]);
+      expect(early).toBe('pending');
+      release();
+      await t1;
+      expect(await t2).toBeGreaterThan(0);
+    } finally {
+      await conn1.end({ timeout: 1 });
+      await conn2.end({ timeout: 1 });
+    }
   });
 
   it("another account's challenge id reads nothing", async () => {
@@ -458,8 +572,8 @@ describe('function exposure', () => {
       select p.proname, p.prosecdef, p.proconfig, has_function_privilege('app_api', p.oid, 'EXECUTE') as api,
              has_function_privilege('public', p.oid, 'EXECUTE') as pub
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'app' and p.proname in ('sms_issue_wait', 'phone_bound_elsewhere', 'phone_sms_eligible', 'account_staff_grants', 'sms_check_wait')`;
-    expect(rows).toHaveLength(5);
+      where n.nspname = 'app' and p.proname in ('sms_issue_wait', 'phone_bound_elsewhere', 'phone_sms_eligible', 'account_staff_grants', 'sms_check_wait', 'sms_phone_check_wait')`;
+    expect(rows).toHaveLength(6);
     for (const r of rows) {
       expect(r['prosecdef']).toBe(true);
       expect(r['proconfig']).toContain('search_path=""');

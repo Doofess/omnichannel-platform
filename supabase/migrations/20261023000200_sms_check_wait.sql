@@ -1,13 +1,17 @@
 -- Failed-check cap per phone number (plan 11, D198).
 -- Seconds the caller must wait before another code check on this challenge (0 = allowed). The count is every
 -- code check made in the last 24 hours against the challenge's phone number on phone-attach challenges that did
--- not succeed, across all accounts and sessions: each such row weighs its `attempts`. A challenge that ended in
+-- not end verified (in-flight, timed-out and provider-rate-limited checks and approved-but-refused binds included),
+-- across all accounts and sessions: each such row weighs its `attempts`. A challenge that ended in
 -- `verified` is left out, so a user who mistypes and then enters the right code is not charged. Only phone-attach
 -- is counted: a staff step-up goes to a recorded staff phone and needs the staff account's own session, so
 -- counting it would let anyone lock a staff member out of sign-in by guessing against that number. The same
 -- result for a number that got a send and one that did not (D181), because every challenge row counts.
 -- It takes a challenge id and reads only a challenge of the caller's own account and session that can still take
--- a check; for any other id it returns 0, so it cannot be used to ask how often an arbitrary number was guessed at.
+-- a check; for any other id it returns 0. It is not an oracle by itself, but any account can start a challenge for
+-- any number and so learn roughly how many checks others made on it in the last 24 hours (an accepted cost, D198;
+-- never whether the number is registered). Migration 20261023000300 moves the count into sms_phone_check_wait,
+-- which the send path uses too, and rounds the wait up to a whole hour.
 -- The per-phone advisory lock is the one sms_issue_wait takes, held until the caller's transaction ends, so
 -- concurrent checks for one number queue up and each sees the attempts of the one before it. It is VOLATILE
 -- because it takes that lock.
