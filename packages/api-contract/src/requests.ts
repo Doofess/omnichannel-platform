@@ -24,11 +24,16 @@ export type PhoneVerifyBody = z.output<typeof PhoneVerifyBody>;
 export const AdmissionCheckBody = z.strictObject({ branch_id: ID });
 export type AdmissionCheckBody = z.output<typeof AdmissionCheckBody>;
 
-export const StaffChallengeBody = z.strictObject({ branch_id: ID, method: z.enum(['sms', 'passkey']) });
-export type StaffChallengeBody = z.output<typeof StaffChallengeBody>;
+/** A member whose code did not arrive asks the branch desk to verify them in person (D201). */
+export const DeskRequestBody = z.strictObject({
+  branch_id: ID,
+  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
+});
+export type DeskRequestBody = z.output<typeof DeskRequestBody>;
 
-export const StaffVerifyBody = z.strictObject({ sms_code: CODE });
-export type StaffVerifyBody = z.output<typeof StaffVerifyBody>;
+/** The member the staff member was shown; approval binds that member only. */
+export const DeskApproveBody = z.strictObject({ member_id: ID });
+export type DeskApproveBody = z.output<typeof DeskApproveBody>;
 
 export const PreferencesBody = z
   .strictObject({

@@ -12,22 +12,22 @@ import {
   seedStaff,
   seedMemberActor,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { DisabledVerifyClient, FakeVerifyClient, type SmsLocale } from '../src/sms/verify-client.js';
+import { DisabledCodeSender, FakeCodeSender, type CodeLocale } from '../src/sms/code-sender.js';
 import { newUser as rawUser, signToken, testApp } from './support/harness.js';
 
 const { app, db, fake } = testApp();
-const disabled = testApp({ verify: new DisabledVerifyClient() });
+const disabled = testApp({ codeSender: new DisabledCodeSender() });
 const padded = testApp({ smsIssueFloorMs: 400 });
-/** A provider that never answers: the send outlives its deadline. */
-class HangingVerifyClient extends FakeVerifyClient {
-  override async start(phoneE164: string, locale: SmsLocale): Promise<{ providerChallengeId: string }> {
-    await super.start(phoneE164, locale);
+/** A channel that never answers: the send outlives its deadline. */
+class HangingCodeSender extends FakeCodeSender {
+  override async send(phoneE164: string, code: string, locale: CodeLocale): Promise<void> {
+    await super.send(phoneE164, code, locale);
     return new Promise<never>(() => {});
   }
 }
-const hanging = testApp({ verify: new HangingVerifyClient(), smsIssueFloorMs: 400, smsSendDeadlineMs: 150 });
+const hanging = testApp({ codeSender: new HangingCodeSender(), smsIssueFloorMs: 400, smsSendDeadlineMs: 150 });
 // The fixed send deadline is far above the floor: the floor's remaining time must bound the wait instead.
-const hangingLong = testApp({ verify: new HangingVerifyClient(), smsIssueFloorMs: 400, smsSendDeadlineMs: 5000 });
+const hangingLong = testApp({ codeSender: new HangingCodeSender(), smsIssueFloorMs: 400, smsSendDeadlineMs: 5000 });
 afterAll(async () => {
   await db.$client.end({ timeout: 1 });
   await padded.db.$client.end({ timeout: 1 });
@@ -104,7 +104,7 @@ async function account(id: string) {
   const [r] = await owner`select phone_verified_at, verified_phone_e164, phone_proof_revision from app.app_accounts where id = ${id}`;
   return r as { phone_verified_at: Date | null; verified_phone_e164: string | null; phone_proof_revision: string };
 }
-const count = (method: string) => fake.calls.filter((c) => c.method === method).length;
+const sentCount = () => fake.sent.length;
 async function aged(accountId: string, sessionId: string, phone: string, minutes: number, attempts = 0) {
   await owner`
     insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after, created_at)
@@ -115,7 +115,7 @@ async function aged(accountId: string, sessionId: string, phone: string, minutes
 }
 
 describe('POST /auth/phone-challenges', () => {
-  it('asks the provider once for the account language and returns no code', async () => {
+  it('sends the code once, in the account language, and returns no code', async () => {
     const u = await newUser();
     const phone = randomPhone();
     const res = await issue(u, phone);
@@ -126,8 +126,7 @@ describe('POST /auth/phone-challenges', () => {
     expect(Object.keys(data ?? {}).sort()).toEqual(['challenge_id', 'expires_at', 'resend_after']);
     expect(new Date(data?.['expires_at'] as string).getTime()).toBeGreaterThan(Date.now());
     expect(new Date(data?.['resend_after'] as string).getTime()).toBeGreaterThan(Date.now());
-    expect(fake.calls).toHaveLength(1);
-    expect(fake.calls[0]).toEqual({ method: 'start', args: [phone, 'he'] });
+    expect(fake.sent).toEqual([{ phoneE164: phone, code: '123456', locale: 'he' }]);
     const row = await challenge(data?.['challenge_id'] as string);
     expect(row).toMatchObject({ state: 'open', attempts: 0, phone_e164: phone });
   });
@@ -140,15 +139,15 @@ describe('POST /auth/phone-challenges', () => {
     const second = await issue(u, phone, key);
     expect(second.status).toBe(201);
     expect((await json(second)).data?.['challenge_id']).toBe(first.data?.['challenge_id']);
-    expect(count('start')).toBe(1);
+    expect(sentCount()).toBe(1);
   });
 
   it.each(['0501234567', '+0501234567', '+97250', '+9725000012345678', '972500001234', '+97250abc1234', ''])(
-    'rejects %j as PHONE_INVALID before calling the provider',
+    'rejects %j as PHONE_INVALID before sending anything',
     async (phone) => {
       const u = await newUser();
       await expectProblem(await issue(u, phone), 400, 'PHONE_INVALID');
-      expect(fake.calls).toHaveLength(0);
+      expect(fake.sent).toHaveLength(0);
     },
   );
 
@@ -161,13 +160,13 @@ describe('POST /auth/phone-challenges', () => {
     const u = await newUser();
     const res = await issue(u, randomPhone(), null);
     expect((await json(res)).code).toBe('IDEMPOTENCY_KEY_REQUIRED');
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
   });
 
   it('requires authentication', async () => {
     await expectProblem(await post(app, ISSUE, undefined, { phone_e164: randomPhone() }), 401, 'UNAUTHENTICATED');
     await expectProblem(await post(app, `${ISSUE}/${randomUUID()}/verify`, undefined, { code: '123456' }), 401, 'UNAUTHENTICATED');
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
   });
 
   it('sending to a number another account holds is not distinguishable at send time', async () => {
@@ -183,9 +182,9 @@ describe('POST /auth/phone-challenges', () => {
     const first = await issued(u);
     expect((await verify(u, first.id, '123456')).status).toBe(200);
     await clearResend(u.userId);
-    const calls = fake.calls.length;
+    const sent = fake.sent.length;
     await expectProblem(await issue(u, randomPhone()), 409, 'PHONE_CHANGE_NOT_ALLOWED');
-    expect(fake.calls).toHaveLength(calls);
+    expect(fake.sent).toHaveLength(sent);
     expect((await issue(u, first.phone)).status).toBe(201);
   });
 
@@ -198,7 +197,7 @@ describe('POST /auth/phone-challenges', () => {
     expect((await account(u.userId)).verified_phone_e164).toBe(other);
   });
 
-  it('a start that fails with a binding-style code still answers 201 like any number (D181): only a proven code learns the binding', async () => {
+  it('a send that fails with a binding-style code still answers 201 like any number (D181): only a proven code learns the binding', async () => {
     const u = await newUser();
     fake.failNext('PHONE_ALREADY_BOUND');
     const phone = randomPhone();
@@ -218,7 +217,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     expect(res.status).toBe(201);
     const { data } = await json(res);
     expect(Object.keys(data ?? {}).sort()).toEqual(['challenge_id', 'expires_at', 'resend_after']);
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
     expect(await challenge(data?.['challenge_id'] as string)).toMatchObject({ state: 'open', attempts: 0, phone_e164: phone });
     // the resend wait applies to it like any other
     await expectProblem(await issue(u, unregisteredPhone()), 429, 'RATE_LIMITED');
@@ -234,13 +233,13 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     };
     expect(await elapsed(unregisteredPhone())).toBeGreaterThanOrEqual(400);
     expect(await elapsed(randomPhone())).toBeGreaterThanOrEqual(400);
-    expect(padded.fake.calls).toHaveLength(1);
+    expect(padded.fake.sent).toHaveLength(1);
   });
 
-  it('a provider failure on a registered number answers like an unregistered one (no error code oracle)', async () => {
+  it('a sender failure on a registered number answers like an unregistered one (no error code oracle)', async () => {
     for (const code of ['SMS_UNAVAILABLE', 'RATE_LIMITED'] as const) {
       const u = await newUser();
-      fake.failNext(code, code === 'RATE_LIMITED' ? 30 : undefined);
+      fake.failNext(code);
       const res = await issue(u, randomPhone());
       expect(res.status).toBe(201);
       const { data } = await json(res);
@@ -277,7 +276,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     const phone = unregisteredPhone();
     for (let i = 0; i < 5; i += 1) await aged(u.userId, u.sessionId, phone, 10 + i);
     await expectProblem(await issue(u, phone), 429, 'RATE_LIMITED');
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
     const other = await newUser();
     for (let i = 0; i < 5; i += 1) await aged(other.userId, other.sessionId, unregisteredPhone(), 10 + i);
     await expectProblem(await issue(other, unregisteredPhone()), 429, 'RATE_LIMITED');
@@ -289,7 +288,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     await registerPhone(b, (await seedMember(b, { phone })).memberId);
     const u = await newUser();
     expect((await issue(u, phone)).status).toBe(201);
-    expect(fake.calls).toEqual([{ method: 'start', args: [phone, 'he'] }]);
+    expect(fake.sent).toEqual([{ phoneE164: phone, code: '123456', locale: 'he' }]);
   });
 
   it('a recorded staff phone is sent to', async () => {
@@ -297,7 +296,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     await seedStaff(await seedOrg(), phone);
     const u = await newUser();
     expect((await issue(u, phone)).status).toBe(201);
-    expect(count('start')).toBe(1);
+    expect(sentCount()).toBe(1);
   });
 
   it('a member record that staff never registered, or a revoked one, is not sent to', async () => {
@@ -312,7 +311,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     expect((await issue(u, unlisted)).status).toBe(201);
     await clearResend(u.userId);
     expect((await issue(u, revoked)).status).toBe(201);
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
   });
 
   it('the answer is byte-identical in shape for registered and unregistered numbers, and no code is returned', async () => {
@@ -332,7 +331,7 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     const second = await issue(u, phone, key);
     expect(second.status).toBe(201);
     expect((await json(second)).data?.['challenge_id']).toBe(first.data?.['challenge_id']);
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
     expect(await owner`select 1 from app.sms_challenges where account_id = ${u.userId}`).toHaveLength(1);
   });
 
@@ -340,40 +339,57 @@ describe('POST /auth/phone-challenges: only registered numbers get a code (D181)
     const u = await newUser();
     const phone = unregisteredPhone();
     expect((await issue(u, phone)).status).toBe(201);
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
     await seedStaff(await seedOrg(), phone);
     await clearResend(u.userId);
     expect((await issue(u, phone)).status).toBe(201);
-    expect(count('start')).toBe(1);
+    expect(sentCount()).toBe(1);
   });
 
   it('verifying an unregistered challenge fails like a wrong code, with no code that names registration', async () => {
     const u = await newUser();
     const { id } = await issued(u, unregisteredPhone());
-    expect(fake.calls).toHaveLength(0); // never started: Twilio has nothing pending for this number
+    expect(fake.sent).toHaveLength(0);
     await expectProblem(await verify(u, id, '000000'), 401, 'CHALLENGE_INVALID');
-    // the provider is still asked (so the timing matches a registered number); its "nothing pending" answer
-    // (CHALLENGE_EXPIRED) is remapped to a wrong code, so the attempt counts and the challenge stays open
-    expect(fake.calls).toEqual([{ method: 'check', args: [(await challenge(id)).phone_e164, '000000'] }]);
+    // the attempt counts and the challenge stays open, exactly as for a sent code
     expect((await challenge(id)).attempts).toBe(1);
     expect((await challenge(id)).state).toBe('open');
   });
 
-  it('even the right code on an unregistered challenge is CHALLENGE_INVALID, never a bind', async () => {
+  it('even the fixed test code on an unregistered challenge is CHALLENGE_INVALID, never a bind (Review Focus 1)', async () => {
     const u = await newUser();
     const { id } = await issued(u, unregisteredPhone());
     await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_INVALID');
-    expect(count('check')).toBe(1);
+    expect(await challenge(id)).toMatchObject({ state: 'open', attempts: 1 });
     expect((await account(u.userId)).verified_phone_e164).toBeNull();
   });
 
-  it('an unregistered number runs out of attempts like a registered one: five INVALID, then EXPIRED without the provider', async () => {
+  it('an unregistered number runs out of attempts like a registered one: five INVALID, then EXPIRED (Review Focus 1)', async () => {
     const u = await newUser();
     const { id } = await issued(u, unregisteredPhone());
-    for (let i = 1; i <= 5; i += 1) await expectProblem(await verify(u, id, '000000'), 401, 'CHALLENGE_INVALID');
+    // every six-digit code fails, including the one a fixed generator would have sent
+    for (const code of ['123456', '000000', '999999', '000001', '654321']) {
+      await expectProblem(await verify(u, id, code), 401, 'CHALLENGE_INVALID');
+    }
     expect((await challenge(id)).state).toBe('failed');
-    await expectProblem(await verify(u, id, '000000'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('check')).toBe(5);
+    await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
+    expect((await challenge(id)).attempts).toBe(5);
+  });
+
+  it('an English account is sent the English template', async () => {
+    const u = await newUser();
+    await owner`update app.app_accounts set preferred_language = 'en' where id = ${u.userId}`;
+    const phone = randomPhone();
+    await issued(u, phone);
+    expect(fake.sent).toEqual([{ phoneE164: phone, code: '123456', locale: 'en' }]);
+  });
+
+  it('stores only a digest of the code, never the code', async () => {
+    const u = await newUser();
+    const { id } = await issued(u);
+    const [r] = await owner`select code_digest, to_jsonb(c)::text as dump from app.sms_challenges c where id = ${id}`;
+    expect(Buffer.from(r?.['code_digest'] as Uint8Array)).toHaveLength(32);
+    expect(r?.['dump']).not.toContain('123456');
   });
 });
 
@@ -386,7 +402,6 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     const { data } = await json(res);
     expect(data).toMatchObject({ verified: true, next: 'admission' });
     expect(data).not.toHaveProperty('session'); // the API no longer mints or relays Supabase sessions
-    expect(fake.calls.at(-1)).toEqual({ method: 'check', args: [phone, '123456'] });
     const [au] = await owner`select phone, phone_confirmed_at, phone_change from auth.users where id = ${u.userId}`;
     expect(au?.['phone'] ?? null).toBeNull();
     expect(au?.['phone_confirmed_at'] ?? null).toBeNull();
@@ -399,7 +414,7 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     expect((await challenge(id)).state).toBe('verified');
   });
 
-  it('a replay of the same key returns the result without session tokens and does not call the provider again', async () => {
+  it('a replay of the same key returns the result without session tokens', async () => {
     const u = await newUser();
     const { id, phone } = await issued(u);
     const key = randomUUID();
@@ -408,16 +423,16 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     expect(again.status).toBe(200);
     const { data } = await json(again);
     expect(data).toEqual({ verified: true, next: 'admission' });
-    expect(count('check')).toBe(1);
+    expect(await challenge(id)).toMatchObject({ state: 'verified', attempts: 1 });
     expect(Number((await account(u.userId)).phone_proof_revision)).toBe(1);
   });
 
-  it('the code is single use: a second verify of a verified challenge is CHALLENGE_EXPIRED and never reaches the provider', async () => {
+  it('the code is single use: a second verify of a verified challenge is CHALLENGE_EXPIRED', async () => {
     const u = await newUser();
     const { id, phone } = await issued(u);
     expect((await verify(u, id, '123456')).status).toBe(200);
     await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('check')).toBe(1);
+    expect((await challenge(id)).attempts).toBe(1);
     expect(Number((await account(u.userId)).phone_proof_revision)).toBe(1);
   });
 
@@ -430,7 +445,7 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     await expectProblem(await verify(u, id, '123456'), 409, 'PHONE_ALREADY_BOUND');
   });
 
-  it('five wrong codes are CHALLENGE_INVALID, the sixth is CHALLENGE_EXPIRED and never reaches the provider', async () => {
+  it('five wrong codes are CHALLENGE_INVALID, the sixth is CHALLENGE_EXPIRED', async () => {
     const u = await newUser();
     const { id, phone } = await issued(u);
     for (let i = 1; i <= 5; i += 1) {
@@ -440,7 +455,7 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     expect((await challenge(id)).state).toBe('failed');
     // even the right code no longer works
     await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('check')).toBe(5);
+    expect((await challenge(id)).attempts).toBe(5);
     expect((await account(u.userId)).verified_phone_e164).toBeNull();
   });
 
@@ -452,66 +467,28 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     expect((await challenge(id)).attempts).toBe(5);
   });
 
-  it('an expired challenge is CHALLENGE_EXPIRED without calling the provider', async () => {
+  it('an expired challenge is CHALLENGE_EXPIRED', async () => {
     const u = await newUser();
     const { id, phone } = await issued(u);
     await owner`update app.sms_challenges set expires_at = now() - interval '1 second' where id = ${id}`;
     await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('check')).toBe(0);
+    expect((await challenge(id)).attempts).toBe(0);
     expect((await account(u.userId)).verified_phone_e164).toBeNull();
   });
 
-  it('the provider reporting nothing pending (CHALLENGE_EXPIRED) answers CHALLENGE_INVALID (D181): the attempt counts and the challenge stays open', async () => {
-    const u = await newUser();
-    const { id } = await issued(u);
-    fake.failNext('CHALLENGE_EXPIRED');
-    await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_INVALID');
-    expect(count('check')).toBe(1);
-    expect(await challenge(id)).toMatchObject({ state: 'open', attempts: 1 });
-    // the real approval is still pending at the provider, so the right code works on the next try
-    expect((await verify(u, id, '123456')).status).toBe(200);
-  });
-
-  it('a wrong code for a pending verification is CHALLENGE_INVALID and counts as an attempt', async () => {
+  it('a wrong code is CHALLENGE_INVALID and counts as an attempt', async () => {
     const u = await newUser();
     const { id } = await issued(u);
     await expectProblem(await verify(u, id, '000000'), 401, 'CHALLENGE_INVALID');
     expect(await challenge(id)).toMatchObject({ state: 'open', attempts: 1 });
   });
 
-  it('a check that times out answers SMS_UNAVAILABLE, is pinned to its key and ends the challenge; a resend then binds (D198)', async () => {
+  it('a wrong code then the right code verifies', async () => {
     const u = await newUser();
     const { id, phone } = await issued(u);
-    const key = randomUUID();
-    fake.failNext('SMS_UNAVAILABLE'); // our request timed out ...
-    await expectProblem(await verify(u, id, '123456', key), 503, 'SMS_UNAVAILABLE');
-    expect(await challenge(id)).toMatchObject({ state: 'failed', attempts: 1 });
-    await fake.check(phone, '123456'); // ... although the provider had in fact approved (consumes the verification)
-    fake.calls.length = 0;
-    // the same key replays the answer without asking the provider again
-    await expectProblem(await verify(u, id, '123456', key), 503, 'SMS_UNAVAILABLE');
-    expect(count('check')).toBe(0);
-    // a new key finds the challenge ended: nothing is bound even though the provider had approved
-    await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('check')).toBe(0);
-    expect((await account(u.userId)).verified_phone_e164).toBeNull();
-    // the user asks for a new code: a fresh start and a fresh challenge bind
-    await clearResend(u.userId);
-    const again = await issue(u, phone);
-    expect(again.status).toBe(201);
-    const id2 = (await json(again)).data?.['challenge_id'] as string;
-    expect((await verify(u, id2, '123456')).status).toBe(200);
+    await expectProblem(await verify(u, id, '000000'), 401, 'CHALLENGE_INVALID');
+    expect((await verify(u, id, '123456')).status).toBe(200);
     expect((await account(u.userId)).verified_phone_e164).toBe(phone);
-  });
-
-  it('a provider outage on check is pinned to its key and ends the challenge', async () => {
-    const u = await newUser();
-    const { id } = await issued(u);
-    fake.failNext('SMS_UNAVAILABLE');
-    await expectProblem(await verify(u, id, '123456'), 503, 'SMS_UNAVAILABLE');
-    expect((await challenge(id)).state).toBe('failed');
-    await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('check')).toBe(1);
   });
 
   describe('failed-check cap per number (D198)', () => {
@@ -529,13 +506,11 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
       const { id } = await issued(c, phone); // C asks while the number is still open
       const a = await burn(phone);
       const b = await burn(phone);
-      expect(count('check')).toBe(10);
       const key = randomUUID();
       const res = await verify(c, id, '123456', key);
       await expectProblem(res, 429, 'RATE_LIMITED');
       expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
       expect(Number(res.headers.get('retry-after')) % 3600).toBe(0);
-      expect(count('check')).toBe(10);
       expect(await challenge(id)).toMatchObject({ state: 'open', attempts: 0 });
       return { a, b, c, id, key };
     }
@@ -543,12 +518,12 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     /** A paused number gets no new sends either (no useless paid SMS), and the answer is the same for any number (D181). */
     async function expectNoSend(phone: string) {
       const d = await newUser();
-      fake.calls.length = 0;
+      fake.reset();
       const res = await issue(d, phone);
       await expectProblem(res, 429, 'RATE_LIMITED');
       expect(Number(res.headers.get('retry-after')) % 3600).toBe(0);
       expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
-      expect(count('start')).toBe(0);
+      expect(sentCount()).toBe(0);
       const [row] = await owner`select count(*)::int as n from app.sms_challenges where account_id = ${d.userId}`;
       expect(row?.['n']).toBe(0);
     }
@@ -589,7 +564,6 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
       const ids: string[] = [];
       for (const u of users) ids.push((await issued(u, phone)).id);
       const results = await Promise.all(users.map((u, i) => verify(u, ids[i]!, '000000')));
-      expect(count('check')).toBe(1);
       expect(results.map((r) => r.status).sort()).toEqual([401, 429, 429]);
     });
   });
@@ -603,7 +577,6 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
               now() + interval '5 minutes', now() + interval '1 minute')
       returning id`;
     await expectProblem(await verify(u, row?.['id'] as string, '123456'), 404, 'NOT_FOUND');
-    expect(count('check')).toBe(0);
   });
 
   it("another account's challenge is NOT_FOUND", async () => {
@@ -611,7 +584,6 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     const thief = await newUser();
     const { id, phone } = await issued(owner1);
     await expectProblem(await verify(thief, id, '123456'), 404, 'NOT_FOUND');
-    expect(count('check')).toBe(0);
     expect((await challenge(id)).attempts).toBe(0);
   });
 
@@ -621,7 +593,6 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     const otherSession = await seedAuthSession(u.userId);
     const other = { ...u, sessionId: otherSession, token: await signToken({ sub: u.userId, session_id: otherSession }) };
     await expectProblem(await verify(other, id, '123456'), 404, 'NOT_FOUND');
-    expect(count('check')).toBe(0);
     expect((await challenge(id)).attempts).toBe(0);
   });
 
@@ -633,7 +604,6 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
       await expectProblem(await verify(u, id, code), 400, 'INVALID_REQUEST');
     }
     expect((await challenge(id)).attempts).toBe(0);
-    expect(count('check')).toBe(0);
   });
 
   it('a random unknown id is NOT_FOUND', async () => {
@@ -641,19 +611,18 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     await expectProblem(await verify(u, randomUUID(), '123456'), 404, 'NOT_FOUND');
   });
 
-  it('a pinned rejection replays without calling the provider again', async () => {
+  it('a pinned rejection replays without counting another attempt', async () => {
     const u = await newUser();
     const { id } = await issued(u);
     const key = randomUUID();
     await expectProblem(await verify(u, id, '000000', key), 401, 'CHALLENGE_INVALID');
     await expectProblem(await verify(u, id, '000000', key), 401, 'CHALLENGE_INVALID');
-    expect(count('check')).toBe(1);
     expect((await challenge(id)).attempts).toBe(1);
   });
 });
 
-describe('the provider approves a code for the number, not for the account', () => {
-  it('two accounts, one registered number: the first binds; the second, even with a fresh code, gets PHONE_ALREADY_BOUND and is not bound (Review Focus 1)', async () => {
+describe('a proven code is for the number, not for the account', () => {
+  it('two accounts, one registered number: the first binds; the second, even with a fresh code, gets PHONE_ALREADY_BOUND and is not bound ', async () => {
     const phone = randomPhone();
     const first = await newUser();
     const second = await newUser();
@@ -661,8 +630,8 @@ describe('the provider approves a code for the number, not for the account', () 
     const b = await issued(second, phone);
     expect((await verify(first, a.id, '123456')).status).toBe(200);
     expect((await account(first.userId)).verified_phone_e164).toBe(phone);
-    // the provider's approval was consumed by the first account: the second sees nothing pending
-    await expectProblem(await verify(second, b.id, '123456'), 401, 'CHALLENGE_INVALID');
+    // the second account's own code is right, but the number is now held: it learns that only after proving the code
+    await expectProblem(await verify(second, b.id, '123456'), 409, 'PHONE_ALREADY_BOUND');
     expect((await account(second.userId)).verified_phone_e164).toBeNull();
     // a second account that is sent a new code and proves it still cannot take a number another account holds
     await clearResend(second.userId);
@@ -672,7 +641,7 @@ describe('the provider approves a code for the number, not for the account', () 
     expect((await account(first.userId)).verified_phone_e164).toBe(phone);
   });
 
-  it('an approval followed by PHONE_ALREADY_BOUND ends the challenge; a replay does not call check again; a resend works (Review Focus 2)', async () => {
+  it('an approval followed by PHONE_ALREADY_BOUND ends the challenge; a replay answers the same; a resend works', async () => {
     const phone = randomPhone();
     const holder = await newUser();
     const h = await issued(holder, phone);
@@ -683,42 +652,38 @@ describe('the provider approves a code for the number, not for the account', () 
     const key = randomUUID();
     await expectProblem(await verify(u, id, '123456', key), 409, 'PHONE_ALREADY_BOUND');
     expect((await challenge(id)).state).toBe('failed');
-    const checks = count('check');
     await expectProblem(await verify(u, id, '123456', key), 409, 'PHONE_ALREADY_BOUND');
-    expect(count('check')).toBe(checks);
-    // a different key on the ended challenge never reaches the provider either
+    expect((await challenge(id)).attempts).toBe(1);
+    // a different key on the ended challenge is expired
     await expectProblem(await verify(u, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('check')).toBe(checks);
 
     await clearResend(u.userId);
-    const starts = count('start');
+    const sends = sentCount();
     const again = await issue(u, phone);
     expect(again.status).toBe(201);
-    expect(count('start')).toBe(starts + 1);
+    expect(sentCount()).toBe(sends + 1);
     const id2 = (await json(again)).data?.['challenge_id'] as string;
     expect((await challenge(id2)).state).toBe('open');
   });
 
-  it("the provider is told the account's language and is never given a bearer token", async () => {
+  it("the channel is told the account's language and is never given a bearer token", async () => {
     const u = await newUser();
     const phone = randomPhone();
     await owner`update app.app_accounts set preferred_language = 'en' where id = ${u.userId}`;
     const { id } = await issued(u, phone);
     expect((await verify(u, id, '123456')).status).toBe(200);
-    expect(fake.calls[0]).toEqual({ method: 'start', args: [phone, 'en'] });
-    for (const call of fake.calls) {
-      for (const arg of call.args) {
-        expect(String(arg)).not.toMatch(/^eyJ/);
-        expect(arg).not.toBe(u.token);
-      }
+    expect(fake.sent).toEqual([{ phoneE164: phone, code: '123456', locale: 'en' }]);
+    for (const value of Object.values(fake.sent[0]!)) {
+      expect(String(value)).not.toMatch(/^eyJ/);
+      expect(value).not.toBe(u.token);
     }
   });
 
-  it('a default account is sent a Hebrew SMS', async () => {
+  it('a default account is sent a Hebrew message', async () => {
     const u = await newUser();
     const phone = randomPhone();
     await issued(u, phone);
-    expect(fake.calls[0]).toEqual({ method: 'start', args: [phone, 'he'] });
+    expect(fake.sent).toEqual([{ phoneE164: phone, code: '123456', locale: 'he' }]);
   });
 });
 
@@ -732,10 +697,10 @@ describe('send limits', () => {
     expect(wait).toBeGreaterThan(0);
     expect(wait).toBeLessThanOrEqual(60);
     expect(((await json(res)) as { retry_after_seconds?: number }).retry_after_seconds).toBe(wait);
-    expect(count('start')).toBe(1);
+    expect(sentCount()).toBe(1);
     await clearResend(u.userId);
     expect((await issue(u, randomPhone())).status).toBe(201);
-    expect(count('start')).toBe(2);
+    expect(sentCount()).toBe(2);
   });
 
   it('a rate-limited key is not pinned: the same key works once the wait is over', async () => {
@@ -748,11 +713,11 @@ describe('send limits', () => {
     expect((await issue(u, phone, key)).status).toBe(201);
   });
 
-  it('Supabase rate limiting is not passed on (D181): 201, the challenge stays open, the user resends later', async () => {
+  it('a rate-limited send is not passed on (D181): 201, the challenge stays open, the user resends later', async () => {
     const u = await newUser();
     const key = randomUUID();
     const phone = randomPhone();
-    fake.failNext('RATE_LIMITED', 30);
+    fake.failNext('RATE_LIMITED');
     const res = await issue(u, phone, key);
     expect(res.status).toBe(201);
     expect(res.headers.get('retry-after')).toBeNull();
@@ -768,7 +733,7 @@ describe('send limits', () => {
     }
     const u = await newUser();
     await expectProblem(await issue(u, phone), 429, 'RATE_LIMITED');
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.sent).toHaveLength(0);
     // the fifth was still allowed: four earlier sends
     const phone2 = randomPhone();
     for (let i = 0; i < 4; i += 1) {
@@ -788,12 +753,12 @@ describe('send limits', () => {
     expect((await issue(other, randomPhone())).status).toBe(201);
   });
 
-  it('eight concurrent issues for one account send exactly one SMS', async () => {
+  it('eight concurrent issues for one account send exactly one code', async () => {
     const u = await newUser();
     const results = await Promise.all(Array.from({ length: 8 }, () => issue(u, randomPhone())));
     const statuses = results.map((r) => r.status).sort();
     expect(statuses).toEqual([201, 429, 429, 429, 429, 429, 429, 429]);
-    expect(count('start')).toBe(1);
+    expect(sentCount()).toBe(1);
     const [n] = await owner`select count(*)::int as n from app.sms_challenges where account_id = ${u.userId}`;
     expect(n?.['n']).toBe(1);
   });
@@ -806,20 +771,19 @@ describe('send limits', () => {
     expect((await account(u.userId)).phone_proof_revision).toBe('1');
   });
 
-  it('eight concurrent wrong codes reach the provider at most five times', async () => {
+  it('eight concurrent wrong codes count at most five attempts', async () => {
     const u = await newUser();
     const { id } = await issued(u);
     const results = await Promise.all(Array.from({ length: 8 }, () => verify(u, id, '000000')));
     const codes = await Promise.all(results.map(async (r) => (await json(r)).code));
     expect(codes.filter((c) => c === 'CHALLENGE_INVALID')).toHaveLength(5);
     expect(codes.filter((c) => c === 'CHALLENGE_EXPIRED')).toHaveLength(3);
-    expect(count('check')).toBe(5);
     expect((await challenge(id)).attempts).toBe(5);
   });
 });
 
-describe('without a provider', () => {
-  it('DisabledVerifyClient: the issue still answers 201 (D181: no error oracle) and the replay creates no new row', async () => {
+describe('without a channel', () => {
+  it('DisabledCodeSender: the issue still answers 201 (D181: no error oracle) and the replay creates no new row', async () => {
     const u = await newUser();
     const key = randomUUID();
     const phone = randomPhone();

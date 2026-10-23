@@ -16,6 +16,7 @@ import {
   seedVerifiedActor,
   type Actor,
   type Branch,
+  randomPhone,
 } from './support/fixtures.js';
 
 // Plan 3, Task 4 (X5): definer helpers that give a member (or staff) exactly the reads RLS withholds.
@@ -153,8 +154,8 @@ describe('app.provider_busy', () => {
     expect(await busyOf(w.receptionist, w.consultant.staffId!)).toHaveLength(1);
   });
 
-  it('staff without step-up assurance, an account-level actor and a revoked session get nothing', async () => {
-    const unassured = await seedStaffActor(w.b, 'manager', { write: true, assurance: 'none' });
+  it('staff with a mismatched phone, an account-level actor and a revoked session get nothing', async () => {
+    const unassured = await seedStaffActor(w.b, 'manager', { write: true, staffPhone: randomPhone() });
     expect(await busyOf(unassured, w.trainerA.staffId!)).toEqual([]);
 
     const account = await seedVerifiedActor();
@@ -361,8 +362,8 @@ describe('app.member_busy', () => {
     expect(truth?.['n']).toBeGreaterThan(0);
   });
 
-  it('staff without step-up assurance, an account-level actor, a revoked session and another branch get nothing', async () => {
-    const unassured = await seedStaffActor(w.b, 'manager', { write: true, assurance: 'none' });
+  it('staff with a mismatched phone, an account-level actor, a revoked session and another branch get nothing', async () => {
+    const unassured = await seedStaffActor(w.b, 'manager', { write: true, staffPhone: randomPhone() });
     expect(await busy(unassured, w.memberOther.memberId)).toEqual([]);
     const account = await seedVerifiedActor();
     expect(await busy(account, w.memberOther.memberId)).toEqual([]);

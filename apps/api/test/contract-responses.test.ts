@@ -5,7 +5,6 @@ import {
   ADMISSION_STATES,
   AdmissionResult,
   AuthConfiguration,
-  CHALLENGE_METHODS,
   Me,
   MeBranch,
   Notification,
@@ -20,15 +19,13 @@ import {
   Problem,
   SessionTokens,
   STAFF_ROLES,
-  StaffChallengeIssued,
-  StaffVerified,
 } from '@omni/api-contract';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
-  randomPhone,
   registerPhone,
   seedBranch,
   seedMember,
+  randomPhone,
   seedMemberActor,
   seedOrg,
   seedStaff,
@@ -57,8 +54,6 @@ const strict = {
   phoneIssued: PhoneChallengeIssued.strict(),
   phoneVerified: PhoneVerified.extend({ session: SessionTokens.strict().optional() }).strict(),
   admission: AdmissionResult.extend({ member: AdmissionResult.shape.member.unwrap().strict().optional() }).strict(),
-  staffIssued: StaffChallengeIssued.strict(),
-  staffVerified: StaffVerified.extend({ session: SessionTokens.strict().optional() }).strict(),
   notification: Notification.extend({ target: Notification.shape.target.strict() }).strict(),
   read: NotificationRead.strict(),
 };
@@ -210,47 +205,6 @@ describe('admission check', () => {
     for (const body of [{}, { branch_id: 'nope' }, { branch_id: randomUUID(), organization_id: randomUUID() }, '[]']) {
       await invalid(await send('POST', '/me/admission-checks', u.token, body));
     }
-  });
-});
-
-describe('staff step-up routes', () => {
-  async function staff(b: Branch): Promise<Actor & { phone: string }> {
-    const phone = randomPhone();
-    const actor = await seedStaffActor(b, 'manager', { write: true, assurance: 'none', phone });
-    return { ...actor, phone };
-  }
-
-  it('issue and verify', async () => {
-    const b = await seedBranch();
-    const s = await staff(b);
-    const token = await tokenFor(s);
-    const issued = await parsed(
-      await send('POST', '/auth/staff-challenges', token, { branch_id: b.branchId, method: 'sms' }),
-      201,
-      Ok(strict.staffIssued),
-    );
-    expect(CHALLENGE_METHODS).toContain(issued.data.method);
-    const verified = await parsed(
-      await send('POST', `/auth/staff-challenges/${issued.data.challenge_id}/verify`, token, { sms_code: '123456' }),
-      200,
-      Ok(strict.staffVerified),
-    );
-    expect(verified.data.staff_assured).toBe(true);
-  });
-
-  it('a bad body is INVALID_REQUEST and the code is never echoed', async () => {
-    const b = await seedBranch();
-    const s = await staff(b);
-    const token = await tokenFor(s);
-    for (const body of [{ branch_id: 'nope', method: 'sms' }, { method: 'sms' }, { branch_id: b.branchId, method: 'carrier-pigeon' }, 'not json']) {
-      await invalid(await send('POST', '/auth/staff-challenges', token, body));
-    }
-    const id = randomUUID();
-    for (const sms_code of ['98765x', '9876543']) {
-      const { text } = await invalid(await send('POST', `/auth/staff-challenges/${id}/verify`, token, { sms_code }));
-      expect(text).not.toContain(sms_code);
-    }
-    await invalid(await send('POST', `/auth/staff-challenges/${id}/verify`, token, { code: '123456' }));
   });
 });
 

@@ -8,6 +8,7 @@ import {
   seedSession,
   seedStaffActor,
   seedAccount,
+  randomPhone,
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
@@ -113,18 +114,31 @@ describe('acting-role resolution', () => {
     await expectProblem(await whoami(disabled, b.branchId, 'receptionist'), 403, 'STAFF_GRANT_REQUIRED');
   });
 
-  it('granted but not stepped up → 403 STAFF_STEP_UP_REQUIRED', async () => {
+  it('D202: a staff session that never stepped up is authorized when the verified phone matches', async () => {
     const b = await fixtureBranch();
-    const staff = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
-    await expectProblem(await whoami(staff, b.branchId, 'manager'), 403, 'STAFF_STEP_UP_REQUIRED');
-    // After the step-up the same session resolves.
-    await owner`update app.session_access set staff_assurance = 'sms', assured_at = now() where id = ${staff.sessionId}`;
-    expect((await whoami(staff, b.branchId, 'manager')).status).toBe(200);
+    const staff = await seedStaffActor(b, 'receptionist', { assurance: 'none' });
+    expect((await whoami(staff, b.branchId, 'receptionist')).status).toBe(200);
   });
 
-  it('a missing grant is reported as a grant problem, not a step-up problem, when not stepped up', async () => {
+  it('D202: a verified phone that differs from the staff phone → 403 STAFF_PHONE_MISMATCH, at once', async () => {
     const b = await fixtureBranch();
-    const trainer = await seedStaffActor(b, 'trainer', { assurance: 'none' });
+    const staff = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    expect((await whoami(staff, b.branchId, 'manager')).status).toBe(200);
+    await owner`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${staff.staffId!}`;
+    await expectProblem(await whoami(staff, b.branchId, 'manager'), 403, 'STAFF_PHONE_MISMATCH');
+    const other = await seedStaffActor(b, 'manager', { write: true, staffPhone: randomPhone() });
+    await expectProblem(await whoami(other, b.branchId, 'manager'), 403, 'STAFF_PHONE_MISMATCH');
+  });
+
+  it('D202: no verified phone → 403 PHONE_NOT_VERIFIED', async () => {
+    const b = await fixtureBranch();
+    const staff = await seedStaffActor(b, 'manager', { write: true, phone: null, staffPhone: randomPhone() });
+    await expectProblem(await whoami(staff, b.branchId, 'manager'), 403, 'PHONE_NOT_VERIFIED');
+  });
+
+  it('a missing grant is reported as a grant problem even when the phone does not match', async () => {
+    const b = await fixtureBranch();
+    const trainer = await seedStaffActor(b, 'trainer', { staffPhone: randomPhone() });
     await expectProblem(await whoami(trainer, b.branchId, 'manager'), 403, 'STAFF_GRANT_REQUIRED');
   });
 
@@ -167,7 +181,7 @@ describe('acting-role resolution', () => {
   });
 
   it.each(['trainer', 'consultant', 'receptionist', 'manager'] as const)(
-    'valid stepped-up %s → 200',
+    'valid %s → 200',
     async (role) => {
       const b = await fixtureBranch();
       const staff = await seedStaffActor(b, role);

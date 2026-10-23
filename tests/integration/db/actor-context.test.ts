@@ -11,6 +11,7 @@ import {
   seedStaffActor,
   type Actor,
   type Branch,
+  randomPhone,
 } from './support/fixtures.js';
 
 type Ctx = { b: Branch; actor: Actor; role?: string };
@@ -144,14 +145,15 @@ describe('authenticator role and verified actor context', () => {
     expect(await hasRole({ b, actor: mgr }, 'manager')).toBe(false);
   });
 
-  it("actor_has_role false when staff_assurance='none'", async () => {
+  it('actor_has_role false when the staff phone differs from the verified phone (D202)', async () => {
     const b = await seedBranch();
-    const unassured = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
-    expect(await hasRole({ b, actor: unassured }, 'manager')).toBe(false);
-    const assured = await managerActor(b);
-    expect(await hasRole({ b, actor: assured }, 'manager')).toBe(true);
-    await owner`update app.session_access set staff_assurance = 'none' where id = ${assured.sessionId}`;
-    expect(await hasRole({ b, actor: assured }, 'manager')).toBe(false);
+    const mismatched = await seedStaffActor(b, 'manager', { write: true, staffPhone: randomPhone() });
+    expect(await hasRole({ b, actor: mismatched }, 'manager')).toBe(false);
+    const ok = await managerActor(b);
+    expect(await hasRole({ b, actor: ok }, 'manager')).toBe(true);
+    // staff_assurance no longer matters
+    await owner`update app.session_access set staff_assurance = 'none' where id = ${ok.sessionId}`;
+    expect(await hasRole({ b, actor: ok }, 'manager')).toBe(true);
   });
 
   it('actor_has_role false when session revoked', async () => {

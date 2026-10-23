@@ -19,11 +19,16 @@ const EnvSchema = z
       },
       { message: 'Must be base64 of exactly 32 bytes.' },
     ),
-    VERIFY_MODE: z.enum(['twilio', 'dev', 'disabled', 'fake']),
-    TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
-    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
-    TWILIO_VERIFY_SERVICE_SID: z.string().min(1).optional(),
-    // Set by Vercel on every deployment; the dev SMS client must never run there.
+    VERIFY_MODE: z.enum(['whatsapp', 'dev', 'disabled', 'fake']),
+    // base64 of at least 32 bytes: HMAC key for the stored code digests (D200). Required for whatsapp and dev;
+    // disabled and fake make a random one at start-up. Unknown keys (stale values from the previous SMS provider) are ignored.
+    VERIFY_CODE_KEY: z.string().optional(),
+    // Meta WhatsApp Cloud API (D200). The three values are required when VERIFY_MODE=whatsapp; the Graph version has a default.
+    WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+    WHATSAPP_TEMPLATE_NAME: z.string().optional(),
+    WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v26.0'),
+    // Set by Vercel on every deployment; the dev code sender must never run there.
     VERCEL_ENV: z.string().optional(),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
@@ -31,9 +36,22 @@ const EnvSchema = z
       .transform((v) => v === 'true'),
   })
   .superRefine((e, ctx) => {
-    if (e.VERIFY_MODE === 'twilio') {
-      for (const key of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SERVICE_SID'] as const) {
-        if (e[key] === undefined) ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required when VERIFY_MODE=twilio` });
+    if (e.VERIFY_MODE === 'whatsapp' || e.VERIFY_MODE === 'dev') {
+      const key = e.VERIFY_CODE_KEY;
+      const ok = key !== undefined && /^[A-Za-z0-9+/]+={0,2}$/.test(key) && Buffer.from(key, 'base64').length >= 32;
+      if (!ok) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['VERIFY_CODE_KEY'],
+          message: `VERIFY_CODE_KEY (base64 of at least 32 bytes) is required when VERIFY_MODE=${e.VERIFY_MODE}`,
+        });
+      }
+    }
+    if (e.VERIFY_MODE === 'whatsapp') {
+      for (const name of ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TEMPLATE_NAME'] as const) {
+        if (e[name] === undefined || e[name] === '') {
+          ctx.addIssue({ code: 'custom', path: [name], message: `${name} is required when VERIFY_MODE=whatsapp` });
+        }
       }
     }
     if (e.VERIFY_MODE === 'dev' && e.VERCEL_ENV !== undefined && e.VERCEL_ENV !== '') {

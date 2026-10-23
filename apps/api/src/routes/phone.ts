@@ -14,11 +14,12 @@ import {
   type Attempt,
   type Issued,
 } from '../sms/challenges.js';
-import type { SmsLocale } from '../sms/verify-client.js';
+import type { CodeLocale } from '../sms/code-sender.js';
+import { codeDigest, codeMatches, unguessable } from '../sms/codes.js';
 import { ISSUE_COMMIT_MARGIN_MS, ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../sms/limits.js';
 
 /**
- * Waits for a provider send for at most `deadlineMs`. A failure or a timeout is logged, never answered (D181): an error
+ * Waits for a code send for at most `deadlineMs`. A failure or a timeout is logged, never answered (D181): an error
  * only a registered number can produce would tell the caller that the number is registered. The user resends.
  */
 async function sendQuietly(send: Promise<void>, deadlineMs: number): Promise<void> {
@@ -30,13 +31,13 @@ async function sendQuietly(send: Promise<void>, deadlineMs: number): Promise<voi
     () => 'sent' as const,
     (err: unknown) => {
       const code = err instanceof DomainError ? err.code : 'UNEXPECTED';
-      console.error(JSON.stringify({ level: 'error', event: 'sms_send_failed', code }));
+      console.error(JSON.stringify({ level: 'error', event: 'code_send_failed', code }));
       return 'failed' as const;
     },
   );
   try {
     if ((await Promise.race([outcome, late])) === 'late') {
-      console.error(JSON.stringify({ level: 'error', event: 'sms_send_slow', deadline_ms: deadlineMs }));
+      console.error(JSON.stringify({ level: 'error', event: 'code_send_slow', deadline_ms: deadlineMs }));
     }
   } finally {
     clearTimeout(timer);
@@ -55,12 +56,14 @@ async function atLeast<T>(started: number, ms: number, fn: () => Promise<T>): Pr
 }
 
 /**
- * Attaching a phone number to the account. Twilio Verify sends and checks the code (D197); the API owns the
- * challenge row (tied to the caller's account and session), the attempt cap, the resend and hourly limits, and the
- * account's verified phone. The provider's approval of the code for the challenge's number is the evidence for the
- * bind. Mounted behind the auth and acting-role middleware.
+ * Attaching a phone number to the account. The API generates the code, stores only its keyed digest on the challenge
+ * row (tied to the caller's account and session), has the CodeSender deliver it and checks the answer itself (D200).
+ * It owns the attempt cap, the resend and hourly limits, and the account's verified phone. A correct code for the
+ * challenge is the evidence for the bind. Mounted behind the auth and acting-role middleware.
  */
-export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFloorMs' | 'smsSendDeadlineMs'>): Hono<AppEnv> {
+export function phoneChallengeRoutes(
+  deps: Pick<AppDeps, 'codeSender' | 'codeKey' | 'newCode' | 'smsIssueFloorMs' | 'smsSendDeadlineMs'>,
+): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.post('/', async (c) => {
@@ -69,7 +72,7 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
     // By hand rather than parseBody: a malformed number is PHONE_INVALID (not INVALID_REQUEST), judged before the
     // response floor starts. PhoneChallengeBody in @omni/api-contract describes the same body for clients.
     if (!PHONE_E164.test(phone)) throw new DomainError('PHONE_INVALID');
-    // Every outcome (sent, not sent, limited, provider failure, replay) takes the same least time (D181), and the send
+    // Every outcome (sent, not sent, limited, send failure, replay) takes the same least time (D181), and the send
     // may use only what is left of it, so a registered number never answers later than an unregistered one.
     const floor = deps.smsIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS;
     const started = performance.now();
@@ -78,22 +81,22 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
       if (floor <= 0) return deadline; // no floor (tests): only the fixed deadline
       return Math.min(deadline, floor - (performance.now() - started) - ISSUE_COMMIT_MARGIN_MS);
     };
+    // The code made in `prepare` for the send in the main step; null when the number is sent nothing.
+    let toSend: string | null = null;
     return atLeast(started, floor, () =>
       runIdempotent<unknown, Issued>(
         c,
         'phone_challenge.issue',
         { phone_e164: phone },
         async (tx, _op, issued) => {
-          // D181 (SMS pumping): the challenge row and every limit count any number, but only a number staff
-          // registered (or recorded for staff) is sent a code. The response is identical either way, including a
-          // failed or slow send; verifying an unsent challenge fails like a wrong code.
-          const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
-          if (eligible[0]?.ok === true) {
+          // D181: only a registered number is sent a code (decided in `prepare`). The response is identical either
+          // way, including a failed or slow send; verifying an unsent challenge fails like a wrong code.
+          if (toSend !== null) {
             const lang = await tx.execute<{ language: string }>(
               sql`select preferred_language as language from app.app_accounts where id = app.ctx_account()`,
             );
-            const locale: SmsLocale = lang[0]?.language === 'en' ? 'en' : 'he';
-            await sendQuietly(deps.verify.start(phone, locale).then(() => {}), sendBudget());
+            const locale: CodeLocale = lang[0]?.language === 'en' ? 'en' : 'he';
+            await sendQuietly(deps.codeSender.send(phone, toSend, locale), sendBudget());
           }
           return {
             status: 201,
@@ -101,7 +104,20 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
           };
         },
         {
-          prepare: (tx) => startChallenge(tx, { purpose: 'phone_attach', phoneE164: phone }),
+          prepare: async (tx) => {
+            // D181 (pumping): the challenge row and every limit count any number, but only a number staff registered
+            // (or recorded for staff) gets a real code. Any other gets the digest of a value no six-digit input can
+            // equal, so verifying it fails exactly like a wrong code, and counts the same.
+            const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
+            const code = eligible[0]?.ok === true ? deps.newCode() : null;
+            const issued = await startChallenge(tx, {
+              purpose: 'phone_attach',
+              phoneE164: phone,
+              codeDigestFor: (id) => codeDigest(deps.codeKey, id, code ?? unguessable()),
+            });
+            toSend = code;
+            return issued;
+          },
           onReject: failIssue,
         },
       ),
@@ -116,15 +132,9 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
       'phone_challenge.verify',
       { challenge_id: id, code },
       async (tx, _op, attempt) => {
-        // The provider is always asked, so a number that never got a start answers in the same time as one that did.
-        // For such a number Twilio has nothing pending and says so (CHALLENGE_EXPIRED); that must not be told apart
-        // from a wrong code (D181), so it is answered, and counted, as one.
-        try {
-          await deps.verify.check(attempt.phoneE164, code);
-        } catch (err) {
-          if (err instanceof DomainError && err.code === 'CHALLENGE_EXPIRED') throw new DomainError('CHALLENGE_INVALID');
-          throw err;
-        }
+        // The same constant-time comparison for every challenge. A challenge whose number was sent nothing holds the
+        // digest of a value no input equals, so it is answered, and counted, as a wrong code (D181).
+        if (!codeMatches(deps.codeKey, attempt.id, code, attempt.codeDigest)) throw new DomainError('CHALLENGE_INVALID');
 
         // Only a caller who proved the code (so controls the number) learns whether another account holds it.
         const bound = await tx.execute<{ bound: boolean }>(
@@ -147,8 +157,6 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
       {
         secretFields: ['code'],
         prepare: (tx) => beginAttempt(tx, id, 'phone_attach'),
-        // A check with an unknown outcome is pinned to its key (and ends the challenge, see failVerify): D198.
-        recordCodes: ['SMS_UNAVAILABLE'],
         onReject: failVerify,
       },
     );

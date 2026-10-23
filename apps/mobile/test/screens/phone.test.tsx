@@ -216,3 +216,26 @@ it('a check that cannot be completed asks for a new code', async () => {
   expect(screen.getByTestId('resend')).toBeTruthy();
   expect(mockApi.checkAdmission).not.toHaveBeenCalled();
 });
+
+it('D201: the desk option is hidden during the resend wait, then opens a request for the entered phone', async () => {
+  jest.useFakeTimers();
+  mockApi.openDeskRequest.mockResolvedValue({ state: 'open', requested_at: '2026-10-23T08:00:00Z' });
+  await toCodeStep();
+  expect(screen.queryByTestId('desk-instead')).toBeNull();
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+  });
+  const invalidate = jest.spyOn(queryClient(), 'invalidateQueries');
+  await fireEvent.press(screen.getByTestId('desk-instead'));
+  await waitFor(() => expect(mockApi.openDeskRequest).toHaveBeenCalledTimes(1));
+  expect(mockApi.openDeskRequest).toHaveBeenCalledWith(
+    { branch_id: PILOT_BRANCH, phone_e164: PHONE },
+    { idempotencyKey: expect.any(String) },
+  );
+  await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['me'] }));
+});
+
+it('D201: the copy says WhatsApp', async () => {
+  await toCodeStep();
+  expect(screen.getByText(/שלחנו קוד בוואטסאפ/)).toBeTruthy();
+});

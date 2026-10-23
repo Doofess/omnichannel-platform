@@ -6,6 +6,7 @@ import {
   seedBranch,
   seedImportBatch,
   seedImportRow,
+  randomPhone,
   seedStaffActor,
   type Actor,
   type Branch,
@@ -143,13 +144,13 @@ describe('POST /branches/:branch_id/import-batches/:id/approval', () => {
     expect(await approvedBy(v2.batchId)).toBeNull();
   });
 
-  it('manager without step-up → 403 STAFF_STEP_UP_REQUIRED', async () => {
+  it('manager whose staff phone differs from the verified phone → 403 STAFF_PHONE_MISMATCH', async () => {
     const v = await validated();
-    const m = await seedStaffActor(v.b, 'manager', { write: true, assurance: 'none' });
+    const m = await seedStaffActor(v.b, 'manager', { write: true, staffPhone: randomPhone() });
     await expectProblem(
       await approve(m, v.b, v.batchId, { approved_digest: hex(v.digest), expected_version: 2 }),
       403,
-      'STAFF_STEP_UP_REQUIRED',
+      'STAFF_PHONE_MISMATCH',
     );
     expect(await approvedBy(v.batchId)).toBeNull();
   });
@@ -367,13 +368,13 @@ describe('GET /branches/:branch_id/import-batches/:id', () => {
     });
   });
 
-  it('GET needs a manager with step-up', async () => {
+  it('GET needs a manager whose phone matches', async () => {
     const v = await validated();
     const t = await seedStaffActor(v.b, 'trainer');
     await expectProblem(await show(t, v.b, v.batchId, 'manager'), 403, 'STAFF_GRANT_REQUIRED');
     await expectProblem(await show(t, v.b, v.batchId, 'trainer'), 403, 'FORBIDDEN');
-    const m = await seedStaffActor(v.b, 'manager', { write: true, assurance: 'none' });
-    await expectProblem(await show(m, v.b, v.batchId), 403, 'STAFF_STEP_UP_REQUIRED');
+    const m = await seedStaffActor(v.b, 'manager', { write: true, staffPhone: randomPhone() });
+    await expectProblem(await show(m, v.b, v.batchId), 403, 'STAFF_PHONE_MISMATCH');
     const noRole = await headersFor(await managerActor(v.b), 'manager', null);
     delete noRole['x-acting-role'];
     await expectProblem(await app.request(url(v.b, v.batchId), { headers: noRole }), 400, 'ACTING_ROLE_REQUIRED');

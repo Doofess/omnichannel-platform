@@ -20,18 +20,6 @@ export const baseMe = {
   passkey_enrollment_available: false,
 };
 
-export const staffMe = (extraRoles: string[] = []) => ({
-  ...baseMe,
-  branches: [
-    {
-      branch_id: PILOT_BRANCH,
-      admission: extraRoles.includes('member') ? 'admitted' : undefined,
-      staff_roles: ['trainer'],
-      staff_step_up_required: true,
-    },
-  ],
-});
-
 /** Hebrew copy in the slash form, as an account with no stated form of address reads it. */
 export const he = (key: StringKey, args?: Record<string, string | number>) =>
   translate(key, { lang: 'he', form: 'slash' }, args);

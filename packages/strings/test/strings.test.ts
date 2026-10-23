@@ -32,6 +32,23 @@ describe('catalogs', () => {
     }
   });
 
+  it('never says SMS: the code channel is WhatsApp only (D200)', () => {
+    const SMS = /sms|מסרון/i;
+    for (const [lang, cat] of [['en', en], ['he', he]] as const) {
+      for (const [key, value] of Object.entries(cat)) {
+        const forms = typeof value === 'string' ? [value] : Object.values(value);
+        for (const v of forms) expect(SMS.test(v), `${lang}:${key}`).toBe(false);
+      }
+    }
+    for (const code of Object.keys(ERROR_HTTP_STATUS) as ErrorCode[]) {
+      for (const lang of ['he', 'en'] as const) {
+        for (const form of FORMS) {
+          expect(SMS.test(errorMessage(code, { lang, form })), `${code}/${lang}/${form}`).toBe(false);
+        }
+      }
+    }
+  });
+
   it('has a home placeholder per role', () => {
     for (const r of ['member', 'trainer', 'consultant', 'receptionist', 'manager']) {
       expect(`home.placeholder.${r}` in en).toBe(true);
@@ -88,7 +105,7 @@ describe('t', () => {
   });
 
   it('every key resolves in both languages when all its args are supplied', () => {
-    const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00' };
+    const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3' };
     for (const key of Object.keys(en) as StringKey[]) {
       for (const lang of ['he', 'en'] as const) {
         expect(t(key, { lang, form: 'slash' }, args).length).toBeGreaterThan(0);

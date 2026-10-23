@@ -74,7 +74,7 @@ async function ownerChallenge(
 }
 
 describe('app.sms_challenges table', () => {
-  it('has forced RLS, no code column, and no DELETE or TRUNCATE for app_api', async () => {
+  it('has forced RLS, no plaintext code column, and no DELETE or TRUNCATE for app_api', async () => {
     const [t] = await owner`
       select c.relrowsecurity as rls, c.relforcerowsecurity as forced
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -84,7 +84,8 @@ describe('app.sms_challenges table', () => {
       select column_name from information_schema.columns
       where table_schema = 'app' and table_name = 'sms_challenges'`;
     const names = cols.map((r) => r['column_name'] as string);
-    expect(names.filter((n) => /code|otp|token|secret/i.test(n))).toEqual([]);
+    // the only code-like column is the keyed digest (D200): never the code itself
+    expect(names.filter((n) => /code|otp|token|secret/i.test(n))).toEqual(['code_digest']);
     const [priv] = await owner`
       select has_table_privilege('app_api', 'app.sms_challenges', 'SELECT') as s,
              has_table_privilege('app_api', 'app.sms_challenges', 'INSERT') as i,
@@ -176,6 +177,29 @@ describe('app.sms_challenges table', () => {
     await expect(inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 4 where id = ${id}`)).rejects.toThrow(
       /SMS_CHALLENGE_IMMUTABLE/,
     );
+  });
+
+  it('the code digest is set at insert and never changes afterwards (D200)', async () => {
+    const a = { actor: await plainActor() };
+    const digest = Buffer.alloc(32, 1);
+    const id = await inCtx(a, async (tx) => {
+      const [r] = await tx`
+        insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, code_digest, expires_at, resend_after)
+        values (${a.actor.accountId}, ${a.actor.sessionId}, 'phone_attach', ${randomPhone()}, ${digest},
+                now() + interval '5 minutes', now() + interval '1 minute')
+        returning id`;
+      return r?.['id'] as string;
+    });
+    await expect(
+      inCtx(a, (tx) => tx`update app.sms_challenges set code_digest = ${Buffer.alloc(32, 2)} where id = ${id}`),
+    ).rejects.toThrow(/SMS_CHALLENGE_IMMUTABLE/);
+    await expect(
+      inCtx(a, (tx) => tx`update app.sms_challenges set code_digest = null where id = ${id}`),
+    ).rejects.toThrow(/SMS_CHALLENGE_IMMUTABLE/);
+    // an unrelated update leaves it alone
+    await inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 1 where id = ${id}`);
+    const [r] = await owner`select code_digest from app.sms_challenges where id = ${id}`;
+    expect(Buffer.from(r?.['code_digest'] as Uint8Array).equals(digest)).toBe(true);
   });
 
   it('the version counter moves on update', async () => {

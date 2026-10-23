@@ -2,6 +2,10 @@ import { z } from 'zod';
 import {
   AdmissionResult,
   AuthConfiguration,
+  DeskDecision,
+  DeskRequestList,
+  DeskRequestOpened,
+  DeskRequestWithdrawn,
   Me,
   Notification,
   NotificationRead,
@@ -11,9 +15,9 @@ import {
   PhoneVerified,
   Preferences,
   Problem,
-  StaffChallengeIssued,
-  StaffVerified,
   type AdmissionCheckBody,
+  type DeskApproveBody,
+  type DeskRequestBody,
   type InboxQuery,
   type PhoneChallengeBody,
   type PhoneVerifyBody,
@@ -21,8 +25,6 @@ import {
   type ProblemCode,
   type SignoutBody,
   type SignupProfileBody,
-  type StaffChallengeBody,
-  type StaffVerifyBody,
 } from '@omni/api-contract';
 import { newIdempotencyKey as defaultKey } from './idempotency.js';
 
@@ -189,10 +191,26 @@ export function createApiClient(o: ApiClientOptions) {
     verifyPhoneChallenge: (id: string, b: PhoneVerifyBody, m?: Mutation) =>
       post(`/auth/phone-challenges/${encodeURIComponent(id)}/verify`, PhoneVerified, b, m),
     checkAdmission: (b: AdmissionCheckBody, m?: Mutation) => post('/me/admission-checks', AdmissionResult, b, m),
-    startStaffChallenge: (b: StaffChallengeBody, m?: Mutation) =>
-      post('/auth/staff-challenges', StaffChallengeIssued, b, m),
-    verifyStaffChallenge: (id: string, b: StaffVerifyBody, m?: Mutation) =>
-      post(`/auth/staff-challenges/${encodeURIComponent(id)}/verify`, StaffVerified, b, m),
+    openDeskRequest: (b: DeskRequestBody, m?: Mutation) => post('/auth/desk-verification', DeskRequestOpened, b, m),
+    withdrawDeskRequest: (m?: Mutation) => post('/auth/desk-verification/withdraw', DeskRequestWithdrawn, {}, m),
+    listDeskRequests: (branchId: string, role: ActingRole = 'receptionist') =>
+      one('GET', `/branches/${encodeURIComponent(branchId)}/desk-verifications`, DeskRequestList, { role }),
+    approveDeskRequest: (branchId: string, id: string, b: DeskApproveBody, m?: Mutation, role: ActingRole = 'receptionist') =>
+      post(
+        `/branches/${encodeURIComponent(branchId)}/desk-verifications/${encodeURIComponent(id)}/approve`,
+        DeskDecision,
+        b,
+        m,
+        role,
+      ),
+    declineDeskRequest: (branchId: string, id: string, m?: Mutation, role: ActingRole = 'receptionist') =>
+      post(
+        `/branches/${encodeURIComponent(branchId)}/desk-verifications/${encodeURIComponent(id)}/decline`,
+        DeskDecision,
+        {},
+        m,
+        role,
+      ),
     notifications: async (branchId: string, role: ActingRole, q?: InboxQuery): Promise<OkList<Notification>> => {
       const entries = Object.entries(q ?? {}).filter(([, v]) => v !== undefined) as [string, string][];
       const qs = new URLSearchParams(entries).toString();

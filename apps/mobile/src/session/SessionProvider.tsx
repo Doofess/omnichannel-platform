@@ -50,7 +50,7 @@ function createQueryClient(on: { sessionEnded: () => void }): QueryClient {
   const handle = (error: unknown) => {
     if (!isProblem(error)) return;
     if (endsSession(error.code)) on.sessionEnded();
-    else if (error.code === 'ADMISSION_REQUIRED' || error.code === 'STAFF_STEP_UP_REQUIRED') {
+    else if (error.code === 'ADMISSION_REQUIRED') {
       void client.invalidateQueries({ queryKey: ['me'] });
     }
   };

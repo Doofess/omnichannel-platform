@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { type ApiContext, asApi, expectRule, expectSqlState, owner } from './support/db.js';
 import { randomPhone, seedAccount, seedBranch, seedStaffActor, type Actor, type Branch } from './support/fixtures.js';
 
-// D167: staff step-up works only when the account's verified phone equals the staff phone a manager recorded.
+// D167/D202: staff authority holds only when the account's verified phone equals the staff phone a manager recorded.
 
 const MIGRATION = new URL('../../../supabase/migrations/20261019002500_staff_phone.sql', import.meta.url);
 const account = (a: Actor): ApiContext => ({ orgId: '', branchId: '', actor: { ...a, role: 'account' } });
@@ -103,51 +103,53 @@ describe('staff_members.phone_e164 (D167)', () => {
   });
 });
 
-describe('app.complete_staff_step_up and the staff phone (D167)', () => {
-  /** A challenge row as the API leaves it after a successful code check. */
-  async function verifiedChallenge(a: Actor, branchId: string, phone: string): Promise<string> {
-    const id = randomUUID();
-    await owner`
-      insert into app.sms_challenges
-        (id, account_id, session_id, purpose, branch_id, phone_e164, state, expires_at, resend_after, updated_at)
-      values (${id}, ${a.accountId}, ${a.sessionId}, 'staff_step_up', ${branchId}, ${phone},
-              'verified', now() + interval '5 minutes', now(), now())`;
-    return id;
-  }
-  const call = (a: Actor, id: string) =>
-    asApi(account(a), async (tx) => {
-      await tx`select app.complete_staff_step_up(${id}::uuid)`;
+describe('D202 staff verify once', () => {
+  const hasRole = (ctx: ApiContext, role: string) =>
+    asApi(ctx, async (tx) => {
+      const [r] = await tx`select app.actor_has_role(${role}::text) as ok`;
+      return r?.['ok'] as boolean;
     });
-  const assurance = async (sessionId: string) => {
-    const [r] = await owner`select staff_assurance as a from app.session_access where id = ${sessionId}`;
-    return r?.['a'];
-  };
 
-  it('complete_staff_step_up refuses when the staff phone changed after issue', async () => {
+  it('authorizes a session that never stepped up when the verified phone equals the staff phone', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
-    const id = await verifiedChallenge(s, b.branchId, s.phone!);
+    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none' });
+    expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(true);
+  });
+
+  it('stops at once, on the same session, when the staff phone is changed', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none' });
+    expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(true);
     await owner`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${s.staffId!}`;
-    await expectRule(call(s, id), 'STAFF_PHONE_MISMATCH');
-    expect(await assurance(s.sessionId)).toBe('none');
+    expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(false);
   });
 
-  it('refuses when no staff phone is recorded, and when the account has no verified phone', async () => {
+  it('is false when the account has no verified phone', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
-    const id = await verifiedChallenge(s, b.branchId, s.phone!);
-    await owner`update app.staff_members set phone_e164 = null where id = ${s.staffId!}`;
-    await expectRule(call(s, id), 'STAFF_PHONE_MISMATCH');
-    const t = await seedStaffActor(b, 'manager', { write: true, assurance: 'none', phone: null, staffPhone: randomPhone() });
-    await expectRule(call(t, await verifiedChallenge(t, b.branchId, randomPhone())), 'STAFF_PHONE_MISMATCH');
-    expect(await assurance(s.sessionId)).toBe('none');
-    expect(await assurance(t.sessionId)).toBe('none');
+    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none', phone: null, staffPhone: randomPhone() });
+    expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(false);
   });
 
-  it('still raises the assurance when the phones agree', async () => {
+  it('is false when no staff phone is recorded', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
-    await call(s, await verifiedChallenge(s, b.branchId, s.phone!));
-    expect(await assurance(s.sessionId)).toBe('sms');
+    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none', staffPhone: null });
+    expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(false);
+  });
+
+  it('no longer has the per-session step-up function', async () => {
+    const [r] = await owner`select to_regprocedure('app.complete_staff_step_up(uuid)') as f`;
+    expect(r?.['f']).toBeNull();
+  });
+
+  it('actor_staff_phone_ok is SECURITY DEFINER, has an empty search_path and is executable by app_api only', async () => {
+    const fn = 'app.actor_staff_phone_ok()';
+    const [r] = await owner`
+      select has_function_privilege('public', ${fn}, 'execute') as pub,
+             has_function_privilege('anon', ${fn}, 'execute') as anon,
+             has_function_privilege('app_api', ${fn}, 'execute') as api,
+             (select prosecdef from pg_proc where oid = ${fn}::regprocedure) as def,
+             (select proconfig from pg_proc where oid = ${fn}::regprocedure) as cfg`;
+    expect(r).toMatchObject({ pub: false, anon: false, api: true, def: true });
+    expect(r?.['cfg']).toEqual(['search_path=""']);
   });
 });

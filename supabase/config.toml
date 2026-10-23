@@ -258,7 +258,7 @@ otp_expiry = 3600
 [auth.sms]
 # Allow/disallow new user signups via SMS to your project.
 enable_signup = false
-# D197: Supabase sends no SMS. The API verifies phones through Twilio Verify; no SMS provider is set here, and
+# D197/D200: Supabase sends no SMS. The API generates, sends (WhatsApp) and checks phone codes itself; no SMS provider is set here, and
 # phone sign-in, phone change and phone MFA all fail. A confirmation is still required should one ever be set.
 enable_confirmations = true
 # Template for sending OTP to users
@@ -282,8 +282,8 @@ max_frequency = "60s"
 # enabled = true
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
 
-# D197: no SMS provider and no Send SMS hook may be set here, locally or hosted. The API sends and checks codes
-# through Twilio Verify itself (apps/api/src/sms/verify-client.ts). apps/api/test/supabase-config.test.ts enforces it.
+# D197/D200: no SMS provider and no Send SMS hook may be set here, locally or hosted. The API generates, sends and
+# checks codes itself (apps/api/src/sms). apps/api/test/supabase-config.test.ts enforces it.
 [auth.sms.twilio]
 enabled = false
 account_sid = ""

@@ -9,6 +9,7 @@ import { admissionRoutes } from './routes/admission.js';
 import { bookingContactRoutes } from './routes/booking-contact.js';
 import { bookingReadRoutes } from './routes/booking-read.js';
 import { bookingWriteRoutes } from './routes/booking-write.js';
+import { deskRequestRoutes, deskStaffRoutes } from './routes/desk-verification.js';
 import { deviceRoutes } from './routes/devices.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
@@ -17,21 +18,25 @@ import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
 import { providerAvailabilityRoutes } from './routes/provider-availability.js';
 import { standingSeriesRoutes } from './routes/standing-series.js';
-import { staffChallengeRoutes } from './routes/staff.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionInfo } from './auth/session.js';
-import type { SmsVerifyClient } from './sms/verify-client.js';
+import type { CodeSender } from './sms/code-sender.js';
 
 export type { JwtVerifier } from './auth/jwt.js';
 
-export type { SmsVerifyClient } from './sms/verify-client.js';
+export type { CodeSender } from './sms/code-sender.js';
 
 export interface AppDeps {
   env: Env;
   db: Db;
   verifyJwt: JwtVerifier;
-  verify: SmsVerifyClient;
+  /** Delivers phone codes (D200). */
+  codeSender: CodeSender;
+  /** HMAC key for code digests (VERIFY_CODE_KEY). */
+  codeKey: Buffer;
+  /** Makes a code; tests and `dev` fix it, `whatsapp` uses newCode. */
+  newCode: () => string;
   now?: () => Date;
   /** Overrides ISSUE_RESPONSE_FLOOR_MS (tests use 0). */
   smsIssueFloorMs?: number;
@@ -82,7 +87,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   });
   app.route('/api/v1/operations', operationsRoutes(deps));
   app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
-  app.route('/api/v1/auth/staff-challenges', staffChallengeRoutes(deps));
+  app.route('/api/v1/auth/desk-verification', deskRequestRoutes(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
   app.route('/api/v1', configurationRoutes(deps));
   app.route('/api/v1', accountRoutes(deps));
@@ -90,6 +95,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', deviceRoutes(deps));
   app.route('/api/v1', inboxRoutes(deps));
   app.route('/api/v1', importRoutes(deps));
+  app.route('/api/v1', deskStaffRoutes(deps));
   // before the read routes: /appointments/outside-branch-hours must not be taken for /appointments/:id
   app.route('/api/v1', bookingContactRoutes(deps));
   app.route('/api/v1', bookingReadRoutes(deps));
