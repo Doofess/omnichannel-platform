@@ -939,3 +939,88 @@ describe('app.desk_request_mine states (minor 9c)', () => {
     expect(await mine(w.b, w.waiting)).toBeNull();
   });
 });
+
+// --- Plan 13 fix pass ---------------------------------------------------------------------------------------
+
+/** Waits (bounded) until backend `pid` is blocked by backend `by`. */
+async function waitBlockedBy(pid: number, by: number): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const [r] = await owner`select ${by}::int = any(pg_blocking_pids(${pid}::int)) as blocked`;
+    if (r?.['blocked'] === true) return;
+    if (Date.now() > deadline) throw new Error(`backend ${pid} is not blocked by ${by}`);
+    await sleep(25);
+  }
+}
+
+describe('attach vs a replaced request: no deadlock (fix pass F1)', () => {
+  it('an attach that waited on a replaced request leaves the new request alone and the approval of it does not deadlock', async () => {
+    const w = await world();
+    const second = await registered(w.b);
+    const attachPhone = randomPhone();
+    const challengeId = await attachChallenge(w.waiting, attachPhone);
+    const pids: Record<string, number> = {};
+
+    // conn1: the member opens a replacement request (holds the old request and the account, uncommitted).
+    const replacing = await holding(ctxOf(w.b, w.waiting), async (tx) => {
+      const [p] = await tx`select pg_backend_pid() as pid`;
+      pids['open'] = p?.['pid'] as number;
+      await tx`select app.desk_request_open(${w.b.branchId}::uuid, ${second.phone})`;
+    });
+    // conn2: the phone attach parks on the old request.
+    const attaching = asApi(accountCtx(w.waiting), async (tx) => {
+      const [p] = await tx`select pg_backend_pid() as pid`;
+      pids['attach'] = p?.['pid'] as number;
+      await tx`select app.complete_phone_attach(${challengeId}::uuid)`;
+    });
+    while (pids['attach'] === undefined) await sleep(10);
+    await waitBlockedBy(pids['attach'], pids['open']!);
+    // conn4: queues for the account row behind conn1, so that conn2 queues behind conn4 once conn1 commits.
+    const c4 = connect();
+    const [p4] = await c4`select pg_backend_pid() as pid`;
+    pids['hold'] = p4?.['pid'] as number;
+    let releaseHold!: () => void;
+    const holdGate = new Promise<void>((resolve) => (releaseHold = resolve));
+    const holdingAccount = c4.begin(async (tx) => {
+      await tx`select 1 from app.app_accounts where id = ${w.waiting.accountId} for update`;
+      await holdGate;
+    });
+    try {
+      await waitBlockedBy(pids['hold']!, pids['open']!);
+      replacing.release();
+      await replacing.done;
+      await waitBlockedBy(pids['attach']!, pids['hold']!);
+
+      // conn3: staff approve the new request; they take it and then queue for the account row behind conn2 and conn4.
+      const [r2] = await owner`
+        select id from app.desk_verification_requests where account_id = ${w.waiting.accountId} and state = 'open'`;
+      expect(r2).toBeDefined();
+      const approving = asApi(ctxOf(w.b, w.staff), async (tx) => {
+        const [p] = await tx`select pg_backend_pid() as pid`;
+        pids['approve'] = p?.['pid'] as number;
+        await tx`select app.desk_request_approve(${r2?.['id']}::uuid, ${second.memberId}::uuid, null::uuid)`;
+      });
+      while (pids['approve'] === undefined) await sleep(10);
+      await waitBlockedBy(pids['approve'], pids['attach']!);
+
+      releaseHold();
+      await holdingAccount;
+      const settled = await Promise.allSettled([attaching, approving]);
+      const codes = settled.map((s) => (s.status === 'rejected' ? (s.reason as { code?: string }).code : 'ok'));
+      expect(codes).not.toContain('40P01');
+      expect(settled[0]?.status).toBe('fulfilled');
+      expect(settled[1]).toMatchObject({ status: 'rejected', reason: { message: 'DESK_REQUEST_CLOSED' } });
+
+      // Exactly one verified phone outcome: the attach. The new request is never approved and is not offered.
+      expect(await phoneOf(w.waiting.accountId)).toBe(attachPhone);
+      expect(await bindings(w.b, w.waiting.accountId)).toHaveLength(0);
+      expect((await stateOf(r2?.['id'] as string))?.['state']).toBe('open');
+      expect(await list(w.b, w.staff)).toHaveLength(0);
+      expect(await mine(w.b, w.waiting)).toBeNull();
+    } finally {
+      releaseHold();
+      await holdingAccount.catch(() => undefined);
+      await c4.end();
+    }
+  });
+});
