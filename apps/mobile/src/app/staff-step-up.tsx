@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SessionTokens } from '@omni/api-contract';
 import { useRef, useState } from 'react';
 import { adoptSession } from '../auth/adoptSession';
-import { isRateLimited, retryAfter, useErrorText } from '../auth/errors';
+import { isApiProblem, isRateLimited, retryAfter, useErrorText } from '../auth/errors';
 import { useIdempotentCall, useSingleFlight } from '../auth/useActions';
 import { useSignOutAction } from '../auth/useSignOutAction';
 import { pilotBranchId } from '../env';
@@ -80,7 +80,8 @@ export default function StaffStepUp() {
         verified.current = null;
         await queryClient.invalidateQueries({ queryKey: ['me'] });
       } catch (e) {
-        setError(errorText(e));
+        // The server ended the challenge: the outcome of the check is unknown, so only a new code can go on (D198).
+        setError(isApiProblem(e) && e.code === 'SMS_UNAVAILABLE' ? t('phone.checkFailed') : errorText(e));
       }
     });
 

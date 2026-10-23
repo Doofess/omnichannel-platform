@@ -138,3 +138,12 @@ it('continue as a member switches the acting role', async () => {
   const AsyncStorage = require('@react-native-async-storage/async-storage');
   await waitFor(async () => expect(await AsyncStorage.getItem('acting-role')).toBe('member'));
 });
+
+it('a check that cannot be completed asks for a new code', async () => {
+  mockApi.verifyStaffChallenge.mockRejectedValue(new ApiProblem({ status: 503, code: 'SMS_UNAVAILABLE', message: 'x' }));
+  await toCodeStep();
+  await fireEvent.changeText(screen.getByTestId('code-input'), '123456');
+  await fireEvent.press(screen.getByTestId('verify'));
+  expect(await screen.findByText(he('phone.checkFailed'))).toBeTruthy();
+  expect(screen.getByTestId('resend')).toBeTruthy();
+});
