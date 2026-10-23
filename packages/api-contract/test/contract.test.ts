@@ -74,10 +74,18 @@ describe('response schemas tolerate additive server changes', () => {
     language: 'he',
     profile_completion_required: false,
     phone_verification_required: false,
+    verified_phone_e164: null,
     branches: [{ branch_id: ID, staff_roles: [], staff_step_up_required: false }],
     capabilities: [],
     passkey_enrollment_available: false,
   };
+
+  it('Me carries the verified phone as a string or null; a server without the field (rollback) parses as null', () => {
+    expect(Me.parse({ ...me, verified_phone_e164: '+972500001234' }).verified_phone_e164).toBe('+972500001234');
+    expect(Me.parse(me).verified_phone_e164).toBeNull();
+    const { verified_phone_e164: _omitted, ...without } = me;
+    expect(Me.parse(without).verified_phone_e164).toBeNull();
+  });
 
   it('Me parses a branch with no admission', () => {
     const parsed = Me.parse(me);

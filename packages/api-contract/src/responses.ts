@@ -37,6 +37,9 @@ export const Me = z.object({
   form_of_address: FORM_OF_ADDRESS.optional(),
   profile_completion_required: z.boolean(),
   phone_verification_required: z.boolean(),
+  /** The number the account verified, or null. The API holds it; the app reads it from here. Absent (an older
+   *  server, e.g. after a rollback) reads as null. */
+  verified_phone_e164: z.string().nullable().default(null),
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),
   passkey_enrollment_available: z.boolean(),

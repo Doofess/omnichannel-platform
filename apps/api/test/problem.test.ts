@@ -11,7 +11,6 @@ function testDeps(): AppDeps {
       API_DATABASE_URL: 'postgres://localhost/test',
       SUPABASE_URL: 'http://127.0.0.1:54321',
       SUPABASE_JWT_ISSUER: 'http://127.0.0.1:54321/auth/v1',
-      SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
       REQUEST_DIGEST_KEY: 'k'.repeat(32),
       PUSH_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
       VERIFY_MODE: 'fake',

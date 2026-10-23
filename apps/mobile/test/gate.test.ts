@@ -10,6 +10,7 @@ function me(over: Partial<Me> = {}, branch: Partial<Me['branches'][number]> | nu
     language: 'he',
     profile_completion_required: false,
     phone_verification_required: false,
+    verified_phone_e164: null,
     branches: branch === null ? [] : [{ branch_id: BRANCH, staff_roles: [], staff_step_up_required: false, ...branch }],
     capabilities: [],
     passkey_enrollment_available: false,

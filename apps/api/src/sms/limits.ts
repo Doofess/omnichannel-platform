@@ -1,7 +1,7 @@
 // SMS challenge limits. Every number here is a PILOT PLACEHOLDER for the unresolved owner questions Q02
 // (code lifetime, attempts and resend wait) and Q17 (hourly send caps). Change them here and nowhere else.
-// Keep them aligned with the Supabase Auth settings: SMS_MAX_FREQUENCY (>= RESEND_AFTER_MS) and the OTP
-// expiry (>= CHALLENGE_TTL_MS) in supabase/config.toml.
+// Twilio Verify (D197) keeps a code valid for 10 minutes and allows 5 checks per verification, so CHALLENGE_TTL_MS and
+// MAX_ATTEMPTS must stay at or below those.
 
 /** How long a challenge accepts a code. */
 export const CHALLENGE_TTL_MS = 5 * 60 * 1000;

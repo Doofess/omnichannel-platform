@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import type { Tx } from '../db/client.js';
-import { bearerToken, idParam, jsonObject, parseBody } from '../http/body.js';
+import { idParam, jsonObject, parseBody } from '../http/body.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import {
   beginAttempt,
@@ -24,8 +24,7 @@ async function requireGrant(tx: Tx, branchId: string): Promise<void> {
 
 /**
  * Staff step-up by SMS. The challenge goes to the staff member's recorded phone (D167), which must equal the
- * account's verified phone, through a Supabase phone factor.
- * Supabase sends and checks the code. A success sets the session's staff assurance, which covers every
+ * account's verified phone. Twilio Verify sends and checks the code (D197). A success sets the session's staff assurance, which covers every
  * branch the account holds a live grant in. Mounted behind the auth and acting-role middleware.
  */
 export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv> {
@@ -35,19 +34,16 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
     const { branch_id: branchId, method } = parseBody(await jsonObject(c), StaffChallengeBody);
     // Passkey assurance is not offered in the pilot; nothing else happens for it.
     if (method === 'passkey') throw new DomainError('AUTH_METHOD_UNAVAILABLE');
-    const token = bearerToken(c);
     return runIdempotent<unknown, Issued & { phoneE164: string }>(
       c,
       'staff_challenge.issue',
       { branch_id: branchId, method },
       async (tx, _op, issued) => {
-        const { factorId } = await deps.verify.ensurePhoneFactor(token, issued.phoneE164);
-        const sent = await deps.verify.challengePhoneFactor(token, factorId);
-        const expiresAt = await recordProvider(tx, issued.id, {
-          factorId,
-          providerChallengeId: sent.providerChallengeId,
-          expiresAt: sent.expiresAt,
-        });
+        const lang = await tx.execute<{ language: string }>(
+          sql`select preferred_language as language from app.app_accounts where id = app.ctx_account()`,
+        );
+        const sent = await deps.verify.start(issued.phoneE164, lang[0]?.language === 'en' ? 'en' : 'he');
+        const expiresAt = await recordProvider(tx, issued.id, { providerChallengeId: sent.providerChallengeId });
         return { status: 201, data: { challenge_id: issued.id, method: 'sms', expires_at: expiresAt } };
       },
       {
@@ -75,7 +71,6 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
   routes.post('/:id/verify', async (c) => {
     const id = idParam(c);
     const { sms_code: code } = parseBody(await jsonObject(c), StaffVerifyBody);
-    const token = bearerToken(c);
     return runIdempotent<unknown, Attempt>(
       c,
       'staff_challenge.verify',
@@ -85,18 +80,12 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
         if (attempt.branchId === null) throw new DomainError('CHALLENGE_EXPIRED');
         await requireGrant(tx, attempt.branchId);
         // A challenge whose send never completed has nothing to check against.
-        if (attempt.factorId === null || attempt.providerChallengeId === null) {
-          throw new DomainError('CHALLENGE_EXPIRED');
-        }
-        const session = await deps.verify.verifyPhoneFactor(
-          token,
-          attempt.factorId,
-          attempt.providerChallengeId,
-          code,
-        );
+        if (attempt.providerChallengeId === null) throw new DomainError('CHALLENGE_EXPIRED');
+        // No D181 remap here: the staff phone is recorded, so "nothing pending" reveals nothing about registration.
+        await deps.verify.check(attempt.phoneE164, code);
         await markVerified(tx, attempt.id);
         await tx.execute(sql`select app.complete_staff_step_up(${attempt.id}::uuid)`);
-        return { status: 200, data: { staff_assured: true }, transient: { session } };
+        return { status: 200, data: { staff_assured: true } };
       },
       { secretFields: ['sms_code'], prepare: (tx) => beginAttempt(tx, id, 'staff_step_up'), onReject: failVerify },
     );

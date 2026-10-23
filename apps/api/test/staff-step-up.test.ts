@@ -21,13 +21,10 @@ afterAll(async () => {
   await disabled.db.$client.end({ timeout: 1 });
 });
 beforeEach(() => {
-  fake.calls.length = 0;
+  fake.reset();
 });
 
 const ISSUE = '/api/v1/auth/staff-challenges';
-/** The session id inside a bearer token (tokens minted a second apart differ, so they are not compared whole). */
-const sessionOf = (token: unknown) =>
-  (JSON.parse(Buffer.from(String(token).split('.')[1] ?? '', 'base64url').toString()) as { session_id: string }).session_id;
 const count = (method: string) => fake.calls.filter((c) => c.method === method).length;
 
 interface Body {
@@ -93,7 +90,14 @@ const clearResend = (accountId: string) =>
 async function challenge(id: string) {
   const [r] = await owner`select state, attempts, purpose, branch_id, provider_factor_id, provider_challenge_id
     from app.sms_challenges where id = ${id}`;
-  return r as { state: string; attempts: number; purpose: string; branch_id: string };
+  return r as {
+    state: string;
+    attempts: number;
+    purpose: string;
+    branch_id: string;
+    provider_factor_id: string | null;
+    provider_challenge_id: string | null;
+  };
 }
 async function assurance(sessionId: string) {
   const [r] = await owner`select staff_assurance, assured_at from app.session_access where id = ${sessionId}`;
@@ -101,7 +105,7 @@ async function assurance(sessionId: string) {
 }
 
 describe('POST /auth/staff-challenges', () => {
-  it('without a live grant in that branch: STAFF_GRANT_REQUIRED, and Supabase is never called', async () => {
+  it('without a live grant in that branch: STAFF_GRANT_REQUIRED, and the provider is never called', async () => {
     const b = await seedBranch();
     const member = await seedMemberActor(b);
     await expectProblem(await issue(member, b.branchId), 403, 'STAFF_GRANT_REQUIRED');
@@ -151,7 +155,7 @@ describe('POST /auth/staff-challenges', () => {
     const [rec] = await owner`select phone_e164 from app.staff_members where id = ${s.staffId!}`;
     expect(rec?.['phone_e164']).toBe(s.phone);
     const id = await issued(s, b.branchId);
-    expect(fake.calls[0]?.args[1]).toBe(s.phone);
+    expect(fake.calls[0]?.args[0]).toBe(s.phone);
     const res = await verifyWith(s, id, '123456');
     expect(res.status).toBe(200);
     expect((await json(res)).data?.['staff_assured']).toBe(true);
@@ -178,7 +182,7 @@ describe('POST /auth/staff-challenges', () => {
     await expectProblem(await issue(s, b.branchId, { body }), 400, 'INVALID_REQUEST');
   });
 
-  it('asks Supabase for a factor and an SMS challenge on the verified phone and returns no code', async () => {
+  it('starts one provider verification on the recorded staff phone, records its id, and returns no code', async () => {
     const b = await seedBranch();
     const s = await staff(b);
     const res = await issue(s, b.branchId);
@@ -187,12 +191,13 @@ describe('POST /auth/staff-challenges', () => {
     const { data } = await json(res);
     expect(Object.keys(data ?? {}).sort()).toEqual(['challenge_id', 'expires_at', 'method']);
     expect(data?.['method']).toBe('sms');
-    expect(fake.calls.map((c) => c.method)).toEqual(['ensurePhoneFactor', 'challengePhoneFactor']);
-    expect(sessionOf(fake.calls[0]?.args[0])).toBe(s.sessionId);
-    expect(fake.calls[0]?.args[1]).toBe(s.phone);
+    expect(fake.calls).toEqual([{ method: 'start', args: [s.phone, 'he'] }]);
     const row = await challenge(data?.['challenge_id'] as string);
     expect(row).toMatchObject({ state: 'open', purpose: 'staff_step_up', branch_id: b.branchId, attempts: 0 });
-    expect(fake.calls[1]?.args[1]).toBe(`fake-factor-${s.phone}`);
+    expect(row.provider_challenge_id).toMatch(/^fake-verification-/);
+    expect(row.provider_factor_id).toBeNull();
+    // the provider is never given the caller's bearer token
+    for (const arg of fake.calls.flatMap((c) => c.args)) expect(String(arg)).not.toMatch(/^eyJ/);
   });
 
   it('replaying the key sends nothing new', async () => {
@@ -202,7 +207,7 @@ describe('POST /auth/staff-challenges', () => {
     const first = await json(await issue(s, b.branchId, { key }));
     const second = await json(await issue(s, b.branchId, { key }));
     expect(second.data?.['challenge_id']).toBe(first.data?.['challenge_id']);
-    expect(count('challengePhoneFactor')).toBe(1);
+    expect(count('start')).toBe(1);
   });
 
   it('a second issue before resend_after is RATE_LIMITED with Retry-After', async () => {
@@ -212,7 +217,7 @@ describe('POST /auth/staff-challenges', () => {
     const res = await issue(s, b.branchId);
     await expectProblem(res.clone(), 429, 'RATE_LIMITED');
     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
-    expect(count('challengePhoneFactor')).toBe(1);
+    expect(count('start')).toBe(1);
     await clearResend(s.accountId);
     expect((await issue(s, b.branchId)).status).toBe(201);
   });
@@ -222,7 +227,7 @@ describe('POST /auth/staff-challenges', () => {
     const s = await staff(b);
     const key = randomUUID();
     fake.failNext('SMS_UNAVAILABLE');
-    // ensurePhoneFactor consumes the failure
+    // start consumes the failure
     await expectProblem(await issue(s, b.branchId, { key }), 503, 'SMS_UNAVAILABLE');
     const rows = await owner`select state from app.sms_challenges where account_id = ${s.accountId}`;
     expect(rows.map((r) => r['state'])).toEqual(['failed']);
@@ -260,13 +265,10 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     expect(res.status).toBe(200);
     const { data } = await json(res);
     expect(data).toMatchObject({ staff_assured: true });
-    expect((data?.['session'] as { access_token: string }).access_token).toMatch(/^fake-access-/);
+    expect(data).not.toHaveProperty('session'); // the API no longer mints or relays the provider sessions
     const row = await challenge(id);
     expect(row.state).toBe('verified');
-    const last = fake.calls.at(-1);
-    expect(last?.method).toBe('verifyPhoneFactor');
-    expect(sessionOf(last?.args[0])).toBe(s.sessionId);
-    expect(last?.args.slice(1)).toEqual([`fake-factor-${s.phone}`, expect.stringMatching(/^fake-challenge-/), '123456']);
+    expect(fake.calls.at(-1)).toEqual({ method: 'check', args: [s.phone, '123456'] });
     const a = await assurance(s.sessionId);
     expect(a.staff_assurance).toBe('sms');
     expect(a.assured_at).not.toBeNull();
@@ -298,7 +300,7 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     await expectProblem(await whoami(s, b.branchId, token), 403, 'STAFF_STEP_UP_REQUIRED');
   });
 
-  it('a replay of the key returns the result without session tokens and without a second Supabase call', async () => {
+  it('a replay of the key returns the result without session tokens and without a second provider call', async () => {
     const b = await seedBranch();
     const s = await staff(b);
     const id = await issued(s, b.branchId);
@@ -307,7 +309,7 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     const again = await verifyWith(s, id, '123456', key);
     expect(again.status).toBe(200);
     expect((await json(again)).data).toEqual({ staff_assured: true });
-    expect(count('verifyPhoneFactor')).toBe(1);
+    expect(count('check')).toBe(1);
   });
 
   it('single use: a verified challenge is CHALLENGE_EXPIRED on the next attempt', async () => {
@@ -316,7 +318,7 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     const id = await issued(s, b.branchId);
     expect((await verifyWith(s, id, '123456')).status).toBe(200);
     await expectProblem(await verifyWith(s, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('verifyPhoneFactor')).toBe(1);
+    expect(count('check')).toBe(1);
   });
 
   it('two concurrent right codes succeed once: the challenge is used by exactly one of them', async () => {
@@ -337,28 +339,28 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
       expect((await challenge(id)).attempts).toBe(i);
     }
     await expectProblem(await verifyWith(s, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('verifyPhoneFactor')).toBe(5);
+    expect(count('check')).toBe(5);
     expect((await challenge(id)).state).toBe('failed');
     expect((await assurance(s.sessionId)).staff_assurance).toBe('none');
   });
 
-  it('eight concurrent wrong codes reach Supabase at most five times', async () => {
+  it('eight concurrent wrong codes reach the provider at most five times', async () => {
     const b = await seedBranch();
     const s = await staff(b);
     const id = await issued(s, b.branchId);
     const results = await Promise.all(Array.from({ length: 8 }, () => verifyWith(s, id, '000000')));
     const codes = await Promise.all(results.map(async (r) => (await json(r)).code));
     expect(codes.filter((c) => c === 'CHALLENGE_INVALID')).toHaveLength(5);
-    expect(count('verifyPhoneFactor')).toBe(5);
+    expect(count('check')).toBe(5);
   });
 
-  it('an expired challenge is CHALLENGE_EXPIRED without calling Supabase', async () => {
+  it('an expired challenge is CHALLENGE_EXPIRED without calling the provider', async () => {
     const b = await seedBranch();
     const s = await staff(b);
     const id = await issued(s, b.branchId);
     await owner`update app.sms_challenges set expires_at = now() - interval '1 second' where id = ${id}`;
     await expectProblem(await verifyWith(s, id, '123456'), 401, 'CHALLENGE_EXPIRED');
-    expect(count('verifyPhoneFactor')).toBe(0);
+    expect(count('check')).toBe(0);
     expect((await assurance(s.sessionId)).staff_assurance).toBe('none');
   });
 
@@ -372,7 +374,7 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     expect((await challenge(id)).state).toBe('failed');
   });
 
-  it('Supabase reporting the code expired fails the challenge', async () => {
+  it('the provider reporting nothing pending ends the challenge as CHALLENGE_EXPIRED (no D181 remap for staff)', async () => {
     const b = await seedBranch();
     const s = await staff(b);
     const id = await issued(s, b.branchId);
@@ -391,6 +393,30 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     expect((await verifyWith(s, id, '123456')).status).toBe(200);
   });
 
+  it('a challenge whose send never recorded a provider id is CHALLENGE_EXPIRED on verify, without calling check', async () => {
+    const b = await seedBranch();
+    const s = await staff(b);
+    const [row] = await owner`
+      insert into app.sms_challenges (account_id, session_id, purpose, branch_id, phone_e164, expires_at, resend_after)
+      values (${s.accountId}, ${s.sessionId}, 'staff_step_up', ${b.branchId}, ${s.phone},
+              now() + interval '5 minutes', now() + interval '1 minute')
+      returning id`;
+    await expectProblem(await verifyWith(s, row?.['id'] as string, '123456'), 401, 'CHALLENGE_EXPIRED');
+    expect(count('check')).toBe(0);
+    expect((await assurance(s.sessionId)).staff_assurance).toBe('none');
+  });
+
+  it('a wrong code is CHALLENGE_INVALID and a code after the provider consumed the verification is CHALLENGE_EXPIRED', async () => {
+    const b = await seedBranch();
+    const s = await staff(b);
+    const id = await issued(s, b.branchId);
+    await expectProblem(await verifyWith(s, id, '000000'), 401, 'CHALLENGE_INVALID');
+    await fake.check(s.phone, '123456'); // the provider approved this number for someone else / earlier
+    await expectProblem(await verifyWith(s, id, '123456'), 401, 'CHALLENGE_EXPIRED');
+    expect((await challenge(id)).state).toBe('failed');
+    expect((await assurance(s.sessionId)).staff_assurance).toBe('none');
+  });
+
   it('wrong purpose: a phone-attach challenge id is NOT_FOUND here', async () => {
     const b = await seedBranch();
     const s = await staff(b);
@@ -400,7 +426,7 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
               now() + interval '5 minutes', now() + interval '1 minute')
       returning id`;
     await expectProblem(await verifyWith(s, row?.['id'] as string, '123456'), 404, 'NOT_FOUND');
-    expect(count('verifyPhoneFactor')).toBe(0);
+    expect(count('check')).toBe(0);
     expect((await challenge(row?.['id'] as string)).attempts).toBe(0);
   });
 
@@ -412,7 +438,7 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     await expectProblem(await verifyWith(thief, id, '123456'), 404, 'NOT_FOUND');
     const sibling = { ...s, sessionId: await seedSession(s.accountId, { staffAssurance: 'none' }) };
     await expectProblem(await verifyWith(sibling, id, '123456'), 404, 'NOT_FOUND');
-    expect(count('verifyPhoneFactor')).toBe(0);
+    expect(count('check')).toBe(0);
     expect((await challenge(id)).attempts).toBe(0);
     expect((await assurance(s.sessionId)).staff_assurance).toBe('none');
   });
@@ -428,6 +454,6 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     const wrongField = await post(app, `${ISSUE}/${id}/verify`, await tokenFor(s), { code: '123456' });
     await expectProblem(wrongField, 400, 'INVALID_REQUEST');
     expect((await challenge(id)).attempts).toBe(0);
-    expect(count('verifyPhoneFactor')).toBe(0);
+    expect(count('check')).toBe(0);
   });
 });

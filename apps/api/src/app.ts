@@ -21,17 +21,17 @@ import { staffChallengeRoutes } from './routes/staff.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionInfo } from './auth/session.js';
-import type { SupabaseVerifyClient } from './sms/verify-client.js';
+import type { SmsVerifyClient } from './sms/verify-client.js';
 
 export type { JwtVerifier } from './auth/jwt.js';
 
-export type { SupabaseVerifyClient } from './sms/verify-client.js';
+export type { SmsVerifyClient } from './sms/verify-client.js';
 
 export interface AppDeps {
   env: Env;
   db: Db;
   verifyJwt: JwtVerifier;
-  verify: SupabaseVerifyClient;
+  verify: SmsVerifyClient;
   now?: () => Date;
   /** Overrides ISSUE_RESPONSE_FLOOR_MS (tests use 0). */
   smsIssueFloorMs?: number;

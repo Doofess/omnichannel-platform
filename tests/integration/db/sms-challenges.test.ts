@@ -319,34 +319,6 @@ describe('app.phone_sms_eligible (D181)', () => {
   });
 });
 
-const phoneDigits = (n: number) => '97255' + String(Math.floor(Math.random() * 1e5)).padStart(5, '0') + String(n);
-
-describe('app.auth_user_phone', () => {
-  const evidence = (c: Ctx, user: string) =>
-    inCtx(c, (tx) => tx`select phone, phone_confirmed_at from app.auth_user_phone(${user}::uuid)`);
-
-  it('returns the caller auth.users phone evidence and nothing for anyone else', async () => {
-    const me = { actor: await plainActor() };
-    const other = await plainActor();
-    const p1 = phoneDigits(1);
-    const p2 = phoneDigits(2);
-    await owner`update auth.users set phone = ${p1}, phone_confirmed_at = now() where id = ${me.actor.accountId}`;
-    await owner`update auth.users set phone = ${p2}, phone_confirmed_at = now() where id = ${other.accountId}`;
-    const mine = await evidence(me, me.actor.accountId);
-    expect(mine).toHaveLength(1);
-    expect(mine[0]?.['phone']).toBe(p1);
-    expect(mine[0]?.['phone_confirmed_at']).toBeTruthy();
-    expect(await evidence(me, other.accountId)).toHaveLength(0);
-  });
-
-  it('is empty without a live session', async () => {
-    const me = { actor: await plainActor() };
-    const p1 = phoneDigits(1);
-    await owner`update auth.users set phone = ${p1}, phone_confirmed_at = now() where id = ${me.actor.accountId}`;
-    await owner`update app.session_access set state = 'revoked' where id = ${me.actor.sessionId}`;
-    expect(await evidence(me, me.actor.accountId)).toHaveLength(0);
-  });
-});
 
 describe('app.account_staff_grants', () => {
   const grants = (c: Ctx, branch: string) =>
@@ -383,13 +355,22 @@ describe('function exposure', () => {
       select p.proname, p.prosecdef, p.proconfig, has_function_privilege('app_api', p.oid, 'EXECUTE') as api,
              has_function_privilege('public', p.oid, 'EXECUTE') as pub
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'app' and p.proname in ('sms_issue_wait', 'phone_bound_elsewhere', 'phone_sms_eligible', 'auth_user_phone', 'account_staff_grants')`;
-    expect(rows).toHaveLength(5);
+      where n.nspname = 'app' and p.proname in ('sms_issue_wait', 'phone_bound_elsewhere', 'phone_sms_eligible', 'account_staff_grants')`;
+    expect(rows).toHaveLength(4);
     for (const r of rows) {
       expect(r['prosecdef']).toBe(true);
       expect(r['proconfig']).toContain('search_path=""');
       expect(r['api']).toBe(true);
       expect(r['pub']).toBe(false);
     }
+  });
+});
+
+describe('app.auth_user_phone is retired (D197)', () => {
+  it('no longer exists: the API does not read auth.users phone evidence', async () => {
+    const rows = await owner`
+      select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'app' and p.proname = 'auth_user_phone'`;
+    expect(rows).toHaveLength(0);
   });
 });

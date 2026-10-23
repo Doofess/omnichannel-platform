@@ -104,6 +104,7 @@ describe('GET /me', () => {
       language: 'he',
       profile_completion_required: true,
       phone_verification_required: true,
+      verified_phone_e164: null,
       branches: [],
       capabilities: [],
       passkey_enrollment_available: false,
@@ -116,6 +117,7 @@ describe('GET /me', () => {
     const data = await me(await actorToken(u));
     expect(data['profile_completion_required']).toBe(false);
     expect(data['phone_verification_required']).toBe(false);
+    expect(data['verified_phone_e164']).toEqual(expect.stringMatching(/^\+\d{8,15}$/));
     expect(data['form_of_address']).toBe('feminine');
   });
 
@@ -218,7 +220,11 @@ describe('GET /me', () => {
     const elsewhere = await seedMemberActor(other);
     const listed = await seedMember(b, { phone: randomPhone() });
     await registerPhone(b, listed.memberId);
-    const text = JSON.stringify(await me(await actorToken(mine)));
+    const body = await me(await actorToken(mine));
+    // The caller's own verified number is the one phone /me returns (D197); nothing else may carry one.
+    const { verified_phone_e164: own, ...rest } = body;
+    expect(own).toEqual(expect.stringMatching(/^\+\d{8,15}$/));
+    const text = JSON.stringify(rest);
     for (const secret of [
       b.orgId,
       other.orgId,

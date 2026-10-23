@@ -4,7 +4,7 @@ import { I18nManager } from 'react-native';
 import Account from '../../src/app/(tabs)/account';
 import { reloadApp } from '../../src/i18n/reload';
 import { he, isolated, queryClient, renderScreen } from '../screens/helpers';
-import { mockApi, mockSupabase, resetMocks } from '../screens/mocks';
+import { mockApi, mockSession, mockSupabase, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe } from './fixtures';
 
 jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn(async () => {}) }));
@@ -21,9 +21,17 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-it('tabs: shows the verified phone', async () => {
-  await renderScreen(<Account />, memberMe);
+it('tabs: shows the verified phone from /me, left-to-right, not the Supabase session (D197)', async () => {
+  // The shared session mock carries no phone (Supabase Auth holds none); the row comes from /me.
+  expect(mockSession.user).not.toHaveProperty('phone');
+  await renderScreen(<Account />, { ...memberMe, verified_phone_e164: '+972500009999' });
   expect(await screen.findByText(isolated('+972500009999'))).toBeTruthy();
+});
+
+it('tabs: no phone row when /me has no verified phone', async () => {
+  await renderScreen(<Account />, { ...memberMe, verified_phone_e164: null });
+  await screen.findByText(he('account.language.label'));
+  expect(screen.queryByTestId('account-phone')).toBeNull();
 });
 
 it('tabs: switching to English saves against the account version, then reloads when the layout is RTL', async () => {
