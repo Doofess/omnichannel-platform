@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "dbhub": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@bytebase/dbhub@1.5.0", "--transport", "stdio", "--config=.claude/dbhub.toml"]
+    }
+  }
+}
