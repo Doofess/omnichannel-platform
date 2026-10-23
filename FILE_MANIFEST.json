@@ -525,8 +525,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 62373,
-      "sha256": "3046c0a07fd2e41792373f1f2a24081476483053f6705cf63ad26507e7b70d67"
+      "bytes": 63167,
+      "sha256": "f23ebb98e14d1c0741853466fbc7a6565f1394fad204c2a5c0243c033372c385"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -689,6 +689,11 @@
       "sha256": "bdd44829757cdbf249df567d602e5a957aa92e681490340d2096a7c9dbc68c3c"
     },
     {
+      "path": "docs/pilot/PHONE_VERIFICATION_OPTIONS.md",
+      "bytes": 29399,
+      "sha256": "17e0100bc6cecbfaaf7e147ba7a326ae3b115d49308a7c3f6bf15bb12e06c76c"
+    },
+    {
       "path": "docs/pilot/README.md",
       "bytes": 19632,
       "sha256": "8015ead81b50c73d0b673d21bc41ea9ae333a38d0be23e5329c7842dc6c6eb6f"
@@ -775,8 +780,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 25674,
-      "sha256": "3c685a7adee1453ec10312f77447b1d9cc3dfeed3ce54fd02962aaf5a1d132bc"
+      "bytes": 25997,
+      "sha256": "df1b749da950d3cf6324e7ea2c94a794f6db7a1fba5e3d160b5b396f22c7afe7"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
