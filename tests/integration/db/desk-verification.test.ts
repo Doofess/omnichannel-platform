@@ -551,6 +551,24 @@ describe('app.desk_request_approve, staff subjects (D203)', () => {
     expect((await deskEvents(waiting.accountId)).map((e) => e['event_kind'])).toEqual(['desk_request']);
   });
 
+  it('after a staff-only approval the requesting session is admitted to pending, not PHONE_NOT_VERIFIED', async () => {
+    const b = await seedBranch();
+    const phone = randomPhone();
+    const staffId = await unlinkedStaff(b, phone);
+    const waiting = await waitingActor();
+    await open(b, waiting, phone);
+    const [row] = await owner`select id from app.desk_verification_requests where account_id = ${waiting.accountId}`;
+    const desk = await seedStaffActor(b, 'receptionist', { write: true });
+    await approve(b, desk, row?.['id'] as string, null, staffId);
+
+    expect(await admit(b, waiting)).toMatchObject({ state: 'pending' });
+    expect(await bindings(b, waiting.accountId)).toHaveLength(0);
+    // the desk approval proves the phone for the account's other sessions too (as account_phone_proven does)
+    const other = await seedSession(waiting.accountId);
+    await owner`update app.session_access set phone_proof_revision = 0 where id = ${other}`;
+    expect(await admit(b, { ...waiting, sessionId: other })).toMatchObject({ state: 'pending' });
+  });
+
   it('a phone that is both a member and a staff phone binds the member and verifies the phone once', async () => {
     const b = await seedBranch();
     const m = await registered(b);
@@ -834,11 +852,17 @@ describe('request expiry: 24 hours (minor 4)', () => {
     expect(await list(w.b, w.staff)).toHaveLength(1);
   });
 
-  it('the member sees an expired request as absent', async () => {
+  it('the member sees an expired request as expired, with its time, and can open a new one', async () => {
     const w = await world();
     expect(await mine(w.b, w.waiting)).not.toBeNull();
     await backdate(w.requestId);
-    expect(await mine(w.b, w.waiting)).toBeNull();
+    const got = (await mine(w.b, w.waiting)) as unknown as Record<string, unknown>;
+    const [row] = await owner`select created_at from app.desk_verification_requests where id = ${w.requestId}`;
+    expect(Object.keys(got).sort()).toEqual(['requested_at', 'state']);
+    expect(got['state']).toBe('expired');
+    expect(new Date(got['requested_at'] as string).getTime()).toBe((row?.['created_at'] as Date).getTime());
+    expect(await open(w.b, w.waiting, w.m.phone)).toMatchObject({ state: 'open' });
+    expect(await mine(w.b, w.waiting)).toMatchObject({ state: 'open' });
   });
 
   it('approve and decline answer DESK_REQUEST_CLOSED and change nothing', async () => {

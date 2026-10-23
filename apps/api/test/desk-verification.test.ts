@@ -225,6 +225,21 @@ describe('desk verification over the API (D201)', () => {
     });
   });
 
+  it('an expired request reads as expired in /me and the member can open a new one', async () => {
+    const b = await seedBranch();
+    const m = await registered(b);
+    const member = await waiting();
+    await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: m.phone });
+    await owner`update app.desk_verification_requests set created_at = now() - interval '25 hours'
+                 where account_id = ${member.accountId}`;
+    const me = (await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification'];
+    expect(me).toEqual({ state: 'expired', requested_at: expect.any(String) });
+    expect((await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: m.phone })).status).toBe(201);
+    expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toMatchObject({
+      state: 'open',
+    });
+  });
+
   it('the member can withdraw', async () => {
     const b = await seedBranch();
     const member = await waiting();

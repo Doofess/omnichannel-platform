@@ -37,7 +37,9 @@ export default function Phone() {
   const { pending, run } = useSingleFlight();
   const countdown = useCountdown(0);
   const leaving = useSignOutAction();
-  const declined = useMe().data?.desk_verification?.state === 'declined';
+  const deskState = useMe().data?.desk_verification?.state;
+  const declined = deskState === 'declined';
+  const expired = deskState === 'expired';
   const [step, setStep] = useState<'phone' | 'code'>('phone');
   const [input, setInput] = useState('+972');
   const [phone, setPhone] = useState('');
@@ -126,6 +128,7 @@ export default function Phone() {
       <Text variant="title">{t('phone.title')}</Text>
       <Text variant="muted">{t('phone.neutral')}</Text>
       {declined ? <Banner kind="error" message={t('deskPending.declined')} /> : null}
+      {expired ? <Banner kind="error" message={t('deskPending.expired')} /> : null}
       {step === 'phone' ? (
         <TextField
           label={t('phone.field')}

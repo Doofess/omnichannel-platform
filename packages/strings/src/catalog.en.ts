@@ -57,6 +57,7 @@ export const en = {
   'deskPending.checkAgain': 'Check again',
   'deskPending.useCode': 'Try a WhatsApp code again',
   'deskPending.declined': 'Reception declined your request. You can ask again at reception.',
+  'deskPending.expired': 'Your reception request expired after 24 hours. You can send a new one.',
 
   'desk.open': 'Waiting for approval',
   'desk.title': 'Waiting for approval',

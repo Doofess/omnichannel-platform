@@ -47,6 +47,12 @@ describe('nextRoute', () => {
       nextRoute({ ...base, me: me({ phone_verification_required: true, desk_verification: declined }) }),
     ).toBe('/phone');
   });
+  it('an expired desk request sends the member to the phone screen', () => {
+    const expired = { state: 'expired' as const, requested_at: '2026-10-22T09:00:00Z' };
+    expect(
+      nextRoute({ ...base, me: me({ phone_verification_required: true, desk_verification: expired }) }),
+    ).toBe('/phone');
+  });
   it('profile completion comes after the phone and before admission', () => {
     expect(nextRoute({ ...base, me: me({ profile_completion_required: true }, { admission: 'admitted' }) })).toBe(
       '/form-of-address',

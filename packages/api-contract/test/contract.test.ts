@@ -95,6 +95,8 @@ describe('response schemas tolerate additive server changes', () => {
     });
     const declined = { state: 'declined', decided_at: '2027-01-03T04:00:00Z' };
     expect(Me.parse({ ...me, desk_verification: declined }).desk_verification).toEqual(declined);
+    const expired = { state: 'expired', requested_at: '2027-01-02T03:00:00Z' };
+    expect(Me.parse({ ...me, desk_verification: expired }).desk_verification).toEqual(expired);
     expect(Me.parse({ ...me, desk_verification: null }).desk_verification).toBeNull();
   });
 

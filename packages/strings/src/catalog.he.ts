@@ -91,6 +91,7 @@ export const he: Record<StringKey, HeEntry> = {
   ),
   'deskPending.checkAgain': 'בדיקה חוזרת',
   'deskPending.declined': g('הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.'),
+  'deskPending.expired': 'הבקשה בקבלה פגה אחרי 24 שעות. אפשר לשלוח בקשה חדשה.',
   'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ',
 
   'desk.open': 'ממתינים לאישור',

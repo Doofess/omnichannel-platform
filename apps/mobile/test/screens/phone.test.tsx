@@ -250,6 +250,17 @@ it('shows the declined message above the form when reception declined the reques
   expect(screen.getByTestId('phone-input')).toBeTruthy();
 });
 
+it('shows the expired message above the form when the desk request expired', async () => {
+  const expired = {
+    ...meNeedingPhone,
+    desk_verification: { state: 'expired' as const, requested_at: '2026-10-22T08:00:00Z' },
+  };
+  await renderScreen(<Phone />, expired);
+  expect(screen.getByText(he('deskPending.expired'))).toBeTruthy();
+  expect(screen.queryByText(he('deskPending.declined'))).toBeNull();
+  expect(screen.getByTestId('phone-input')).toBeTruthy();
+});
+
 it('shows no declined message without a declined request', async () => {
   await renderScreen(<Phone />, meNeedingPhone);
   expect(screen.queryByText(he('deskPending.declined'))).toBeNull();

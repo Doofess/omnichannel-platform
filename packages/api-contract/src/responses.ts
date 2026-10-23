@@ -42,7 +42,12 @@ export const MeDeskDeclined = z.object({
   state: z.literal('declined'),
   decided_at: z.string(),
 });
-export const MeDeskVerification = z.union([MeDeskDeclined, MeDeskOpen]);
+/** The caller's latest request stayed open past its 24 hours: it expired, and the member may send a new one. */
+export const MeDeskExpired = z.object({
+  state: z.literal('expired'),
+  requested_at: z.string(),
+});
+export const MeDeskVerification = z.union([MeDeskDeclined, MeDeskExpired, MeDeskOpen]);
 export type MeDeskVerification = z.output<typeof MeDeskVerification>;
 
 export const Me = z.object({
@@ -55,7 +60,7 @@ export const Me = z.object({
   /** The number the account verified, or null. The API holds it; the app reads it from here. Absent (an older
    *  server, e.g. after a rollback) reads as null. */
   verified_phone_e164: z.string().nullable().default(null),
-  /** The open (or just declined) desk request while the account has no verified phone. Absent reads as null. */
+  /** The open, just declined or expired desk request while the account has no verified phone. Absent reads as null. */
   desk_verification: MeDeskVerification.nullable().default(null),
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),
