@@ -47,7 +47,7 @@ export function parseQuery<S extends z.ZodType>(query: Record<string, string>, s
   return parseWith(query, schema, 'Unknown query parameter.');
 }
 
-// Zod issue messages never carry the input value, so a refused secret (an SMS code) is not echoed in field_errors.
+// Zod issue messages never carry the input value, so a refused secret (a one-time code) is not echoed in field_errors.
 function parseWith<S extends z.ZodType>(input: unknown, schema: S, unknownMessage: string): z.output<S> {
   const r = schema.safeParse(input);
   if (r.success) return r.data;

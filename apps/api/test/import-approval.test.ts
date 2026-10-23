@@ -94,7 +94,7 @@ const approvedBy = async (batchId: string) =>
   (await owner`select approved_by_staff_id from app.import_batches where id = ${batchId}`)[0]?.['approved_by_staff_id'];
 
 describe('POST /branches/:branch_id/import-batches/:id/approval', () => {
-  it('manager with step-up approves validated digest → 200, audit row has session', async () => {
+  it('manager approves validated digest → 200, audit row has session', async () => {
     const v = await validated();
     const m = await managerActor(v.b);
     const res = await approve(m, v.b, v.batchId, { approved_digest: hex(v.digest), expected_version: 2 });

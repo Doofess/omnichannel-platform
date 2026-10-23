@@ -4,10 +4,10 @@ import { createApp } from './app.js';
 import { createJwtVerifier } from './auth/jwt.js';
 import { createDb } from './db/client.js';
 import { parseEnv, type Env } from './env.js';
-import { DevCodeSender, DisabledCodeSender, type CodeSender } from './sms/code-sender.js';
-import { newCode } from './sms/codes.js';
-import { ISSUE_SEND_DEADLINE_MS } from './sms/limits.js';
-import { WhatsAppCodeSender } from './sms/whatsapp-sender.js';
+import { DevCodeSender, DisabledCodeSender, type CodeSender } from './verification/code-sender.js';
+import { newCode } from './verification/codes.js';
+import { ISSUE_SEND_DEADLINE_MS } from './verification/limits.js';
+import { WhatsAppCodeSender } from './verification/whatsapp-sender.js';
 
 const env = parseEnv(process.env);
 

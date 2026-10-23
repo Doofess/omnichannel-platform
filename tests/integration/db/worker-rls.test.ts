@@ -74,8 +74,8 @@ describe('worker role', () => {
     });
   });
 
-  it('worker cannot read sms_challenges, audit_log or import_rows (42501)', async () => {
-    for (const t of ['app.sms_challenges', 'app.audit_log', 'app.import_rows', 'app.import_batches',
+  it('worker cannot read phone_challenges, audit_log or import_rows (42501)', async () => {
+    for (const t of ['app.phone_challenges', 'app.audit_log', 'app.import_rows', 'app.import_batches',
       'app.import_source_links', 'app.phone_registry', 'app.session_access', 'app.account_auth_methods',
       'app.auth_flow_contexts', 'app.api_operations', 'app.recovery_requests', 'app.admission_events',
       'app.credit_ledger', 'auth.users']) {

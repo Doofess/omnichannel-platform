@@ -5,7 +5,7 @@ import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
 import { createDb } from '../../src/db/client.js';
 import type { Env } from '../../src/env.js';
 import { ok } from '../../src/http/respond.js';
-import { FakeCodeSender, type CodeSender } from '../../src/sms/code-sender.js';
+import { FakeCodeSender, type CodeSender } from '../../src/verification/code-sender.js';
 import { owner } from '../../../../tests/integration/db/support/db.js';
 import {
   seedAccount,
@@ -99,7 +99,7 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     codeSender,
     codeKey: testCodeKey,
     newCode: () => '123456',
-    smsIssueFloorMs: 0,
+    codeIssueFloorMs: 0,
     ...overrides,
   };
   const app = createApp(deps);

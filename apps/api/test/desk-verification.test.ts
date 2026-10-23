@@ -7,10 +7,12 @@ import {
   seedBranch,
   seedMember,
   seedSession,
+  seedStaff,
   seedStaffActor,
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { owner } from '../../../tests/integration/db/support/db.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 const { app, db } = testApp();
@@ -80,7 +82,12 @@ describe('desk verification over the API (D201)', () => {
     const mine = await json(await send('GET', '/api/v1/me', member.token));
     expect(mine.data).toMatchObject({
       phone_verification_required: true,
-      desk_verification: { branch_id: b.branchId, phone_e164: m.phone, reference: openedBody.data?.['reference'] },
+      desk_verification: {
+        state: 'open',
+        branch_id: b.branchId,
+        phone_e164: m.phone,
+        reference: openedBody.data?.['reference'],
+      },
     });
 
     const items = await listItems(b, rec.token, 'receptionist');
@@ -95,8 +102,10 @@ describe('desk verification over the API (D201)', () => {
       'phone_e164',
       'reference',
       'requested_at',
+      'staff',
       'version',
     ]);
+    expect(items[0]?.['staff']).toBeNull();
     const meDesk = mine.data?.['desk_verification'] as Record<string, unknown>;
     expect(items[0]?.['reference']).toBe(meDesk['reference']);
     const id = items[0]?.['id'] as string;
@@ -105,11 +114,11 @@ describe('desk verification over the API (D201)', () => {
       'POST',
       `${listPath(b)}/${id}/approve`,
       rec.token,
-      { member_id: m.memberId },
+      { member_id: m.memberId, staff_id: null },
       { role: 'receptionist' },
     );
     expect(approved.status).toBe(200);
-    expect((await json(approved)).data).toEqual({ state: 'approved', member_id: m.memberId });
+    expect((await json(approved)).data).toEqual({ state: 'approved', member_id: m.memberId, staff_id: null });
 
     const after = await json(await send('GET', '/api/v1/me', member.token));
     expect(after.data).toMatchObject({ phone_verification_required: false, desk_verification: null });
@@ -119,6 +128,41 @@ describe('desk verification over the API (D201)', () => {
       member_id: m.memberId,
     });
     expect(await listItems(b, rec.token, 'receptionist')).toHaveLength(0);
+  });
+
+  it('lists a staff subject, and a staff-only approval verifies the phone without a member (D203)', async () => {
+    const b = await seedBranch();
+    const phone = randomPhone();
+    const staffId = await seedStaff(b.orgId, phone);
+    await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+                values (${b.orgId}, ${b.branchId}, ${staffId}, 'trainer', true, false)`;
+    const member = await waiting();
+    const rec = await staff(b, 'receptionist');
+    await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: phone });
+    const items = await listItems(b, rec.token, 'receptionist');
+    expect(items[0]).toMatchObject({ member: null, staff: { id: staffId, display_name: 'staff-' + staffId } });
+    const approved = await send(
+      'POST',
+      `${listPath(b)}/${items[0]?.['id'] as string}/approve`,
+      rec.token,
+      { member_id: null, staff_id: staffId },
+      { role: 'receptionist' },
+    );
+    expect(approved.status).toBe(200);
+    expect((await json(approved)).data).toEqual({ state: 'approved', member_id: null, staff_id: staffId });
+    const after = await json(await send('GET', '/api/v1/me', member.token));
+    expect(after.data).toMatchObject({ phone_verification_required: false, desk_verification: null });
+  });
+
+  it('the approve body needs at least one subject and rejects unknown fields (INVALID_REQUEST)', async () => {
+    const b = await seedBranch();
+    const rec = await staff(b, 'receptionist');
+    const path = `${listPath(b)}/${randomUUID()}/approve`;
+    for (const body of [{ member_id: null, staff_id: null }, {}, { member_id: randomUUID() }, { member_id: null, staff_id: randomUUID(), x: 1 }]) {
+      const res = await send('POST', path, rec.token, body, { role: 'receptionist' });
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect((await json(res)).code).toBe('INVALID_REQUEST');
+    }
   });
 
   it('a trainer cannot list, approve or decline (STAFF_GRANT_REQUIRED)', async () => {
@@ -134,7 +178,7 @@ describe('desk verification over the API (D201)', () => {
       'POST',
       `${listPath(b)}/${randomUUID()}/approve`,
       trainer.token,
-      { member_id: m.memberId },
+      { member_id: m.memberId, staff_id: null },
       { role: 'trainer' },
     );
     expect(approve.status).toBe(403);
@@ -153,12 +197,12 @@ describe('desk verification over the API (D201)', () => {
     const id = (await listItems(b, mgr.token, 'manager'))[0]?.['id'] as string;
     const key = randomUUID();
     const path = `${listPath(b)}/${id}/approve`;
-    const first = await send('POST', path, mgr.token, { member_id: m.memberId }, { role: 'manager', key });
-    const replay = await send('POST', path, mgr.token, { member_id: m.memberId }, { role: 'manager', key });
+    const first = await send('POST', path, mgr.token, { member_id: m.memberId, staff_id: null }, { role: 'manager', key });
+    const replay = await send('POST', path, mgr.token, { member_id: m.memberId, staff_id: null }, { role: 'manager', key });
     expect(first.status).toBe(200);
     expect(replay.status).toBe(200);
     expect(await json(replay)).toMatchObject({ data: { state: 'approved', member_id: m.memberId } });
-    const again = await send('POST', path, mgr.token, { member_id: m.memberId }, { role: 'manager' });
+    const again = await send('POST', path, mgr.token, { member_id: m.memberId, staff_id: null }, { role: 'manager' });
     expect(again.status).toBe(409);
     expect((await json(again)).code).toBe('DESK_REQUEST_CLOSED');
   });
@@ -173,8 +217,27 @@ describe('desk verification over the API (D201)', () => {
     const declined = await send('POST', `${listPath(b)}/${id}/decline`, rec.token, {}, { role: 'receptionist' });
     expect(declined.status).toBe(200);
     expect((await json(declined)).data).toEqual({ state: 'declined' });
-    expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toBeNull();
+    const declinedMe = (await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification'];
+    expect(declinedMe).toEqual({ state: 'declined', decided_at: expect.any(String) });
     expect((await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: m.phone })).status).toBe(201);
+    expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toMatchObject({
+      state: 'open',
+    });
+  });
+
+  it('an expired request reads as expired in /me and the member can open a new one', async () => {
+    const b = await seedBranch();
+    const m = await registered(b);
+    const member = await waiting();
+    await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: m.phone });
+    await owner`update app.desk_verification_requests set created_at = now() - interval '25 hours'
+                 where account_id = ${member.accountId}`;
+    const me = (await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification'];
+    expect(me).toEqual({ state: 'expired', requested_at: expect.any(String) });
+    expect((await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: m.phone })).status).toBe(201);
+    expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toMatchObject({
+      state: 'open',
+    });
   });
 
   it('the member can withdraw', async () => {
@@ -185,6 +248,19 @@ describe('desk verification over the API (D201)', () => {
     expect(res.status).toBe(200);
     expect((await json(res)).data).toEqual({ state: 'withdrawn' });
     expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toBeNull();
+  });
+
+  it('withdrawing with nothing open is 409 DESK_REQUEST_CLOSED', async () => {
+    const b = await seedBranch();
+    const member = await waiting();
+    const never = await send('POST', `${OPEN}/withdraw`, member.token, {});
+    expect(never.status).toBe(409);
+    expect((await json(never)).code).toBe('DESK_REQUEST_CLOSED');
+    await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: randomPhone() });
+    expect((await send('POST', `${OPEN}/withdraw`, member.token, {})).status).toBe(200);
+    const twice = await send('POST', `${OPEN}/withdraw`, member.token, {});
+    expect(twice.status).toBe(409);
+    expect((await json(twice)).code).toBe('DESK_REQUEST_CLOSED');
   });
 
   it('answers a registered and an unregistered phone alike (D181)', async () => {

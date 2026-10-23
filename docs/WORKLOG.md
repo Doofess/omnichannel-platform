@@ -500,6 +500,34 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 
 **Verification:** docs only; no code changed. The research cross-checked 2026-2027 dates with two independent sources; no device test.
 
+## 2026-10-24 — Claude: plan 13 verification cleanup docs (D203-D204)
+
+**Changed:** `docs/DECISIONS.md` (D203, D204, implementation notes), `docs/pilot/AUTHENTICATION.md`, `docs/pilot/DATA_MODEL_AND_API.md` (renamed table/function/error, desk staff subject, 24 h expiry, declined state, step-up remnants), `docs/STATUS.md`, `FILE_MANIFEST.json`, this log. `docs/INFRASTRUCTURE.md` has none of the old names.
+
+**Decision source:** the user's answers of 2026-10-23: staff without WhatsApp "can get verified at the reception desk", approver "Receptionist or manager" (D203); "do the hebrew wording yourself, research hebrew wording in leading apps" (D204).
+
+**Code state (plan 13, `docs/superpowers/plans/2026-10-23-verification-cleanup.md`, branch `feat/verification-cleanup`, merged with origin/main at `c14eda8`):** channel-neutral renames (`sms_challenges` to `phone_challenges`, `SMS_UNAVAILABLE` to `CODE_UNAVAILABLE`, `phone_sms_eligible` to `phone_code_eligible`), staff step-up remnants removed, staff desk verification, desk request 24 h expiry and declined state, final Hebrew copy.
+
+**Verification:** docs only in this entry. Last full gate (after Task 5, `supabase db reset` then `gate.sh`): typecheck ok, db 728, api 845 (+3 skipped), domain 271, mobile 129. Earlier in the plan: baseline db 689, api 840 (+3 skipped), domain 267, mobile 122; db 688 after Task 1 (step-up tests deleted). The Task 5 gate first failed 3 mobile router tests on timeouts while another worker loaded the machine, then passed on rerun (mobile alone 129/129).
+
+**Open:** Opus final review and Codex found a deadlock (attach/open/approve when a request is replaced mid-attach; fix: attach withdraws only the rows it locked) and deferred minors (bidi isolates around phone/email/reference in RTL text; `session_access.assured_at` dead column; staff-only approval vs another-branch member registry, unreachable in the single-branch pilot).
+
+**Next action:** fix pass for the review findings, PR, then staging push and deploy. Uncommitted-to-remote: committed locally on `feat/verification-cleanup`, not pushed.
+
+## 2026-10-24 — Claude: plan 13 fix pass (review findings)
+
+**Changed:** `supabase/migrations/20261024000400_desk_fix_pass.sql` (new), `tests/integration/db/desk-verification.test.ts`, `apps/api/test/desk-verification.test.ts`, `packages/api-contract` (`MeDeskExpired`), `packages/strings` (`deskPending.expired`, `INVALID_LOCAL_TIME`, `RATE_LIMITED`), `apps/mobile` phone screen banner and tests, `docs/DECISIONS.md`, `docs/pilot/DATA_MODEL_AND_API.md`, `FILE_MANIFEST.json`, this log.
+
+**Source:** findings of the Opus final review and the Codex read-only review of plan 13 (no new user decision).
+
+**Fixes:** (1) `complete_phone_attach` withdraws only the desk requests it locked, which removes the attach/open/approve deadlock; a request opened later stays open but inert, because the listing, `desk_request_mine` and the approval all require the account to have no verified phone. (2) `desk_request_mine` returns `{state:'expired', requested_at}` for an open request older than 24 hours; the phone screen explains it and the member can send a new request. (3) `admit_account` judges the session's phone proof with `account_phone_proven()`, so a staff-only desk approval no longer ends in `PHONE_NOT_VERIFIED`. (4) Hebrew: `INVALID_LOCAL_TIME` no longer says summer time (it is also raised for the repeated autumn hour); the `RATE_LIMITED` slash form says what the male and female forms say. (5) Docs match the code (declined and expired shown on the phone screen, `Me` shape, `staff` in the desk list, approve error list, WhatsApp wording).
+
+**Deferred / deploy notes:** plan 12 dev builds cannot parse `/me` for a recently declined (or expired) member; plan 12 dev builds cannot approve (`DeskApproveBody` requires `staff_id`); deploy the migrations and the API back to back on staging, because the rename breaks phone challenges for the old API in between.
+
+**Verification:** `npx supabase db reset` then `bash .superpowers/sdd/gate.sh` exit 0: typecheck ok, db 730, api 846 (+3 skipped), domain 271, mobile 131.
+
+**Next action:** PR, then staging push and deploy. Committed locally on `feat/verification-cleanup`, not pushed.
+
 ## 2026-10-24 — Claude: project-scoped Claude Code setup
 
 **Changed:** `.claude/settings.json` (project plugins, connectors off, `dbhub` enabled, hooks), `.mcp.json`, `.claude/dbhub.toml`, `.claude/hooks/**` (+ `node:test` tests), `.claude/rules/*.md`, `.claude/skills/supabase-postgres-best-practices/**` (vendored from `supabase/agent-skills` c9be0e9, MIT, unchanged), `.claude/skills/staging-deploy/SKILL.md`, `scripts/gate.sh`, `scripts/update-manifest.mjs`, `package.json` (`test:hooks`), `.github/workflows/ci.yml` (runs `test:hooks`), `CLAUDE.md` (6559 to 843 bytes; the scope paragraphs repeated AGENTS.md), `docs/COLLABORATION.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`, this log. Plan: `docs/superpowers/plans/2026-10-23-claude-code-project-setup.md`.

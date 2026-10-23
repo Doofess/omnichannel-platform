@@ -151,9 +151,6 @@ describe('authenticator role and verified actor context', () => {
     expect(await hasRole({ b, actor: mismatched }, 'manager')).toBe(false);
     const ok = await managerActor(b);
     expect(await hasRole({ b, actor: ok }, 'manager')).toBe(true);
-    // staff_assurance no longer matters
-    await owner`update app.session_access set staff_assurance = 'none' where id = ${ok.sessionId}`;
-    expect(await hasRole({ b, actor: ok }, 'manager')).toBe(true);
   });
 
   it('actor_has_role false when session revoked', async () => {

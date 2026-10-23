@@ -54,7 +54,7 @@ let h: Harness;
 
 interface EchoBody {
   counter: string;
-  mode?: 'ok' | 'gate' | 'reject' | 'boom' | 'transient' | 'unavailable' | 'ratelimited' | 'smsdown' | 'deadlock';
+  mode?: 'ok' | 'gate' | 'reject' | 'boom' | 'transient' | 'unavailable' | 'ratelimited' | 'codedown' | 'deadlock';
   /** With mode 'deadlock': how many runs fail with 40P01 before one succeeds. */
   failures?: number;
   retry?: boolean;
@@ -82,7 +82,7 @@ function mountEcho(t: Harness): void {
         fnSawPrepared.set(body.counter, prepared);
         if (body.mode === 'reject') throw new DomainError('CHALLENGE_INVALID');
         if (body.mode === 'ratelimited') throw new RetryableError('RATE_LIMITED', 7);
-        if (body.mode === 'smsdown') throw new DomainError('SMS_UNAVAILABLE');
+        if (body.mode === 'codedown') throw new DomainError('CODE_UNAVAILABLE');
         if (body.mode === 'unavailable') throw new DomainError('TEMPORARILY_UNAVAILABLE');
         const rows = await bump(tx);
         const value = rows[0]?.n ?? -1;
@@ -101,7 +101,7 @@ function mountEcho(t: Harness): void {
       },
       {
         secretFields: ['code'],
-        recordCodes: ['SMS_UNAVAILABLE'],
+        recordCodes: ['CODE_UNAVAILABLE'],
         retryTransientDb: body.retry === true,
         prepare: async (tx) => {
           await tx.execute(sql`
@@ -902,14 +902,14 @@ describe('prepare, recordCodes and RATE_LIMITED release', () => {
     const u = await newUser();
     const counterKey = randomUUID();
     const key = newKey();
-    const body = { counter: counterKey, mode: 'smsdown' };
+    const body = { counter: counterKey, mode: 'codedown' };
     const first = await post(u.token, key, body);
     expect(first.status).toBe(503);
-    expect(((await first.json()) as Problem).code).toBe('SMS_UNAVAILABLE');
+    expect(((await first.json()) as Problem).code).toBe('CODE_UNAVAILABLE');
     expect((await opRow(u.userId, key))?.state).toBe('rejected');
     const second = await post(u.token, key, body);
     expect(second.status).toBe(503);
-    expect(((await second.json()) as Problem).code).toBe('SMS_UNAVAILABLE');
+    expect(((await second.json()) as Problem).code).toBe('CODE_UNAVAILABLE');
     expect(runs.get(counterKey)).toBe(1);
     expect(await counter(counterKey)).toBe(1);
   });

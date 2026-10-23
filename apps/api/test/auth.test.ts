@@ -209,14 +209,13 @@ describe('session fence', () => {
       select security_epoch::int as e, access_state from app.app_accounts where id = ${userId}`;
     expect(acct).toEqual({ e: 0, access_state: 'enabled' });
     const [s] = await owner`
-      select account_id, state, staff_assurance, security_epoch::int as e,
+      select account_id, state, security_epoch::int as e,
              expires_at > now() + interval '29 days' as long_lived,
              abs(extract(epoch from signed_in_at) - extract(epoch from now())) < 60 as recent
       from app.session_access where id = ${sessionId}`;
     expect(s).toEqual({
       account_id: userId,
       state: 'valid',
-      staff_assurance: 'none',
       e: 0,
       long_lived: true,
       recent: true,

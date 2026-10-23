@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ERROR_HTTP_STATUS, type ErrorCode, type Form } from '@omni/booking-domain';
 import { en, he, errorMessage, formFor, t, type StringKey } from '../src/index.js';
@@ -20,6 +21,10 @@ describe('catalogs', () => {
       }
     }
     for (const [key, value] of Object.entries(en)) expect(value.length, key).toBeGreaterThan(0);
+  });
+
+  it('a closed desk request reads neutrally, for members and staff', () => {
+    expect(errorMessage('DESK_REQUEST_CLOSED', { lang: 'en', form: 'slash' })).toBe('This request is no longer open.');
   });
 
   it('has Hebrew and English copy for every ErrorCode', () => {
@@ -87,7 +92,7 @@ describe('t', () => {
   });
 
   it('does not isolate other args such as seconds', () => {
-    expect(t('common.tryAgainIn', { lang: 'en', form: 'slash' }, { seconds: 30 })).toBe('Try again in 30 seconds');
+    expect(t('common.tryAgainIn', { lang: 'en', form: 'slash' }, { seconds: 30 })).toBe('You can try again in 30 s');
   });
 
   it('throws on a missing arg', () => {
@@ -111,5 +116,23 @@ describe('t', () => {
         expect(t(key, { lang, form: 'slash' }, args).length).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe('final copy (D204)', () => {
+  it('no Hebrew source line is marked as draft copy', () => {
+    for (const f of ['catalog.he.ts', 'errors.ts']) {
+      const lines = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8').split(/\r?\n/);
+      expect(
+        lines.filter((l) => l.includes('draft copy')),
+        f,
+      ).toEqual([]);
+    }
+  });
+
+  it('fills every occurrence of a repeated placeholder', () => {
+    const text = t('desk.confirmApprove', { lang: 'he', form: 'slash' }, { name: 'Dana', reference: 'A1B2C3' });
+    expect(text).not.toContain('{name}');
+    expect(text.split('Dana').length - 1).toBe(2);
   });
 });

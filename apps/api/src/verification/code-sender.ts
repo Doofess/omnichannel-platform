@@ -4,7 +4,7 @@ export type CodeLocale = 'he' | 'en';
 
 /**
  * Delivers a one-time code to a phone (D200). The API generates and checks the code; the sender only delivers it.
- * Throws SMS_UNAVAILABLE (or RATE_LIMITED) when it cannot; the issue route logs that and never answers it (D181).
+ * Throws CODE_UNAVAILABLE (or RATE_LIMITED) when it cannot; the issue route logs that and never answers it (D181).
  */
 export interface CodeSender {
   send(phoneE164: string, code: string, locale: CodeLocale): Promise<void>;
@@ -21,8 +21,8 @@ export class FakeCodeSender implements CodeSender {
     this.failing = undefined;
   }
 
-  /** Fails the next send once with this code (default SMS_UNAVAILABLE). */
-  failNext(code: ErrorCode = 'SMS_UNAVAILABLE'): void {
+  /** Fails the next send once with this code (default CODE_UNAVAILABLE). */
+  failNext(code: ErrorCode = 'CODE_UNAVAILABLE'): void {
     this.failing = code;
   }
 
@@ -44,6 +44,6 @@ export class DevCodeSender implements CodeSender {
 /** Fails closed: used when no channel is configured. */
 export class DisabledCodeSender implements CodeSender {
   async send(_phoneE164: string, _code: string, _locale: CodeLocale): Promise<void> {
-    throw new DomainError('SMS_UNAVAILABLE', 'No code channel is configured');
+    throw new DomainError('CODE_UNAVAILABLE', 'No code channel is configured');
   }
 }

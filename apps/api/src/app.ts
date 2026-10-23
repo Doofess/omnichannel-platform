@@ -21,11 +21,11 @@ import { standingSeriesRoutes } from './routes/standing-series.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionInfo } from './auth/session.js';
-import type { CodeSender } from './sms/code-sender.js';
+import type { CodeSender } from './verification/code-sender.js';
 
 export type { JwtVerifier } from './auth/jwt.js';
 
-export type { CodeSender } from './sms/code-sender.js';
+export type { CodeSender } from './verification/code-sender.js';
 
 export interface AppDeps {
   env: Env;
@@ -39,9 +39,9 @@ export interface AppDeps {
   newCode: () => string;
   now?: () => Date;
   /** Overrides ISSUE_RESPONSE_FLOOR_MS (tests use 0). */
-  smsIssueFloorMs?: number;
+  codeIssueFloorMs?: number;
   /** Overrides ISSUE_SEND_DEADLINE_MS. */
-  smsSendDeadlineMs?: number;
+  codeSendDeadlineMs?: number;
   /** The passkey boundary; without one every passkey route answers AUTH_METHOD_UNAVAILABLE. */
   passkey?: PasskeyProvider;
 }
