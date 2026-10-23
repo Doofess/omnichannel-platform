@@ -581,3 +581,17 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** plan the couples-workout subsystem (D205, D206, D213).
 
 **Branch:** `docs/d213-d214`.
+
+## 2026-10-24 — Claude: D215 (couples booking rule)
+
+**Changed:** `docs/DECISIONS.md` (D215), `docs/pilot/README.md` (D205 open item closed), `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** the user answered "yes" on 2026-10-24 to the D205 Claude inference. D205 row unchanged.
+
+**Codex:** no code changed. D205, D206, D213 and D215 together specify couples workouts for the coming subsystem plan.
+
+**Verification:** docs only; line endings preserved (new DECISIONS row CRLF like its neighbours); manifest refreshed.
+
+**Next:** couples-workout subsystem plan.
+
+**Branch:** `docs/d215`.
