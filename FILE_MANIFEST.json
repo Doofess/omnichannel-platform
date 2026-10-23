@@ -475,8 +475,8 @@
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
-      "bytes": 6404,
-      "sha256": "93dd99cf2bca5610c692c68bb185f104516fd0c8b64b39ab5c1dd9ed99e90ac6"
+      "bytes": 8511,
+      "sha256": "96f5c35425bd24735b48a0e69b39e4d92c5129bf956c004d6afefc6fecdbe5d2"
     },
     {
       "path": "docs/CLASSES_AND_NOTIFICATIONS.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 65508,
-      "sha256": "3013466aba6cb85255137d2f63a2dad9d25ba446c58292d70f64ddb47c5e7bcd"
+      "bytes": 80469,
+      "sha256": "9c26dfbc2da6cbae48b77df8ddd2295f3198eab2a3faee8be3a3b994bd2c3470"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 19632,
-      "sha256": "8015ead81b50c73d0b673d21bc41ea9ae333a38d0be23e5329c7842dc6c6eb6f"
+      "bytes": 25197,
+      "sha256": "769c764e54bc15fcea2fd9a32d9e68f6db9ab6cc0ebfe4538248e40acee61718"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -725,8 +725,8 @@
     },
     {
       "path": "docs/research/README.md",
-      "bytes": 945,
-      "sha256": "dae1c676e565211ffd7ac29d75381b37a486baf6154b7ebcb0062f7f3379d611"
+      "bytes": 1230,
+      "sha256": "16511f75cb0dd49b0aac8f1968a749227dd3d77b6c530219ffc2fbecef93612f"
     },
     {
       "path": "docs/research/TRAINING_PROGRAMS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 27674,
-      "sha256": "846d0c7e89f1f180d69280710053ef88235ea47b395091eb59639f85c28b26d9"
+      "bytes": 30513,
+      "sha256": "f9f9f54583d0b6063409010cb257ac91ca6bd16d375971fc88f86fc8c10897bc"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 87482,
-      "sha256": "55907a543d036e1e6274939353cec1493208d4a7d72a51f51982e861c1f194eb"
+      "bytes": 93914,
+      "sha256": "87e8f54342b63f9347595dd810038fe1b5b75dcd9a2bd0370aaf1fa23244553c"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -2117,6 +2117,16 @@
       "path": "tests/integration/db/desk-verification.test.ts",
       "bytes": 25641,
       "sha256": "295daa22d63d980bbc2a407ff696cdc57013d2acf83bca56f96ffa4c90efbc7c"
+    },
+    {
+      "path": "docs/research/APPOINTMENT_COLOURS.md",
+      "bytes": 24197,
+      "sha256": "f7d9488080f5ab224d7110b3ee3cef815e24f874ad89e192098198e96971b6fd"
+    },
+    {
+      "path": "docs/research/ISRAELI_HOLIDAYS.md",
+      "bytes": 29611,
+      "sha256": "56dc20e481ac19d2dbba1c9cb32c7cecd78a55c6ede17d360126641fa6fae9ad"
     }
   ]
 }

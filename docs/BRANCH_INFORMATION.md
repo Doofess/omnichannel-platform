@@ -10,6 +10,22 @@ October 11, 2026. Explicit user-supplied facts and feature request. Pilot buildi
 | Normalized international number | +972547109495 | Formatting normalization, not verification of number ownership |
 | Click-to-chat | https://wa.me/972547109495 | Number-formatted link; not opened/tested or a sent message |
 
+D208 (October 23, 2026) makes this a first-pilot branch information page, reachable before sign-in from the phone login screen and after sign-in. Managers maintain the photos, address and map location, reception, customer service and WhatsApp numbers; the page also shows this week's opening hours and, after sign-in only, the trainer and consultant list. See [DECISIONS.md](DECISIONS.md) D208.
+
+## Membership plans — user-supplied, October 23, 2026
+
+Reference information for D206 (membership status). The app records each member's membership expiry date, entered manually by staff; it does not sell, bill, renew or cancel memberships, and these prices are not used by any pilot feature. User's words: "the gym's different membership plans are : 1. 259 NIS a month for 60 months + 100 NIS reg fee, no commitment ( 30 days notice for cancelling, with no cancellation fees ) 2. 299 NIS a month + 100 reg fee for 60 months ( 72 hour notice for canceling, no cancellation fees ) 3. 239 NIS times 12 installments transaction on your credit card + 100 NIS reg fee ( canceling comes with tax that is set by Israeli law 'החוק להגנת הצרכן' ) -> this one is 1 year commintment. 4. a single month membership for 500 NIS 5. a two week membership for 400 NIS".
+
+| Plan | Price | Registration fee | Term and commitment | Cancellation |
+|---|---|---|---|---|
+| 1 | 259 NIS a month | 100 NIS | "for 60 months", no commitment | 30 days' notice, no cancellation fee |
+| 2 | 299 NIS a month | 100 NIS | "for 60 months" | 72 hours' notice, no cancellation fee |
+| 3 | 239 NIS × 12 credit-card instalments | 100 NIS | One-year commitment | Cancellation charge as set by the Consumer Protection Law (חוק הגנת הצרכן) |
+| 4 | 500 NIS | Not stated | Single month | Not stated |
+| 5 | 400 NIS | Not stated | Two weeks | Not stated |
+
+To confirm with the user before any use: what "for 60 months" means for plans 1 and 2 (a maximum term or a price guarantee); whether plans 4 and 5 carry the registration fee. The cancellation-law terms are recorded as stated and have not been checked against the law.
+
 ## Regular and special-date hours — D150/D151
 
 User-supplied Landmark TLV regular hours, **Asia/Jerusalem**:

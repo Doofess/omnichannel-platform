@@ -56,6 +56,49 @@ Both Claude and Codex start with root AGENTS.md and docs/STATUS.md, COLLABORATIO
 
 Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholders. One role-aware app versus separate app distributions is proposed, not selected. No desktop push transport is selected; current data and inbox remain available in each authorized client.
 
+## Couples workouts and membership status — D205/D206, October 23, 2026
+
+- **Couples workouts (D205, first pilot):** consultants and managers link two members as a couple, one partner at a time, with one assigned trainer for the couple. Couples workouts are counted separately from personal workouts and priced differently; the couple buys a package together and each partner's couples count is credited. One couples session uses one couples workout from each partner. Staff book it under the usual role rules and either partner may self-book with the couple's trainer; both are notified. Unlinking needs no future couples session booked; leftover couples workouts stay with each member until they are linked again. Needs its own subsystem plan (data model, booking, import columns).
+- **Membership status (D206):** a member is active while their gym membership is active; staff enter the membership expiry date manually on the member's profile. Without an active membership no personal or couples workout can be booked for them; existing appointments stay (D098). Plans and prices are reference only ([BRANCH_INFORMATION.md](../BRANCH_INFORMATION.md#membership-plans--user-supplied-october-23-2026)); the app does no membership billing.
+- Open: the couples-booking credit rule after relinking (Claude inference in D205), which roles set the membership expiry, inclusive expiry date, and a manual inactive switch beside the date.
+
+## Trainer and consultant profile cards — D207, October 23, 2026
+
+- First pilot, in its own subsystem plan after plan 13 and couples workouts. Admitted members (inactive ones too) and staff of the branch open a card for any trainer or consultant in the phone and Windows apps.
+- Card content: profile photo, background photo, full name, bio, professional certificates as medium preview tiles that open in a larger viewer, and optional social media links with each platform's logo.
+- Trainers and consultants edit their own card, live at once; managers can edit or hide any card, photo or certificate in their branch.
+- The verified phone and a WhatsApp chat link appear only when the staff member switches them on (off by default).
+- Claude proposals to confirm in the plan: PDF/JPEG/PNG certificates with a size cap; Instagram, Facebook, TikTok, YouTube, LinkedIn, X, Threads and a personal website.
+
+## Branch information page — D208, October 23, 2026
+
+- First pilot, in the same plan as the D207 profile cards. Opens from the phone login screen without signing in and from the apps after sign-in.
+- Managers set a background photo, a small gallery of square photos, the address with a verified map location, reception and customer service phones and the WhatsApp contact number.
+- Buttons for Google Maps, Waze and Apple Maps, tap-to-call and a WhatsApp "contact us" chat. Nothing is sent automatically.
+- Shows this week's effective opening hours from D150/D151, so the member hours display joins the first pilot; announcements stay later.
+- After sign-in it lists trainers and consultants and opens their cards; before sign-in, no team list. No prices.
+
+## Account photos, phone prefill and Microsoft sign-in — D209, October 23, 2026
+
+- Every account has an optional profile photo. Signing up through Google, Apple or Microsoft copies the account photo once; the user can replace or remove it, and provider changes later do not overwrite it.
+- A phone number from the provider account only prefills the phone screen; the WhatsApp code still confirms it (D092/D200 unchanged).
+- A member's photo is visible to the member and staff of the branch only. Staff photos default the D207 card photo.
+- Microsoft sign-in joins Google and Apple in the first pilot.
+- The activity pane shows a small round photo beside each notification.
+- Provider facts to recheck: Apple shares no photo or phone; Google's phone needs an extra reviewed permission; Microsoft personal accounts often lack a phone.
+
+## Personal appointment colours and glass — D210/D211, October 23, 2026
+
+- Each appointment type has its own default colour. Every user can recolour a type for themselves and a single appointment; single appointment beats personal type colour beats default. Colours are private, never notify, and never carry meaning alone.
+- Proposals to confirm ([research](../research/APPOINTMENT_COLOURS.md)): six named colours (Blue, Teal, Violet, Orange, Berry, Graphite) in a grid, no free wheel; defaults Personal = Blue, Couples = Teal, Consultant = Berry; tinted blocks with a coloured leading bar.
+- Glass (D211): tab bar, headers, sheets and floating buttons use Liquid Glass on supporting iPhones and blur elsewhere; buttons and cards get soft highlight, shadow and press animation. Reduce-transparency and reduce-motion settings are respected.
+
+## Israeli holidays on the calendar — D212, October 23, 2026
+
+- Every user sees Israeli observances by name on their calendars, Israel calendar, Hebrew or English with the app language: major holidays with eves and Chol HaMoed, Chanukah, Purim, the fasts, Yom HaShoah, Yom HaZikaron, Yom Ha'atzmaut, Yom Yerushalayim, Tu BiShvat, Lag BaOmer, Tu B'Av, Rabin Memorial Day and the Swords of Iron memorial day. No Rosh Chodesh, Omer count or Shushan Purim in Tel Aviv.
+- A Hebrew date shows only on Tisha B'Av (ט׳ באב). Observances never change hours or booking and never grey out days.
+- Data: a reviewed per-year table in our database, generated offline (the GPL Hebcal library never ships in the apps). Design: neutral text markers; see [research](../research/ISRAELI_HOLIDAYS.md).
+
 ## Consequential rules still open
 
 D183 replaces D147's consultant anchor with weekly-ahead periods; D148 confirms older purchase first on equal expiry (including two no-expiry packages) and refunds to source; D150 confirms branch opening hours as maximum slots and supplies regular hours. D151 confirms manager-maintained per-date special hours/closures that shrink provider defaults. D129–D140 resolve draft booking, member-overlap rejection, manager credit choice/staff administration, old-trainer reads, first-publication notice, inclusive expiry, trainer hand-off and existing-session moves. D152 confirms prefer-not-to-say/slash fallback and self-service Account editing; D153 blocks booking, moving and hand-off outside effective branch hours or on closed dates for every role, including managers; a manager first changes that date's hours. D154 retains affected appointments and flags them for the provider and scoped managers to move or cancel, without automatic cancellation/refund. Current hours cap locked/published snapshots and explicit provider replacements, so removed time is no longer bookable. Remaining: purchase-order import gaps, actual launch date; real durations/buffers, other edit rules, privacy/retries, linking/native/passkey fit, SMS/SMTP, detailed import safeguards and launch/support targets. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.

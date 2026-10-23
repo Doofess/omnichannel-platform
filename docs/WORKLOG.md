@@ -412,3 +412,90 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 - The obsolete `GymBro - Twilio` 1Password item is left in place until the owner decides.
 
 **Next action:** merge the PR after CI; then the owner's Meta setup.
+
+## October 23, 2026 — Claude — couples workouts and membership status recorded (D205-D206)
+
+**Recorded (user answers, this session):**
+- D205, couples workouts, first pilot:
+  - Consultants and managers link two members, one partner at a time.
+  - The couple has one assigned trainer.
+  - Couples counts are separate from personal workouts, with a different per-workout price.
+  - The couple buys a package together and each partner's count is credited. Each session uses one couples workout from each partner.
+  - Staff or either partner books.
+  - An unlink keeps leftover counts with each member, unusable until that member is relinked. Claude asked about one shared count; the user's unlink answer means counts follow each member.
+- D206, membership status:
+  - A member is active while their gym membership is.
+  - Staff enter the membership expiry date manually.
+  - With no active membership, no personal or couples workout can be booked; existing appointments stay (D098).
+- The gym's five membership plans are recorded verbatim in `docs/BRANCH_INFORMATION.md` as reference only. The app does no membership billing.
+- The pilot README gains a D205/D206 section.
+- D203-D204 are reserved for plan 13, which is in progress on `feat/verification-cleanup`.
+
+**Open (to ask when planning the couples subsystem):**
+- The Claude inference that a couples booking needs a valid couples workout from both partners (relinked partners can hold different counts).
+- Which staff roles set the membership expiry.
+- Whether the expiry date is inclusive (proposed yes, as D135).
+- Whether a manual inactive switch remains beside the date.
+- What "for 60 months" means for plans 1 and 2.
+- Whether plans 4 and 5 carry the registration fee.
+- Import template columns: couples counts, partner link, couple trainer, membership expiry.
+
+**Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: trainer and consultant profile cards (D207)
+
+**Changed:** `docs/DECISIONS.md` (D207), `docs/pilot/README.md` (D207 section), `docs/STATUS.md`, this log.
+
+**Decision source:** the user's request for profile cards (photo, background, name, bio, certificate preview tiles with a larger viewer, phone, WhatsApp link, optional social links with vendor logos) and four answers: first pilot in its own plan; self-edit, live, manager can hide; own verified phone, opt-in; signed-in users of the branch.
+
+**Claude proposals, not confirmed:** PDF/JPEG/PNG certificates with a size cap; the list of social platforms; vendor logos per brand guidelines.
+
+**Next:** plan after plan 13 and the couples-workouts plan.
+
+**Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: branch information page (D208)
+
+**Changed:** `docs/DECISIONS.md` (D208), `docs/pilot/README.md` (D208 section), `docs/BRANCH_INFORMATION.md` (D208 note), `docs/STATUS.md`, this log.
+
+**Decision source:** the user's request for a branch page for members and non-members, before and after sign-in, with a manager-set background photo and gallery, location, reception and customer service phones, Google Maps/Waze/Apple Maps buttons and a WhatsApp "contact us" button; four answers: first pilot in one plan with D207; show opening hours from the booking hours; team list for signed-in users only; no prices.
+
+**Claude proposals, not confirmed:** gallery of about eight photos; no branch picker while there is one branch; audited edits to public contact details and the map location.
+
+**Next:** one plan for D207 and D208 after plan 13 and couples workouts.
+
+**Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: account photos, phone prefill, Microsoft sign-in (D209)
+
+**Changed:** `docs/DECISIONS.md` (D209), `docs/pilot/README.md` (D209 section), `docs/STATUS.md`, this log.
+
+**Decision source:** the user's request to copy the provider account photo, use the provider account phone, and show small round photos beside notifications; four answers: prefill and still send the code; copy the photo once at sign-up; member photos seen by the member and branch staff; Microsoft sign-in in the first pilot like Apple.
+
+**Claude proposals, not confirmed:** the notification photo is the person who caused it (the other party for reminders), initials without a photo, branch logo for branch-wide notices.
+
+**To recheck in the plan:** Apple shares no photo or phone; Google's phone number needs an extra People API permission and Google's scope review; Microsoft photo and phone come through Graph.
+
+**Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: personal appointment colours and glass (D210-D211)
+
+**Changed:** `docs/DECISIONS.md` (D210, D211), `docs/research/APPOINTMENT_COLOURS.md` (new, Sonnet research verified for sourcing tags), `docs/research/README.md`, `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`, this log.
+
+**Decision source:** the user's requests for private per-user appointment colours with distinct type defaults, and for less flat controls with an Apple-glass-like effect; answers: per type plus per appointment; glass on floating parts, depth on buttons.
+
+**Proposals awaiting the user:** the six-colour palette and type defaults (Blue, Teal, Berry); tinted blocks with a leading bar; the picker placement.
+
+**Verification:** docs only; no code changed. No device testing of colours or glass.
+
+## 2026-10-23 — Claude: Israeli holidays on the calendar (D212)
+
+**Changed:** `docs/DECISIONS.md` (D212), `docs/research/ISRAELI_HOLIDAYS.md` (new, Sonnet research), `docs/research/README.md`, `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`, this log.
+
+**Decision source:** the user's request for Israeli holidays and dates on every user's calendar; answers: first pilot; Hebrew date only on days remembered by it (ט׳ באב); holidays, eves, memorial days; add Tu BiShvat, Lag BaOmer, Tu B'Av, Rabin Memorial Day and the Swords of Iron memorial day; omit Shushan Purim for Tel Aviv.
+
+**Claude rulings:** reviewed per-year table generated offline (Hebcal is GPL; it must not ship in the apps); "(נדחה)" on shifted days; neutral text markers; short Hebrew names (יום השואה והגבורה, יום הזיכרון).
+
+**To recheck:** the Swords of Iron memorial day's official date and status; Rabin Memorial Day shift rules.
+
+**Verification:** docs only; no code changed. The research cross-checked 2026-2027 dates with two independent sources; no device test.
