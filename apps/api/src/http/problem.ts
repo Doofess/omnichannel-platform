@@ -25,6 +25,11 @@ function findPgError(err: unknown): { code: string; message?: unknown } | undefi
   return undefined;
 }
 
+/** The SQLSTATE of a database error, bare or wrapped, if there is one. */
+export function pgSqlState(err: unknown): string | undefined {
+  return findPgError(err)?.code;
+}
+
 // Maps a database error to a §6 code. Anything that is not a known
 // business code becomes TEMPORARILY_UNAVAILABLE; the SQL text stays in the log.
 export function mapPgError(err: unknown): DomainError {
@@ -46,7 +51,10 @@ export function mapPgError(err: unknown): DomainError {
       pg_message: pg?.code === 'P0001' ? String(pg.message) : undefined,
     }),
   );
-  return new DomainError('TEMPORARILY_UNAVAILABLE');
+  const unavailable = new DomainError('TEMPORARILY_UNAVAILABLE');
+  // A deadlock or serialization failure keeps its cause, so runIdempotent's retryTransientDb can still see it.
+  if (pg?.code === '40P01' || pg?.code === '40001') return Object.assign(unavailable, { cause: err });
+  return unavailable;
 }
 
 const PROBLEM_HEADERS = {

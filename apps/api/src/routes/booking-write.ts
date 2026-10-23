@@ -13,6 +13,9 @@ import { UUID, jsonObject, parseBody } from '../http/body.js';
 import { mapPgError } from '../http/problem.js';
 import { runIdempotent } from '../ops/idempotency.js';
 
+// Every effect of these commands is in their transaction, so a deadlock between two overlapping inserts is rerun.
+const DB_ONLY = { retryTransientDb: true } as const;
+
 // Booking write endpoints (plan 3, Task 5 onward). Every command runs through runIdempotent: the claim, the command
 // and its outcome (or its pinned rejection) belong to one Idempotency-Key.
 
@@ -87,7 +90,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
-    });
+    }, DB_ONLY);
   });
 
   const lockedClock = (tx: Parameters<typeof dbClock>[0]) => async (): Promise<Temporal.Instant> =>
@@ -108,7 +111,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
-    });
+    }, DB_ONLY);
   });
 
   // An injected clock (tests) is read again after the locks; in production that reading is the database clock.
@@ -126,7 +129,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
-    });
+    }, DB_ONLY);
   });
 
   routes.patch('/branches/:branch_id/appointments/:id/duration', async (c) => {
@@ -143,7 +146,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
-    });
+    }, DB_ONLY);
   });
 
   return routes;

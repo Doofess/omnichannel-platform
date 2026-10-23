@@ -21,6 +21,9 @@ import {
 } from '../standing/series.js';
 import { profileOr404 } from './provider-availability.js';
 
+// Every effect of these commands is in their transaction, so a deadlock between two overlapping inserts is rerun.
+const DB_ONLY = { retryTransientDb: true } as const;
+
 // Standing weekly appointments (plan 8, Task 6; D188, D191): a trainer's recurring slots for one trainee. The writes
 // live in standing/series.ts; each runs through runIdempotent, so a replayed key returns the first answer.
 
@@ -55,7 +58,7 @@ export function standingSeriesRoutes(deps: AppDeps): Hono<AppEnv> {
       } catch (err) {
         throw err instanceof DomainError ? err : mapPgError(err);
       }
-    });
+    }, DB_ONLY);
   });
 
   routes.put(`${base}/:series_id`, async (c) => {
@@ -76,6 +79,7 @@ export function standingSeriesRoutes(deps: AppDeps): Hono<AppEnv> {
           throw err instanceof DomainError ? err : mapPgError(err);
         }
       },
+      DB_ONLY,
     );
   });
 
@@ -97,6 +101,7 @@ export function standingSeriesRoutes(deps: AppDeps): Hono<AppEnv> {
           throw err instanceof DomainError ? err : mapPgError(err);
         }
       },
+      DB_ONLY,
     );
   });
 
