@@ -453,3 +453,15 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** plan after plan 13 and the couples-workouts plan.
 
 **Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: branch information page (D208)
+
+**Changed:** `docs/DECISIONS.md` (D208), `docs/pilot/README.md` (D208 section), `docs/BRANCH_INFORMATION.md` (D208 note), `docs/STATUS.md`, this log.
+
+**Decision source:** the user's request for a branch page for members and non-members, before and after sign-in, with a manager-set background photo and gallery, location, reception and customer service phones, Google Maps/Waze/Apple Maps buttons and a WhatsApp "contact us" button; four answers: first pilot in one plan with D207; show opening hours from the booking hours; team list for signed-in users only; no prices.
+
+**Claude proposals, not confirmed:** gallery of about eight photos; no branch picker while there is one branch; audited edits to public contact details and the map location.
+
+**Next:** one plan for D207 and D208 after plan 13 and couples workouts.
+
+**Verification:** docs only; no code changed.

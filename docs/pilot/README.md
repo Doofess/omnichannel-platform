@@ -70,6 +70,14 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 - The verified phone and a WhatsApp chat link appear only when the staff member switches them on (off by default).
 - Claude proposals to confirm in the plan: PDF/JPEG/PNG certificates with a size cap; Instagram, Facebook, TikTok, YouTube, LinkedIn, X, Threads and a personal website.
 
+## Branch information page — D208, October 23, 2026
+
+- First pilot, in the same plan as the D207 profile cards. Opens from the phone login screen without signing in and from the apps after sign-in.
+- Managers set a background photo, a small gallery of square photos, the address with a verified map location, reception and customer service phones and the WhatsApp contact number.
+- Buttons for Google Maps, Waze and Apple Maps, tap-to-call and a WhatsApp "contact us" chat. Nothing is sent automatically.
+- Shows this week's effective opening hours from D150/D151, so the member hours display joins the first pilot; announcements stay later.
+- After sign-in it lists trainers and consultants and opens their cards; before sign-in, no team list. No prices.
+
 ## Consequential rules still open
 
 D183 replaces D147's consultant anchor with weekly-ahead periods; D148 confirms older purchase first on equal expiry (including two no-expiry packages) and refunds to source; D150 confirms branch opening hours as maximum slots and supplies regular hours. D151 confirms manager-maintained per-date special hours/closures that shrink provider defaults. D129–D140 resolve draft booking, member-overlap rejection, manager credit choice/staff administration, old-trainer reads, first-publication notice, inclusive expiry, trainer hand-off and existing-session moves. D152 confirms prefer-not-to-say/slash fallback and self-service Account editing; D153 blocks booking, moving and hand-off outside effective branch hours or on closed dates for every role, including managers; a manager first changes that date's hours. D154 retains affected appointments and flags them for the provider and scoped managers to move or cancel, without automatic cancellation/refund. Current hours cap locked/published snapshots and explicit provider replacements, so removed time is no longer bookable. Remaining: purchase-order import gaps, actual launch date; real durations/buffers, other edit rules, privacy/retries, linking/native/passkey fit, SMS/SMTP, detailed import safeguards and launch/support targets. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.
