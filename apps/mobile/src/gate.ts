@@ -36,7 +36,7 @@ export function nextRoute(s: {
   if (!s.session) return '/sign-in';
   const me = s.me;
   if (!me) return 'loading';
-  if (me.phone_verification_required) return me.desk_verification ? '/desk-pending' : '/phone';
+  if (me.phone_verification_required) return me.desk_verification?.state === 'open' ? '/desk-pending' : '/phone';
   if (me.profile_completion_required) return '/form-of-address';
   const roles = rolesAt(me, s.pilotBranchId);
   if (roles.length === 0) return '/pending';

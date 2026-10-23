@@ -15,7 +15,7 @@ const me = {
   ...baseMe,
   phone_verification_required: true,
   form_of_address: 'prefer_not_to_say',
-  desk_verification: { branch_id: 'b', phone_e164: PHONE, requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3' },
+  desk_verification: { state: 'open' as const, branch_id: 'b', phone_e164: PHONE, requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3' },
 };
 
 beforeEach(() => resetMocks());

@@ -33,13 +33,19 @@ describe('nextRoute', () => {
     expect(nextRoute({ ...base, me: m })).toBe('/phone');
   });
   it('D201: an open desk request goes to the desk-pending screen instead of the phone screen', () => {
-    const desk = { branch_id: BRANCH, phone_e164: '+972500009999', requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3' };
+    const desk = { state: 'open' as const, branch_id: BRANCH, phone_e164: '+972500009999', requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3' };
     expect(nextRoute({ ...base, me: me({ phone_verification_required: true, desk_verification: desk }) })).toBe(
       '/desk-pending',
     );
     expect(nextRoute({ ...base, me: me({ phone_verification_required: true }) })).toBe('/phone');
     expect(shouldRedirect('/phone', '/desk-pending')).toBe(true);
     expect(shouldRedirect('/desk-pending', '/home')).toBe(true);
+  });
+  it('a declined desk request keeps the phone screen until the declined notice exists', () => {
+    const declined = { state: 'declined' as const, decided_at: '2026-10-23T09:00:00Z' };
+    expect(
+      nextRoute({ ...base, me: me({ phone_verification_required: true, desk_verification: declined }) }),
+    ).toBe('/phone');
   });
   it('profile completion comes after the phone and before admission', () => {
     expect(nextRoute({ ...base, me: me({ profile_completion_required: true }, { admission: 'admitted' }) })).toBe(

@@ -82,7 +82,12 @@ describe('desk verification over the API (D201)', () => {
     const mine = await json(await send('GET', '/api/v1/me', member.token));
     expect(mine.data).toMatchObject({
       phone_verification_required: true,
-      desk_verification: { branch_id: b.branchId, phone_e164: m.phone, reference: openedBody.data?.['reference'] },
+      desk_verification: {
+        state: 'open',
+        branch_id: b.branchId,
+        phone_e164: m.phone,
+        reference: openedBody.data?.['reference'],
+      },
     });
 
     const items = await listItems(b, rec.token, 'receptionist');
@@ -212,8 +217,12 @@ describe('desk verification over the API (D201)', () => {
     const declined = await send('POST', `${listPath(b)}/${id}/decline`, rec.token, {}, { role: 'receptionist' });
     expect(declined.status).toBe(200);
     expect((await json(declined)).data).toEqual({ state: 'declined' });
-    expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toBeNull();
+    const declinedMe = (await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification'];
+    expect(declinedMe).toEqual({ state: 'declined', decided_at: expect.any(String) });
     expect((await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: m.phone })).status).toBe(201);
+    expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toMatchObject({
+      state: 'open',
+    });
   });
 
   it('the member can withdraw', async () => {
@@ -224,6 +233,19 @@ describe('desk verification over the API (D201)', () => {
     expect(res.status).toBe(200);
     expect((await json(res)).data).toEqual({ state: 'withdrawn' });
     expect((await json(await send('GET', '/api/v1/me', member.token))).data?.['desk_verification']).toBeNull();
+  });
+
+  it('withdrawing with nothing open is 409 DESK_REQUEST_CLOSED', async () => {
+    const b = await seedBranch();
+    const member = await waiting();
+    const never = await send('POST', `${OPEN}/withdraw`, member.token, {});
+    expect(never.status).toBe(409);
+    expect((await json(never)).code).toBe('DESK_REQUEST_CLOSED');
+    await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: randomPhone() });
+    expect((await send('POST', `${OPEN}/withdraw`, member.token, {})).status).toBe(200);
+    const twice = await send('POST', `${OPEN}/withdraw`, member.token, {});
+    expect(twice.status).toBe(409);
+    expect((await json(twice)).code).toBe('DESK_REQUEST_CLOSED');
   });
 
   it('answers a registered and an unregistered phone alike (D181)', async () => {

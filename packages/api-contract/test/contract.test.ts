@@ -87,7 +87,14 @@ describe('response schemas tolerate additive server changes', () => {
   it('Me carries the open desk request or null; a server without the field parses as null', () => {
     expect(Me.parse(me).desk_verification).toBeNull();
     const open = { branch_id: ID, phone_e164: '+972500001234', requested_at: '2027-01-03T03:00:00Z', reference: 'A1B2C3' };
-    expect(Me.parse({ ...me, desk_verification: open }).desk_verification).toEqual(open);
+    // a server that predates `state` sends an open request without it
+    expect(Me.parse({ ...me, desk_verification: open }).desk_verification).toEqual({ state: 'open', ...open });
+    expect(Me.parse({ ...me, desk_verification: { state: 'open', ...open } }).desk_verification).toEqual({
+      state: 'open',
+      ...open,
+    });
+    const declined = { state: 'declined', decided_at: '2027-01-03T04:00:00Z' };
+    expect(Me.parse({ ...me, desk_verification: declined }).desk_verification).toEqual(declined);
     expect(Me.parse({ ...me, desk_verification: null }).desk_verification).toBeNull();
   });
 

@@ -28,14 +28,21 @@ export const MeBranch = z.object({
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
-/** The caller's open desk verification request (D201). */
-export const MeDeskVerification = z.object({
+/** The caller's open desk verification request (D201). `state` is absent from an older server: it reads as open. */
+export const MeDeskOpen = z.object({
+  state: z.literal('open').default('open'),
   branch_id: z.string(),
   phone_e164: z.string(),
   requested_at: z.string(),
   /** Six characters the member's screen and the staff row both show; staff match them before approving. */
   reference: z.string(),
 });
+/** The caller's latest request was declined at the desk within the last 24 hours and none is open. */
+export const MeDeskDeclined = z.object({
+  state: z.literal('declined'),
+  decided_at: z.string(),
+});
+export const MeDeskVerification = z.union([MeDeskDeclined, MeDeskOpen]);
 export type MeDeskVerification = z.output<typeof MeDeskVerification>;
 
 export const Me = z.object({
@@ -48,7 +55,7 @@ export const Me = z.object({
   /** The number the account verified, or null. The API holds it; the app reads it from here. Absent (an older
    *  server, e.g. after a rollback) reads as null. */
   verified_phone_e164: z.string().nullable().default(null),
-  /** The open desk request while the account has no verified phone. Absent (an older server) reads as null. */
+  /** The open (or just declined) desk request while the account has no verified phone. Absent reads as null. */
   desk_verification: MeDeskVerification.nullable().default(null),
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),

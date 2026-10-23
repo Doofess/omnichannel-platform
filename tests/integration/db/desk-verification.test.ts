@@ -719,3 +719,223 @@ describe('exposure', () => {
     expect(await owner`select 1 from pg_policies where tablename = 'desk_verification_requests'`).toHaveLength(0);
   });
 });
+
+// --- Plan 13, Task 3: review minors -------------------------------------------------------------------------
+
+const accountCtx = (a: Actor): ApiContext => ({ orgId: '', branchId: '', actor: { ...a, role: 'account' } });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Runs `fn` as the actor in a transaction that stays open after `fn` until `release()`; resolves once `fn` ran. */
+async function holding<T>(ctx: ApiContext, fn: (tx: Parameters<Parameters<typeof asApi>[1]>[0]) => Promise<T>) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let entered!: () => void;
+  const inside = new Promise<void>((resolve) => (entered = resolve));
+  const done = asApi(ctx, async (tx) => {
+    const v = await fn(tx);
+    entered();
+    await gate;
+    return v;
+  });
+  done.catch(() => entered());
+  await inside;
+  return { release, done };
+}
+
+/** Waits (bounded) until some backend running a statement matching `like` waits on a lock of this kind. */
+async function waitParked(like: string, event?: 'advisory'): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const rows = await owner`
+      select 1 from pg_stat_activity
+       where wait_event_type = 'Lock' and query like ${like}
+         and (${event ?? null}::text is null or wait_event = ${event ?? null})`;
+    if (rows.length > 0) return;
+    if (Date.now() > deadline) throw new Error(`no backend parked on a lock for ${like}`);
+    await sleep(25);
+  }
+}
+
+const backdate = (requestId: string, hours = 25) =>
+  owner`update app.desk_verification_requests set created_at = now() - make_interval(hours => ${hours})
+         where id = ${requestId}`;
+
+/** A verified phone_attach challenge of the account, as the API leaves it after a correct code. */
+async function attachChallenge(a: Actor, phone: string): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.phone_challenges
+      (id, account_id, session_id, purpose, branch_id, phone_e164, state, expires_at, resend_after, updated_at)
+    values (${id}, ${a.accountId}, ${a.sessionId}, 'phone_attach', null, ${phone}, 'verified',
+            now() + interval '5 minutes', now(), now())`;
+  return id;
+}
+const attach = (a: Actor, challengeId: string) =>
+  asApi(accountCtx(a), async (tx) => {
+    const [r] = await tx`select app.complete_phone_attach(${challengeId}::uuid) as rev`;
+    return Number(r?.['rev']);
+  });
+const phoneOf = async (accountId: string) =>
+  (await owner`select verified_phone_e164 as p from app.app_accounts where id = ${accountId}`)[0]?.['p'] as string | null;
+
+describe('one phone, one holder: the per-phone lock (minor 1)', () => {
+  it('an approval first: the attach on the same phone waits, then answers PHONE_ALREADY_BOUND', async () => {
+    const w = await world();
+    const other = await waitingActor();
+    const challengeId = await attachChallenge(other, w.m.phone);
+    const held = await holding(ctxOf(w.b, w.staff), async (tx) => {
+      await tx`select app.desk_request_approve(${w.requestId}::uuid, ${w.m.memberId}::uuid, null::uuid)`;
+    });
+    const outcome = expectRule(attach(other, challengeId), 'PHONE_ALREADY_BOUND');
+    await waitParked('%complete_phone_attach%', 'advisory');
+    held.release();
+    await held.done;
+    await outcome;
+    expect(await phoneOf(w.waiting.accountId)).toBe(w.m.phone);
+    expect(await phoneOf(other.accountId)).toBeNull();
+  });
+
+  it('an attach first: the approval on the same phone waits, then answers PHONE_ALREADY_BOUND', async () => {
+    const w = await world();
+    const other = await waitingActor();
+    const challengeId = await attachChallenge(other, w.m.phone);
+    const held = await holding(accountCtx(other), async (tx) => {
+      await tx`select app.complete_phone_attach(${challengeId}::uuid)`;
+    });
+    const outcome = expectRule(approve(w.b, w.staff, w.requestId, w.m.memberId), 'PHONE_ALREADY_BOUND');
+    await waitParked('%desk_request_approve%', 'advisory');
+    held.release();
+    await held.done;
+    await outcome;
+    expect(await phoneOf(other.accountId)).toBe(w.m.phone);
+    expect(await phoneOf(w.waiting.accountId)).toBeNull();
+    expect((await stateOf(w.requestId))?.['state']).toBe('open');
+  });
+
+  it('an attach of a number another enabled account holds is refused even without a race', async () => {
+    const w = await world();
+    await approve(w.b, w.staff, w.requestId, w.m.memberId);
+    const other = await waitingActor();
+    await expectRule(attach(other, await attachChallenge(other, w.m.phone)), 'PHONE_ALREADY_BOUND');
+  });
+});
+
+describe('request expiry: 24 hours (minor 4)', () => {
+  it('the staff list hides an expired request', async () => {
+    const w = await world();
+    expect(await list(w.b, w.staff)).toHaveLength(1);
+    await backdate(w.requestId);
+    expect(await list(w.b, w.staff)).toHaveLength(0);
+  });
+
+  it('a request just inside the window is still listed', async () => {
+    const w = await world();
+    await backdate(w.requestId, 23);
+    expect(await list(w.b, w.staff)).toHaveLength(1);
+  });
+
+  it('the member sees an expired request as absent', async () => {
+    const w = await world();
+    expect(await mine(w.b, w.waiting)).not.toBeNull();
+    await backdate(w.requestId);
+    expect(await mine(w.b, w.waiting)).toBeNull();
+  });
+
+  it('approve and decline answer DESK_REQUEST_CLOSED and change nothing', async () => {
+    const w = await world();
+    await backdate(w.requestId);
+    await expectRule(approve(w.b, w.staff, w.requestId, w.m.memberId), 'DESK_REQUEST_CLOSED');
+    await expectRule(decline(w.b, w.staff, w.requestId), 'DESK_REQUEST_CLOSED');
+    expect((await stateOf(w.requestId))?.['state']).toBe('open');
+    expect(await phoneOf(w.waiting.accountId)).toBeNull();
+    expect(await bindings(w.b, w.waiting.accountId)).toHaveLength(0);
+  });
+
+  it('opening a new request withdraws the expired one', async () => {
+    const w = await world();
+    await backdate(w.requestId);
+    await open(w.b, w.waiting, w.m.phone);
+    expect((await stateOf(w.requestId))?.['state']).toBe('withdrawn');
+    expect(await list(w.b, w.staff)).toHaveLength(1);
+  });
+
+  it('a successful phone attach withdraws the account open request', async () => {
+    const w = await world();
+    await attach(w.waiting, await attachChallenge(w.waiting, w.m.phone));
+    expect((await stateOf(w.requestId))?.['state']).toBe('withdrawn');
+    expect(await list(w.b, w.staff)).toHaveLength(0);
+  });
+});
+
+describe('app.desk_request_withdraw tells the truth (minor 5)', () => {
+  it('answers DESK_REQUEST_CLOSED when there is nothing open: never opened, withdrawn twice, decided', async () => {
+    const b = await seedBranch();
+    const a = await waitingActor();
+    await expectRule(withdraw(b, a), 'DESK_REQUEST_CLOSED');
+    await open(b, a, randomPhone());
+    await withdraw(b, a);
+    await expectRule(withdraw(b, a), 'DESK_REQUEST_CLOSED');
+    const w = await world();
+    await decline(w.b, w.staff, w.requestId);
+    await expectRule(withdraw(w.b, w.waiting), 'DESK_REQUEST_CLOSED');
+  });
+
+  it('an expired request is not open either', async () => {
+    const w = await world();
+    await backdate(w.requestId);
+    await expectRule(withdraw(w.b, w.waiting), 'DESK_REQUEST_CLOSED');
+  });
+
+  it('a withdraw that waits behind a concurrent approval answers DESK_REQUEST_CLOSED, not success', async () => {
+    const w = await world();
+    const held = await holding(ctxOf(w.b, w.staff), async (tx) => {
+      await tx`select app.desk_request_approve(${w.requestId}::uuid, ${w.m.memberId}::uuid, null::uuid)`;
+    });
+    const outcome = expectRule(withdraw(w.b, w.waiting), 'DESK_REQUEST_CLOSED');
+    await waitParked('%desk_request_withdraw%');
+    held.release();
+    await held.done;
+    await outcome;
+    expect((await stateOf(w.requestId))?.['state']).toBe('approved');
+  });
+});
+
+describe('app.desk_request_mine states (minor 9c)', () => {
+  it('an open request carries state open', async () => {
+    const w = await world();
+    expect(await mine(w.b, w.waiting)).toMatchObject({ state: 'open', phone_e164: w.m.phone, branch_id: w.b.branchId });
+  });
+
+  it('a request declined within 24 hours reads as declined, with its decision time', async () => {
+    const w = await world();
+    await decline(w.b, w.staff, w.requestId);
+    const got = (await mine(w.b, w.waiting)) as unknown as Record<string, unknown>;
+    const [row] = await owner`select decided_at from app.desk_verification_requests where id = ${w.requestId}`;
+    expect(Object.keys(got).sort()).toEqual(['decided_at', 'state']);
+    expect(got['state']).toBe('declined');
+    expect(new Date(got['decided_at'] as string).getTime()).toBe((row?.['decided_at'] as Date).getTime());
+  });
+
+  it('a decline older than 24 hours is gone', async () => {
+    const w = await world();
+    await decline(w.b, w.staff, w.requestId);
+    await owner`update app.desk_verification_requests set decided_at = now() - interval '25 hours' where id = ${w.requestId}`;
+    expect(await mine(w.b, w.waiting)).toBeNull();
+  });
+
+  it('a newer open request replaces the declined one; a newer withdrawn one hides it', async () => {
+    const w = await world();
+    await decline(w.b, w.staff, w.requestId);
+    await open(w.b, w.waiting, w.m.phone);
+    expect(await mine(w.b, w.waiting)).toMatchObject({ state: 'open' });
+    await withdraw(w.b, w.waiting);
+    expect(await mine(w.b, w.waiting)).toBeNull();
+  });
+
+  it('is null once the account has a verified phone, declined or not', async () => {
+    const w = await world();
+    await decline(w.b, w.staff, w.requestId);
+    await attach(w.waiting, await attachChallenge(w.waiting, randomPhone()));
+    expect(await mine(w.b, w.waiting)).toBeNull();
+  });
+});
