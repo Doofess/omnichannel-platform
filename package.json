@@ -9,6 +9,7 @@
     "test": "vitest run --project domain",
     "worker": "pnpm --filter @omni/api exec tsx src/worker/main.ts",
     "test:app": "pnpm --filter @omni/mobile test",
+    "test:hooks": "node --test .claude/hooks/test/",
     "test:db": "vitest run --project db",
     "test:api": "vitest run --project api",
     "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && npx tsc -p apps/mobile/tsconfig.json",

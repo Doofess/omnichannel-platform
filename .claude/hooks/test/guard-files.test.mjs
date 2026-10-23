@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { cleanup, decisionOf, git, hook, makeRepo, reasonOf, run, write } from './_helpers.mjs';
+
+after(cleanup);
+
+const SCRIPT = hook('guard-files.mjs');
+const APPLIED = 'supabase/migrations/20261019000100_foundation.sql';
+const NEW = 'supabase/migrations/20261030000100_new_thing.sql';
+
+function repoWithApplied() {
+  const repo = makeRepo({
+    [APPLIED]: 'create table a();\n',
+    '.env.example': 'KEY=\n',
+    'apps/api/.env.op': 'KEY=op://Projects/x/y\n',
+    'docs/x.md': '# x\n',
+  });
+  git(repo, 'checkout', '-q', '-b', 'feature');
+  return repo;
+}
+
+const call = (repo, tool_name, tool_input) =>
+  run(SCRIPT, { tool_name, tool_input, cwd: repo, hook_event_name: 'PreToolUse' });
+
+describe('guard-files: migrations', () => {
+  it('denies Edit of a migration that exists on main', () => {
+    const repo = repoWithApplied();
+    const r = call(repo, 'Edit', { file_path: path.join(repo, APPLIED), old_string: 'a', new_string: 'b' });
+    assert.equal(decisionOf(r), 'deny');
+    assert.match(reasonOf(r), /add a new migration/i);
+  });
+
+  it('denies Write over an applied migration', () => {
+    const repo = repoWithApplied();
+    assert.equal(decisionOf(call(repo, 'Write', { file_path: path.join(repo, APPLIED), content: 'x' })), 'deny');
+  });
+
+  it('denies NotebookEdit-style notebook_path on an applied migration', () => {
+    const repo = repoWithApplied();
+    assert.equal(decisionOf(call(repo, 'NotebookEdit', { notebook_path: path.join(repo, APPLIED) })), 'deny');
+  });
+
+  it('denies a relative path resolved against cwd', () => {
+    const repo = repoWithApplied();
+    assert.equal(decisionOf(call(repo, 'Edit', { file_path: APPLIED })), 'deny');
+  });
+
+  it('allows creating or editing a new, unmerged migration', () => {
+    const repo = repoWithApplied();
+    const p = write(repo, NEW, 'create table b();\n');
+    assert.equal(decisionOf(call(repo, 'Write', { file_path: p, content: 'x' })), null);
+    assert.equal(decisionOf(call(repo, 'Edit', { file_path: p, old_string: 'b', new_string: 'c' })), null);
+    git(repo, 'add', NEW);
+    git(repo, 'commit', '-q', '-m', 'new migration on branch');
+    assert.equal(decisionOf(call(repo, 'Edit', { file_path: p, old_string: 'b', new_string: 'c' })), null);
+  });
+
+  it('allows creating a migration in a directory that does not exist yet', () => {
+    const repo = makeRepo({ 'a.txt': 'x\n' });
+    const p = path.join(repo, NEW);
+    assert.equal(decisionOf(call(repo, 'Write', { file_path: p, content: 'x' })), null);
+  });
+
+  it('prefers origin/main over local main', () => {
+    const repo = repoWithApplied();
+    // local main gains a migration that origin/main does not have
+    git(repo, 'checkout', '-q', 'main');
+    write(repo, NEW, 'create table b();\n');
+    git(repo, 'add', NEW);
+    git(repo, 'commit', '-q', '-m', 'local only');
+    git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+    git(repo, 'checkout', '-q', 'feature');
+    assert.equal(decisionOf(call(repo, 'Edit', { file_path: path.join(repo, NEW) })), null);
+    assert.equal(decisionOf(call(repo, 'Edit', { file_path: path.join(repo, APPLIED) })), 'deny');
+  });
+
+  it('allows with a warning when neither origin/main nor main exists', () => {
+    const repo = makeRepo({ [APPLIED]: 'x\n' }, { branch: 'trunk' });
+    const r = call(repo, 'Edit', { file_path: path.join(repo, APPLIED) });
+    assert.equal(decisionOf(r), null);
+    assert.equal(r.status, 0);
+    assert.match(r.stderr, /warning/i);
+  });
+
+  it('judges the repo the file is in, not cwd', () => {
+    const repo = repoWithApplied();
+    const other = makeRepo({ 'a.txt': 'x\n' });
+    const r = run(SCRIPT, { tool_name: 'Edit', tool_input: { file_path: path.join(repo, APPLIED) }, cwd: other });
+    assert.equal(decisionOf(r), 'deny');
+  });
+
+  it('allows Read of an applied migration', () => {
+    const repo = repoWithApplied();
+    assert.equal(decisionOf(call(repo, 'Read', { file_path: path.join(repo, APPLIED) })), null);
+  });
+});
+
+describe('guard-files: .env files', () => {
+  for (const name of ['.env', '.env.local', '.env.staging', 'apps/api/.env', 'apps/mobile/.env.production']) {
+    it(`denies Read of ${name}`, () => {
+      const repo = repoWithApplied();
+      const r = call(repo, 'Read', { file_path: path.join(repo, name) });
+      assert.equal(decisionOf(r), 'deny');
+      assert.match(reasonOf(r), /\.env\.example|op/);
+    });
+  }
+
+  it('denies Edit of .env (the Edit result would echo its contents)', () => {
+    const repo = repoWithApplied();
+    assert.equal(decisionOf(call(repo, 'Edit', { file_path: path.join(repo, '.env.local') })), 'deny');
+  });
+
+  for (const name of ['.env.example', '.env.staging.example', 'apps/api/.env.op', 'docs/x.md', 'apps/api/environment.ts']) {
+    it(`allows Read of ${name}`, () => {
+      const repo = repoWithApplied();
+      assert.equal(decisionOf(call(repo, 'Read', { file_path: path.join(repo, name) })), null);
+    });
+  }
+});
+
+describe('guard-files: robustness', () => {
+  it('ignores input without a path', () => {
+    const r = run(SCRIPT, { tool_name: 'Read', tool_input: {}, cwd: process.cwd() });
+    assert.equal(r.status, 0);
+    assert.equal(r.stdout, '');
+  });
+  it('survives garbage stdin', () => {
+    const r = run(SCRIPT, 'not json');
+    assert.equal(r.stdout, '');
+  });
+});
