@@ -57,13 +57,14 @@ export const he: Record<StringKey, HeEntry> = {
 
   'phone.title': 'אימות מספר טלפון', // verbatim (S-02 title)
   'phone.field': 'מספר טלפון', // draft copy
-  'phone.send': 'שליחת קוד', // draft copy
-  'phone.codeSentTo': 'שלחנו קוד בן 6 ספרות אל {phone}', // verbatim (number replaced by placeholder)
+  'phone.send': 'שליחת קוד בוואטסאפ', // draft copy
+  'phone.codeSentTo': 'שלחנו קוד בוואטסאפ אל {phone}', // verbatim (number replaced by placeholder)
   'phone.neutral': 'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? כתבו לנו בוואטסאפ', // verbatim (D181 proposed copy)
   'phone.codeField': 'קוד', // draft copy
   'phone.verify': 'אימות', // draft copy
   'phone.resend': 'שליחה חוזרת', // verbatim
   'phone.changeNumber': 'שינוי מספר', // verbatim
+  'phone.deskInstead': 'לא קיבלת קוד? אימות בדלפק', // draft copy
   'phone.wrongCode': g(
     'הקוד שגוי. בדוק אותו ונסה שוב.',
     'הקוד שגוי. בדקי אותו ונסי שוב.',
@@ -85,16 +86,19 @@ export const he: Record<StringKey, HeEntry> = {
   'pending.checkAgain': 'בדיקה חוזרת', // verbatim
   'pending.stillPending': 'המספר שלך עדיין לא רשום.', // draft copy
 
-  'staff.title': 'אימות כניסה לצוות', // verbatim (S-04 title)
-  'staff.codeSentTo': 'שלחנו קוד בן 6 ספרות למספר הרשום שלך.', // draft copy
-  'staff.passkey': 'כניסה עם מפתח גישה', // verbatim
-  'staff.verify': 'אימות', // draft copy
-  'staff.switchToMember': g('המשך כמתאמן', 'המשיכי כמתאמנת', 'המשך/י כמתאמן/ת'), // draft copy
-  'staff.codeExpired': g(
-    'הקוד פג תוקף. בקש קוד חדש.',
-    'הקוד פג תוקף. בקשי קוד חדש.',
-    'הקוד פג תוקף. בקש/י קוד חדש.',
-  ), // draft copy
+  'deskPending.title': 'אימות בקבלה', // draft copy
+  'deskPending.body': 'הציגו את המסך הזה בקבלה. איש צוות יאשר שזה אתם.', // draft copy (plural, form-neutral)
+  'deskPending.checkAgain': 'בדיקה חוזרת', // draft copy
+  'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ', // draft copy
+
+  'desk.open': 'ממתינים לאישור', // draft copy
+  'desk.title': 'ממתינים לאישור', // draft copy
+  'desk.empty': 'אף אחד לא ממתין לאישור.', // draft copy
+  'desk.noMember': 'אין מנוי עם המספר הזה', // draft copy
+  'desk.approve': 'אישור', // draft copy
+  'desk.decline': 'דחייה', // draft copy
+  'desk.confirmApprove': 'לאשר את {name}? יש לבדוק תעודה מזהה קודם.', // draft copy
+  'desk.confirmDecline': 'לדחות את הבקשה?', // draft copy
 
   'tabs.home': 'בית', // verbatim (M-01 title)
   'tabs.inbox': 'התראות', // verbatim (S-05 title)

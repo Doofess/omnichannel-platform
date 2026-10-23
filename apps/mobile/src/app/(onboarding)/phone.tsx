@@ -1,4 +1,5 @@
 import type { SessionTokens } from '@omni/api-contract';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { adoptSession } from '../../auth/adoptSession';
@@ -9,6 +10,7 @@ import { useIdempotentCall, useSingleFlight } from '../../auth/useActions';
 import { useAdmissionCheck } from '../../auth/useAdmissionCheck';
 import { useSignOutAction } from '../../auth/useSignOutAction';
 import { useLocale } from '../../i18n/LocaleProvider';
+import { pilotBranchId } from '../../env';
 import { useApi } from '../../session/api';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
@@ -23,13 +25,14 @@ const CODE_LENGTH = 6;
 /** What a successful verification left to do: adopt its session, then ask for admission. */
 type Verified = { session: Pick<SessionTokens, 'access_token' | 'refresh_token'> | undefined; adopted: boolean };
 
-/** S-02. The member enters a phone number, receives a six-digit SMS code and verifies it. */
+/** S-02. The member enters a phone number, receives a six-digit WhatsApp code and verifies it. */
 export default function Phone() {
   const api = useApi();
   const { t } = useLocale();
   const errorText = useErrorText();
   const call = useIdempotentCall();
   const checkAdmission = useAdmissionCheck();
+  const queryClient = useQueryClient();
   const { pending, run } = useSingleFlight();
   const countdown = useCountdown(0);
   const leaving = useSignOutAction();
@@ -63,6 +66,20 @@ export default function Phone() {
       } catch (e) {
         if (isRateLimited(e)) countdown.start(retryAfter(e));
         else setError(errorText(e));
+      }
+    });
+
+  // D201: no code arrived. A desk request lets reception verify the person; the gate then moves to /desk-pending.
+  const openDesk = () =>
+    run(async () => {
+      setError(null);
+      try {
+        await call(`desk:${phone}`, (key) =>
+          api.openDeskRequest({ branch_id: pilotBranchId(), phone_e164: phone }, { idempotencyKey: key }),
+        );
+        await queryClient.invalidateQueries({ queryKey: ['me'] });
+      } catch (e) {
+        setError(errorText(e));
       }
     });
 
@@ -142,6 +159,15 @@ export default function Phone() {
             testID="resend"
           />
           <Button title={t('phone.changeNumber')} variant="secondary" onPress={changeNumber} testID="change-number" />
+          {!countdown.running ? (
+            <Button
+              title={t('phone.deskInstead')}
+              variant="secondary"
+              onPress={openDesk}
+              disabled={pending}
+              testID="desk-instead"
+            />
+          ) : null}
         </>
       )}
     <Button
