@@ -525,8 +525,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 59160,
-      "sha256": "8fead10a1712b10f78c315831de26877639fdb79fdd754992033b001e6a014df"
+      "bytes": 59997,
+      "sha256": "9a6791382a62b1b8a50e89f21c008c73dea44e384e1bce6de9fc28daf98534af"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1892,6 +1892,11 @@
       "path": "docs/superpowers/plans/2026-10-22-mobile-foundation.md",
       "bytes": 40923,
       "sha256": "efd2d17102cf061d318fbf3fc82630a37771ff85e683591e69b233661caf6308"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-23-sms-verify-direct.md",
+      "bytes": 20547,
+      "sha256": "c2f8616abe4147bd8f6b4024feea5753a893accb3ae9d79f02ed0d7e9f952270"
     },
     {
       "path": "packages/api-client/package.json",
