@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import type { AppEnv } from '../app.js';
 import { withActor, type ActorContext, type Tx } from '../db/client.js';
-import { replayProblem, toProblem } from '../http/problem.js';
+import { pgSqlState, replayProblem, toProblem } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 
 const KEY = /^[\x21-\x7e]{16,128}$/;
@@ -38,7 +38,18 @@ export interface IdempotentOptions<P = undefined> {
    * session it runs as (sign-out): the row policies need a live session, so the revoke has to come last.
    */
   afterRecord?: (tx: Tx) => Promise<void>;
+  /**
+   * Reruns `fn`'s transaction (up to TRANSIENT_DB_RETRIES more times) when it fails with a deadlock (40P01) or a
+   * serialization failure (40001). Only for commands whose every effect is in that transaction: a provider call
+   * inside `fn` would be repeated. Two bookings that insert overlapping appointments at the same moment can
+   * deadlock on the exclusion constraint (PostgreSQL checks it after the insert, so each waits for the other);
+   * on the rerun the winner has committed and the loser gets SLOT_UNAVAILABLE.
+   */
+  retryTransientDb?: boolean;
 }
+
+const TRANSIENT_DB_RETRIES = 2;
+const TRANSIENT_SQLSTATES = new Set(['40P01', '40001']);
 
 /** JSON with sorted keys and without `undefined` members, so equal payloads hash equally. */
 function canonical(value: unknown): string | undefined {
@@ -219,7 +230,7 @@ export async function runIdempotent<T, P = undefined>(
     // Committed on its own, so what it writes (a challenge row, an attempt count) survives a failing `fn`.
     const prepare = opts.prepare;
     if (prepare !== undefined) prepared = await withActor(db, actor, (tx) => prepare(tx, id));
-    result = await withActor(db, actor, async (tx) => {
+    const runOnce = () => withActor(db, actor, async (tx) => {
       // Holding the row lock for the whole run keeps a lease take-over away from a live worker.
       const mine = await tx.execute<{ id: string }>(sql`
         select id from app.api_operations
@@ -235,6 +246,16 @@ export async function runIdempotent<T, P = undefined>(
       await opts.afterRecord?.(tx);
       return out;
     });
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        result = await runOnce();
+        break;
+      } catch (err) {
+        const transient = TRANSIENT_SQLSTATES.has(pgSqlState(err) ?? '');
+        if (opts.retryTransientDb !== true || !transient || attempt >= TRANSIENT_DB_RETRIES) throw err;
+        await new Promise((r) => setTimeout(r, 10 + Math.floor(Math.random() * 40)));
+      }
+    }
   } catch (err) {
     if (err instanceof LeaseLost) return inProgress(requestId, id);
     if (err instanceof DomainError) {

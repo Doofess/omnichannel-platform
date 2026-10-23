@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { DomainError } from '@omni/booking-domain';
-import { RetryableError } from '../src/http/problem.js';
+import { mapPgError, RetryableError } from '../src/http/problem.js';
 import { sql } from 'drizzle-orm';
 import type { Context } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -54,7 +54,12 @@ let h: Harness;
 
 interface EchoBody {
   counter: string;
-  mode?: 'ok' | 'gate' | 'reject' | 'boom' | 'transient' | 'unavailable' | 'ratelimited' | 'smsdown';
+  mode?: 'ok' | 'gate' | 'reject' | 'boom' | 'transient' | 'unavailable' | 'ratelimited' | 'smsdown' | 'deadlock';
+  /** With mode 'deadlock': how many runs fail with 40P01 before one succeeds. */
+  failures?: number;
+  retry?: boolean;
+  /** Throw the deadlock as the booking routes do, already mapped by mapPgError. */
+  wrapped?: boolean;
   prepare?: 'ok' | 'reject' | 'ratelimited';
   gate?: string;
   code?: string;
@@ -82,6 +87,10 @@ function mountEcho(t: Harness): void {
         const rows = await bump(tx);
         const value = rows[0]?.n ?? -1;
         if (body.mode === 'boom') throw new Error('boom');
+        if (body.mode === 'deadlock' && (runs.get(body.counter) ?? 0) <= (body.failures ?? 1)) {
+          const raw = Object.assign(new Error('deadlock detected'), { code: '40P01' });
+          throw body.wrapped === true ? mapPgError(raw) : raw;
+        }
         if (body.mode === 'gate' && body.gate !== undefined) {
           const g = gates.get(body.gate);
           g?.markEntered();
@@ -93,6 +102,7 @@ function mountEcho(t: Harness): void {
       {
         secretFields: ['code'],
         recordCodes: ['SMS_UNAVAILABLE'],
+        retryTransientDb: body.retry === true,
         prepare: async (tx) => {
           await tx.execute(sql`
             insert into public.api_test_counters (k, n) values (${'prep:' + body.counter}, 1)
@@ -348,6 +358,45 @@ describe('concurrency', () => {
     const retry = await post(u.token, key, body);
     expect(retry.status).toBe(409);
     expect(((await retry.json()) as Problem).code).toBe('OPERATION_IN_PROGRESS');
+    expect(runs.get(counterKey)).toBe(1);
+  });
+
+  it('a deadlock with retryTransientDb reruns the command; the failed run left nothing behind', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const key = newKey();
+    const res = await post(u.token, key, { counter: counterKey, mode: 'deadlock', failures: 1, retry: true });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Envelope).data.value).toBe(1);
+    expect(runs.get(counterKey)).toBe(2);
+    expect(prepareCalls.get(counterKey)).toBe(1);
+    expect((await opRow(u.userId, key))?.state).toBe('succeeded');
+  });
+
+  it('retryTransientDb also sees a deadlock that mapPgError already turned into a DomainError', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const res = await post(u.token, newKey(), { counter: counterKey, mode: 'deadlock', failures: 1, retry: true, wrapped: true });
+    expect(res.status).toBe(200);
+    expect(runs.get(counterKey)).toBe(2);
+  });
+
+  it('retryTransientDb gives up after two reruns: 503 and the row stays processing', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const key = newKey();
+    const res = await post(u.token, key, { counter: counterKey, mode: 'deadlock', failures: 99, retry: true });
+    expect(res.status).toBe(503);
+    expect(runs.get(counterKey)).toBe(3);
+    expect(await counter(counterKey)).toBe(0);
+    expect((await opRow(u.userId, key))?.state).toBe('processing');
+  });
+
+  it('without retryTransientDb a deadlock is not rerun (commands with outside effects)', async () => {
+    const u = await newUser();
+    const counterKey = randomUUID();
+    const res = await post(u.token, newKey(), { counter: counterKey, mode: 'deadlock', failures: 1 });
+    expect(res.status).toBe(503);
     expect(runs.get(counterKey)).toBe(1);
   });
 
