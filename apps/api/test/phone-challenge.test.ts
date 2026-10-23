@@ -525,23 +525,38 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     }
 
     async function capSequence(phone: string) {
+      const c = await newUser();
+      const { id } = await issued(c, phone); // C asks while the number is still open
       const a = await burn(phone);
       const b = await burn(phone);
       expect(count('check')).toBe(10);
-      const c = await newUser();
-      const { id } = await issued(c, phone);
       const key = randomUUID();
       const res = await verify(c, id, '123456', key);
       await expectProblem(res, 429, 'RATE_LIMITED');
       expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+      expect(Number(res.headers.get('retry-after')) % 3600).toBe(0);
       expect(count('check')).toBe(10);
       expect(await challenge(id)).toMatchObject({ state: 'open', attempts: 0 });
       return { a, b, c, id, key };
     }
 
+    /** A paused number gets no new sends either (no useless paid SMS), and the answer is the same for any number (D181). */
+    async function expectNoSend(phone: string) {
+      const d = await newUser();
+      fake.calls.length = 0;
+      const res = await issue(d, phone);
+      await expectProblem(res, 429, 'RATE_LIMITED');
+      expect(Number(res.headers.get('retry-after')) % 3600).toBe(0);
+      expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
+      expect(count('start')).toBe(0);
+      const [row] = await owner`select count(*)::int as n from app.sms_challenges where account_id = ${d.userId}`;
+      expect(row?.['n']).toBe(0);
+    }
+
     it('wrong codes for one number are capped across accounts; the same key runs after the wait', async () => {
       const phone = randomPhone();
       const { a, b, c, id, key } = await capSequence(phone);
+      await expectNoSend(phone);
       // the pause is a rate limit, not a verdict: age the failed checks out and the same key goes through
       await owner`update app.sms_challenges set created_at = created_at - interval '25 hours'
                   where account_id in (${a.userId}, ${b.userId})`;
@@ -551,7 +566,9 @@ describe('POST /auth/phone-challenges/:id/verify', () => {
     });
 
     it('counts unregistered numbers the same way (D181)', async () => {
-      await capSequence(unregisteredPhone());
+      const phone = unregisteredPhone();
+      await capSequence(phone);
+      await expectNoSend(phone);
     });
 
     it('a user who mistypes and then enters the right code is not charged', async () => {

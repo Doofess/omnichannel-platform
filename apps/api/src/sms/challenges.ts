@@ -49,7 +49,14 @@ export async function startChallenge(
   const gate = await tx.execute<{ wait: number }>(
     sql`select app.sms_issue_wait(${input.purpose}, ${input.phoneE164}, ${MAX_PER_HOUR}) as wait`,
   );
-  const wait = gate[0]?.wait ?? 0;
+  let wait = Number(gate[0]?.wait ?? 0);
+  if (input.purpose === 'phone_attach') {
+    // A number paused by the failed-check cap gets no new, useless paid codes either (D198).
+    const checks = await tx.execute<{ wait: number }>(
+      sql`select app.sms_phone_check_wait(${input.phoneE164}, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
+    );
+    wait = Math.max(wait, Number(checks[0]?.wait ?? 0));
+  }
   if (wait > 0) throw new RetryableError('RATE_LIMITED', wait, 'Too many SMS requests');
 
   const rows = await tx.execute<{ id: string; expires_at: string; resend_after: string }>(sql`
