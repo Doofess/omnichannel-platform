@@ -1,0 +1,111 @@
+{
+  "enabledPlugins": {
+    "expo@claude-plugins-official": true,
+    "good-css@good-css": false,
+    "modern-web-guidance@claude-plugins-official": false,
+    "pyright-lsp@claude-plugins-official": false,
+    "rust-analyzer-lsp@claude-plugins-official": false,
+    "mcp-server-dev@claude-plugins-official": false
+  },
+  "disableClaudeAiConnectors": true,
+  "enabledMcpjsonServers": ["dbhub"],
+  "permissions": {
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.staging)",
+      "Read(**/.env.production)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|NotebookEdit|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.mjs"],
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"],
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Bash(git commit*)",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "timeout": 60,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "Bash(git -C * commit*)",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"],
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(git commit*)",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "timeout": 60,
+            "onFailure": "block"
+          },
+          {
+            "type": "command",
+            "if": "PowerShell(git -C * commit*)",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Edit(*.md)",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/line-endings.mjs"],
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "if": "Edit(*.json)",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/line-endings.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -69,6 +69,10 @@ Release completed task ownership. Keep secrets, actual customer data, QR entry c
 Continue authorized repository/document work without repeatedly asking for permission. Ask for consequential missing requirements, not renewed consent for steps already requested. Platform-enforced filesystem/network access controls still apply. Building is authorized with one plan per subsystem; the first covers the monorepo scaffold, framework-independent booking domain and PostgreSQL schema/invariants, tested locally (D155). Code lives in this repository under `apps/`, `packages/` and `supabase/` beside `docs/` (D156). Cloud account provisioning and purchasing remain unauthorized.
 
 
+## Claude Code project setup
+
+Claude-only tooling lives in `.claude/` (settings, hooks, rules, skills) and `.mcp.json` (read-only local database). Codex is unaffected and keeps reading AGENTS.md and these docs. For Claude, hooks enforce the shared rules: applied migrations and `.env` files cannot be edited or read, processes cannot be killed by image name, commits are scanned with gitleaks, and a stale `FILE_MANIFEST.json` blocks the commit. After `git add` of changed docs, run `node scripts/update-manifest.mjs` (any agent may use it). The full local gate is `bash scripts/gate.sh` after `npx supabase db reset`.
+
 ## Pilot research organization
 
 The latest pilot scope and source-backed quality artifacts live under docs/pilot on shared main. Read its README before assigning a pilot task; the broader frontend/domain documents include later gym features. Future larger channels platform is undecided. Use short-lived task branches for authorized subsystem plans (D155) rather than maintaining an independent permanent pilot branch; do not create a separate data tenant or application solely for documentation organization. Research/supplier/library recommendations remain proposals. No additional Git branch or app scaffold created in this research session.

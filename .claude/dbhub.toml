@@ -1,0 +1,17 @@
+# DBHub 1.5.0 config for the local Supabase database only (CLI default credentials, not secrets).
+# DBHub 1.5.0 has no --readonly flag; read-only is set per tool here.
+# The DSN also makes Postgres refuse writes in the session (second lock).
+[[sources]]
+id = "local"
+description = "Local Supabase Postgres (Docker, supabase start)"
+dsn = "postgresql://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable&options=-c%20default_transaction_read_only%3Don"
+
+[[tools]]
+name = "execute_sql"
+source = "local"
+readonly = true
+max_rows = 1000
+
+[[tools]]
+name = "search_objects"
+source = "local"

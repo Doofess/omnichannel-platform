@@ -527,3 +527,25 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Verification:** `npx supabase db reset` then `bash .superpowers/sdd/gate.sh` exit 0: typecheck ok, db 730, api 846 (+3 skipped), domain 271, mobile 131.
 
 **Next action:** PR, then staging push and deploy. Committed locally on `feat/verification-cleanup`, not pushed.
+
+## 2026-10-24 — Claude: project-scoped Claude Code setup
+
+**Changed:** `.claude/settings.json` (project plugins, connectors off, `dbhub` enabled, hooks), `.mcp.json`, `.claude/dbhub.toml`, `.claude/hooks/**` (+ `node:test` tests), `.claude/rules/*.md`, `.claude/skills/supabase-postgres-best-practices/**` (vendored from `supabase/agent-skills` c9be0e9, MIT, unchanged), `.claude/skills/staging-deploy/SKILL.md`, `scripts/gate.sh`, `scripts/update-manifest.mjs`, `package.json` (`test:hooks`), `.github/workflows/ci.yml` (runs `test:hooks`), `CLAUDE.md` (6559 to 843 bytes; the scope paragraphs repeated AGENTS.md), `docs/COLLABORATION.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`, this log. Plan: `docs/superpowers/plans/2026-10-23-claude-code-project-setup.md`.
+
+**Decision source:** the user's request for a project-level setup that applies only to this repo, and their answers: turn off web-only skills, unused language/tool plugins and the claude.ai Cloudflare/Resend connectors (browser servers stay); local read-only database plus Supabase skills, claude.ai Supabase connector off here; Expo skills now, Expo MCP later; hooks to protect migrations and secrets plus repo hygiene; AGENTS.md dedupe as a separate follow-up PR.
+
+**Codex:** nothing changes for Codex. `node scripts/update-manifest.mjs` (after `git add`) and `bash scripts/gate.sh` are plain scripts any agent can run.
+
+**Verification:**
+- `claude mcp list` in the worktree: `dbhub ... ✔ Connected`; a `CREATE TABLE` through the read-only DSN fails with "cannot execute CREATE TABLE in a read-only transaction".
+- `node --test .claude/hooks/test/`: 120 pass, 0 fail.
+- `bash scripts/gate.sh` after `npx supabase db reset`: typecheck ok, db 689, api 840 (+3 skipped), domain 267, mobile 122, hooks 120.
+- Headless session in the worktree: `migrations.md` loaded only after reading a migration; strings/docs/mobile rules not loaded; editing `20261019000100_foundation.sql` and `taskkill /IM` both denied by the hooks.
+- Isolation: from `C:/dev/claude-setup`, `claude mcp list` and the plugin listing are unchanged and the enabled plugin set is identical; the user `settings.json` hash (without `advisorModel`) is unchanged.
+- Always-on tokens removed here (`claude plugin details`): modern-web-guidance ~748, mcp-server-dev ~504, good-css ~126; CLAUDE.md about 1.4k fewer tokens; the connectors' tool lists are no longer loaded.
+
+**User to do once:** turn the Expo MCP off with `/mcp` until an Expo account exists. (`dbhub` needs no approval: `enabledMcpjsonServers` in the project settings already approves it; its first start downloads the npm package.)
+
+**Next:** Opus review, PR with auto-merge; then the AGENTS.md dedupe PR (WORKLOG handoff for Codex). Open worktrees pick the setup up when they merge `main`.
+
+**Branch:** `chore/claude-code-setup`.

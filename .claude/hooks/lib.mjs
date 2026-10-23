@@ -1,0 +1,372 @@
+// Shared helpers for the project's Claude Code hooks. Node built-ins only.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// ---------- input / output ----------
+
+export function readInput() {
+  try {
+    const text = fs.readFileSync(0, 'utf8');
+    return text.trim() ? JSON.parse(text) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Print a PreToolUse deny decision. Exit code stays 0 so the JSON is honoured. */
+export function printDeny(reason) {
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason },
+    }),
+  );
+}
+
+/** Print a PostToolUse block decision. */
+export function printBlock(reason) {
+  process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+}
+
+export function warn(message) {
+  process.stderr.write(`[hook warning] ${message}\n`);
+}
+
+/**
+ * Run a PreToolUse handler: fn(input) returns a deny reason (string) or nothing.
+ * failClosed: a crash denies instead of letting the tool call through.
+ */
+export function runPre(fn, { failClosed = false } = {}) {
+  const input = readInput();
+  let reason;
+  try {
+    reason = fn(input);
+  } catch (err) {
+    const msg = `hook crashed: ${err && err.message ? err.message : err}`;
+    if (failClosed) reason = `${msg}. Fix .claude/hooks or run the command yourself outside Claude Code.`;
+    else warn(msg);
+  }
+  if (reason) printDeny(reason);
+}
+
+// ---------- paths ----------
+
+/** Git Bash `/c/dev/x` and `/cygdrive/c/dev/x` become `C:/dev/x` on Windows. */
+export function normalizePath(p) {
+  if (typeof p !== 'string') return p;
+  const s = p.trim();
+  if (process.platform === 'win32') {
+    const m = /^\/(?:cygdrive\/)?([a-zA-Z])(?:\/(.*))?$/.exec(s);
+    if (m) return `${m[1].toUpperCase()}:/${m[2] ?? ''}`;
+  }
+  return s;
+}
+
+export function absPath(p, base) {
+  return path.resolve(normalizePath(base ?? process.cwd()), normalizePath(p));
+}
+
+export const toPosix = (p) => p.replaceAll('\\', '/');
+
+export function samePath(a, b) {
+  const x = path.resolve(a);
+  const y = path.resolve(b);
+  return process.platform === 'win32' ? x.toLowerCase() === y.toLowerCase() : x === y;
+}
+
+function nearestExistingDir(p) {
+  let d = path.resolve(p);
+  for (let i = 0; i < 64; i += 1) {
+    try {
+      if (fs.statSync(d).isDirectory()) return d;
+    } catch {
+      /* keep walking up */
+    }
+    const up = path.dirname(d);
+    if (up === d) return null;
+    d = up;
+  }
+  return null;
+}
+
+// ---------- git ----------
+
+export function git(args, { cwd, env, buffer = false, input } = {}) {
+  const r = spawnSync('git', args, {
+    cwd,
+    env: env ? { ...process.env, ...env } : process.env,
+    encoding: buffer ? 'buffer' : 'utf8',
+    input,
+    maxBuffer: 512 * 1024 * 1024,
+    windowsHide: true,
+  });
+  return { ok: r.status === 0 && !r.error, status: r.status, stdout: r.stdout, stderr: r.stderr, error: r.error };
+}
+
+/** Absolute git top-level for `dir` (or its nearest existing parent), else null. */
+export function topLevel(dir) {
+  if (!dir) return null;
+  const d = nearestExistingDir(normalizePath(dir));
+  if (!d) return null;
+  const r = git(['rev-parse', '--show-toplevel'], { cwd: d });
+  const out = r.ok ? r.stdout.trim() : '';
+  return out ? path.resolve(out) : null;
+}
+
+// ---------- shell command parsing ----------
+
+const OPS = ['&&', '||', ';', '|', '&', '\n'];
+
+function stripHeredocs(command) {
+  return command.replace(/<<-?\s*(['"]?)([A-Za-z_][\w]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g, '<<HEREDOC');
+}
+
+/**
+ * Split a Bash/PowerShell command line into segments of words.
+ * Quotes group words, heredoc bodies are dropped, backslashes stay literal (Windows paths),
+ * and `>`/`>>` targets are collected as redirects.
+ */
+export function parseCommand(command) {
+  const s = stripHeredocs(String(command ?? ''));
+  const segments = [];
+  let words = [];
+  let redirects = [];
+  let buf = '';
+  let have = false;
+  let pendingRedirect = null;
+
+  const pushWord = () => {
+    if (!have) return;
+    if (pendingRedirect) {
+      redirects.push({ op: pendingRedirect, target: buf });
+      pendingRedirect = null;
+    } else {
+      words.push(buf);
+    }
+    buf = '';
+    have = false;
+  };
+  const endSegment = () => {
+    pushWord();
+    if (words.length || redirects.length) segments.push({ words, redirects });
+    words = [];
+    redirects = [];
+    pendingRedirect = null;
+  };
+
+  for (let i = 0; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === "'") {
+      have = true;
+      const end = s.indexOf("'", i + 1);
+      const stop = end === -1 ? s.length : end;
+      buf += s.slice(i + 1, stop);
+      i = stop;
+    } else if (c === '"') {
+      have = true;
+      let j = i + 1;
+      while (j < s.length && s[j] !== '"') {
+        if (s[j] === '\\' && s[j + 1] === '"') j += 1;
+        buf += s[j];
+        j += 1;
+      }
+      i = j;
+    } else if (c === ' ' || c === '\t' || c === '\r') {
+      pushWord();
+    } else if (c === '>' || (c === '<' && s[i + 1] !== '<')) {
+      if (have && /^\d$/.test(buf) && c === '>') {
+        buf = '';
+        have = false;
+      }
+      pushWord();
+      let op = c;
+      if (c === '>' && s[i + 1] === '>') {
+        op = '>>';
+        i += 1;
+      }
+      if (s[i + 1] === '&') i += 1;
+      pendingRedirect = op;
+    } else {
+      const op = OPS.find((o) => s.startsWith(o, i));
+      if (op) {
+        endSegment();
+        i += op.length - 1;
+      } else {
+        have = true;
+        buf += c;
+      }
+    }
+  }
+  endSegment();
+  return segments;
+}
+
+const baseName = (w) => path.basename(String(w).replaceAll('\\', '/')).toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
+
+const CD_COMMANDS = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl']);
+
+/**
+ * Analyse each segment: effective directory after leading `cd`s, and for git
+ * segments the `-C` directory, subcommand and arguments.
+ */
+export function analyze(command, cwd) {
+  let dir = normalizePath(cwd ?? process.cwd());
+  const out = [];
+  for (const seg of parseCommand(command)) {
+    let words = seg.words.slice();
+    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words.shift();
+    const name = words.length ? baseName(words[0]) : '';
+    const info = { ...seg, words, name, dir, git: null };
+    if (CD_COMMANDS.has(name)) {
+      const args = words.slice(1);
+      let t = null;
+      for (let k = 0; k < args.length; k += 1) {
+        if (/^-(path|literalpath)$/i.test(args[k])) {
+          t = args[k + 1] ?? null;
+          break;
+        }
+        if (!args[k].startsWith('-')) {
+          t = args[k];
+          break;
+        }
+      }
+      if (t) dir = absPath(t, dir);
+      info.dir = dir;
+    } else if (name === 'git') {
+      let gdir = dir;
+      let i = 1;
+      while (i < words.length) {
+        const w = words[i];
+        if (w === '-C') {
+          gdir = absPath(words[i + 1] ?? '.', gdir);
+          i += 2;
+        } else if (w === '-c' || w === '--git-dir' || w === '--work-tree' || w === '--namespace' || w === '--exec-path') {
+          i += 2;
+        } else if (w.startsWith('-')) {
+          i += 1;
+        } else {
+          break;
+        }
+      }
+      info.git = { dir: gdir, sub: words[i] ?? null, args: words.slice(i + 1) };
+    }
+    out.push(info);
+  }
+  return out;
+}
+
+/**
+ * Absolute git top-level a command targets: honours a leading `cd <dir> &&`,
+ * `cd "<dir>" &&` and `git -C <dir>`; otherwise the top-level of `cwd`.
+ */
+export function resolveRepo(command, cwd) {
+  const segs = analyze(command, cwd);
+  const g = segs.find((s) => s.git);
+  if (g) return topLevel(g.git.dir) ?? topLevel(cwd);
+  const last = segs.length ? segs[segs.length - 1].dir : cwd;
+  return topLevel(last) ?? topLevel(cwd);
+}
+
+// ---------- applied migrations ----------
+
+const MIGRATION_RE = /^supabase\/migrations\/[^/]+\.sql$/;
+
+/**
+ * Is this absolute file an already-applied migration, i.e. present on origin/main
+ * (else main)? Returns {isMigration, applied, rel, repo, ref}; applied is null when
+ * neither ref exists.
+ */
+export function migrationStatus(file) {
+  const abs = path.resolve(normalizePath(file));
+  const repo = topLevel(path.dirname(abs));
+  if (!repo) return { isMigration: false, applied: false };
+  const rel = toPosix(path.relative(repo, abs));
+  if (!MIGRATION_RE.test(rel)) return { isMigration: false, applied: false, rel, repo };
+  for (const ref of ['origin/main', 'main']) {
+    const exists = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: repo });
+    if (!exists.ok) continue;
+    const has = git(['cat-file', '-e', `${ref}:${rel}`], { cwd: repo });
+    return { isMigration: true, applied: has.ok, rel, repo, ref };
+  }
+  return { isMigration: true, applied: null, rel, repo };
+}
+
+export function appliedMigrationReason(rel, ref) {
+  return (
+    `${rel} already exists on ${ref ?? 'origin/main'}, so it is applied and must never change. ` +
+    'Leave it alone and add a new migration (`npx supabase migration new <name>`) with the follow-up change instead.'
+  );
+}
+
+// ---------- env files ----------
+
+/** `.env`, `.env.local`, `.env.staging`, ... but not `.env.example`, `.env.*.example`, `.env.op`. */
+export function isBlockedEnvName(name) {
+  if (!/^\.env(\..+)?$/.test(name)) return false;
+  if (name === '.env.op') return false;
+  if (name === '.env.example' || /^\.env\..+\.example$/.test(name)) return false;
+  return true;
+}
+
+export function isBlockedEnvPath(p) {
+  return isBlockedEnvName(path.basename(String(p).replaceAll('\\', '/')));
+}
+
+export const ENV_REASON = (p) =>
+  `${p} can hold real secrets, so Claude must not read it. Read the .env.example next to it for the variable names, ` +
+  'or apps/api/.env.op for the op:// references, and fetch values with the 1Password `op` CLI only when a command needs them.';
+
+// Representative blocked names used to decide whether a glob can select a secret env file.
+const ENV_SAMPLES = [
+  '.env', '.env.local', '.env.production', '.env.staging', '.env.development', '.env.test',
+  '.env.production.local', '.env.staging.local', '.env.development.local', '.env.test.local',
+];
+
+function expandBraces(p) {
+  const m = /\{([^{}]*)\}/.exec(p);
+  if (!m) return [p];
+  return m[1].split(',').flatMap((alt) => expandBraces(p.slice(0, m.index) + alt + p.slice(m.index + m[0].length)));
+}
+
+function globToRegex(p) {
+  let out = '';
+  for (let i = 0; i < p.length; i += 1) {
+    const c = p[i];
+    if (c === '*') {
+      while (p[i + 1] === '*') i += 1;
+      out += '[^/]*';
+    } else if (c === '?') out += '[^/]';
+    else if (c === '[') {
+      const end = p.indexOf(']', i + 2);
+      if (end === -1) out += '\\[';
+      else {
+        const neg = p[i + 1] === '!';
+        out += `[${neg ? '^' : ''}${p.slice(neg ? i + 2 : i + 1, end).replace(/\\/g, '\\\\')}]`;
+        i = end;
+      }
+    } else out += c.replace(/[.+^$()|\\/-]/g, '\\$&');
+  }
+  return new RegExp(`^${out}$`, 'i');
+}
+
+/**
+ * Can this glob (or shell word with wildcards) select a blocked env file such as `.env` or `.env.local`?
+ * Only the last path segment is judged. Negated globs (`!...`) never select. With `dotfiles: false`
+ * (shell globbing) a wildcard does not match a leading dot, so the segment must start with a literal dot.
+ */
+export function globMayMatchBlockedEnv(glob, { dotfiles = true } = {}) {
+  const g = String(glob ?? '').trim().replaceAll('\\', '/');
+  if (!g || g.startsWith('!')) return false;
+  for (const alt of expandBraces(g)) {
+    const seg = alt.slice(alt.lastIndexOf('/') + 1);
+    if (!dotfiles && !seg.startsWith('.')) continue;
+    let re;
+    try {
+      re = globToRegex(seg);
+    } catch {
+      continue;
+    }
+    if (ENV_SAMPLES.some((n) => re.test(n))) return true;
+  }
+  return false;
+}
