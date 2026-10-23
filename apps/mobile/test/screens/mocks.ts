@@ -2,7 +2,7 @@
 
 export const PILOT_BRANCH = '11111111-1111-4111-8111-111111111111';
 
-export const mockSession = { access_token: 'tok', user: { id: 'u1', phone: '972500009999' } };
+export const mockSession = { access_token: 'tok', user: { id: 'u1' } };
 
 export const mockSupabase = {
   auth: {

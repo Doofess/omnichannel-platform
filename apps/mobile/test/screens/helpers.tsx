@@ -14,6 +14,7 @@ export const baseMe = {
   language: 'he' as const,
   profile_completion_required: false,
   phone_verification_required: false,
+  verified_phone_e164: '+972500009999' as string | null,
   branches: [] as unknown[],
   capabilities: [],
   passkey_enrollment_available: false,

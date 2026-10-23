@@ -10,7 +10,7 @@ import { rolesAt } from '../../gate';
 import { applyDirection, useLocale } from '../../i18n/LocaleProvider';
 import { reloadApp } from '../../i18n/reload';
 import { useApi } from '../../session/api';
-import { useActingRole, useMe, useSession } from '../../session/SessionProvider';
+import { useActingRole, useMe } from '../../session/SessionProvider';
 import { type ThemePreference, useTheme } from '../../theme/ThemeProvider';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
@@ -28,7 +28,6 @@ export default function Account() {
   const api = useApi();
   const queryClient = useQueryClient();
   const me = useMe();
-  const { session } = useSession();
   const leaving = useSignOutAction();
   const { t } = useLocale();
   const errorText = useErrorText();
@@ -38,7 +37,8 @@ export default function Account() {
   const { pending, run } = useSingleFlight();
   const [error, setError] = useState<string | null>(null);
 
-  const phone = session?.user.phone;
+  // D197: the API records the verified phone; Supabase Auth holds none.
+  const phone = me.data?.verified_phone_e164;
   const roles = me.data ? rolesAt(me.data, pilotBranchId()) : [];
 
   /** Saves one preference against the account version; a version conflict refetches and retries once. */
