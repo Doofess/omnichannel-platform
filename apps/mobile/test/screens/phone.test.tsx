@@ -208,7 +208,7 @@ it('never logs the code or the tokens', async () => {
 });
 
 it('a check that cannot be completed asks for a new code', async () => {
-  mockApi.verifyPhoneChallenge.mockRejectedValue(new ApiProblem({ status: 503, code: 'SMS_UNAVAILABLE', message: 'x' }));
+  mockApi.verifyPhoneChallenge.mockRejectedValue(new ApiProblem({ status: 503, code: 'CODE_UNAVAILABLE', message: 'x' }));
   await toCodeStep();
   await enterCode();
   await fireEvent.press(screen.getByTestId('verify'));

@@ -115,7 +115,7 @@ it('CodeField takes digits only and signals one-time-code autofill', async () =>
   await withTheme('light', <CodeField length={6} value="" onChange={onChange} testID="code" />);
   const input = screen.getByTestId('code');
   expect(input.props.textContentType).toBe('oneTimeCode');
-  expect(input.props.autoComplete).toBe('sms-otp');
+  expect(input.props.autoComplete).toBe('one-time-code');
   await fireEvent.changeText(input, '12a3b4567');
   expect(onChange).toHaveBeenCalledWith('123456');
 });

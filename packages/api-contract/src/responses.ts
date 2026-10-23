@@ -8,7 +8,6 @@ export const SIGNUP_METHODS = ['google', 'email_password', 'apple'] as const;
 export const STAFF_ROLES = ['trainer', 'consultant', 'receptionist', 'manager'] as const;
 export const ADMISSION_STATES = ['admitted', 'pending', 'revoked'] as const;
 export const NOTIFICATION_KINDS = ['appointment'] as const;
-export const CHALLENGE_METHODS = ['sms', 'passkey'] as const;
 
 const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 

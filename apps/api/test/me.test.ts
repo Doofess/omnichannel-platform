@@ -167,9 +167,9 @@ describe('GET /me', () => {
     ]);
   });
 
-  it('for staff lists roles, with no step-up key (D202)', async () => {
+  it('for staff lists roles, with no extra assurance key (D202)', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    const s = await seedStaffActor(b, 'manager', { write: true });
     await owner`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;

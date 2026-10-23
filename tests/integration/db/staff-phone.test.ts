@@ -112,13 +112,13 @@ describe('D202 staff verify once', () => {
 
   it('authorizes a session that never stepped up when the verified phone equals the staff phone', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none' });
+    const s = await seedStaffActor(b, 'receptionist');
     expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(true);
   });
 
   it('stops at once, on the same session, when the staff phone is changed', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none' });
+    const s = await seedStaffActor(b, 'receptionist');
     expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(true);
     await owner`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${s.staffId!}`;
     expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(false);
@@ -126,13 +126,13 @@ describe('D202 staff verify once', () => {
 
   it('is false when the account has no verified phone', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none', phone: null, staffPhone: randomPhone() });
+    const s = await seedStaffActor(b, 'receptionist', { phone: null, staffPhone: randomPhone() });
     expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(false);
   });
 
   it('is false when no staff phone is recorded', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'receptionist', { assurance: 'none', staffPhone: null });
+    const s = await seedStaffActor(b, 'receptionist', { staffPhone: null });
     expect(await hasRole(ctxOf(b, s), 'receptionist')).toBe(false);
   });
 

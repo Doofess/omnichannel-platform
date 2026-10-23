@@ -85,7 +85,7 @@ describe('acting-role resolution', () => {
     await expectProblem(await whoami(member, b.branchId, 'manager'), 403, 'STAFF_GRANT_REQUIRED');
     // A pure account with no staff or member rows at all.
     const accountId = await seedAccount();
-    const bare: Actor = { accountId, sessionId: await seedSession(accountId, { staffAssurance: 'sms' }), role: 'account' };
+    const bare: Actor = { accountId, sessionId: await seedSession(accountId), role: 'account' };
     for (const role of ['manager', 'trainer', 'consultant', 'receptionist']) {
       await expectProblem(await whoami(bare, b.branchId, role), 403, 'STAFF_GRANT_REQUIRED');
     }
@@ -116,13 +116,13 @@ describe('acting-role resolution', () => {
 
   it('D202: a staff session that never stepped up is authorized when the verified phone matches', async () => {
     const b = await fixtureBranch();
-    const staff = await seedStaffActor(b, 'receptionist', { assurance: 'none' });
+    const staff = await seedStaffActor(b, 'receptionist');
     expect((await whoami(staff, b.branchId, 'receptionist')).status).toBe(200);
   });
 
   it('D202: a verified phone that differs from the staff phone → 403 STAFF_PHONE_MISMATCH, at once', async () => {
     const b = await fixtureBranch();
-    const staff = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    const staff = await seedStaffActor(b, 'manager', { write: true });
     expect((await whoami(staff, b.branchId, 'manager')).status).toBe(200);
     await owner`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${staff.staffId!}`;
     await expectProblem(await whoami(staff, b.branchId, 'manager'), 403, 'STAFF_PHONE_MISMATCH');

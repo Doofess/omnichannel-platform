@@ -3,7 +3,7 @@ import { DomainError } from '@omni/booking-domain';
 import { createApp, type AppDeps } from '../src/app.js';
 import type { Db } from '../src/db/client.js';
 import { mapPgError } from '../src/http/problem.js';
-import { DisabledCodeSender } from '../src/sms/code-sender.js';
+import { DisabledCodeSender } from '../src/verification/code-sender.js';
 
 function testDeps(): AppDeps {
   return {
@@ -109,11 +109,11 @@ describe('problem+json mapping', () => {
   });
 
   it('an internal guard code becomes INTERNAL_ERROR (500), is logged, and never shows its name', async () => {
-    expect(mapPgError({ code: 'P0001', message: 'SMS_CHALLENGE_IMMUTABLE' }).code).toBe('INTERNAL_ERROR');
+    expect(mapPgError({ code: 'P0001', message: 'CHALLENGE_IMMUTABLE' }).code).toBe('INTERNAL_ERROR');
     expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('internal_guard_violation'));
     const app = createApp(testDeps());
     app.get('/_guard', () => {
-      throw Object.assign(new Error('SMS_CHALLENGE_IMMUTABLE'), { code: 'P0001' });
+      throw Object.assign(new Error('CHALLENGE_IMMUTABLE'), { code: 'P0001' });
     });
     const res = await app.request('/_guard');
     expect(res.status).toBe(500);

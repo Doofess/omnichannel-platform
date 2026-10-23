@@ -85,7 +85,7 @@ it('tabs: an admitted user can move to the inbox and account without the gate se
   expect(await screen.findByText('title-n1')).toBeTruthy();
 });
 
-it('tabs: choosing the trainer role keeps the user on the app (no step-up, D202)', async () => {
+it('tabs: choosing the trainer role keeps the user on the app (D202)', async () => {
   await AsyncStorage.setItem('acting-role', 'member');
   mockApi.me.mockResolvedValue(memberTrainerMe);
   renderRouter(routes, { initialUrl: '/' });

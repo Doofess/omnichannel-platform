@@ -261,7 +261,7 @@ export async function runIdempotent<T, P = undefined>(
     if (err instanceof DomainError) {
       // A rate limit is not a verdict on the request: pinning it would replay "too many" for a day.
       if (err.code === 'RATE_LIMITED') return reject(c, id, lease, err, opts, prepared, true);
-      // Other 5xx codes are transient and also stay unpinned, unless the caller lists the code: an SMS send
+      // Other 5xx codes are transient and also stay unpinned, unless the caller lists the code: a code send
       // with an unknown outcome must not be repeated under the same key.
       if (ERROR_HTTP_STATUS[err.code] < 500 || opts.recordCodes?.includes(err.code) === true) {
         return reject(c, id, lease, err, opts, prepared, false);

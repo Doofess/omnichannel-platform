@@ -64,7 +64,7 @@ describe('nextRoute', () => {
   it('an admitted member goes home', () => {
     expect(nextRoute({ ...base, me: me({}, { admission: 'admitted' }) })).toBe('/home');
   });
-  it('D202: a manager whose phone is verified goes home with no step-up', () => {
+  it('D202: a manager whose phone is verified goes home straight away', () => {
     const m = me({ phone_verification_required: false }, { staff_roles: ['manager'] });
     expect(nextRoute({ ...base, me: m })).toBe('/home');
   });

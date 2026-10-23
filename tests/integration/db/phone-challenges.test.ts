@@ -41,7 +41,7 @@ async function insertChallenge(
 ): Promise<string> {
   return inCtx(c, async (tx) => {
     const [r] = await tx`
-      insert into app.sms_challenges (account_id, session_id, purpose, branch_id, phone_e164, attempts, expires_at, resend_after)
+      insert into app.phone_challenges (account_id, session_id, purpose, branch_id, phone_e164, attempts, expires_at, resend_after)
       values (${c.actor.accountId}, ${c.actor.sessionId}, ${over.purpose ?? 'phone_attach'},
               ${over.branchId ?? null}, ${over.phone ?? randomPhone()}, ${over.attempts ?? 0},
               now() + interval '5 minutes', now() + interval '1 minute')
@@ -64,7 +64,7 @@ async function ownerChallenge(
   over: { purpose?: string; branchId?: string | null } = {},
 ) {
   await owner`
-    insert into app.sms_challenges (account_id, session_id, purpose, branch_id, phone_e164, state, attempts, max_attempts,
+    insert into app.phone_challenges (account_id, session_id, purpose, branch_id, phone_e164, state, attempts, max_attempts,
                                     expires_at, resend_after, created_at)
     values (${accountId}, ${sessionId}, ${over.purpose ?? 'phone_attach'}, ${over.branchId ?? null}, ${phone}, ${state},
             ${attempts}, ${Math.max(5, attempts)},
@@ -73,25 +73,25 @@ async function ownerChallenge(
             now() - make_interval(mins => ${ageMinutes}))`;
 }
 
-describe('app.sms_challenges table', () => {
+describe('app.phone_challenges table', () => {
   it('has forced RLS, no plaintext code column, and no DELETE or TRUNCATE for app_api', async () => {
     const [t] = await owner`
       select c.relrowsecurity as rls, c.relforcerowsecurity as forced
       from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'app' and c.relname = 'sms_challenges'`;
+      where n.nspname = 'app' and c.relname = 'phone_challenges'`;
     expect({ ...t }).toEqual({ rls: true, forced: true });
     const cols = await owner`
       select column_name from information_schema.columns
-      where table_schema = 'app' and table_name = 'sms_challenges'`;
+      where table_schema = 'app' and table_name = 'phone_challenges'`;
     const names = cols.map((r) => r['column_name'] as string);
     // the only code-like column is the keyed digest (D200): never the code itself
     expect(names.filter((n) => /code|otp|token|secret/i.test(n))).toEqual(['code_digest']);
     const [priv] = await owner`
-      select has_table_privilege('app_api', 'app.sms_challenges', 'SELECT') as s,
-             has_table_privilege('app_api', 'app.sms_challenges', 'INSERT') as i,
-             has_table_privilege('app_api', 'app.sms_challenges', 'UPDATE') as u,
-             has_table_privilege('app_api', 'app.sms_challenges', 'DELETE') as d,
-             has_table_privilege('app_api', 'app.sms_challenges', 'TRUNCATE') as t`;
+      select has_table_privilege('app_api', 'app.phone_challenges', 'SELECT') as s,
+             has_table_privilege('app_api', 'app.phone_challenges', 'INSERT') as i,
+             has_table_privilege('app_api', 'app.phone_challenges', 'UPDATE') as u,
+             has_table_privilege('app_api', 'app.phone_challenges', 'DELETE') as d,
+             has_table_privilege('app_api', 'app.phone_challenges', 'TRUNCATE') as t`;
     expect({ ...priv }).toEqual({ s: true, i: true, u: true, d: false, t: false });
   });
 
@@ -99,28 +99,28 @@ describe('app.sms_challenges table', () => {
     const a = { actor: await plainActor() };
     const other = { actor: await plainActor() };
     const id = await insertChallenge(a);
-    const mine = await inCtx(a, (tx) => tx`select id from app.sms_challenges`);
+    const mine = await inCtx(a, (tx) => tx`select id from app.phone_challenges`);
     expect(mine.map((r) => r['id'])).toEqual([id]);
-    expect(await inCtx(other, (tx) => tx`select id from app.sms_challenges`)).toHaveLength(0);
+    expect(await inCtx(other, (tx) => tx`select id from app.phone_challenges`)).toHaveLength(0);
     // a second session of the same account cannot see it either
     const secondSession = await seedSession(a.actor.accountId);
     const sibling = { actor: { ...a.actor, sessionId: secondSession } };
-    expect(await inCtx(sibling, (tx) => tx`select id from app.sms_challenges`)).toHaveLength(0);
+    expect(await inCtx(sibling, (tx) => tx`select id from app.phone_challenges`)).toHaveLength(0);
     // nor insert a row for another account or another session
     await expect(
       inCtx(other, (tx) => tx`
-        insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
+        insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
         values (${a.actor.accountId}, ${a.actor.sessionId}, 'phone_attach', ${randomPhone()}, now() + interval '5 minutes', now())`),
     ).rejects.toMatchObject({ code: '42501' });
     await expect(
       inCtx(a, (tx) => tx`
-        insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
+        insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, expires_at, resend_after)
         values (${a.actor.accountId}, ${secondSession}, 'phone_attach', ${randomPhone()}, now() + interval '5 minutes', now())`),
     ).rejects.toMatchObject({ code: '42501' });
     // no rows at all without actor context
     const bare = await owner.begin(async (tx) => {
       await tx`SET LOCAL ROLE app_api`;
-      return tx`select id from app.sms_challenges`;
+      return tx`select id from app.phone_challenges`;
     });
     expect(bare).toHaveLength(0);
   });
@@ -129,53 +129,48 @@ describe('app.sms_challenges table', () => {
     const a = { actor: await plainActor() };
     const id = await insertChallenge(a);
     await owner`update app.session_access set state = 'revoked' where id = ${a.actor.sessionId}`;
-    expect(await inCtx(a, (tx) => tx`select id from app.sms_challenges where id = ${id}`)).toHaveLength(0);
+    expect(await inCtx(a, (tx) => tx`select id from app.phone_challenges where id = ${id}`)).toHaveLength(0);
     await expect(insertChallenge(a)).rejects.toMatchObject({ code: '42501' });
   });
 
-  it('checks: purpose, E.164, attempts bounds, branch required for staff step-up', async () => {
+  it('checks: purpose, E.164, attempts bounds', async () => {
     const a = { actor: await plainActor() };
-    await expectSqlState(insertChallenge(a, { purpose: 'login' }), '23514', 'sms_challenges_purpose_check');
-    await expectSqlState(insertChallenge(a, { phone: '0501234567' }), '23514', 'sms_challenges_phone_e164');
+    await expectSqlState(insertChallenge(a, { purpose: 'login' }), '23514', 'phone_challenges_purpose_check');
+    await expectSqlState(insertChallenge(a, { phone: '0501234567' }), '23514', 'phone_challenges_phone_e164');
     // the API can only insert attempts = 0 (policy); the bounds check still holds for any other writer
     await expectSqlState(insertChallenge(a, { attempts: 6 }), '42501');
     await expectSqlState(
       owner`
-        insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, attempts, expires_at, resend_after)
+        insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, attempts, expires_at, resend_after)
         values (${a.actor.accountId}, ${a.actor.sessionId}, 'phone_attach', ${randomPhone()}, 6,
                 now() + interval '5 minutes', now() + interval '1 minute')`,
       '23514',
-      'sms_challenges_attempts_check',
+      'phone_challenges_attempts_check',
     );
-    await expectSqlState(
-      insertChallenge(a, { purpose: 'staff_step_up' }),
-      '23514',
-      'sms_challenges_branch_for_step_up',
-    );
-    const b = await seedBranch();
-    await expect(insertChallenge(a, { purpose: 'staff_step_up', branchId: b.branchId })).resolves.toBeTruthy();
+    // the staff step-up purpose is gone (D202): only phone_attach is accepted
+    await expectSqlState(insertChallenge(a, { purpose: 'staff_step_up' }), '23514', 'phone_challenges_purpose_check');
   });
 
   it('state moves only open to verified or failed; attempts never decrease; identity is immutable', async () => {
     const a = { actor: await plainActor() };
     const id = await insertChallenge(a);
-    await inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 2 where id = ${id}`);
-    await expect(inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 1 where id = ${id}`)).rejects.toThrow(
-      /SMS_CHALLENGE_IMMUTABLE/,
+    await inCtx(a, (tx) => tx`update app.phone_challenges set attempts = 2 where id = ${id}`);
+    await expect(inCtx(a, (tx) => tx`update app.phone_challenges set attempts = 1 where id = ${id}`)).rejects.toThrow(
+      /CHALLENGE_IMMUTABLE/,
     );
     await expect(
-      inCtx(a, (tx) => tx`update app.sms_challenges set phone_e164 = ${randomPhone()} where id = ${id}`),
-    ).rejects.toThrow(/SMS_CHALLENGE_IMMUTABLE/);
+      inCtx(a, (tx) => tx`update app.phone_challenges set phone_e164 = ${randomPhone()} where id = ${id}`),
+    ).rejects.toThrow(/CHALLENGE_IMMUTABLE/);
     await expect(
-      inCtx(a, (tx) => tx`update app.sms_challenges set expires_at = expires_at + interval '1 hour' where id = ${id}`),
-    ).rejects.toThrow(/SMS_CHALLENGE_IMMUTABLE/);
-    await inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 3, state = 'failed' where id = ${id}`);
+      inCtx(a, (tx) => tx`update app.phone_challenges set expires_at = expires_at + interval '1 hour' where id = ${id}`),
+    ).rejects.toThrow(/CHALLENGE_IMMUTABLE/);
+    await inCtx(a, (tx) => tx`update app.phone_challenges set attempts = 3, state = 'failed' where id = ${id}`);
     // terminal: it cannot be reopened or changed again
-    await expect(inCtx(a, (tx) => tx`update app.sms_challenges set state = 'open' where id = ${id}`)).rejects.toThrow(
-      /SMS_CHALLENGE_IMMUTABLE/,
+    await expect(inCtx(a, (tx) => tx`update app.phone_challenges set state = 'open' where id = ${id}`)).rejects.toThrow(
+      /CHALLENGE_IMMUTABLE/,
     );
-    await expect(inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 4 where id = ${id}`)).rejects.toThrow(
-      /SMS_CHALLENGE_IMMUTABLE/,
+    await expect(inCtx(a, (tx) => tx`update app.phone_challenges set attempts = 4 where id = ${id}`)).rejects.toThrow(
+      /CHALLENGE_IMMUTABLE/,
     );
   });
 
@@ -184,37 +179,37 @@ describe('app.sms_challenges table', () => {
     const digest = Buffer.alloc(32, 1);
     const id = await inCtx(a, async (tx) => {
       const [r] = await tx`
-        insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, code_digest, expires_at, resend_after)
+        insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, code_digest, expires_at, resend_after)
         values (${a.actor.accountId}, ${a.actor.sessionId}, 'phone_attach', ${randomPhone()}, ${digest},
                 now() + interval '5 minutes', now() + interval '1 minute')
         returning id`;
       return r?.['id'] as string;
     });
     await expect(
-      inCtx(a, (tx) => tx`update app.sms_challenges set code_digest = ${Buffer.alloc(32, 2)} where id = ${id}`),
-    ).rejects.toThrow(/SMS_CHALLENGE_IMMUTABLE/);
+      inCtx(a, (tx) => tx`update app.phone_challenges set code_digest = ${Buffer.alloc(32, 2)} where id = ${id}`),
+    ).rejects.toThrow(/CHALLENGE_IMMUTABLE/);
     await expect(
-      inCtx(a, (tx) => tx`update app.sms_challenges set code_digest = null where id = ${id}`),
-    ).rejects.toThrow(/SMS_CHALLENGE_IMMUTABLE/);
+      inCtx(a, (tx) => tx`update app.phone_challenges set code_digest = null where id = ${id}`),
+    ).rejects.toThrow(/CHALLENGE_IMMUTABLE/);
     // an unrelated update leaves it alone
-    await inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 1 where id = ${id}`);
-    const [r] = await owner`select code_digest from app.sms_challenges where id = ${id}`;
+    await inCtx(a, (tx) => tx`update app.phone_challenges set attempts = 1 where id = ${id}`);
+    const [r] = await owner`select code_digest from app.phone_challenges where id = ${id}`;
     expect(Buffer.from(r?.['code_digest'] as Uint8Array).equals(digest)).toBe(true);
   });
 
   it('the version counter moves on update', async () => {
     const a = { actor: await plainActor() };
     const id = await insertChallenge(a);
-    await inCtx(a, (tx) => tx`update app.sms_challenges set attempts = 1 where id = ${id}`);
-    const [r] = await owner`select version from app.sms_challenges where id = ${id}`;
+    await inCtx(a, (tx) => tx`update app.phone_challenges set attempts = 1 where id = ${id}`);
+    const [r] = await owner`select version from app.phone_challenges where id = ${id}`;
     expect(Number(r?.['version'])).toBe(2);
   });
 });
 
-describe('app.sms_issue_wait', () => {
+describe('app.code_issue_wait', () => {
   const wait = (c: Ctx, purpose: string, phone: string, max = 5) =>
     inCtx(c, async (tx) => {
-      const [r] = await tx`select app.sms_issue_wait(${purpose}::text, ${phone}::text, ${max}::int) as w`;
+      const [r] = await tx`select app.code_issue_wait(${purpose}::text, ${phone}::text, ${max}::int) as w`;
       return Number(r?.['w']);
     });
 
@@ -229,10 +224,10 @@ describe('app.sms_issue_wait', () => {
     const w = await wait(a, 'phone_attach', randomPhone());
     expect(w).toBeGreaterThan(0);
     expect(w).toBeLessThanOrEqual(60);
-    // another purpose is not held back by it (the staff branch is a separate flow)
-    expect(await wait(a, 'staff_step_up', randomPhone())).toBe(0);
+    // another purpose is not held back by it
+    expect(await wait(a, 'other_purpose', randomPhone())).toBe(0);
     // once resend_after has passed there is no wait
-    await owner`update app.sms_challenges set resend_after = now() - interval '1 second' where account_id = ${a.actor.accountId}`;
+    await owner`update app.phone_challenges set resend_after = now() - interval '1 second' where account_id = ${a.actor.accountId}`;
     expect(await wait(a, 'phone_attach', randomPhone())).toBe(0);
   });
 
@@ -272,10 +267,10 @@ describe('app.sms_issue_wait', () => {
   });
 });
 
-describe('app.sms_check_wait', () => {
+describe('app.code_check_wait', () => {
   const wait = (c: Ctx, challenge: string, max = 10) =>
     inCtx(c, async (tx) => {
-      const [r] = await tx`select app.sms_check_wait(${challenge}::uuid, ${max}::int) as w`;
+      const [r] = await tx`select app.code_check_wait(${challenge}::uuid, ${max}::int) as w`;
       return Number(r?.['w']);
     });
 
@@ -326,7 +321,7 @@ describe('app.sms_check_wait', () => {
     const phone = randomPhone();
     const a = { actor: await plainActor() };
     const verified = await owner`
-      insert into app.sms_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts,
+      insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts,
                                       expires_at, resend_after, created_at)
       values (${a.actor.accountId}, ${a.actor.sessionId}, 'phone_attach', ${phone}, 'verified', 6, 6,
               now() - interval '2 hours' + interval '5 minutes', now() - interval '2 hours' + interval '1 minute',
@@ -336,7 +331,7 @@ describe('app.sms_check_wait', () => {
     const own = await insertChallenge(a, { phone });
     expect(await wait(a, own)).toBe(0); // 4 of 10: the verified row's 6 do not count
     // the same row failed instead would bring the number to the cap
-    await owner`update app.sms_challenges set state = 'failed' where id = ${verified[0]?.['id'] as string}`;
+    await owner`update app.phone_challenges set state = 'failed' where id = ${verified[0]?.['id'] as string}`;
     expect(await wait(a, own)).toBeGreaterThan(0);
   });
 
@@ -346,38 +341,6 @@ describe('app.sms_check_wait', () => {
     await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 25 * 60, 'failed', 10);
     const own = await insertChallenge(a, { phone });
     expect(await wait(a, own)).toBe(0);
-  });
-
-  it('staff_step_up challenges are not capped', async () => {
-    const b: Branch = await seedBranch();
-    const staff = await seedStaffActor(b, 'trainer', { assurance: 'none' });
-    const c = { actor: { ...staff, role: 'account' as const } };
-    const phone = randomPhone();
-    const other = { actor: await plainActor() };
-    for (let i = 0; i < 2; i += 1) {
-      await ownerChallenge(other.actor.accountId, other.actor.sessionId, phone, 60 + i, 'failed', 5, {
-        purpose: 'staff_step_up',
-        branchId: b.branchId,
-      });
-    }
-    const own = await insertChallenge(c, { purpose: 'staff_step_up', branchId: b.branchId, phone });
-    expect(await wait(c, own)).toBe(0);
-  });
-
-  it('step-up rows for the number are not counted in a phone_attach count', async () => {
-    const b: Branch = await seedBranch();
-    const phone = randomPhone();
-    const a = { actor: await plainActor() };
-    const other = { actor: await plainActor() };
-    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 60, 'failed', 5);
-    await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 70, 'failed', 4); // 9 of 10
-    for (let i = 0; i < 2; i += 1) {
-      await ownerChallenge(other.actor.accountId, other.actor.sessionId, phone, 80 + i, 'failed', 5, {
-        purpose: 'staff_step_up',
-        branchId: b.branchId,
-      });
-    }
-    expect(await wait(a, await insertChallenge(a, { phone }))).toBe(0);
   });
 
   it('another session of the same account reads nothing', async () => {
@@ -419,8 +382,8 @@ describe('app.sms_check_wait', () => {
       // Connection 1: passes the gate, counts its attempt, and keeps the transaction open.
       const t1 = conn1.begin(async (tx) => {
         await asCaller(tx, a);
-        const [r] = await tx`select app.sms_check_wait(${idA}::uuid, 10::int) as w`;
-        await tx`update app.sms_challenges set attempts = attempts + 1 where id = ${idA}`;
+        const [r] = await tx`select app.code_check_wait(${idA}::uuid, 10::int) as w`;
+        await tx`update app.phone_challenges set attempts = attempts + 1 where id = ${idA}`;
         firstWait(Number(r?.['w']));
         await hold;
       });
@@ -428,7 +391,7 @@ describe('app.sms_check_wait', () => {
       // Connection 2: the same number; it must wait for connection 1's lock.
       const t2 = conn2.begin(async (tx) => {
         await asCaller(tx, b);
-        const [r] = await tx`select app.sms_check_wait(${idB}::uuid, 10::int) as w`;
+        const [r] = await tx`select app.code_check_wait(${idB}::uuid, 10::int) as w`;
         return Number(r?.['w']);
       });
       const early = await Promise.race([t2.then(() => 'done'), new Promise((r) => setTimeout(() => r('pending'), 300))]);
@@ -461,10 +424,10 @@ describe('app.sms_check_wait', () => {
     await ownerChallenge(a.actor.accountId, a.actor.sessionId, phone, 70, 'failed', 5);
     const own = await insertChallenge(a, { phone });
     expect(await wait(a, own)).toBeGreaterThan(0);
-    await owner`update app.sms_challenges set state = 'failed' where id = ${own}`;
+    await owner`update app.phone_challenges set state = 'failed' where id = ${own}`;
     expect(await wait(a, own)).toBe(0);
     const expired = await insertChallenge(a, { phone });
-    await owner`update app.sms_challenges set expires_at = now() - interval '1 second' where id = ${expired}`;
+    await owner`update app.phone_challenges set expires_at = now() - interval '1 second' where id = ${expired}`;
     expect(await wait(a, expired)).toBe(0);
   });
 
@@ -506,10 +469,10 @@ describe('app.phone_bound_elsewhere', () => {
   });
 });
 
-describe('app.phone_sms_eligible (D181)', () => {
+describe('app.phone_code_eligible (D181)', () => {
   const eligible = (c: Ctx, phone: string) =>
     inCtx(c, async (tx) => {
-      const [r] = await tx`select app.phone_sms_eligible(${phone}::text) as v`;
+      const [r] = await tx`select app.phone_code_eligible(${phone}::text) as v`;
       return r?.['v'] as boolean;
     });
 
@@ -561,32 +524,11 @@ describe('app.phone_sms_eligible (D181)', () => {
 });
 
 
-describe('app.account_staff_grants', () => {
-  const grants = (c: Ctx, branch: string) =>
-    inCtx(c, async (tx) => (await tx`select * from app.account_staff_grants(${branch}::uuid)`).map((r) => Object.values(r)[0]));
-
-  it('lists the live grant roles of the caller in that branch only', async () => {
-    const b: Branch = await seedBranch();
-    const staff = await seedStaffActor(b, 'manager', { assurance: 'none' });
-    const c = { actor: { ...staff, role: 'account' as const } };
-    expect(await grants(c, b.branchId)).toEqual(['manager']);
-    const elsewhere = await seedBranch();
-    expect(await grants(c, elsewhere.branchId)).toEqual([]);
-    expect(await grants(c, randomUUID())).toEqual([]);
-    // a plain member account holds none
-    expect(await grants({ actor: await plainActor() }, b.branchId)).toEqual([]);
-  });
-
-  it('drops a revoked grant and an inactive staff member', async () => {
-    const b = await seedBranch();
-    const staff = await seedStaffActor(b, 'trainer', { assurance: 'none' });
-    const c = { actor: { ...staff, role: 'account' as const } };
-    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${staff.staffId!}`;
-    expect(await grants(c, b.branchId)).toEqual([]);
-    await owner`update app.staff_role_grants set revoked_at = null where staff_id = ${staff.staffId!}`;
-    expect(await grants(c, b.branchId)).toEqual(['trainer']);
-    await owner`update app.staff_members set state = 'disabled' where id = ${staff.staffId!}`;
-    expect(await grants(c, b.branchId)).toEqual([]);
+describe('staff-phone helpers are retired (D202)', () => {
+  it('app.account_staff_phone and app.account_staff_grants no longer exist', async () => {
+    const [r] = await owner`
+      select to_regprocedure('app.account_staff_phone(uuid)') as p, to_regprocedure('app.account_staff_grants(uuid)') as g`;
+    expect(r).toEqual({ p: null, g: null });
   });
 });
 
@@ -596,8 +538,8 @@ describe('function exposure', () => {
       select p.proname, p.prosecdef, p.proconfig, has_function_privilege('app_api', p.oid, 'EXECUTE') as api,
              has_function_privilege('public', p.oid, 'EXECUTE') as pub
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'app' and p.proname in ('sms_issue_wait', 'phone_bound_elsewhere', 'phone_sms_eligible', 'account_staff_grants', 'sms_check_wait', 'sms_phone_check_wait')`;
-    expect(rows).toHaveLength(6);
+      where n.nspname = 'app' and p.proname in ('code_issue_wait', 'phone_bound_elsewhere', 'phone_code_eligible', 'code_check_wait', 'code_phone_check_wait')`;
+    expect(rows).toHaveLength(5);
     for (const r of rows) {
       expect(r['prosecdef']).toBe(true);
       expect(r['proconfig']).toContain('search_path=""');

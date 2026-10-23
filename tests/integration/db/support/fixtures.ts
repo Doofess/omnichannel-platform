@@ -437,20 +437,14 @@ export async function seedAuthSession(userId: string): Promise<string> {
 
 /**
  * A Supabase Auth session plus a valid session_access row with the same id, at the account's
- * current security epoch and phone proof revision (staff_assurance defaults to 'none').
+ * current security epoch and phone proof revision.
  */
-export async function seedSession(
-  accountId: string,
-  opts: { staffAssurance?: 'none' | 'sms' | 'passkey' } = {},
-): Promise<string> {
+export async function seedSession(accountId: string): Promise<string> {
   const id = await seedAuthSession(accountId);
-  const assurance = opts.staffAssurance ?? 'none';
   await owner`
     insert into app.session_access
-      (id, account_id, security_epoch, signed_in_at, phone_proof_revision, staff_assurance,
-       assured_at, state, expires_at)
-    select ${id}, a.id, a.security_epoch, now(), a.phone_proof_revision, ${assurance},
-           case when ${assurance} = 'none' then null else now() end, 'valid',
+      (id, account_id, security_epoch, signed_in_at, phone_proof_revision, state, expires_at)
+    select ${id}, a.id, a.security_epoch, now(), a.phone_proof_revision, 'valid',
            now() + interval '1 day'
     from app.app_accounts a where a.id = ${accountId}`;
   return id;
@@ -458,14 +452,14 @@ export async function seedSession(
 
 /**
  * An account that is an active staff member of the organization with a live grant for `role`
- * in the branch, and a valid session (staff assurance 'sms' unless `assurance: 'none'`).
+ * in the branch, and a valid session.
  * D167: the account's verified phone and the staff member's recorded phone are the same random phone unless
  * `phone` (the account's, null for none) or `staffPhone` (the recorded one, null for none) say otherwise.
  */
 export async function seedStaffActor(
   b: Branch,
   role: 'trainer' | 'consultant' | 'receptionist' | 'manager',
-  opts: { write?: boolean; assurance?: 'none' | 'sms'; phone?: string | null; staffPhone?: string | null } = {},
+  opts: { write?: boolean; phone?: string | null; staffPhone?: string | null } = {},
 ): Promise<Actor & { phone: string | null }> {
   const accountId = await seedAccount();
   const staffId = randomUUID();
@@ -486,7 +480,7 @@ export async function seedStaffActor(
         (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${staffId}, ${role}, true, ${opts.write ?? false})`;
   });
-  const sessionId = await seedSession(accountId, { staffAssurance: opts.assurance ?? 'sms' });
+  const sessionId = await seedSession(accountId);
   return { accountId, sessionId, role, staffId, phone };
 }
 
@@ -514,7 +508,7 @@ export async function seedMemberActor(b: Branch): Promise<Actor & { memberId: st
   return { accountId, sessionId, role: 'member', memberId };
 }
 
-/** A manager with a write grant and an SMS-assured session. */
+/** A manager with a write grant and a valid session. */
 export function managerActor(b: Branch): Promise<Actor> {
   return seedStaffActor(b, 'manager', { write: true });
 }

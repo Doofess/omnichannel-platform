@@ -106,7 +106,7 @@ describe('account routes', () => {
     const m = await parsed(await send('GET', '/me', await tokenFor(member)), 200, Ok(MeStrict));
     expect(m.data.branches[0]).toMatchObject({ branch_id: b.branchId, admission: 'admitted' });
 
-    const staff = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    const staff = await seedStaffActor(b, 'manager', { write: true });
     const s = await parsed(await send('GET', '/me', await tokenFor(staff)), 200, Ok(MeStrict));
     expect(s.data.branches[0]?.staff_roles).toEqual(['manager']);
     for (const role of s.data.branches[0]?.staff_roles ?? []) expect(STAFF_ROLES).toContain(role);

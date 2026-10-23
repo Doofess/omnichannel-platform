@@ -100,7 +100,7 @@ export default function Phone() {
         }
       } catch (e) {
         // The server ended the challenge: the outcome of the check is unknown, so only a new code can go on (D198).
-        setError(isApiProblem(e) && e.code === 'SMS_UNAVAILABLE' ? t('phone.checkFailed') : errorText(e));
+        setError(isApiProblem(e) && e.code === 'CODE_UNAVAILABLE' ? t('phone.checkFailed') : errorText(e));
         return;
       }
       const outcome = await checkAdmission();

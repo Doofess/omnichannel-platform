@@ -42,7 +42,7 @@ export interface ApiClientOptions {
   onProblem?: (problem: ApiProblem) => void;
   /**
    * Gives up on a request that has not fully answered after this long. A stalled connection never ends on its own
-   * on Android. Keep it well above the server's 2.5 s SMS response floor. Default 30000.
+   * on Android. Keep it well above the server's 2.5 s code-issue response floor. Default 30000.
    */
   timeoutMs?: number;
 }

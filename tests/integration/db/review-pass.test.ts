@@ -43,20 +43,17 @@ describe('session_access and app_accounts: no direct writes of security state', 
     expect(r?.['session_cols']).toEqual([]);
   });
 
-  it('a live session cannot raise its own assurance or move the account epoch, phone or state', async () => {
+  it('a live session cannot extend itself or move the account epoch, phone or state', async () => {
     const b = await seedBranch();
-    const s = await seedStaffActor(b, 'manager', { write: true, assurance: 'none' });
+    const s = await seedStaffActor(b, 'manager', { write: true });
     const ctx = account(s);
     const run = (stmt: (tx: postgres.TransactionSql) => Promise<unknown>) => expectSqlState(asApi(ctx, stmt), '42501');
-    await run((tx) => tx`update app.session_access set staff_assurance = 'sms' where id = app.ctx_session()`);
     await run((tx) => tx`update app.session_access set expires_at = now() + interval '90 days' where id = app.ctx_session()`);
     await run((tx) => tx`update app.session_access set state = 'valid' where id = app.ctx_session()`);
     await run((tx) => tx`update app.app_accounts set security_epoch = security_epoch + 1 where id = app.ctx_account()`);
     await run((tx) => tx`update app.app_accounts set access_state = 'enabled' where id = app.ctx_account()`);
     await run((tx) => tx`update app.app_accounts set phone_proof_revision = 9 where id = app.ctx_account()`);
     await run((tx) => tx`update app.app_accounts set verified_phone_e164 = '+972500000001', phone_verified_at = now() where id = app.ctx_account()`);
-    const [row] = await owner`select staff_assurance from app.session_access where id = ${s.sessionId}`;
-    expect(row?.['staff_assurance']).toBe('none');
   });
 
   it('a live session still edits its own preferences', async () => {
@@ -116,7 +113,7 @@ describe('session_access and app_accounts: no direct writes of security state', 
 async function challenge(
   a: Actor,
   o: {
-    purpose: 'phone_attach' | 'staff_step_up';
+    purpose: 'phone_attach';
     state?: 'open' | 'verified';
     phone?: string;
     branchId?: string | null;
@@ -126,7 +123,7 @@ async function challenge(
 ): Promise<string> {
   const id = randomUUID();
   await owner`
-    insert into app.sms_challenges
+    insert into app.phone_challenges
       (id, account_id, session_id, purpose, branch_id, phone_e164, state, expires_at, resend_after, updated_at)
     values (${id}, ${a.accountId}, ${o.sessionId ?? a.sessionId}, ${o.purpose}, ${o.branchId ?? null},
             ${o.phone ?? randomPhone()}, ${o.state ?? 'verified'}, now() + interval '5 minutes', now(),
@@ -186,7 +183,6 @@ describe('app.complete_phone_attach(challenge)', () => {
     const bad = [
       await challenge(a, { purpose: 'phone_attach', state: 'open' }),
       await challenge(a, { purpose: 'phone_attach', sessionId: otherSession }),
-      await challenge(a, { purpose: 'staff_step_up', branchId: b.branchId }),
       await challenge(a, { purpose: 'phone_attach', ageMinutes: 30 }),
       randomUUID(),
     ];
@@ -360,14 +356,14 @@ describe('session_access and app_accounts: no direct INSERT of security state (A
     expect(r).toMatchObject({ session_insert: false, account_insert: false });
   });
 
-  it('a pre-assured session cannot be inserted', async () => {
+  it('a session row cannot be inserted by the API role', async () => {
     const id = await seedAccount();
     const a: Actor = { accountId: id, sessionId: randomUUID(), role: 'account' };
     await expectSqlState(
       asApi(account(a), (tx) => tx`
         insert into app.session_access
-          (id, account_id, security_epoch, signed_in_at, phone_proof_revision, staff_assurance, assured_at, expires_at)
-        values (${a.sessionId}, ${id}, 0, now(), 0, 'sms', now(), now() + interval '90 days')`),
+          (id, account_id, security_epoch, signed_in_at, phone_proof_revision, expires_at)
+        values (${a.sessionId}, ${id}, 0, now(), 0, now() + interval '90 days')`),
       '42501',
     );
     expect(await owner`select 1 from app.session_access where id = ${a.sessionId}`).toHaveLength(0);
@@ -415,12 +411,12 @@ describe('app.register_session(session)', () => {
     await register(userId, sessionId);
     await register(userId, sessionId); // idempotent
     const [r] = await owner`
-      select s.staff_assurance, s.assured_at, s.state, s.security_epoch::int as se, s.phone_proof_revision::int as pr,
+      select s.state, s.security_epoch::int as se, s.phone_proof_revision::int as pr,
              s.expires_at > now() + interval '29 days' as long_enough, s.expires_at < now() + interval '31 days' as capped,
              a.verified_phone_e164, a.access_state
       from app.session_access s join app.app_accounts a on a.id = s.account_id where s.id = ${sessionId}`;
     expect(r).toMatchObject({
-      staff_assurance: 'none', assured_at: null, state: 'valid', se: 0, pr: 0,
+      state: 'valid', se: 0, pr: 0,
       long_enough: true, capped: true, verified_phone_e164: null, access_state: 'enabled',
     });
   });
@@ -450,11 +446,11 @@ describe('app.register_session(session)', () => {
   });
 });
 
-describe('sms_challenges insert starts open (B)', () => {
+describe('phone_challenges insert starts open (B)', () => {
   const insert = (a: Actor, o: { state?: string; attempts?: number }) =>
     asApi(account(a), async (tx) => {
       await tx`
-        insert into app.sms_challenges
+        insert into app.phone_challenges
           (account_id, session_id, purpose, phone_e164, state, attempts, expires_at, resend_after)
         values (${a.accountId}, ${a.sessionId}, 'phone_attach', ${randomPhone()}, ${o.state ?? 'open'},
                 ${o.attempts ?? 0}, now() + interval '5 minutes', now())`;
@@ -473,7 +469,7 @@ describe('sms_challenges insert starts open (B)', () => {
     await expectSqlState(insert(a, { state: 'verified' }), '42501');
     await expectSqlState(insert(a, { state: 'failed' }), '42501');
     await expectSqlState(insert(a, { attempts: 1 }), '42501');
-    expect(await owner`select 1 from app.sms_challenges where account_id = ${a.accountId}`).toHaveLength(0);
+    expect(await owner`select 1 from app.phone_challenges where account_id = ${a.accountId}`).toHaveLength(0);
   });
 });
 

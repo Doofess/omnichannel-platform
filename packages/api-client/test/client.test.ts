@@ -94,7 +94,7 @@ describe('api client', () => {
     expect(e.code).toBe('TEMPORARILY_UNAVAILABLE');
   });
 
-  it('keeps sms codes out of error messages', async () => {
+  it('keeps one-time codes out of error messages', async () => {
     const { client } = setup(() => new Response('nope', { status: 500 }));
     const e = (await client.verifyPhoneChallenge('c1', { code: '123456' }).catch((x: unknown) => x)) as Error;
     expect(e.message).not.toContain('123456');

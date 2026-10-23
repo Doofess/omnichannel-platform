@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { DomainError } from '@omni/booking-domain';
-import { WhatsAppCodeSender } from '../src/sms/whatsapp-sender.js';
+import { WhatsAppCodeSender } from '../src/verification/whatsapp-sender.js';
 import { parseEnv } from '../src/env.js';
 
 const PHONE = '+972501234567';
@@ -55,7 +55,7 @@ describe('WhatsAppCodeSender', () => {
     expect(JSON.parse(init.body as string).template.language.code).toBe('he');
   });
 
-  it('throws SMS_UNAVAILABLE on a Meta error and logs only the status and Meta code', async () => {
+  it('throws CODE_UNAVAILABLE on a Meta error and logs only the status and Meta code', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const fetchFn = vi.fn(
       async () =>
@@ -65,7 +65,7 @@ describe('WhatsAppCodeSender', () => {
     );
     await expect(sender(fetchFn as unknown as typeof fetch).send(PHONE, CODE, 'en')).rejects.toMatchObject({
       name: 'DomainError',
-      code: 'SMS_UNAVAILABLE',
+      code: 'CODE_UNAVAILABLE',
     });
     expect(log).toHaveBeenCalledTimes(1);
     const line = String(log.mock.calls[0]?.[0]);
@@ -85,13 +85,13 @@ describe('WhatsAppCodeSender', () => {
     });
   });
 
-  it('throws SMS_UNAVAILABLE on a network error and logs status null', async () => {
+  it('throws CODE_UNAVAILABLE on a network error and logs status null', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const fetchFn = vi.fn(async () => {
       throw new TypeError(`fetch failed for ${PHONE}`);
     });
     await expect(sender(fetchFn as unknown as typeof fetch).send(PHONE, CODE, 'en')).rejects.toMatchObject({
-      code: 'SMS_UNAVAILABLE',
+      code: 'CODE_UNAVAILABLE',
     });
     const line = String(log.mock.calls[0]?.[0]);
     expect(JSON.parse(line)).toEqual({ level: 'error', event: 'whatsapp_send_failed', status: null, meta_code: null });
@@ -108,7 +108,7 @@ describe('WhatsAppCodeSender', () => {
     );
     const started = Date.now();
     await expect(sender(fetchFn as unknown as typeof fetch, 100).send(PHONE, CODE, 'en')).rejects.toMatchObject({
-      code: 'SMS_UNAVAILABLE',
+      code: 'CODE_UNAVAILABLE',
     });
     expect(Date.now() - started).toBeLessThan(150);
   });

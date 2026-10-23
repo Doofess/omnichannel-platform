@@ -36,7 +36,7 @@ The local stack only; no cloud resources.
    ```
 7. **Walk it.** Sign up with a synthetic email and password, enter `050-000-9999` and code `123456` (the fixed code `VERIFY_MODE=dev` accepts for any number that was sent a code), choose a form of address and land on the pending screen. Link the staff row as the operator would: `update app.staff_members set account_id = '<account id>' where id = '<staff id>';`. Press "check again" to reach the tabs: staff verify their phone once, like members, so there is no further code (D202).
 8. **Desk approval (D201).** For a member whose code does not arrive. Register a member in the branch with a synthetic phone (member phone registry), sign up a second account and, on the phone screen, press the desk option offered when no code arrives. The app opens a desk request for that number and shows the pending screen; it can be withdrawn. Sign in as a receptionist or manager account on another device or emulator: the Home tab shows "Waiting for approval". Open it, pick the request and press Approve (after checking ID) or Decline. Approval binds the phone to the registered member and is audited; on the first account press "check again" to be admitted. `dev` mode refuses to start when `VERCEL_ENV` is set.
-   The API allows five codes per number per hour. To go again sooner, backdate that number's rows in `app.sms_challenges` on the local database.
+   The API allows five codes per number per hour. To go again sooner, backdate that number's rows in `app.phone_challenges` on the local database.
 
 `e2e/sign-in.yaml` is a Maestro flow for the first half of this journey. Maestro is not installed or run in CI yet.
 

@@ -13,10 +13,10 @@ import {
   startChallenge,
   type Attempt,
   type Issued,
-} from '../sms/challenges.js';
-import type { CodeLocale } from '../sms/code-sender.js';
-import { codeDigest, codeMatches, unguessable } from '../sms/codes.js';
-import { ISSUE_COMMIT_MARGIN_MS, ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../sms/limits.js';
+} from '../verification/challenges.js';
+import type { CodeLocale } from '../verification/code-sender.js';
+import { codeDigest, codeMatches, unguessable } from '../verification/codes.js';
+import { ISSUE_COMMIT_MARGIN_MS, ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../verification/limits.js';
 
 /**
  * Waits for a code send for at most `deadlineMs`. A failure or a timeout is logged, never answered (D181): an error
@@ -62,7 +62,7 @@ async function atLeast<T>(started: number, ms: number, fn: () => Promise<T>): Pr
  * challenge is the evidence for the bind. Mounted behind the auth and acting-role middleware.
  */
 export function phoneChallengeRoutes(
-  deps: Pick<AppDeps, 'codeSender' | 'codeKey' | 'newCode' | 'smsIssueFloorMs' | 'smsSendDeadlineMs'>,
+  deps: Pick<AppDeps, 'codeSender' | 'codeKey' | 'newCode' | 'codeIssueFloorMs' | 'codeSendDeadlineMs'>,
 ): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
@@ -74,10 +74,10 @@ export function phoneChallengeRoutes(
     if (!PHONE_E164.test(phone)) throw new DomainError('PHONE_INVALID');
     // Every outcome (sent, not sent, limited, send failure, replay) takes the same least time (D181), and the send
     // may use only what is left of it, so a registered number never answers later than an unregistered one.
-    const floor = deps.smsIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS;
+    const floor = deps.codeIssueFloorMs ?? ISSUE_RESPONSE_FLOOR_MS;
     const started = performance.now();
     const sendBudget = () => {
-      const deadline = deps.smsSendDeadlineMs ?? ISSUE_SEND_DEADLINE_MS;
+      const deadline = deps.codeSendDeadlineMs ?? ISSUE_SEND_DEADLINE_MS;
       if (floor <= 0) return deadline; // no floor (tests): only the fixed deadline
       return Math.min(deadline, floor - (performance.now() - started) - ISSUE_COMMIT_MARGIN_MS);
     };
@@ -108,7 +108,7 @@ export function phoneChallengeRoutes(
             // D181 (pumping): the challenge row and every limit count any number, but only a number staff registered
             // (or recorded for staff) gets a real code. Any other gets the digest of a value no six-digit input can
             // equal, so verifying it fails exactly like a wrong code, and counts the same.
-            const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_sms_eligible(${phone}) as ok`);
+            const eligible = await tx.execute<{ ok: boolean }>(sql`select app.phone_code_eligible(${phone}) as ok`);
             const code = eligible[0]?.ok === true ? deps.newCode() : null;
             const issued = await startChallenge(tx, {
               purpose: 'phone_attach',
