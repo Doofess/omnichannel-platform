@@ -499,3 +499,17 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **To recheck:** the Swords of Iron memorial day's official date and status; Rabin Memorial Day shift rules.
 
 **Verification:** docs only; no code changed. The research cross-checked 2026-2027 dates with two independent sources; no device test.
+
+## 2026-10-24 — Claude: plan 13 verification cleanup docs (D203-D204)
+
+**Changed:** `docs/DECISIONS.md` (D203, D204, implementation notes), `docs/pilot/AUTHENTICATION.md`, `docs/pilot/DATA_MODEL_AND_API.md` (renamed table/function/error, desk staff subject, 24 h expiry, declined state, step-up remnants), `docs/STATUS.md`, `FILE_MANIFEST.json`, this log. `docs/INFRASTRUCTURE.md` has none of the old names.
+
+**Decision source:** the user's answers of 2026-10-23: staff without WhatsApp "can get verified at the reception desk", approver "Receptionist or manager" (D203); "do the hebrew wording yourself, research hebrew wording in leading apps" (D204).
+
+**Code state (plan 13, `docs/superpowers/plans/2026-10-23-verification-cleanup.md`, branch `feat/verification-cleanup`, merged with origin/main at `c14eda8`):** channel-neutral renames (`sms_challenges` to `phone_challenges`, `SMS_UNAVAILABLE` to `CODE_UNAVAILABLE`, `phone_sms_eligible` to `phone_code_eligible`), staff step-up remnants removed, staff desk verification, desk request 24 h expiry and declined state, final Hebrew copy.
+
+**Verification:** docs only in this entry. Last recorded gate (ledger, after Task 5, `supabase db reset` then `gate.sh`): mobile 129 passed of 129; the ledger records no later full counts. Earlier in the plan: baseline db 689, api 840 (+3 skipped), domain 267, mobile 122; db 688 after Task 1 (step-up tests deleted). The Task 5 gate first failed 3 mobile router tests on timeouts while another worker loaded the machine, then passed on rerun (mobile alone 129/129).
+
+**Open:** Opus final review and Codex found a deadlock (attach/open/approve when a request is replaced mid-attach; fix: attach withdraws only the rows it locked) and deferred minors (bidi isolates around phone/email/reference in RTL text; `session_access.assured_at` dead column; staff-only approval vs another-branch member registry, unreachable in the single-branch pilot).
+
+**Next action:** fix pass for the review findings, PR, then staging push and deploy. Uncommitted-to-remote: committed locally on `feat/verification-cleanup`, not pushed.
