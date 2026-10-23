@@ -78,6 +78,15 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 - Shows this week's effective opening hours from D150/D151, so the member hours display joins the first pilot; announcements stay later.
 - After sign-in it lists trainers and consultants and opens their cards; before sign-in, no team list. No prices.
 
+## Account photos, phone prefill and Microsoft sign-in — D209, October 23, 2026
+
+- Every account has an optional profile photo. Signing up through Google, Apple or Microsoft copies the account photo once; the user can replace or remove it, and provider changes later do not overwrite it.
+- A phone number from the provider account only prefills the phone screen; the WhatsApp code still confirms it (D092/D200 unchanged).
+- A member's photo is visible to the member and staff of the branch only. Staff photos default the D207 card photo.
+- Microsoft sign-in joins Google and Apple in the first pilot.
+- The activity pane shows a small round photo beside each notification.
+- Provider facts to recheck: Apple shares no photo or phone; Google's phone needs an extra reviewed permission; Microsoft personal accounts often lack a phone.
+
 ## Consequential rules still open
 
 D183 replaces D147's consultant anchor with weekly-ahead periods; D148 confirms older purchase first on equal expiry (including two no-expiry packages) and refunds to source; D150 confirms branch opening hours as maximum slots and supplies regular hours. D151 confirms manager-maintained per-date special hours/closures that shrink provider defaults. D129–D140 resolve draft booking, member-overlap rejection, manager credit choice/staff administration, old-trainer reads, first-publication notice, inclusive expiry, trainer hand-off and existing-session moves. D152 confirms prefer-not-to-say/slash fallback and self-service Account editing; D153 blocks booking, moving and hand-off outside effective branch hours or on closed dates for every role, including managers; a manager first changes that date's hours. D154 retains affected appointments and flags them for the provider and scoped managers to move or cancel, without automatic cancellation/refund. Current hours cap locked/published snapshots and explicit provider replacements, so removed time is no longer bookable. Remaining: purchase-order import gaps, actual launch date; real durations/buffers, other edit rules, privacy/retries, linking/native/passkey fit, SMS/SMTP, detailed import safeguards and launch/support targets. Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.

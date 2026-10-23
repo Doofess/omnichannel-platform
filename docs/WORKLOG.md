@@ -465,3 +465,15 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** one plan for D207 and D208 after plan 13 and couples workouts.
 
 **Verification:** docs only; no code changed.
+
+## 2026-10-23 — Claude: account photos, phone prefill, Microsoft sign-in (D209)
+
+**Changed:** `docs/DECISIONS.md` (D209), `docs/pilot/README.md` (D209 section), `docs/STATUS.md`, this log.
+
+**Decision source:** the user's request to copy the provider account photo, use the provider account phone, and show small round photos beside notifications; four answers: prefill and still send the code; copy the photo once at sign-up; member photos seen by the member and branch staff; Microsoft sign-in in the first pilot like Apple.
+
+**Claude proposals, not confirmed:** the notification photo is the person who caused it (the other party for reminders), initials without a photo, branch logo for branch-wide notices.
+
+**To recheck in the plan:** Apple shares no photo or phone; Google's phone number needs an extra People API permission and Google's scope review; Microsoft photo and phone come through Graph.
+
+**Verification:** docs only; no code changed.
