@@ -32,7 +32,7 @@ const iso = (ts: string): string => new Date(ts).toISOString();
  * The send gate and the new challenge row, in one transaction (the gate holds advisory locks until commit, so
  * two concurrent senders cannot both pass). Throws RATE_LIMITED with the wait, or PHONE_CHANGE_NOT_ALLOWED when the
  * account already holds a different verified number. Whether another account holds the number is not answered here
- * (it would be an unmetered lookup); verify answers PHONE_ALREADY_BOUND. Supabase is not called here.
+ * (it would be an unmetered lookup); verify answers PHONE_ALREADY_BOUND. The provider is not called here.
  */
 export async function startChallenge(
   tx: Tx,
@@ -65,7 +65,7 @@ export async function startChallenge(
   return { id: row.id, expiresAt: iso(row.expires_at), resendAfter: iso(row.resend_after) };
 }
 
-/** Records what Supabase returned. The expiry only ever moves earlier (the row guard enforces it too). */
+/** Records what the provider returned. The expiry only ever moves earlier (the row guard enforces it too). */
 export async function recordProvider(
   tx: Tx,
   id: string,
@@ -83,7 +83,7 @@ export async function recordProvider(
 }
 
 /**
- * Counts one code check before Supabase is asked, in a transaction of its own that commits whatever happens
+ * Counts one code check before the provider is asked, in a transaction of its own that commits whatever happens
  * next. A missing row, a row of another account or session (hidden by RLS) and a row of the other purpose are
  * NOT_FOUND. A challenge that is not open, has expired or has used all its attempts is CHALLENGE_EXPIRED. The
  * conditional update is the cap: concurrent checks queue on the row, so at most max_attempts get through.

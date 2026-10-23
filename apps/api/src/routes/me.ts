@@ -15,6 +15,7 @@ interface AccountRow extends Record<string, unknown> {
   language: string;
   form_of_address: string | null;
   phone_ok: boolean | null;
+  verified_phone_e164: string | null;
 }
 
 interface PreferencesRow extends Record<string, unknown> {
@@ -66,6 +67,7 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const data = await withActor(deps.db, actor, async (tx) => {
       const rows = await tx.execute<AccountRow>(sql`
         select a.id, a.version::int as version, a.preferred_language as language, a.form_of_address,
+               a.verified_phone_e164,
                (a.phone_verified_at is not null and s.phone_proof_revision = a.phone_proof_revision) as phone_ok
         from app.app_accounts a
         left join app.session_access s on s.id = app.ctx_session() and s.account_id = a.id
@@ -79,6 +81,7 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         language: account.language,
         profile_completion_required: account.form_of_address === null,
         phone_verification_required: account.phone_ok !== true,
+        verified_phone_e164: account.verified_phone_e164,
         branches: branches[0]?.r ?? [],
         capabilities: [],
         passkey_enrollment_available: false,

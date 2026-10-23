@@ -251,6 +251,15 @@ describe('FakeVerifyClient', () => {
     await expect(fake.check(PHONE, '123456')).resolves.toBeUndefined();
   });
 
+  it('reset forgets calls, pending verifications and a queued failure', async () => {
+    const fake = new FakeVerifyClient();
+    await fake.start(PHONE, 'he');
+    fake.failNext('SMS_UNAVAILABLE');
+    fake.reset();
+    expect(fake.calls).toHaveLength(0);
+    expect((await errorOf(fake.check(PHONE, '123456'))).code).toBe('CHALLENGE_EXPIRED'); // no pending, and no leftover failure
+  });
+
   it('failNext with a retry delay throws a RetryableError', async () => {
     const fake = new FakeVerifyClient();
     fake.failNext('RATE_LIMITED', 30);

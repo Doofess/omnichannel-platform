@@ -128,6 +128,13 @@ export class FakeVerifyClient implements SmsVerifyClient {
   private failure: { code: ErrorCode; retryAfterSeconds?: number } | undefined;
   private seq = 0;
 
+  /** Forgets calls, pending verifications and any failure still queued: for a fake shared between tests. */
+  reset(): void {
+    this.calls.length = 0;
+    this.pending.clear();
+    this.failure = undefined;
+  }
+
   failNext(code: ErrorCode, retryAfterSeconds?: number): void {
     this.failure = retryAfterSeconds === undefined ? { code } : { code, retryAfterSeconds };
   }

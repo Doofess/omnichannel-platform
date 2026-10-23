@@ -157,14 +157,13 @@ describe('phone challenge routes', () => {
       await invalid(await send('POST', '/auth/phone-challenges', u.token, { phone_e164: bad }), 'PHONE_INVALID');
     }
 
-    await owner`update auth.users set phone = ${phone.slice(1)}, phone_confirmed_at = now() where id = ${u.userId}`;
     const verified = await parsed(
       await send('POST', `/auth/phone-challenges/${issued.data.challenge_id}/verify`, u.token, { code: '123456' }),
       200,
       Ok(strict.phoneVerified),
     );
     expect(verified.data.verified).toBe(true);
-    expect(verified.data.session?.access_token).toBeDefined(); // first response only
+    expect(verified.data.session).toBeUndefined(); // the API no longer relays a Supabase session (D197)
   });
 
   it('a malformed code is INVALID_REQUEST and the code is never echoed', async () => {
