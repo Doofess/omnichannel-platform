@@ -87,7 +87,12 @@ export function staffChallengeRoutes(deps: Pick<AppDeps, 'verify'>): Hono<AppEnv
         await tx.execute(sql`select app.complete_staff_step_up(${attempt.id}::uuid)`);
         return { status: 200, data: { staff_assured: true } };
       },
-      { secretFields: ['sms_code'], prepare: (tx) => beginAttempt(tx, id, 'staff_step_up'), onReject: failVerify },
+      {
+        secretFields: ['sms_code'],
+        prepare: (tx) => beginAttempt(tx, id, 'staff_step_up'),
+        recordCodes: ['SMS_UNAVAILABLE'],
+        onReject: failVerify,
+      },
     );
   });
 

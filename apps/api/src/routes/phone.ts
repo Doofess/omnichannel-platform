@@ -144,7 +144,13 @@ export function phoneChallengeRoutes(deps: Pick<AppDeps, 'verify' | 'smsIssueFlo
         await tx.execute(sql`select app.complete_phone_attach(${attempt.id}::uuid) as revision`);
         return { status: 200, data: { verified: true, next: 'admission' } };
       },
-      { secretFields: ['code'], prepare: (tx) => beginAttempt(tx, id, 'phone_attach'), onReject: failVerify },
+      {
+        secretFields: ['code'],
+        prepare: (tx) => beginAttempt(tx, id, 'phone_attach'),
+        // A check with an unknown outcome is pinned to its key (and ends the challenge, see failVerify): D198.
+        recordCodes: ['SMS_UNAVAILABLE'],
+        onReject: failVerify,
+      },
     );
   });
 

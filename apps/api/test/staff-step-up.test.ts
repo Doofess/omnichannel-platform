@@ -383,14 +383,19 @@ describe('POST /auth/staff-challenges/:id/verify', () => {
     expect((await challenge(id)).state).toBe('failed');
   });
 
-  it('a provider outage while checking is SMS_UNAVAILABLE and leaves the challenge open', async () => {
+  it('a check that times out ends the step-up challenge (D198)', async () => {
     const b = await seedBranch();
     const s = await staff(b);
     const id = await issued(s, b.branchId);
+    const key = randomUUID();
     fake.failNext('SMS_UNAVAILABLE');
-    await expectProblem(await verifyWith(s, id, '123456'), 503, 'SMS_UNAVAILABLE');
-    expect((await challenge(id)).state).toBe('open');
-    expect((await verifyWith(s, id, '123456')).status).toBe(200);
+    await expectProblem(await verifyWith(s, id, '123456', key), 503, 'SMS_UNAVAILABLE');
+    expect((await challenge(id)).state).toBe('failed');
+    fake.calls.length = 0;
+    // the same key replays; a new key finds the challenge ended; neither reaches the provider
+    await expectProblem(await verifyWith(s, id, '123456', key), 503, 'SMS_UNAVAILABLE');
+    await expectProblem(await verifyWith(s, id, '123456'), 401, 'CHALLENGE_EXPIRED');
+    expect(count('check')).toBe(0);
   });
 
   it('a challenge whose send never recorded a provider id is CHALLENGE_EXPIRED on verify, without calling check', async () => {

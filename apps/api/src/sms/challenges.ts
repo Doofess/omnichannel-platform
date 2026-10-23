@@ -2,7 +2,7 @@ import { DomainError, type ErrorCode } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { RetryableError } from '../http/problem.js';
-import { CHALLENGE_TTL_MS, MAX_ATTEMPTS, MAX_PER_HOUR, RESEND_AFTER_MS } from './limits.js';
+import { CHALLENGE_TTL_MS, MAX_ATTEMPTS, MAX_FAILED_CHECKS_PER_DAY, MAX_PER_HOUR, RESEND_AFTER_MS } from './limits.js';
 
 export type Purpose = 'phone_attach' | 'staff_step_up';
 
@@ -93,6 +93,13 @@ export async function beginAttempt(tx: Tx, id: string, purpose: Purpose): Promis
     sql`select purpose from app.sms_challenges where id = ${id}::uuid`,
   );
   if (seen[0] === undefined || seen[0].purpose !== purpose) throw new DomainError('NOT_FOUND');
+  // The per-number failed-check cap (D198). It takes the per-phone lock, held to the end of this transaction, so
+  // the check below and the increment that follows are one step: concurrent checks cannot all slip under the cap.
+  const gate = await tx.execute<{ wait: number }>(
+    sql`select app.sms_check_wait(${id}::uuid, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
+  );
+  const wait = Number(gate[0]?.wait ?? 0);
+  if (wait > 0) throw new RetryableError('RATE_LIMITED', wait, 'Too many code checks');
   const rows = await tx.execute<{
     id: string;
     attempts: number;
@@ -142,7 +149,9 @@ const KEEP_OPEN: ReadonlySet<ErrorCode> = new Set<ErrorCode>(['RATE_LIMITED']);
 
 /**
  * A rejected check ends the challenge, except a wrong code with attempts left (the user may try again) and a
- * provider rate limit (not a verdict on the code).
+ * rate limit (not a verdict on the code: the provider's, or the per-number cap of beginAttempt). A check whose
+ * outcome is unknown (SMS_UNAVAILABLE, a timeout) ends it too: the provider may have approved the code, so the
+ * user asks for a new one (D198).
  */
 export async function failVerify(tx: Tx, err: DomainError, attempt: Attempt | undefined): Promise<void> {
   if (attempt === undefined || KEEP_OPEN.has(err.code)) return;
