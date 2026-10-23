@@ -62,6 +62,7 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 - **Membership status (D206):** a member is active while their gym membership is active; staff enter the membership expiry date manually on the member's profile. Without an active membership no personal or couples workout can be booked for them; existing appointments stay (D098). Plans and prices are reference only ([BRANCH_INFORMATION.md](../BRANCH_INFORMATION.md#membership-plans--user-supplied-october-23-2026)); the app does no membership billing.
 - **Membership expiry details (D213):** only managers set or change the expiry date; it is inclusive (Asia/Jerusalem, like D135); the manual active/inactive switch stays beside it (for example a frozen membership), and a member is active only while the switch is on and the date has not passed.
 - **Couples booking rule (D215, confirms the D205 inference):** a couples session needs both partners active and a valid couples workout from each; overlap, move, hand-off and cancellation rules apply to both, and a cancellation returns each partner's workout to its own package.
+- **Plans and details (D216-D219):** plan 14 builds member administration (DATA_MODEL_AND_API §5.5) with D213 membership expiry; plan 15 builds couples workouts. Every package may record an optional informational per-workout price in agorot; a couples package has one shared expiry date; couples get standing weekly times like personal sessions.
 
 ## Trainer and consultant profile cards — D207, October 23, 2026
 
