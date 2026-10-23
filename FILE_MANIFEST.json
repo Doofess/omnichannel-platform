@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 6559,
-      "sha256": "092b13f9193b0e784b9b1500f2a89f2818206cd5e5b550ee790d9c2d369cb5b0"
+      "bytes": 843,
+      "sha256": "a6848011da10dd7436b7710d2a5c8570508700a67059a2a3a246cb21f0f5b4d1"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -490,8 +490,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 17733,
-      "sha256": "2477d5db7183174ebd7347b4d136df007009b3b1e0475de60a986a71fb9cf9f4"
+      "bytes": 18357,
+      "sha256": "e3d0492c92e754f2241d9ff830bc338d22904d60136fe4494c1c813c282343d5"
     },
     {
       "path": "docs/COSTS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 30513,
-      "sha256": "f9f9f54583d0b6063409010cb257ac91ca6bd16d375971fc88f86fc8c10897bc"
+      "bytes": 31156,
+      "sha256": "a7c9158af1a5acec3acef38eb5b5c1831e7fece8e186c08e604c45a33c9c8584"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 93914,
-      "sha256": "87e8f54342b63f9347595dd810038fe1b5b75dcd9a2bd0370aaf1fa23244553c"
+      "bytes": 96633,
+      "sha256": "04a5b98c8a487937e9ea8cfd7766394f835e48fbd9696dce5c8fbf1e2b924f06"
     },
     {
       "path": "FILE_MANIFEST.json",
