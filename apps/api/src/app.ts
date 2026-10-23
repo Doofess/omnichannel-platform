@@ -9,6 +9,7 @@ import { admissionRoutes } from './routes/admission.js';
 import { bookingContactRoutes } from './routes/booking-contact.js';
 import { bookingReadRoutes } from './routes/booking-read.js';
 import { bookingWriteRoutes } from './routes/booking-write.js';
+import { deskRequestRoutes, deskStaffRoutes } from './routes/desk-verification.js';
 import { deviceRoutes } from './routes/devices.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
@@ -86,6 +87,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   });
   app.route('/api/v1/operations', operationsRoutes(deps));
   app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
+  app.route('/api/v1/auth/desk-verification', deskRequestRoutes(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
   app.route('/api/v1', configurationRoutes(deps));
   app.route('/api/v1', accountRoutes(deps));
@@ -93,6 +95,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', deviceRoutes(deps));
   app.route('/api/v1', inboxRoutes(deps));
   app.route('/api/v1', importRoutes(deps));
+  app.route('/api/v1', deskStaffRoutes(deps));
   // before the read routes: /appointments/outside-branch-hours must not be taken for /appointments/:id
   app.route('/api/v1', bookingContactRoutes(deps));
   app.route('/api/v1', bookingReadRoutes(deps));

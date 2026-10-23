@@ -105,6 +105,7 @@ describe('GET /me', () => {
       profile_completion_required: true,
       phone_verification_required: true,
       verified_phone_e164: null,
+      desk_verification: null,
       branches: [],
       capabilities: [],
       passkey_enrollment_available: false,

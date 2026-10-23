@@ -29,6 +29,14 @@ export const MeBranch = z.object({
 });
 export type MeBranch = z.output<typeof MeBranch>;
 
+/** The caller's open desk verification request (D201). */
+export const MeDeskVerification = z.object({
+  branch_id: z.string(),
+  phone_e164: z.string(),
+  requested_at: z.string(),
+});
+export type MeDeskVerification = z.output<typeof MeDeskVerification>;
+
 export const Me = z.object({
   account_id: z.string(),
   account_version: z.number().int(),
@@ -39,6 +47,8 @@ export const Me = z.object({
   /** The number the account verified, or null. The API holds it; the app reads it from here. Absent (an older
    *  server, e.g. after a rollback) reads as null. */
   verified_phone_e164: z.string().nullable().default(null),
+  /** The open desk request while the account has no verified phone. Absent (an older server) reads as null. */
+  desk_verification: MeDeskVerification.nullable().default(null),
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),
   passkey_enrollment_available: z.boolean(),
@@ -81,6 +91,32 @@ export const AdmissionResult = z.object({
   branch_whatsapp_url: z.string().nullable(),
 });
 export type AdmissionResult = z.output<typeof AdmissionResult>;
+
+export const DeskRequestOpened = z.object({ state: open(['open']), requested_at: z.string() });
+export type DeskRequestOpened = z.output<typeof DeskRequestOpened>;
+
+export const DeskRequestWithdrawn = z.object({ state: open(['withdrawn']) });
+export type DeskRequestWithdrawn = z.output<typeof DeskRequestWithdrawn>;
+
+/** One waiting request as the receptionist or manager sees it. `member` is the branch's registered member for the
+ *  phone, or null when the phone names none. */
+export const DeskRequestItem = z.object({
+  id: z.string(),
+  phone_e164: z.string(),
+  requested_at: z.string(),
+  member: z.object({ id: z.string(), display_name: z.string() }).nullable(),
+  version: z.number().int(),
+});
+export type DeskRequestItem = z.output<typeof DeskRequestItem>;
+
+export const DeskRequestList = z.object({ items: z.array(DeskRequestItem) });
+export type DeskRequestList = z.output<typeof DeskRequestList>;
+
+export const DeskDecision = z.object({
+  state: open(['approved', 'declined']),
+  member_id: z.string().optional(),
+});
+export type DeskDecision = z.output<typeof DeskDecision>;
 
 export const Notification = z.object({
   id: z.string(),

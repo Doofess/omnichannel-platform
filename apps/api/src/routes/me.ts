@@ -16,6 +16,7 @@ interface AccountRow extends Record<string, unknown> {
   form_of_address: string | null;
   phone_ok: boolean | null;
   verified_phone_e164: string | null;
+  access_state: string;
 }
 
 interface PreferencesRow extends Record<string, unknown> {
@@ -67,14 +68,18 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const data = await withActor(deps.db, actor, async (tx) => {
       const rows = await tx.execute<AccountRow>(sql`
         select a.id, a.version::int as version, a.preferred_language as language, a.form_of_address,
-               a.verified_phone_e164,
-               (a.phone_verified_at is not null and s.phone_proof_revision = a.phone_proof_revision) as phone_ok
+               a.verified_phone_e164, a.access_state,
+               app.account_phone_proven() as phone_ok
         from app.app_accounts a
-        left join app.session_access s on s.id = app.ctx_session() and s.account_id = a.id
         where a.id = app.ctx_account()`);
       const account = rows[0];
       if (account === undefined) throw new DomainError('NOT_FOUND');
       const branches = await tx.execute<{ r: unknown[] }>(sql`select app.me_branches() as r`);
+      // A recovery-locked account may read /me, but app.desk_request_mine() needs a fully live session.
+      const desk =
+        account.access_state === 'enabled'
+          ? await tx.execute<{ r: unknown }>(sql`select app.desk_request_mine() as r`)
+          : [];
       const out: Record<string, unknown> = {
         account_id: account.id,
         account_version: account.version,
@@ -82,6 +87,7 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         profile_completion_required: account.form_of_address === null,
         phone_verification_required: account.phone_ok !== true,
         verified_phone_e164: account.verified_phone_e164,
+        desk_verification: desk[0]?.r ?? null,
         branches: branches[0]?.r ?? [],
         capabilities: [],
         passkey_enrollment_available: false,
