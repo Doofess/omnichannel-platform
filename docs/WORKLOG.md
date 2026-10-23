@@ -372,3 +372,9 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 
 **Open:** `MAX_FAILED_CHECKS_PER_DAY = 10` is a placeholder (Q02/Q17). Accepted cost: anyone can pause phone attach for a number for up to 24 hours. The phone verify screen still shows the generic text for its own `RATE_LIMITED` and has no countdown for it. No live SMS was sent; nothing was pushed.
 
+
+## October 23, 2026 — Claude — staging update to 1d587d1
+
+**Done (user-directed, "go on"):** `supabase db push` to `gymbro-staging` applied `20261021000100_standing_series`, `20261023000100_drop_auth_user_phone`, `20261023000200_sms_check_wait` and `20261023000300_sms_phone_check_wait` (the owner password read from 1Password, D199). `vercel deploy --prod` from `main` at `1d587d1` (plans 10 and 11) to `https://gymbro-api-staging.vercel.app`; `GET /api/v1/me` without a token answers 401 `application/problem+json` `UNAUTHENTICATED`. Staging stays `VERIFY_MODE=disabled`; no SMS was sent.
+
+**Open:** the standing-series migration is live but no worker runs on staging, so occurrences are not generated there (O18). Twilio fields in 1Password are still empty; a signed-in staging smoke still needs a staging user.
