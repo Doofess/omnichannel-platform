@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey, type JWK } from 'jose';
-import { createApp, type AppDeps, type SupabaseVerifyClient } from '../../src/app.js';
+import { createApp, type AppDeps, type SmsVerifyClient } from '../../src/app.js';
 import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
 import { createDb } from '../../src/db/client.js';
 import type { Env } from '../../src/env.js';
@@ -77,7 +77,6 @@ export const testEnv: Env = {
   API_DATABASE_URL,
   SUPABASE_URL,
   SUPABASE_JWT_ISSUER: ISSUER,
-  SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
   REQUEST_DIGEST_KEY: 'k'.repeat(32),
   // generated per test run; never a committed secret
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
@@ -88,7 +87,7 @@ export const testEnv: Env = {
 /** `fake` is the FakeVerifyClient behind `verify` unless the caller passes its own `verify`. */
 export function testApp(overrides: Partial<AppDeps> = {}) {
   const fake = new FakeVerifyClient();
-  const verify: SupabaseVerifyClient = overrides.verify ?? fake;
+  const verify: SmsVerifyClient = overrides.verify ?? fake;
   const deps: AppDeps = {
     env: testEnv,
     db: createDb(API_DATABASE_URL, { max: 4 }),

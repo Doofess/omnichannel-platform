@@ -6,7 +6,6 @@ const EnvSchema = z
     API_DATABASE_URL: z.string().min(1),
     SUPABASE_URL: z.url(),
     SUPABASE_JWT_ISSUER: z.string().min(1).optional(),
-    SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
     REQUEST_DIGEST_KEY: z.string().min(32),
     // base64 of exactly 32 bytes: AES-256-GCM key for push tokens, root of the fingerprint key
     PUSH_TOKEN_KEY: z.string().refine(
@@ -20,11 +19,26 @@ const EnvSchema = z
       },
       { message: 'Must be base64 of exactly 32 bytes.' },
     ),
-    VERIFY_MODE: z.enum(['supabase', 'fake', 'disabled']),
+    VERIFY_MODE: z.enum(['twilio', 'dev', 'disabled', 'fake']),
+    TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
+    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+    TWILIO_VERIFY_SERVICE_SID: z.string().min(1).optional(),
+    // Set by Vercel on every deployment; the dev SMS client must never run there.
+    VERCEL_ENV: z.string().optional(),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+  })
+  .superRefine((e, ctx) => {
+    if (e.VERIFY_MODE === 'twilio') {
+      for (const key of ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SERVICE_SID'] as const) {
+        if (e[key] === undefined) ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required when VERIFY_MODE=twilio` });
+      }
+    }
+    if (e.VERIFY_MODE === 'dev' && e.VERCEL_ENV !== undefined && e.VERCEL_ENV !== '') {
+      ctx.addIssue({ code: 'custom', path: ['VERIFY_MODE'], message: 'VERIFY_MODE=dev is refused on a Vercel deployment' });
+    }
   })
   .transform((e) => ({
     ...e,

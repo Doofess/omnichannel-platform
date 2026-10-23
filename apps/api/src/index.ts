@@ -3,16 +3,23 @@ import { createApp } from './app.js';
 import { createJwtVerifier } from './auth/jwt.js';
 import { createDb } from './db/client.js';
 import { parseEnv, type Env } from './env.js';
-import { DisabledVerifyClient, GoTrueVerifyClient, type SupabaseVerifyClient } from './sms/verify-client.js';
+import { DevVerifyClient, DisabledVerifyClient, TwilioVerifyClient, type SmsVerifyClient } from './sms/verify-client.js';
 
 const env = parseEnv(process.env);
 
-// The SMS provider is Supabase Auth (Twilio Verify). `fake` exists for tests only and is refused here, so a
+// The SMS provider is Twilio Verify, called by the API itself (D197). `fake` exists for tests only and is refused here, so a
 // misconfigured deployment fails at start instead of accepting any code.
-function verifyClient(e: Env): SupabaseVerifyClient {
+function verifyClient(e: Env): SmsVerifyClient {
   switch (e.VERIFY_MODE) {
-    case 'supabase':
-      return new GoTrueVerifyClient({ supabaseUrl: e.SUPABASE_URL, publishableKey: e.SUPABASE_PUBLISHABLE_KEY });
+    case 'twilio':
+      // parseEnv guarantees the three variables for this mode.
+      return new TwilioVerifyClient({
+        accountSid: e.TWILIO_ACCOUNT_SID!,
+        authToken: e.TWILIO_AUTH_TOKEN!,
+        serviceSid: e.TWILIO_VERIFY_SERVICE_SID!,
+      });
+    case 'dev':
+      return new DevVerifyClient();
     case 'disabled':
       return new DisabledVerifyClient();
     case 'fake':
