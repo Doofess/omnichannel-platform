@@ -1,0 +1,78 @@
+# WhatsApp verification codes: owner setup guide (D200)
+
+**Status as of 2026-10-23: nothing has been created at Meta.** There is no business portfolio, WhatsApp Business Account, app, phone number, token or template yet, and nothing has been paid for. The API code that will send the codes is built and tested with a mocked Meta response only; no message has ever been sent. This guide lists what you, as the business owner (D118, D199), create and fill in. Do not send test messages until the template is approved and the values are in 1Password.
+
+Facts about Meta's rules are in [PHONE_VERIFICATION_OPTIONS.md](PHONE_VERIFICATION_OPTIONS.md) section 3, each with its source link. Items marked UNVERIFIED there are still unconfirmed (for example whether business verification is required before the first authentication template send, and how long Meta takes). Recheck Meta's pages when you reach each step.
+
+## What the API sends
+
+- One WhatsApp **authentication template** message per code, to the member's staff-registered phone, through the Meta Cloud API (`POST https://graph.facebook.com/<version>/<phone-number-id>/messages`).
+- Codes only. Reminders and notices stay push plus inbox (D110) and trainer WhatsApp reminders stay manual (D116).
+- The six-digit code is sent twice, as the template's body parameter and as the parameter of its copy-code button. Meta allows at most 15 characters for it.
+- Cost: **$0.0053 per authentication message to Israel** (Meta rate card effective 2026-10-01; see PHONE_VERIFICATION_OPTIONS.md), billed per delivered message. A failed delivery to a number without WhatsApp should not be charged.
+
+## 1. Create the accounts at Meta (you do this)
+
+1. A **Meta business portfolio** for the business that owns the app (the same business that owns the Apple Developer, Google Play and Supabase accounts, D118).
+2. A **WhatsApp Business Account** in that portfolio, and a **Meta developer app** with the WhatsApp product (Cloud API) connected to it.
+3. A **dedicated phone number** for the sender. It must not be registered on WhatsApp or the WhatsApp Business app, and it must be able to receive an SMS or a voice call to complete registration. Do not use the branch's regular WhatsApp number (docs/BRANCH_INFORMATION.md); that one is in use.
+4. A **display name** for the number, and a payment method on the WhatsApp Business Account.
+5. A **system user** in the portfolio, assigned to the app and the WhatsApp Business Account, with a **permanent access token** that has the `whatsapp_business_messaging` permission. A temporary token from the app dashboard expires within a day and is only for looking around.
+
+Business verification is one route to a higher sending limit (below); whether Meta requires it before you can send authentication templates is UNVERIFIED.
+
+## 2. Create the authentication template
+
+Create **one template name** (for example `gymbro_verify_code`) with **two languages, Hebrew (`he`) and English (`en`)**. The API picks the language from the member's app language and sends the same name for both.
+
+| Setting | Value |
+|---|---|
+| Category | Authentication |
+| Button | Copy code |
+| `add_security_recommendation` | `true` ("For your security, do not share this code") |
+| `code_expiration_minutes` | `5` |
+
+The expiry must equal the API's code lifetime (`CHALLENGE_TTL_MS` in `apps/api/src/sms/limits.ts`, currently 5 minutes). If the lifetime is ever changed, change the template to match, so the message never promises a longer life than the API honours.
+
+Authentication templates have fixed preset text; you cannot add URLs, media or emoji. Meta decides within about 24 hours. Note the final template name.
+
+## 3. Limits to know
+
+- A new portfolio can message **250 unique recipients per rolling 24 hours**. The pilot launch loads the whole branch (D119), so many members verifying in the first days can reach this cap. Business verification, or 2,000 delivered high-quality template messages in 30 days, raises it to 2,000. Plan the launch day around this.
+- **Error 131026** means Meta could not deliver the message: typically the number has no WhatsApp, or the person has not accepted WhatsApp's updated terms. The API treats it like any failed send (the member is not told whether the number is registered, D181). After the resend wait the app offers "Didn't get a code? Verify at the desk", and a receptionist or manager approves the member in person (D201).
+- WhatsApp proves control of a WhatsApp account on that number, not of the SIM.
+
+## 4. 1Password: what to fill in
+
+Everything lives in the **Projects** vault (D199). Never paste a value into chat, a file in Git or an `.env` file.
+
+**Item `GymBro - WhatsApp`** (created for you with empty fields). Fill in these three in the 1Password app:
+
+| Field | Where the value comes from |
+|---|---|
+| `WHATSAPP_ACCESS_TOKEN` | The system user's permanent token from section 1 |
+| `WHATSAPP_PHONE_NUMBER_ID` | The numeric **Phone number ID** of the sender (WhatsApp, API setup page). Not the phone number itself |
+| `WHATSAPP_TEMPLATE_NAME` | The approved template name from section 2 |
+
+**Item `GymBro staging - API keys`** already has the generated `VERIFY_CODE_KEY` (32 random bytes, base64), which signs the stored code digests. Production gets its own, separately generated key when production exists.
+
+## 5. Copy the values to Vercel
+
+Staging stays at `VERIFY_MODE=disabled` until the template is approved and the three fields above are filled in. Then, in the Vercel project `gymbro-api-staging` (Preview and Production, sensitive):
+
+| Vercel variable | Source |
+|---|---|
+| `VERIFY_MODE` | change `disabled` to `whatsapp` last, after the rest are set |
+| `VERIFY_CODE_KEY` | 1Password `GymBro staging - API keys`, field `VERIFY_CODE_KEY` |
+| `WHATSAPP_ACCESS_TOKEN` | 1Password `GymBro - WhatsApp`, same field |
+| `WHATSAPP_PHONE_NUMBER_ID` | 1Password `GymBro - WhatsApp`, same field |
+| `WHATSAPP_TEMPLATE_NAME` | 1Password `GymBro - WhatsApp`, same field |
+| `WHATSAPP_GRAPH_VERSION` | optional; defaults to `v26.0` |
+
+The API refuses to start with `VERIFY_MODE=whatsapp` if any of the three WhatsApp values or the code key is missing, so an incomplete setup fails at deployment rather than silently sending nothing. Remove the old `TWILIO_*` variables; the API ignores them.
+
+For local runs that use real values, read them through the committed reference file instead of a plaintext copy: `op run --env-file=apps/api/.env.op -- <command>` (`apps/api/.env.op` holds only `op://` references). Local development normally uses `VERIFY_MODE=dev` and needs none of this.
+
+## 6. What the API logs
+
+On a failed send the API writes one line with the event `whatsapp_send_failed`, the HTTP status (null for a network error or timeout) and Meta's numeric error code (null if absent). It never logs the code, the phone number, the token or Meta's response text.

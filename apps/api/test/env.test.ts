@@ -9,10 +9,11 @@ const BASE = {
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
 };
 const KEY = randomBytes(32).toString('base64');
+const WA = { WHATSAPP_ACCESS_TOKEN: 't', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_TEMPLATE_NAME: 'verify_code' };
 
 describe('VERIFY_MODE', () => {
   it('whatsapp with a code key parses', () => {
-    const env = parseEnv({ ...BASE, VERIFY_MODE: 'whatsapp', VERIFY_CODE_KEY: KEY });
+    const env = parseEnv({ ...BASE, ...WA, VERIFY_MODE: 'whatsapp', VERIFY_CODE_KEY: KEY });
     expect(env.VERIFY_MODE).toBe('whatsapp');
     expect(env.VERIFY_CODE_KEY).toBe(KEY);
   });
@@ -24,7 +25,7 @@ describe('VERIFY_MODE', () => {
   it.each(['', 'not base64 !!', randomBytes(16).toString('base64')])(
     'a VERIFY_CODE_KEY of %j (empty, not base64 or under 32 bytes) is rejected',
     (key) => {
-      expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'whatsapp', VERIFY_CODE_KEY: key })).toThrow(/VERIFY_CODE_KEY/);
+      expect(() => parseEnv({ ...BASE, ...WA, VERIFY_MODE: 'whatsapp', VERIFY_CODE_KEY: key })).toThrow(/VERIFY_CODE_KEY/);
     },
   );
 

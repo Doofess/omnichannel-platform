@@ -81,6 +81,7 @@ export const testEnv: Env = {
   // generated per test run; never a committed secret
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
   VERIFY_MODE: 'fake',
+  WHATSAPP_GRAPH_VERSION: 'v26.0',
   APPLE_ENABLED: false,
 };
 

@@ -14,6 +14,7 @@ function testDeps(): AppDeps {
       REQUEST_DIGEST_KEY: 'k'.repeat(32),
       PUSH_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
       VERIFY_MODE: 'fake',
+      WHATSAPP_GRAPH_VERSION: 'v26.0',
       APPLE_ENABLED: false,
     },
     db: {} as Db,

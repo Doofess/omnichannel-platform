@@ -6,16 +6,24 @@ import { createDb } from './db/client.js';
 import { parseEnv, type Env } from './env.js';
 import { DevCodeSender, DisabledCodeSender, type CodeSender } from './sms/code-sender.js';
 import { newCode } from './sms/codes.js';
+import { ISSUE_SEND_DEADLINE_MS } from './sms/limits.js';
+import { WhatsAppCodeSender } from './sms/whatsapp-sender.js';
 
 const env = parseEnv(process.env);
 
 // The API generates and checks every code (D200); the sender only delivers it. `fake` exists for tests only and is
-// refused here, so a misconfigured deployment fails at start instead of accepting any code. `whatsapp` has no sender
-// yet (plan 12, Task 3), so it fails at start too rather than running with codes nobody receives.
+// refused here, so a misconfigured deployment fails at start instead of accepting any code.
 function codeSender(e: Env): CodeSender {
   switch (e.VERIFY_MODE) {
     case 'whatsapp':
-      throw new Error('VERIFY_MODE=whatsapp: the WhatsApp sender is not installed yet');
+      // parseEnv guarantees the three WhatsApp values for this mode. The send waits no longer than the issue route does.
+      return new WhatsAppCodeSender({
+        accessToken: e.WHATSAPP_ACCESS_TOKEN ?? '',
+        phoneNumberId: e.WHATSAPP_PHONE_NUMBER_ID ?? '',
+        templateName: e.WHATSAPP_TEMPLATE_NAME ?? '',
+        graphVersion: e.WHATSAPP_GRAPH_VERSION,
+        timeoutMs: ISSUE_SEND_DEADLINE_MS,
+      });
     case 'dev':
       return new DevCodeSender();
     case 'disabled':
