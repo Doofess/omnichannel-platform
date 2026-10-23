@@ -47,12 +47,13 @@
 
 **Behaviour:**
 1. Raise `'UNAUTHENTICATED'` unless `app.actor_session_ok()`.
-2. Read the challenge's phone and purpose `WHERE id = p_challenge AND account_id = app.ctx_account() AND session_id = app.ctx_session()`. If there is no such row, or the purpose is not `'phone_attach'`, return 0.
+2. Read the challenge's phone `WHERE id = p_challenge AND account_id = app.ctx_account() AND session_id = app.ctx_session() AND purpose = 'phone_attach' AND state = 'open' AND expires_at > now() AND attempts < max_attempts`. If there is no such row, return 0: a dead challenge then still answers `CHALLENGE_EXPIRED` from `beginAttempt` (resend), not a wait.
 3. Take `pg_advisory_xact_lock(hashtextextended('sms:phone:' || phone, 0))`, the same key `sms_issue_wait` uses.
 4. Counted rows are `app.sms_challenges` with that `phone_e164`, `purpose = 'phone_attach'`, `state <> 'verified'` and `created_at > now() - interval '24 hours'`, across all accounts. Each row weighs its `attempts`, and S is the total.
 5. If S < `p_max`, return 0. Otherwise order the rows by `(created_at, id)`, take the running sum of `attempts`, and find the first row whose running sum is at least `S - p_max + 1`. Return `GREATEST(1, ceil(epoch(that.created_at + interval '24 hours' - now())))`. This follows the pattern of the hourly caps in `20261019001900_sms_challenges.sql:86`.
 6. Header comment, in the style of the `sms_issue_wait` comment: what is counted, why verified challenges are excluded, why only phone_attach, and the lock.
-7. End with `REVOKE ALL ON FUNCTION app.sms_check_wait(uuid, integer) FROM PUBLIC; GRANT EXECUTE ON FUNCTION app.sms_check_wait(uuid, integer) TO app_api;`.
+7. Leave the function VOLATILE (the default) because it takes a lock. Do not mark it STABLE.
+8. End with `REVOKE ALL ON FUNCTION app.sms_check_wait(uuid, integer) FROM PUBLIC; GRANT EXECUTE ON FUNCTION app.sms_check_wait(uuid, integer) TO app_api;`.
 
 - [ ] **Step 1: Write the failing tests** in `describe('app.sms_check_wait')`, using the file's `inCtx`, `plainActor`, `insertChallenge` and `owner` helpers. Seed rows with `owner` inserts that set `attempts`, `state` and `created_at` (extend `ownerChallenge` with an optional `attempts` argument, default 0):
   - `is 0 below the cap and counts attempts across accounts`: accounts A and B each have a failed `phone_attach` challenge for phone P with 4 attempts. A wait call on A's own open challenge for P (0 attempts) returns 0. After B gets another row with 2 attempts (S = 10), it returns a value > 0.
@@ -60,6 +61,7 @@
   - `verified challenges and rows older than 24 h do not count`: a `verified` row with 4 attempts and a 25 h old failed row with 10 attempts → 0.
   - `staff_step_up challenges are not capped`: the caller's own `staff_step_up` challenge (needs a `branchId`; copy how existing tests seed staff rows) with 10 failed staff rows for the same phone → 0.
   - `another account's challenge id reads nothing`: B calls with A's challenge id while A's phone is at the cap → 0.
+  - `a dead challenge reads nothing`: the caller's own failed (or expired) `phone_attach` challenge for P with P at the cap → 0.
   - `unauthenticated callers are refused`: copy the existing `UNAUTHENTICATED` test pattern for `sms_issue_wait`, if there is one.
 - [ ] **Step 2: Run the tests and watch them fail**
   - Run: `./node_modules/.bin/vitest run --project db tests/integration/db/sms-challenges.test.ts`
@@ -85,7 +87,10 @@
 - Consumes: `app.sms_check_wait(p_challenge uuid, p_max integer)` from Task 1.
 - `beginAttempt(tx, id, purpose)` keeps its signature. After the existing purpose check (NOT_FOUND) and before the `attempts + 1` update, it runs `select app.sms_check_wait(${id}::uuid, ${MAX_FAILED_CHECKS_PER_DAY}) as wait` and throws `new RetryableError('RATE_LIMITED', wait, 'Too many code checks')` when wait > 0. The gate and the increment are in the same prepare transaction.
 
-- [ ] **Step 1: Write the failing tests** in `phone-challenge.test.ts`:
+- [ ] **Step 1: Write the failing tests** in `phone-challenge.test.ts`. Two seeding rules apply:
+  - **Seeded rows:** rows seeded to raise the count must have `created_at` between 1 h and 24 h ago. Rows from the last hour count toward the per-phone `MAX_PER_HOUR = 5` send cap and would block the issues the test needs. Rows made through real issues in the test count too, so keep to at most 5 real issues per phone per test, or seed instead.
+  - **Same-key retries:** the request hash includes the code, so a same-key retry must send the same code (otherwise 409). A rate-limited verify that is later retried under its key must already send `123456`.
+
   - Rewrite the test `a check that times out answers SMS_UNAVAILABLE; once the provider has approved…` (around line 482):
     - `fake.failNext('SMS_UNAVAILABLE')` → verify answers 503 `SMS_UNAVAILABLE`.
     - The challenge is `{ state: 'failed', attempts: 1 }`.
@@ -99,7 +104,9 @@
     - A makes 5 wrong checks (its challenge fails at the attempt cap), B issues and makes 5 wrong checks, then account C issues for P.
     - C's verify answers 429 `RATE_LIMITED` with a `retry-after` header > 0, with no provider call (`count('check')` unchanged).
     - C's challenge stays `{ state: 'open', attempts: 0 }`.
-    - The same key, once the window has passed (age the rows with an `owner` update of `created_at` by 25 h), answers 200 with `123456`.
+    - C's rate-limited verify sends `123456`.
+    - Age only A's and B's rows by 25 h with an `owner` update of `created_at`. The same key then answers 200 and binds P to C.
+    - A and B may be seeded rows instead of real issues, if the hourly send cap gets in the way.
   - New `the cap counts unregistered numbers the same way (D181)`: the same sequence on an unregistered number. The 11th check answers 429 `RATE_LIMITED`, as for a registered one.
   - New `concurrent checks across accounts never pass the cap`:
     - Seed P to 9 counted attempts with `owner` inserts (failed rows).
@@ -117,9 +124,34 @@
   - `git add apps/api/src/sms apps/api/src/routes/phone.ts apps/api/src/routes/staff.ts apps/api/test`
   - Message: `feat(api): cap wrong codes per number; a timed-out check ends the challenge (D198)`
 
-The mobile app needs no change. `apps/mobile/src/auth/useActions.ts:10-14` already mints a new key after `SMS_UNAVAILABLE`, and `CHALLENGE_EXPIRED` already reads "The code expired. Request a new one." Run the mobile suite once anyway (`cd apps/mobile && ./node_modules/.bin/jest --forceExit`; 18 suites / 117 tests expected).
+### Task 3: App message after a timed-out check
 
-### Task 3: Decision and docs
+A timed-out check now ends the challenge, but today both verify screens show the `SMS_UNAVAILABLE` copy ("We cannot send an SMS right now. Try again in a moment."). That invites a retry that can only answer `CHALLENGE_EXPIRED`. Following the owner's answer "Ask for a new code", the verify step says at once that a new code is needed. `useActions.ts:10-14` already mints a new key after `SMS_UNAVAILABLE`, so key handling needs no change.
+
+**Files:**
+- Modify: `packages/strings/src/catalog.en.ts` and `catalog.he.ts`: add `'phone.checkFailed'`.
+  - English: `'We could not check the code. Request a new one.'`
+  - Hebrew, gendered with `g(...)` like `staff.codeExpired`:
+    - masculine: `'לא הצלחנו לבדוק את הקוד. בקש קוד חדש.'`
+    - feminine: `'לא הצלחנו לבדוק את הקוד. בקשי קוד חדש.'`
+    - unspecified: `'לא הצלחנו לבדוק את הקוד. בקש/י קוד חדש.'`
+  - Mark the Hebrew for the pending copy review the way other new strings are marked, if there is such a marker.
+- Modify: `apps/mobile/src/app/(onboarding)/phone.tsx` (the `verify` catch) and `apps/mobile/src/app/staff-step-up.tsx` (the `verify` catch): when the error is an API problem with code `SMS_UNAVAILABLE`, show `t('phone.checkFailed')`; otherwise keep `errorText(e)`. The issue (`send`) paths are unchanged.
+- Test: `apps/mobile/test/screens/phone.test.tsx` and `staffStepUp.test.tsx`
+
+- [ ] **Step 1: Write the failing tests**, one per screen: `a check that cannot be completed asks for a new code`. Mock verify to reject with an `SMS_UNAVAILABLE` problem, enter a code and press verify, and expect the `phone.checkFailed` text with the resend button present.
+- [ ] **Step 2: Run the tests and watch them fail**
+  - Run: `cd apps/mobile && ./node_modules/.bin/jest --forceExit test/screens/phone.test.tsx test/screens/staffStepUp.test.tsx`
+  - Expected: FAIL (the SMS_UNAVAILABLE copy is shown).
+- [ ] **Step 3: Implement the edits** listed under Files.
+- [ ] **Step 4: Run the tests and watch them pass**
+  - Run: the whole mobile suite (`cd apps/mobile && ./node_modules/.bin/jest --forceExit`) and `npx -y pnpm@12.4.1 typecheck` from the root.
+  - Expected: all PASS (18 suites; 117 tests before, plus 2) and exit 0. If a strings catalog parity test exists, it passes.
+- [ ] **Step 5: Commit**
+  - `git add packages/strings/src apps/mobile/src/app apps/mobile/test/screens`
+  - Message: `feat(mobile): a check that cannot complete asks for a new code (D198)`
+
+### Task 4: Decision and docs
 
 **Files:**
 - Modify: `docs/DECISIONS.md`: add the row `| D198 | SMS check cap and timeout | Explicit user answers, 2026-10-23; builds on D181, D197 | … |`. Its text covers:
