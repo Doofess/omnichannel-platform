@@ -31,8 +31,11 @@ export const DeskRequestBody = z.strictObject({
 });
 export type DeskRequestBody = z.output<typeof DeskRequestBody>;
 
-/** The member the staff member was shown; approval binds that member only. */
-export const DeskApproveBody = z.strictObject({ member_id: ID });
+/** The subjects the staff member was shown for the request's phone (null = none shown); at least one is required.
+ *  Approval binds that member and/or verifies that staff member's phone, and only if they are still current (D203). */
+export const DeskApproveBody = z
+  .strictObject({ member_id: ID.nullable(), staff_id: ID.nullable() })
+  .refine((b) => b.member_id !== null || b.staff_id !== null, { message: 'A member or a staff member is required.' });
 export type DeskApproveBody = z.output<typeof DeskApproveBody>;
 
 export const PreferencesBody = z

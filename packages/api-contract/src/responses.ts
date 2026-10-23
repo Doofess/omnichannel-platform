@@ -100,13 +100,15 @@ export const DeskRequestWithdrawn = z.object({ state: open(['withdrawn']) });
 export type DeskRequestWithdrawn = z.output<typeof DeskRequestWithdrawn>;
 
 /** One waiting request as the receptionist or manager sees it. `member` is the branch's registered member for the
- *  phone, or null when the phone names none. */
+ *  phone, or null when the phone names none; `staff` is the organization's staff member recorded with the phone
+ *  (active, with a live grant in the branch, not linked to another account), or null (D203). */
 export const DeskRequestItem = z.object({
   id: z.string(),
   phone_e164: z.string(),
   requested_at: z.string(),
   reference: z.string(),
   member: z.object({ id: z.string(), display_name: z.string() }).nullable(),
+  staff: z.object({ id: z.string(), display_name: z.string() }).nullable(),
   version: z.number().int(),
 });
 export type DeskRequestItem = z.output<typeof DeskRequestItem>;
@@ -116,7 +118,8 @@ export type DeskRequestList = z.output<typeof DeskRequestList>;
 
 export const DeskDecision = z.object({
   state: open(['approved', 'declined']),
-  member_id: z.string().optional(),
+  member_id: z.string().nullable().optional(),
+  staff_id: z.string().nullable().optional(),
 });
 export type DeskDecision = z.output<typeof DeskDecision>;
 

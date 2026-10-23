@@ -25,8 +25,10 @@ const meAs = (role: string) => ({
 });
 const rows = {
   items: [
-    { id: 'r1', phone_e164: '+972500000001', requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3', member: { id: 'm1', display_name: 'Dana Levi' }, version: 1 },
-    { id: 'r2', phone_e164: '+972500000002', requested_at: '2026-10-23T09:00:00Z', reference: 'D4E5F6', member: null, version: 1 },
+    { id: 'r1', phone_e164: '+972500000001', requested_at: '2026-10-23T08:00:00Z', reference: 'A1B2C3', member: { id: 'm1', display_name: 'Dana Levi' }, staff: null, version: 1 },
+    { id: 'r2', phone_e164: '+972500000002', requested_at: '2026-10-23T09:00:00Z', reference: 'D4E5F6', member: null, staff: null, version: 1 },
+    { id: 'r3', phone_e164: '+972500000003', requested_at: '2026-10-23T10:00:00Z', reference: '112233', member: null, staff: { id: 's1', display_name: 'Noa Trainer' }, version: 2 },
+    { id: 'r4', phone_e164: '+972500000004', requested_at: '2026-10-23T11:00:00Z', reference: '445566', member: { id: 'm4', display_name: 'Eli Cohen' }, staff: { id: 's4', display_name: 'Eli Cohen' }, version: 1 },
   ],
 };
 
@@ -44,13 +46,23 @@ beforeEach(() => {
 });
 afterEach(() => jest.restoreAllMocks());
 
-it('lists the rows, and Approve is disabled without a member', async () => {
+it('lists the rows, and Approve is disabled without a member or a staff match', async () => {
   await renderScreen(<DeskApprovals />, meAs('receptionist'));
   expect(await screen.findByText('Dana Levi')).toBeTruthy();
-  expect(screen.getByText(he('desk.noMember'))).toBeTruthy();
+  expect(screen.getByText(he('desk.noMatch'))).toBeTruthy();
   expect(screen.getByTestId('desk-approve-r1')).toBeEnabled();
   expect(screen.getByTestId('desk-approve-r2')).toBeDisabled();
+  expect(screen.getByTestId('desk-approve-r3')).toBeEnabled();
   expect(mockApi.listDeskRequests).toHaveBeenCalledWith(PILOT_BRANCH, 'receptionist');
+});
+
+it('shows the staff name with a Staff badge, and the badge beside a member who is also staff', async () => {
+  await renderScreen(<DeskApprovals />, meAs('receptionist'));
+  expect(await screen.findByText('Noa Trainer')).toBeTruthy();
+  expect(screen.getByTestId('desk-staff-badge-r3')).toHaveTextContent(he('desk.staffBadge'));
+  expect(screen.getByTestId('desk-staff-badge-r4')).toBeTruthy();
+  expect(screen.queryByTestId('desk-staff-badge-r1')).toBeNull();
+  expect(screen.queryByTestId('desk-staff-badge-r2')).toBeNull();
 });
 
 it('shows each row reference in an LTR isolate', async () => {
@@ -81,7 +93,39 @@ it('approving confirms, then sends the member id', async () => {
     expect(mockApi.approveDeskRequest).toHaveBeenCalledWith(
       PILOT_BRANCH,
       'r1',
-      { member_id: 'm1' },
+      { member_id: 'm1', staff_id: null },
+      { idempotencyKey: expect.any(String) },
+      'receptionist',
+    ),
+  );
+});
+
+it('approving a staff-only row sends the staff id and no member id', async () => {
+  autoConfirm();
+  mockApi.approveDeskRequest.mockResolvedValue({ state: 'approved', staff_id: 's1' });
+  await renderScreen(<DeskApprovals />, meAs('receptionist'));
+  await fireEvent.press(await screen.findByTestId('desk-approve-r3'));
+  await waitFor(() =>
+    expect(mockApi.approveDeskRequest).toHaveBeenCalledWith(
+      PILOT_BRANCH,
+      'r3',
+      { member_id: null, staff_id: 's1' },
+      { idempotencyKey: expect.any(String) },
+      'receptionist',
+    ),
+  );
+});
+
+it('approving a member who is also staff sends both ids as shown', async () => {
+  autoConfirm();
+  mockApi.approveDeskRequest.mockResolvedValue({ state: 'approved', member_id: 'm4', staff_id: 's4' });
+  await renderScreen(<DeskApprovals />, meAs('receptionist'));
+  await fireEvent.press(await screen.findByTestId('desk-approve-r4'));
+  await waitFor(() =>
+    expect(mockApi.approveDeskRequest).toHaveBeenCalledWith(
+      PILOT_BRANCH,
+      'r4',
+      { member_id: 'm4', staff_id: 's4' },
       { idempotencyKey: expect.any(String) },
       'receptionist',
     ),

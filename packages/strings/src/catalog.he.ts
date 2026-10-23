@@ -95,7 +95,8 @@ export const he: Record<StringKey, HeEntry> = {
   'desk.open': 'ממתינים לאישור', // draft copy
   'desk.title': 'ממתינים לאישור', // draft copy
   'desk.empty': 'אף אחד לא ממתין לאישור.', // draft copy
-  'desk.noMember': 'אין מנוי עם המספר הזה', // draft copy
+  'desk.noMatch': 'לא נמצאו מנוי או איש צוות עם הטלפון הזה', // draft copy
+  'desk.staffBadge': 'צוות', // draft copy
   'desk.approve': 'אישור', // draft copy
   'desk.decline': 'דחייה', // draft copy
   'desk.confirmApprove': 'לאשר את {name}? יש לבדוק תעודה מזהה ושבמסך מופיע {reference}.', // draft copy
