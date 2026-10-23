@@ -109,7 +109,7 @@ async function loadBatch(tx: Tx, id: string): Promise<Record<string, unknown> | 
 
 /**
  * Manager review and approval of an import validation report (Q19, D140). Mounted at /api/v1 behind the auth and
- * acting-role middleware, so the acting role has a live grant and step-up. Applying the import stays an operator
+ * acting-role middleware, so the acting role has a live grant and a verified staff phone. Applying the import stays an operator
  * command. The batch is looked up through RLS inside the acting branch: another branch's batch is NOT_FOUND.
  */
 export function importRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
