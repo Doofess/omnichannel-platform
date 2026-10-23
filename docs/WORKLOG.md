@@ -565,3 +565,19 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** merge this PR; then the build order discussion (couples workouts, then D207-D209, then D210-D212).
 
 **Branch:** `docs/agents-dedupe`.
+
+## 2026-10-24 — Claude: D213-D214 (membership expiry details, colour palette)
+
+**Changed:** `docs/DECISIONS.md` (D213, D214), `docs/pilot/README.md` (D206 open items closed except the D205 inference; D210 proposals marked confirmed), `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** the user's answers on 2026-10-24 to four questions: membership expiry set by "Managers only", "Inclusive", "Keep the manual switch"; colours "Accept proposal". Recorded as D213 and D214; D206 and D210 rows unchanged.
+
+**Codex:** no code changed. The couples-workout plan should use D213 for membership checks: active means the manager switch is on and the expiry date (inclusive) has not passed.
+
+**Verification:** docs only; all edited files stay LF-only; manifest refreshed with `node scripts/update-manifest.mjs`.
+
+**Open:** the D205 inference (a couples booking needs a valid couples workout from both partners, both active; overlap, move, hand-off and cancel apply to both) is not yet confirmed by the user. D214 leaves the picker placement, Hebrew colour names and manager default choice as proposals.
+
+**Next:** plan the couples-workout subsystem (D205, D206, D213).
+
+**Branch:** `docs/d213-d214`.

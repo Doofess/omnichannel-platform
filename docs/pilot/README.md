@@ -60,7 +60,8 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 
 - **Couples workouts (D205, first pilot):** consultants and managers link two members as a couple, one partner at a time, with one assigned trainer for the couple. Couples workouts are counted separately from personal workouts and priced differently; the couple buys a package together and each partner's couples count is credited. One couples session uses one couples workout from each partner. Staff book it under the usual role rules and either partner may self-book with the couple's trainer; both are notified. Unlinking needs no future couples session booked; leftover couples workouts stay with each member until they are linked again. Needs its own subsystem plan (data model, booking, import columns).
 - **Membership status (D206):** a member is active while their gym membership is active; staff enter the membership expiry date manually on the member's profile. Without an active membership no personal or couples workout can be booked for them; existing appointments stay (D098). Plans and prices are reference only ([BRANCH_INFORMATION.md](../BRANCH_INFORMATION.md#membership-plans--user-supplied-october-23-2026)); the app does no membership billing.
-- Open: the couples-booking credit rule after relinking (Claude inference in D205), which roles set the membership expiry, inclusive expiry date, and a manual inactive switch beside the date.
+- **Membership expiry details (D213):** only managers set or change the expiry date; it is inclusive (Asia/Jerusalem, like D135); the manual active/inactive switch stays beside it (for example a frozen membership), and a member is active only while the switch is on and the date has not passed.
+- Open: the couples-booking credit rule after relinking (Claude inference in D205).
 
 ## Trainer and consultant profile cards — D207, October 23, 2026
 
@@ -90,7 +91,7 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 ## Personal appointment colours and glass — D210/D211, October 23, 2026
 
 - Each appointment type has its own default colour. Every user can recolour a type for themselves and a single appointment; single appointment beats personal type colour beats default. Colours are private, never notify, and never carry meaning alone.
-- Proposals to confirm ([research](../research/APPOINTMENT_COLOURS.md)): six named colours (Blue, Teal, Violet, Orange, Berry, Graphite) in a grid, no free wheel; defaults Personal = Blue, Couples = Teal, Consultant = Berry; tinted blocks with a coloured leading bar.
+- Confirmed (D214, [research](../research/APPOINTMENT_COLOURS.md)): six named colours (Blue, Teal, Violet, Orange, Berry, Graphite) in a grid, no free wheel; defaults Personal = Blue, Couples = Teal, Consultant = Berry; tinted blocks with a coloured leading bar. Picker placement, Hebrew colour names and managers' choice of type defaults remain proposals.
 - Glass (D211): tab bar, headers, sheets and floating buttons use Liquid Glass on supporting iPhones and blur elsewhere; buttons and cards get soft highlight, shadow and press animation. Reduce-transparency and reduce-motion settings are respected.
 
 ## Israeli holidays on the calendar — D212, October 23, 2026
