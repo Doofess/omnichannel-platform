@@ -41,6 +41,7 @@ export const en = {
   'phone.resend': 'Resend code',
   'phone.changeNumber': 'Change number',
   'phone.wrongCode': 'The code is wrong. Check it and try again.',
+  'phone.checkFailed': 'We could not check the code. Request a new one.',
 
   'pending.title': 'Your account is awaiting approval',
   'pending.body':

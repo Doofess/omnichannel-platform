@@ -206,3 +206,13 @@ it('never logs the code or the tokens', async () => {
   expect(logged).not.toContain('access-secret');
   expect(logged).not.toContain('refresh-secret');
 });
+
+it('a check that cannot be completed asks for a new code', async () => {
+  mockApi.verifyPhoneChallenge.mockRejectedValue(new ApiProblem({ status: 503, code: 'SMS_UNAVAILABLE', message: 'x' }));
+  await toCodeStep();
+  await enterCode();
+  await fireEvent.press(screen.getByTestId('verify'));
+  expect(await screen.findByText(he('phone.checkFailed'))).toBeTruthy();
+  expect(screen.getByTestId('resend')).toBeTruthy();
+  expect(mockApi.checkAdmission).not.toHaveBeenCalled();
+});

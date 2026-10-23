@@ -69,6 +69,11 @@ export const he: Record<StringKey, HeEntry> = {
     'הקוד שגוי. בדקי אותו ונסי שוב.',
     'הקוד שגוי. בדוק/י אותו ונסה/י שוב.',
   ), // draft copy
+  'phone.checkFailed': g(
+    'לא הצלחנו לבדוק את הקוד. בקש קוד חדש.',
+    'לא הצלחנו לבדוק את הקוד. בקשי קוד חדש.',
+    'לא הצלחנו לבדוק את הקוד. בקש/י קוד חדש.',
+  ), // draft copy
 
   'pending.title': 'החשבון ממתין לאישור', // verbatim (S-03 title)
   'pending.body': g(

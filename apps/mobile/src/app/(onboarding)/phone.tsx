@@ -2,7 +2,7 @@ import type { SessionTokens } from '@omni/api-contract';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { adoptSession } from '../../auth/adoptSession';
-import { isRateLimited, retryAfter, useErrorText } from '../../auth/errors';
+import { isApiProblem, isRateLimited, retryAfter, useErrorText } from '../../auth/errors';
 import { LtrSentence } from '../../auth/LtrSentence';
 import { normalizePhone, secondsUntil } from '../../auth/phone';
 import { useIdempotentCall, useSingleFlight } from '../../auth/useActions';
@@ -82,7 +82,8 @@ export default function Phone() {
           verified.current = { session: undefined, adopted: true };
         }
       } catch (e) {
-        setError(errorText(e));
+        // The server ended the challenge: the outcome of the check is unknown, so only a new code can go on (D198).
+        setError(isApiProblem(e) && e.code === 'SMS_UNAVAILABLE' ? t('phone.checkFailed') : errorText(e));
         return;
       }
       const outcome = await checkAdmission();
