@@ -484,17 +484,18 @@ describe('booking RLS: workout_packages update and guard', () => {
     const w = await world();
     const r = await seedStaffActor(w.b, 'receptionist', { write: true });
     const rows = await dry(w.b, r, (tx) =>
-      tx`update app.workout_packages set count = count + 1 where id = ${w.packageId} returning id`);
+      tx`update app.workout_packages set used = used where id = ${w.packageId} returning id`);
     expect(rows).toHaveLength(0);
   });
 
-  it('manager and consultant keep package updates, including the count', async () => {
+  // The count itself is guarded since the member-administration migration (member-admin.test.ts); this pins the policy.
+  it('manager and consultant keep package updates', async () => {
     const w = await world();
     const m = await seedStaffActor(w.b, 'manager', { write: true });
     const c = await seedStaffActor(w.b, 'consultant', { write: true });
     for (const actor of [m, c]) {
       const rows = await dry(w.b, actor, (tx) =>
-        tx`update app.workout_packages set count = count + 1 where id = ${w.packageId} returning id`);
+        tx`update app.workout_packages set used = used where id = ${w.packageId} returning id`);
       expect(rows).toHaveLength(1);
     }
   });
@@ -1104,7 +1105,7 @@ describe('booking RLS: workout_packages, remaining predicates', () => {
     for (const role of ['manager', 'consultant'] as const) {
       const nw = await seedStaffActor(w.b, role, { write: false });
       const rows = await dry(w.b, nw, (tx) =>
-        tx`update app.workout_packages set count = count + 1 where id = ${w.packageId} returning id`);
+        tx`update app.workout_packages set used = used where id = ${w.packageId} returning id`);
       expect(rows).toHaveLength(0);
     }
   });
@@ -1118,14 +1119,16 @@ describe('booking RLS: credit_ledger, remaining predicates', () => {
     values (${w.b.orgId}, ${w.b.branchId}, ${w.member.memberId}, ${w.packageId}, 'opening', 1, 'test',
             ${actor.accountId}, ${actor.staffId!}, ${actor.role}, ${operationId})`;
 
-  it('opening entries: staff with a write grant pass the policy (the unique index stops this duplicate); trainers, ungranted staff and members do not', async () => {
+  it('opening entries: a consultant or manager with a write grant passes the policy (the unique index stops this duplicate); receptionists, trainers, ungranted staff and members do not', async () => {
     const w = await world();
     const operationId = await seedOperation(w.b);
-    for (const role of ['consultant', 'receptionist'] as const) {
+    for (const role of ['consultant', 'manager'] as const) {
       const ok = await seedStaffActor(w.b, role, { write: true });
       await expectSqlState(
         dry(w.b, ok, openingRow(w, ok, operationId)), '23505', 'credit_ledger_one_opening_per_package_key');
     }
+    const receptionist = await seedStaffActor(w.b, 'receptionist', { write: true });
+    await expectSqlState(dry(w.b, receptionist, openingRow(w, receptionist, operationId)), '42501');
     await expectSqlState(dry(w.b, w.trainer, openingRow(w, w.trainer, operationId)), '42501');
     const nw = await seedStaffActor(w.b, 'consultant', { write: false });
     await expectSqlState(dry(w.b, nw, openingRow(w, nw, operationId)), '42501');
