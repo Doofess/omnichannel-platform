@@ -1,11 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey, type JWK } from 'jose';
-import { createApp, type AppDeps, type SmsVerifyClient } from '../../src/app.js';
+import { createApp, type AppDeps } from '../../src/app.js';
 import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
 import { createDb } from '../../src/db/client.js';
 import type { Env } from '../../src/env.js';
 import { ok } from '../../src/http/respond.js';
-import { FakeVerifyClient } from '../../src/sms/verify-client.js';
+import { FakeCodeSender, type CodeSender } from '../../src/sms/code-sender.js';
 import { owner } from '../../../../tests/integration/db/support/db.js';
 import {
   seedAccount,
@@ -84,15 +84,20 @@ export const testEnv: Env = {
   APPLE_ENABLED: false,
 };
 
-/** `fake` is the FakeVerifyClient behind `verify` unless the caller passes its own `verify`. */
+/** Generated per test run; never a committed secret. */
+export const testCodeKey = randomBytes(32);
+
+/** `fake` is the FakeCodeSender behind `codeSender` unless the caller passes its own. The generator is fixed at 123456. */
 export function testApp(overrides: Partial<AppDeps> = {}) {
-  const fake = new FakeVerifyClient();
-  const verify: SmsVerifyClient = overrides.verify ?? fake;
+  const fake = new FakeCodeSender();
+  const codeSender: CodeSender = overrides.codeSender ?? fake;
   const deps: AppDeps = {
     env: testEnv,
     db: createDb(API_DATABASE_URL, { max: 4 }),
     verifyJwt: createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks: localJwks }),
-    verify,
+    codeSender,
+    codeKey: testCodeKey,
+    newCode: () => '123456',
     smsIssueFloorMs: 0,
     ...overrides,
   };
@@ -101,5 +106,5 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
   // so they also show that the app-wide guard covers a route added after createApp.
   app.get('/api/v1/branches/:branch_id/whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
   app.get('/api/v1/me/_whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
-  return { app, db: deps.db, deps, verify, fake, signToken };
+  return { app, db: deps.db, deps, codeSender, fake, signToken };
 }

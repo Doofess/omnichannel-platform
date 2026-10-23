@@ -8,39 +8,40 @@ const BASE = {
   REQUEST_DIGEST_KEY: 'k'.repeat(32),
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
 };
-const TWILIO = {
-  TWILIO_ACCOUNT_SID: 'ACtest',
-  TWILIO_AUTH_TOKEN: 'token',
-  TWILIO_VERIFY_SERVICE_SID: 'VAtest',
-};
+const KEY = randomBytes(32).toString('base64');
 
 describe('VERIFY_MODE', () => {
-  it('twilio with all three variables parses', () => {
-    const env = parseEnv({ ...BASE, VERIFY_MODE: 'twilio', ...TWILIO });
-    expect(env.VERIFY_MODE).toBe('twilio');
-    expect(env.TWILIO_VERIFY_SERVICE_SID).toBe('VAtest');
+  it('whatsapp with a code key parses', () => {
+    const env = parseEnv({ ...BASE, VERIFY_MODE: 'whatsapp', VERIFY_CODE_KEY: KEY });
+    expect(env.VERIFY_MODE).toBe('whatsapp');
+    expect(env.VERIFY_CODE_KEY).toBe(KEY);
   });
 
-  it.each(['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_VERIFY_SERVICE_SID'] as const)(
-    'twilio without %s is rejected',
-    (missing) => {
-      const source: Record<string, string> = { ...BASE, VERIFY_MODE: 'twilio', ...TWILIO };
-      delete source[missing];
-      expect(() => parseEnv(source)).toThrow(missing);
+  it.each(['whatsapp', 'dev'] as const)('%s without VERIFY_CODE_KEY is rejected', (mode) => {
+    expect(() => parseEnv({ ...BASE, VERIFY_MODE: mode })).toThrow(/VERIFY_CODE_KEY/);
+  });
+
+  it.each(['', 'not base64 !!', randomBytes(16).toString('base64')])(
+    'a VERIFY_CODE_KEY of %j (empty, not base64 or under 32 bytes) is rejected',
+    (key) => {
+      expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'whatsapp', VERIFY_CODE_KEY: key })).toThrow(/VERIFY_CODE_KEY/);
     },
   );
 
-  it('twilio with an empty variable is rejected', () => {
-    expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'twilio', ...TWILIO, TWILIO_AUTH_TOKEN: '' })).toThrow();
+  it('the retired value twilio is rejected, and stale TWILIO_* variables are ignored', () => {
+    expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'twilio' })).toThrow();
+    const env = parseEnv({ ...BASE, VERIFY_MODE: 'disabled', TWILIO_AUTH_TOKEN: 'old', TWILIO_ACCOUNT_SID: 'ACold' });
+    expect(env.VERIFY_MODE).toBe('disabled');
+    expect(env).not.toHaveProperty('TWILIO_AUTH_TOKEN');
   });
 
-  it('dev without VERCEL_ENV parses', () => {
-    expect(parseEnv({ ...BASE, VERIFY_MODE: 'dev' }).VERIFY_MODE).toBe('dev');
+  it('dev with a code key and without VERCEL_ENV parses', () => {
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'dev', VERIFY_CODE_KEY: KEY }).VERIFY_MODE).toBe('dev');
   });
 
   it('dev with VERCEL_ENV set is rejected (any Vercel deployment)', () => {
     for (const vercel of ['production', 'preview', 'development']) {
-      expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'dev', VERCEL_ENV: vercel })).toThrow(/VERIFY_MODE/);
+      expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'dev', VERIFY_CODE_KEY: KEY, VERCEL_ENV: vercel })).toThrow(/VERIFY_MODE/);
     }
   });
 
@@ -48,7 +49,7 @@ describe('VERIFY_MODE', () => {
     expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'supabase' })).toThrow();
   });
 
-  it('disabled and fake parse without Twilio variables', () => {
+  it('disabled and fake parse without a code key', () => {
     expect(parseEnv({ ...BASE, VERIFY_MODE: 'disabled' }).VERIFY_MODE).toBe('disabled');
     expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake' }).VERIFY_MODE).toBe('fake');
   });

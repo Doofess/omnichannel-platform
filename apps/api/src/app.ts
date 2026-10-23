@@ -20,17 +20,22 @@ import { standingSeriesRoutes } from './routes/standing-series.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionInfo } from './auth/session.js';
-import type { SmsVerifyClient } from './sms/verify-client.js';
+import type { CodeSender } from './sms/code-sender.js';
 
 export type { JwtVerifier } from './auth/jwt.js';
 
-export type { SmsVerifyClient } from './sms/verify-client.js';
+export type { CodeSender } from './sms/code-sender.js';
 
 export interface AppDeps {
   env: Env;
   db: Db;
   verifyJwt: JwtVerifier;
-  verify: SmsVerifyClient;
+  /** Delivers phone codes (D200). */
+  codeSender: CodeSender;
+  /** HMAC key for code digests (VERIFY_CODE_KEY). */
+  codeKey: Buffer;
+  /** Makes a code; tests and `dev` fix it, `whatsapp` uses newCode. */
+  newCode: () => string;
   now?: () => Date;
   /** Overrides ISSUE_RESPONSE_FLOOR_MS (tests use 0). */
   smsIssueFloorMs?: number;
