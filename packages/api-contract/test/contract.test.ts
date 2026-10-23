@@ -80,11 +80,11 @@ describe('response schemas tolerate additive server changes', () => {
     passkey_enrollment_available: false,
   };
 
-  it('Me carries the verified phone as a string or null, and requires the field', () => {
+  it('Me carries the verified phone as a string or null; a server without the field (rollback) parses as null', () => {
     expect(Me.parse({ ...me, verified_phone_e164: '+972500001234' }).verified_phone_e164).toBe('+972500001234');
     expect(Me.parse(me).verified_phone_e164).toBeNull();
     const { verified_phone_e164: _omitted, ...without } = me;
-    expect(Me.safeParse(without).success).toBe(false);
+    expect(Me.parse(without).verified_phone_e164).toBeNull();
   });
 
   it('Me parses a branch with no admission', () => {

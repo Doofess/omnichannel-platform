@@ -282,14 +282,8 @@ max_frequency = "60s"
 # enabled = true
 # uri = "pg-functions://<database>/<schema>/<hook_name>"
 
-# Production sends through Twilio Verify; the secrets come from the environment, never from this file.
-# [auth.sms.twilio_verify]
-# enabled = true
-# account_sid = "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_ACCOUNT_SID)"
-# message_service_sid = "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_MESSAGE_SERVICE_SID)"
-# auth_token = "env(SUPABASE_AUTH_SMS_TWILIO_VERIFY_AUTH_TOKEN)"
-
-# Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
+# D197: no SMS provider and no Send SMS hook may be set here, locally or hosted. The API sends and checks codes
+# through Twilio Verify itself (apps/api/src/sms/verify-client.ts). apps/api/test/supabase-config.test.ts enforces it.
 [auth.sms.twilio]
 enabled = false
 account_sid = ""
