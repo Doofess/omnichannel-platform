@@ -412,3 +412,32 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 - The obsolete `GymBro - Twilio` 1Password item is left in place until the owner decides.
 
 **Next action:** merge the PR after CI; then the owner's Meta setup.
+
+## October 23, 2026 — Claude — couples workouts and membership status recorded (D205-D206)
+
+**Recorded (user answers, this session):**
+- D205, couples workouts, first pilot:
+  - Consultants and managers link two members, one partner at a time.
+  - The couple has one assigned trainer.
+  - Couples counts are separate from personal workouts, with a different per-workout price.
+  - The couple buys a package together and each partner's count is credited. Each session uses one couples workout from each partner.
+  - Staff or either partner books.
+  - An unlink keeps leftover counts with each member, unusable until that member is relinked. Claude asked about one shared count; the user's unlink answer means counts follow each member.
+- D206, membership status:
+  - A member is active while their gym membership is.
+  - Staff enter the membership expiry date manually.
+  - With no active membership, no personal or couples workout can be booked; existing appointments stay (D098).
+- The gym's five membership plans are recorded verbatim in `docs/BRANCH_INFORMATION.md` as reference only. The app does no membership billing.
+- The pilot README gains a D205/D206 section.
+- D203-D204 are reserved for plan 13, which is in progress on `feat/verification-cleanup`.
+
+**Open (to ask when planning the couples subsystem):**
+- The Claude inference that a couples booking needs a valid couples workout from both partners (relinked partners can hold different counts).
+- Which staff roles set the membership expiry.
+- Whether the expiry date is inclusive (proposed yes, as D135).
+- Whether a manual inactive switch remains beside the date.
+- What "for 60 months" means for plans 1 and 2.
+- Whether plans 4 and 5 carry the registration fee.
+- Import template columns: couples counts, partner link, couple trainer, membership expiry.
+
+**Verification:** docs only; no code changed.
