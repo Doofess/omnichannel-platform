@@ -11,70 +11,66 @@ const g = (masculine: string, feminine: string, slash: string): Record<Form, str
   slash,
 });
 
-// "verbatim" = wording from docs/pilot/SCREEN_JOURNEYS.md; everything else is "// draft copy".
+// "verbatim" = wording from docs/pilot/SCREEN_JOURNEYS.md; the rest is the final copy from the app wording research (D204).
 export const he: Record<StringKey, HeEntry> = {
-  'common.retry': g('נסה שוב', 'נסי שוב', 'נסה/י שוב'), // draft copy
-  'common.cancel': 'ביטול', // draft copy
-  'common.continue': 'המשך', // draft copy
-  'common.back': 'חזרה', // draft copy
-  'common.loading': 'טוען…', // draft copy
+  'common.retry': 'ניסיון חוזר',
+  'common.cancel': 'ביטול',
+  'common.continue': 'המשך',
+  'common.back': 'חזרה',
+  'common.loading': 'טוען…',
   'common.networkError': g(
-    'אין חיבור. בדוק את החיבור לאינטרנט ונסה שוב.',
-    'אין חיבור. בדקי את החיבור לאינטרנט ונסי שוב.',
-    'אין חיבור. בדוק/י את החיבור לאינטרנט ונסה/י שוב.',
-  ), // draft copy
-  'common.unexpectedError': g('משהו השתבש. נסה שוב.', 'משהו השתבש. נסי שוב.', 'משהו השתבש. נסה/י שוב.'), // draft copy
-  'common.tryAgainIn': g(
-    'נסה שוב בעוד {seconds} שניות',
-    'נסי שוב בעוד {seconds} שניות',
-    'נסה/י שוב בעוד {seconds} שניות',
-  ), // draft copy
+    'אין חיבור לאינטרנט. בדוק את החיבור ונסה שוב.',
+    'אין חיבור לאינטרנט. בדקי את החיבור ונסי שוב.',
+    'אין חיבור לאינטרנט. בדוק/י את החיבור ונסה/י שוב.',
+  ),
+  'common.unexpectedError': g('משהו השתבש. נסה שוב.', 'משהו השתבש. נסי שוב.', 'משהו השתבש. נסה/י שוב.'),
+  'common.tryAgainIn': 'אפשר לנסות שוב בעוד {seconds} שנ׳',
 
   'signIn.title': 'כניסה', // verbatim (S-01 title)
   'signIn.google': 'המשך עם Google', // verbatim
   'signIn.apple': 'המשך עם Apple', // verbatim
   'signIn.emailPassword': 'כניסה עם אימייל וסיסמה', // verbatim
   'signIn.signUp': 'הרשמה', // verbatim
-  'signIn.email': 'אימייל', // draft copy
-  'signIn.password': 'סיסמה', // draft copy
-  'signIn.submit': 'כניסה', // draft copy
-  'signIn.forgotPassword': 'שכחת סיסמה?', // draft copy
-  'signIn.resetSent': 'אם האימייל רשום אצלנו, שלחנו אליו קישור לאיפוס הסיסמה.', // draft copy
+  'signIn.email': 'אימייל',
+  'signIn.password': 'סיסמה',
+  'signIn.submit': 'כניסה',
+  'signIn.forgotPassword': 'שכחת סיסמה?',
+  'signIn.resetSent': 'אם האימייל רשום אצלנו, שלחנו אליו קישור לאיפוס הסיסמה.',
   'signIn.checkEmail': g(
-    'שלחנו הודעת אימות אל {email}. פתח אותה ואז היכנס.',
-    'שלחנו הודעת אימות אל {email}. פתחי אותה ואז היכנסי.',
-    'שלחנו הודעת אימות אל {email}. פתח/י אותה ואז היכנס/י.',
-  ), // draft copy
-  'signIn.wrongCredentials': 'האימייל או הסיסמה שגויים.', // draft copy
-  'signIn.enterEmail': g('הזן קודם את כתובת האימייל.', 'הזיני קודם את כתובת האימייל.', 'הזן/י קודם את כתובת האימייל.'), // draft copy
-  'signIn.emailNotConfirmed': 'כתובת האימייל עדיין לא אומתה. כדאי לבדוק בתיבת הדואר.', // draft copy
+    'שלחנו אימייל לאימות אל {email}. לחץ על הקישור שבו ואז היכנס.',
+    'שלחנו אימייל לאימות אל {email}. לחצי על הקישור שבו ואז היכנסי.',
+    'שלחנו אימייל לאימות אל {email}. לחץ/י על הקישור שבו ואז היכנס/י.',
+  ),
+  'signIn.wrongCredentials': 'האימייל או הסיסמה שגויים.',
+  'signIn.enterEmail': g('הזן קודם את כתובת האימייל.', 'הזיני קודם את כתובת האימייל.', 'הזן/י קודם את כתובת האימייל.'),
+  'signIn.emailNotConfirmed': 'כתובת האימייל עדיין לא אומתה. כדאי לבדוק בתיבת הדואר.',
 
   'formOfAddress.title': 'איך לפנות אליך?', // verbatim (S-08 title)
-  'formOfAddress.subtitle': 'זה רק קובע את הניסוח בעברית. אף אחד אחר לא רואה את זה, ואפשר לשנות בהמשך בחשבון.', // draft copy
+  'formOfAddress.subtitle': 'הבחירה קובעת רק את הניסוח בעברית. אפשר לשנות אותה בכל עת במסך "חשבון".',
   'formOfAddress.masculine': 'לשון זכר', // verbatim
   'formOfAddress.feminine': 'לשון נקבה', // verbatim
   'formOfAddress.preferNotToSay': 'מעדיף/ה לא לציין', // verbatim
 
   'phone.title': 'אימות מספר טלפון', // verbatim (S-02 title)
-  'phone.field': 'מספר טלפון', // draft copy
-  'phone.send': 'שליחת קוד בוואטסאפ', // draft copy
+  'phone.field': 'מספר טלפון',
+  'phone.send': 'שליחת קוד בוואטסאפ',
   'phone.codeSentTo': 'שלחנו קוד בוואטסאפ אל {phone}', // verbatim (number replaced by placeholder)
-  'phone.neutral': 'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? כתבו לנו בוואטסאפ', // verbatim (D181 proposed copy)
-  'phone.codeField': 'קוד', // draft copy
-  'phone.verify': 'אימות', // draft copy
+  'phone.neutral': 'אם המספר רשום אצלנו, נשלח אליו קוד. לא קיבלת? אפשר לכתוב לנו בוואטסאפ', // verbatim (D181 proposed copy)
+  'phone.codeField': 'קוד אימות',
+  'phone.verify': 'אימות',
   'phone.resend': 'שליחה חוזרת', // verbatim
   'phone.changeNumber': 'שינוי מספר', // verbatim
-  'phone.deskInstead': 'לא קיבלת קוד? אימות בדלפק', // draft copy
+  'phone.deskInstead': 'לא קיבלת קוד? אימות בקבלה',
   'phone.wrongCode': g(
-    'הקוד שגוי. בדוק אותו ונסה שוב.',
-    'הקוד שגוי. בדקי אותו ונסי שוב.',
-    'הקוד שגוי. בדוק/י אותו ונסה/י שוב.',
-  ), // draft copy
+    'הקוד שגוי. נסה שוב.',
+    'הקוד שגוי. נסי שוב.',
+    'הקוד שגוי. נסה/י שוב.',
+  ),
   'phone.checkFailed': g(
-    'לא הצלחנו לבדוק את הקוד. בקש קוד חדש.',
-    'לא הצלחנו לבדוק את הקוד. בקשי קוד חדש.',
-    'לא הצלחנו לבדוק את הקוד. בקש/י קוד חדש.',
-  ), // draft copy
+    'לא הצלחנו לאמת את הקוד. בקש קוד חדש.',
+    'לא הצלחנו לאמת את הקוד. בקשי קוד חדש.',
+    'לא הצלחנו לאמת את הקוד. בקש/י קוד חדש.',
+  ),
 
   'pending.title': 'החשבון ממתין לאישור', // verbatim (S-03 title)
   'pending.body': g(
@@ -84,44 +80,48 @@ export const he: Record<StringKey, HeEntry> = {
   ), // verbatim (slash form is the SCREEN_JOURNEYS text; masculine/feminine derived per brief)
   'pending.whatsapp': 'שליחת הודעה לסניף בוואטסאפ', // verbatim
   'pending.checkAgain': 'בדיקה חוזרת', // verbatim
-  'pending.stillPending': 'המספר שלך עדיין לא רשום.', // draft copy
+  'pending.stillPending': 'המספר שלך עדיין לא רשום בסניף.',
 
-  'deskPending.title': 'אימות בקבלה', // draft copy
-  'deskPending.reference': 'מספר הבקשה שלך', // draft copy
-  'deskPending.body': 'הציגו את המסך הזה בקבלה. איש צוות יבדוק תעודה מזהה ואת מספר הבקשה.', // draft copy (plural, form-neutral)
-  'deskPending.checkAgain': 'בדיקה חוזרת', // draft copy
+  'deskPending.title': 'אימות בקבלה',
+  'deskPending.reference': 'מזהה הבקשה שלך',
+  'deskPending.body': g(
+    'הצג את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.',
+    'הציגי את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.',
+    'הצג/י את המסך הזה בקבלה. הצוות יבדוק תעודה מזהה ואת מזהה הבקשה.',
+  ),
+  'deskPending.checkAgain': 'בדיקה חוזרת',
   'deskPending.declined': g('הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.', 'הקבלה דחתה את הבקשה. אפשר לבקש שוב בקבלה.'),
-  'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ', // draft copy
+  'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ',
 
-  'desk.open': 'ממתינים לאישור', // draft copy
-  'desk.title': 'ממתינים לאישור', // draft copy
-  'desk.empty': 'אף אחד לא ממתין לאישור.', // draft copy
+  'desk.open': 'ממתינים לאישור',
+  'desk.title': 'ממתינים לאישור',
+  'desk.empty': 'אין כרגע בקשות שממתינות לאישור.',
   'desk.noName': 'לא הוזן שם',
-  'desk.noMatch': 'לא נמצאו מנוי או איש צוות עם הטלפון הזה', // draft copy
-  'desk.staffBadge': 'צוות', // draft copy
-  'desk.approve': 'אישור', // draft copy
-  'desk.decline': 'דחייה', // draft copy
-  'desk.confirmApprove': 'לאשר את {name}? יש לבדוק תעודה מזהה ושבמסך מופיע {reference}.', // draft copy
-  'desk.confirmDecline': 'לדחות את הבקשה?', // draft copy
+  'desk.noMatch': 'לא נמצאו מנוי או איש צוות עם הטלפון הזה',
+  'desk.staffBadge': 'צוות',
+  'desk.approve': 'אישור',
+  'desk.decline': 'דחייה',
+  'desk.confirmApprove': 'לאשר את {name}? צריך לבדוק תעודה מזהה ולוודא שבטלפון של {name} מופיע {reference}.',
+  'desk.confirmDecline': 'לדחות את הבקשה?',
 
   'tabs.home': 'בית', // verbatim (M-01 title)
   'tabs.inbox': 'התראות', // verbatim (S-05 title)
   'tabs.account': 'חשבון', // verbatim (S-06 title)
 
-  'home.placeholder.member': 'מסכי קביעת האימונים למתאמנים יגיעו בגרסה הבאה.', // draft copy
-  'home.placeholder.trainer': 'מסכי המאמן יגיעו בגרסה הבאה.', // draft copy
-  'home.placeholder.consultant': 'מסכי היועץ יגיעו בגרסה הבאה.', // draft copy
-  'home.placeholder.receptionist': 'מסכי הקבלה יגיעו בגרסה הבאה.', // draft copy
-  'home.placeholder.manager': 'מסכי המנהל יגיעו בגרסה הבאה.', // draft copy
+  'home.placeholder.member': 'מסכי קביעת האימונים יתווספו בגרסה מאוחרת יותר.',
+  'home.placeholder.trainer': 'מסכי המאמנים יתווספו בגרסה מאוחרת יותר.',
+  'home.placeholder.consultant': 'מסכי היועצים יתווספו בגרסה מאוחרת יותר.',
+  'home.placeholder.receptionist': 'מסכי הקבלה יתווספו בגרסה מאוחרת יותר.',
+  'home.placeholder.manager': 'מסכי הניהול יתווספו בגרסה מאוחרת יותר.',
 
   'inbox.title': 'התראות', // verbatim
   'inbox.empty': 'אין התראות חדשות', // verbatim
-  'inbox.unread': 'לא נקרא', // draft copy
-  'inbox.gone': 'הפריט הזה כבר לא קיים.', // draft copy
-  'inbox.loadMore': 'טעינת עוד', // draft copy
+  'inbox.unread': 'לא נקראה',
+  'inbox.gone': 'ההתראה הזו כבר לא זמינה.',
+  'inbox.loadMore': 'הצגת התראות נוספות',
 
   'account.title': 'חשבון', // verbatim
-  'account.phone': 'טלפון מאומת', // draft copy
+  'account.phone': 'מספר טלפון מאומת',
   'account.theme.label': 'מראה', // verbatim (S-06 label)
   'account.theme.light': 'בהיר', // verbatim
   'account.theme.dark': 'כהה', // verbatim
@@ -133,11 +133,11 @@ export const he: Record<StringKey, HeEntry> = {
   'account.form.masculine': 'זכר', // verbatim
   'account.form.feminine': 'נקבה', // verbatim
   'account.form.preferNotToSay': 'לא לציין', // verbatim
-  'account.roles.label': 'תפקיד פעיל', // draft copy
-  'account.role.member': 'מתאמן/ת', // draft copy
-  'account.role.trainer': 'מאמן/ת', // draft copy
-  'account.role.consultant': 'יועץ/ת', // draft copy
-  'account.role.receptionist': 'קבלה', // draft copy
-  'account.role.manager': 'מנהל/ת', // draft copy
+  'account.roles.label': 'תפקיד פעיל',
+  'account.role.member': g('מתאמן', 'מתאמנת', 'מתאמן/ת'),
+  'account.role.trainer': g('מאמן', 'מאמנת', 'מאמן/ת'),
+  'account.role.consultant': g('יועץ', 'יועצת', 'יועץ/ת'),
+  'account.role.receptionist': 'צוות קבלה',
+  'account.role.manager': g('מנהל', 'מנהלת', 'מנהל/ת'),
   'account.signOut': 'התנתקות', // verbatim
 };
