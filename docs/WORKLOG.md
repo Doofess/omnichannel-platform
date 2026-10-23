@@ -513,3 +513,17 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Open:** Opus final review and Codex found a deadlock (attach/open/approve when a request is replaced mid-attach; fix: attach withdraws only the rows it locked) and deferred minors (bidi isolates around phone/email/reference in RTL text; `session_access.assured_at` dead column; staff-only approval vs another-branch member registry, unreachable in the single-branch pilot).
 
 **Next action:** fix pass for the review findings, PR, then staging push and deploy. Uncommitted-to-remote: committed locally on `feat/verification-cleanup`, not pushed.
+
+## 2026-10-24 — Claude: plan 13 fix pass (review findings)
+
+**Changed:** `supabase/migrations/20261024000400_desk_fix_pass.sql` (new), `tests/integration/db/desk-verification.test.ts`, `apps/api/test/desk-verification.test.ts`, `packages/api-contract` (`MeDeskExpired`), `packages/strings` (`deskPending.expired`, `INVALID_LOCAL_TIME`, `RATE_LIMITED`), `apps/mobile` phone screen banner and tests, `docs/DECISIONS.md`, `docs/pilot/DATA_MODEL_AND_API.md`, `FILE_MANIFEST.json`, this log.
+
+**Source:** findings of the Opus final review and the Codex read-only review of plan 13 (no new user decision).
+
+**Fixes:** (1) `complete_phone_attach` withdraws only the desk requests it locked, which removes the attach/open/approve deadlock; a request opened later stays open but inert, because the listing, `desk_request_mine` and the approval all require the account to have no verified phone. (2) `desk_request_mine` returns `{state:'expired', requested_at}` for an open request older than 24 hours; the phone screen explains it and the member can send a new request. (3) `admit_account` judges the session's phone proof with `account_phone_proven()`, so a staff-only desk approval no longer ends in `PHONE_NOT_VERIFIED`. (4) Hebrew: `INVALID_LOCAL_TIME` no longer says summer time (it is also raised for the repeated autumn hour); the `RATE_LIMITED` slash form says what the male and female forms say. (5) Docs match the code (declined and expired shown on the phone screen, `Me` shape, `staff` in the desk list, approve error list, WhatsApp wording).
+
+**Deferred / deploy notes:** plan 12 dev builds cannot parse `/me` for a recently declined (or expired) member; plan 12 dev builds cannot approve (`DeskApproveBody` requires `staff_id`); deploy the migrations and the API back to back on staging, because the rename breaks phone challenges for the old API in between.
+
+**Verification:** `npx supabase db reset` then `bash .superpowers/sdd/gate.sh` exit 0: typecheck ok, db 730, api 846 (+3 skipped), domain 271, mobile 131.
+
+**Next action:** PR, then staging push and deploy. Committed locally on `feat/verification-cleanup`, not pushed.
