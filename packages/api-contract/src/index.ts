@@ -3,3 +3,4 @@ export * from './requests.js';
 export * from './responses.js';
 export * from './members.js';
 export * from './couples.js';
+export * from './profiles.js';
