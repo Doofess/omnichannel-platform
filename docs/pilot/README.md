@@ -64,6 +64,7 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 - **Couples booking rule (D215, confirms the D205 inference):** a couples session needs both partners active and a valid couples workout from each; overlap, move, hand-off and cancellation rules apply to both, and a cancellation returns each partner's workout to its own package.
 - **Plans and details (D216-D219):** plan 14 builds member administration (DATA_MODEL_AND_API §5.5) with D213 membership expiry; plan 15 builds couples workouts. Every package may record an optional informational per-workout price in agorot; a couples package has one shared expiry date; couples get standing weekly times like personal sessions.
 - **Activity and expiry (D220-D222):** a newly registered member starts inactive until a manager switches them on; no membership expiry date means the switch alone decides; a manager may remove a package's expiry (audited like an extension), never move it earlier.
+- **Plan 14 built (not deployed):** the member administration API (DATA_MODEL_AND_API §5.5: member list and card, phone registration, packages with optional price, credits, trainer reassignment, activity switch, membership expiry, admission revocation) implements D213, D216, D217 and D220-D222 on branch `feat/member-administration`; `restore-admission` stays unbuilt (Q03). Plan 15 (couples workouts) is next.
 
 ## Trainer and consultant profile cards — D207, October 23, 2026
 
