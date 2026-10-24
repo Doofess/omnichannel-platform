@@ -637,3 +637,21 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** user review of plan 15, then execution with executing-plans (workers per task).
 
 **Branch:** `feat/couples-workouts` (worktree C:\dev\omni-wt-plan15).
+
+## 2026-10-24 — Claude: plan 15 (couples workouts) built; docs
+
+**Changed:**
+- Database: migrations `20261025000100_couples.sql`, `...110`, `...150`, `...170`, `...180`, `...200` (couples table, `member_records.couple_id`, package kind and purchase, `couples_session`, per-participant ledger and override keys, standing couples, narrow definers for member booking).
+- Domain and contract: `packages/booking-domain` (kinds, funding, messages, eight new error codes), `packages/api-contract` (`couples.ts`, `members.ts`), `packages/strings/src/errors.ts`.
+- API: `apps/api/src/couples/link.ts`, `routes/couples.ts`, and the booking, members, standing and worker code for couples; new test files `couples`, `book-couples`, `couples-move-cancel`, `couples-notices`, `standing-couples` and the db couples tests.
+- Docs: `docs/pilot/DATA_MODEL_AND_API.md` (sections 2.4, 4.1-4.3, 4.7, 4.8, 5.5, 6, 8), `docs/DECISIONS.md` (implementation notes under D205, D215, D219), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D224-D227 are the user's explicit answers on 2026-10-24 (couple's trainer must be the same; partners see names only; manager override per partner; couples import in a later importer update). The as-built rulings are Claude's, not user-confirmed, and are in `.superpowers/sdd/2026-10-24-couples-workouts/progress.md`.
+
+**Verification:** gate after Task 7: db 814, api 1023 (+3 skipped), domain 295, mobile 131, hooks 191. After Task 8: db 826, domain 295, mobile 131, hooks 191; the API suite was being rerun. Final gate to follow.
+
+**Unresolved:** the importer still needs the couples columns (D227); phone and Windows screens for couples.
+
+**Next:** final whole-branch review, then the PR.
+
+**Branch:** `feat/couples-workouts` (worktree C:\dev\omni-wt-plan15), committed.
