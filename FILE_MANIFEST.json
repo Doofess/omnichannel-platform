@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 94674,
-      "sha256": "35ad7262aaa09df557fb22befe17154ebd199cdfe118335cc27d6681c024cdad"
+      "bytes": 96606,
+      "sha256": "903d9931b3ea01489f505b13f8466f9f4633840721bf4bf44551e02f62ae72c2"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 27730,
-      "sha256": "a5e5b4c4fb35802e9da1dc6b8318311ab12fa24327186d3359ea06d9336ce2bd"
+      "bytes": 28197,
+      "sha256": "bcb405264c601ca898738c92f7103551e3459835a22e4d8aa861d084a2822465"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 34453,
-      "sha256": "66f8e7bf9b6659dd0a2cdff0265d8848b50aef11ad647466e924e7523214f57e"
+      "bytes": 34846,
+      "sha256": "94177d117f6354ee2bf786cdf4a57b1782136fe7c070ece468e0b23c5fa96a68"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 114387,
-      "sha256": "2ec8e047f4c2a0bd154a2315023f403fd760bba89e5d80de30e6f96f883299ca"
+      "bytes": 115564,
+      "sha256": "016d51b5459d551aaf409ba44e88b5fd1cf202b39f76f8649dc03c66c324d908"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -2142,6 +2142,11 @@
       "path": "docs/superpowers/plans/2026-10-24-couples-workouts.md",
       "bytes": 36058,
       "sha256": "4939d46a2fb7b6201a3336b2cf0870a515482f6a77492f9a6841b1e7c7a4e773"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-24-profile-cards-branch-page.md",
+      "bytes": 41147,
+      "sha256": "95fc32b392c2841bd5c0e7211c9e4c673cfb349964fc5ca12af5ff1b0576decf"
     }
   ]
 }

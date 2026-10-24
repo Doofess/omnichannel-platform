@@ -75,7 +75,7 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 - Card content: profile photo, background photo, full name, bio, professional certificates as medium preview tiles that open in a larger viewer, and optional social media links with each platform's logo.
 - Trainers and consultants edit their own card, live at once; managers can edit or hide any card, photo or certificate in their branch.
 - The verified phone and a WhatsApp chat link appear only when the staff member switches them on (off by default).
-- Claude proposals to confirm in the plan: PDF/JPEG/PNG certificates with a size cap; Instagram, Facebook, TikTok, YouTube, LinkedIn, X, Threads and a personal website.
+- Confirmed for plan 16 (D229, D231): JPEG, PNG or PDF certificates of up to about 10 MB, with a preview image the uploading device makes; links to Instagram, Facebook, TikTok, YouTube, LinkedIn, X, Threads and a personal website, checked per platform.
 
 ## Branch information page — D208, October 23, 2026
 
@@ -84,6 +84,7 @@ Do not add empty Classes, Gate, Work schedule or Store tabs as future placeholde
 - Buttons for Google Maps, Waze and Apple Maps, tap-to-call and a WhatsApp "contact us" chat. Nothing is sent automatically.
 - Shows this week's effective opening hours from D150/D151, so the member hours display joins the first pilot; announcements stay later.
 - After sign-in it lists trainers and consultants and opens their cards; before sign-in, no team list. No prices.
+- **Plan 16 details (D228-D231):** plan 16 builds the API and storage for D207 and D208, with screens later. All photos and files stay in private storage behind short-lived links, the public branch photos included. The gallery holds up to eight photos in the manager's order; with one branch the page opens directly; edits to public contact details and the map location are audited.
 
 ## Account photos, phone prefill and Microsoft sign-in — D209, October 23, 2026
 

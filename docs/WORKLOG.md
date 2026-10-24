@@ -676,3 +676,17 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** merge the PR after CI `check`; then D207-D209.
 
 **Branch:** `feat/couples-workouts`, PR to main.
+
+## 2026-10-24 — Claude: plan 16 (profile cards and branch page) written; D228-D231
+
+**Changed:** `docs/superpowers/plans/2026-10-24-profile-cards-branch-page.md` (new), `docs/DECISIONS.md` (D228-D231), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D228-D231 are the user's explicit answers on 2026-10-24 to four planning questions (plan 16 = D207+D208 API and storage, screens later; certificates JPEG/PNG/PDF with the preview made on the uploading device; all files in private storage behind short-lived links, the public branch photos included; accept the D207/D208 Claude proposals). The plan's eleven numbered rulings are Claude's, not user-confirmed, and are listed in the plan.
+
+**Verification:** docs only; no code changed. PR #28 (plan 15) confirmed merged on 2026-10-24 19:14 UTC; its worktree and branch were already removed.
+
+**Open:** staging needs a new server-only `STORAGE_SECRET_KEY` (Supabase secret key) in 1Password and Vercel before plan 16 is deployed there.
+
+**Next:** user review of plan 16, then execution.
+
+**Branch:** `feat/profile-cards-branch-page` (worktree C:\dev\omni-wt-plan16), committed, not pushed.
