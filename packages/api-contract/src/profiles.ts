@@ -118,10 +118,12 @@ export const CardBody = z.strictObject({
 });
 export type CardBody = z.output<typeof CardBody>;
 
+/** `reason` is required when a manager adds to someone else's card (audited). */
 export const CertificateBody = z.strictObject({
   title: z.string().trim().min(1).max(PROFILE_LIMITS.certificateTitleMax),
   file_media_id: z.guid(),
   preview_media_id: z.guid(),
+  reason: REASON.optional(),
 });
 export type CertificateBody = z.output<typeof CertificateBody>;
 
@@ -129,6 +131,8 @@ export const CertificatePatchBody = z.strictObject({
   title: z.string().trim().min(1).max(PROFILE_LIMITS.certificateTitleMax).optional(),
   position: z.number().int().min(1).max(PROFILE_LIMITS.certificatesMax).optional(),
   expected_version: VERSION,
+  /** Required when a manager edits someone else's certificate (audited). */
+  reason: REASON.optional(),
 });
 export type CertificatePatchBody = z.output<typeof CertificatePatchBody>;
 

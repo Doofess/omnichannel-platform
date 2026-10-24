@@ -109,6 +109,17 @@ export class InvalidRequestError extends DomainError {
   }
 }
 
+/** LINK_INVALID that names the index of the offending link, e.g. `social_links.2.url`. */
+export class LinkInvalidError extends DomainError {
+  readonly fieldErrors: FieldError[];
+
+  constructor(fieldErrors: FieldError[]) {
+    super('LINK_INVALID');
+    this.name = 'LinkInvalidError';
+    this.fieldErrors = fieldErrors;
+  }
+}
+
 /** AVAILABILITY_HAS_BOOKINGS: the confirmed bookings an edit would leave outside the windows (time ranges only, D129). */
 export class AvailabilityHasBookingsError extends DomainError {
   readonly conflicts: { starts_at: string; ends_at: string }[];
@@ -201,6 +212,9 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
       conflicts: err.conflicts,
       overlap_confirmation: err.token,
     });
+  }
+  if (err instanceof LinkInvalidError) {
+    return problem(err.code, 'A link is not allowed for its platform.', requestId, { ...extra, field_errors: err.fieldErrors });
   }
   if (err instanceof InvalidRequestError) {
     return problem(err.code, 'Request validation failed.', requestId, { ...extra, field_errors: err.fieldErrors });

@@ -1,0 +1,169 @@
+import {
+  CardBody,
+  CertificateBody,
+  CertificateDeleteBody,
+  CertificatePatchBody,
+  VisibilityBody,
+} from '@omni/api-contract';
+import { DomainError, normalizeSocialLink, type SocialPlatform } from '@omni/booking-domain';
+import type { Context } from 'hono';
+import { Hono } from 'hono';
+import type { AppDeps, AppEnv } from '../app.js';
+import { addCertificate, patchCertificate, prepareCertificate, removeCertificate } from '../cards/certificates.js';
+import { readCard, readTeam, renderCard, renderTeam } from '../cards/load.js';
+import { prepareCard, saveCard, setVisibility, type Prepared, type SocialLinks } from '../cards/save.js';
+import { withActor } from '../db/client.js';
+import { UUID, jsonObject, parseBody } from '../http/body.js';
+import { LinkInvalidError } from '../http/problem.js';
+import { ok, okList } from '../http/respond.js';
+import { runIdempotent } from '../ops/idempotency.js';
+import { nowOf, ts } from './booking-read.js';
+
+// Staff profile cards, certificates, hiding and the team list (plan 16, Task 4; D207, D229-D231; DATA_MODEL_AND_API.md).
+// Reading is open to every signed-in actor of the branch; the rules for hiding (ruling 4) are applied in cards/load.ts.
+
+const now = (deps: AppDeps): Date => deps.now?.() ?? new Date();
+
+const STAFF = new Set(['trainer', 'consultant', 'receptionist', 'manager']);
+
+function param(c: Context<AppEnv>, name: string): string {
+  const v = c.req.param(name);
+  if (v === undefined || !UUID.test(v)) throw new DomainError('NOT_FOUND');
+  return v.toLowerCase();
+}
+
+/** Each link through its platform rule; the first failures are named by index (`social_links.2.url`). */
+function normalizeLinks(links: CardBody['social_links']): SocialLinks | undefined {
+  if (links === undefined) return undefined;
+  const out: SocialLinks = [];
+  const bad: { field: string; message: string }[] = [];
+  links.forEach((l, i) => {
+    const r = normalizeSocialLink(l.platform as SocialPlatform, l.url);
+    if (r.ok) out.push({ platform: l.platform, url: r.url });
+    else bad.push({ field: `social_links.${i}.url`, message: `Not an allowed ${l.platform} link.` });
+  });
+  if (bad.length > 0) throw new LinkInvalidError(bad);
+  return out;
+}
+
+/** Cards are edited by staff only; the card owner / manager rule is checked inside the transaction. */
+function staffOnly(actorRole: string): void {
+  if (!STAFF.has(actorRole)) throw new DomainError('FORBIDDEN');
+}
+
+export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
+  const base = '/branches/:branch_id/staff/:staff_id/card';
+
+  routes.get(base, async (c) => {
+    const actor = c.get('actor');
+    const staffId = param(c, 'staff_id');
+    const data = await withActor(deps.db, actor, (tx) => readCard(tx, actor, staffId));
+    if (data === null) throw new DomainError('NOT_FOUND');
+    return ok(c, { card: await renderCard(deps.store, data, now(deps)) });
+  });
+
+  routes.patch(base, async (c) => {
+    const actor = c.get('actor');
+    const staffId = param(c, 'staff_id');
+    staffOnly(actor.role);
+    const body = parseBody(await jsonObject(c), CardBody);
+    const links = normalizeLinks(body.social_links);
+    return runIdempotent<unknown, Prepared>(
+      c,
+      'staff_card.update',
+      { staff_id: staffId, ...body },
+      async (tx, operationId, prepared) => {
+        const card = await saveCard(tx, actor, staffId, body, links, prepared, operationId, deps.store, now(deps));
+        return { status: 200, data: { card } };
+      },
+      { prepare: (tx) => prepareCard(tx, actor, deps.store, staffId, body) },
+    );
+  });
+
+  routes.post(`${base}/certificates`, async (c) => {
+    const actor = c.get('actor');
+    const staffId = param(c, 'staff_id');
+    staffOnly(actor.role);
+    const body = parseBody(await jsonObject(c), CertificateBody);
+    return runIdempotent<unknown, Prepared>(
+      c,
+      'staff_certificate.add',
+      { staff_id: staffId, ...body },
+      async (tx, operationId, prepared) => ({
+        status: 201,
+        data: await addCertificate(tx, actor, staffId, body, prepared, operationId, deps.store, now(deps)),
+      }),
+      { prepare: (tx) => prepareCertificate(tx, actor, deps.store, staffId, body) },
+    );
+  });
+
+  routes.patch(`${base}/certificates/:certificate_id`, async (c) => {
+    const actor = c.get('actor');
+    const staffId = param(c, 'staff_id');
+    const certificateId = param(c, 'certificate_id');
+    staffOnly(actor.role);
+    const body = parseBody(await jsonObject(c), CertificatePatchBody);
+    return runIdempotent(
+      c,
+      'staff_certificate.update',
+      { staff_id: staffId, certificate_id: certificateId, ...body },
+      async (tx, operationId) => ({
+        status: 200,
+        data: {
+          card: await patchCertificate(tx, actor, staffId, certificateId, body, operationId, deps.store, now(deps)),
+        },
+      }),
+    );
+  });
+
+  routes.post(`${base}/certificates/:certificate_id/remove`, async (c) => {
+    const actor = c.get('actor');
+    const staffId = param(c, 'staff_id');
+    const certificateId = param(c, 'certificate_id');
+    staffOnly(actor.role);
+    const body = parseBody(await jsonObject(c), CertificateDeleteBody);
+    return runIdempotent(
+      c,
+      'staff_certificate.remove',
+      { staff_id: staffId, certificate_id: certificateId, ...body },
+      async (tx, operationId) => ({
+        status: 200,
+        data: {
+          card: await removeCertificate(
+            tx,
+            actor,
+            staffId,
+            certificateId,
+            body.expected_version,
+            body.reason,
+            operationId,
+            deps.store,
+            now(deps),
+          ),
+        },
+      }),
+    );
+  });
+
+  routes.post(`${base}/visibility`, async (c) => {
+    const actor = c.get('actor');
+    const staffId = param(c, 'staff_id');
+    if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    const body = parseBody(await jsonObject(c), VisibilityBody);
+    return runIdempotent(c, 'staff_card.visibility', { staff_id: staffId, ...body }, async (tx, operationId) => ({
+      status: 200,
+      data: { card: await setVisibility(tx, actor, staffId, body, operationId, deps.store, now(deps)) },
+    }));
+  });
+
+  routes.get('/branches/:branch_id/team', async (c) => {
+    const actor = c.get('actor');
+    const at = now(deps);
+    const data = await withActor(deps.db, actor, (tx) => readTeam(tx, actor));
+    const items = await renderTeam(deps.store, data, at);
+    return okList(c, items, { next_cursor: null, has_more: false, as_of: ts(nowOf(deps)) });
+  });
+
+  return routes;
+}

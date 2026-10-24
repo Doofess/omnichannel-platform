@@ -6,6 +6,7 @@ import { toProblem } from './http/problem.js';
 import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
+import { cardRoutes } from './routes/cards.js';
 import { bookingContactRoutes } from './routes/booking-contact.js';
 import { bookingReadRoutes } from './routes/booking-read.js';
 import { bookingWriteRoutes } from './routes/booking-write.js';
@@ -111,6 +112,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', memberRoutes(deps));
   app.route('/api/v1', coupleRoutes(deps));
   app.route('/api/v1', mediaRoutes(deps));
+  app.route('/api/v1', cardRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));
