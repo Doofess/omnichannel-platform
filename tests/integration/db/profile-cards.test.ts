@@ -676,6 +676,7 @@ describe('public definer reads', () => {
         'name_he',
         'reception_phone_e164',
         'whatsapp_phone_e164',
+        'version',
       ].sort(),
     );
     expect(r['branch_id']).toBe(b.branchId);

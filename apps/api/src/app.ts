@@ -7,6 +7,7 @@ import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
 import { admissionRoutes } from './routes/admission.js';
 import { cardRoutes } from './routes/cards.js';
+import { branchInfoRoutes } from './routes/branch-info.js';
 import { bookingContactRoutes } from './routes/booking-contact.js';
 import { bookingReadRoutes } from './routes/booking-read.js';
 import { bookingWriteRoutes } from './routes/booking-write.js';
@@ -57,13 +58,25 @@ export type AppEnv = { Variables: { requestId: string; session: SessionInfo; act
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The public surface: GET /auth/configuration reads no token and returns only what a sign-in screen needs. */
+/**
+ * The public surface: GET /auth/configuration reads no token and returns only what a sign-in screen needs; the branch page
+ * (plan 16, D208) is the list of branches and one branch by id. A `:name` segment matches exactly one non-empty path
+ * segment (the handler checks it is a uuid); nothing else under /public/ is open.
+ */
 export const PUBLIC_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'GET', path: '/api/v1/auth/configuration' },
+  { method: 'GET', path: '/api/v1/public/branches' },
+  { method: 'GET', path: '/api/v1/public/branches/:branch_id' },
 ];
 
+function matchesPattern(pattern: string, path: string): boolean {
+  const want = pattern.split('/');
+  const got = path.split('/');
+  return want.length === got.length && want.every((w, i) => (w.startsWith(':') ? got[i] !== '' : w === got[i]));
+}
+
 function isPublicRoute(method: string, path: string): boolean {
-  return PUBLIC_ROUTES.some((r) => r.method === method && r.path === path);
+  return PUBLIC_ROUTES.some((r) => r.method === method && matchesPattern(r.path, path));
 }
 
 export function createApp(deps: AppDeps): Hono<AppEnv> {
@@ -113,6 +126,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', coupleRoutes(deps));
   app.route('/api/v1', mediaRoutes(deps));
   app.route('/api/v1', cardRoutes(deps));
+  app.route('/api/v1', branchInfoRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

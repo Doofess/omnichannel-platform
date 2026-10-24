@@ -51,3 +51,15 @@ export async function withAccount<T>(db: Db, accountId: string, fn: (tx: Tx) => 
     return fn(tx);
   });
 }
+
+/**
+ * The signed-out read: one read-only transaction as `app_api` with no `app.*` settings at all. Row security stays closed
+ * for the empty context, so the only way to data is a SECURITY DEFINER function that returns public fields (plan 16, D208).
+ */
+export async function withPublic<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set transaction read only`);
+    await tx.execute(sql`set local role app_api`);
+    return fn(tx);
+  });
+}
