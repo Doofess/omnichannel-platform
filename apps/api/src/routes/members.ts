@@ -1,11 +1,14 @@
 import {
+  ActivityBody,
   CreatePackageBody,
   ExtendExpiryBody,
   MemberListQuery,
   MemberPageQuery,
+  MembershipExpiryBody,
   PHONE_E164,
   ReassignBody,
   RegisterMemberBody,
+  RevokeBody,
 } from '@omni/api-contract';
 import { DomainError, PILOT_TIME_ZONE, localDateOf } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
@@ -20,10 +23,12 @@ import { listAssignments, reassignTrainer } from '../members/assignments.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
+import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
 import { nowOf, ts } from './booking-read.js';
 
 // Member list, member card and phone registration (plan 14, Task 4; DATA_MODEL_AND_API.md section 5.5), and package
-// entry, expiry extension and the package and credit reads (Task 5), and trainer assignments and reassignment (Task 6).
+// entry, expiry extension and the package and credit reads (Task 5), and trainer assignments and reassignment (Task 6),
+// and the activity switch, membership expiry and admission revocation (Task 7, manager only).
 // Who sees which member is the row policies' job (a trainer: trainees and members with an appointment with them);
 // credit is projected in members/project.ts.
 
@@ -157,6 +162,44 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'member.reassign_trainer', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await reassignTrainer(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  // Manager only, whatever the body says (D098, D213); the member_records guard trigger says the same.
+  const managerOnly = (actor: { role: string }): void => {
+    if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  };
+
+  routes.post('/branches/:branch_id/members/:id/activity', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    managerOnly(actor);
+    const body = parseBody(await jsonObject(c), ActivityBody);
+    return runIdempotent(c, 'member.activity', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await setActivity(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  routes.post('/branches/:branch_id/members/:id/membership-expiry', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    managerOnly(actor);
+    const body = parseBody(await jsonObject(c), MembershipExpiryBody);
+    return runIdempotent(c, 'member.membership_expiry', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await setMembershipExpiry(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  routes.post('/branches/:branch_id/members/:id/revoke-admission', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    managerOnly(actor);
+    const body = parseBody(await jsonObject(c), RevokeBody);
+    return runIdempotent(c, 'member.revoke_admission', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await revokeAdmission(tx, actor, id, body, operationId, today) };
     });
   });
 

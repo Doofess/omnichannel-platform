@@ -158,3 +158,28 @@ export type ReassignBody = z.output<typeof ReassignBody>;
 
 export const ReassignResult = z.object({ assignment: Assignment, member: Member });
 export type ReassignResult = z.output<typeof ReassignResult>;
+
+// Activity, membership expiry and admission revocation (plan 14, Task 7). Manager only; the reason is always required.
+
+/** A manager switches a member on or off (D098, D220). The same value again changes nothing. */
+export const ActivityBody = z.strictObject({
+  active: z.boolean(),
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ActivityBody = z.output<typeof ActivityBody>;
+
+/** A manager sets the membership's last day, or removes it with null (D213, D221); an earlier date is allowed. */
+export const MembershipExpiryBody = z.strictObject({
+  expires_on: LOCAL_DATE.nullable(),
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type MembershipExpiryBody = z.output<typeof MembershipExpiryBody>;
+
+/** A manager withdraws the member's admission; appointments stay as they are. */
+export const RevokeBody = z.strictObject({
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type RevokeBody = z.output<typeof RevokeBody>;
