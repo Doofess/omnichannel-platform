@@ -182,11 +182,10 @@ export async function unlinkCouple(
   if (current.unlinked) return done();
   if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
 
-  const future = await tx.execute<{ id: string }>(sql`
-    select a.id::text as id from app.appointments a
-    where a.couple_id = ${coupleId}::uuid and a.kind = 'couples_session' and a.status = 'confirmed'
-      and a.starts_at > now() limit 1`);
-  if (future[0] !== undefined) throw new DomainError('COUPLE_HAS_FUTURE_SESSIONS');
+  // read as the definer: a consultant's row policy shows only the sessions it booked
+  const future = await tx.execute<{ has: boolean }>(sql`
+    select app.couple_has_future_sessions(${coupleId}::uuid) as has`);
+  if (future[0]?.has === true) throw new DomainError('COUPLE_HAS_FUTURE_SESSIONS');
 
   const updated = await tx.execute<{ version: number }>(sql`
     update app.couples
@@ -196,9 +195,7 @@ export async function unlinkCouple(
   if (version === undefined) throw new DomainError('INTERNAL_ERROR');
   await tx.execute(sql`
     update app.member_records set couple_id = null where couple_id = ${coupleId}::uuid`);
-  // Stopping the couple's active standing series (stop_reason 'couple_unlinked') needs a database change: the API role
-  // may not write standing_series and app.stop_standing_series refuses that reason and consultants. Left for the
-  // standing couples task, which adds the series themselves (none exist yet).
+  // The couple's active standing series stop with 'couple_unlinked' once standing couples series exist (plan 15 Task 8).
 
   await outbox(tx, who, {
     coupleId,

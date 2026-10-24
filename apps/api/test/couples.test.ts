@@ -276,7 +276,6 @@ describe('unlink', () => {
   it('a future confirmed couples session gives COUPLE_HAS_FUTURE_SESSIONS; a cancelled one does not block', async () => {
     const { a, b, couple } = await linked();
     const session = await seedCouplesSession(couple['id'], couple['member_a']['member_id'], couple['member_b']['member_id']);
-    // a manager sees every appointment; a consultant only those they booked (see the todo below)
     expectProblem(
       await send('POST', w.manager, 'manager', `couples/${couple['id']}/unlink`, unlinkBody(couple['version'])),
       409,
@@ -290,9 +289,15 @@ describe('unlink', () => {
     expect(res.body['data']['members'].map((m: Json) => m['id']).sort()).toEqual([a.memberId, b.memberId].sort());
   });
 
-  // The check reads app.appointments as the actor, and a consultant's row policy shows only the sessions they booked, so a
-  // consultant unlinking a couple whose session a trainer booked is not refused. Needs a definer function (a migration).
-  it.todo('a consultant is refused with COUPLE_HAS_FUTURE_SESSIONS for a session another staff member booked');
+  it('a consultant is refused with COUPLE_HAS_FUTURE_SESSIONS for a session another staff member booked', async () => {
+    const { couple } = await linked();
+    await seedCouplesSession(couple['id'], couple['member_a']['member_id'], couple['member_b']['member_id']);
+    expectProblem(
+      await send('POST', w.consultant, 'consultant', `couples/${couple['id']}/unlink`, unlinkBody(couple['version'])),
+      409,
+      'COUPLE_HAS_FUTURE_SESSIONS',
+    );
+  });
 
   it('without sessions: 200, both partners null, the couple has unlinked_at, audit and outbox written, both versions move', async () => {
     const { a, b, couple } = await linked();

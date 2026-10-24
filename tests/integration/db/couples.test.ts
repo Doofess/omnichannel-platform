@@ -788,6 +788,27 @@ describe('what each actor sees (D225)', () => {
     expect(await read(await seedStaffActor(w.b, 'receptionist'))).toEqual([coupleId]);
     expect(await read(await seedMemberActor(w.b))).toEqual([]);
   });
+
+  it('couple_has_future_sessions sees a session another staff member booked, for consultants and managers only', async () => {
+    const w = await world();
+    const coupleId = w.couple?.coupleId as string;
+    const has = (actor: Actor) =>
+      asApi(ctxOf(w.b, actor), async (tx) => {
+        const [row] = await tx`select app.couple_has_future_sessions(${coupleId}) as has`;
+        return row?.['has'];
+      });
+    const consultant = await seedStaffActor(w.b, 'consultant', { write: true });
+    expect(await has(consultant)).toBe(false);
+    await bookCouples(w, await packagesOf(w), { a: 'couples', b: 'couples' }, at('10:00'));
+    // the trainer booked it: the consultant's row policy hides it, the function does not
+    await asApi(ctxOf(w.b, consultant), async (tx) => {
+      expect(await tx`select id from app.appointments where couple_id = ${coupleId}`).toHaveLength(0);
+    });
+    expect(await has(consultant)).toBe(true);
+    expect(await has(await seedStaffActor(w.b, 'manager', { write: true }))).toBe(true);
+    expect(await has(w.A)).toBe(false);
+    expect(await has(await seedStaffActor(w.b, 'receptionist', { write: true }))).toBe(false);
+  });
 });
 
 describe('who may write', () => {
