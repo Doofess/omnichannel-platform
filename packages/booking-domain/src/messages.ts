@@ -85,6 +85,10 @@ export type TemplateArgs = {
   standing_occurrence_skipped: { member_name: string; starts_at: Temporal.Instant; reason: StandingSkipReason };
   /** Trainer-facing (D190): a booked standing occurrence is now outside branch hours (D154). */
   standing_occurrence_outside_hours: { member_name: string; starts_at: Temporal.Instant };
+  /** Receiving-trainer-facing (D124): a member is now assigned to the reader. Words about the member follow `subjectForm`. */
+  trainee_assigned_to_you: { member_name: string };
+  /** Former-trainer-facing (D124): the member trains with `new_trainer_name` now; booked sessions stay. */
+  trainee_reassigned_from_you: { member_name: string; new_trainer_name: string };
 };
 
 export type TemplateKey = keyof TemplateArgs;
@@ -106,6 +110,8 @@ export const TEMPLATE_KEYS = [
   'provider_lock_reminder',
   'standing_occurrence_skipped',
   'standing_occurrence_outside_hours',
+  'trainee_assigned_to_you',
+  'trainee_reassigned_from_you',
 ] as const satisfies readonly TemplateKey[];
 
 // --- formatting -----------------------------------------------------------------------------
@@ -233,6 +239,9 @@ type Entry<A> = {
 function allForms<A>(f: (a: A) => Copy): Record<Form, (a: A) => Copy> {
   return { masculine: f, feminine: f, slash: f };
 }
+
+/** Closing sentence of trainee_reassigned_from_you (D124). */
+const STAY_HE = 'אימונים שכבר נקבעו איתך נשארים עד שישונו.';
 
 const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   appointment_booked_by_staff: {
@@ -472,6 +481,31 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     en: (a) => ({
       title: 'Standing session outside opening hours',
       body: `${a.member_name}'s session on ${dayEn(a.starts_at)} ${D(a.starts_at)} at ${T(a.starts_at)} is now outside the gym's hours. It's still booked; move or cancel it.`,
+    }),
+  },
+
+  trainee_assigned_to_you: {
+    args: { member_name: 'string' },
+    agreement: 'subject',
+    he: {
+      masculine: (a) => ({ title: 'מתאמן חדש', body: `${a.member_name} שובץ אליך לאימונים אישיים.` }),
+      feminine: (a) => ({ title: 'מתאמנת חדשה', body: `${a.member_name} שובצה אליך לאימונים אישיים.` }),
+      slash: (a) => ({ title: 'מתאמן/ת חדש/ה', body: `${a.member_name} שובץ/ה אליך לאימונים אישיים.` }),
+    },
+    en: (a) => ({ title: 'New trainee', body: `${a.member_name} is now assigned to you for personal training.` }),
+  },
+
+  trainee_reassigned_from_you: {
+    args: { member_name: 'string', new_trainer_name: 'string' },
+    agreement: 'subject',
+    he: {
+      masculine: (a) => ({ title: 'שינוי מאמן', body: `${a.member_name} עבר להתאמן אצל ${a.new_trainer_name}. ${STAY_HE}` }),
+      feminine: (a) => ({ title: 'שינוי מאמן', body: `${a.member_name} עברה להתאמן אצל ${a.new_trainer_name}. ${STAY_HE}` }),
+      slash: (a) => ({ title: 'שינוי מאמן', body: `${a.member_name} עבר/ה להתאמן אצל ${a.new_trainer_name}. ${STAY_HE}` }),
+    },
+    en: (a) => ({
+      title: 'Trainee reassigned',
+      body: `${a.member_name} now trains with ${a.new_trainer_name}. Sessions already booked with you stay until changed.`,
     }),
   },
 };

@@ -349,6 +349,18 @@ describe('POST /appointments: a member books', () => {
     expectProblem(await post(w, w.mInactive, 'member', typeBody(w, slot.startsAt)), 422, 'MEMBER_INACTIVE');
   });
 
+  it("a member whose membership expires on the session's local date is booked; the next local day is MEMBER_INACTIVE", async () => {
+    const m = await newMember(w);
+    await owner`update app.member_records set membership_expires_on = ${WED} where id = ${m.memberId}`;
+    // 22:00 local on the expiry date (the session ends at closing, 23:00) is inside it; 00:15 local on the next day is outside it
+    const lateWed = at(WED, '22:00');
+    const earlyThu = at(THU, '00:15');
+    await addWindow(w.b, w.perA1, w.trainerA.staffId, at(WED, '22:00'), at(WED, '23:00'));
+    await addWindow(w.b, w.perA1, w.trainerA.staffId, at(THU, '00:00'), at(THU, '01:00'));
+    expectProblem(await post(w, m, 'member', typeBody(w, earlyThu)), 422, 'MEMBER_INACTIVE');
+    expect((await post(w, m, 'member', typeBody(w, lateWed))).status).toBe(201);
+  });
+
   it('no credit is NO_CREDIT; only an expired package is PACKAGE_EXPIRED', async () => {
     const slot = await publishedSlot(w);
     expectProblem(await post(w, w.mNoCredit, 'member', typeBody(w, slot.startsAt)), 422, 'NO_CREDIT');

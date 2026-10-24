@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
-import { defaultPackageExpiry } from '../src/index.js';
+import { defaultPackageExpiry, isExpiryExtension } from '../src/index.js';
 
 describe('default package expiry (D161)', () => {
   it('is the same calendar date one year after entry', () => {
@@ -14,5 +14,17 @@ describe('default package expiry (D161)', () => {
 
   it('keeps 28 February of a leap-year successor', () => {
     expect(defaultPackageExpiry(Temporal.PlainDate.from('2027-02-28')).toString()).toBe('2028-02-28');
+  });
+});
+
+describe('isExpiryExtension (D115, D222)', () => {
+  const d = (s: string) => Temporal.PlainDate.from(s);
+  it('accepts later dates and removal only', () => {
+    expect(isExpiryExtension(d('2027-01-10'), d('2027-01-11'))).toBe(true);
+    expect(isExpiryExtension(d('2027-01-10'), null)).toBe(true);
+    expect(isExpiryExtension(d('2027-01-10'), d('2027-01-10'))).toBe(false);
+    expect(isExpiryExtension(d('2027-01-10'), d('2027-01-09'))).toBe(false);
+    expect(isExpiryExtension(null, d('2027-01-10'))).toBe(false);
+    expect(isExpiryExtension(null, null)).toBe(false);
   });
 });

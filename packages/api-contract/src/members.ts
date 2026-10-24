@@ -1,0 +1,185 @@
+import { z } from 'zod';
+import { PHONE_E164 } from './requests.js';
+import { OkList } from './envelope.js';
+
+// Member administration (plan 14). Request schemas are strict, responses tolerant (see envelope.ts).
+
+const open = <const T extends readonly [string, ...string[]]>(known: T) => z.union([z.enum(known), z.string()]);
+
+export const MEMBER_ADMISSION_STATES = ['registered', 'revoked'] as const;
+const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
+
+export const MemberCredit = z.object({
+  available: z.number().int(),
+  expired_unused: z.number().int(),
+  override_consumptions: z.number().int(),
+});
+export type MemberCredit = z.output<typeof MemberCredit>;
+
+/**
+ * A member as the actor may see them. `credit` is null for a receptionist and for a trainer who is not the member's
+ * current trainer (D133). `bookable` is the active switch and the membership expiry on the request's local date
+ * (D213, D221); `membership_current` is the expiry alone.
+ */
+export const Member = z.object({
+  id: z.string(),
+  branch_id: z.string(),
+  display_name: z.string(),
+  form_of_address: z.string().nullable(),
+  phone_e164: z.string(),
+  active: z.boolean(),
+  membership_expires_on: z.string().nullable(),
+  membership_current: z.boolean(),
+  bookable: z.boolean(),
+  admission_state: open(MEMBER_ADMISSION_STATES),
+  assigned_trainer: z.object({ staff_id: z.string(), display_name: z.string() }).nullable(),
+  credit: MemberCredit.nullable(),
+  version: z.number().int(),
+});
+export type Member = z.output<typeof Member>;
+
+export const MemberList = OkList(Member);
+export type MemberList = z.output<typeof MemberList>;
+
+/** The phone is checked by hand first (a malformed number is PHONE_INVALID); a new member starts inactive (D220). */
+export const RegisterMemberBody = z.strictObject({
+  display_name: z.string().trim().min(1).max(120),
+  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
+  form_of_address: FORM_OF_ADDRESS.optional(),
+});
+export type RegisterMemberBody = z.output<typeof RegisterMemberBody>;
+
+/** Member list query string; every value is text on the wire. `limit` (1-100) and `cursor` are checked by the API. */
+export const MemberListQuery = z.strictObject({
+  search: z.string().optional(),
+  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.').optional(),
+  assigned_trainer_id: z.guid().optional(),
+  active: z.enum(['true', 'false'], { error: 'Must be true or false.' }).optional(),
+  cursor: z.string().optional(),
+  limit: z.string().regex(/^[0-9]{1,4}$/, 'Must be an integer.').optional(),
+});
+export type MemberListQuery = z.output<typeof MemberListQuery>;
+
+// Packages and credit (plan 14, Task 5). The price is informational only: never summed or charged (D217).
+
+/** One workout package of a member. `expired_now` is the inclusive local-date expiry rule (D135). */
+export const Package = z.object({
+  id: z.string(),
+  member_id: z.string(),
+  count: z.number().int(),
+  used: z.number().int(),
+  remaining: z.number().int(),
+  expires_on: z.string().nullable(),
+  expired_now: z.boolean(),
+  price_per_workout_minor: z.number().int().nullable(),
+  /** Null for a package that was imported without a purchase time. */
+  purchased_at: z.string().nullable(),
+  version: z.number().int(),
+});
+export type Package = z.output<typeof Package>;
+
+export const PackageList = OkList(Package);
+
+export const CREDIT_ENTRY_KINDS = ['opening', 'consume', 'return', 'override_consume', 'override_return'] as const;
+
+/**
+ * One credit ledger row. `reason` and `actor` are staff-facing: they are left out when the member reads their own
+ * credit. `actor` is the staff member who did it, when there was one.
+ */
+export const CreditEntry = z.object({
+  id: z.string(),
+  package_id: z.string().nullable(),
+  appointment_id: z.string().nullable(),
+  kind: open(CREDIT_ENTRY_KINDS),
+  delta: z.number().int(),
+  reason: z.string().optional(),
+  actor: z.object({ id: z.string(), role: z.string() }).optional(),
+  created_at: z.string(),
+});
+export type CreditEntry = z.output<typeof CreditEntry>;
+
+export const CreditEntryList = OkList(CreditEntry);
+
+const LOCAL_DATE = z.iso.date({ error: 'Must be a date as YYYY-MM-DD.' });
+const REASON = z.string().trim().min(1).max(500);
+
+/** Enter a purchased package (D101). `first_trainer_staff_id` is required exactly when the member has no current trainer. */
+export const CreatePackageBody = z.strictObject({
+  count: z.number().int().min(1).max(500),
+  expires_on: LOCAL_DATE.optional(),
+  price_per_workout_minor: z.number().int().min(0).max(10_000_000).optional(),
+  first_trainer_staff_id: z.guid().optional(),
+  expected_member_version: z.number().int().min(1),
+  reason: REASON.optional(),
+});
+export type CreatePackageBody = z.output<typeof CreatePackageBody>;
+
+export const CreatePackageResult = z.object({ package: Package, member: Member });
+export type CreatePackageResult = z.output<typeof CreatePackageResult>;
+
+/** A manager moves a package's expiry later, or removes it with null (D115, D222); the reason is always required. */
+export const ExtendExpiryBody = z.strictObject({
+  expires_on: LOCAL_DATE.nullable(),
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ExtendExpiryBody = z.output<typeof ExtendExpiryBody>;
+
+/** Cursor query of the package and credit lists; every value is text on the wire. */
+export const MemberPageQuery = z.strictObject({
+  cursor: z.string().optional(),
+  limit: z.string().regex(/^[0-9]{1,4}$/, 'Must be an integer.').optional(),
+});
+export type MemberPageQuery = z.output<typeof MemberPageQuery>;
+
+// Trainer assignments (plan 14, Task 6; D124). A reassignment closes the current row and opens a new one.
+
+/** One trainer assignment of a member; `valid_until` is null on the current one. `reason` is staff-facing: null for the member. */
+export const Assignment = z.object({
+  id: z.string(),
+  member_id: z.string(),
+  trainer_staff_id: z.string(),
+  trainer_display_name: z.string(),
+  valid_from: z.string(),
+  valid_until: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+export type Assignment = z.output<typeof Assignment>;
+
+export const AssignmentList = OkList(Assignment);
+
+/** A consultant or a manager (re)assigns the member's trainer; the reason is always required. */
+export const ReassignBody = z.strictObject({
+  trainer_staff_id: z.guid(),
+  expected_member_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ReassignBody = z.output<typeof ReassignBody>;
+
+export const ReassignResult = z.object({ assignment: Assignment, member: Member });
+export type ReassignResult = z.output<typeof ReassignResult>;
+
+// Activity, membership expiry and admission revocation (plan 14, Task 7). Manager only; the reason is always required.
+
+/** A manager switches a member on or off (D098, D220). The same value again changes nothing. */
+export const ActivityBody = z.strictObject({
+  active: z.boolean(),
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ActivityBody = z.output<typeof ActivityBody>;
+
+/** A manager sets the membership's last day, or removes it with null (D213, D221); an earlier date is allowed. */
+export const MembershipExpiryBody = z.strictObject({
+  expires_on: LOCAL_DATE.nullable(),
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type MembershipExpiryBody = z.output<typeof MembershipExpiryBody>;
+
+/** A manager withdraws the member's admission; appointments stay as they are. */
+export const RevokeBody = z.strictObject({
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type RevokeBody = z.output<typeof RevokeBody>;

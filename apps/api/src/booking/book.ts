@@ -17,6 +17,7 @@ import {
   currentTrainer,
   getAppointment,
   loadMember,
+  memberBookableOn,
   loadProfile,
   loadType,
   loadViewer,
@@ -95,7 +96,9 @@ export async function bookAppointment(
 
   const member = await loadMember(tx, memberId);
   if (member === undefined) throw new DomainError('NOT_FOUND');
-  if (!member.active) throw new DomainError('MEMBER_INACTIVE');
+  if (!memberBookableOn(member, localDateOf(Temporal.Instant.from(body.starts_at), PILOT_TIME_ZONE))) {
+    throw new DomainError('MEMBER_INACTIVE');
+  }
 
   const type = await loadType(tx, body.appointment_type_id);
   if (type === undefined || !type.enabled) throw new DomainError('NOT_FOUND');

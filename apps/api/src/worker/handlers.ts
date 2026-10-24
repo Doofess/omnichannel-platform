@@ -107,7 +107,7 @@ async function staffName(tx: Tx, staffId: string): Promise<string> {
 }
 
 type To = { memberId: string } | { staffId: string };
-type Target = { kind: 'appointment' | 'period' | 'standing_series'; id: string };
+type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member'; id: string };
 
 /**
  * One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. No row
@@ -118,7 +118,7 @@ async function put<K extends TemplateKey>(
   to: To,
   key: K,
   args: TemplateArgs[K],
-  category: 'appointment' | 'credit' | 'availability' | 'standing',
+  category: 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment',
   target: Target,
 ): Promise<void> {
   if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId))) return;
@@ -486,6 +486,29 @@ const standingOutsideHours: Handler = async (ctx) => {
   }, 'standing', { kind: 'standing_series', id: seriesId });
 };
 
+/**
+ * member.trainer_reassigned (plan 14; D124): the receiving trainer is told they have a new trainee, the former trainer that
+ * the member now trains elsewhere (their booked sessions stay until changed). A first assignment has no former trainer. The
+ * member is told nothing here. `put` leaves out a trainer who is no longer an active, granted recipient.
+ */
+const trainerReassigned: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const memberId = str(event.payload['member_id'], 'member_id');
+  const toId = str(event.payload['to_trainer_staff_id'], 'to_trainer_staff_id');
+  const fromRaw = event.payload['from_trainer_staff_id'];
+  const fromId = fromRaw === null || fromRaw === undefined ? null : str(fromRaw, 'from_trainer_staff_id');
+  const member = await resolveRecipient(tx, { memberId }, event.branchId);
+  if (member === null) return;
+  const target: Target = { kind: 'member', id: memberId };
+  await put(ctx, { staffId: toId }, 'trainee_assigned_to_you', { member_name: member.displayName }, 'assignment', target);
+  if (fromId !== null) {
+    await put(ctx, { staffId: fromId }, 'trainee_reassigned_from_you', {
+      member_name: member.displayName,
+      new_trainer_name: await staffName(tx, toId),
+    }, 'assignment', target);
+  }
+};
+
 export const HANDLERS: Handlers = {
   'appointment.created': created,
   'appointment.moved': changed,
@@ -496,4 +519,5 @@ export const HANDLERS: Handlers = {
   'reminder.due': reminderDue,
   'standing.occurrence_skipped': standingSkipped,
   'standing.occurrence_outside_hours': standingOutsideHours,
+  'member.trainer_reassigned': trainerReassigned,
 };

@@ -136,7 +136,7 @@ type Notice = {
   staff?: string;
   key: TemplateKey;
   args: Json;
-  target?: { kind: 'appointment' | 'period'; id: string };
+  target?: { kind: 'appointment' | 'period' | 'member'; id: string };
   category?: string;
   created?: Temporal.Instant;
 };
@@ -333,6 +333,21 @@ describe('push dispatch', () => {
     expect(wantFem.body).not.toBe(wantMasc.body); // the copy really differs by form
     expect({ title: sentTo(dFem.token).title, body: sentTo(dFem.token).body }).toEqual(wantFem);
     expect({ title: sentTo(dEn.token).title, body: sentTo(dEn.token).body }).toEqual(wantEn);
+  });
+
+  it("a trainer's push about a member (target_kind member) uses the member's form for the Hebrew words about them", async () => {
+    const m = await newMember({ language: 'he', form: 'feminine' }); // the member's account form
+    const d = await device(w.trainerA.accountId);
+    await inbox({
+      staff: w.trainerA.staffId, key: 'trainee_assigned_to_you', category: 'assignment',
+      args: { member_name: memberName(m) }, target: { kind: 'member', id: m.memberId },
+    });
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ accepted: 1 });
+    const want = render('trainee_assigned_to_you', { member_name: memberName(m) }, { language: 'he', form: 'slash' }, 'feminine');
+    expect(want.title).toBe('מתאמנת חדשה');
+    const sent = t.sent.find((s) => s.to === d.token)!;
+    expect({ title: sent.title, body: sent.body }).toEqual(want);
   });
 
   it('member push body never contains another member\'s name', async () => {

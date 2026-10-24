@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
-import { selectFundingPackage, type FundingPackage } from '../src/index.js';
+import { selectFundingPackage, creditSummary, type FundingPackage } from '../src/index.js';
 
 const SESSION = Temporal.PlainDate.from('2026-11-10');
 
@@ -87,5 +87,16 @@ describe('selectFundingPackage', () => {
       ok: false,
       code: 'NO_CREDIT',
     });
+  });
+});
+
+describe('creditSummary (D135)', () => {
+  it('splits available and expired-unused credit; expiry day is inclusive', () => {
+    const pkgs = [
+      pkg('a', { count: 5, used: 2, expiresOn: '2027-01-10' }),
+      pkg('b', { count: 3, used: 0, expiresOn: '2027-01-09' }),
+      pkg('c', { count: 4, used: 4, expiresOn: null }),
+    ];
+    expect(creditSummary(pkgs, Temporal.PlainDate.from('2027-01-10'))).toEqual({ available: 3, expiredUnused: 3 });
   });
 });

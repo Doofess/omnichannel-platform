@@ -307,6 +307,9 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
         }
         subjectForm = (await resolveRecipient(tx, { memberId: appt.memberId }, row.branch_id))?.form;
       }
+    } else if (row.target_kind === 'member' && recipient.kind === 'staff') {
+      // a notice about a member (D124): third-person words about them follow the member's form (D149)
+      subjectForm = (await resolveRecipient(tx, { memberId: row.target_id }, row.branch_id))?.form;
     } else if (row.target_kind === 'period') {
       // X13: audience as of publication, delivery reauthorized now (Codex T6 #2)
       if (!(await availabilityMayHear(tx, recipient, row.branch_id, row.target_id, await clock(tx)))) return suppress('not_authorized');

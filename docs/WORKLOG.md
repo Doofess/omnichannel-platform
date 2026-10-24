@@ -595,3 +595,33 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** couples-workout subsystem plan.
 
 **Branch:** `docs/d215`.
+
+## 2026-10-24 — Claude: plan 14 member administration API (D213, D216, D217, D220-D222)
+
+**Changed:** code by task on `feat/member-administration`: domain rules (membership activity, expiry extension, credit summary); migrations `20261024000500_member_admin.sql` (membership_expires_on, price_per_workout_minor 0-10,000,000, `app.member_active_on`, guard triggers, RLS), `20261024000600_register_event_policy.sql`, `20261024000700_member_notice_subject_form.sql`; booking, availability and standing occurrences honour membership expiry; `packages/api-contract/src/members.ts`; `apps/api/src/routes/members.ts` and `apps/api/src/members/*` (list, card, registration, packages, credits, extend-expiry, trainer assignments, activity, membership-expiry, revoke-admission); worker event `member.trainer_reassigned` with templates `trainee_assigned_to_you` and `trainee_reassigned_from_you`. Docs: `docs/pilot/DATA_MODEL_AND_API.md` (§2 tables, §5.5 as built), `docs/DECISIONS.md` (implementation notes), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`, this entry.
+
+**Decision source:** D213, D216, D217 and D220-D222 are the user's explicit answers (recorded earlier today); no decision row added. The rulings are Claude's, listed in the ledger (`.superpowers/sdd/2026-10-24-member-administration/progress.md`). Consequential ones: a registration by any staff starts inactive; revoking admission also ends the live account binding; repeating the current activity, expiry or revoked value is a no-op without version check, event or audit row; extending a package expiry to a date before today is `PACKAGE_INVALID`, and a manager moving it earlier gets `EXPIRY_NOT_EXTENDED`; API sessions can no longer change `workout_packages.count` or the price; credit opening entries are consultant/manager only; membership-expiry is audited only (no admission event kind fits); a member reading their own assignments or credits sees no reason or actor.
+
+**Codex:** no overlap; contract and routes are in the files above. Build couples workouts (plan 15) on `Member.bookable` and `app.member_active_on`.
+
+**Verification:** typecheck ok; `test:db` 750 passed; `test:api` 929 passed, 3 skipped; domain 281; hooks 191; mobile 131 passed, with load-only timeouts in apiSessionEnd, session and tabsRouter that pass when run alone. Nothing deployed, nothing sent.
+
+**Open:** `restore-admission` (Q03) is not built and there is no API to undo a revocation (operator only); the inbox shows the slash form while push uses the member's form for a trainer who no longer sees the member, as with appointment notices; the importer must supply the activity and the membership expiry and price columns (not in the day-one template yet).
+
+**Next:** final whole-branch review, PR, then plan 15 (couples workouts).
+
+**Branch:** `feat/member-administration`, commits `441be21..HEAD` (docs commit follows the code).
+
+## 2026-10-24 — Claude: plan 14 final review fixes and D223
+
+**Changed:** `apps/api/src/members/project.ts`, `apps/api/src/members/assignments.ts` (a member's own card and assignment history now carry the trainer's name through `app.member_provider_directory()`; the member's RLS hides `staff_members`), `apps/api/test/members.test.ts`, `apps/api/test/member-assignments.test.ts`, `docs/DECISIONS.md` (D223), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D223 is the user's explicit answer on 2026-10-24 ("consultant meetings are ok only if the membership is active"), asked after the whole-branch review noted that the database check blocks consultant meetings for inactive members while D213/D220 speak of workouts. The code already behaved this way; no code change for D223.
+
+**Review:** fresh whole-branch review (Opus): no critical findings, one important (blank trainer name for members, fixed with a test that failed first). Deferred minors: the admission/desk responses report `member_active` from the switch alone, not the membership expiry; availability drops starts after the membership expiry without a reason code; "today" comes from the API clock; the operator branch of the `member_records` insert policy can never be true (the importer apply step will need its own path); push does not re-check who may hear member-target notices; `phone_registry`/`admission_events` register policies do not tie the staff id or registration; the member_records guard does not cover the change-time columns and §5.5 omits receptionists from the assignment-history readers.
+
+**Verification:** the two changed test files RED (2 failed: empty trainer name) then GREEN 29/29; typecheck ok; full gate after `db reset` recorded in the PR.
+
+**Next:** PR for `feat/member-administration`; then plan 15 (couples workouts).
+
+**Branch:** `feat/member-administration`.

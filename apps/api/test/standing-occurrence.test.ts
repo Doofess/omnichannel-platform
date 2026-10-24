@@ -361,6 +361,13 @@ describe('bookStandingOccurrence: worker-only cases', () => {
     expect(await usedOf(s.packageId!)).toBe(0);
   });
 
+  it('skips_MEMBER_INACTIVE_after_the_membership_expiry_and_books_on_the_expiry_date', async () => {
+    const s = await scenario();
+    await owner`update app.member_records set membership_expires_on = ${SUN} where id = ${s.memberId}`;
+    expect(await run('worker', s, MON)).toMatchObject({ outcome: 'skipped', reason: 'MEMBER_INACTIVE' });
+    expect(await usedOf(s.packageId!)).toBe(0);
+  });
+
   it('skips_TYPE_DISABLED', async () => {
     const s = await scenario();
     await owner`update app.appointment_types set enabled = false where id = ${s.typeId}`;
