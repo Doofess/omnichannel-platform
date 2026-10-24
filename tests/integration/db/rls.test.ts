@@ -109,6 +109,7 @@ const SCOPE_BRANCH = [
   'availability_templates',
   'branch_opening_hours',
   'branch_pilot_settings',
+  'branch_profiles',
   'branch_special_hour_windows',
   'branch_special_hours',
   'couples',
@@ -118,6 +119,7 @@ const SCOPE_BRANCH = [
   'import_rows',
   'import_source_links',
   'member_auth_bindings',
+  'media_objects',
   'member_records',
   'notification_inbox',
   'outbox_events',
@@ -130,6 +132,8 @@ const SCOPE_BRANCH = [
   'standing_occurrences',
   'standing_series',
   'standing_series_slots',
+  'staff_cards',
+  'staff_certificates',
   'staff_role_grants',
   'trainer_assignments',
   'workout_packages',
@@ -318,8 +322,8 @@ describe('rls structure: every app table', () => {
       const ps = forTable(t);
       expect(ps.length, `${t} has no policy`).toBeGreaterThan(0);
       // D162: these tables also let the acting account see its own rows, so ctx_account is expected there
-      // audit_log_insert binds the acting account to the row it writes
-      const accountAware = ['member_auth_bindings', 'admission_events', 'recovery_requests', 'audit_log'].includes(t);
+      // audit_log_insert binds the acting account to the row it writes; media_objects_insert binds the uploader
+      const accountAware = ['member_auth_bindings', 'admission_events', 'recovery_requests', 'audit_log', 'media_objects'].includes(t);
       const [must, scoped] = scopeOf(t);
       const mustNot = accountAware ? scoped.filter((m) => m !== 'ctx_account') : scoped;
       for (const p of ps) {
