@@ -655,3 +655,24 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** final whole-branch review, then the PR.
 
 **Branch:** `feat/couples-workouts` (worktree C:\dev\omni-wt-plan15), committed.
+
+## 2026-10-24 — Claude: plan 15 final review, fixes and final gate
+
+**Changed:** `apps/api/src/http/body.ts`, `routes/booking-write.ts`, `routes/booking-read.ts`, `routes/booking-contact.ts`, `booking/project.ts`, `standing/series.ts`, couples API tests, `docs/pilot/DATA_MODEL_AND_API.md`, `FILE_MANIFEST.json`.
+
+**Review:** an Opus whole-branch review found no Critical issues. Fixed test-first:
+- request uuids are lowercased at the boundary; an uppercase member_id picked the wrong couples partner and returned a 500;
+- the prepared WhatsApp reminder takes `member_id` (required for a couples session), so the trainer can reach either partner;
+- a member viewer's `partner_member_id` now names the same person as `partner_display_name`.
+
+Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, and they and every as-built ruling are listed in the PR body. The git-ignored ledger is removed with the plan workspace.
+
+**Decision source:** no new decisions; the rulings are Claude's, not user-confirmed.
+
+**Verification:** final gate after `supabase db reset`: typecheck clean, test:db 826, test:api 1049 (+3 skipped), domain 295, mobile 131, hooks 191.
+
+**Unresolved:** the importer couples columns (D227); phone and Windows screens for couples; the deferred minors in the PR.
+
+**Next:** merge the PR after CI `check`; then D207-D209.
+
+**Branch:** `feat/couples-workouts`, PR to main.
