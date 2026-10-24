@@ -2,10 +2,14 @@ import {
   DomainError,
   PILOT_TIME_ZONE,
   freeWindows,
+  isWorkoutKind,
   localDateOf,
   offeredStarts,
+  packageKindFor,
+  selectCouplesFunding,
   selectFundingPackage,
   type FundingPackage,
+  type FundingResult,
   type Window,
 } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
@@ -21,6 +25,7 @@ import {
   currentTrainer,
   decodeCursor,
   getAppointment,
+  liveCoupleOf,
   loadBranch,
   loadMember,
   memberBookableOn,
@@ -28,11 +33,13 @@ import {
   loadProfile,
   loadType,
   loadViewer,
+  lockCouplePackages,
   memberDirectory,
   memberOwnConfirmed,
   memberPackages,
   paginate,
   parseLimit,
+  partnerActiveOn,
   periodsOverlapping,
   selectAppointments,
   selectStaffProviders,
@@ -55,7 +62,7 @@ import { ok, okList } from '../http/respond.js';
 const MAX_RANGE_DAYS = 31;
 const RANGE_NS = BigInt(MAX_RANGE_DAYS) * 86_400n * 1_000_000_000n;
 const KINDS = ['trainer', 'consultant'] as const;
-const TYPE_KINDS = ['trainer_session', 'consultant_meeting'] as const;
+const TYPE_KINDS = ['trainer_session', 'couples_session', 'consultant_meeting'] as const;
 const VIEWS = ['upcoming', 'history', 'all'] as const;
 const STATUSES = ['confirmed', 'cancelled'] as const;
 
@@ -171,13 +178,19 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
     const asOf = nowOf(deps);
     const result = await withActor(deps.db, actor, async (tx) => {
       const viewer = await loadViewer(tx, actor);
-      // a member is offered only the enabled trainer-session types; its filters can narrow that, never widen it
+      // a member is offered only the enabled workout types (the couples one only while it has a partner); its filters
+      // can narrow that, never widen it
       const member = viewer.role === 'member';
-      if (member && ((kind !== undefined && kind !== 'trainer_session') || enabled === false)) {
-        return { rows: [], next_cursor: null, has_more: false };
+      let memberKinds: string[] | undefined;
+      if (member) {
+        const linked = (await liveCoupleOf(tx, viewer, viewer.memberId!)) != null;
+        memberKinds = linked ? ['trainer_session', 'couples_session'] : ['trainer_session'];
+        if (kind !== undefined) memberKinds = memberKinds.filter((k) => k === kind);
+        if (memberKinds.length === 0 || enabled === false) return { rows: [], next_cursor: null, has_more: false };
       }
       const rows = await selectTypes(tx, {
-        kind: member ? 'trainer_session' : kind,
+        kind: member ? undefined : kind,
+        kinds: memberKinds,
         enabled: member ? true : enabled,
         after,
         limit: limit + 1,
@@ -205,10 +218,13 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       const viewer = await loadViewer(tx, actor);
       if (typeId !== undefined) {
         const type = await loadType(tx, typeId);
-        if (type === undefined || (viewer.role === 'member' && (!type.enabled || type.kind !== 'trainer_session'))) {
+        if (type === undefined || (viewer.role === 'member' && (!type.enabled || !isWorkoutKind(type.kind)))) {
           throw new DomainError('NOT_FOUND');
         }
-        const implied = type.kind === 'trainer_session' ? 'trainer' : 'consultant';
+        if (viewer.role === 'member' && type.kind === 'couples_session' && (await liveCoupleOf(tx, viewer, viewer.memberId!)) == null) {
+          throw new DomainError('COUPLE_REQUIRED');
+        }
+        const implied = isWorkoutKind(type.kind) ? 'trainer' : 'consultant';
         if (kind !== undefined && kind !== implied) return [];
         kind = implied;
       }
@@ -276,10 +292,15 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       const viewer = await loadViewer(tx, actor);
       const isMember = viewer.role === 'member';
       const type = await loadType(tx, typeId);
-      if (type === undefined || !type.enabled || (isMember && type.kind !== 'trainer_session')) {
+      if (type === undefined || !type.enabled || (isMember && !isWorkoutKind(type.kind))) {
         throw new DomainError('NOT_FOUND');
       }
-      const providerKind = type.kind === 'trainer_session' ? 'trainer' : 'consultant';
+      const isCouples = type.kind === 'couples_session';
+      // a member without a partner has no couples session to look for (staff get the reason code instead, below)
+      if (isMember && isCouples && (await liveCoupleOf(tx, viewer, viewer.memberId!)) == null) {
+        throw new DomainError('COUPLE_REQUIRED');
+      }
+      const providerKind = isWorkoutKind(type.kind) ? 'trainer' : 'consultant';
       const duration = isMember ? type.default_duration_minutes : (durationParam ?? type.default_duration_minutes);
       const head = {
         provider_staff_id: providerId,
@@ -313,16 +334,40 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       }
 
       const reasons: string[] = [];
-      let packages: FundingPackage[] | null = null; // set for a trainer session with a known member
+      let packages: FundingPackage[] | null = null; // set for a workout session with a known member
+      let partnerPackages: FundingPackage[] | null = null; // a couples session: the other partner's couples packages
+      let couplePair: { memberA: string; memberB: string } | null = null;
       let membershipEnds: Temporal.PlainDate | null = null; // no start after this local date is offered (D213)
       if (targetMemberId !== null) {
         const member = await loadMember(tx, targetMemberId);
         if (member === undefined) throw new DomainError('NOT_FOUND');
         if (!memberBookableOn(member, localDateOf(now, PILOT_TIME_ZONE))) reasons.push('MEMBER_INACTIVE');
         membershipEnds = membershipExpiry(member);
-        if (type.kind === 'trainer_session') {
+        if (isWorkoutKind(type.kind)) {
           if (!isMember && (await currentTrainer(tx, targetMemberId)) !== providerId) reasons.push('TRAINER_NOT_ASSIGNED');
-          packages = await memberPackages(tx, targetMemberId, 'personal');
+          const packageKind = packageKindFor(type.kind)!;
+          packages = await memberPackages(tx, targetMemberId, packageKind);
+          if (isCouples) {
+            const couple = await liveCoupleOf(tx, viewer, targetMemberId);
+            if (couple == null) {
+              reasons.push('COUPLE_REQUIRED');
+            } else {
+              couplePair = couple;
+              const partnerId = couple.memberA === targetMemberId ? couple.memberB : couple.memberA;
+              if (!(await partnerActiveOn(tx, actor.orgId!, branchId, partnerId, localDateOf(now, PILOT_TIME_ZONE)))) {
+                reasons.push('PARTNER_INACTIVE');
+              }
+              if (isMember) {
+                // the partner's packages are visible to a member only through the definer that also locks them
+                partnerPackages = await lockCouplePackages(tx);
+              } else {
+                if ((await currentTrainer(tx, partnerId)) !== providerId && !reasons.includes('TRAINER_NOT_ASSIGNED')) {
+                  reasons.push('TRAINER_NOT_ASSIGNED');
+                }
+                partnerPackages = await memberPackages(tx, partnerId, packageKind);
+              }
+            }
+          }
         }
       }
       if (isMember && minNotice === null) reasons.push('NOTICE_NOT_CONFIGURED');
@@ -338,8 +383,29 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       // expiry (D135, inclusive). Eligibility carries the code booking would report (NO_CREDIT, PACKAGE_EXPIRED or
       // POLICY_UNRESOLVED) when NO start of the range can be funded, judged at the first offered start (or, with none,
       // at the first day of the range that is not past).
+      // A couples session is funded on both sides: the requested member's code as for any session, the partner's with the
+      // PARTNER_* codes. The first failing side is reported (the requested member first).
+      const fundingAt = (date: Temporal.PlainDate): FundingResult | { ok: false; code: string } => {
+        if (packages === null) return { ok: true, packageId: '' };
+        if (partnerPackages === null || couplePair === null) return selectFundingPackage(packages, date);
+        const requestedIsA = couplePair.memberA === targetMemberId;
+        const both = selectCouplesFunding(
+          requestedIsA ? packages : partnerPackages,
+          requestedIsA ? partnerPackages : packages,
+          date,
+        );
+        const own = requestedIsA ? both.a : both.b;
+        const other = requestedIsA ? both.b : both.a;
+        if (!own.ok) return own;
+        if (!other.ok) {
+          const code =
+            other.code === 'NO_CREDIT' ? 'PARTNER_NO_CREDIT' : other.code === 'PACKAGE_EXPIRED' ? 'PARTNER_PACKAGE_EXPIRED' : other.code;
+          return { ok: false, code };
+        }
+        return own;
+      };
       const fundable = (start: Temporal.Instant): boolean =>
-        packages === null || selectFundingPackage(packages, localDateOf(start, PILOT_TIME_ZONE)).ok;
+        packages === null || fundingAt(localDateOf(start, PILOT_TIME_ZONE)).ok;
       const eligibilityFor = (offeredStartsAt: Temporal.Instant[]): Eligibility => {
         const out = [...reasons];
         if (packages !== null && !offeredStartsAt.some(fundable)) {
@@ -350,7 +416,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
               : Temporal.PlainDate.compare(fromDate, today) > 0
                 ? fromDate
                 : today;
-          const funding = selectFundingPackage(packages, judged);
+          const funding = fundingAt(judged);
           if (!funding.ok) out.push(funding.code);
         }
         const e: Eligibility = { bookable: out.length === 0, reason_codes: out };

@@ -2,21 +2,27 @@ import { randomUUID } from 'node:crypto';
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  isWorkoutKind,
   localDateOf,
   localInstant,
   meetsMemberNotice,
   memberConflicts,
+  selectCouplesFunding,
   selectFundingPackage,
+  type FundingPackage,
+  type FundingResult,
 } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, OverlapConfirmationRequiredError } from '../http/problem.js';
-import { containingWindow, lockScope } from './containment.js';
+import { compareIds, containingWindow, lockScope } from './containment.js';
 import {
   currentTrainer,
   getAppointment,
+  liveCoupleOf,
   loadMember,
+  lockCouplePackages,
   memberBookableOn,
   loadProfile,
   loadType,
@@ -25,6 +31,9 @@ import {
   memberOwnConfirmed,
   memberDirectory,
   memberPackages,
+  partnerActiveOn,
+  partnerHasOverlap,
+  type CoupleRef,
   type MemberBusyRow,
   type AppointmentRow,
 } from './load.js';
@@ -49,6 +58,7 @@ const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
 // Who may book which kind of appointment; the database insert policies enforce the same table.
 const MAY_BOOK = {
   trainer_session: ['member', 'trainer', 'consultant', 'manager'],
+  couples_session: ['member', 'trainer', 'consultant', 'manager'],
   consultant_meeting: ['receptionist', 'manager'],
 } as const;
 
@@ -91,19 +101,53 @@ export async function bookAppointment(
     if (body.credit_override !== undefined && viewer.role !== 'manager') throw new DomainError('FORBIDDEN');
   }
 
-  // ---- locks first (X2-X4); everything after reads a state nobody can change under us
-  await lockScope(tx, memberId, body.provider_staff_id, null);
+  // ---- the type is read first only to know whether one or two members are locked; it is judged below, after the locks
+  const type = await loadType(tx, body.appointment_type_id);
+  const isCouples = type?.kind === 'couples_session';
+  if (isCouples && !(MAY_BOOK.couples_session as readonly string[]).includes(viewer.role)) throw new DomainError('FORBIDDEN');
+  // A trainer who is not the named member's trainer cannot read that member's couple: refuse it as every other booking
+  // by an untrained trainer is refused, before the couple lookup could answer NOT_FOUND. Re-checked under the locks below.
+  if (
+    isCouples &&
+    viewer.role === 'trainer' &&
+    (body.provider_staff_id !== viewer.staffId || (await currentTrainer(tx, memberId)) !== viewer.staffId)
+  ) {
+    throw new DomainError('FORBIDDEN');
+  }
+
+  // ---- locks first (X2-X4); everything after reads a state nobody can change under us.
+  // A couples session locks both partners through lockScope, in ascending member id with the same provider, so it
+  // queues behind a personal booking of either partner (which locks that member first) and never crosses it (X13).
+  let couple: CoupleRef | null = null;
+  if (isCouples) {
+    const found = await liveCoupleOf(tx, viewer, memberId);
+    if (found === undefined) throw new DomainError('NOT_FOUND');
+    if (found === null) throw new DomainError('COUPLE_REQUIRED');
+    for (const id of [found.memberA, found.memberB]) await lockScope(tx, id, body.provider_staff_id, null);
+    // a link or unlink waits for the member locks, so the couple read under them is the one that stays
+    if ((await liveCoupleOf(tx, viewer, memberId))?.coupleId !== found.coupleId) throw new DomainError('COUPLE_REQUIRED');
+    couple = found;
+  } else {
+    await lockScope(tx, memberId, body.provider_staff_id, null);
+  }
+  const partnerId = couple === null ? null : memberId === couple.memberA ? couple.memberB : couple.memberA;
+  // what the appointment row stores: the first member (the smaller id) and the second
+  const storedMemberId = couple === null ? memberId : couple.memberA;
+  const storedPartnerId = couple === null ? null : couple.memberB;
 
   const member = await loadMember(tx, memberId);
   if (member === undefined) throw new DomainError('NOT_FOUND');
-  if (!memberBookableOn(member, localDateOf(Temporal.Instant.from(body.starts_at), PILOT_TIME_ZONE))) {
-    throw new DomainError('MEMBER_INACTIVE');
+  const startDate = localDateOf(Temporal.Instant.from(body.starts_at), PILOT_TIME_ZONE);
+  if (!memberBookableOn(member, startDate)) throw new DomainError('MEMBER_INACTIVE');
+  // the partner's own failure is PARTNER_INACTIVE; a member learns only this boolean (D225)
+  if (partnerId !== null && !(await partnerActiveOn(tx, orgId, branchId, partnerId, startDate))) {
+    throw new DomainError('PARTNER_INACTIVE');
   }
 
-  const type = await loadType(tx, body.appointment_type_id);
   if (type === undefined || !type.enabled) throw new DomainError('NOT_FOUND');
   if (!(MAY_BOOK[type.kind] as readonly string[]).includes(viewer.role)) throw new DomainError('FORBIDDEN');
-  const providerKind = type.kind === 'trainer_session' ? 'trainer' : 'consultant';
+  const workout = isWorkoutKind(type.kind);
+  const providerKind = workout ? 'trainer' : 'consultant';
 
   // ---- provider
   let profileId: string;
@@ -117,7 +161,12 @@ export async function bookAppointment(
     if (minNotice === null) throw new DomainError('NOTICE_NOT_CONFIGURED');
   } else {
     if (viewer.role === 'trainer') {
-      if (body.provider_staff_id !== viewer.staffId || (await currentTrainer(tx, memberId)) !== viewer.staffId) {
+      // a couples session needs the trainer to train both partners (they share one, D224)
+      if (
+        body.provider_staff_id !== viewer.staffId ||
+        (await currentTrainer(tx, memberId)) !== viewer.staffId ||
+        (partnerId !== null && (await currentTrainer(tx, partnerId)) !== viewer.staffId)
+      ) {
         throw new DomainError('FORBIDDEN');
       }
     }
@@ -161,11 +210,17 @@ export async function bookAppointment(
     throw new DomainError('OUTSIDE_AVAILABILITY');
   }
 
-  // ---- the member's own overlapping appointments. A member reads its own rows; staff go through app.member_busy so
-  // appointments the acting role cannot read (a receptionist and a trainer session) still count (D123, C1).
-  const overlapping: MemberBusyRow[] = isMember
+  // ---- overlapping appointments. A member reads its own rows (as first or second member of a couples session); staff
+  // go through app.member_busy so appointments the acting role cannot read (a receptionist and a trainer session) still
+  // count (D123, C1). Staff booking a couple read both partners' rows: one confirmation covers the pair.
+  const own: MemberBusyRow[] = isMember
     ? await memberOwnConfirmed(tx, memberId, startsAt, endsAt)
     : await memberBusy(tx, memberId, startsAt, endsAt, null);
+  const partnerRows: MemberBusyRow[] =
+    partnerId !== null && !isMember ? await memberBusy(tx, partnerId, startsAt, endsAt, null) : [];
+  const overlapping = [...own];
+  for (const r of partnerRows) if (!overlapping.some((o) => o.id === r.id)) overlapping.push(r);
+  overlapping.sort((x, y) => (x.starts_at < y.starts_at ? -1 : x.starts_at > y.starts_at ? 1 : compareIds(x.id, y.id)));
   const hits = new Set(
     memberConflicts(
       overlapping.map((r) => ({
@@ -183,7 +238,8 @@ export async function bookAppointment(
     if (isMember) throw new DomainError('MEMBER_SELF_BOOKING_OVERLAP');
     const scope = {
       branchId,
-      memberId,
+      memberId: storedMemberId,
+      partnerId: storedPartnerId,
       providerStaffId: body.provider_staff_id,
       startsAt,
       endsAt,
@@ -202,56 +258,108 @@ export async function bookAppointment(
       );
     }
   }
+  // A member cannot read the partner's schedule; the definer answers only whether it is busy (no detail, no bypass).
+  if (isMember && partnerId !== null && (await partnerHasOverlap(tx, startsAt, endsAt, null))) {
+    throw new DomainError('PARTNER_OVERLAP');
+  }
 
-  // ---- funding (trainer sessions only): select under a lock on the member's packages, then the guarded debit
+  // ---- funding (workout kinds only): select under a lock on the packages, then the guarded debits.
+  // A couples booking locks every package of both partners in one ascending id order (staff directly; a member through
+  // the definer, which also returns the partner's couples packages): one global order keeps it deadlock-free against a
+  // personal booking, which holds its member row first.
   const appointmentId = randomUUID();
-  let packageId: string | null = null;
-  let overrideId: string | null = null;
-  if (type.kind === 'trainer_session') {
+  type Side = { memberId: string; packageId: string | null; overrideId: string | null; partnerSide: boolean };
+  const sides: Side[] = [];
+  const packagesOf = new Map<string, FundingPackage[]>();
+  if (workout && couple === null) {
     await tx.execute(sql`select p.id from app.workout_packages p where p.member_id = ${memberId}::uuid order by p.id for update`);
-    const funding = selectFundingPackage(await memberPackages(tx, memberId, 'personal'), localDateOf(startsAt, PILOT_TIME_ZONE));
+    const pkgs = await memberPackages(tx, memberId, 'personal');
+    packagesOf.set(memberId, pkgs);
+    const funding = selectFundingPackage(pkgs, startDate);
     if (funding.ok) {
-      const debited = await tx.execute<{ id: string }>(sql`
-        update app.workout_packages set used = used + 1
-        where id = ${funding.packageId}::uuid and used < count returning id::text as id`);
-      if (debited[0] === undefined) throw new DomainError('NO_CREDIT');
-      packageId = funding.packageId;
+      sides.push({ memberId, packageId: funding.packageId, overrideId: null, partnerSide: false });
     } else if (funding.code === 'NO_CREDIT' && viewer.role === 'manager' && body.credit_override !== undefined) {
-      overrideId = randomUUID();
-      await tx.execute(sql`
-        insert into app.credit_overrides (id, organization_id, branch_id, member_id, appointment_id, manager_staff_id, reason)
-        values (${overrideId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${memberId}::uuid, ${appointmentId}::uuid,
-                ${viewer.staffId}::uuid, ${body.credit_override.reason})`);
+      sides.push({ memberId, packageId: null, overrideId: randomUUID(), partnerSide: false });
     } else {
       throw new DomainError(funding.code);
     }
+  } else if (workout && couple !== null && partnerId !== null) {
+    if (isMember) {
+      packagesOf.set(partnerId, await lockCouplePackages(tx));
+    } else {
+      await tx.execute(sql`
+        select p.id from app.workout_packages p
+        where p.member_id in (${couple.memberA}::uuid, ${couple.memberB}::uuid) order by p.id for update`);
+      packagesOf.set(partnerId, await memberPackages(tx, partnerId, 'couples'));
+    }
+    packagesOf.set(memberId, await memberPackages(tx, memberId, 'couples'));
+    const both = selectCouplesFunding(packagesOf.get(couple.memberA)!, packagesOf.get(couple.memberB)!, startDate);
+    const resultOf = (id: string): FundingResult => (id === couple!.memberA ? both.a : both.b);
+    // the requested member's side reports the existing codes; the other partner's the PARTNER_* ones. Both sides are
+    // judged before anything is written, so a failing partner leaves the requested member's package untouched.
+    for (const id of [memberId, partnerId]) {
+      const res = resultOf(id);
+      const partnerSide = id === partnerId;
+      if (res.ok) {
+        sides.push({ memberId: id, packageId: res.packageId, overrideId: null, partnerSide });
+      } else if (res.code === 'NO_CREDIT' && viewer.role === 'manager' && body.credit_override !== undefined) {
+        sides.push({ memberId: id, packageId: null, overrideId: randomUUID(), partnerSide });
+      } else {
+        throw new DomainError(partnerSide ? partnerCodeOf(res.code) : res.code);
+      }
+    }
+    // package debits in ascending package id, whichever side they belong to
+    sides.sort((x, y) => compareIds(x.packageId ?? '', y.packageId ?? ''));
+  }
+  // The debits. A member's partner side waits for the appointment row (below): the definer function that debits it
+  // needs the appointment, and the ledger's appointment foreign key is immediate.
+  for (const side of sides) {
+    if (side.packageId !== null && !(isMember && side.partnerSide)) {
+      const debited = await tx.execute<{ id: string }>(sql`
+        update app.workout_packages set used = used + 1
+        where id = ${side.packageId}::uuid and used < count returning id::text as id`);
+      if (debited[0] === undefined) throw new DomainError(side.partnerSide ? 'PARTNER_NO_CREDIT' : 'NO_CREDIT');
+    }
+    if (side.overrideId !== null) {
+      await tx.execute(sql`
+        insert into app.credit_overrides (id, organization_id, branch_id, member_id, appointment_id, manager_staff_id, reason)
+        values (${side.overrideId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${side.memberId}::uuid, ${appointmentId}::uuid,
+                ${viewer.staffId}::uuid, ${body.credit_override!.reason})`);
+    }
   }
 
-  // ---- the appointment, its ledger row, its event and its outbox event
+  // ---- the appointment, its ledger rows, its event and its outbox event
   await tx.execute(sql`
     insert into app.appointments
-      (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id,
+      (id, organization_id, branch_id, member_id, partner_member_id, couple_id, provider_staff_id, provider_profile_id,
        appointment_type_id, kind, starts_at, ends_at, availability_period_id, availability_window_id,
        type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
        created_by_account_id, created_by_staff_id, created_by_role)
-    select ${appointmentId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${memberId}::uuid, ${body.provider_staff_id}::uuid,
+    select ${appointmentId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${storedMemberId}::uuid, ${storedPartnerId}::uuid,
+           ${couple?.coupleId ?? null}::uuid, ${body.provider_staff_id}::uuid,
            ${profileId}::uuid, t.id, t.kind, ${startsAt.toString()}::timestamptz, ${endsAt.toString()}::timestamptz,
            ${window.periodId}::uuid, ${window.windowId}::uuid, t.name_he, t.name_en, t.color, ${duration}::int,
            app.ctx_account(), app.actor_staff_id(), app.ctx_role()
     from app.appointment_types t
     where t.id = ${type.id}::uuid and t.branch_id = ${branchId}::uuid`);
 
-  if (type.kind === 'trainer_session') {
+  for (const side of sides) {
+    if (isMember && side.partnerSide) {
+      // the partner's package use and consume entry, written by the definer for an appointment this member created
+      await tx.execute(sql`select app.member_debit_partner(${appointmentId}::uuid, ${side.packageId}::uuid, ${operationId}::uuid)`);
+      continue;
+    }
     await tx.execute(sql`
       insert into app.credit_ledger
         (organization_id, branch_id, member_id, package_id, override_id, appointment_id, entry_kind, delta, reason,
          actor_user_id, actor_staff_id, actor_role, actor_session_id, operation_id)
-      values (${orgId}::uuid, ${branchId}::uuid, ${memberId}::uuid, ${packageId}::uuid, ${overrideId}::uuid,
-              ${appointmentId}::uuid, ${overrideId === null ? 'consume' : 'override_consume'}, -1,
-              ${overrideId === null ? 'booking' : 'booking_credit_override'},
+      values (${orgId}::uuid, ${branchId}::uuid, ${side.memberId}::uuid, ${side.packageId}::uuid, ${side.overrideId}::uuid,
+              ${appointmentId}::uuid, ${side.overrideId === null ? 'consume' : 'override_consume'}, -1,
+              ${side.overrideId === null ? 'booking' : 'booking_credit_override'},
               app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${operationId}::uuid)`);
   }
 
+  const anyOverride = sides.some((x) => x.overrideId !== null);
   const after = JSON.stringify({
     status: 'confirmed',
     kind: type.kind,
@@ -260,7 +368,8 @@ export async function bookAppointment(
     starts_at: startsAt.toString(),
     ends_at: endsAt.toString(),
     duration_minutes: duration,
-    funding: type.kind === 'trainer_session' ? (overrideId === null ? 'package' : 'manager_override') : 'none',
+    funding: workout ? (anyOverride ? 'manager_override' : 'package') : 'none',
+    ...(couple === null ? {} : { couple_id: couple.coupleId, partner_member_id: storedPartnerId }),
   });
   await tx.execute(sql`
     insert into app.appointment_events
@@ -271,19 +380,22 @@ export async function bookAppointment(
 
   // No RETURNING here: the outbox is readable by the operator only, so a member's insert could not return the row.
   // payload v2 (X12): how the booking was funded and what the member can still use afterwards (null for a meeting).
-  // `usable_after` counts the packages that can fund a session on this start's local date, after the debit above.
-  let usableAfter: number | null = null;
-  if (type.kind === 'trainer_session') {
-    const startDate = localDateOf(startsAt, PILOT_TIME_ZONE);
-    usableAfter = (await memberPackages(tx, memberId, 'personal'))
+  // `usable_after` counts the packages that can fund a session on this start's local date, after the debits above; a
+  // couples session also carries the second member and what that member can still use (null for other kinds).
+  const usableAfter = (member: string): number =>
+    (packagesOf.get(member) ?? [])
       .filter((p) => p.expiresOn === null || Temporal.PlainDate.compare(startDate, p.expiresOn) <= 0)
-      .reduce((sum, p) => sum + Math.max(p.count - p.used, 0), 0);
-  }
+      .reduce((sum, p) => {
+        const debited = sides.some((x) => x.memberId === member && x.packageId === p.id);
+        return sum + Math.max(p.count - p.used - (debited ? 1 : 0), 0);
+      }, 0);
   const payload = JSON.stringify({
     appointment_id: appointmentId,
-    member_id: memberId,
-    funded_by: type.kind === 'trainer_session' ? (overrideId === null ? 'package' : 'override') : null,
-    usable_after: usableAfter,
+    member_id: storedMemberId,
+    funded_by: workout ? (anyOverride ? 'override' : 'package') : null,
+    usable_after: workout ? usableAfter(storedMemberId) : null,
+    partner_member_id: storedPartnerId,
+    partner_usable_after: storedPartnerId === null ? null : usableAfter(storedPartnerId),
   });
   await tx.execute(sql`
     insert into app.outbox_events
@@ -296,4 +408,11 @@ export async function bookAppointment(
   const row = await getAppointment(tx, appointmentId, now);
   if (row === undefined) throw new DomainError('INTERNAL_ERROR');
   return row;
+}
+
+/** The partner's side of a funding failure: the same reasons, reported with the PARTNER_* codes. */
+function partnerCodeOf(
+  code: Exclude<FundingResult, { ok: true }>['code'],
+): 'PARTNER_NO_CREDIT' | 'PARTNER_PACKAGE_EXPIRED' | 'POLICY_UNRESOLVED' {
+  return code === 'NO_CREDIT' ? 'PARTNER_NO_CREDIT' : code === 'PACKAGE_EXPIRED' ? 'PARTNER_PACKAGE_EXPIRED' : code;
 }

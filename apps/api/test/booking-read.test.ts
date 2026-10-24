@@ -606,6 +606,9 @@ describe('GET /appointments', () => {
       history: false,
       credit: { source: 'package', package_id: expect.any(String), package_expired_now: false, returned: false },
       allowed_actions: ['contact'],
+      couple_id: null,
+      partner_member_id: null,
+      partner_display_name: null,
     });
     const cancelled = (await get(w.mA, 'member', '/appointments', { view: 'history' })).body['data'][0];
     expect(cancelled).toMatchObject({ status: 'cancelled', allowed_actions: [] });

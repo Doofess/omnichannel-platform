@@ -235,7 +235,14 @@ describe('appointment.created', () => {
     const id = await staffBook(w, m);
     const [ev] = await eventsOf(id);
     expect(ev).toMatchObject({ pv: 2, occurred: NOW_ISO, available: NOW_ISO });
-    expect(ev!['payload']).toEqual({ appointment_id: id, member_id: m.memberId, funded_by: 'package', usable_after: 2 });
+    expect(ev!['payload']).toEqual({
+      appointment_id: id,
+      member_id: m.memberId,
+      funded_by: 'package',
+      usable_after: 2,
+      partner_member_id: null,
+      partner_usable_after: null,
+    });
     await trainerMove(w, id, 1, slot(w));
     await trainerCancel(w, id, 2, true);
     for (const e of await eventsOf(id)) expect(e).toMatchObject({ occurred: NOW_ISO, available: NOW_ISO });

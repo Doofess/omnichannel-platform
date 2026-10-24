@@ -1,4 +1,4 @@
-import { allowedActions, type Actor, type ApptFacts } from '@omni/booking-domain';
+import { allowedActions, isWorkoutKind, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import type { AppointmentRow, Viewer } from './load.js';
 
@@ -23,7 +23,7 @@ export function factsOf(row: AppointmentRow): ApptFacts {
  */
 export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal.Instant): Record<string, unknown> {
   const isMember = viewer.role === 'member';
-  const providerKind = row.kind === 'trainer_session' ? 'trainer' : 'consultant';
+  const providerKind = isWorkoutKind(row.kind) ? 'trainer' : 'consultant';
   // D133: a trainer reading a session of its own whose member it no longer trains sees history, read-only.
   const history = viewer.role === 'trainer' && viewer.staffId === row.provider_staff_id && !row.trains_member;
 
@@ -31,6 +31,10 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
     id: row.id,
     branch_id: row.branch_id,
     member: row.member_name === null ? { id: row.member_id } : { id: row.member_id, display_name: row.member_name },
+    // a couples session carries its couple and the second member (D205); null for every other kind
+    couple_id: row.couple_id,
+    partner_member_id: row.partner_member_id,
+    partner_display_name: row.partner_display_name,
     provider: {
       staff_id: row.provider_staff_id,
       ...(row.provider_name === null ? {} : { display_name: row.provider_name }),

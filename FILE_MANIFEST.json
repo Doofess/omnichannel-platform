@@ -80,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/book.ts",
-      "bytes": 14149,
-      "sha256": "567da73ce106107a66e3fa12a9b56c83702b83a668d916a43f82e6cba40b196d"
+      "bytes": 21472,
+      "sha256": "b5b6043998d672aa6d1e5d80fec2a433b706ea7affd052ffb17c667616a7f83e"
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
@@ -95,8 +95,8 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 26145,
-      "sha256": "f11868d19e6437b9dda98926033a295afca1318d27580181092bb8aa7d89a86e"
+      "bytes": 30946,
+      "sha256": "885599980a6335cde4f57144276954e857c82d5c4a8230ebc60dbefdf0c480d7"
     },
     {
       "path": "apps/api/src/booking/move.ts",
@@ -105,13 +105,13 @@
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
-      "bytes": 1966,
-      "sha256": "27fbfd6124282017ce2c2a607a6d3445096f1e6b80c7b20399f3778a06f42490"
+      "bytes": 2259,
+      "sha256": "f658d5a392eb881d189d20f4a2942e9d994f63e3cec85bc29a6e33f2b585dae8"
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 3663,
-      "sha256": "6860a8df8b997bc48d2675f07819395b2ce73e0e06bfd441b26a8aece0b3941c"
+      "bytes": 3823,
+      "sha256": "e8437d45b3af94f6692b308e7d90ce7e3207ea8dd0a90bd9c3116ee7ae91a2b9"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",
@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 23911,
-      "sha256": "ccd982b8d8a25330ec66e0d2f5d1db1dfa7b62047ff9b4790f8c103ceb424c1f"
+      "bytes": 27326,
+      "sha256": "968ee73da8eeef25970b08ff43bd7d5420a6eebef4f3f9ad3dfffc95b2c0a0b4"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -305,8 +305,8 @@
     },
     {
       "path": "apps/api/test/booking-read.test.ts",
-      "bytes": 48865,
-      "sha256": "a18ef8c5ef7fe261bbbb707c6cdbcba59ab66bc2c38310ba976e743e5731d1ef"
+      "bytes": 49219,
+      "sha256": "40e376fa736099f8077e7f31376c976f755f04a723564c6491aa36c737aedb13"
     },
     {
       "path": "apps/api/test/cancel.test.ts",
@@ -405,8 +405,8 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 41809,
-      "sha256": "6fe871e912606a533cc3a6c8ba21694b0567b323aad76e346ebeda24f81241e8"
+      "bytes": 41903,
+      "sha256": "95272d1e7271ee0d7223221634dfbc9b7d74d36117045624690dde21887f611d"
     },
     {
       "path": "apps/api/test/worker-periods.test.ts",
