@@ -3,6 +3,7 @@ import {
   PILOT_TIME_ZONE,
   memberActiveOn,
   type FundingPackage,
+  type PackageKind,
   type OffsetWindow,
   type RegularHoursRow,
   type SpecialDate,
@@ -101,7 +102,7 @@ export function paginate<T>(
 export type TypeRow = {
   id: string;
   branch_id: string;
-  kind: 'trainer_session' | 'consultant_meeting';
+  kind: 'trainer_session' | 'couples_session' | 'consultant_meeting';
   name_he: string;
   name_en: string | null;
   color: string | null;
@@ -121,10 +122,17 @@ export async function loadType(tx: Tx, id: string): Promise<TypeRow | undefined>
 /** Types in (name_he, id) order. `limit` rows are fetched as given (callers ask for one more than the page). */
 export async function selectTypes(
   tx: Tx,
-  q: { kind?: string | undefined; enabled?: boolean | undefined; after: string[] | null; limit: number },
+  q: {
+    kind?: string | undefined;
+    kinds?: string[] | undefined;
+    enabled?: boolean | undefined;
+    after: string[] | null;
+    limit: number;
+  },
 ): Promise<TypeRow[]> {
   const where: SQL[] = [sql`true`];
   if (q.kind !== undefined) where.push(sql`t.kind = ${q.kind}`);
+  if (q.kinds !== undefined) where.push(sql`t.kind in (${sql.join(q.kinds.map((k) => sql`${k}`), sql`, `)})`);
   if (q.enabled !== undefined) where.push(sql`t.enabled = ${q.enabled}`);
   if (q.after !== null) where.push(sql`(t.name_he, t.id) > (${q.after[0]!}::text, ${q.after[1]!}::uuid)`);
   const rows = await tx.execute<TypeRow>(sql`
@@ -165,19 +173,96 @@ export async function currentTrainer(tx: Tx, memberId: string): Promise<string |
   return rows[0]?.trainer ?? null;
 }
 
-/** The member's packages in the shape the funding rule takes. */
-export async function memberPackages(tx: Tx, memberId: string): Promise<FundingPackage[]> {
-  const rows = await tx.execute<{ id: string; count: number; used: number; expires_on: string | null; purchased_at: string | null }>(sql`
-    select p.id::text as id, p.count::int as count, p.used::int as used, p.expires_on::text as expires_on,
+/** The member's packages (of one kind when given, otherwise all) in the shape the funding rule takes. */
+export async function memberPackages(tx: Tx, memberId: string, kind?: PackageKind): Promise<FundingPackage[]> {
+  const rows = await tx.execute<{ id: string; kind: string; count: number; used: number; expires_on: string | null; purchased_at: string | null }>(sql`
+    select p.id::text as id, p.kind, p.count::int as count, p.used::int as used, p.expires_on::text as expires_on,
            to_char(p.purchased_at at time zone 'UTC', ${TS}) as purchased_at
-    from app.workout_packages p where p.member_id = ${memberId}::uuid`);
+    from app.workout_packages p where p.member_id = ${memberId}::uuid
+      ${kind === undefined ? sql`` : sql`and p.kind = ${kind}`}`);
   return rows.map((r) => ({
     id: r.id,
+    kind: r.kind === 'couples' ? 'couples' : 'personal',
     count: r.count,
     used: r.used,
     expiresOn: r.expires_on === null ? null : Temporal.PlainDate.from(r.expires_on),
     purchasedAt: r.purchased_at === null ? null : Temporal.Instant.from(r.purchased_at),
   }));
+}
+
+export type CoupleRef = { coupleId: string; memberA: string; memberB: string };
+
+/**
+ * The live couple `memberId` is in: null when the member has no partner, undefined when the actor cannot read that
+ * member (a member reads only its own couple, through the definer app.member_partner; staff read the couple row).
+ * `memberA` is the smaller id, the canonical first member.
+ */
+export async function liveCoupleOf(tx: Tx, viewer: Viewer, memberId: string): Promise<CoupleRef | null | undefined> {
+  if (viewer.role === 'member') {
+    if (viewer.memberId !== memberId) return undefined;
+    const rows = await tx.execute<{ couple_id: string; partner_id: string }>(sql`
+      select p.couple_id::text as couple_id, p.member_id::text as partner_id from app.member_partner() p`);
+    const r = rows[0];
+    if (r === undefined) return null;
+    const [memberA, memberB] = [memberId, r.partner_id].sort() as [string, string];
+    return { coupleId: r.couple_id, memberA, memberB };
+  }
+  const rows = await tx.execute<{ couple_id: string | null; member_a: string | null; member_b: string | null }>(sql`
+    select c.id::text as couple_id, c.member_a::text as member_a, c.member_b::text as member_b
+    from app.member_records m
+    left join app.couples c on c.id = m.couple_id and c.unlinked_at is null
+    where m.id = ${memberId}::uuid`);
+  const r = rows[0];
+  if (r === undefined) return undefined;
+  if (r.couple_id === null || r.member_a === null || r.member_b === null) return null;
+  return { coupleId: r.couple_id, memberA: r.member_a, memberB: r.member_b };
+}
+
+/**
+ * The live partner's couples packages with the whole of both partners' packages locked FOR UPDATE in one ascending id
+ * order (app.lock_couple_packages; a member's policies show neither). Member actors only.
+ */
+export async function lockCouplePackages(tx: Tx): Promise<FundingPackage[]> {
+  const rows = await tx.execute<{ id: string; kind: string; count: number; used: number; expires_on: string | null; purchased_at: string | null }>(sql`
+    select l.id::text as id, l.kind, l.count::int as count, l.used::int as used, l.expires_on::text as expires_on,
+           to_char(l.purchased_at at time zone 'UTC', ${TS}) as purchased_at
+    from app.lock_couple_packages() l order by l.id`);
+  return rows.map((r) => ({
+    id: r.id,
+    kind: 'couples' as const,
+    count: r.count,
+    used: r.used,
+    expiresOn: r.expires_on === null ? null : Temporal.PlainDate.from(r.expires_on),
+    purchasedAt: r.purchased_at === null ? null : Temporal.Instant.from(r.purchased_at),
+  }));
+}
+
+/**
+ * Whether the other partner of the acting member's couple can be booked for on this local date (app.partner_active_on, a
+ * definer that answers only inside the session's own branch). A member learns nothing beyond this boolean (D225).
+ */
+export async function partnerActiveOn(
+  tx: Tx,
+  orgId: string,
+  branchId: string,
+  partnerId: string,
+  date: Temporal.PlainDate,
+): Promise<boolean> {
+  const rows = await tx.execute<{ ok: boolean }>(sql`
+    select app.partner_active_on(${orgId}::uuid, ${branchId}::uuid, ${partnerId}::uuid, ${date.toString()}::date) as ok`);
+  return rows[0]?.ok === true;
+}
+
+/** Whether the acting member's live partner has a confirmed appointment overlapping [from, to) (only the boolean leaves). */
+export async function partnerHasOverlap(
+  tx: Tx,
+  from: Temporal.Instant,
+  to: Temporal.Instant,
+  exclude: string | null,
+): Promise<boolean> {
+  const rows = await tx.execute<{ hit: boolean }>(sql`
+    select app.partner_has_overlap(${from.toString()}::timestamptz, ${to.toString()}::timestamptz, ${exclude}::uuid) as hit`);
+  return rows[0]?.hit === true;
 }
 
 /** The database clock now (clock_timestamp(): the moment of the call, not of the statement or transaction start). */
@@ -376,7 +461,8 @@ export async function busyRanges(
 export type MemberBusyRow = { id: string; version: number; starts_at: string; ends_at: string; visible: boolean };
 
 /**
- * A member's own confirmed appointments overlapping [from, to), read directly (RLS lets a member read its own rows).
+ * A member's own confirmed appointments overlapping [from, to), as the first or the second member of a couples session, read
+ * directly (RLS lets a member read its own rows).
  * The booking command's self-overlap check and availability both use this, so they agree.
  */
 export async function memberOwnConfirmed(
@@ -390,7 +476,7 @@ export async function memberOwnConfirmed(
            to_char(a.starts_at at time zone 'UTC', ${TS}) as starts_at,
            to_char(a.ends_at at time zone 'UTC', ${TS}) as ends_at
     from app.appointments a
-    where a.member_id = ${memberId}::uuid and a.status = 'confirmed'
+    where (a.member_id = ${memberId}::uuid or a.partner_member_id = ${memberId}::uuid) and a.status = 'confirmed'
       and a.starts_at < ${to.toString()}::timestamptz and a.ends_at > ${from.toString()}::timestamptz
     order by a.starts_at, a.id`);
   return rows.map((r) => ({ ...r, visible: true }));
@@ -443,9 +529,12 @@ export type AppointmentRow = {
   branch_id: string;
   member_id: string;
   member_name: string | null;
+  couple_id: string | null;
+  partner_member_id: string | null;
+  partner_display_name: string | null;
   provider_staff_id: string;
   provider_name: string | null;
-  kind: 'trainer_session' | 'consultant_meeting';
+  kind: 'trainer_session' | 'couples_session' | 'consultant_meeting';
   appointment_type_id: string;
   type_name_he: string;
   type_name_en: string | null;
@@ -463,6 +552,11 @@ export type AppointmentRow = {
   credit_package_id: string | null;
   credit_package_expired_now: boolean | null;
   credit_returned: boolean;
+  /** The second member's side of a couples session (null package id: a manager override); false for other kinds. */
+  credit_partner_found: boolean;
+  credit_partner_package_id: string | null;
+  credit_partner_package_expired_now: boolean | null;
+  credit_partner_returned: boolean;
   outside_branch_hours: boolean | null;
   hours_revision: number | null;
 };
@@ -481,8 +575,17 @@ export type AppointmentQuery = {
 function appointmentSelect(asOf: Temporal.Instant): SQL {
   return sql`
     select a.id::text as id, a.branch_id::text as branch_id, a.member_id::text as member_id,
-      (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id
-        where m.id = a.member_id) as member_name,
+      coalesce((select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id
+                 where m.id = a.member_id),
+               -- a partner of a couples session does not read the other's record (D225): the name comes through the definer
+               (select n.display_name from app.member_partner_names(array[a.member_id]) n limit 1)) as member_name,
+      a.couple_id::text as couple_id, a.partner_member_id::text as partner_member_id,
+      case when a.partner_member_id is null then null
+           when app.ctx_role() = 'member'
+             -- the other participant, whichever of the two the viewer is (the function answers only for the one who is not the viewer)
+             then (select n.display_name from app.member_partner_names(array[a.member_id, a.partner_member_id]) n limit 1)
+           else (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id
+                  where m.id = a.partner_member_id) end as partner_display_name,
       a.provider_staff_id::text as provider_staff_id,
       coalesce((select sm.display_name from app.staff_members sm where sm.id = a.provider_staff_id),
                (select d.display_name from dir d where d.staff_id = a.provider_staff_id limit 1)) as provider_name,
@@ -493,12 +596,20 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       a.duration_minutes::int as duration_minutes, a.status, a.version::int as version, a.cancel_reason,
       coalesce(a.created_by_staff_id, a.created_by_account_id)::text as created_by_actor_id,
       a.created_by_role,
-      case when app.ctx_role() = 'trainer' then app.actor_trains_member(a.member_id) else false end as trains_member,
+      case when app.ctx_role() = 'trainer'
+           then app.actor_trains_member(a.member_id)
+                or (a.partner_member_id is not null and app.actor_trains_member(a.partner_member_id))
+           else false end as trains_member,
       cons.id is not null as credit_found,
       cons.package_id::text as credit_package_id,
       (select p.expires_on < (${asOf.toString()}::timestamptz at time zone ${PILOT_TIME_ZONE})::date
          from app.workout_packages p where p.id = cons.package_id) as credit_package_expired_now,
       coalesce(exists (select 1 from app.credit_ledger r where r.reverses_entry_id = cons.id), false) as credit_returned,
+      pcons.id is not null as credit_partner_found,
+      pcons.package_id::text as credit_partner_package_id,
+      (select p.expires_on < (${asOf.toString()}::timestamptz at time zone ${PILOT_TIME_ZONE})::date
+         from app.workout_packages p where p.id = pcons.package_id) as credit_partner_package_expired_now,
+      coalesce(exists (select 1 from app.credit_ledger r where r.reverses_entry_id = pcons.id), false) as credit_partner_returned,
       case when app.ctx_role() <> 'member' and (app.ctx_role() = 'manager' or a.provider_staff_id = app.actor_staff_id())
            then app.appointment_outside_branch_hours(a) end as outside_branch_hours,
       case when app.ctx_role() <> 'member' and (app.ctx_role() = 'manager' or a.provider_staff_id = app.actor_staff_id())
@@ -507,8 +618,13 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
     from app.appointments a
     left join lateral (
       select l.id, l.package_id from app.credit_ledger l
-      where l.appointment_id = a.id and l.entry_kind in ('consume', 'override_consume')
-      order by l.created_at desc, l.id desc limit 1) cons on true`;
+      where l.appointment_id = a.id and l.member_id = a.member_id and l.entry_kind in ('consume', 'override_consume')
+      order by l.created_at desc, l.id desc limit 1) cons on true
+    left join lateral (
+      select l.id, l.package_id from app.credit_ledger l
+      where a.partner_member_id is not null and l.appointment_id = a.id and l.member_id = a.partner_member_id
+        and l.entry_kind in ('consume', 'override_consume')
+      order by l.created_at desc, l.id desc limit 1) pcons on true`;
 }
 
 /** Appointments the actor can see (RLS), filtered, in (starts_at, id) order, keyset-paged. */

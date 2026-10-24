@@ -25,6 +25,8 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   standing_occurrence_outside_hours: { member_name: 'Avi', starts_at: T },
   trainee_assigned_to_you: { member_name: 'Avi' },
   trainee_reassigned_from_you: { member_name: 'Avi', new_trainer_name: 'Noa' },
+  couples_booked_by_partner: { partner_name: 'Dana', starts_at: T },
+  couples_workouts_low: { usable: 1 },
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
@@ -76,7 +78,7 @@ describe('assignment notices (D124)', () => {
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(18);
+    expect(TEMPLATE_KEYS).toHaveLength(20);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {
@@ -204,6 +206,26 @@ describe('render', () => {
     const he: Locale = { language: 'he', form: 'feminine' };
     expect(call('credit_low_1', he).body).toBe('נשאר אימון אחד בחבילה. כדאי שתחדשי אותה בקרוב.');
     expect(call('credit_low_0', he).body).toBe('לא נשארו אימונים בחבילה. כדי להמשיך להתאמן, פני למזכירות.');
+  });
+
+  it('couples_booked_by_partner_copy_follows_the_partner_form', () => {
+    const a = ARGS.couples_booked_by_partner;
+    const he: Locale = { language: 'he', form: 'feminine' };
+    expect(call('couples_booked_by_partner', he, a, 'masculine').body).toBe('Dana קבע אימון זוגי ב-10/11 בשעה 08:05.');
+    expect(call('couples_booked_by_partner', he, a, 'feminine').body).toBe('Dana קבעה אימון זוגי ב-10/11 בשעה 08:05.');
+    expect(call('couples_booked_by_partner', he, a, 'slash').body).toBe('Dana קבע/ה אימון זוגי ב-10/11 בשעה 08:05.');
+    expect(call('couples_booked_by_partner', EN, a)).toEqual({
+      title: 'Couples workout booked',
+      body: 'Dana booked a couples workout for you both on 10/11 at 08:05.',
+    });
+  });
+
+  it('couples_workouts_low_differs_for_1_and_0_and_says_couples', () => {
+    const he: Locale = { language: 'he', form: 'feminine' };
+    expect(call('couples_workouts_low', he, { usable: 1 }).body).toBe('נשאר אימון אחד בחבילה הזוגית. כדאי שתחדשי אותה בקרוב.');
+    expect(call('couples_workouts_low', he, { usable: 0 }).body).toBe('לא נשארו אימונים בחבילה הזוגית. כדי להמשיך להתאמן, פני למזכירות.');
+    expect(call('couples_workouts_low', EN, { usable: 1 }).body).toMatch(/1 workout.*couples/);
+    expect(call('couples_workouts_low', EN, { usable: 0 }).title).not.toEqual(call('couples_workouts_low', EN, { usable: 1 }).title);
   });
 
   it('formFromAccount_maps_to_slash_fallback', () => {

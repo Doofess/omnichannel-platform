@@ -1,4 +1,5 @@
 export * from './errors.js';
+export * from './kinds.js';
 export * from './time.js';
 export * from './branch-hours.js';
 export * from './funding.js';

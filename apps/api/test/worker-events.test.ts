@@ -235,7 +235,14 @@ describe('appointment.created', () => {
     const id = await staffBook(w, m);
     const [ev] = await eventsOf(id);
     expect(ev).toMatchObject({ pv: 2, occurred: NOW_ISO, available: NOW_ISO });
-    expect(ev!['payload']).toEqual({ appointment_id: id, member_id: m.memberId, funded_by: 'package', usable_after: 2 });
+    expect(ev!['payload']).toEqual({
+      appointment_id: id,
+      member_id: m.memberId,
+      funded_by: 'package',
+      usable_after: 2,
+      partner_member_id: null,
+      partner_usable_after: null,
+    });
     await trainerMove(w, id, 1, slot(w));
     await trainerCancel(w, id, 2, true);
     for (const e of await eventsOf(id)) expect(e).toMatchObject({ occurred: NOW_ISO, available: NOW_ISO });
@@ -764,6 +771,27 @@ describe('member.trainer_reassigned (D124)', () => {
                 where aggregate_id = ${m.memberId} and event_kind = 'member.trainer_reassigned'`;
     expect(await run(w)).toMatchObject({ failed: 0 });
     expect(await inboxOf(m.memberId)).toHaveLength(2);
+  });
+
+  it('a linked pair moves together: each trainer gets one notice per trainee (plan 15, D224)', async () => {
+    const a = await newMember(w);
+    const b = await newMember(w);
+    const versions = await owner`select id::text as id, version::int as v from app.member_records where id in (${a.memberId}, ${b.memberId})`;
+    const v = (id: string): number => versions.find((r) => r['id'] === id)!['v'] as number;
+    const linked = await http(w, 'POST', '/couples', w.consultant, 'consultant', {
+      member_ids: [a.memberId, b.memberId],
+      expected_member_versions: [v(a.memberId), v(b.memberId)],
+    });
+    expect(linked.status, JSON.stringify(linked.body)).toBe(201);
+    await reassignTo(a, w.trainerB);
+    expect(await run(w)).toMatchObject({ failed: 0 });
+    for (const m of [a, b]) {
+      const inbox = await inboxOf(m.memberId);
+      expect(keys(inbox)).toEqual(['trainee_assigned_to_you', 'trainee_reassigned_from_you']);
+      const by = Object.fromEntries(inbox.map((r) => [r['template_key'], r]));
+      expect(by['trainee_assigned_to_you']).toMatchObject({ staff: w.trainerB.staffId, template_args: { member_name: memberName(m) } });
+      expect(by['trainee_reassigned_from_you']).toMatchObject({ staff: w.trainerA.staffId, template_args: { member_name: memberName(m) } });
+    }
   });
 
   it('a first assignment (from null) tells only the new trainer', async () => {

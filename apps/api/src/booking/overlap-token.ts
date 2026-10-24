@@ -9,6 +9,8 @@ import type { Temporal } from 'temporal-polyfill';
 export type OverlapScope = {
   branchId: string;
   memberId: string;
+  /** The second member of a couples session (its `memberId` is then the first member); omitted for other bookings. */
+  partnerId?: string | null;
   providerStaffId: string;
   startsAt: Temporal.Instant;
   endsAt: Temporal.Instant;
@@ -29,6 +31,8 @@ function canonical(scope: OverlapScope): string {
     scope.endsAt.toString(),
     scope.appointmentId,
     pairs,
+    // appended only for a couples session, so the token of every other booking stays what it was
+    ...(scope.partnerId === undefined || scope.partnerId === null ? [] : [scope.partnerId]),
   ]);
 }
 

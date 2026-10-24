@@ -13,6 +13,7 @@ import { deskRequestRoutes, deskStaffRoutes } from './routes/desk-verification.j
 import { deviceRoutes } from './routes/devices.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
+import { coupleRoutes } from './routes/couples.js';
 import { memberRoutes } from './routes/members.js';
 import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
@@ -104,6 +105,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', providerAvailabilityRoutes(deps));
   app.route('/api/v1', standingSeriesRoutes(deps));
   app.route('/api/v1', memberRoutes(deps));
+  app.route('/api/v1', coupleRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

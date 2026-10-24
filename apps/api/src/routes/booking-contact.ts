@@ -139,14 +139,26 @@ export function bookingContactRoutes(deps: AppDeps): Hono<AppEnv> {
       invalid('language', `Must be one of ${LANGUAGES.join(', ')}.`);
     }
     const language = (lang ?? 'he') as 'he' | 'en';
+    // a couples session has two members: the trainer names whose phone the reminder is for (D116)
+    const requested = uuidParam(q, 'member_id');
     const now = nowOf(deps);
     const data = await withActor(deps.db, actor, async (tx) => {
       const viewer = await loadViewer(tx, actor);
       const row = await getAppointment(tx, id, now);
       if (row === undefined) throw new DomainError('NOT_FOUND');
       assertCan('prepared_reminder', actorOf(viewer, row), factsOf(row), now);
+      let memberId = row.member_id;
+      if (row.kind === 'couples_session') {
+        if (requested === undefined) invalid('member_id', 'Required for a couples session.');
+        if (requested !== row.member_id && requested !== row.partner_member_id) {
+          invalid('member_id', 'Must be one of the session members.');
+        }
+        memberId = requested;
+      } else if (requested !== undefined && requested !== row.member_id) {
+        invalid('member_id', 'Must be the session member.');
+      }
       const m = await tx.execute<{ phone: string }>(
-        sql`select m.phone_e164 as phone from app.member_records m where m.id = ${row.member_id}::uuid`,
+        sql`select m.phone_e164 as phone from app.member_records m where m.id = ${memberId}::uuid`,
       );
       const phone = m[0]?.phone;
       if (phone === undefined) throw new DomainError('CONTACT_UNAVAILABLE');

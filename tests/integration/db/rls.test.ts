@@ -111,6 +111,7 @@ const SCOPE_BRANCH = [
   'branch_pilot_settings',
   'branch_special_hour_windows',
   'branch_special_hours',
+  'couples',
   'credit_ledger',
   'credit_overrides',
   'import_batches',

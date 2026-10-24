@@ -9,7 +9,7 @@ import { cancelAppointment } from '../booking/cancel.js';
 import { dbClock, loadViewer } from '../booking/load.js';
 import { changeDuration, moveAppointment } from '../booking/move.js';
 import { toAppointment } from '../booking/project.js';
-import { UUID, jsonObject, parseBody } from '../http/body.js';
+import { UUID, jsonObject, parseBody, uuidField } from '../http/body.js';
 import { mapPgError } from '../http/problem.js';
 import { runIdempotent } from '../ops/idempotency.js';
 
@@ -29,7 +29,7 @@ function isRealInstant(v: string): boolean {
   }
 }
 
-const uuid = z.string().regex(UUID, 'Must be a UUID.');
+const uuid = uuidField;
 
 const instant = z
   .string()
@@ -97,7 +97,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
     deps.now !== undefined ? Temporal.Instant.fromEpochMilliseconds(deps.now().getTime()) : dbClock(tx);
 
   routes.post('/branches/:branch_id/appointments/:id/cancel', async (c) => {
-    const id = c.req.param('id');
+    const id = c.req.param('id').toLowerCase();
     if (!UUID.test(id)) throw new DomainError('NOT_FOUND');
     const body = parseBody(await jsonObject(c), CancelAppointment);
     const actor = c.get('actor');
@@ -116,7 +116,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
 
   // An injected clock (tests) is read again after the locks; in production that reading is the database clock.
   routes.post('/branches/:branch_id/appointments/:id/move', async (c) => {
-    const id = c.req.param('id');
+    const id = c.req.param('id').toLowerCase();
     if (!UUID.test(id)) throw new DomainError('NOT_FOUND');
     const body = parseBody(await jsonObject(c), MoveAppointment);
     const actor = c.get('actor');
@@ -133,7 +133,7 @@ export function bookingWriteRoutes(deps: AppDeps): Hono<AppEnv> {
   });
 
   routes.patch('/branches/:branch_id/appointments/:id/duration', async (c) => {
-    const id = c.req.param('id');
+    const id = c.req.param('id').toLowerCase();
     if (!UUID.test(id)) throw new DomainError('NOT_FOUND');
     const body = parseBody(await jsonObject(c), ChangeDuration);
     const actor = c.get('actor');

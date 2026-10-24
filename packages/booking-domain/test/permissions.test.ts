@@ -25,6 +25,8 @@ const session = (over: Partial<ApptFacts> = {}): ApptFacts => ({
 const meeting = (over: Partial<ApptFacts> = {}): ApptFacts =>
   session({ kind: 'consultant_meeting', providerStaffId: 'consultant-1', ...over });
 
+const couples = (over: Partial<ApptFacts> = {}): ApptFacts => session({ kind: 'couples_session', ...over });
+
 const EDITS = ['move', 'duration', 'cancel'] as const;
 const sorted = (a: readonly string[]) => [...a].sort();
 
@@ -172,5 +174,36 @@ describe('time and status (D141)', () => {
     expect(codeOf(() => assertCan('contact', actor('member', { memberId: 'm2' }), session(), BEFORE))).toBe(
       'FORBIDDEN',
     );
+  });
+});
+
+describe('couples sessions follow trainer-session rules (D104, D141)', () => {
+  it('trainer, manager, consultant, receptionist and member match trainer sessions', () => {
+    const cases: Actor[] = [
+      actor('trainer', { staffId: 'trainer-1', trainsMember: true }),
+      actor('trainer', { staffId: 'trainer-1', trainsMember: false }),
+      actor('trainer', { staffId: 'trainer-2', trainsMember: true }),
+      actor('manager'),
+      actor('consultant'),
+      actor('receptionist'),
+    ];
+    for (const a of cases) {
+      expect(allowedActions(a, couples(), BEFORE)).toEqual(allowedActions(a, session(), BEFORE));
+      expect(allowedActions(a, couples(), AFTER)).toEqual(allowedActions(a, session(), AFTER));
+    }
+  });
+  it('a member (either partner) gets contact only', () => {
+    expect(allowedActions(actor('member'), couples(), BEFORE)).toEqual(['contact']);
+  });
+  it("the second partner is the appointment's member too: contact for either, nothing for a third member", () => {
+    const sess = couples({ memberId: 'm1', partnerMemberId: 'm2' });
+    expect(allowedActions(actor('member', { memberId: 'm1' }), sess, BEFORE)).toEqual(['contact']);
+    expect(allowedActions(actor('member', { memberId: 'm2' }), sess, BEFORE)).toEqual(['contact']);
+    expect(allowedActions(actor('member', { memberId: 'm3' }), sess, BEFORE)).toEqual([]);
+    expect(() => assertCan('contact', actor('member', { memberId: 'm2' }), sess, BEFORE)).not.toThrow();
+  });
+  it('trainer with the session after start -> APPOINTMENT_IN_PAST', () => {
+    const t = actor('trainer', { staffId: 'trainer-1', trainsMember: true });
+    expect(codeOf(() => assertCan('move', t, couples(), AFTER))).toBe('APPOINTMENT_IN_PAST');
   });
 });

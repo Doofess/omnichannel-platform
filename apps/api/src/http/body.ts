@@ -1,10 +1,16 @@
 import { DomainError } from '@omni/booking-domain';
 import type { Context } from 'hono';
-import type { z } from 'zod';
+import { z } from 'zod';
 import type { AppEnv } from '../app.js';
 import { InvalidRequestError } from './problem.js';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A request id in a body. The pattern is case-insensitive, so the id is lowercased here once: Postgres returns ids in
+ * lowercase and the business code compares them with `===` (couples partner matching).
+ */
+export const uuidField = z.string().regex(UUID, 'Must be a UUID.').transform((v) => v.toLowerCase());
 
 /** The request body as a JSON object; anything else is INVALID_REQUEST. */
 export async function jsonObject(c: Context<AppEnv>): Promise<Record<string, unknown>> {
@@ -70,7 +76,7 @@ export function stringField(body: Record<string, unknown>, name: string): string
 export function idParam(c: Context<AppEnv>): string {
   const id = c.req.param('id');
   if (id === undefined || !UUID.test(id)) throw new DomainError('NOT_FOUND');
-  return id;
+  return id.toLowerCase();
 }
 
 /** The caller's own access token, passed on to Supabase Auth (it acts as the user). */

@@ -5,7 +5,7 @@ import type { Tx } from '../db/client.js';
 import type { PushMessage, PushTransport } from '../notify/expo.js';
 import { decryptToken } from '../notify/token-crypto.js';
 import { withWorker, type WorkerClock, type WorkerDb } from './db.js';
-import { resolveRecipient, staffMayHear } from './recipients.js';
+import { noticeSubjectMemberId, otherParticipantId, resolveRecipient, staffMayHear } from './recipients.js';
 import { lockAndLoadAppointment } from './reminders.js';
 
 // Push dispatch (plan 4, Task 6; §2.5, X2, X3, X5, X7, X8, X9). Three steps per pass:
@@ -305,7 +305,9 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
           const heard = await staffMayHear(tx, recipient.id, row.branch_id, appt, await clock(tx));
           if (heard === null) return suppress('not_authorized');
         }
-        subjectForm = (await resolveRecipient(tx, { memberId: appt.memberId }, row.branch_id))?.form;
+        // a couples session booked by one partner speaks of that partner (their form), not of the smaller id
+        const subjectId = (await noticeSubjectMemberId(tx, row.target_id)) ?? appt.memberId;
+        subjectForm = (await resolveRecipient(tx, { memberId: subjectId }, row.branch_id))?.form;
       }
     } else if (row.target_kind === 'member' && recipient.kind === 'staff') {
       // a notice about a member (D124): third-person words about them follow the member's form (D149)
@@ -313,6 +315,12 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     } else if (row.target_kind === 'period') {
       // X13: audience as of publication, delivery reauthorized now (Codex T6 #2)
       if (!(await availabilityMayHear(tx, recipient, row.branch_id, row.target_id, await clock(tx)))) return suppress('not_authorized');
+    }
+
+    if (row.template_key === 'couples_booked_by_partner' && recipient.kind === 'member') {
+      // the words about the partner who booked follow the partner's form (D149): the other participant of the session
+      const otherId = await otherParticipantId(tx, row.target_id, recipient.id);
+      if (otherId !== null) subjectForm = (await resolveRecipient(tx, { memberId: otherId }, row.branch_id))?.form;
     }
 
     // X5: the clock is read after the rechecks, immediately before the send, and decides expiry and the reminder start

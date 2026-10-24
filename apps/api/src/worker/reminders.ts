@@ -12,6 +12,8 @@ import { dbWorkerClock, withWorker, type WorkerClock, type WorkerDb } from './db
 
 export type LockedAppointment = {
   memberId: string;
+  /** A couples session's second member. */
+  partnerMemberId: string | null;
   providerStaffId: string;
   kind: AppointmentKind;
   status: 'confirmed' | 'cancelled';
@@ -21,6 +23,7 @@ export type LockedAppointment = {
 
 type AppointmentRow = {
   member_id: string;
+  partner_member_id: string | null;
   provider_staff_id: string;
   kind: AppointmentKind;
   status: 'confirmed' | 'cancelled';
@@ -34,13 +37,14 @@ const TS = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
 export async function lockAndLoadAppointment(tx: Tx, id: string): Promise<LockedAppointment | null> {
   await tx.execute(sql`select app.worker_lock_appointment(${id}::uuid)`);
   const rows = await tx.execute<AppointmentRow>(sql`
-    select member_id::text as member_id, provider_staff_id::text as provider_staff_id, kind, status, version::int as version,
+    select member_id::text as member_id, partner_member_id::text as partner_member_id, provider_staff_id::text as provider_staff_id, kind, status, version::int as version,
            to_char(starts_at at time zone 'UTC', ${TS}) as starts_at
     from app.appointments where id = ${id}::uuid`);
   const r = rows[0];
   if (r === undefined) return null;
   return {
     memberId: r.member_id,
+    partnerMemberId: r.partner_member_id,
     providerStaffId: r.provider_staff_id,
     kind: r.kind,
     status: r.status,

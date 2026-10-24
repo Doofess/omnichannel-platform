@@ -16,6 +16,10 @@ export const MemberCredit = z.object({
 });
 export type MemberCredit = z.output<typeof MemberCredit>;
 
+/** The other member of a couple, by name only (D225): a member never reads the partner's card. */
+export const CouplePartner = z.object({ member_id: z.string(), display_name: z.string() });
+export type CouplePartner = z.output<typeof CouplePartner>;
+
 /**
  * A member as the actor may see them. `credit` is null for a receptionist and for a trainer who is not the member's
  * current trainer (D133). `bookable` is the active switch and the membership expiry on the request's local date
@@ -34,6 +38,12 @@ export const Member = z.object({
   admission_state: open(MEMBER_ADMISSION_STATES),
   assigned_trainer: z.object({ staff_id: z.string(), display_name: z.string() }).nullable(),
   credit: MemberCredit.nullable(),
+  /** The same figures over the member's couples packages (plan 15); null where `credit` is. */
+  couples_credit: MemberCredit.nullable(),
+  /** The live couple's id; null when the member has no partner. */
+  couple_id: z.string().nullable(),
+  /** The live partner; null when the member has none. */
+  partner: CouplePartner.nullable(),
   version: z.number().int(),
 });
 export type Member = z.output<typeof Member>;
@@ -63,6 +73,8 @@ export type MemberListQuery = z.output<typeof MemberListQuery>;
 // Packages and credit (plan 14, Task 5). The price is informational only: never summed or charged (D217).
 
 /** One workout package of a member. `expired_now` is the inclusive local-date expiry rule (D135). */
+export const PACKAGE_KINDS = ['personal', 'couples'] as const;
+
 export const Package = z.object({
   id: z.string(),
   member_id: z.string(),
@@ -72,6 +84,9 @@ export const Package = z.object({
   expires_on: z.string().nullable(),
   expired_now: z.boolean(),
   price_per_workout_minor: z.number().int().nullable(),
+  /** A couples package is one of the two equal rows of a couples purchase (plan 15, D205). */
+  kind: z.enum(PACKAGE_KINDS),
+  couple_purchase_id: z.string().nullable(),
   /** Null for a package that was imported without a purchase time. */
   purchased_at: z.string().nullable(),
   version: z.number().int(),
@@ -94,6 +109,9 @@ export const CreditEntry = z.object({
   delta: z.number().int(),
   reason: z.string().optional(),
   actor: z.object({ id: z.string(), role: z.string() }).optional(),
+  /** The kind and purchase of the package the entry belongs to; null without a package (an override). */
+  package_kind: z.enum(PACKAGE_KINDS).nullable(),
+  couple_purchase_id: z.string().nullable(),
   created_at: z.string(),
 });
 export type CreditEntry = z.output<typeof CreditEntry>;
@@ -103,8 +121,13 @@ export const CreditEntryList = OkList(CreditEntry);
 const LOCAL_DATE = z.iso.date({ error: 'Must be a date as YYYY-MM-DD.' });
 const REASON = z.string().trim().min(1).max(500);
 
-/** Enter a purchased package (D101). `first_trainer_staff_id` is required exactly when the member has no current trainer. */
+/**
+ * Enter a purchased package (D101). `first_trainer_staff_id` is required exactly when the member has no current trainer.
+ * A `couples` entry (plan 15) credits both partners of the member's couple with the same count, price and expiry; it
+ * needs a partner and takes no first trainer.
+ */
 export const CreatePackageBody = z.strictObject({
+  kind: z.enum(PACKAGE_KINDS).optional(),
   count: z.number().int().min(1).max(500),
   expires_on: LOCAL_DATE.optional(),
   price_per_workout_minor: z.number().int().min(0).max(10_000_000).optional(),
@@ -114,7 +137,11 @@ export const CreatePackageBody = z.strictObject({
 });
 export type CreatePackageBody = z.output<typeof CreatePackageBody>;
 
-export const CreatePackageResult = z.object({ package: Package, member: Member });
+/** A personal entry returns `package`; a couples entry returns `packages`: the requested member's row, then the partner's. */
+export const CreatePackageResult = z.union([
+  z.object({ package: Package, member: Member }),
+  z.object({ packages: z.tuple([Package, Package]), member: Member }),
+]);
 export type CreatePackageResult = z.output<typeof CreatePackageResult>;
 
 /** A manager moves a package's expiry later, or removes it with null (D115, D222); the reason is always required. */

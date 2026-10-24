@@ -3,6 +3,7 @@ import {
   PILOT_TIME_ZONE,
   occurrenceDisplayInstant,
   occurrenceRange,
+  selectCouplesFunding,
   selectFundingPackage,
   type StandingSkipReason,
   type StandingSlot,
@@ -28,6 +29,7 @@ type Locked = {
   status: 'ok' | 'settled' | 'inactive' | 'reassigned';
   series_id: string;
   member_id: string;
+  partner_member_id: string | null;
   provider_profile_id: string;
   appointment_type_id: string;
   local_time: string;
@@ -51,6 +53,7 @@ export async function bookStandingOccurrence(
   const date = localDate.toString();
   const rows = await tx.execute<Locked>(sql`
     select l.status, l.series_id::text as series_id, l.member_id::text as member_id,
+           l.partner_member_id::text as partner_member_id,
            l.provider_profile_id::text as provider_profile_id, l.appointment_type_id::text as appointment_type_id,
            to_char(l.local_time, 'HH24:MI') as local_time, l.duration_minutes::int as duration_minutes,
            l.period_ids::text[] as period_ids, s.branch_id::text as branch_id,
@@ -86,6 +89,12 @@ export async function bookStandingOccurrence(
   const member = await loadMember(tx, lock.member_id);
   if (member === undefined) throw new DomainError('NOT_FOUND');
   if (!memberBookableOn(member, localDate)) return skip('MEMBER_INACTIVE', range.startsAt);
+  // a couples series: the second member must be bookable too (the skip reason is the same, D190)
+  if (lock.partner_member_id !== null) {
+    const partner = await loadMember(tx, lock.partner_member_id);
+    if (partner === undefined) throw new DomainError('NOT_FOUND');
+    if (!memberBookableOn(partner, localDate)) return skip('MEMBER_INACTIVE', range.startsAt);
+  }
   const type = await loadType(tx, lock.appointment_type_id);
   if (type === undefined) throw new DomainError('NOT_FOUND');
   if (!type.enabled) return skip('TYPE_DISABLED', range.startsAt);
@@ -120,15 +129,32 @@ export async function bookStandingOccurrence(
     return skip(raw.some(contains) ? 'OUTSIDE_BRANCH_HOURS' : 'OUTSIDE_AVAILABILITY', range.startsAt);
   }
 
-  const funding = selectFundingPackage(await memberPackages(tx, lock.member_id), localDate);
-  if (!funding.ok) return skip(funding.code, range.startsAt);
+  // Funding: one personal package, or one couples package from each member (the first member's failure is reported
+  // first; the reasons are the same either way). Neither package is debited unless both can fund.
+  let funding: { packageId: string };
+  let partnerPackageId: string | null = null;
+  if (lock.partner_member_id === null) {
+    const single = selectFundingPackage(await memberPackages(tx, lock.member_id, 'personal'), localDate);
+    if (!single.ok) return skip(single.code, range.startsAt);
+    funding = single;
+  } else {
+    const both = selectCouplesFunding(
+      await memberPackages(tx, lock.member_id, 'couples'),
+      await memberPackages(tx, lock.partner_member_id, 'couples'),
+      localDate,
+    );
+    if (!both.a.ok) return skip(both.a.code, range.startsAt);
+    if (!both.b.ok) return skip(both.b.code, range.startsAt);
+    funding = both.a;
+    partnerPackageId = both.b.packageId;
+  }
 
   const booked = await tx.execute<{ appointment_id: string | null; skip_reason: StandingSkipReason | null }>(sql`
     select b.appointment_id::text as appointment_id, b.skip_reason
     from app.book_standing_occurrence(${slotId}::uuid, ${date}::date, ${range.startsAt.toString()}::timestamptz,
                                       ${range.endsAt.toString()}::timestamptz, ${window.periodId}::uuid,
                                       ${window.windowId}::uuid, ${funding.packageId}::uuid,
-                                      ${opts.notifySkip}::boolean) b`);
+                                      ${opts.notifySkip}::boolean, ${partnerPackageId}::uuid) b`);
   const result = booked[0];
   if (result === undefined) throw new DomainError('INTERNAL_ERROR');
   if (result.appointment_id !== null) return { ...at, outcome: 'booked', appointmentId: result.appointment_id };

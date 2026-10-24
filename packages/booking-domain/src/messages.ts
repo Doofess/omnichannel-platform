@@ -1,5 +1,6 @@
 import { Temporal } from 'temporal-polyfill';
 import { DomainError } from './errors.js';
+import type { AppointmentKind } from './kinds.js';
 import { PILOT_TIME_ZONE } from './time.js';
 import { STANDING_SKIP_REASONS, type StandingSkipReason } from './standing.js';
 
@@ -13,7 +14,7 @@ export type Language = 'he' | 'en';
 export type Form = 'masculine' | 'feminine' | 'slash';
 export type Locale = { language: Language; form: Form };
 export type Copy = { title: string; body: string };
-export type AppointmentKind = 'trainer_session' | 'consultant_meeting';
+export type { AppointmentKind };
 export type CreditOutcome = 'returned' | 'kept' | 'override_reversed' | 'none';
 
 /** Map an account/profile `form_of_address` to a copy form. Null, unknown or prefer_not_to_say give 'slash' (D152). */
@@ -89,6 +90,10 @@ export type TemplateArgs = {
   trainee_assigned_to_you: { member_name: string };
   /** Former-trainer-facing (D124): the member trains with `new_trainer_name` now; booked sessions stay. */
   trainee_reassigned_from_you: { member_name: string; new_trainer_name: string };
+  /** Partner-facing: the other partner of a linked couple booked a couples workout for both. Words about the partner follow `subjectForm`. */
+  couples_booked_by_partner: { partner_name: string; starts_at: Temporal.Instant };
+  /** Member-facing: 1 or 0 couples workouts left on the couples package. */
+  couples_workouts_low: { usable: number };
 };
 
 export type TemplateKey = keyof TemplateArgs;
@@ -112,6 +117,8 @@ export const TEMPLATE_KEYS = [
   'standing_occurrence_outside_hours',
   'trainee_assigned_to_you',
   'trainee_reassigned_from_you',
+  'couples_booked_by_partner',
+  'couples_workouts_low',
 ] as const satisfies readonly TemplateKey[];
 
 // --- formatting -----------------------------------------------------------------------------
@@ -213,7 +220,7 @@ function checkArg(kind: ArgKind, v: unknown): boolean {
     case 'number':
       return typeof v === 'number' && Number.isFinite(v);
     case 'appointment_kind':
-      return v === 'trainer_session' || v === 'consultant_meeting';
+      return v === 'trainer_session' || v === 'consultant_meeting' || v === 'couples_session';
     case 'credit_outcome':
       return typeof v === 'string' && Object.hasOwn(CREDIT_HE, v);
     case 'skip_reason':
@@ -507,6 +514,49 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
       title: 'Trainee reassigned',
       body: `${a.member_name} now trains with ${a.new_trainer_name}. Sessions already booked with you stay until changed.`,
     }),
+  },
+
+  couples_booked_by_partner: {
+    args: { partner_name: 'string', starts_at: 'instant' },
+    agreement: 'subject',
+    he: {
+      masculine: (a) => ({ title: 'נקבע אימון זוגי', body: `${a.partner_name} קבע אימון זוגי ב-${dtHe(a.starts_at)}.` }),
+      feminine: (a) => ({ title: 'נקבע אימון זוגי', body: `${a.partner_name} קבעה אימון זוגי ב-${dtHe(a.starts_at)}.` }),
+      slash: (a) => ({ title: 'נקבע אימון זוגי', body: `${a.partner_name} קבע/ה אימון זוגי ב-${dtHe(a.starts_at)}.` }),
+    },
+    en: (a) => ({
+      title: 'Couples workout booked',
+      body: `${a.partner_name} booked a couples workout for you both on ${dtEn(a.starts_at)}.`,
+    }),
+  },
+
+  couples_workouts_low: {
+    args: { usable: 'number' },
+    agreement: 'reader',
+    he: {
+      masculine: (a) =>
+        a.usable === 0
+          ? { title: 'האימונים בחבילה הזוגית נגמרו', body: `${leftHe(a.usable)} בחבילה הזוגית. כדי להמשיך להתאמן, פנה למזכירות.` }
+          : { title: 'נשאר אימון זוגי אחד', body: `${leftHe(a.usable)} בחבילה הזוגית. כדאי שתחדש אותה בקרוב.` },
+      feminine: (a) =>
+        a.usable === 0
+          ? { title: 'האימונים בחבילה הזוגית נגמרו', body: `${leftHe(a.usable)} בחבילה הזוגית. כדי להמשיך להתאמן, פני למזכירות.` }
+          : { title: 'נשאר אימון זוגי אחד', body: `${leftHe(a.usable)} בחבילה הזוגית. כדאי שתחדשי אותה בקרוב.` },
+      slash: (a) =>
+        a.usable === 0
+          ? { title: 'האימונים בחבילה הזוגית נגמרו', body: `${leftHe(a.usable)} בחבילה הזוגית. כדי להמשיך להתאמן, פנה/י למזכירות.` }
+          : { title: 'נשאר אימון זוגי אחד', body: `${leftHe(a.usable)} בחבילה הזוגית. כדאי שתחדש/י אותה בקרוב.` },
+    },
+    en: (a) =>
+      a.usable === 0
+        ? {
+            title: 'No couples workouts left',
+            body: `You have ${workoutsEn(a.usable)} left in your couples package. Contact the front desk to renew it.`,
+          }
+        : {
+            title: 'One couples workout left',
+            body: `You have ${workoutsEn(a.usable)} left in your couples package. Consider renewing it soon.`,
+          },
   },
 };
 

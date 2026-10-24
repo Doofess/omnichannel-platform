@@ -625,3 +625,54 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** PR for `feat/member-administration`; then plan 15 (couples workouts).
 
 **Branch:** `feat/member-administration`.
+
+## 2026-10-24 — Claude: plan 15 (couples workouts) written; D224-D227
+
+**Changed:** `docs/superpowers/plans/2026-10-24-couples-workouts.md` (new), `docs/DECISIONS.md` (D224-D227), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D224-D227 are the user's explicit answers on 2026-10-24 to four planning questions (couple's trainer must be the same as both partners' personal trainer; partners see names only; manager override per partner; couples import in a later importer update). The plan's twelve numbered rulings are Claude's, not user-confirmed, and are listed in the plan.
+
+**Verification:** docs only; no code changed.
+
+**Next:** user review of plan 15, then execution with executing-plans (workers per task).
+
+**Branch:** `feat/couples-workouts` (worktree C:\dev\omni-wt-plan15).
+
+## 2026-10-24 — Claude: plan 15 (couples workouts) built; docs
+
+**Changed:**
+- Database: migrations `20261025000100_couples.sql`, `...110`, `...150`, `...170`, `...180`, `...200` (couples table, `member_records.couple_id`, package kind and purchase, `couples_session`, per-participant ledger and override keys, standing couples, narrow definers for member booking).
+- Domain and contract: `packages/booking-domain` (kinds, funding, messages, eight new error codes), `packages/api-contract` (`couples.ts`, `members.ts`), `packages/strings/src/errors.ts`.
+- API: `apps/api/src/couples/link.ts`, `routes/couples.ts`, and the booking, members, standing and worker code for couples; new test files `couples`, `book-couples`, `couples-move-cancel`, `couples-notices`, `standing-couples` and the db couples tests.
+- Docs: `docs/pilot/DATA_MODEL_AND_API.md` (sections 2.4, 4.1-4.3, 4.7, 4.8, 5.5, 6, 8), `docs/DECISIONS.md` (implementation notes under D205, D215, D219), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D224-D227 are the user's explicit answers on 2026-10-24 (couple's trainer must be the same; partners see names only; manager override per partner; couples import in a later importer update). The as-built rulings are Claude's, not user-confirmed, and are in `.superpowers/sdd/2026-10-24-couples-workouts/progress.md`.
+
+**Verification:** gate after Task 7: db 814, api 1023 (+3 skipped), domain 295, mobile 131, hooks 191. After Task 8: db 826, domain 295, mobile 131, hooks 191; the API suite was being rerun. Final gate to follow.
+
+**Unresolved:** the importer still needs the couples columns (D227); phone and Windows screens for couples.
+
+**Next:** final whole-branch review, then the PR.
+
+**Branch:** `feat/couples-workouts` (worktree C:\dev\omni-wt-plan15), committed.
+
+## 2026-10-24 — Claude: plan 15 final review, fixes and final gate
+
+**Changed:** `apps/api/src/http/body.ts`, `routes/booking-write.ts`, `routes/booking-read.ts`, `routes/booking-contact.ts`, `booking/project.ts`, `standing/series.ts`, couples API tests, `docs/pilot/DATA_MODEL_AND_API.md`, `FILE_MANIFEST.json`.
+
+**Review:** an Opus whole-branch review found no Critical issues. Fixed test-first:
+- request uuids are lowercased at the boundary; an uppercase member_id picked the wrong couples partner and returned a 500;
+- the prepared WhatsApp reminder takes `member_id` (required for a couples session), so the trainer can reach either partner;
+- a member viewer's `partner_member_id` now names the same person as `partner_display_name`.
+
+Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, and they and every as-built ruling are listed in the PR body. The git-ignored ledger is removed with the plan workspace.
+
+**Decision source:** no new decisions; the rulings are Claude's, not user-confirmed.
+
+**Verification:** final gate after `supabase db reset`: typecheck clean, test:db 826, test:api 1049 (+3 skipped), domain 295, mobile 131, hooks 191.
+
+**Unresolved:** the importer couples columns (D227); phone and Windows screens for couples; the deferred minors in the PR.
+
+**Next:** merge the PR after CI `check`; then D207-D209.
+
+**Branch:** `feat/couples-workouts`, PR to main.
