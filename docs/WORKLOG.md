@@ -690,3 +690,17 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** user review of plan 16, then execution.
 
 **Branch:** `feat/profile-cards-branch-page` (worktree C:\dev\omni-wt-plan16), committed, not pushed.
+
+## 2026-10-25 — Claude: plan 16 (profile cards and branch page) built
+
+**Changed:** code: migrations `20261025000300_media_cards_branch_info.sql` and `20261025000400_public_branch_info_version.sql` (bucket `media`, `media_objects`, `staff_cards`, `staff_certificates`, `branch_profiles`, public `SECURITY DEFINER` functions), booking-domain profile rules, API routes `media.ts`, `cards.ts`, `branch-info.ts` with the media store, the worker cleanup step and the `STORAGE_MODE`/`STORAGE_SECRET_KEY` settings, and the api-contract `profiles.ts`. Docs: `docs/pilot/DATA_MODEL_AND_API.md` (§2.2 tables, new §5.8, five codes in §6), `docs/INFRASTRUCTURE.md`, `docs/pilot/LAUNCH_READINESS.md` (item 6), `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D228-D231 are the user's answers of 2026-10-24; the implementation rulings are Claude's, not user-confirmed, and are listed in the PR.
+
+**Verification:** full gate exit 0 at 20b20e5 (typecheck, domain 313, db 861, api 1128 + 3 skipped, mobile 131, hooks fail 0).
+
+**Open:** `STORAGE_SECRET_KEY` must be created in 1Password (Projects vault) and in staging's Vercel env before deploying; the phone and Windows screens need their own plan; the final whole-branch review is pending; map links, file previews and image moderation need on-device checks (LAUNCH_READINESS item 6).
+
+**Next:** final whole-branch review, then the PR.
+
+**Branch:** `feat/profile-cards-branch-page`, committed, not pushed.
