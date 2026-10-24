@@ -284,3 +284,111 @@ describe('history', () => {
     }
   });
 });
+
+// Plan 15, Task 4 (D224): a linked pair always shares one current trainer, so reassigning one partner reassigns both in the
+// same transaction.
+describe('reassign a linked member', () => {
+  async function linkedPair(): Promise<{ a: MemberPerson; b: MemberPerson }> {
+    const a = await newMember();
+    const b = await newMember();
+    const res = await send('POST', w.consultant, 'consultant', 'couples', {
+      member_ids: [a.memberId, b.memberId],
+      expected_member_versions: [await versionOf(a.memberId), await versionOf(b.memberId)],
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return { a, b };
+  }
+  const current = (memberId: string) => owner`
+    select trainer_staff_id::text as trainer from app.trainer_assignments
+    where member_id = ${memberId} and valid_from <= now() and (valid_until is null or valid_until > now())`;
+
+  it('moves the partner too: both on trainer B, closed rows for both, one event per member, audit per member', async () => {
+    const { a, b } = await linkedPair();
+    const res = await reassign(w.consultant, 'consultant', a.memberId, await body(a.memberId, w.trainerB.staffId));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['assignment']).toMatchObject({ member_id: a.memberId, trainer_staff_id: w.trainerB.staffId });
+    expect(res.body['data']['member']).toMatchObject({
+      id: a.memberId,
+      assigned_trainer: { staff_id: w.trainerB.staffId },
+      partner: { member_id: b.memberId },
+    });
+    for (const m of [a, b]) {
+      expect((await current(m.memberId)).map((r) => r['trainer'])).toEqual([w.trainerB.staffId]);
+      const rows = await assignmentsOf(m.memberId);
+      expect(rows.map((r) => r['trainer'])).toEqual([w.trainerA.staffId, w.trainerB.staffId]);
+      expect(rows[0]!['valid_until']).not.toBeNull();
+      expect(rows[1]!['valid_until']).toBeNull();
+      expect(rows[1]!['reason']).toBe('moved to a trainer with a free evening');
+      const events = await owner`
+        select payload, dedup_key from app.outbox_events where aggregate_id = ${m.memberId} and event_kind = 'member.trainer_reassigned'`;
+      expect(events).toHaveLength(1);
+      expect(events[0]!['payload']).toMatchObject({
+        member_id: m.memberId,
+        from_trainer_staff_id: w.trainerA.staffId,
+        to_trainer_staff_id: w.trainerB.staffId,
+      });
+      const audits = (await owner`
+        select count(*)::int as n from app.audit_log where subject_id = ${m.memberId} and action = 'member.reassign_trainer'`)[0]!['n'];
+      expect(audits).toBe(1);
+    }
+    const keys = await owner`
+      select dedup_key from app.outbox_events where aggregate_id in (${a.memberId}, ${b.memberId}) and event_kind = 'member.trainer_reassigned'`;
+    expect(new Set(keys.map((k) => k['dedup_key'])).size).toBe(2);
+    const bVersion = await versionOf(b.memberId);
+    expect(bVersion).toBeGreaterThan(1);
+  });
+
+  it('reassigning B moves A too; the version check applies to the requested member only', async () => {
+    const { a, b } = await linkedPair();
+    // A's version moves on its own; B's is the one the request names
+    await owner`update app.member_records set updated_at = now() where id = ${a.memberId}`;
+    const staleForA = await versionOf(a.memberId);
+    const res = await reassign(w.manager, 'manager', b.memberId, await body(b.memberId, w.trainerB.staffId));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['assignment']).toMatchObject({ member_id: b.memberId });
+    expect((await current(a.memberId)).map((r) => r['trainer'])).toEqual([w.trainerB.staffId]);
+    expect((await current(b.memberId)).map((r) => r['trainer'])).toEqual([w.trainerB.staffId]);
+    expect(await versionOf(a.memberId)).toBeGreaterThan(staleForA);
+    // a stale version of the requested member is VERSION_CONFLICT and neither partner moves
+    const stale = await reassign(w.consultant, 'consultant', b.memberId, {
+      trainer_staff_id: w.trainerA.staffId,
+      expected_member_version: 1,
+      reason: 'back again',
+    });
+    expectProblem(stale, 409, 'VERSION_CONFLICT');
+    expect((await current(a.memberId)).map((r) => r['trainer'])).toEqual([w.trainerB.staffId]);
+    expect(await assignmentsOf(a.memberId)).toHaveLength(2);
+    expect(await assignmentsOf(b.memberId)).toHaveLength(2);
+  });
+
+  it('a replay with the same Idempotency-Key writes one pair of rows and one pair of events', async () => {
+    const { a, b } = await linkedPair();
+    const key = randomUUID();
+    const payload = await body(a.memberId, w.trainerB.staffId);
+    const first = await reassign(w.consultant, 'consultant', a.memberId, payload, key);
+    const again = await reassign(w.consultant, 'consultant', a.memberId, payload, key);
+    expect([first.status, again.status]).toEqual([200, 200]);
+    expect(again.body['data']).toEqual(first.body['data']);
+    for (const m of [a, b]) {
+      expect(await assignmentsOf(m.memberId)).toHaveLength(2);
+      const n = (await owner`
+        select count(*)::int as n from app.outbox_events where aggregate_id = ${m.memberId} and event_kind = 'member.trainer_reassigned'`)[0]!['n'];
+      expect(n).toBe(1);
+    }
+  });
+
+  it('an unlinked ex-partner is not moved', async () => {
+    const { a, b } = await linkedPair();
+    const [couple] = await owner`select couple_id::text as id from app.member_records where id = ${a.memberId}`;
+    const [cv] = await owner`select version::int as v from app.couples where id = ${couple!['id']}`;
+    const unlinked = await send('POST', w.consultant, 'consultant', `couples/${couple!['id']}/unlink`, {
+      reason: 'they stopped training together',
+      expected_version: cv!['v'],
+    });
+    expect(unlinked.status, JSON.stringify(unlinked.body)).toBe(200);
+    const res = await reassign(w.consultant, 'consultant', a.memberId, await body(a.memberId, w.trainerB.staffId));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect((await current(b.memberId)).map((r) => r['trainer'])).toEqual([w.trainerA.staffId]);
+    expect(await assignmentsOf(b.memberId)).toHaveLength(1);
+  });
+});

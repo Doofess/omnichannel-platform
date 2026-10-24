@@ -6,7 +6,7 @@ import type { Temporal } from 'temporal-polyfill';
 import { loadMember, loadProfile, loadViewer, memberDirectory, paginate } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
-import { lockMember } from './packages.js';
+import { livePartnerOf, lockMember, lockMemberPair, shareCouples } from './packages.js';
 import { loadMemberView } from './project.js';
 
 // Trainer assignments and reassignment (plan 14, Task 6; D124). A reassignment closes the member's current row and opens
@@ -15,6 +15,11 @@ import { loadMemberView } from './project.js';
 //
 // Lock order (the plan's Global Constraints): the member row FOR UPDATE, then the current assignment FOR UPDATE. A
 // reassignment decides nothing about packages, so it skips that step, as the expiry extension does.
+//
+// A linked member (plan 15, D224) always shares the trainer of the partner, so the partner is reassigned in the same
+// transaction: both member rows FOR UPDATE in ascending id order, then the couple row FOR SHARE, then both current
+// assignments. One event and one audit row per member, so each trainer hears about each trainee. The version check
+// applies to the requested member only.
 
 const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
 
@@ -54,6 +59,59 @@ async function lockCurrentAssignment(tx: Tx, memberId: string): Promise<{ id: st
   return rows[0] ?? null;
 }
 
+/**
+ * Closes the member's current row and opens the new one at the same database instant, bumps the member's version, and
+ * writes the outbox event and the audit row. Returns the new assignment id.
+ */
+async function moveToTrainer(
+  tx: Tx,
+  who: { org: string; branch: string; staffId: string },
+  memberId: string,
+  current: { id: string; trainer: string } | null,
+  body: ReassignBody,
+  operationId: string,
+): Promise<string> {
+  if (current !== null) {
+    await tx.execute(sql`update app.trainer_assignments set valid_until = now() where id = ${current.id}::uuid`);
+  }
+  const assignmentId = randomUUID();
+  await tx.execute(sql`
+    insert into app.trainer_assignments
+      (id, organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_user_id, actor_staff_id,
+       actor_role, actor_session_id)
+    values (${assignmentId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${memberId}::uuid, ${body.trainer_staff_id}::uuid, now(),
+            ${body.reason}, app.ctx_account(), ${who.staffId}::uuid, app.ctx_role(), app.ctx_session())`);
+  // the member's version moves with the change, so a stale card is caught by the next write
+  const bumped = await tx.execute<{ version: number }>(sql`
+    update app.member_records set updated_at = now() where id = ${memberId}::uuid returning version::int as version`);
+  const newVersion = bumped[0]?.version;
+  if (newVersion === undefined) throw new DomainError('INTERNAL_ERROR');
+
+  // No RETURNING: the outbox is not readable by the API role.
+  const payload = JSON.stringify({
+    member_id: memberId,
+    from_trainer_staff_id: current?.trainer ?? null,
+    to_trainer_staff_id: body.trainer_staff_id,
+  });
+  await tx.execute(sql`
+    insert into app.outbox_events
+      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+       payload, dedup_key, occurred_at, available_at)
+    values (${randomUUID()}::uuid, ${who.org}::uuid, ${who.branch}::uuid, 'member', ${memberId}::uuid, ${newVersion}::bigint,
+            'member.trainer_reassigned', 1, ${payload}::text::jsonb, ${`member.trainer_reassigned:${assignmentId}`},
+            now(), now())`);
+  await tx.execute(sql`
+    insert into app.audit_log
+      (organization_id, branch_id, subject_kind, subject_id, action, actor_user_id, actor_staff_id, actor_role,
+       actor_session_id, operation_id, before_redacted, after_redacted, reason)
+    values (${who.org}::uuid, ${who.branch}::uuid, 'member', ${memberId}::uuid, 'member.reassign_trainer',
+            app.ctx_account(), ${who.staffId}::uuid, app.ctx_role(), app.ctx_session(), ${operationId}::uuid,
+            ${JSON.stringify({ trainer_staff_id: current?.trainer ?? null })}::text::jsonb,
+            ${JSON.stringify({ trainer_staff_id: body.trainer_staff_id, assignment_id: assignmentId })}::text::jsonb,
+            ${body.reason})`);
+  return assignmentId;
+}
+
 // ------------------------------------------------------------------------------------------------------ write
 
 /** A consultant or a manager (re)assigns a member's trainer (D124). The old trainer's booked sessions stay. */
@@ -73,9 +131,23 @@ export async function reassignTrainer(
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   const staffId = viewer.staffId;
 
-  const version = await lockMember(tx, memberId);
+  const partnerId = await livePartnerOf(tx, memberId);
+  let version: number;
+  if (partnerId === null) {
+    version = await lockMember(tx, memberId);
+  } else {
+    const versions = await lockMemberPair(tx, [memberId, partnerId]);
+    // the link may have changed before the locks were taken
+    if ((await livePartnerOf(tx, memberId)) !== partnerId) throw new DomainError('VERSION_CONFLICT');
+    await shareCouples(tx, [memberId, partnerId]);
+    version = versions.get(memberId) ?? 0;
+  }
   if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
-  const current = await lockCurrentAssignment(tx, memberId);
+  const members = partnerId === null ? [memberId] : [memberId, partnerId];
+  // the current assignments, locked in ascending member id order
+  const currents = new Map<string, { id: string; trainer: string } | null>();
+  for (const id of [...members].sort()) currents.set(id, await lockCurrentAssignment(tx, id));
+  const current = currents.get(memberId) ?? null;
   if (current !== null && current.trainer === body.trainer_staff_id) {
     throw new InvalidRequestError([{ field: 'trainer_staff_id', message: 'The member already trains with this trainer.' }]);
   }
@@ -85,45 +157,12 @@ export async function reassignTrainer(
     throw new DomainError('PROVIDER_UNAVAILABLE');
   }
 
-  // close the old row and open the new one at the same database instant
-  if (current !== null) {
-    await tx.execute(sql`update app.trainer_assignments set valid_until = now() where id = ${current.id}::uuid`);
+  // the requested member first, then the partner
+  let assignmentId = '';
+  for (const id of members) {
+    const made = await moveToTrainer(tx, { org, branch, staffId }, id, currents.get(id) ?? null, body, operationId);
+    if (id === memberId) assignmentId = made;
   }
-  const assignmentId = randomUUID();
-  await tx.execute(sql`
-    insert into app.trainer_assignments
-      (id, organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_user_id, actor_staff_id,
-       actor_role, actor_session_id)
-    values (${assignmentId}::uuid, ${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${body.trainer_staff_id}::uuid, now(),
-            ${body.reason}, app.ctx_account(), ${staffId}::uuid, app.ctx_role(), app.ctx_session())`);
-  // the member's version moves with the change, so a stale card is caught by the next write
-  const bumped = await tx.execute<{ version: number }>(sql`
-    update app.member_records set updated_at = now() where id = ${memberId}::uuid returning version::int as version`);
-  const newVersion = bumped[0]?.version;
-  if (newVersion === undefined) throw new DomainError('INTERNAL_ERROR');
-
-  // No RETURNING: the outbox is not readable by the API role.
-  const payload = JSON.stringify({
-    member_id: memberId,
-    from_trainer_staff_id: current?.trainer ?? null,
-    to_trainer_staff_id: body.trainer_staff_id,
-  });
-  await tx.execute(sql`
-    insert into app.outbox_events
-      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
-       payload, dedup_key, occurred_at, available_at)
-    values (${randomUUID()}::uuid, ${org}::uuid, ${branch}::uuid, 'member', ${memberId}::uuid, ${newVersion}::bigint,
-            'member.trainer_reassigned', 1, ${payload}::text::jsonb, ${`member.trainer_reassigned:${assignmentId}`},
-            now(), now())`);
-  await tx.execute(sql`
-    insert into app.audit_log
-      (organization_id, branch_id, subject_kind, subject_id, action, actor_user_id, actor_staff_id, actor_role,
-       actor_session_id, operation_id, before_redacted, after_redacted, reason)
-    values (${org}::uuid, ${branch}::uuid, 'member', ${memberId}::uuid, 'member.reassign_trainer',
-            app.ctx_account(), ${staffId}::uuid, app.ctx_role(), app.ctx_session(), ${operationId}::uuid,
-            ${JSON.stringify({ trainer_staff_id: current?.trainer ?? null })}::text::jsonb,
-            ${JSON.stringify({ trainer_staff_id: body.trainer_staff_id, assignment_id: assignmentId })}::text::jsonb,
-            ${body.reason})`);
 
   const rows = await tx.execute<AssignmentRow>(sql`
     select ${ASSIGNMENT_COLUMNS} from app.trainer_assignments ta where ta.id = ${assignmentId}::uuid`);

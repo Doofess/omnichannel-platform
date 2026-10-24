@@ -322,7 +322,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         membershipEnds = membershipExpiry(member);
         if (type.kind === 'trainer_session') {
           if (!isMember && (await currentTrainer(tx, targetMemberId)) !== providerId) reasons.push('TRAINER_NOT_ASSIGNED');
-          packages = await memberPackages(tx, targetMemberId);
+          packages = await memberPackages(tx, targetMemberId, 'personal');
         }
       }
       if (isMember && minNotice === null) reasons.push('NOTICE_NOT_CONFIGURED');

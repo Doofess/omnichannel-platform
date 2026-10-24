@@ -766,6 +766,27 @@ describe('member.trainer_reassigned (D124)', () => {
     expect(await inboxOf(m.memberId)).toHaveLength(2);
   });
 
+  it('a linked pair moves together: each trainer gets one notice per trainee (plan 15, D224)', async () => {
+    const a = await newMember(w);
+    const b = await newMember(w);
+    const versions = await owner`select id::text as id, version::int as v from app.member_records where id in (${a.memberId}, ${b.memberId})`;
+    const v = (id: string): number => versions.find((r) => r['id'] === id)!['v'] as number;
+    const linked = await http(w, 'POST', '/couples', w.consultant, 'consultant', {
+      member_ids: [a.memberId, b.memberId],
+      expected_member_versions: [v(a.memberId), v(b.memberId)],
+    });
+    expect(linked.status, JSON.stringify(linked.body)).toBe(201);
+    await reassignTo(a, w.trainerB);
+    expect(await run(w)).toMatchObject({ failed: 0 });
+    for (const m of [a, b]) {
+      const inbox = await inboxOf(m.memberId);
+      expect(keys(inbox)).toEqual(['trainee_assigned_to_you', 'trainee_reassigned_from_you']);
+      const by = Object.fromEntries(inbox.map((r) => [r['template_key'], r]));
+      expect(by['trainee_assigned_to_you']).toMatchObject({ staff: w.trainerB.staffId, template_args: { member_name: memberName(m) } });
+      expect(by['trainee_reassigned_from_you']).toMatchObject({ staff: w.trainerA.staffId, template_args: { member_name: memberName(m) } });
+    }
+  });
+
   it('a first assignment (from null) tells only the new trainer', async () => {
     const m = (await seedMemberActor(w.b)) as Seeded;
     const [c] = await owner`select customer_id::text as c from app.member_records where id = ${m.memberId}`;

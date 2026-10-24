@@ -120,7 +120,7 @@ export async function bookStandingOccurrence(
     return skip(raw.some(contains) ? 'OUTSIDE_BRANCH_HOURS' : 'OUTSIDE_AVAILABILITY', range.startsAt);
   }
 
-  const funding = selectFundingPackage(await memberPackages(tx, lock.member_id), localDate);
+  const funding = selectFundingPackage(await memberPackages(tx, lock.member_id, 'personal'), localDate);
   if (!funding.ok) return skip(funding.code, range.startsAt);
 
   const booked = await tx.execute<{ appointment_id: string | null; skip_reason: StandingSkipReason | null }>(sql`

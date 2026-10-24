@@ -80,8 +80,8 @@
     },
     {
       "path": "apps/api/src/booking/book.ts",
-      "bytes": 14311,
-      "sha256": "d8b570ebcf318bb9bbfbb929720dfb0a8e8c78b0d2d849399bff9d9641e9f0c2"
+      "bytes": 14149,
+      "sha256": "567da73ce106107a66e3fa12a9b56c83702b83a668d916a43f82e6cba40b196d"
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
@@ -95,8 +95,8 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 25944,
-      "sha256": "0a97135982abc25f0d3251b87f28bcc988666b20019fdb45d639d33c10f9e626"
+      "bytes": 26145,
+      "sha256": "f11868d19e6437b9dda98926033a295afca1318d27580181092bb8aa7d89a86e"
     },
     {
       "path": "apps/api/src/booking/move.ts",
@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 23921,
-      "sha256": "0410901c62522484da4ec0ad226cb0be070e1616b33458e8dedea357c532df05"
+      "bytes": 23911,
+      "sha256": "ccd982b8d8a25330ec66e0d2f5d1db1dfa7b62047ff9b4790f8c103ceb424c1f"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -405,8 +405,8 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 40498,
-      "sha256": "e92c732e88fe2c2d556f1a07f19a053200e180bd323ced4ec59929dde27dda40"
+      "bytes": 41809,
+      "sha256": "6fe871e912606a533cc3a6c8ba21694b0567b323aad76e346ebeda24f81241e8"
     },
     {
       "path": "apps/api/test/worker-periods.test.ts",
@@ -1425,8 +1425,8 @@
     },
     {
       "path": "apps/api/src/standing/occurrence.ts",
-      "bytes": 7005,
-      "sha256": "5f1412d083629831d3a90c7f6b1a3ad9945d093d07b016b4d00ac5975729c20c"
+      "bytes": 7057,
+      "sha256": "ddfb6888fd58de615711435b2eb2311d69d03d32561dea925aa33d8cb183fa76"
     },
     {
       "path": "apps/api/src/standing/series.ts",

@@ -3,6 +3,7 @@ import {
   PILOT_TIME_ZONE,
   memberActiveOn,
   type FundingPackage,
+  type PackageKind,
   type OffsetWindow,
   type RegularHoursRow,
   type SpecialDate,
@@ -165,15 +166,16 @@ export async function currentTrainer(tx: Tx, memberId: string): Promise<string |
   return rows[0]?.trainer ?? null;
 }
 
-/** The member's packages in the shape the funding rule takes. */
-export async function memberPackages(tx: Tx, memberId: string): Promise<FundingPackage[]> {
-  const rows = await tx.execute<{ id: string; count: number; used: number; expires_on: string | null; purchased_at: string | null }>(sql`
-    select p.id::text as id, p.count::int as count, p.used::int as used, p.expires_on::text as expires_on,
+/** The member's packages (of one kind when given, otherwise all) in the shape the funding rule takes. */
+export async function memberPackages(tx: Tx, memberId: string, kind?: PackageKind): Promise<FundingPackage[]> {
+  const rows = await tx.execute<{ id: string; kind: string; count: number; used: number; expires_on: string | null; purchased_at: string | null }>(sql`
+    select p.id::text as id, p.kind, p.count::int as count, p.used::int as used, p.expires_on::text as expires_on,
            to_char(p.purchased_at at time zone 'UTC', ${TS}) as purchased_at
-    from app.workout_packages p where p.member_id = ${memberId}::uuid`);
+    from app.workout_packages p where p.member_id = ${memberId}::uuid
+      ${kind === undefined ? sql`` : sql`and p.kind = ${kind}`}`);
   return rows.map((r) => ({
     id: r.id,
-    kind: 'personal',
+    kind: r.kind === 'couples' ? 'couples' : 'personal',
     count: r.count,
     used: r.used,
     expiresOn: r.expires_on === null ? null : Temporal.PlainDate.from(r.expires_on),

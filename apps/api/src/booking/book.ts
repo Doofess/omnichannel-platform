@@ -209,7 +209,7 @@ export async function bookAppointment(
   let overrideId: string | null = null;
   if (type.kind === 'trainer_session') {
     await tx.execute(sql`select p.id from app.workout_packages p where p.member_id = ${memberId}::uuid order by p.id for update`);
-    const funding = selectFundingPackage(await memberPackages(tx, memberId), localDateOf(startsAt, PILOT_TIME_ZONE));
+    const funding = selectFundingPackage(await memberPackages(tx, memberId, 'personal'), localDateOf(startsAt, PILOT_TIME_ZONE));
     if (funding.ok) {
       const debited = await tx.execute<{ id: string }>(sql`
         update app.workout_packages set used = used + 1
@@ -275,7 +275,7 @@ export async function bookAppointment(
   let usableAfter: number | null = null;
   if (type.kind === 'trainer_session') {
     const startDate = localDateOf(startsAt, PILOT_TIME_ZONE);
-    usableAfter = (await memberPackages(tx, memberId))
+    usableAfter = (await memberPackages(tx, memberId, 'personal'))
       .filter((p) => p.expiresOn === null || Temporal.PlainDate.compare(startDate, p.expiresOn) <= 0)
       .reduce((sum, p) => sum + Math.max(p.count - p.used, 0), 0);
   }
