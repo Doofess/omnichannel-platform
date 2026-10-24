@@ -394,7 +394,7 @@ describe('certificates', () => {
       reason: 'expired licence',
     });
     expect(done.status).toBe(200);
-    const rows = await owner`select count(*)::int as n from app.audit_log where action = 'staff_certificate.remove' and reason = 'expired licence'`;
+    const rows = await owner`select count(*)::int as n from app.audit_log where action = 'staff_certificate.remove' and reason = 'expired licence' and subject_id = ${(await owner`select id from app.staff_cards where staff_id = ${t.staffId}`)[0]!['id'] as string}`;
     expect(rows[0]!['n']).toBe(1);
   });
 
@@ -456,7 +456,7 @@ describe('hiding (Review Focus 1)', () => {
     expect(theirs.photo_hidden).toBe(true);
 
     // audited with the target
-    const rows = await owner`select after_redacted, reason from app.audit_log where action = 'staff_card.hide' and reason = 'inappropriate'`;
+    const rows = await owner`select after_redacted, reason from app.audit_log where action = 'staff_card.hide' and reason = 'inappropriate' and subject_id = ${(await owner`select id from app.staff_cards where staff_id = ${t.staffId}`)[0]!['id'] as string}`;
     expect(rows).toHaveLength(1);
     expect(rows[0]!['after_redacted']).toMatchObject({ target: 'photo' });
 
@@ -472,7 +472,7 @@ describe('hiding (Review Focus 1)', () => {
     expect(again.body['data'].card.photo_hidden).toBe(true);
     const un = await hide(manager, 'manager', t.staffId, { target: 'photo', hidden: false, reason: 'ok now', expected_version: 4 });
     expect(un.body['data'].card.photo_hidden).toBe(false);
-    expect(await owner`select 1 from app.audit_log where action = 'staff_card.unhide' and reason = 'ok now'`).toHaveLength(1);
+    expect(await owner`select 1 from app.audit_log where action = 'staff_card.unhide' and reason = 'ok now' and subject_id = ${(await owner`select id from app.staff_cards where staff_id = ${t.staffId}`)[0]!['id'] as string}`).toHaveLength(1);
   });
 
   it('a hidden background and a hidden certificate are left out for a member', async () => {
