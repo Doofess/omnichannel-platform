@@ -23,6 +23,8 @@ import {
   getAppointment,
   loadBranch,
   loadMember,
+  memberBookableOn,
+  membershipExpiry,
   loadProfile,
   loadType,
   loadViewer,
@@ -312,10 +314,12 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
 
       const reasons: string[] = [];
       let packages: FundingPackage[] | null = null; // set for a trainer session with a known member
+      let membershipEnds: Temporal.PlainDate | null = null; // no start after this local date is offered (D213)
       if (targetMemberId !== null) {
         const member = await loadMember(tx, targetMemberId);
         if (member === undefined) throw new DomainError('NOT_FOUND');
-        if (!member.active) reasons.push('MEMBER_INACTIVE');
+        if (!memberBookableOn(member, localDateOf(now, PILOT_TIME_ZONE))) reasons.push('MEMBER_INACTIVE');
+        membershipEnds = membershipExpiry(member);
         if (type.kind === 'trainer_session') {
           if (!isMember && (await currentTrainer(tx, targetMemberId)) !== providerId) reasons.push('TRAINER_NOT_ASSIGNED');
           packages = await memberPackages(tx, targetMemberId);
@@ -397,7 +401,11 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       const eligibility = eligibilityFor(offered.map((o) => o.startsAt));
       // Only starts the member's packages can fund are offered (a window lies within one local day, so a window either
       // keeps all its starts or none).
-      const usable = new Set(offered.filter((o) => fundable(o.startsAt)).map((o) => o.window));
+      const withinMembership = (start: Temporal.Instant): boolean =>
+        membershipEnds === null || Temporal.PlainDate.compare(localDateOf(start, PILOT_TIME_ZONE), membershipEnds) <= 0;
+      const usable = new Set(
+        offered.filter((o) => fundable(o.startsAt) && withinMembership(o.startsAt)).map((o) => o.window),
+      );
       const free_windows = free
         .filter((w) => usable.has(w))
         .map((w) => ({

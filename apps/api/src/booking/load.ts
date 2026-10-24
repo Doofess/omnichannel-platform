@@ -1,6 +1,7 @@
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  memberActiveOn,
   type FundingPackage,
   type OffsetWindow,
   type RegularHoursRow,
@@ -136,14 +137,23 @@ export async function selectTypes(
 
 // ------------------------------------------------------------------------------------------ members and assignments
 
-export type MemberRow = { id: string; active: boolean; display_name: string | null };
+export type MemberRow = { id: string; active: boolean; membership_expires_on: string | null; display_name: string | null };
 
 export async function loadMember(tx: Tx, id: string): Promise<MemberRow | undefined> {
   const rows = await tx.execute<MemberRow>(sql`
-    select m.id::text as id, m.active,
+    select m.id::text as id, m.active, m.membership_expires_on::text as membership_expires_on,
            (select c.display_name from app.customers c where c.id = m.customer_id) as display_name
     from app.member_records m where m.id = ${id}::uuid`);
   return rows[0];
+}
+
+export function membershipExpiry(member: MemberRow): Temporal.PlainDate | null {
+  return member.membership_expires_on === null ? null : Temporal.PlainDate.from(member.membership_expires_on);
+}
+
+/** Whether new bookings may start on this local date: switch on and membership not expired (D213, D221). */
+export function memberBookableOn(member: MemberRow, localDate: Temporal.PlainDate): boolean {
+  return memberActiveOn({ active: member.active, membershipExpiresOn: membershipExpiry(member) }, localDate);
 }
 
 /** The member's trainer right now (database clock), if the actor may see the assignment. */

@@ -225,6 +225,24 @@ describe('GET /availability', () => {
     }
   });
 
+  it('membership expiry: windows after the expiry date are omitted; expired before today gives MEMBER_INACTIVE', async () => {
+    const fresh = async (expiresOn: string) => {
+      const m = await seedMemberActor(w.b);
+      await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
+      await seedPackage(w.b, m.memberId, { count: 3 });
+      await owner`update app.member_records set membership_expires_on = ${expiresOn} where id = ${m.memberId}`;
+      return m;
+    };
+    const q = { provider_staff_id: w.trainerA.staffId, appointment_type_id: w.typeT };
+    const mid = await avail(await fresh('2027-01-04'), 'member', q); // Monday is the last day
+    const days = new Set(mid.body['data']['free_windows'].map((f: Json) => (f['starts_at'] as string).slice(0, 10)));
+    expect([...days]).toEqual(['2027-01-04']);
+    expect(mid.body['data']['eligibility']['reason_codes']).not.toContain('MEMBER_INACTIVE');
+    const past = await avail(await fresh('2027-01-02'), 'member', q); // expired yesterday
+    expect(past.body['data']['free_windows']).toEqual([]);
+    expect(past.body['data']['eligibility']['reason_codes']).toContain('MEMBER_INACTIVE');
+  });
+
   it('eligibility reasons: no credit, inactive member, no configured notice', async () => {
     const noCredit = await avail(w.mNoCredit, 'member', {
       provider_staff_id: w.trainerA.staffId,

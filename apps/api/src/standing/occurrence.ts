@@ -11,7 +11,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { assembleWindows } from '../booking/assemble.js';
-import { loadMember, loadProfile, loadType, memberPackages, periodsOverlapping, publishedWindows } from '../booking/load.js';
+import { loadMember, loadProfile, memberBookableOn, loadType, memberPackages, periodsOverlapping, publishedWindows } from '../booking/load.js';
 import type { Tx } from '../db/client.js';
 
 // The shared booker for ONE occurrence of a standing series (D188-D191). The series-save path (app_api) and the
@@ -85,7 +85,7 @@ export async function bookStandingOccurrence(
   // book.ts order: member, type, provider, containment, funding
   const member = await loadMember(tx, lock.member_id);
   if (member === undefined) throw new DomainError('NOT_FOUND');
-  if (!member.active) return skip('MEMBER_INACTIVE', range.startsAt);
+  if (!memberBookableOn(member, localDate)) return skip('MEMBER_INACTIVE', range.startsAt);
   const type = await loadType(tx, lock.appointment_type_id);
   if (type === undefined) throw new DomainError('NOT_FOUND');
   if (!type.enabled) return skip('TYPE_DISABLED', range.startsAt);
