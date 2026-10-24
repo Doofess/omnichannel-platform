@@ -1,0 +1,83 @@
+import { randomUUID } from 'node:crypto';
+import type { Member, RegisterMemberBody } from '@omni/api-contract';
+import { DomainError } from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
+import type { Temporal } from 'temporal-polyfill';
+import type { ActorContext, Tx } from '../db/client.js';
+import { pgSqlState } from '../http/problem.js';
+import { projectMember } from './project.js';
+
+/**
+ * Registers a phone as a new, inactive member (D094, D220), in the caller's transaction.
+ *
+ * Lock order (`.claude/rules/migrations.md`): the per-phone advisory lock, exactly as the phone functions take it,
+ * then the registry and member rows, then the inserts. Nothing is read back: a trainer's SELECT policy does not show
+ * a member they do not train, so RETURNING would fail; the 201 body is built from the values inserted. A phone that
+ * is already registered is found by the unique keys (a trainer cannot read the existing row to check).
+ */
+export async function registerMember(
+  tx: Tx,
+  actor: ActorContext,
+  body: RegisterMemberBody,
+  today: Temporal.PlainDate,
+): Promise<Member> {
+  const org = actor.orgId;
+  const branch = actor.branchId;
+  if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
+  const staffRows = await tx.execute<{ id: string | null }>(sql`select app.actor_staff_id()::text as id`);
+  const staffId = staffRows[0]?.id ?? null;
+  if (staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
+
+  await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${body.phone_e164}::text, 0))`);
+
+  const customerId = randomUUID();
+  const memberId = randomUUID();
+  const registryId = randomUUID();
+  const form = body.form_of_address ?? null;
+  await tx.execute(sql`
+    insert into app.customers (id, organization_id, display_name, form_of_address)
+    values (${customerId}::uuid, ${org}::uuid, ${body.display_name}, ${form})`);
+  // A savepoint turns a unique violation into the business answer without aborting the transaction. The phone lock
+  // makes the competing row a committed one, so the constraint, not a read, decides.
+  try {
+    await tx.transaction(async (sp) => {
+      await sp.execute(sql`
+        insert into app.member_records
+          (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state)
+        values (${memberId}::uuid, ${org}::uuid, ${branch}::uuid, ${customerId}::uuid, ${body.phone_e164}, false, 'none')`);
+      await sp.execute(sql`
+        insert into app.phone_registry (id, organization_id, branch_id, member_id, phone_e164, registered_by_staff_id)
+        values (${registryId}::uuid, ${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${body.phone_e164}, ${staffId}::uuid)`);
+    });
+  } catch (err) {
+    if (pgSqlState(err) === '23505') throw new DomainError('PHONE_ALREADY_REGISTERED');
+    throw err;
+  }
+  await tx.execute(sql`
+    insert into app.admission_events
+      (organization_id, branch_id, member_id, registry_id, event_kind, actor_role, actor_user_id, actor_staff_id,
+       actor_session_id)
+    values (${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${registryId}::uuid, 'register', ${actor.role},
+            ${actor.accountId}::uuid, ${staffId}::uuid, ${actor.sessionId}::uuid)`);
+
+  return projectMember(
+    {
+      id: memberId,
+      branch_id: branch,
+      display_name: body.display_name,
+      form_of_address: form,
+      phone_e164: body.phone_e164,
+      active: false,
+      membership_expires_on: null,
+      admission_state: 'registered',
+      version: 1,
+      trainer_id: null,
+      trainer_name: null,
+    },
+    today,
+    // a new member has no packages; a receptionist and a trainer who is not their trainer never see credit (D133)
+    actor.role === 'consultant' || actor.role === 'manager'
+      ? { available: 0, expired_unused: 0, override_consumptions: 0 }
+      : null,
+  );
+}

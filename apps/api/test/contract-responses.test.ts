@@ -6,7 +6,9 @@ import {
   AdmissionResult,
   AuthConfiguration,
   Me,
+  Member,
   MeBranch,
+  RegisterMemberBody,
   Notification,
   NOTIFICATION_KINDS,
   NotificationRead,
@@ -59,6 +61,10 @@ const strict = {
   admission: AdmissionResult.extend({ member: AdmissionResult.shape.member.unwrap().strict().optional() }).strict(),
   notification: Notification.extend({ target: Notification.shape.target.strict() }).strict(),
   read: NotificationRead.strict(),
+  member: Member.extend({
+    assigned_trainer: Member.shape.assigned_trainer.unwrap().strict().nullable(),
+    credit: Member.shape.credit.unwrap().strict().nullable(),
+  }).strict(),
 };
 
 async function send(
@@ -256,5 +262,36 @@ describe('inbox routes', () => {
     for (const q of ['?unread_only=yes', '?bogus=1', '?limit=0', '?limit=2x']) {
       await invalid(await send('GET', `/branches/${b.branchId}/me/notifications${q}`, token, undefined, { role: 'member' }));
     }
+  });
+});
+
+describe('member routes', () => {
+  it('list, read and register parse with the strict Member contract', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const manager = await seedStaffActor(b, 'manager', { write: true });
+    const base = `/branches/${b.branchId}/members`;
+    const mgr = await tokenFor(manager);
+
+    const listed = await parsed(await send('GET', `${base}?limit=100`, mgr, undefined, { role: 'manager' }), 200, OkList(strict.member));
+    expect(listed.data.map((x) => x.id)).toContain(m.memberId);
+    expect(listed.page.has_more).toBe(false);
+
+    const own = await parsed(await send('GET', `${base}/${m.memberId}`, await tokenFor(m), undefined, { role: 'member' }), 200, Ok(strict.member));
+    expect(own.data).toMatchObject({ id: m.memberId, admission_state: 'registered', bookable: true });
+    expect(own.data.credit).toEqual({ available: 0, expired_unused: 0, override_consumptions: 0 });
+
+    const phone = randomPhone();
+    expect(RegisterMemberBody.safeParse({ display_name: '  Dana  ', phone_e164: phone }).data?.display_name).toBe('Dana');
+    expect(RegisterMemberBody.safeParse({ display_name: ' ', phone_e164: phone }).success).toBe(false);
+    expect(RegisterMemberBody.safeParse({ display_name: 'D', phone_e164: '0501' }).success).toBe(false);
+    const created = await parsed(
+      await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone }, { role: 'manager' }),
+      201,
+      Ok(strict.member),
+    );
+    expect(created.data).toMatchObject({ active: false, bookable: false, phone_e164: phone });
+    await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: '0501' }, { role: 'manager' }), 'PHONE_INVALID');
+    await invalid(await send('POST', base, mgr, { display_name: '', phone_e164: phone }, { role: 'manager' }));
   });
 });
