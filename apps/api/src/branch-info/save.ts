@@ -1,4 +1,4 @@
-import type { BranchGalleryBody, BranchInfo, BranchInfoBody, BranchLocationBody } from '@omni/api-contract';
+import type { BranchGalleryBody, BranchInfoBody, BranchLocationBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { loadViewer } from '../booking/load.js';
@@ -7,7 +7,7 @@ import type { ActorContext, Tx } from '../db/client.js';
 import { VersionConflictError } from '../http/problem.js';
 import type { ObjectStore } from '../media/store.js';
 import { retireMedia } from '../media/uploads.js';
-import { readBranchInfo, renderBranchInfo } from './load.js';
+import { freezeBranchInfo, readBranchInfo, type StoredBranchInfo } from './load.js';
 
 // Managers write the branch information page (plan 16, Task 5; D208, D231, rulings 7 and 10). The profile row is locked
 // first and its version checked, then the media rows are locked in id order; a new file was looked at before the
@@ -78,10 +78,14 @@ async function audit(
             ${a.before === null ? null : JSON.stringify(a.before)}::text::jsonb, ${JSON.stringify(a.after)}::text::jsonb)`);
 }
 
-async function pageOf(tx: Tx, actor: ActorContext, store: ObjectStore, now: Date): Promise<BranchInfo> {
+/**
+ * The page as the writer reads it, inside the write transaction. Not signed: the route renders it after the commit
+ * (`renderBranchInfo`), so no store call runs under the profile lock and no signed link is stored in the operation row.
+ */
+async function pageOf(tx: Tx, actor: ActorContext, now: Date): Promise<StoredBranchInfo> {
   const data = await readBranchInfo(tx, actor.branchId!, now);
   if (data === null) throw new DomainError('NOT_FOUND');
-  return renderBranchInfo(store, data, now);
+  return freezeBranchInfo(data);
 }
 
 const numberOrNull = (v: string | number | null): number | null => (v === null ? null : Number(v));
@@ -113,9 +117,8 @@ export async function saveInfo(
   body: BranchInfoBody,
   prepared: Prepared,
   operationId: string,
-  store: ObjectStore,
   now: Date,
-): Promise<BranchInfo> {
+): Promise<StoredBranchInfo> {
   const staffId = await requireManager(tx, actor);
   const current = await profileRow(tx, actor, true);
   if (current === null) {
@@ -137,7 +140,7 @@ export async function saveInfo(
     background_media_id: nextBackground,
   };
   const before = current === null ? null : infoFields(current, wasWhatsapp);
-  if (before !== null && JSON.stringify(before) === JSON.stringify(next)) return pageOf(tx, actor, store, now);
+  if (before !== null && JSON.stringify(before) === JSON.stringify(next)) return pageOf(tx, actor, now);
 
   const oldBackground = current?.background ?? null;
   const backgroundChanged = nextBackground !== oldBackground;
@@ -179,7 +182,7 @@ export async function saveInfo(
   }
   if (oldBackground !== null && backgroundChanged) await retireMedia(tx, [oldBackground]);
   await audit(tx, actor, staffId, { profileId, action: 'branch_info.update', before, after: next, operationId });
-  return pageOf(tx, actor, store, now);
+  return pageOf(tx, actor, now);
 }
 
 // ------------------------------------------------------------------------------------------ PUT branch-info/location
@@ -196,9 +199,8 @@ export async function saveLocation(
   actor: ActorContext,
   body: BranchLocationBody,
   operationId: string,
-  store: ObjectStore,
   now: Date,
-): Promise<BranchInfo> {
+): Promise<StoredBranchInfo> {
   const staffId = await requireManager(tx, actor);
   const current = await profileRow(tx, actor, true);
   if (current === null) throw new DomainError('NOT_FOUND');
@@ -225,7 +227,7 @@ export async function saveLocation(
     after: loc === null ? { lat: null, lng: null, google_place_id: null } : { lat: loc.lat, lng: loc.lng, google_place_id: loc.google_place_id ?? null },
     operationId,
   });
-  return pageOf(tx, actor, store, now);
+  return pageOf(tx, actor, now);
 }
 
 // ------------------------------------------------------------------------------------------- PUT branch-info/gallery
@@ -250,16 +252,15 @@ export async function saveGallery(
   body: BranchGalleryBody,
   prepared: Prepared,
   operationId: string,
-  store: ObjectStore,
   now: Date,
-): Promise<BranchInfo> {
+): Promise<StoredBranchInfo> {
   const staffId = await requireManager(tx, actor);
   const current = await profileRow(tx, actor, true);
   if (current === null) throw new DomainError('NOT_FOUND');
   if (current.version !== body.expected_version) throw new VersionConflictError(current.version);
 
   const next = body.media_ids.map(lower);
-  if (JSON.stringify(next) === JSON.stringify(current.gallery)) return pageOf(tx, actor, store, now);
+  if (JSON.stringify(next) === JSON.stringify(current.gallery)) return pageOf(tx, actor, now);
   const had = new Set(current.gallery);
   const keep = new Set(next);
   const added = next.filter((id) => !had.has(id));
@@ -277,5 +278,5 @@ export async function saveGallery(
     after: { media_ids: next },
     operationId,
   });
-  return pageOf(tx, actor, store, now);
+  return pageOf(tx, actor, now);
 }

@@ -1,10 +1,11 @@
-import type { Certificate, CertificateBody, CertificatePatchBody, StaffCard } from '@omni/api-contract';
+import type { CertificateBody, CertificatePatchBody } from '@omni/api-contract';
 import { DomainError, PROFILE_LIMITS } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
 import { retireMedia } from '../media/uploads.js';
 import type { ObjectStore } from '../media/store.js';
+import type { CardData } from './load.js';
 import { attachAll, audit, authorize, cardOf, ensureCard, lockMedia, prepareMedia, type Prepared } from './save.js';
 
 // Certificates of a staff card (plan 16, Task 4; ruling 5): a file with a preview image, at most 12 live ones, live
@@ -60,9 +61,7 @@ export async function addCertificate(
   body: CertificateBody,
   prepared: Prepared,
   operationId: string,
-  store: ObjectStore,
-  now: Date,
-): Promise<{ certificate: Certificate; card: StaffCard }> {
+): Promise<{ certificate_id: string; card: CardData }> {
   const access = await authorize(tx, actor, staffId, body.reason);
   const card = await ensureCard(tx, actor, staffId);
   const count = await liveCount(tx, card.id);
@@ -88,10 +87,7 @@ export async function addCertificate(
       operationId,
     });
   }
-  const full = await cardOf(tx, actor, staffId, store, now);
-  const certificate = full.certificates.find((c) => c.id === id);
-  if (certificate === undefined) throw new DomainError('STORAGE_UNAVAILABLE'); // its files could not be signed
-  return { certificate, card: full };
+  return { certificate_id: id, card: await cardOf(tx, actor, staffId) };
 }
 
 /** PATCH: a new title and/or position; moving shifts the others so live positions stay 1..n. */
@@ -102,9 +98,7 @@ export async function patchCertificate(
   certificateId: string,
   body: CertificatePatchBody,
   operationId: string,
-  store: ObjectStore,
-  now: Date,
-): Promise<StaffCard> {
+): Promise<CardData> {
   const access = await authorize(tx, actor, staffId, body.reason);
   const card = await ensureExisting(tx, actor, staffId);
   const cert = await lockCertificate(tx, card, certificateId);
@@ -147,7 +141,7 @@ export async function patchCertificate(
       });
     }
   }
-  return cardOf(tx, actor, staffId, store, now);
+  return cardOf(tx, actor, staffId);
 }
 
 /** POST remove: sets `removed_at`, retires both files and closes the position gap. */
@@ -159,9 +153,7 @@ export async function removeCertificate(
   expectedVersion: number,
   reason: string | undefined,
   operationId: string,
-  store: ObjectStore,
-  now: Date,
-): Promise<StaffCard> {
+): Promise<CardData> {
   const access = await authorize(tx, actor, staffId, reason);
   const card = await ensureExisting(tx, actor, staffId);
   const cert = await lockCertificate(tx, card, certificateId);
@@ -182,7 +174,7 @@ export async function removeCertificate(
       operationId,
     });
   }
-  return cardOf(tx, actor, staffId, store, now);
+  return cardOf(tx, actor, staffId);
 }
 
 /** The id of the locked card; a staff member with no card has no certificates either. */

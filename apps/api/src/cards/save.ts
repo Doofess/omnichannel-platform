@@ -1,11 +1,11 @@
-import type { CardBody, StaffCard, VisibilityBody } from '@omni/api-contract';
+import type { CardBody, VisibilityBody } from '@omni/api-contract';
 import { DomainError, type MediaPurpose } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
 import { attachMedia, retireMedia, verifyUpload } from '../media/uploads.js';
 import type { ObjectStore } from '../media/store.js';
-import { cardAccess, cardRow, loadCard, teamMember, type CardAccess, type CardRow } from './load.js';
+import { cardAccess, cardRow, readCard, teamMember, type CardAccess, type CardData, type CardRow } from './load.js';
 
 // Writing a staff card (plan 16, Task 4; D207, D229-D231; rulings 1, 3, 4 and 10). Who may write is checked first
 // (`authorize`): the card's owner or a manager with a write grant, for a staff member on the team. A new file is looked at
@@ -160,8 +160,12 @@ export async function ensureCard(tx: Tx, actor: ActorContext, staffId: string): 
   return created;
 }
 
-export async function cardOf(tx: Tx, actor: ActorContext, staffId: string, store: ObjectStore, now: Date): Promise<StaffCard> {
-  const card = await loadCard(tx, actor, staffId, store, now);
+/**
+ * The card as the writer reads it, inside the write transaction. Not signed: the route renders it after the commit
+ * (`renderCard`), so no store call runs under the row lock and nothing short-lived is stored in the operation row.
+ */
+export async function cardOf(tx: Tx, actor: ActorContext, staffId: string): Promise<CardData> {
+  const card = await readCard(tx, actor, staffId);
   if (card === null) throw new DomainError('NOT_FOUND');
   return card;
 }
@@ -175,9 +179,7 @@ export async function saveCard(
   links: SocialLinks | undefined,
   prepared: Prepared,
   operationId: string,
-  store: ObjectStore,
-  now: Date,
-): Promise<StaffCard> {
+): Promise<CardData> {
   const access = await authorize(tx, actor, staffId, body.reason);
   const existing = await cardRow(tx, actor, staffId, true);
   if (existing === null) {
@@ -270,7 +272,7 @@ export async function saveCard(
       operationId,
     });
   }
-  return cardOf(tx, actor, staffId, store, now);
+  return cardOf(tx, actor, staffId);
 }
 
 /** POST visibility: a manager hides or unhides a card, its photo, its background or one certificate (ruling 4). */
@@ -280,9 +282,7 @@ export async function setVisibility(
   staffId: string,
   body: VisibilityBody,
   operationId: string,
-  store: ObjectStore,
-  now: Date,
-): Promise<StaffCard> {
+): Promise<CardData> {
   if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
   const access = await authorize(tx, actor, staffId, body.reason);
   const card = await cardRow(tx, actor, staffId, true);
@@ -306,7 +306,7 @@ export async function setVisibility(
       );
       await auditVisibility(tx, actor, access, card.id, body, operationId);
     }
-    return cardOf(tx, actor, staffId, store, now);
+    return cardOf(tx, actor, staffId);
   }
 
   if (card.version !== body.expected_version) throw new VersionConflictError(card.version);
@@ -324,7 +324,7 @@ export async function setVisibility(
     );
     await auditVisibility(tx, actor, access, card.id, body, operationId);
   }
-  return cardOf(tx, actor, staffId, store, now);
+  return cardOf(tx, actor, staffId);
 }
 
 async function auditVisibility(

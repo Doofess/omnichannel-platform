@@ -1,5 +1,5 @@
 import type { MediaRef } from '@omni/api-contract';
-import { PROFILE_LIMITS } from '@omni/booking-domain';
+import { DomainError, PROFILE_LIMITS } from '@omni/booking-domain';
 import type { ObjectStore } from './store.js';
 
 // Signed read links for a response (plan 16; D230): one store call per response, 15 minutes.
@@ -13,7 +13,8 @@ export interface MediaReadRow {
 
 /**
  * MediaRefs by media id. A row whose object the store does not know is left out of the map. Callers pass only rows
- * the reader may see: a hidden file never gets a link.
+ * the reader may see: a hidden file never gets a link. When Storage is unavailable the map is empty (one warning, no
+ * paths): the page renders without images instead of failing. Any other error still throws.
  */
 export async function toMediaRefs(
   store: ObjectStore,
@@ -23,10 +24,19 @@ export async function toMediaRefs(
   const out = new Map<string, MediaRef>();
   if (rows.length === 0) return out;
   const ttl = PROFILE_LIMITS.readUrlTtlSeconds;
-  const urls = await store.signReads(
-    rows.map((r) => r.object_path),
-    ttl,
-  );
+  let urls: Map<string, string>;
+  try {
+    urls = await store.signReads(
+      rows.map((r) => r.object_path),
+      ttl,
+    );
+  } catch (err) {
+    if (err instanceof DomainError && err.code === 'STORAGE_UNAVAILABLE') {
+      console.warn('media: signing read links failed (STORAGE_UNAVAILABLE), rendering without images');
+      return out;
+    }
+    throw err;
+  }
   const expiresAt = new Date(now.getTime() + ttl * 1000).toISOString();
   for (const r of rows) {
     const url = urls.get(r.object_path);

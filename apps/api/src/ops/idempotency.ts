@@ -18,7 +18,7 @@ export interface IdempotentResult<T> {
   transient?: Record<string, unknown>;
 }
 
-export interface IdempotentOptions<P = undefined> {
+export interface IdempotentOptions<P = undefined, T = unknown> {
   /** Top-level body fields replaced by a keyed digest before hashing, so a code is never stored. */
   secretFields?: string[];
   /**
@@ -46,6 +46,12 @@ export interface IdempotentOptions<P = undefined> {
    * on the rerun the winner has committed and the loser gets SLOT_UNAVAILABLE.
    */
   retryTransientDb?: boolean;
+  /**
+   * Turns what `fn` stored into the response data. It runs after `fn`'s transaction has committed and again on every
+   * replay, so nothing short-lived (signed links) is stored or held under a lock: the stored result is the unsigned
+   * read model. A failure here leaves the operation succeeded, and a retry with the same key renders again.
+   */
+  render?: (stored: T) => Promise<unknown>;
 }
 
 const TRANSIENT_DB_RETRIES = 2;
@@ -137,7 +143,7 @@ export async function runIdempotent<T, P = undefined>(
   kind: string,
   body: unknown,
   fn: (tx: Tx, operationId: string, prepared: P) => Promise<IdempotentResult<T>>,
-  opts: IdempotentOptions<P> = {},
+  opts: IdempotentOptions<P, T> = {},
 ): Promise<Response> {
   const key = c.req.header('idempotency-key');
   if (key === undefined || !KEY.test(key)) throw new DomainError('IDEMPOTENCY_KEY_REQUIRED');
@@ -216,7 +222,10 @@ export async function runIdempotent<T, P = undefined>(
     case 'expired':
       return toProblem(new DomainError('OPERATION_EXPIRED'), requestId, { operationId: claim.id });
     case 'replay':
-      return ok(c, claim.result, { status: claim.status, operationId: claim.id });
+      return ok(c, claim.result === null || opts.render === undefined ? claim.result : await opts.render(claim.result as T), {
+        status: claim.status,
+        operationId: claim.id,
+      });
     case 'rejected':
       return replayProblem(claim.problem, requestId, claim.id);
     case 'run':
@@ -270,10 +279,11 @@ export async function runIdempotent<T, P = undefined>(
     throw err;
   }
 
+  const rendered = opts.render === undefined ? result.data : await opts.render(result.data);
   const data =
-    result.transient !== undefined && typeof result.data === 'object' && result.data !== null
-      ? { ...result.data, ...result.transient }
-      : result.data;
+    result.transient !== undefined && typeof rendered === 'object' && rendered !== null
+      ? { ...rendered, ...result.transient }
+      : rendered;
   return ok(c, data, { status: result.status, operationId: id });
 }
 
@@ -293,7 +303,7 @@ async function reject<P>(
   id: string,
   lease: string,
   err: DomainError,
-  opts: IdempotentOptions<P>,
+  opts: IdempotentOptions<P, never>,
   prepared: P | undefined,
   release: boolean,
 ): Promise<Response> {

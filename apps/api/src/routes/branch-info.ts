@@ -2,7 +2,13 @@ import { BranchGalleryBody, BranchInfoBody, BranchLocationBody } from '@omni/api
 import { DomainError } from '@omni/booking-domain';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
-import { readBranchInfo, readBranchList, renderBranchInfo } from '../branch-info/load.js';
+import {
+  readBranchInfo,
+  readBranchList,
+  renderBranchInfo,
+  thawBranchInfo,
+  type StoredBranchInfo,
+} from '../branch-info/load.js';
 import { prepareGallery, prepareInfo, saveGallery, saveInfo, saveLocation } from '../branch-info/save.js';
 import type { Prepared } from '../cards/save.js';
 import { withPublic } from '../db/client.js';
@@ -40,6 +46,11 @@ export function branchInfoRoutes(deps: AppDeps): Hono<AppEnv> {
     return ok(c, { branch });
   });
 
+  // Writes store the unsigned page; links are signed after the commit and again on every replay.
+  const renderStored = async (stored: { branch: StoredBranchInfo }): Promise<unknown> => ({
+    branch: await renderBranchInfo(deps.store, thawBranchInfo(stored.branch), now(deps)),
+  });
+
   const base = '/branches/:branch_id/branch-info';
   const managerOnly = (role: string): void => {
     if (role !== 'manager') throw new DomainError('FORBIDDEN');
@@ -53,15 +64,15 @@ export function branchInfoRoutes(deps: AppDeps): Hono<AppEnv> {
     if (body.whatsapp_phone_e164 === null) {
       throw new InvalidRequestError([{ field: 'whatsapp_phone_e164', message: 'The branch WhatsApp number cannot be cleared.' }]);
     }
-    return runIdempotent<unknown, Prepared>(
+    return runIdempotent<{ branch: StoredBranchInfo }, Prepared>(
       c,
       'branch_info.update',
       { ...body },
       async (tx, operationId, prepared) => ({
         status: 200,
-        data: { branch: await saveInfo(tx, actor, body, prepared, operationId, deps.store, now(deps)) },
+        data: { branch: await saveInfo(tx, actor, body, prepared, operationId, now(deps)) },
       }),
-      { prepare: (tx) => prepareInfo(tx, actor, deps.store, body) },
+      { prepare: (tx) => prepareInfo(tx, actor, deps.store, body), render: renderStored },
     );
   });
 
@@ -69,25 +80,31 @@ export function branchInfoRoutes(deps: AppDeps): Hono<AppEnv> {
     const actor = c.get('actor');
     managerOnly(actor.role);
     const body = parseBody(await jsonObject(c), BranchLocationBody);
-    return runIdempotent(c, 'branch_info.location', { ...body }, async (tx, operationId) => ({
-      status: 200,
-      data: { branch: await saveLocation(tx, actor, body, operationId, deps.store, now(deps)) },
-    }));
+    return runIdempotent<{ branch: StoredBranchInfo }>(
+      c,
+      'branch_info.location',
+      { ...body },
+      async (tx, operationId) => ({
+        status: 200,
+        data: { branch: await saveLocation(tx, actor, body, operationId, now(deps)) },
+      }),
+      { render: renderStored },
+    );
   });
 
   routes.put(`${base}/gallery`, async (c) => {
     const actor = c.get('actor');
     managerOnly(actor.role);
     const body = parseBody(await jsonObject(c), BranchGalleryBody);
-    return runIdempotent<unknown, Prepared>(
+    return runIdempotent<{ branch: StoredBranchInfo }, Prepared>(
       c,
       'branch_info.gallery',
       { ...body },
       async (tx, operationId, prepared) => ({
         status: 200,
-        data: { branch: await saveGallery(tx, actor, body, prepared, operationId, deps.store, now(deps)) },
+        data: { branch: await saveGallery(tx, actor, body, prepared, operationId, now(deps)) },
       }),
-      { prepare: (tx) => prepareGallery(tx, actor, deps.store, body) },
+      { prepare: (tx) => prepareGallery(tx, actor, deps.store, body), render: renderStored },
     );
   });
 

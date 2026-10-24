@@ -4,13 +4,14 @@ import {
   CertificateDeleteBody,
   CertificatePatchBody,
   VisibilityBody,
+  type StaffCard,
 } from '@omni/api-contract';
 import { DomainError, normalizeSocialLink, type SocialPlatform } from '@omni/booking-domain';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { addCertificate, patchCertificate, prepareCertificate, removeCertificate } from '../cards/certificates.js';
-import { readCard, readTeam, renderCard, renderTeam } from '../cards/load.js';
+import { readCard, readTeam, renderCard, renderTeam, type CardData } from '../cards/load.js';
 import { prepareCard, saveCard, setVisibility, type Prepared, type SocialLinks } from '../cards/save.js';
 import { withActor } from '../db/client.js';
 import { UUID, jsonObject, parseBody } from '../http/body.js';
@@ -55,6 +56,11 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   const base = '/branches/:branch_id/staff/:staff_id/card';
 
+  // Writes store the unsigned card; links are signed after the commit and again on every replay.
+  const renderStored = async (stored: { card: CardData }): Promise<{ card: StaffCard }> => ({
+    card: await renderCard(deps.store, stored.card, now(deps)),
+  });
+
   routes.get(base, async (c) => {
     const actor = c.get('actor');
     const staffId = param(c, 'staff_id');
@@ -69,15 +75,15 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
     staffOnly(actor.role);
     const body = parseBody(await jsonObject(c), CardBody);
     const links = normalizeLinks(body.social_links);
-    return runIdempotent<unknown, Prepared>(
+    return runIdempotent<{ card: CardData }, Prepared>(
       c,
       'staff_card.update',
       { staff_id: staffId, ...body },
       async (tx, operationId, prepared) => {
-        const card = await saveCard(tx, actor, staffId, body, links, prepared, operationId, deps.store, now(deps));
+        const card = await saveCard(tx, actor, staffId, body, links, prepared, operationId);
         return { status: 200, data: { card } };
       },
-      { prepare: (tx) => prepareCard(tx, actor, deps.store, staffId, body) },
+      { prepare: (tx) => prepareCard(tx, actor, deps.store, staffId, body), render: renderStored },
     );
   });
 
@@ -86,15 +92,24 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
     const staffId = param(c, 'staff_id');
     staffOnly(actor.role);
     const body = parseBody(await jsonObject(c), CertificateBody);
-    return runIdempotent<unknown, Prepared>(
+    return runIdempotent<{ certificate_id: string; card: CardData }, Prepared>(
       c,
       'staff_certificate.add',
       { staff_id: staffId, ...body },
       async (tx, operationId, prepared) => ({
         status: 201,
-        data: await addCertificate(tx, actor, staffId, body, prepared, operationId, deps.store, now(deps)),
+        data: await addCertificate(tx, actor, staffId, body, prepared, operationId),
       }),
-      { prepare: (tx) => prepareCertificate(tx, actor, deps.store, staffId, body) },
+      {
+        prepare: (tx) => prepareCertificate(tx, actor, deps.store, staffId, body),
+        render: async (stored) => {
+          const { card } = await renderStored(stored);
+          const certificate = card.certificates.find((k) => k.id === stored.certificate_id);
+          // the certificate is saved but its files cannot be linked now; the same key renders it again later
+          if (certificate === undefined) throw new DomainError('STORAGE_UNAVAILABLE');
+          return { certificate, card };
+        },
+      },
     );
   });
 
@@ -104,16 +119,15 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
     const certificateId = param(c, 'certificate_id');
     staffOnly(actor.role);
     const body = parseBody(await jsonObject(c), CertificatePatchBody);
-    return runIdempotent(
+    return runIdempotent<{ card: CardData }>(
       c,
       'staff_certificate.update',
       { staff_id: staffId, certificate_id: certificateId, ...body },
       async (tx, operationId) => ({
         status: 200,
-        data: {
-          card: await patchCertificate(tx, actor, staffId, certificateId, body, operationId, deps.store, now(deps)),
-        },
+        data: { card: await patchCertificate(tx, actor, staffId, certificateId, body, operationId) },
       }),
+      { render: renderStored },
     );
   });
 
@@ -123,26 +137,17 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
     const certificateId = param(c, 'certificate_id');
     staffOnly(actor.role);
     const body = parseBody(await jsonObject(c), CertificateDeleteBody);
-    return runIdempotent(
+    return runIdempotent<{ card: CardData }>(
       c,
       'staff_certificate.remove',
       { staff_id: staffId, certificate_id: certificateId, ...body },
       async (tx, operationId) => ({
         status: 200,
         data: {
-          card: await removeCertificate(
-            tx,
-            actor,
-            staffId,
-            certificateId,
-            body.expected_version,
-            body.reason,
-            operationId,
-            deps.store,
-            now(deps),
-          ),
+          card: await removeCertificate(tx, actor, staffId, certificateId, body.expected_version, body.reason, operationId),
         },
       }),
+      { render: renderStored },
     );
   });
 
@@ -151,10 +156,16 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
     const staffId = param(c, 'staff_id');
     if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), VisibilityBody);
-    return runIdempotent(c, 'staff_card.visibility', { staff_id: staffId, ...body }, async (tx, operationId) => ({
-      status: 200,
-      data: { card: await setVisibility(tx, actor, staffId, body, operationId, deps.store, now(deps)) },
-    }));
+    return runIdempotent<{ card: CardData }>(
+      c,
+      'staff_card.visibility',
+      { staff_id: staffId, ...body },
+      async (tx, operationId) => ({
+        status: 200,
+        data: { card: await setVisibility(tx, actor, staffId, body, operationId) },
+      }),
+      { render: renderStored },
+    );
   });
 
   routes.get('/branches/:branch_id/team', async (c) => {

@@ -15,7 +15,9 @@ import {
   type Branch,
   type MediaPurposeName,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { memoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
+import { signFailingStore } from './support/stores.js';
 
 // Plan 16, Task 5: the branch information page (public read, manager edits) against the real database and the
 // in-memory object store. Review Focus 3 (the public read leaks nothing else) and 4 (two managers on the gallery).
@@ -43,13 +45,16 @@ afterAll(async () => {
   await db.$client.end({ timeout: 1 });
 });
 
-async function pub(path: string, opts: { actor?: Actor; role?: string; method?: string } = {}): Promise<Res> {
+async function pub(
+  path: string,
+  opts: { actor?: Actor; role?: string; method?: string; on?: { request: typeof app.request } } = {},
+): Promise<Res> {
   const headers: Record<string, string> = {};
   if (opts.actor !== undefined) {
     headers['authorization'] = `Bearer ${await tokenFor(opts.actor)}`;
     if (opts.role !== undefined) headers['x-acting-role'] = opts.role;
   }
-  const res = await app.request(`/api/v1/public${path}`, { method: opts.method ?? 'GET', headers });
+  const res = await (opts.on ?? app).request(`/api/v1/public${path}`, { method: opts.method ?? 'GET', headers });
   return { status: res.status, body: (await res.json()) as Json, headers: res.headers };
 }
 
@@ -59,8 +64,9 @@ async function put(
   role: string,
   suffix: '' | '/location' | '/gallery',
   body: Record<string, unknown>,
+  on: { request: typeof app.request } = app,
 ): Promise<Res> {
-  const res = await app.request(`/api/v1/branches/${branch.branchId}/branch-info${suffix}`, {
+  const res = await on.request(`/api/v1/branches/${branch.branchId}/branch-info${suffix}`, {
     method: 'PUT',
     headers: {
       authorization: `Bearer ${await tokenFor(actor)}`,
@@ -470,5 +476,106 @@ describe('PUT /branches/:branch_id/branch-info/gallery', () => {
     expect(final).toEqual(winnerIds);
     expect(states.get(loserNew)).toBe('pending');
     expect(await auditOf(profile, 'branch_info.gallery')).toHaveLength(1);
+  });
+});
+
+describe('Storage unavailable for signed links (I1, I3)', () => {
+  // `locked` records, at each signing call, whether the profile row of `probeBranch` was locked by a running transaction.
+  let probeBranch = '';
+  const locked: boolean[] = [];
+  const down = testApp({
+    store: signFailingStore(memoryObjectStore(), async () => {
+      if (probeBranch === '') return;
+      const rows = await owner.begin(
+        (tx) => tx`select id from app.branch_profiles where branch_id = ${probeBranch} for update skip locked`,
+      );
+      locked.push(rows.length === 0);
+    }),
+  });
+  afterAll(async () => {
+    await down.db.$client.end({ timeout: 1 });
+  });
+
+  async function pageWithFiles(): Promise<{ pb: Branch; pm: Manager }> {
+    const pb = await seedBranch();
+    await seedRegularHours(pb);
+    const pm = (await seedStaffActor(pb, 'manager', { write: true })) as Manager;
+    const bg = await upload(pb, pm, 'branch_background');
+    expect((await put(pb, pm, 'manager', '', { ...INFO, background_media_id: bg.id, expected_version: 0 })).status).toBe(200);
+    const g = await upload(pb, pm, 'branch_gallery');
+    expect((await put(pb, pm, 'manager', '/gallery', { media_ids: [g.id], expected_version: 1 })).status).toBe(200);
+    return { pb, pm };
+  }
+
+  it('the public page answers 200 with address and phones, no background and an empty gallery', async () => {
+    const { pb } = await pageWithFiles();
+    const res = await pub(`/branches/${pb.branchId}`, { on: down.app });
+    expect(res.status).toBe(200);
+    const branch = res.body['data'].branch as Json;
+    expect(branch).toMatchObject({
+      address_he: INFO.address_he,
+      address_en: INFO.address_en,
+      phones: { reception: { e164: INFO.reception_phone_e164 }, whatsapp: { e164: INFO.whatsapp_phone_e164 } },
+      background: null,
+      gallery: [],
+      version: 2,
+    });
+    expect(branch.hours.days).toHaveLength(14);
+    const healthy = await pub(`/branches/${pb.branchId}`);
+    expect(healthy.body['data'].branch.background.url).toContain('memory://');
+    expect(healthy.body['data'].branch.gallery).toHaveLength(1);
+  });
+
+  it('an address edit succeeds when signing is down: saved, version bumped', async () => {
+    const { pb, pm } = await pageWithFiles();
+    const bgId = ((await profileOf(pb.branchId)) as Json).background as string;
+    probeBranch = pb.branchId;
+    locked.length = 0;
+    const res = await put(
+      pb,
+      pm,
+      'manager',
+      '',
+      { ...INFO, address_en: '9 Changed Street', background_media_id: bgId, expected_version: 2 },
+      down.app,
+    );
+    expect(res.status).toBe(200);
+    expect(res.body['data'].branch).toMatchObject({ address_en: '9 Changed Street', version: 3, background: null, gallery: [] });
+    // links are signed after the commit, never while the write holds the profile row
+    expect(locked.length).toBeGreaterThan(0);
+    expect(locked).not.toContain(true);
+    const again = await pub(`/branches/${pb.branchId}`);
+    expect(again.body['data'].branch).toMatchObject({ address_en: '9 Changed Street', version: 3 });
+    expect(again.body['data'].branch.background.url).toContain('memory://');
+  });
+
+  it('a replayed PUT renders the stored page again: same hours and fields, a signed background, no stored link', async () => {
+    const pb = await seedBranch();
+    await seedRegularHours(pb);
+    const pm = (await seedStaffActor(pb, 'manager', { write: true })) as Manager;
+    const bg = await upload(pb, pm, 'branch_background');
+    const key = randomUUID();
+    const send = async (): Promise<Res> => {
+      const res = await app.request(`/api/v1/branches/${pb.branchId}/branch-info`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${await tokenFor(pm)}`,
+          'x-acting-role': 'manager',
+          'content-type': 'application/json',
+          'idempotency-key': key,
+        },
+        body: JSON.stringify({ ...INFO, background_media_id: bg.id, expected_version: 0 }),
+      });
+      return { status: res.status, body: (await res.json()) as Json, headers: res.headers };
+    };
+    const first = await send();
+    const second = await send();
+    expect([first.status, second.status]).toEqual([200, 200]);
+    expect(second.body['data'].branch.version).toBe(1);
+    expect(second.body['data'].branch.hours).toEqual(first.body['data'].branch.hours);
+    expect(second.body['data'].branch.background.url).toContain(bg.objectPath);
+    const stored = await owner`select result_reference::text as r from app.api_operations where idempotency_key = ${key}`;
+    expect((stored[0] as { r: string }).r).not.toContain('memory://');
+    expect((stored[0] as { r: string }).r).not.toMatch(/"url"/);
   });
 });

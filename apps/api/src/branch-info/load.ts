@@ -62,6 +62,44 @@ export interface BranchInfoData {
   specials: SpecialDate[];
 }
 
+/** `BranchInfoData` as JSON: what a write stores in its operation row; the response is rendered from it later. */
+export interface StoredBranchInfo {
+  info: InfoRow;
+  sunday: string;
+  regular: { weekday: number; start: string; end: string }[];
+  specials: { date: string; closed: boolean; windows: { start: string; end: string }[] }[];
+}
+
+export function freezeBranchInfo(data: BranchInfoData): StoredBranchInfo {
+  return {
+    info: data.info,
+    sunday: data.sunday.toString(),
+    regular: data.regular.map((r) => ({ weekday: r.weekday, start: r.start.toString(), end: r.end.toString() })),
+    specials: data.specials.map((x) => ({
+      date: x.date.toString(),
+      closed: x.closed,
+      windows: x.windows.map((w) => ({ start: w.start.toString(), end: w.end.toString() })),
+    })),
+  };
+}
+
+export function thawBranchInfo(stored: StoredBranchInfo): BranchInfoData {
+  return {
+    info: stored.info,
+    sunday: Temporal.PlainDate.from(stored.sunday),
+    regular: stored.regular.map((r) => ({
+      weekday: r.weekday,
+      start: Temporal.PlainTime.from(r.start),
+      end: Temporal.PlainTime.from(r.end),
+    })),
+    specials: stored.specials.map((x) => ({
+      date: Temporal.PlainDate.from(x.date),
+      closed: x.closed,
+      windows: x.windows.map((w) => ({ start: Temporal.PlainTime.from(w.start), end: Temporal.PlainTime.from(w.end) })),
+    })),
+  };
+}
+
 /** The Sunday that starts the current Asia/Jerusalem week. */
 export function sundayOf(now: Date): Temporal.PlainDate {
   const today = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(PILOT_TIME_ZONE).toPlainDate();

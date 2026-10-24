@@ -9,7 +9,9 @@ import {
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { memoryObjectStore, type MemoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
+import { signFailingStore } from './support/stores.js';
 
 // Plan 16, Task 4: staff profile cards, certificates, hiding and the team list, against the real database and the
 // in-memory object store. Review Focus 1 (hidden media never signed), 2 (a fake file never attaches), 5 (revoked grant).
@@ -46,6 +48,7 @@ async function call(
   path: string,
   body?: Record<string, unknown>,
   key: string = randomUUID(),
+  on: { request: typeof app.request } = app,
 ): Promise<Res> {
   const headers: Record<string, string> = {
     authorization: `Bearer ${await tokenFor(actor)}`,
@@ -55,7 +58,7 @@ async function call(
     headers['content-type'] = 'application/json';
     headers['idempotency-key'] = key;
   }
-  const res = await app.request(`/api/v1/branches/${b.branchId}${path}`, {
+  const res = await on.request(`/api/v1/branches/${b.branchId}${path}`, {
     method,
     headers,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -86,12 +89,12 @@ const bytesOf = (head: number[], size: number): Uint8Array => {
 async function upload(
   actor: Actor,
   purpose: 'staff_photo' | 'staff_background' | 'certificate_file' | 'certificate_preview',
-  opts: { fake?: boolean } = {},
+  opts: { fake?: boolean; into?: MemoryObjectStore } = {},
 ): Promise<{ id: string; objectPath: string }> {
   const pdf = purpose === 'certificate_file';
   const m = await seedMedia(b, purpose, { state: 'pending', uploadedBy: actor.accountId, bytes: 3000 });
   const head = opts.fake === true ? [0x4d, 0x5a, 0x90, 0x00] : pdf ? PDF : PNG;
-  store.put(m.objectPath, bytesOf(head, 3000), pdf ? 'application/pdf' : 'image/png');
+  (opts.into ?? store).put(m.objectPath, bytesOf(head, 3000), pdf ? 'application/pdf' : 'image/png');
   return { id: m.id, objectPath: m.objectPath };
 }
 
@@ -577,5 +580,95 @@ describe('GET /team and a revoked grant (Review Focus 5)', () => {
     });
     expect(noKey.status).toBe(400);
     expect(((await noKey.json()) as Json)['code']).toBe('IDEMPOTENCY_KEY_REQUIRED');
+  });
+});
+
+describe('Storage unavailable for signed links (I1, I3)', () => {
+  // `locked` records, at each signing call, whether the card row of `probeStaff` was locked by a running transaction.
+  let probeStaff = '';
+  const locked: boolean[] = [];
+  const failing = signFailingStore(memoryObjectStore(), async () => {
+    if (probeStaff === '') return;
+    const rows = await owner.begin(
+      (tx) => tx`select id from app.staff_cards where staff_id = ${probeStaff} for update skip locked`,
+    );
+    locked.push(rows.length === 0);
+  });
+  const down = testApp({ store: failing });
+  let clock = new Date();
+  const timed = testApp({ now: () => clock });
+  afterAll(async () => {
+    await down.db.$client.end({ timeout: 1 });
+    await timed.db.$client.end({ timeout: 1 });
+  });
+
+  async function cardWithPhoto(): Promise<Staff> {
+    const t = await trainer();
+    const photo = await upload(t, 'staff_photo');
+    const saved = await patchCard(t, 'trainer', t.staffId, { bio: 'before', photo_media_id: photo.id, expected_version: 0 });
+    expect(saved.status).toBe(200);
+    return t;
+  }
+
+  it('GET card answers 200 with the text and no files when signing is down', async () => {
+    const t = await cardWithPhoto();
+    expect((await addCertificate(t, 'trainer', t.staffId, 'Level 1')).status).toBe(201);
+    const res = await call(member, 'member', 'GET', cardPath(t.staffId), undefined, undefined, down.app);
+    expect(res.status).toBe(200);
+    const card = res.body['data'].card as Json;
+    expect(card).toMatchObject({ staff_id: t.staffId, bio: 'before', photo: null, background: null, version: 1 });
+    // a certificate needs both file links by contract, so it is left out like a file that failed to sign
+    expect(card.certificates).toEqual([]);
+    const healthy = await getCard(member, 'member', t.staffId);
+    expect(healthy.body['data'].card.photo.url).toContain('memory://');
+    expect(healthy.body['data'].card.certificates).toHaveLength(1);
+  });
+
+  it('GET team answers 200 with the names and no photos when signing is down', async () => {
+    const t = await cardWithPhoto();
+    const res = await call(member, 'member', 'GET', '/team', undefined, undefined, down.app);
+    expect(res.status).toBe(200);
+    const mine = (res.body['data'] as Json[]).find((m) => m.staff_id === t.staffId);
+    expect(mine).toMatchObject({ staff_id: t.staffId, display_name: expect.any(String), photo: null });
+  });
+
+  it('a bio edit succeeds when signing is down: saved, version bumped, files shown as null', async () => {
+    const t = await cardWithPhoto();
+    probeStaff = t.staffId;
+    locked.length = 0;
+    const res = await call(t, 'trainer', 'PATCH', cardPath(t.staffId), { bio: 'after', expected_version: 1 }, undefined, down.app);
+    expect(res.status).toBe(200);
+    expect(res.body['data'].card).toMatchObject({ bio: 'after', version: 2, photo: null });
+    // links are signed after the commit, never while the write holds the card row
+    expect(locked.length).toBeGreaterThan(0);
+    expect(locked).not.toContain(true);
+    const again = await getCard(t, 'trainer', t.staffId);
+    expect(again.body['data'].card).toMatchObject({ bio: 'after', version: 2 });
+    expect(again.body['data'].card.photo.url).toContain('memory://');
+  });
+
+  it('the stored result holds no signed link, and a replay signs again with a fresh expiry', async () => {
+    clock = new Date();
+    const t = await trainer();
+    const photo = await upload(t, 'staff_photo', { into: timed.store });
+    const key = randomUUID();
+    const body = { bio: 'photo card', photo_media_id: photo.id, expected_version: 0 };
+    const first = await call(t, 'trainer', 'PATCH', cardPath(t.staffId), body, key, timed.app);
+    expect(first.status).toBe(200);
+    expect(first.body['data'].card.photo.url).toContain('memory://');
+
+    const stored = await owner`select result_reference::text as r from app.api_operations where idempotency_key = ${key}`;
+    const text = (stored[0] as { r: string }).r;
+    expect(text).not.toContain('/object/sign/');
+    expect(text).not.toContain('memory://');
+    expect(text).not.toMatch(/"url"/);
+
+    clock = new Date(clock.getTime() + 3600_000);
+    const replay = await call(t, 'trainer', 'PATCH', cardPath(t.staffId), body, key, timed.app);
+    expect(replay.status).toBe(200);
+    expect(replay.body['data'].card.version).toBe(1);
+    const firstAt = Date.parse(first.body['data'].card.photo.expires_at as string);
+    const replayAt = Date.parse(replay.body['data'].card.photo.expires_at as string);
+    expect(replayAt).toBeGreaterThan(firstAt);
   });
 });
