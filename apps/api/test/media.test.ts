@@ -1,0 +1,320 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { owner } from '../../../tests/integration/db/support/db.js';
+import {
+  seedBranch,
+  seedMedia,
+  seedMemberActor,
+  seedStaffActor,
+  type Actor,
+  type Branch,
+} from '../../../tests/integration/db/support/fixtures.js';
+import { withActor, type ActorContext } from '../src/db/client.js';
+import { attachMedia, retireMedia, verifyUpload, type MediaRow } from '../src/media/uploads.js';
+import { toMediaRefs } from '../src/media/sign.js';
+import { memoryObjectStore } from '../src/media/store.js';
+import { testApp, tokenFor } from './support/harness.js';
+
+// Plan 16, Task 3: the upload route, the pre-transaction object check (verifyUpload) and the attach step, against the
+// real database and the in-memory object store. Review Focus 2: an upload that is not what it claims never attaches.
+
+const { app, db, store } = testApp();
+let b: Branch;
+let trainer: Actor;
+let consultant: Actor;
+let receptionist: Actor;
+let manager: Actor;
+let readOnlyTrainer: Actor;
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Res = { status: number; body: Json };
+
+beforeAll(async () => {
+  b = await seedBranch();
+  trainer = await seedStaffActor(b, 'trainer', { write: true });
+  consultant = await seedStaffActor(b, 'consultant', { write: true });
+  receptionist = await seedStaffActor(b, 'receptionist', { write: true });
+  manager = await seedStaffActor(b, 'manager', { write: true });
+  readOnlyTrainer = await seedStaffActor(b, 'trainer', { write: false });
+}, 120_000);
+afterAll(async () => {
+  await db.$client.end({ timeout: 1 });
+});
+
+async function requestUpload(
+  actor: Actor,
+  role: string,
+  body: Record<string, unknown>,
+  key: string = randomUUID(),
+): Promise<Res> {
+  const res = await app.request(`/api/v1/branches/${b.branchId}/media-uploads`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${await tokenFor(actor)}`,
+      'x-acting-role': role,
+      'content-type': 'application/json',
+      'idempotency-key': key,
+    },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: (await res.json()) as Json };
+}
+const photo = { purpose: 'staff_photo', content_type: 'image/png', byte_size: 1000 };
+const expectProblem = (res: Res, status: number, code: string): void => {
+  expect({ status: res.status, code: res.body['code'] }).toEqual({ status, code });
+};
+
+const ctx = (a: Actor, role: ActorContext['role']): ActorContext => ({
+  accountId: a.accountId,
+  sessionId: a.sessionId,
+  role,
+  orgId: b.orgId,
+  branchId: b.branchId,
+});
+
+const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const bytesOf = (head: number[], size: number): Uint8Array => {
+  const out = new Uint8Array(size);
+  out.set(head);
+  return out;
+};
+
+async function rowOf(id: string): Promise<MediaRow & { state: string; byte_size: number | null; uploaded_by_account_id: string }> {
+  const r = await owner`
+    select id::text, purpose, content_type, declared_byte_size, object_path, state, byte_size,
+           uploaded_by_account_id::text
+    from app.media_objects where id = ${id}`;
+  return r[0] as never;
+}
+
+describe('POST /branches/:branch_id/media-uploads', () => {
+  it('a trainer gets a signed upload URL and a pending row for a staff photo', async () => {
+    const res = await requestUpload(trainer, 'trainer', photo);
+    expect(res.status).toBe(201);
+    const { media_id, upload_url, expires_at } = res.body['data'] as Json;
+    expect(typeof upload_url).toBe('string');
+    expect(Date.parse(expires_at)).toBeGreaterThan(Date.now());
+
+    const row = await rowOf(media_id);
+    expect(row).toMatchObject({
+      purpose: 'staff_photo',
+      content_type: 'image/png',
+      declared_byte_size: 1000,
+      state: 'pending',
+      byte_size: null,
+      uploaded_by_account_id: trainer.accountId,
+    });
+    expect(row.object_path).toBe(`${b.orgId}/${b.branchId}/staff_photo/${media_id}`);
+    expect(upload_url).toContain(row.object_path);
+  });
+
+  it('a consultant and a manager may request staff purposes; only a manager may request branch purposes', async () => {
+    expect((await requestUpload(consultant, 'consultant', { ...photo, purpose: 'certificate_preview' })).status).toBe(201);
+    expect((await requestUpload(manager, 'manager', photo)).status).toBe(201);
+    expect((await requestUpload(manager, 'manager', { ...photo, purpose: 'branch_gallery' })).status).toBe(201);
+  });
+
+  it('a receptionist requesting a staff photo and a trainer requesting a gallery photo get FORBIDDEN', async () => {
+    expectProblem(await requestUpload(receptionist, 'receptionist', photo), 403, 'FORBIDDEN');
+    expectProblem(await requestUpload(trainer, 'trainer', { ...photo, purpose: 'branch_gallery' }), 403, 'FORBIDDEN');
+    expectProblem(await requestUpload(trainer, 'trainer', { ...photo, purpose: 'branch_background' }), 403, 'FORBIDDEN');
+  });
+
+  it('a trainer with a read-only grant, and a member, get FORBIDDEN', async () => {
+    expectProblem(await requestUpload(readOnlyTrainer, 'trainer', photo), 403, 'FORBIDDEN');
+    const member = await seedMemberActor(b);
+    expectProblem(await requestUpload(member, 'member', photo), 403, 'FORBIDDEN');
+  });
+
+  it('a type outside the purpose and an oversize declaration are MEDIA_INVALID', async () => {
+    expectProblem(await requestUpload(trainer, 'trainer', { ...photo, content_type: 'image/gif' }), 400, 'MEDIA_INVALID');
+    expectProblem(await requestUpload(trainer, 'trainer', { ...photo, byte_size: 5_242_881 }), 400, 'MEDIA_INVALID');
+    // a PDF is not a photo (Review Focus 2) but is a certificate file
+    expectProblem(await requestUpload(trainer, 'trainer', { ...photo, content_type: 'application/pdf' }), 400, 'MEDIA_INVALID');
+    expect(
+      (await requestUpload(trainer, 'trainer', { purpose: 'certificate_file', content_type: 'application/pdf', byte_size: 9_000_000 }))
+        .status,
+    ).toBe(201);
+  });
+
+  it('a replay with the same Idempotency-Key returns the same media_id and adds no row', async () => {
+    const key = randomUUID();
+    const first = await requestUpload(trainer, 'trainer', photo, key);
+    const before = (await owner`select count(*)::int as n from app.media_objects where uploaded_by_account_id = ${trainer.accountId}`)[0]!['n'];
+    const second = await requestUpload(trainer, 'trainer', photo, key);
+    const after = (await owner`select count(*)::int as n from app.media_objects where uploaded_by_account_id = ${trainer.accountId}`)[0]!['n'];
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(second.body['data'].media_id).toBe(first.body['data'].media_id);
+    expect(after).toBe(before);
+  });
+
+  it('a store failure is STORAGE_UNAVAILABLE and leaves no row', async () => {
+    const before = (await owner`select count(*)::int as n from app.media_objects where uploaded_by_account_id = ${trainer.accountId}`)[0]!['n'];
+    store.fail(true);
+    try {
+      expectProblem(await requestUpload(trainer, 'trainer', photo), 503, 'STORAGE_UNAVAILABLE');
+    } finally {
+      store.fail(false);
+    }
+    const after = (await owner`select count(*)::int as n from app.media_objects where uploaded_by_account_id = ${trainer.accountId}`)[0]!['n'];
+    expect(after).toBe(before);
+  });
+});
+
+describe('verifyUpload', () => {
+  const rowFor = (over: Partial<MediaRow> = {}): MediaRow => ({
+    purpose: 'staff_photo',
+    content_type: 'image/png',
+    declared_byte_size: 1_048_576,
+    object_path: `p/${randomUUID()}`,
+    ...over,
+  });
+
+  it('accepts a PNG that matches its declaration and returns its size', async () => {
+    const row = rowFor();
+    store.put(row.object_path, bytesOf(PNG_HEAD, 5000), 'image/png');
+    await expect(verifyUpload(store, row)).resolves.toEqual({ byteSize: 5000 });
+  });
+
+  it('a missing object is MEDIA_NOT_UPLOADED', async () => {
+    await expect(verifyUpload(store, rowFor())).rejects.toMatchObject({ code: 'MEDIA_NOT_UPLOADED' });
+  });
+
+  it('bytes that start MZ declared as image/png are MEDIA_INVALID (Review Focus 2)', async () => {
+    const row = rowFor();
+    store.put(row.object_path, bytesOf([0x4d, 0x5a, 0x90, 0x00], 5000), 'image/png');
+    await expect(verifyUpload(store, row)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+  });
+
+  it('6 MiB under a 1 MiB declaration is MEDIA_INVALID, and so is a size over the purpose maximum', async () => {
+    const row = rowFor();
+    store.put(row.object_path, bytesOf(PNG_HEAD, 6 * 1_048_576), 'image/png');
+    await expect(verifyUpload(store, row)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+
+    const big = rowFor({ declared_byte_size: 10_485_760 });
+    store.put(big.object_path, bytesOf(PNG_HEAD, 6 * 1_048_576), 'image/png');
+    await expect(verifyUpload(store, big)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+  });
+
+  it('a PDF stored as a staff photo, and a stored type unlike the declared one, are MEDIA_INVALID', async () => {
+    const pdf = rowFor();
+    store.put(pdf.object_path, bytesOf([0x25, 0x50, 0x44, 0x46, 0x2d], 5000), 'application/pdf');
+    await expect(verifyUpload(store, pdf)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+
+    const mislabelled = rowFor();
+    store.put(mislabelled.object_path, bytesOf(PNG_HEAD, 5000), 'image/jpeg');
+    await expect(verifyUpload(store, mislabelled)).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+  });
+
+  it('a store failure is STORAGE_UNAVAILABLE', async () => {
+    store.fail(true);
+    try {
+      await expect(verifyUpload(store, rowFor())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+    } finally {
+      store.fail(false);
+    }
+  });
+});
+
+describe('attachMedia and retireMedia', () => {
+  it('attaches the uploader\'s own pending row of that purpose, once', async () => {
+    const m = await seedMedia(b, 'staff_photo', { state: 'pending', uploadedBy: trainer.accountId });
+    const out = await withActor(db, ctx(trainer, 'trainer'), (tx) => attachMedia(tx, ctx(trainer, 'trainer'), m.id, 'staff_photo', 4321));
+    expect(out).toEqual({ objectPath: m.objectPath });
+    expect(await rowOf(m.id)).toMatchObject({ state: 'attached', byte_size: 4321 });
+    expect(
+      (await owner`select attached_at is not null as at from app.media_objects where id = ${m.id}`)[0]!['at'],
+    ).toBe(true);
+
+    // a second attach of the same row is refused
+    await expect(
+      withActor(db, ctx(trainer, 'trainer'), (tx) => attachMedia(tx, ctx(trainer, 'trainer'), m.id, 'staff_photo', 4321)),
+    ).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+  });
+
+  it('another account\'s pending row is MEDIA_INVALID and stays pending (Review Focus 2)', async () => {
+    const m = await seedMedia(b, 'staff_photo', { state: 'pending', uploadedBy: trainer.accountId });
+    await expect(
+      withActor(db, ctx(consultant, 'consultant'), (tx) => attachMedia(tx, ctx(consultant, 'consultant'), m.id, 'staff_photo', 100)),
+    ).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+    expect((await rowOf(m.id)).state).toBe('pending');
+  });
+
+  it('a row of another purpose, an unknown id and a row of another branch are MEDIA_INVALID', async () => {
+    const wrongPurpose = await seedMedia(b, 'staff_background', { state: 'pending', uploadedBy: trainer.accountId });
+    await expect(
+      withActor(db, ctx(trainer, 'trainer'), (tx) => attachMedia(tx, ctx(trainer, 'trainer'), wrongPurpose.id, 'staff_photo', 100)),
+    ).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+
+    await expect(
+      withActor(db, ctx(trainer, 'trainer'), (tx) => attachMedia(tx, ctx(trainer, 'trainer'), randomUUID(), 'staff_photo', 100)),
+    ).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+
+    const other = await seedBranch();
+    const foreign = await seedMedia(other, 'staff_photo', { state: 'pending', uploadedBy: trainer.accountId });
+    await expect(
+      withActor(db, ctx(trainer, 'trainer'), (tx) => attachMedia(tx, ctx(trainer, 'trainer'), foreign.id, 'staff_photo', 100)),
+    ).rejects.toMatchObject({ code: 'MEDIA_INVALID' });
+  });
+
+  it('retireMedia retires attached rows and leaves others alone', async () => {
+    const a = await seedMedia(b, 'staff_photo', { state: 'attached' });
+    const pending = await seedMedia(b, 'staff_photo', { state: 'pending', uploadedBy: trainer.accountId });
+    await withActor(db, ctx(trainer, 'trainer'), (tx) => retireMedia(tx, [a.id, pending.id]));
+    expect((await rowOf(a.id)).state).toBe('retired');
+    expect((await rowOf(pending.id)).state).toBe('pending');
+    await withActor(db, ctx(trainer, 'trainer'), (tx) => retireMedia(tx, []));
+    // retiring a retired row again is a no-op
+    await withActor(db, ctx(trainer, 'trainer'), (tx) => retireMedia(tx, [a.id]));
+    expect((await rowOf(a.id)).state).toBe('retired');
+  });
+});
+
+describe('toMediaRefs', () => {
+  it('signs every row with one call, 900 s, and returns refs by media id', async () => {
+    const s = memoryObjectStore();
+    const rows = [
+      { id: randomUUID(), object_path: 'a/b/staff_photo/1', content_type: 'image/png', byte_size: 10 },
+      { id: randomUUID(), object_path: 'a/b/staff_photo/2', content_type: 'image/jpeg', byte_size: 20 },
+    ];
+    for (const r of rows) s.put(r.object_path, new Uint8Array([1]), r.content_type);
+    let calls = 0;
+    const counting = {
+      ...s,
+      signUpload: s.signUpload.bind(s),
+      stat: s.stat.bind(s),
+      remove: s.remove.bind(s),
+      signReads: async (paths: readonly string[], ttl: number) => {
+        calls += 1;
+        expect(ttl).toBe(900);
+        return s.signReads(paths, ttl);
+      },
+    };
+    const now = new Date('2027-01-03T06:00:00Z');
+    const refs = await toMediaRefs(counting, rows, now);
+    expect(calls).toBe(1);
+    expect(refs.size).toBe(2);
+    expect(refs.get(rows[0]!.id)).toMatchObject({
+      media_id: rows[0]!.id,
+      content_type: 'image/png',
+      byte_size: 10,
+      expires_at: '2027-01-03T06:15:00.000Z',
+    });
+    expect(refs.get(rows[0]!.id)!.url.startsWith('memory://a/b/staff_photo/1?')).toBe(true);
+  });
+
+  it('an empty list makes no call and an unsigned (missing) object is left out', async () => {
+    const s = memoryObjectStore();
+    expect((await toMediaRefs(s, [])).size).toBe(0);
+    const id = randomUUID();
+    s.put('x/y/staff_photo/3', new Uint8Array([1]), 'image/png');
+    s.fail(true);
+    await expect(toMediaRefs(s, [{ id, object_path: 'x/y/staff_photo/3', content_type: 'image/png', byte_size: 1 }])).rejects.toMatchObject({
+      code: 'STORAGE_UNAVAILABLE',
+    });
+    s.fail(false);
+    const refs = await toMediaRefs(s, [{ id, object_path: 'never/uploaded', content_type: 'image/png', byte_size: 1 }]);
+    expect(refs.has(id)).toBe(false);
+  });
+});

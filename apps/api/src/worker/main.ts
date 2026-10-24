@@ -1,20 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { supabaseObjectStore, type ObjectStore } from '../media/store.js';
 import { ExpoPushTransport, type PushTransport } from '../notify/expo.js';
 import { parsePushTokenKey } from '../notify/token-crypto.js';
 import { createWorkerDb, dbWorkerClock, workerDatabaseUrl, type WorkerClock, type WorkerDb } from './db.js';
 import { materializePeriods, publishDuePeriods, type MaterializeResult, type PublishResult } from './periods.js';
 import { processOutbox } from './outbox.js';
 import { checkReceipts, dispatchPush, type DispatchResult } from './push.js';
+import { cleanMedia } from './media.js';
 import { emitDueReminders, type EmitResult } from './reminders.js';
 import { bookStandingOccurrences, queueStandingHoursNotices } from './standing.js';
 
-// Plan 4, Task 8: the worker runner. One pass runs the steps (periods, standing, standingHours, reminders, outbox, push, receipts) in order; a failing step is logged by error code only
+// Plan 4, Task 8: the worker runner. One pass runs the steps (periods, standing, standingHours, reminders, outbox, push, receipts, media) in order; a failing step is logged by error code only
 // (never tokens, message text or the error message) and does not stop the later steps or the loop.
 
 export const PASS_INTERVAL_MS = 15_000;
 
-export type StepName = 'periods' | 'standing' | 'standingHours' | 'reminders' | 'outbox' | 'push' | 'receipts';
+export type StepName = 'periods' | 'standing' | 'standingHours' | 'reminders' | 'outbox' | 'push' | 'receipts' | 'media';
 
 export type Steps = {
   materializePeriods: typeof materializePeriods;
@@ -25,6 +27,7 @@ export type Steps = {
   processOutbox: typeof processOutbox;
   dispatchPush: typeof dispatchPush;
   checkReceipts: typeof checkReceipts;
+  cleanMedia: typeof cleanMedia;
 };
 
 export type RunDeps = {
@@ -32,6 +35,8 @@ export type RunDeps = {
   clock: WorkerClock;
   transport: PushTransport;
   tokenKey: Buffer;
+  /** Private object storage for the media cleanup step; without one that step is skipped. */
+  store?: ObjectStore | undefined;
   /** Names the pass (and is the push lease owner); a fresh uuid per pass when absent. */
   runId?: string | undefined;
   branchId?: string | undefined;
@@ -50,6 +55,8 @@ export type RunResult = {
   outbox: { processed: number; failed: number } | null;
   push: DispatchResult | null;
   receipts: { checked: number; invalid: number } | null;
+  /** Files removed from storage (retired, or never attached within 24 hours). */
+  media: { removed: number } | null;
   /** Error code per failed step. */
   errors: Partial<Record<StepName, string>>;
 };
@@ -61,9 +68,9 @@ function errorCode(err: unknown): string {
 
 export async function runOnce(deps: RunDeps): Promise<RunResult> {
   const runId = deps.runId ?? randomUUID();
-  const steps: Steps = { materializePeriods, publishDuePeriods, bookStandingOccurrences, queueStandingHoursNotices, emitDueReminders, processOutbox, dispatchPush, checkReceipts, ...deps.steps };
+  const steps: Steps = { materializePeriods, publishDuePeriods, bookStandingOccurrences, queueStandingHoursNotices, emitDueReminders, processOutbox, dispatchPush, checkReceipts, cleanMedia, ...deps.steps };
   const scope = { branchId: deps.branchId };
-  const result: RunResult = { periods: null, standing: null, standingHours: null, reminders: null, outbox: null, push: null, receipts: null, errors: {} };
+  const result: RunResult = { periods: null, standing: null, standingHours: null, reminders: null, outbox: null, push: null, receipts: null, media: null, errors: {} };
 
   const step = async <T>(name: StepName, fn: () => Promise<T>): Promise<T | null> => {
     try {
@@ -104,6 +111,8 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
   result.outbox = await step('outbox', () => steps.processOutbox(deps.db, deps.clock, runId, 50, scope));
   result.push = await step('push', () => steps.dispatchPush(deps.db, deps.transport, deps.clock, runId, deps.tokenKey, scope));
   result.receipts = await step('receipts', () => steps.checkReceipts(deps.db, deps.transport, deps.clock, scope));
+  const store = deps.store;
+  if (store !== undefined) result.media = await step('media', () => steps.cleanMedia(deps.db, store, deps.clock));
   return result;
 }
 
@@ -137,6 +146,14 @@ export async function main(
   const accessToken = source['EXPO_ACCESS_TOKEN'];
   const transport = new ExpoPushTransport(fetch, accessToken === '' ? undefined : accessToken);
   const db = createWorkerDb(url);
+  // The cleanup step needs the Storage key. A worker host without it runs every other step and says so once.
+  const storageUrl = source['SUPABASE_URL'];
+  const storageKey = source['STORAGE_SECRET_KEY'];
+  const store =
+    storageUrl !== undefined && storageUrl !== '' && storageKey !== undefined && storageKey !== ''
+      ? supabaseObjectStore({ url: storageUrl, secretKey: storageKey, bucket: 'media', timeoutMs: 10_000 })
+      : undefined;
+  if (store === undefined) console.warn('worker media: SUPABASE_URL or STORAGE_SECRET_KEY not set, media cleanup is skipped');
 
   const stop = new AbortController();
   const onSignal = (): void => stop.abort();
@@ -146,7 +163,7 @@ export async function main(
   console.log('worker started');
   try {
     while (!stop.signal.aborted) {
-      const pass = await runOnce({ db, clock: dbWorkerClock, transport, tokenKey });
+      const pass = await runOnce({ db, clock: dbWorkerClock, transport, tokenKey, store });
       const periods = pass.periods;
       if (periods !== null) {
         const m = periods.materialized;
@@ -159,6 +176,7 @@ export async function main(
       if (pass.standing !== null && (pass.standing.booked > 0 || pass.standing.skipped > 0)) {
         console.log(`worker standing: booked ${pass.standing.booked} skipped ${pass.standing.skipped}`);
       }
+      if (pass.media !== null && pass.media.removed > 0) console.log(`worker media: removed ${pass.media.removed}`);
       for (const [name, code] of Object.entries(pass.errors)) console.error(`worker step failed: ${name} ${code}`);
       if (once) break;
       await sleep(PASS_INTERVAL_MS, stop.signal);

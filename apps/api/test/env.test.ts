@@ -7,6 +7,7 @@ const BASE = {
   SUPABASE_URL: 'http://127.0.0.1:54321',
   REQUEST_DIGEST_KEY: 'k'.repeat(32),
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
+  STORAGE_MODE: 'memory',
 };
 const KEY = randomBytes(32).toString('base64');
 const WA = { WHATSAPP_ACCESS_TOKEN: 't', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_TEMPLATE_NAME: 'verify_code' };
@@ -57,5 +58,28 @@ describe('VERIFY_MODE', () => {
 
   it('SUPABASE_PUBLISHABLE_KEY is no longer required', () => {
     expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'disabled' })).not.toThrow();
+  });
+});
+
+describe('STORAGE_MODE', () => {
+  const WITH_VERIFY = { ...BASE, VERIFY_MODE: 'disabled' };
+  const { STORAGE_MODE: _omit, ...WITHOUT } = WITH_VERIFY;
+
+  it('is required', () => {
+    expect(() => parseEnv(WITHOUT)).toThrow(/STORAGE_MODE/);
+    expect(() => parseEnv({ ...WITHOUT, STORAGE_MODE: 'local' })).toThrow(/STORAGE_MODE/);
+  });
+
+  it('supabase needs STORAGE_SECRET_KEY', () => {
+    expect(() => parseEnv({ ...WITHOUT, STORAGE_MODE: 'supabase' })).toThrow(/STORAGE_SECRET_KEY/);
+    expect(() => parseEnv({ ...WITHOUT, STORAGE_MODE: 'supabase', STORAGE_SECRET_KEY: '' })).toThrow(/STORAGE_SECRET_KEY/);
+    expect(parseEnv({ ...WITHOUT, STORAGE_MODE: 'supabase', STORAGE_SECRET_KEY: 'k' }).STORAGE_MODE).toBe('supabase');
+  });
+
+  it('memory parses without a key and is refused on a Vercel deployment', () => {
+    expect(parseEnv({ ...WITHOUT, STORAGE_MODE: 'memory' }).STORAGE_MODE).toBe('memory');
+    for (const vercel of ['production', 'preview', 'development']) {
+      expect(() => parseEnv({ ...WITHOUT, STORAGE_MODE: 'memory', VERCEL_ENV: vercel })).toThrow(/STORAGE_MODE/);
+    }
   });
 });

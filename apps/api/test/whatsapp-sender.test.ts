@@ -121,6 +121,7 @@ describe('VERIFY_MODE=whatsapp environment', () => {
     REQUEST_DIGEST_KEY: 'k'.repeat(32),
     PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
     VERIFY_MODE: 'whatsapp',
+    STORAGE_MODE: 'memory',
     VERIFY_CODE_KEY: randomBytes(32).toString('base64'),
   };
   const WA = { WHATSAPP_ACCESS_TOKEN: 't', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_TEMPLATE_NAME: 'verify_code' };

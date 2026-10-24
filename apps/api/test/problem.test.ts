@@ -3,6 +3,7 @@ import { DomainError } from '@omni/booking-domain';
 import { createApp, type AppDeps } from '../src/app.js';
 import type { Db } from '../src/db/client.js';
 import { mapPgError } from '../src/http/problem.js';
+import { memoryObjectStore } from '../src/media/store.js';
 import { DisabledCodeSender } from '../src/verification/code-sender.js';
 
 function testDeps(): AppDeps {
@@ -14,6 +15,7 @@ function testDeps(): AppDeps {
       REQUEST_DIGEST_KEY: 'k'.repeat(32),
       PUSH_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
       VERIFY_MODE: 'fake',
+      STORAGE_MODE: 'memory',
       WHATSAPP_GRAPH_VERSION: 'v26.0',
       APPLE_ENABLED: false,
     },
@@ -23,6 +25,7 @@ function testDeps(): AppDeps {
     },
     codeSender: new DisabledCodeSender(),
     codeKey: Buffer.alloc(32, 9),
+    store: memoryObjectStore(),
     newCode: () => '123456',
   };
 }

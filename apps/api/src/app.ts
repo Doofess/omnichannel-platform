@@ -14,6 +14,7 @@ import { deviceRoutes } from './routes/devices.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
 import { coupleRoutes } from './routes/couples.js';
+import { mediaRoutes } from './routes/media.js';
 import { memberRoutes } from './routes/members.js';
 import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
@@ -23,6 +24,7 @@ import { standingSeriesRoutes } from './routes/standing-series.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
 import type { SessionInfo } from './auth/session.js';
+import type { ObjectStore } from './media/store.js';
 import type { CodeSender } from './verification/code-sender.js';
 
 export type { JwtVerifier } from './auth/jwt.js';
@@ -39,6 +41,8 @@ export interface AppDeps {
   codeKey: Buffer;
   /** Makes a code; tests and `dev` fix it, `whatsapp` uses newCode. */
   newCode: () => string;
+  /** Private object storage for profile and branch-page files. */
+  store: ObjectStore;
   now?: () => Date;
   /** Overrides ISSUE_RESPONSE_FLOOR_MS (tests use 0). */
   codeIssueFloorMs?: number;
@@ -106,6 +110,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', standingSeriesRoutes(deps));
   app.route('/api/v1', memberRoutes(deps));
   app.route('/api/v1', coupleRoutes(deps));
+  app.route('/api/v1', mediaRoutes(deps));
   // Later tasks mount the remaining sub-apps under /api/v1.
 
   app.onError((err, c) => toProblem(err, c.get('requestId')));

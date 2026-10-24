@@ -4,6 +4,7 @@ import { createApp } from './app.js';
 import { createJwtVerifier } from './auth/jwt.js';
 import { createDb } from './db/client.js';
 import { parseEnv, type Env } from './env.js';
+import { memoryObjectStore, supabaseObjectStore, type ObjectStore } from './media/store.js';
 import { DevCodeSender, DisabledCodeSender, type CodeSender } from './verification/code-sender.js';
 import { newCode } from './verification/codes.js';
 import { ISSUE_SEND_DEADLINE_MS } from './verification/limits.js';
@@ -33,6 +34,13 @@ function codeSender(e: Env): CodeSender {
   }
 }
 
+// parseEnv guarantees the secret key for supabase and refuses memory on Vercel.
+function objectStore(e: Env): ObjectStore {
+  return e.STORAGE_MODE === 'supabase'
+    ? supabaseObjectStore({ url: e.SUPABASE_URL, secretKey: e.STORAGE_SECRET_KEY ?? '', bucket: 'media', timeoutMs: 10_000 })
+    : memoryObjectStore();
+}
+
 // parseEnv guarantees the key for whatsapp and dev; disabled gets a random one, which no stored digest can match.
 const codeKey = env.VERIFY_CODE_KEY !== undefined ? Buffer.from(env.VERIFY_CODE_KEY, 'base64') : randomBytes(32);
 
@@ -47,6 +55,7 @@ export default createApp({
   }),
   codeSender: codeSender(env),
   codeKey,
+  store: objectStore(env),
   // dev uses a fixed code, so a developer needs no channel
   newCode: env.VERIFY_MODE === 'dev' ? () => '123456' : newCode,
 });
