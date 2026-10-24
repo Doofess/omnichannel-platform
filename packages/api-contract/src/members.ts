@@ -59,3 +59,75 @@ export const MemberListQuery = z.strictObject({
   limit: z.string().regex(/^[0-9]{1,4}$/, 'Must be an integer.').optional(),
 });
 export type MemberListQuery = z.output<typeof MemberListQuery>;
+
+// Packages and credit (plan 14, Task 5). The price is informational only: never summed or charged (D217).
+
+/** One workout package of a member. `expired_now` is the inclusive local-date expiry rule (D135). */
+export const Package = z.object({
+  id: z.string(),
+  member_id: z.string(),
+  count: z.number().int(),
+  used: z.number().int(),
+  remaining: z.number().int(),
+  expires_on: z.string().nullable(),
+  expired_now: z.boolean(),
+  price_per_workout_minor: z.number().int().nullable(),
+  /** Null for a package that was imported without a purchase time. */
+  purchased_at: z.string().nullable(),
+  version: z.number().int(),
+});
+export type Package = z.output<typeof Package>;
+
+export const PackageList = OkList(Package);
+
+export const CREDIT_ENTRY_KINDS = ['opening', 'consume', 'return', 'override_consume', 'override_return'] as const;
+
+/**
+ * One credit ledger row. `reason` and `actor` are staff-facing: they are left out when the member reads their own
+ * credit. `actor` is the staff member who did it, when there was one.
+ */
+export const CreditEntry = z.object({
+  id: z.string(),
+  package_id: z.string().nullable(),
+  appointment_id: z.string().nullable(),
+  kind: open(CREDIT_ENTRY_KINDS),
+  delta: z.number().int(),
+  reason: z.string().optional(),
+  actor: z.object({ id: z.string(), role: z.string() }).optional(),
+  created_at: z.string(),
+});
+export type CreditEntry = z.output<typeof CreditEntry>;
+
+export const CreditEntryList = OkList(CreditEntry);
+
+const LOCAL_DATE = z.iso.date({ error: 'Must be a date as YYYY-MM-DD.' });
+const REASON = z.string().trim().min(1).max(500);
+
+/** Enter a purchased package (D101). `first_trainer_staff_id` is required exactly when the member has no current trainer. */
+export const CreatePackageBody = z.strictObject({
+  count: z.number().int().min(1).max(500),
+  expires_on: LOCAL_DATE.optional(),
+  price_per_workout_minor: z.number().int().min(0).max(10_000_000).optional(),
+  first_trainer_staff_id: z.guid().optional(),
+  expected_member_version: z.number().int().min(1),
+  reason: REASON.optional(),
+});
+export type CreatePackageBody = z.output<typeof CreatePackageBody>;
+
+export const CreatePackageResult = z.object({ package: Package, member: Member });
+export type CreatePackageResult = z.output<typeof CreatePackageResult>;
+
+/** A manager moves a package's expiry later, or removes it with null (D115, D222); the reason is always required. */
+export const ExtendExpiryBody = z.strictObject({
+  expires_on: LOCAL_DATE.nullable(),
+  expected_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ExtendExpiryBody = z.output<typeof ExtendExpiryBody>;
+
+/** Cursor query of the package and credit lists; every value is text on the wire. */
+export const MemberPageQuery = z.strictObject({
+  cursor: z.string().optional(),
+  limit: z.string().regex(/^[0-9]{1,4}$/, 'Must be an integer.').optional(),
+});
+export type MemberPageQuery = z.output<typeof MemberPageQuery>;

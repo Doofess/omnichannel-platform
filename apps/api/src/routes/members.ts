@@ -1,18 +1,27 @@
-import { MemberListQuery, PHONE_E164, RegisterMemberBody } from '@omni/api-contract';
+import {
+  CreatePackageBody,
+  ExtendExpiryBody,
+  MemberListQuery,
+  MemberPageQuery,
+  PHONE_E164,
+  RegisterMemberBody,
+} from '@omni/api-contract';
 import { DomainError, PILOT_TIME_ZONE, localDateOf } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
-import { CURSOR_NAME_ID, decodeCursor, paginate, parseLimit } from '../booking/load.js';
+import { CURSOR_NAME_ID, CURSOR_TS_ID, decodeCursor, paginate, parseLimit } from '../booking/load.js';
 import { withActor } from '../db/client.js';
-import { idParam, jsonObject, parseBody, parseQuery, stringField } from '../http/body.js';
+import { UUID, idParam, jsonObject, parseBody, parseQuery, stringField } from '../http/body.js';
 import { ok, okList } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
 import { nowOf, ts } from './booking-read.js';
 
-// Member list, member card and phone registration (plan 14, Task 4; DATA_MODEL_AND_API.md section 5.5).
+// Member list, member card and phone registration (plan 14, Task 4; DATA_MODEL_AND_API.md section 5.5), and package
+// entry, expiry extension and the package and credit reads (Task 5).
 // Who sees which member is the row policies' job (a trainer: trainees and members with an appointment with them);
 // credit is projected in members/project.ts.
 
@@ -73,6 +82,56 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'member.register', body, async (tx) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 201, data: await registerMember(tx, actor, body, today) };
+    });
+  });
+
+  routes.get('/branches/:branch_id/members/:id/packages', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    const query = parseQuery(c.req.query(), MemberPageQuery);
+    const limit = parseLimit(query.limit);
+    const after = decodeCursor(query.cursor, CURSOR_TS_ID);
+    const now = nowOf(deps);
+    const today = localDateOf(now, PILOT_TIME_ZONE);
+    const result = await withActor(deps.db, actor, (tx) => listPackages(tx, actor, id, today, after, limit));
+    return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  routes.get('/branches/:branch_id/members/:id/credits', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    const query = parseQuery(c.req.query(), MemberPageQuery);
+    const limit = parseLimit(query.limit);
+    const after = decodeCursor(query.cursor, CURSOR_TS_ID);
+    const now = nowOf(deps);
+    const result = await withActor(deps.db, actor, (tx) => listCredits(tx, actor, id, after, limit));
+    return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  routes.post('/branches/:branch_id/members/:id/packages', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    // Authority first: a receptionist or trainer is refused whatever the body says (D101).
+    if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    const body = parseBody(await jsonObject(c), CreatePackageBody);
+    return runIdempotent(c, 'package.create', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 201, data: await createPackage(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  routes.post('/branches/:branch_id/members/:id/packages/:package_id/extend-expiry', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    const packageId = c.req.param('package_id');
+    if (!UUID.test(packageId)) throw new DomainError('NOT_FOUND');
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    if (actor.role !== 'manager') throw new DomainError('FORBIDDEN'); // D115, D222
+    const body = parseBody(await jsonObject(c), ExtendExpiryBody);
+    return runIdempotent(c, 'package.extend_expiry', { member_id: id, package_id: packageId, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await extendExpiry(tx, actor, id, packageId, body, operationId, today) };
     });
   });
 

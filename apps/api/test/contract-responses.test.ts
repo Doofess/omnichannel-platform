@@ -5,6 +5,9 @@ import {
   ADMISSION_STATES,
   AdmissionResult,
   AuthConfiguration,
+  CreatePackageBody,
+  CreditEntry,
+  ExtendExpiryBody,
   Me,
   Member,
   MeBranch,
@@ -14,6 +17,7 @@ import {
   NotificationRead,
   Ok,
   OkList,
+  Package,
   PhoneChallengeBody,
   PhoneChallengeIssued,
   PhoneVerified,
@@ -65,6 +69,8 @@ const strict = {
     assigned_trainer: Member.shape.assigned_trainer.unwrap().strict().nullable(),
     credit: Member.shape.credit.unwrap().strict().nullable(),
   }).strict(),
+  package: Package.strict(),
+  creditEntry: CreditEntry.extend({ actor: CreditEntry.shape.actor.unwrap().strict().optional() }).strict(),
 };
 
 async function send(
@@ -293,5 +299,54 @@ describe('member routes', () => {
     expect(created.data).toMatchObject({ active: false, bookable: false, phone_e164: phone });
     await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: '0501' }, { role: 'manager' }), 'PHONE_INVALID');
     await invalid(await send('POST', base, mgr, { display_name: '', phone_e164: phone }, { role: 'manager' }));
+  });
+
+  it('package entry, expiry extension and the package and credit reads parse with the strict contract', async () => {
+    const b = await seedBranch();
+    const m = await seedMemberActor(b);
+    const trainer = (await seedStaffActor(b, 'trainer', { write: true })) as Actor & { staffId: string };
+    await owner`
+      insert into app.provider_profiles (organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
+      values (${b.orgId}, ${b.branchId}, ${trainer.staffId}, 'trainer', true, false)`;
+    const manager = await seedStaffActor(b, 'manager', { write: true });
+    const mgr = await tokenFor(manager);
+    const base = `/branches/${b.branchId}/members/${m.memberId}`;
+
+    expect(CreatePackageBody.safeParse({ count: 10, expected_member_version: 1 }).success).toBe(true);
+    expect(CreatePackageBody.safeParse({ count: 0, expected_member_version: 1 }).success).toBe(false);
+    expect(ExtendExpiryBody.safeParse({ expires_on: null, expected_version: 1, reason: 'x' }).success).toBe(true);
+    expect(ExtendExpiryBody.safeParse({ expires_on: null, expected_version: 1 }).success).toBe(false);
+
+    const [{ v }] = (await owner`select version::int as v from app.member_records where id = ${m.memberId}`) as unknown as [{ v: number }];
+    const created = await parsed(
+      await send(
+        'POST',
+        `${base}/packages`,
+        mgr,
+        { count: 10, expires_on: '2027-06-30', price_per_workout_minor: 15000, first_trainer_staff_id: trainer.staffId, expected_member_version: v, reason: 'first' },
+        { role: 'manager' },
+      ),
+      201,
+      Ok(z.object({ package: strict.package, member: strict.member }).strict()),
+    );
+    expect(created.data.package).toMatchObject({ count: 10, remaining: 10, expires_on: '2027-06-30', price_per_workout_minor: 15000 });
+    const pkgId = created.data.package.id;
+
+    const pkgs = await parsed(await send('GET', `${base}/packages`, mgr, undefined, { role: 'manager' }), 200, OkList(strict.package));
+    expect(pkgs.data.map((p) => p.id)).toEqual([pkgId]);
+    const credits = await parsed(await send('GET', `${base}/credits`, mgr, undefined, { role: 'manager' }), 200, OkList(strict.creditEntry));
+    expect(credits.data[0]).toMatchObject({ kind: 'opening', delta: 10, package_id: pkgId, actor: { role: 'manager' } });
+    const own = await parsed(await send('GET', `${base}/credits`, await tokenFor(m), undefined, { role: 'member' }), 200, OkList(strict.creditEntry));
+    expect(own.data[0]).not.toHaveProperty('reason');
+    expect(own.data[0]).not.toHaveProperty('actor');
+
+    const extended = await parsed(
+      await send('POST', `${base}/packages/${pkgId}/extend-expiry`, mgr, { expires_on: null, expected_version: created.data.package.version, reason: 'lifetime' }, { role: 'manager' }),
+      200,
+      Ok(strict.package),
+    );
+    expect(extended.data.expires_on).toBeNull();
+    await invalid(await send('POST', `${base}/packages/${pkgId}/extend-expiry`, mgr, { expires_on: null, expected_version: extended.data.version }, { role: 'manager' }));
+    await invalid(await send('POST', `${base}/packages`, mgr, { count: 0, expected_member_version: 1 }, { role: 'manager' }));
   });
 });
