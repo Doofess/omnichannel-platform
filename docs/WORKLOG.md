@@ -625,3 +625,15 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** PR for `feat/member-administration`; then plan 15 (couples workouts).
 
 **Branch:** `feat/member-administration`.
+
+## 2026-10-24 — Claude: plan 15 (couples workouts) written; D224-D227
+
+**Changed:** `docs/superpowers/plans/2026-10-24-couples-workouts.md` (new), `docs/DECISIONS.md` (D224-D227), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D224-D227 are the user's explicit answers on 2026-10-24 to four planning questions (couple's trainer must be the same as both partners' personal trainer; partners see names only; manager override per partner; couples import in a later importer update). The plan's twelve numbered rulings are Claude's, not user-confirmed, and are listed in the plan.
+
+**Verification:** docs only; no code changed.
+
+**Next:** user review of plan 15, then execution with executing-plans (workers per task).
+
+**Branch:** `feat/couples-workouts` (worktree C:\dev\omni-wt-plan15).
