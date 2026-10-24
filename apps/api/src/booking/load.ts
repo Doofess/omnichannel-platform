@@ -173,6 +173,7 @@ export async function memberPackages(tx: Tx, memberId: string): Promise<FundingP
     from app.workout_packages p where p.member_id = ${memberId}::uuid`);
   return rows.map((r) => ({
     id: r.id,
+    kind: 'personal',
     count: r.count,
     used: r.used,
     expiresOn: r.expires_on === null ? null : Temporal.PlainDate.from(r.expires_on),

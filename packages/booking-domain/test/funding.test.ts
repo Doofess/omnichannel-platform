@@ -1,15 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
-import { selectFundingPackage, creditSummary, type FundingPackage } from '../src/index.js';
+import { selectFundingPackage, selectCouplesFunding, creditSummary, type FundingPackage, type PackageKind } from '../src/index.js';
 
 const SESSION = Temporal.PlainDate.from('2026-11-10');
 
 function pkg(
   id: string,
-  o: { count?: number; used?: number; expiresOn?: string | null; purchasedAt?: string | null } = {},
+  o: { count?: number; used?: number; expiresOn?: string | null; purchasedAt?: string | null; kind?: PackageKind } = {},
 ): FundingPackage {
   return {
     id,
+    kind: o.kind ?? 'personal',
     count: o.count ?? 10,
     used: o.used ?? 0,
     expiresOn: o.expiresOn ? Temporal.PlainDate.from(o.expiresOn) : null,
@@ -98,5 +99,25 @@ describe('creditSummary (D135)', () => {
       pkg('c', { count: 4, used: 4, expiresOn: null }),
     ];
     expect(creditSummary(pkgs, Temporal.PlainDate.from('2027-01-10'))).toEqual({ available: 3, expiredUnused: 3 });
+  });
+});
+
+describe('couples packages', () => {
+  const personal = pkg('P', { kind: 'personal', count: 5 });
+  const couples = pkg('C', { kind: 'couples', count: 2 });
+  it('selects only the requested kind', () => {
+    expect(selectFundingPackage([personal, couples], SESSION, 'couples')).toEqual({ ok: true, packageId: 'C' });
+    expect(selectFundingPackage([personal, couples], SESSION)).toEqual({ ok: true, packageId: 'P' });
+    expect(selectFundingPackage([personal], SESSION, 'couples')).toEqual({ ok: false, code: 'NO_CREDIT' });
+  });
+  it('creditSummary filters by kind', () => {
+    expect(creditSummary([personal, couples], SESSION, 'couples')).toEqual({ available: 2, expiredUnused: 0 });
+    expect(creditSummary([personal, couples], SESSION)).toEqual({ available: 5, expiredUnused: 0 });
+  });
+  it('selectCouplesFunding reports both sides even when one fails', () => {
+    expect(selectCouplesFunding([couples], [], SESSION)).toEqual({
+      a: { ok: true, packageId: 'C' },
+      b: { ok: false, code: 'NO_CREDIT' },
+    });
   });
 });

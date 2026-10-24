@@ -1,7 +1,9 @@
 import { Temporal } from 'temporal-polyfill';
+import type { PackageKind } from './kinds.js';
 
 export type FundingPackage = {
   id: string;
+  kind: PackageKind;
   count: number;
   used: number;
   expiresOn: Temporal.PlainDate | null;
@@ -34,8 +36,9 @@ function compareId(a: FundingPackage, b: FundingPackage): number {
 export function selectFundingPackage(
   packages: readonly FundingPackage[],
   sessionStartLocalDate: Temporal.PlainDate,
+  kind: PackageKind = 'personal',
 ): FundingResult {
-  const withCredit = packages.filter((p) => p.count - p.used > 0);
+  const withCredit = packages.filter((p) => p.kind === kind && p.count - p.used > 0);
   if (withCredit.length === 0) return { ok: false, code: 'NO_CREDIT' };
 
   const eligible = withCredit.filter(
@@ -58,13 +61,27 @@ export function selectFundingPackage(
 export function creditSummary(
   packages: readonly FundingPackage[],
   today: Temporal.PlainDate,
+  kind: PackageKind = 'personal',
 ): { available: number; expiredUnused: number } {
   let available = 0;
   let expiredUnused = 0;
   for (const p of packages) {
+    if (p.kind !== kind) continue;
     const left = p.count - p.used;
     if (p.expiresOn !== null && Temporal.PlainDate.compare(p.expiresOn, today) < 0) expiredUnused += left;
     else available += left;
   }
   return { available, expiredUnused };
+}
+
+/** Both partners' couples funding (D205); each side is reported even when the other fails. */
+export function selectCouplesFunding(
+  a: readonly FundingPackage[],
+  b: readonly FundingPackage[],
+  sessionStartLocalDate: Temporal.PlainDate,
+): { a: FundingResult; b: FundingResult } {
+  return {
+    a: selectFundingPackage(a, sessionStartLocalDate, 'couples'),
+    b: selectFundingPackage(b, sessionStartLocalDate, 'couples'),
+  };
 }

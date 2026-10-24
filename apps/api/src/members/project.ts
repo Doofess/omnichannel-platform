@@ -119,6 +119,7 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
   for (const p of packages) {
     const entry: FundingPackage = {
       id: p.id,
+      kind: 'personal',
       count: p.count,
       used: p.used,
       expiresOn: p.expires_on === null ? null : Temporal.PlainDate.from(p.expires_on),

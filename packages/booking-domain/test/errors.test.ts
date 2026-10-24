@@ -14,7 +14,16 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.STAFF_PHONE_MISMATCH).toBe(403);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(74);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(82);
+  });
+  it('couples codes take their counterpart statuses', () => {
+    expect(ERROR_HTTP_STATUS.PARTNER_INACTIVE).toBe(ERROR_HTTP_STATUS.MEMBER_INACTIVE);
+    expect(ERROR_HTTP_STATUS.PARTNER_NO_CREDIT).toBe(ERROR_HTTP_STATUS.NO_CREDIT);
+    expect(ERROR_HTTP_STATUS.PARTNER_PACKAGE_EXPIRED).toBe(ERROR_HTTP_STATUS.PACKAGE_EXPIRED);
+    expect(ERROR_HTTP_STATUS.PARTNER_OVERLAP).toBe(ERROR_HTTP_STATUS.MEMBER_SELF_BOOKING_OVERLAP);
+    for (const c of ['COUPLE_REQUIRED', 'MEMBER_ALREADY_LINKED', 'COUPLE_TRAINER_MISMATCH', 'COUPLE_HAS_FUTURE_SESSIONS'] as const) {
+      expect(ERROR_HTTP_STATUS[c]).toBe(409);
+    }
   });
   it('DomainError carries its code', () => {
     const e = new DomainError('NO_CREDIT');

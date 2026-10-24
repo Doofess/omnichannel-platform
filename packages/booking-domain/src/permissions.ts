@@ -1,5 +1,6 @@
 import { Temporal } from 'temporal-polyfill';
 import { DomainError } from './errors.js';
+import { isWorkoutKind, type AppointmentKind } from './kinds.js';
 
 export type Actor = {
   role: 'member' | 'trainer' | 'consultant' | 'receptionist' | 'manager';
@@ -10,7 +11,7 @@ export type Actor = {
 };
 
 export type ApptFacts = {
-  kind: 'trainer_session' | 'consultant_meeting';
+  kind: AppointmentKind;
   providerStaffId: string;
   memberId: string;
   status: 'confirmed' | 'cancelled';
@@ -29,7 +30,7 @@ function entitled(actor: Actor, appt: ApptFacts): ApptAction[] {
       return actor.memberId !== null && actor.memberId === appt.memberId ? ['contact'] : [];
     case 'trainer':
       // A retained session (trainer no longer assigned) is read-only (D171).
-      return appt.kind === 'trainer_session' && isProvider && actor.trainsMember
+      return isWorkoutKind(appt.kind) && isProvider && actor.trainsMember
         ? ['move', 'duration', 'cancel', 'prepared_reminder']
         : [];
     case 'consultant':
