@@ -110,8 +110,8 @@
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 5054,
-      "sha256": "05857254c3e89619d74bc7b8702d12a2b738aa4fe4ffdcd6c4affeacfd552654"
+      "bytes": 5298,
+      "sha256": "15ea3cf43401f46f1c0c8a9adb34a6d237e5b0829fe13c0e3131e0939622db8c"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",
@@ -135,8 +135,8 @@
     },
     {
       "path": "apps/api/src/http/body.ts",
-      "bytes": 3231,
-      "sha256": "2bc8a1826e091fd0388149d30239382977a51d1d77cdf269eb02abde99439aba"
+      "bytes": 3558,
+      "sha256": "d1f086b80f6e2862b5946515261efae1bfe45a3cef6ba6cdb9a40666fe517472"
     },
     {
       "path": "apps/api/src/http/problem.ts",
@@ -180,18 +180,18 @@
     },
     {
       "path": "apps/api/src/routes/booking-contact.ts",
-      "bytes": 7668,
-      "sha256": "ca9da58910b28f4f3cac6a873aa02cc0bdaf87cc90f5b02725d011c5b19beea2"
+      "bytes": 8161,
+      "sha256": "fa0a40b0e1704ff981ab3716be7fdd5e97436bbb7c842ab97b57a8ea79b5ecb0"
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 27449,
-      "sha256": "41471178450e6c807821e29892b8bcc42b9c6e9c8003be3b8b2b26058ccbaa42"
+      "bytes": 27463,
+      "sha256": "a848efdef1f928350cb4bbe9e0a498b9da14c0a576df8e15be9feb17eee9b7cc"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
-      "bytes": 6794,
-      "sha256": "2a05d860b89196f3078f2bae547e2596e4d46afb185f55e5e8f21f8cd664f539"
+      "bytes": 6870,
+      "sha256": "8926b694ae7bc8b14f33cda33be8edea0181605b18328b6eab78b45f160e0181"
     },
     {
       "path": "apps/api/src/routes/devices.ts",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 181262,
-      "sha256": "a2b2c30bbe7124b3b6d2f959c6f9243a39d82bf3a883d7b8b0a11904f74bc8d1"
+      "bytes": 181744,
+      "sha256": "77fa4602085e0c22ae2a0bb63b8dcfd2ea368c332338586f72b83c641a99ebb5"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -1430,8 +1430,8 @@
     },
     {
       "path": "apps/api/src/standing/series.ts",
-      "bytes": 25195,
-      "sha256": "20fc7313cb47f69e086876f8de9e5200b44233c0a042becc2501322f84afc532"
+      "bytes": 25174,
+      "sha256": "06f0f289276d767bd73dc71675c2e7f4f13bfd39807f048a124d427454ec89a4"
     },
     {
       "path": "apps/api/src/worker/standing.ts",

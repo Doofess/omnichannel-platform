@@ -75,7 +75,7 @@ export function uuidParam(q: Query, name: string): string | undefined {
   const v = q[name];
   if (v === undefined) return undefined;
   if (!UUID.test(v)) invalid(name, 'Must be a UUID.');
-  return v;
+  return v.toLowerCase();
 }
 function requiredUuid(q: Query, name: string): string {
   return uuidParam(q, name) ?? invalid(name, 'Required.');

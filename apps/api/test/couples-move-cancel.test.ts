@@ -201,8 +201,8 @@ async function audit(id: string) {
  * manager override, so a manager books the next session with an override for B only (A has a workout in its package).
  */
 let pastCounter = 0;
-async function overridePair(): Promise<Pair> {
-  const p = await pair({ count: 1 });
+async function overridePair(opts: { expiresOn?: string } = {}): Promise<Pair> {
+  const p = await pair({ count: 1, ...opts });
   const n = pastCounter++;
   const startsAt = `2026-12-28T${String(13 + n).padStart(2, '0')}:00:00+02:00`;
   const endsAt = `2026-12-28T${String(14 + n).padStart(2, '0')}:00:00+02:00`;
@@ -432,6 +432,30 @@ describe('couples session: cancel', () => {
     expect(await used(p.couples[p.B.memberId]!)).toBe(0);
     expect(ofKind(await ledger(id), 'return').map((r) => [r['member_id'], r['package_id']]).sort()).toEqual(
       [[p.A.memberId, p.couples[p.A.memberId]], [p.B.memberId, p.couples[p.B.memberId]]].sort(),
+    );
+  });
+
+  it("Review Focus 3: two couples packages each; only A's funding package has expired, and each return goes to its own source package", async () => {
+    // purchase 1: one workout each, expiring 2027-01-19; B already paid its workout (a past session), so B's next one comes
+    // from purchase 2 (not expired by the cancel) while A's comes from purchase 1
+    const p = await overridePair({ expiresOn: '2027-01-19' });
+    const other = await seedCouplesPackage(w.b, p.A.memberId, p.B.memberId, { count: 3, expiresOn: '2027-12-31' }); // purchase 2
+    const id = await book(p, at('2027-01-19', '19:00'));
+    expect(ofKind(await ledger(id), 'consume').map((r) => [r['member_id'], r['package_id']]).sort()).toEqual(
+      [[p.A.memberId, p.couples[p.A.memberId]], [p.B.memberId, other[p.B.memberId]]].sort(),
+    );
+    const res = await lateCancel(id, true);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({
+      credit: { package_id: p.couples[p.A.memberId], package_expired_now: true, returned: true },
+      partner_credit: { package_id: other[p.B.memberId], package_expired_now: false, returned: true },
+    });
+    expect(await used(p.couples[p.A.memberId]!)).toBe(0); // A's source package, expired, got the workout back
+    expect(await used(other[p.A.memberId]!)).toBe(0); // not A's other package
+    expect(await used(other[p.B.memberId]!)).toBe(0); // B's source package
+    expect(await used(p.couples[p.B.memberId]!)).toBe(1); // B's exhausted package is untouched
+    expect(ofKind(await ledger(id), 'return').map((r) => [r['member_id'], r['package_id']]).sort()).toEqual(
+      [[p.A.memberId, p.couples[p.A.memberId]], [p.B.memberId, other[p.B.memberId]]].sort(),
     );
   });
 

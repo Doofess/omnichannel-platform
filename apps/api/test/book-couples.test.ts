@@ -258,6 +258,23 @@ describe('POST /appointments: staff book a couples session', () => {
     expect(row).toEqual({ m: p.A.memberId, p: p.B.memberId });
   });
 
+  it('an uppercase member_id picks the same partner and funds both sides (ids are lowercased at the boundary)', async () => {
+    const p = await pair();
+    const startsAt = await slot();
+    const res = await post(w.trainerA, 'trainer', body(startsAt, { member_id: p.A.memberId.toUpperCase() }));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']).toMatchObject({ member: { id: p.A.memberId }, partner_member_id: p.B.memberId });
+    expect(await used(p.couples[p.A.memberId]!)).toBe(1);
+    expect(await used(p.couples[p.B.memberId]!)).toBe(1);
+    expect(await used(p.personalA)).toBe(0);
+    expect(await used(p.personalB)).toBe(0);
+    const res2 = await post(w.manager, 'manager', body(await slot(), { member_id: p.B.memberId.toUpperCase() }));
+    expect(res2.status, JSON.stringify(res2.body)).toBe(201);
+    expect(res2.body['data']).toMatchObject({ member: { id: p.A.memberId }, partner_member_id: p.B.memberId });
+    expect(await used(p.couples[p.A.memberId]!)).toBe(2);
+    expect(await used(p.couples[p.B.memberId]!)).toBe(2);
+  });
+
   it('refuses a receptionist, and a trainer who is not the couple trainer', async () => {
     const p = await pair();
     expectProblem(await post(w.receptionist, 'receptionist', body(await slot(), { member_id: p.A.memberId })), 403, 'FORBIDDEN');
@@ -295,7 +312,8 @@ describe('POST /appointments: either partner books for the couple', () => {
     const res = await post(p.B, 'member', body(startsAt));
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const a = res.body['data'];
-    expect(a).toMatchObject({ couple_id: p.coupleId, partner_member_id: p.B.memberId, member: { id: p.A.memberId } });
+    // B is the booker: the partner B reads is A, the id and the name of the same person (the stored pair is checked below)
+    expect(a).toMatchObject({ couple_id: p.coupleId, partner_member_id: p.A.memberId, member: { id: p.A.memberId } });
     const [row] = await owner`
       select member_id::text as m, partner_member_id::text as p, created_by_role, created_by_account_id::text as acc,
              created_by_staff_id::text as staff
@@ -330,7 +348,7 @@ describe('POST /appointments: either partner books for the couple', () => {
     const id = res.body['data']['id'];
     const asB = await get(p.B, 'member', `/appointments/${id}`, {});
     expect(asB.status, JSON.stringify(asB.body)).toBe(200);
-    expect(asB.body['data']).toMatchObject({ couple_id: p.coupleId, partner_member_id: p.B.memberId });
+    expect(asB.body['data']).toMatchObject({ couple_id: p.coupleId, partner_member_id: p.A.memberId });
     // B reads A's name only through the couple, and A's through the same door
     const [name] = await owner`select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id where m.id = ${p.A.memberId}`;
     expect(asB.body['data']['member']).toEqual({ id: p.A.memberId, display_name: name!['display_name'] });
@@ -549,6 +567,52 @@ describe('Review Focus 1: a personal booking and a couples booking racing for on
 });
 
 // =============================================================================================================
+// =============================================================================================================
+describe('Review Focus 4: unlink, then relink to someone else, with leftover couples credit', () => {
+  it("A's leftover couples package funds the next couple (A+C) and B is never credited or debited", async () => {
+    const p = await pair({ count: 3, expiresOn: '2027-03-01' });
+    const [cv] = await owner`select version::int as v from app.couples where id = ${p.coupleId}`;
+    const unlink = await app.request(`/api/v1/branches/${w.b.branchId}/couples/${p.coupleId}/unlink`, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await tokenFor(w.consultant)}`,
+        'content-type': 'application/json',
+        'x-acting-role': 'consultant',
+        'idempotency-key': randomUUID(),
+      },
+      body: JSON.stringify({ reason: 'they stopped training together', expected_version: cv!['v'] }),
+    });
+    expect(unlink.status, JSON.stringify(await unlink.json())).toBe(200);
+
+    // unlinked: A has leftover couples credit and still cannot book a couples session
+    expect(await leftovers(p)).toEqual({ appointments: 0, ledger: 0, overrides: 0, outbox: 0 });
+    expectProblem(await post(w.trainerA, 'trainer', body(await slot(), { member_id: p.A.memberId })), 409, 'COUPLE_REQUIRED');
+
+    // relink A with C: the new couple's purchase expires later, so A's leftover package is the earliest expiry and funds first (D148)
+    const c = (await seedMemberActor(w.b)) as MemberPerson;
+    await assignTrainer(w.b, c.memberId, w.trainerA.staffId);
+    await linkCouple(w.b, p.A.memberId, c.memberId);
+    const fresh = await seedCouplesPackage(w.b, p.A.memberId, c.memberId, { count: 3, expiresOn: '2027-06-01' });
+    expect(Object.keys(fresh).sort()).toEqual([p.A.memberId, c.memberId].sort()); // the new purchase never names B
+
+    const res = await post(w.trainerA, 'trainer', body(await slot(), { member_id: p.A.memberId }));
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const stored = (await owner`
+      select member_id::text as m, partner_member_id::text as p from app.appointments where id = ${res.body['data']['id']}`)[0]!;
+    expect([stored['m'], stored['p']].sort()).toEqual([p.A.memberId, c.memberId].sort());
+    // A pays from the leftover package, C from its only one; the new purchase's A row and all of B's stay untouched
+    expect(await used(p.couples[p.A.memberId]!)).toBe(1);
+    expect(await used(fresh[p.A.memberId]!)).toBe(0);
+    expect(await used(fresh[c.memberId]!)).toBe(1);
+    expect(await used(p.couples[p.B.memberId]!)).toBe(0);
+    const [bRows] = await owner`
+      select count(*)::int as packages, coalesce(sum(count - used), 0)::int as available,
+             (select count(*)::int from app.credit_ledger where member_id = ${p.B.memberId} and entry_kind <> 'opening') as movements
+      from app.workout_packages where member_id = ${p.B.memberId} and kind = 'couples'`;
+    expect(bRows).toEqual({ packages: 1, available: 3, movements: 0 });
+  });
+});
+
 describe('GET /availability for a couples type', () => {
   const window = { from: '2027-01-06T00:00:00Z', to: '2027-01-07T00:00:00Z' };
 
@@ -578,6 +642,22 @@ describe('GET /availability for a couples type', () => {
       ...window,
     });
     expectProblem(res, 409, 'COUPLE_REQUIRED');
+  });
+
+  it('an uppercase member_id for staff judges the same partner as the lowercase one', async () => {
+    const p = await pair({ count: 1 });
+    await exhaust(p, p.B, p.couples);
+    await slot();
+    const res = await get(w.trainerA, 'trainer', '/availability', {
+      provider_staff_id: w.trainerA.staffId,
+      appointment_type_id: coupleType,
+      member_id: p.A.memberId.toUpperCase(),
+      from: '2027-01-06T00:00:00Z',
+      to: '2027-01-09T00:00:00Z',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['free_windows']).toEqual([]);
+    expect(res.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['PARTNER_NO_CREDIT'] });
   });
 
   it('judges staff with a member against both partners couples packages', async () => {

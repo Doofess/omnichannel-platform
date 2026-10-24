@@ -14,7 +14,7 @@ import { audit, reasonOf } from '../availability/edit.js';
 import { cancelAppointment } from '../booking/cancel.js';
 import { branchHours, liveCoupleOf, loadType, loadViewer, templateWindows } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
-import { UUID } from '../http/body.js';
+import { UUID, uuidField } from '../http/body.js';
 import { InvalidRequestError, OutsideDefaultWeekError, VersionConflictError } from '../http/problem.js';
 import { isOwnProfile } from '../routes/provider-availability.js';
 import { findDueOccurrences } from './due.js';
@@ -40,7 +40,7 @@ import { bookStandingOccurrence, type OccurrenceOutcome } from './occurrence.js'
 
 const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const uuid = z.string().regex(UUID, 'Must be a UUID.');
+const uuid = uuidField;
 
 const isRealDate = (v: string): boolean => {
   try {

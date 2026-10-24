@@ -548,3 +548,93 @@ async function overridePair(): Promise<Pair> {
   });
   return p;
 }
+
+// =============================================================================================================
+describe('final review: the prepared WhatsApp reminder and the partner fields', () => {
+  const FRI = '2027-01-08';
+  let friHour = 8;
+  beforeAll(async () => {
+    await addWindow(w.b, w.perA1, w.trainerA.staffId, at(FRI, '08:00'), at(FRI, '17:00'));
+  }, 60_000);
+  const friSlot = (): string => at(FRI, hh(friHour++));
+
+  const phoneOf = async (memberId: string): Promise<string> =>
+    ((await owner`select phone_e164 as p from app.member_records where id = ${memberId}`)[0]!['p'] as string).replace(/\D/g, '');
+  const reminder = (id: string, query = ''): Promise<Res> =>
+    http('GET', `/appointments/${id}/prepared-whatsapp-reminder${query}`, w.trainerA, 'trainer');
+  const problem = (res: Res, code: string, field?: string): void => {
+    expect({ status: res.status, code: res.body['code'] }).toEqual({ status: 400, code });
+    if (field !== undefined) expect(JSON.stringify(res.body['field_errors'])).toContain(field);
+  };
+
+  it('the trainer gets the partner phone each partner of a couples session (D116)', async () => {
+    const p = await pair();
+    const id = await staffBook(p, friSlot());
+    for (const m of [p.A, p.B]) {
+      const res = await reminder(id, `?member_id=${m.memberId}`);
+      const d = ok(res, 200);
+      expect(d['whatsapp_url'].startsWith(`https://wa.me/${await phoneOf(m.memberId)}?text=`)).toBe(true);
+    }
+    // the id may be given in uppercase
+    const up = ok(await reminder(id, `?member_id=${p.B.memberId.toUpperCase()}`), 200);
+    expect(up['whatsapp_url'].startsWith(`https://wa.me/${await phoneOf(p.B.memberId)}?text=`)).toBe(true);
+  });
+
+  it('a couples session needs member_id: missing or a stranger is INVALID_REQUEST', async () => {
+    const p = await pair();
+    const id = await staffBook(p, friSlot());
+    problem(await reminder(id), 'INVALID_REQUEST', 'member_id');
+    problem(await reminder(id, `?member_id=${randomUUID()}`), 'INVALID_REQUEST', 'member_id');
+    const stranger = (await seedMemberActor(w.b)) as MemberPerson;
+    problem(await reminder(id, `?member_id=${stranger.memberId}`), 'INVALID_REQUEST', 'member_id');
+    problem(await reminder(id, '?member_id=not-a-uuid'), 'INVALID_REQUEST', 'member_id');
+  });
+
+  it('a personal session is unchanged: no member_id works, its own member_id works, another is INVALID_REQUEST', async () => {
+    const p = await pair();
+    const id = await personalBook(p.A, friSlot());
+    const plain = ok(await reminder(id), 200);
+    expect(plain['whatsapp_url'].startsWith(`https://wa.me/${await phoneOf(p.A.memberId)}?text=`)).toBe(true);
+    ok(await reminder(id, `?member_id=${p.A.memberId}`), 200);
+    problem(await reminder(id, `?member_id=${p.B.memberId}`), 'INVALID_REQUEST', 'member_id');
+  });
+
+  it("Review Focus 5: B cannot read A's card, packages or credits, and nothing of A leaks", async () => {
+    const p = await pair();
+    await staffBook(p, friSlot());
+    const [a] = await owner`
+      select c.display_name as n, m.phone_e164 as phone from app.member_records m join app.customers c on c.id = m.customer_id
+      where m.id = ${p.A.memberId}`;
+    const aPackageIds = (await owner`select id::text as id from app.workout_packages where member_id = ${p.A.memberId}`).map((r) => r['id'] as string);
+    expect(aPackageIds.length).toBeGreaterThan(0);
+    for (const path of [`/members/${p.A.memberId}`, `/members/${p.A.memberId}/packages`, `/members/${p.A.memberId}/credits`]) {
+      const res = await http('GET', path, p.B, 'member');
+      expect([403, 404], `${path}: ${JSON.stringify(res.body)}`).toContain(res.status);
+      const text = JSON.stringify(res.body);
+      expect(text).not.toContain(a!['n'] as string);
+      expect(text).not.toContain(a!['phone'] as string);
+      for (const id of aPackageIds) expect(text).not.toContain(id);
+      expect(res.body['data']).toBeUndefined();
+    }
+  });
+
+  it("each partner reads the other's id beside the other's name; staff keep the stored pair", async () => {
+    const p = await pair();
+    const id = await staffBook(p, friSlot());
+    const asA = ok(await http('GET', `/appointments/${id}`, p.A, 'member'), 200);
+    const asB = ok(await http('GET', `/appointments/${id}`, p.B, 'member'), 200);
+    expect(asA).toMatchObject({ partner_member_id: p.B.memberId, partner_display_name: p.nameB });
+    expect(asB).toMatchObject({ partner_member_id: p.A.memberId, partner_display_name: p.nameA });
+    const listA = (await http('GET', '/appointments?limit=50', p.A, 'member')).body['data'] as Json[];
+    const listB = (await http('GET', '/appointments?limit=50', p.B, 'member')).body['data'] as Json[];
+    expect(listA.find((a) => a['id'] === id)).toMatchObject({ partner_member_id: p.B.memberId, partner_display_name: p.nameB });
+    expect(listB.find((a) => a['id'] === id)).toMatchObject({ partner_member_id: p.A.memberId, partner_display_name: p.nameA });
+    for (const [actor, role] of [[w.manager, 'manager'], [w.trainerA, 'trainer']] as const) {
+      const staff = ok(await http('GET', `/appointments/${id}`, actor, role), 200);
+      expect(staff).toMatchObject({ member: { id: p.A.memberId }, partner_member_id: p.B.memberId, partner_display_name: p.nameB });
+    }
+    // the id a member reads is the one the member card gives (D225)
+    const card = ok(await http('GET', `/members/${p.B.memberId}`, p.B, 'member'), 200);
+    expect(card['partner']).toEqual({ member_id: asB['partner_member_id'], display_name: asB['partner_display_name'] });
+  });
+});

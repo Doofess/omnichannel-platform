@@ -34,7 +34,8 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
     member: row.member_name === null ? { id: row.member_id } : { id: row.member_id, display_name: row.member_name },
     // a couples session carries its couple and the second member (D205); null for every other kind
     couple_id: row.couple_id,
-    partner_member_id: row.partner_member_id,
+    // a member reads the other participant's id beside the other's name (D225), the id the member card gives; staff read the stored pair
+    partner_member_id: isMember && row.partner_member_id !== null && viewer.memberId === row.partner_member_id ? row.member_id : row.partner_member_id,
     partner_display_name: row.partner_display_name,
     provider: {
       staff_id: row.provider_staff_id,

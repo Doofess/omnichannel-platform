@@ -179,6 +179,19 @@ describe('saving a couples series', () => {
     expect(ledger!['n']).toBe(16);
   }, 60_000);
 
+  it('an uppercase member_id saves the same couples series: both partners are debited', async () => {
+    const w = await newWorld();
+    const res = await create(w, w.A.toUpperCase());
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']['series']).toMatchObject({ member_id: w.A, partner_member_id: w.B });
+    const seriesId = res.body['data']['series']['id'] as string;
+    expect(await seriesRow(seriesId)).toMatchObject({ member_id: w.A, partner_member_id: w.B, couple_id: w.coupleId });
+    expect(await usedOf(w.couples[w.A]!)).toBe(4);
+    expect(await usedOf(w.couples[w.B]!)).toBe(4);
+    expect(await usedOf(w.personal[w.A]!)).toBe(0);
+    expect(await usedOf(w.personal[w.B]!)).toBe(0);
+  }, 60_000);
+
   it('a member who is not linked is COUPLE_REQUIRED and nothing is written', async () => {
     const w = await newWorld();
     const res = await create(w, w.single);
