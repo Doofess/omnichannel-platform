@@ -150,10 +150,14 @@ export async function main(
   const storageUrl = source['SUPABASE_URL'];
   const storageKey = source['STORAGE_SECRET_KEY'];
   const store =
-    storageUrl !== undefined && storageUrl !== '' && storageKey !== undefined && storageKey !== ''
+    source['STORAGE_MODE'] !== 'disabled' &&
+    storageUrl !== undefined &&
+    storageUrl !== '' &&
+    storageKey !== undefined &&
+    storageKey !== ''
       ? supabaseObjectStore({ url: storageUrl, secretKey: storageKey, bucket: 'media', timeoutMs: 10_000 })
       : undefined;
-  if (store === undefined) console.warn('worker media: SUPABASE_URL or STORAGE_SECRET_KEY not set, media cleanup is skipped');
+  if (store === undefined) console.warn('worker media: STORAGE_MODE disabled or SUPABASE_URL or STORAGE_SECRET_KEY not set, media cleanup is skipped');
 
   const stop = new AbortController();
   const onSignal = (): void => stop.abort();

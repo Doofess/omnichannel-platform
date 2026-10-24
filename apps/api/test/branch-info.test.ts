@@ -15,7 +15,7 @@ import {
   type Branch,
   type MediaPurposeName,
 } from '../../../tests/integration/db/support/fixtures.js';
-import { memoryObjectStore } from '../src/media/store.js';
+import { disabledObjectStore, memoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
 import { signFailingStore } from './support/stores.js';
 
@@ -577,5 +577,23 @@ describe('Storage unavailable for signed links (I1, I3)', () => {
     const stored = await owner`select result_reference::text as r from app.api_operations where idempotency_key = ${key}`;
     expect((stored[0] as { r: string }).r).not.toContain('memory://');
     expect((stored[0] as { r: string }).r).not.toMatch(/"url"/);
+  });
+});
+
+describe('STORAGE_MODE disabled (disabledObjectStore)', () => {
+  it('the public page answers 200 with text and no images', async () => {
+    const pb = await seedBranch();
+    await seedRegularHours(pb);
+    const pm = (await seedStaffActor(pb, 'manager', { write: true })) as Manager;
+    const bg = await upload(pb, pm, 'branch_background');
+    expect((await put(pb, pm, 'manager', '', { ...INFO, background_media_id: bg.id, expected_version: 0 })).status).toBe(200);
+    const off = testApp({ store: disabledObjectStore() });
+    try {
+      const res = await pub(`/branches/${pb.branchId}`, { on: off.app });
+      expect(res.status).toBe(200);
+      expect(res.body['data'].branch).toMatchObject({ address_he: INFO.address_he, background: null, gallery: [] });
+    } finally {
+      await off.db.$client.end({ timeout: 1 });
+    }
   });
 });

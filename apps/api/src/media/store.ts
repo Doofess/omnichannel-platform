@@ -164,6 +164,14 @@ async function readHead(res: Response): Promise<Uint8Array> {
   return all.slice(0, HEAD_BYTES);
 }
 
+/** No Storage configured (STORAGE_MODE unset or disabled): every call fails STORAGE_UNAVAILABLE. */
+export function disabledObjectStore(): ObjectStore {
+  const fail = async (): Promise<never> => {
+    throw unavailable();
+  };
+  return { signUpload: fail, stat: fail, signReads: fail, remove: fail };
+}
+
 export interface MemoryObjectStore extends ObjectStore {
   /** Puts an object, as if the client had uploaded it. */
   put(path: string, bytes: Uint8Array, contentType: string): void;

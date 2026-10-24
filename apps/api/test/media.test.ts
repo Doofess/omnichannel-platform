@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   seedBranch,
@@ -12,7 +12,7 @@ import {
 import { withActor, type ActorContext } from '../src/db/client.js';
 import { attachMedia, retireMedia, verifyUpload, type MediaRow } from '../src/media/uploads.js';
 import { toMediaRefs } from '../src/media/sign.js';
-import { memoryObjectStore } from '../src/media/store.js';
+import { disabledObjectStore, memoryObjectStore } from '../src/media/store.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 16, Task 3: the upload route, the pre-transaction object check (verifyUpload) and the attach step, against the
@@ -310,11 +310,52 @@ describe('toMediaRefs', () => {
     const id = randomUUID();
     s.put('x/y/staff_photo/3', new Uint8Array([1]), 'image/png');
     s.fail(true);
-    await expect(toMediaRefs(s, [{ id, object_path: 'x/y/staff_photo/3', content_type: 'image/png', byte_size: 1 }])).rejects.toMatchObject({
-      code: 'STORAGE_UNAVAILABLE',
-    });
+    // Storage down: an empty map and one warning without the path; any other error still throws
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const row = { id, object_path: 'x/y/staff_photo/3', content_type: 'image/png', byte_size: 1 };
+      expect((await toMediaRefs(s, [row])).size).toBe(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]![0])).not.toContain('x/y/staff_photo');
+      const broken = { ...s, signReads: async () => Promise.reject(new Error('boom')) };
+      await expect(toMediaRefs(broken, [row])).rejects.toThrow('boom');
+    } finally {
+      warn.mockRestore();
+    }
     s.fail(false);
     const refs = await toMediaRefs(s, [{ id, object_path: 'never/uploaded', content_type: 'image/png', byte_size: 1 }]);
     expect(refs.has(id)).toBe(false);
+  });
+});
+
+describe('disabledObjectStore (STORAGE_MODE unset or disabled)', () => {
+  it('every method rejects with STORAGE_UNAVAILABLE', async () => {
+    const s = disabledObjectStore();
+    const calls = [
+      () => s.signUpload('a/b'),
+      () => s.stat('a/b'),
+      () => s.signReads(['a/b'], 900),
+      () => s.remove(['a/b']),
+    ];
+    for (const call of calls) await expect(call()).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+  });
+
+  it('an app built with it answers an upload request with 503 STORAGE_UNAVAILABLE', async () => {
+    const off = testApp({ store: disabledObjectStore() });
+    try {
+      const res = await off.app.request(`/api/v1/branches/${b.branchId}/media-uploads`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${await tokenFor(trainer)}`,
+          'x-acting-role': 'trainer',
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify(photo),
+      });
+      expectProblem({ status: res.status, body: (await res.json()) as Json }, 503, 'STORAGE_UNAVAILABLE');
+    } finally {
+      await off.db.$client.end({ timeout: 1 });
+    }
   });
 });

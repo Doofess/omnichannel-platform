@@ -65,8 +65,14 @@ describe('STORAGE_MODE', () => {
   const WITH_VERIFY = { ...BASE, VERIFY_MODE: 'disabled' };
   const { STORAGE_MODE: _omit, ...WITHOUT } = WITH_VERIFY;
 
-  it('is required', () => {
-    expect(() => parseEnv(WITHOUT)).toThrow(/STORAGE_MODE/);
+  it('defaults to disabled when unset, with or without a key, also on a Vercel deployment', () => {
+    expect(parseEnv(WITHOUT).STORAGE_MODE).toBe('disabled');
+    expect(parseEnv({ ...WITHOUT, STORAGE_SECRET_KEY: 'k' }).STORAGE_MODE).toBe('disabled');
+    expect(parseEnv({ ...WITHOUT, VERCEL_ENV: 'production' }).STORAGE_MODE).toBe('disabled');
+    expect(parseEnv({ ...WITHOUT, STORAGE_MODE: 'disabled' }).STORAGE_MODE).toBe('disabled');
+  });
+
+  it('an unknown value is still rejected', () => {
     expect(() => parseEnv({ ...WITHOUT, STORAGE_MODE: 'local' })).toThrow(/STORAGE_MODE/);
   });
 

@@ -130,8 +130,8 @@
     },
     {
       "path": "apps/api/src/env.ts",
-      "bytes": 2952,
-      "sha256": "ea88e3f674809e88c4f4b3c844a25cfe21f2f9e2471fd9b8b9ad8cf3e6131fb1"
+      "bytes": 3947,
+      "sha256": "17174ca4cf0881ebcb69d18a4705eaeda06c28650e3b957629e6646e7a86c88e"
     },
     {
       "path": "apps/api/src/http/body.ts",
@@ -150,8 +150,8 @@
     },
     {
       "path": "apps/api/src/index.ts",
-      "bytes": 2198,
-      "sha256": "d31ed007111106fba9c07e222c8f64c8c3aef55e0e1503e819d6798c58d04421"
+      "bytes": 2842,
+      "sha256": "e7026cb201c54a86b6d093af8d48d0b19175e377081e7eb4470dc6caf1c15251"
     },
     {
       "path": "apps/api/src/notify/expo.ts",
@@ -250,8 +250,8 @@
     },
     {
       "path": "apps/api/src/worker/main.ts",
-      "bytes": 8456,
-      "sha256": "3ae831e24d03877aac030ff6f6a14b8842f2e26471e7a0925024b77a6de120b4"
+      "bytes": 9819,
+      "sha256": "635bf46962e3d5665d02c25f36d73f1a16422fd4fd5bcc685beca13ad1e69e5a"
     },
     {
       "path": "apps/api/src/worker/outbox.ts",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 21348,
-      "sha256": "ad7f93620e264b97fbd2b1e1e258d94b192ae007fda687b86a2346109f69a0c2"
+      "bytes": 21500,
+      "sha256": "97838d1d190a48e0571287035dd0bd90c1e62aeba85e4e8a402b5fc8772fb0e3"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 191737,
-      "sha256": "b058b2b0329c241b5f2f7d24847cf22d705665a8730b0c6a8ea3d0f4eb1d80a4"
+      "bytes": 192259,
+      "sha256": "8ac4476e5af5660c6c1d9d8b6dda2e6cdb2ba4ee3c767d87c4c25fb519d17ff8"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "apps/api/test/env.test.ts",
-      "bytes": 2710,
-      "sha256": "c58bec1c54eef1d810fd3a7d35ddfc5508cec095e2f645b59ba2f2460ea7c52d"
+      "bytes": 4199,
+      "sha256": "6acbedaccd00a3a67da646d9cd20bf5f0aa3b1fbb881e18e21a71d3e5542c02b"
     },
     {
       "path": "apps/api/test/standing-occurrence.test.ts",
@@ -2025,8 +2025,8 @@
     },
     {
       "path": "apps/api/.env.op",
-      "bytes": 601,
-      "sha256": "e9ffdf257f48ad43c6c80de6e9be73d85d8626a41f1aa6463c9a53a89f7ba0eb"
+      "bytes": 739,
+      "sha256": "086138e126d758e8a6bb72a7200d522357d0e8174a0e9439419b7044dbf4e921"
     },
     {
       "path": "apps/api/src/routes/desk-verification.ts",

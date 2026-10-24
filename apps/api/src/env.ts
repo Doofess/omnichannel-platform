@@ -31,7 +31,8 @@ const EnvSchema = z
     // Set by Vercel on every deployment; the dev code sender must never run there.
     VERCEL_ENV: z.string().optional(),
     // Private object storage for profile and branch-page files (plan 16). `memory` is for tests, refused on Vercel.
-    STORAGE_MODE: z.enum(['supabase', 'memory']),
+    // `disabled` (the default when unset) lets the API boot without Storage: pages render without images and uploads answer 503.
+    STORAGE_MODE: z.enum(['supabase', 'memory', 'disabled']).default('disabled'),
     // Server-only Supabase secret key (never sent to a client). Required when STORAGE_MODE=supabase.
     STORAGE_SECRET_KEY: z.string().optional(),
     APPLE_ENABLED: z
