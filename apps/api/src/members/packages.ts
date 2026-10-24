@@ -57,7 +57,7 @@ async function selectPackage(tx: Tx, id: string): Promise<PackageRow | undefined
 // ------------------------------------------------------------------------------------------------------ locks
 
 /** Step 1 of the lock order. A member the actor cannot see is NOT_FOUND. Returns the member's version. */
-async function lockMember(tx: Tx, memberId: string): Promise<number> {
+export async function lockMember(tx: Tx, memberId: string): Promise<number> {
   const rows = await tx.execute<{ version: number }>(sql`
     select m.version::int as version from app.member_records m where m.id = ${memberId}::uuid for update`);
   if (rows[0] === undefined) throw new DomainError('NOT_FOUND');

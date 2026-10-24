@@ -131,3 +131,30 @@ export const MemberPageQuery = z.strictObject({
   limit: z.string().regex(/^[0-9]{1,4}$/, 'Must be an integer.').optional(),
 });
 export type MemberPageQuery = z.output<typeof MemberPageQuery>;
+
+// Trainer assignments (plan 14, Task 6; D124). A reassignment closes the current row and opens a new one.
+
+/** One trainer assignment of a member; `valid_until` is null on the current one. `reason` is staff-facing: null for the member. */
+export const Assignment = z.object({
+  id: z.string(),
+  member_id: z.string(),
+  trainer_staff_id: z.string(),
+  trainer_display_name: z.string(),
+  valid_from: z.string(),
+  valid_until: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+export type Assignment = z.output<typeof Assignment>;
+
+export const AssignmentList = OkList(Assignment);
+
+/** A consultant or a manager (re)assigns the member's trainer; the reason is always required. */
+export const ReassignBody = z.strictObject({
+  trainer_staff_id: z.guid(),
+  expected_member_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ReassignBody = z.output<typeof ReassignBody>;
+
+export const ReassignResult = z.object({ assignment: Assignment, member: Member });
+export type ReassignResult = z.output<typeof ReassignResult>;

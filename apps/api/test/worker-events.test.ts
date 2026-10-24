@@ -724,3 +724,73 @@ describe('concurrency and failure (Review Focus 1)', () => {
     workerNow = Temporal.Instant.from('2027-01-03T06:00:30Z');
   });
 });
+
+// =============================================================================================================
+describe('member.trainer_reassigned (D124)', () => {
+  async function reassignTo(m: Seeded, to: Person): Promise<string> {
+    const [v] = await owner`select version::int as v from app.member_records where id = ${m.memberId}`;
+    const res = await http(w, 'POST', `/members/${m.memberId}/trainer-assignments`, w.consultant, 'consultant', {
+      trainer_staff_id: to.staffId,
+      expected_member_version: v!['v'],
+      reason: 'rebalancing trainers',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    return res.body['data']['assignment']['id'] as string;
+  }
+
+  it('puts trainee_assigned_to_you for B and trainee_reassigned_from_you for A, once each, also on replay', async () => {
+    const m = await newMember(w);
+    await reassignTo(m, w.trainerB);
+    expect(await run(w)).toMatchObject({ failed: 0 });
+    const inbox = await inboxOf(m.memberId);
+    expect(inbox).toHaveLength(2);
+    const by = Object.fromEntries(inbox.map((r) => [r['template_key'], r]));
+    expect(by['trainee_assigned_to_you']).toMatchObject({
+      staff: w.trainerB.staffId,
+      member: null,
+      kind: 'assignment',
+      target_kind: 'member',
+      template_args: { member_name: memberName(m) },
+    });
+    expect(by['trainee_reassigned_from_you']).toMatchObject({
+      staff: w.trainerA.staffId,
+      member: null,
+      kind: 'assignment',
+      target_kind: 'member',
+      template_args: { member_name: memberName(m), new_trainer_name: staffName(w.trainerB) },
+    });
+    // the member is told nothing; a replay of the event (lost commit) writes nothing new
+    await owner`update app.outbox_events set state = 'pending', attempts = 0, processed_at = null, lease_until = null, lease_owner = null
+                where aggregate_id = ${m.memberId} and event_kind = 'member.trainer_reassigned'`;
+    expect(await run(w)).toMatchObject({ failed: 0 });
+    expect(await inboxOf(m.memberId)).toHaveLength(2);
+  });
+
+  it('a first assignment (from null) tells only the new trainer', async () => {
+    const m = (await seedMemberActor(w.b)) as Seeded;
+    const [c] = await owner`select customer_id::text as c from app.member_records where id = ${m.memberId}`;
+    m.customerId = c!['c'] as string;
+    await reassignTo(m, w.trainerB);
+    expect(await run(w)).toMatchObject({ failed: 0 });
+    const inbox = await inboxOf(m.memberId);
+    expect(keys(inbox)).toEqual(['trainee_assigned_to_you']);
+    expect(inbox[0]).toMatchObject({ staff: w.trainerB.staffId, template_args: { member_name: memberName(m) } });
+  });
+
+  it('a former trainer whose grant is revoked gets no notice (put skips recipients who may not receive)', async () => {
+    const m = await newMember(w2);
+    const res = await http(w2, 'POST', `/members/${m.memberId}/trainer-assignments`, w2.consultant, 'consultant', {
+      trainer_staff_id: w2.trainerB.staffId,
+      expected_member_version: (await owner`select version::int as v from app.member_records where id = ${m.memberId}`)[0]!['v'],
+      reason: 'x',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${w2.trainerA.staffId}`;
+    try {
+      expect(await run(w2)).toMatchObject({ failed: 0 });
+      expect(keys(await inboxOf(m.memberId))).toEqual(['trainee_assigned_to_you']);
+    } finally {
+      await owner`update app.staff_role_grants set revoked_at = null where staff_id = ${w2.trainerA.staffId}`;
+    }
+  });
+});

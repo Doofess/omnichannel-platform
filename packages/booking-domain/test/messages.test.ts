@@ -23,6 +23,8 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   provider_lock_reminder: { period_start: at('2027-01-10T00:00'), locks_at: at('2027-01-08T12:00') },
   standing_occurrence_skipped: { member_name: 'Avi', starts_at: T, reason: 'NO_CREDIT' },
   standing_occurrence_outside_hours: { member_name: 'Avi', starts_at: T },
+  trainee_assigned_to_you: { member_name: 'Avi' },
+  trainee_reassigned_from_you: { member_name: 'Avi', new_trainer_name: 'Noa' },
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
@@ -49,10 +51,32 @@ describe('standing notices', () => {
   });
 });
 
+describe('assignment notices (D124)', () => {
+  const he = (form: Locale['form']): Locale => ({ language: 'he', form });
+  it('trainee_assigned_to_you_copy_is_exact_in_three_forms_and_en', () => {
+    const a = ARGS.trainee_assigned_to_you;
+    expect(call('trainee_assigned_to_you', he('masculine'), a, 'masculine')).toEqual({ title: 'מתאמן חדש', body: 'Avi שובץ אליך לאימונים אישיים.' });
+    expect(call('trainee_assigned_to_you', he('masculine'), a, 'feminine')).toEqual({ title: 'מתאמנת חדשה', body: 'Avi שובצה אליך לאימונים אישיים.' });
+    expect(call('trainee_assigned_to_you', he('masculine'), a, 'slash')).toEqual({ title: 'מתאמן/ת חדש/ה', body: 'Avi שובץ/ה אליך לאימונים אישיים.' });
+    expect(call('trainee_assigned_to_you', EN, a)).toEqual({ title: 'New trainee', body: 'Avi is now assigned to you for personal training.' });
+  });
+  it('trainee_reassigned_from_you_copy_is_exact_in_three_forms_and_en', () => {
+    const a = ARGS.trainee_reassigned_from_you;
+    const tail = 'אימונים שכבר נקבעו איתך נשארים עד שישונו.';
+    expect(call('trainee_reassigned_from_you', he('feminine'), a, 'masculine')).toEqual({ title: 'שינוי מאמן', body: `Avi עבר להתאמן אצל Noa. ${tail}` });
+    expect(call('trainee_reassigned_from_you', he('feminine'), a, 'feminine')).toEqual({ title: 'שינוי מאמן', body: `Avi עברה להתאמן אצל Noa. ${tail}` });
+    expect(call('trainee_reassigned_from_you', he('feminine'), a, 'slash')).toEqual({ title: 'שינוי מאמן', body: `Avi עבר/ה להתאמן אצל Noa. ${tail}` });
+    expect(call('trainee_reassigned_from_you', EN, a)).toEqual({
+      title: 'Trainee reassigned',
+      body: 'Avi now trains with Noa. Sessions already booked with you stay until changed.',
+    });
+  });
+});
+
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(16);
+    expect(TEMPLATE_KEYS).toHaveLength(18);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {

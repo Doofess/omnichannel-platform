@@ -4,6 +4,7 @@ import {
   MemberListQuery,
   MemberPageQuery,
   PHONE_E164,
+  ReassignBody,
   RegisterMemberBody,
 } from '@omni/api-contract';
 import { DomainError, PILOT_TIME_ZONE, localDateOf } from '@omni/booking-domain';
@@ -15,13 +16,14 @@ import { withActor } from '../db/client.js';
 import { UUID, idParam, jsonObject, parseBody, parseQuery, stringField } from '../http/body.js';
 import { ok, okList } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { listAssignments, reassignTrainer } from '../members/assignments.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
 import { nowOf, ts } from './booking-read.js';
 
 // Member list, member card and phone registration (plan 14, Task 4; DATA_MODEL_AND_API.md section 5.5), and package
-// entry, expiry extension and the package and credit reads (Task 5).
+// entry, expiry extension and the package and credit reads (Task 5), and trainer assignments and reassignment (Task 6).
 // Who sees which member is the row policies' job (a trainer: trainees and members with an appointment with them);
 // credit is projected in members/project.ts.
 
@@ -132,6 +134,29 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'package.extend_expiry', { member_id: id, package_id: packageId, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await extendExpiry(tx, actor, id, packageId, body, operationId, today) };
+    });
+  });
+
+  routes.get('/branches/:branch_id/members/:id/trainer-assignments', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    const query = parseQuery(c.req.query(), MemberPageQuery);
+    const limit = parseLimit(query.limit);
+    const after = decodeCursor(query.cursor, CURSOR_TS_ID);
+    const now = nowOf(deps);
+    const result = await withActor(deps.db, actor, (tx) => listAssignments(tx, actor, id, after, limit));
+    return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  routes.post('/branches/:branch_id/members/:id/trainer-assignments', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    // Authority first: only consultants and managers assign or reassign trainers, whatever the body says (D124).
+    if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    const body = parseBody(await jsonObject(c), ReassignBody);
+    return runIdempotent(c, 'member.reassign_trainer', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await reassignTrainer(tx, actor, id, body, operationId, today) };
     });
   });
 
