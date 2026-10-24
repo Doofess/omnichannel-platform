@@ -12,7 +12,7 @@ import { z } from 'zod';
 import type { AvailabilityProfile } from '../availability/load.js';
 import { audit, reasonOf } from '../availability/edit.js';
 import { cancelAppointment } from '../booking/cancel.js';
-import { branchHours, loadType, templateWindows } from '../booking/load.js';
+import { branchHours, liveCoupleOf, loadType, loadViewer, templateWindows } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { UUID } from '../http/body.js';
 import { InvalidRequestError, OutsideDefaultWeekError, VersionConflictError } from '../http/problem.js';
@@ -23,7 +23,8 @@ import { bookStandingOccurrence, type OccurrenceOutcome } from './occurrence.js'
 // Standing series writes and reads over HTTP (plan 8, Task 6; D188, D191). Every write is one transaction, in this order:
 //   1. authority (the own trainer or a manager), then the manager's reason;
 //   2. the slots: validateStandingSlots, then slotsOutsideTemplate against the provider's default week;
-//   3. lockSeriesScope: app.lock_booking_scope for the member and the trainer's assignment and settings, then once per
+//   3. lockSeriesScope: app.lock_booking_scope for the member (both partners of a couple, ascending) and the trainer's
+//      assignment and settings, then once per
 //      availability period of the profile that has not ended (FOR SHARE, ascending id), before any cancel or booking;
 //   4. for booked_future = 'cancel', the series' future confirmed appointments with the series' trainer are cancelled
 //      with their credit back (one handed to another provider is theirs and stays);
@@ -139,6 +140,7 @@ type SeriesRow = {
   id: string;
   version: number;
   member_id: string;
+  partner_member_id: string | null;
   trainer_staff_id: string;
   provider_profile_id: string;
   appointment_type_id: string;
@@ -146,12 +148,16 @@ type SeriesRow = {
   state: 'active' | 'stopped';
 };
 
+/** The members a series locks: its member and, for a couples series, the second member. */
+const membersOf = (s: { member_id: string; partner_member_id: string | null }): string[] =>
+  s.partner_member_id === null ? [s.member_id] : [s.member_id, s.partner_member_id];
+
 /** The series by id, through RLS (the own trainer or a manager). An unlocked read: the SQL functions judge the locked row. */
 async function loadSeries(tx: Tx, id: string | undefined, profileId: string): Promise<SeriesRow> {
   if (id === undefined || !UUID.test(id)) throw new DomainError('NOT_FOUND');
   const rows = await tx.execute<SeriesRow>(sql`
     select s.id::text as id, s.version::int as version, s.member_id::text as member_id,
-           s.trainer_staff_id::text as trainer_staff_id, s.provider_profile_id::text as provider_profile_id,
+           s.partner_member_id::text as partner_member_id, s.trainer_staff_id::text as trainer_staff_id, s.provider_profile_id::text as provider_profile_id,
            s.appointment_type_id::text as appointment_type_id, s.books_from::text as books_from, s.state
     from app.standing_series s where s.id = ${id}::uuid`);
   const row = rows[0];
@@ -160,7 +166,8 @@ async function loadSeries(tx: Tx, id: string | undefined, profileId: string): Pr
 }
 
 /**
- * Step 3 for the three writes: the member and the trainer's settings (no period), then, once, a FOR SHARE on every
+ * Step 3 for the three writes: the member (both partners of a couples series, ascending) and the trainer's settings
+ * (no period), then, once, a FOR SHARE on every
  * availability period of this provider profile in this branch that has not ended, in every state, in ascending id.
  * app_api has no right to lock periods itself, so each goes through app.lock_booking_scope, which re-takes the rows it
  * already holds and then the period. Taking them all here, before any cancel or booking, keeps this transaction out of
@@ -172,11 +179,15 @@ export async function lockSeriesScope(
   tx: Tx,
   branchId: string,
   profileId: string,
-  memberId: string,
+  memberIds: string | readonly string[],
   trainerStaffId: string,
   today: Temporal.PlainDate,
 ): Promise<void> {
-  await tx.execute(sql`select app.lock_booking_scope(${memberId}::uuid, ${trainerStaffId}::uuid, null::uuid)`);
+  const members = (typeof memberIds === 'string' ? [memberIds] : [...memberIds]).sort();
+  const memberId = members[0]!;
+  for (const id of members) {
+    await tx.execute(sql`select app.lock_booking_scope(${id}::uuid, ${trainerStaffId}::uuid, null::uuid)`);
+  }
   const periods = await tx.execute<{ id: string }>(sql`
     select p.id::text as id from app.availability_periods p
     where p.branch_id = ${branchId}::uuid and p.provider_profile_id = ${profileId}::uuid and p.ends_on > ${today.toString()}::date
@@ -260,6 +271,8 @@ type SeriesBase = {
   version: number;
   member_id: string;
   member_name: string | null;
+  partner_member_id: string | null;
+  partner_name: string | null;
   appointment_type_id: string;
   books_from: string;
   state: 'active' | 'stopped';
@@ -268,6 +281,8 @@ type SeriesBase = {
 
 const SERIES_COLUMNS = sql`s.id::text as id, s.version::int as version, s.member_id::text as member_id,
   (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id where m.id = s.member_id) as member_name,
+  s.partner_member_id::text as partner_member_id,
+  (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id where m.id = s.partner_member_id) as partner_name,
   s.appointment_type_id::text as appointment_type_id, s.books_from::text as books_from, s.state, s.stop_reason`;
 
 type SlotRow = { series_id: string; id: string; weekday: number; local_time: string; duration_minutes: number };
@@ -383,8 +398,23 @@ export async function createSeries(env: Env, body: z.output<typeof CreateSeriesB
   }
   await assertInsideDefaultWeek(tx, actor.branchId!, profile.id, slots, today);
   await assertAssigned(tx, body.member_id, profile.staff_id);
+  // A couples type: the named member is either partner of a live couple, and both must be this trainer's trainees (D224).
+  let memberIds = [body.member_id];
+  let coupleId: string | null = null;
+  if (type.kind === 'couples_session') {
+    const couple = await liveCoupleOf(tx, await loadViewer(tx, actor), body.member_id);
+    if (couple === undefined) throw new DomainError('NOT_FOUND');
+    if (couple === null) throw new DomainError('COUPLE_REQUIRED');
+    memberIds = [couple.memberA, couple.memberB];
+    coupleId = couple.coupleId;
+    await assertAssigned(tx, couple.memberA === body.member_id ? couple.memberB : couple.memberA, profile.staff_id);
+  }
 
-  await lockSeriesScope(tx, actor.branchId!, profile.id, body.member_id, profile.staff_id, today);
+  await lockSeriesScope(tx, actor.branchId!, profile.id, memberIds, profile.staff_id, today);
+  // a link or unlink waits for the member locks, so the couple read under them is the one that stays
+  if (coupleId !== null && (await liveCoupleOf(tx, await loadViewer(tx, actor), body.member_id))?.coupleId !== coupleId) {
+    throw new DomainError('COUPLE_REQUIRED');
+  }
   const saved = await tx.execute<{ series_id: string }>(sql`
     select series_id::text as series_id from app.save_standing_series(
       null::uuid, ${profile.id}::uuid, ${body.member_id}::uuid, ${body.appointment_type_id}::uuid,
@@ -432,7 +462,7 @@ export async function changeSeries(env: Env, seriesId: string | undefined, body:
   const today = localDateOf(await clock());
   await assertInsideDefaultWeek(tx, actor.branchId!, profile.id, slots, today);
 
-  await lockSeriesScope(tx, actor.branchId!, profile.id, current.member_id, current.trainer_staff_id, today);
+  await lockSeriesScope(tx, actor.branchId!, profile.id, membersOf(current), current.trainer_staff_id, today);
   const before = await seriesView(tx, current.id);
   const mode = body.booked_future ?? 'keep';
   const cancelled =
@@ -477,7 +507,7 @@ export async function stopSeries(env: Env, seriesId: string | undefined, body: z
   if (body.expected_version !== current.version) throw new VersionConflictError(current.version);
 
   const today = localDateOf(await clock());
-  await lockSeriesScope(tx, actor.branchId!, profile.id, current.member_id, current.trainer_staff_id, today);
+  await lockSeriesScope(tx, actor.branchId!, profile.id, membersOf(current), current.trainer_staff_id, today);
   const before = await seriesView(tx, current.id);
   const cancelled =
     (body.booked_future ?? 'keep') === 'cancel'

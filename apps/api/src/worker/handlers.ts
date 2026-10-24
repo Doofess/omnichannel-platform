@@ -113,7 +113,11 @@ const participants = (appt: { member_id: string; partner_member_id: string | nul
   appt.partner_member_id === null ? [appt.member_id] : [appt.member_id, appt.partner_member_id];
 
 /** What staff text calls the appointment's member(s): both names on a couples session. */
-async function subjectNames(tx: Tx, appt: AppointmentRow, branchId: string): Promise<string | null> {
+async function subjectNames(
+  tx: Tx,
+  appt: { member_id: string; partner_member_id: string | null },
+  branchId: string,
+): Promise<string | null> {
   const names: string[] = [];
   for (const id of participants(appt)) {
     const r = await resolveRecipient(tx, { memberId: id }, branchId);
@@ -507,17 +511,19 @@ const reminderDue: Handler = async (ctx) => {
 const standingSkipped: Handler = async (ctx) => {
   const { tx, event } = ctx;
   const seriesId = str(event.payload['series_id'], 'series_id');
-  const rows = await tx.execute<{ member_id: string; trainer_staff_id: string }>(sql`
-    select member_id::text as member_id, trainer_staff_id::text as trainer_staff_id
+  const rows = await tx.execute<{ member_id: string; partner_member_id: string | null; trainer_staff_id: string }>(sql`
+    select member_id::text as member_id, partner_member_id::text as partner_member_id,
+           trainer_staff_id::text as trainer_staff_id
     from app.standing_series where id = ${seriesId}::uuid and branch_id = ${event.branchId}::uuid`);
   const series = rows[0];
   if (series === undefined) throw new WorkerError('SERIES_NOT_FOUND');
-  const member = await resolveRecipient(tx, { memberId: series.member_id }, event.branchId);
-  if (member === null) return;
-  const ref = { memberId: series.member_id, providerStaffId: series.trainer_staff_id };
+  // a couples series names both members (D190: the trainer alone is told)
+  const names = await subjectNames(tx, series, event.branchId);
+  if (names === null) return;
+  const ref = { memberId: series.member_id, partnerMemberId: series.partner_member_id, providerStaffId: series.trainer_staff_id };
   if ((await staffMayHear(tx, series.trainer_staff_id, event.branchId, ref, ctx.now)) === null) return;
   await put(ctx, { staffId: series.trainer_staff_id }, 'standing_occurrence_skipped', {
-    member_name: member.displayName,
+    member_name: names,
     starts_at: instant(event.payload['starts_at'], 'starts_at'),
     reason: str(event.payload['reason'], 'reason') as StandingSkipReason,
   }, 'standing', { kind: 'standing_series', id: seriesId });
@@ -533,12 +539,12 @@ const standingOutsideHours: Handler = async (ctx) => {
   const seriesId = str(event.payload['series_id'], 'series_id');
   const appt = await appointmentOf(tx, appointmentId);
   if (appt.status !== 'confirmed') return;
-  const member = await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId);
-  if (member === null) return;
-  const ref = { memberId: appt.member_id, providerStaffId: appt.provider_staff_id };
+  const names = await subjectNames(tx, appt, event.branchId);
+  if (names === null) return;
+  const ref = { memberId: appt.member_id, partnerMemberId: appt.partner_member_id, providerStaffId: appt.provider_staff_id };
   if ((await staffMayHear(tx, appt.provider_staff_id, event.branchId, ref, ctx.now)) === null) return;
   await put(ctx, { staffId: appt.provider_staff_id }, 'standing_occurrence_outside_hours', {
-    member_name: member.displayName,
+    member_name: names,
     starts_at: Temporal.Instant.from(appt.starts_at),
   }, 'standing', { kind: 'standing_series', id: seriesId });
 };

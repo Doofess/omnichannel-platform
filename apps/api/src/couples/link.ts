@@ -195,7 +195,8 @@ export async function unlinkCouple(
   if (version === undefined) throw new DomainError('INTERNAL_ERROR');
   await tx.execute(sql`
     update app.member_records set couple_id = null where couple_id = ${coupleId}::uuid`);
-  // The couple's active standing series stop with 'couple_unlinked' once standing couples series exist (plan 15 Task 8).
+  // The couple's active standing series stop with 'couple_unlinked' (D189); a definer door only the unlinking staff may use.
+  await tx.execute(sql`select app.stop_couple_standing_series(${coupleId}::uuid)`);
 
   await outbox(tx, who, {
     coupleId,
