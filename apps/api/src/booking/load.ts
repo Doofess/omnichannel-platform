@@ -552,6 +552,11 @@ export type AppointmentRow = {
   credit_package_id: string | null;
   credit_package_expired_now: boolean | null;
   credit_returned: boolean;
+  /** The second member's side of a couples session (null package id: a manager override); false for other kinds. */
+  credit_partner_found: boolean;
+  credit_partner_package_id: string | null;
+  credit_partner_package_expired_now: boolean | null;
+  credit_partner_returned: boolean;
   outside_branch_hours: boolean | null;
   hours_revision: number | null;
 };
@@ -590,12 +595,20 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       a.duration_minutes::int as duration_minutes, a.status, a.version::int as version, a.cancel_reason,
       coalesce(a.created_by_staff_id, a.created_by_account_id)::text as created_by_actor_id,
       a.created_by_role,
-      case when app.ctx_role() = 'trainer' then app.actor_trains_member(a.member_id) else false end as trains_member,
+      case when app.ctx_role() = 'trainer'
+           then app.actor_trains_member(a.member_id)
+                or (a.partner_member_id is not null and app.actor_trains_member(a.partner_member_id))
+           else false end as trains_member,
       cons.id is not null as credit_found,
       cons.package_id::text as credit_package_id,
       (select p.expires_on < (${asOf.toString()}::timestamptz at time zone ${PILOT_TIME_ZONE})::date
          from app.workout_packages p where p.id = cons.package_id) as credit_package_expired_now,
       coalesce(exists (select 1 from app.credit_ledger r where r.reverses_entry_id = cons.id), false) as credit_returned,
+      pcons.id is not null as credit_partner_found,
+      pcons.package_id::text as credit_partner_package_id,
+      (select p.expires_on < (${asOf.toString()}::timestamptz at time zone ${PILOT_TIME_ZONE})::date
+         from app.workout_packages p where p.id = pcons.package_id) as credit_partner_package_expired_now,
+      coalesce(exists (select 1 from app.credit_ledger r where r.reverses_entry_id = pcons.id), false) as credit_partner_returned,
       case when app.ctx_role() <> 'member' and (app.ctx_role() = 'manager' or a.provider_staff_id = app.actor_staff_id())
            then app.appointment_outside_branch_hours(a) end as outside_branch_hours,
       case when app.ctx_role() <> 'member' and (app.ctx_role() = 'manager' or a.provider_staff_id = app.actor_staff_id())
@@ -604,8 +617,13 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
     from app.appointments a
     left join lateral (
       select l.id, l.package_id from app.credit_ledger l
-      where l.appointment_id = a.id and l.entry_kind in ('consume', 'override_consume')
-      order by l.created_at desc, l.id desc limit 1) cons on true`;
+      where l.appointment_id = a.id and l.member_id = a.member_id and l.entry_kind in ('consume', 'override_consume')
+      order by l.created_at desc, l.id desc limit 1) cons on true
+    left join lateral (
+      select l.id, l.package_id from app.credit_ledger l
+      where a.partner_member_id is not null and l.appointment_id = a.id and l.member_id = a.partner_member_id
+        and l.entry_kind in ('consume', 'override_consume')
+      order by l.created_at desc, l.id desc limit 1) pcons on true`;
 }
 
 /** Appointments the actor can see (RLS), filtered, in (starts_at, id) order, keyset-paged. */

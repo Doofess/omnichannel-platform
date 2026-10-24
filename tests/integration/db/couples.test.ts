@@ -960,3 +960,71 @@ describe('standing series columns', () => {
     expect(String(def?.['d'])).toContain('couple_unlinked');
   });
 });
+
+// Plan 15, Task 6: a couples session can mix a package-funded side and an override-funded side, and the actor's one
+// "give the workout back" choice can be false while the override is still reversed (D142).
+describe('cancelling a couples session (ledger returns)', () => {
+  /** Cancels as the trainer with the given choice, then writes the given reversal for `member` inside the same transaction. */
+  async function cancelAndReverse(
+    w: World,
+    appointmentId: string,
+    member: string,
+    cancelReturnCredit: boolean,
+    kind: 'return' | 'override_return',
+  ): Promise<void> {
+    const [debit] = await owner`
+      select id::text as id, package_id::text as package_id, override_id::text as override_id
+      from app.credit_ledger where appointment_id = ${appointmentId} and member_id = ${member}
+        and entry_kind in ('consume', 'override_consume')`;
+    const operationId = await seedOperation(w.b);
+    await asApi(ctxOf(w.b, w.trainer), async (tx) => {
+      await tx`
+        update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
+          cancel_return_credit = ${cancelReturnCredit} where id = ${appointmentId}`;
+      if (kind === 'return') {
+        await tx`update app.workout_packages set used = used - 1 where id = ${debit?.['package_id'] as string} and used > 0`;
+      }
+      const actor = await actorColumns(tx, { account: w.trainer.accountId, staff: w.trainer.staffId, role: 'trainer' });
+      await tx`
+        insert into app.credit_ledger
+          (organization_id, branch_id, member_id, package_id, override_id, appointment_id, entry_kind, delta,
+           reverses_entry_id, reason, actor_user_id, actor_staff_id, actor_role, operation_id)
+        values (${w.b.orgId}, ${w.b.branchId}, ${member}, ${(debit?.['package_id'] as string | null) ?? null},
+                ${(debit?.['override_id'] as string | null) ?? null}, ${appointmentId}, ${kind}, 1,
+                ${debit?.['id'] as string}, 'cancel', ${actor.account}, ${actor.staff}, ${actor.role}, ${operationId})`;
+    });
+  }
+
+  it('an override_return commits although the choice was to keep the package debit', async () => {
+    const w = await world();
+    const pk = await packagesOf(w);
+    const id = await bookCouples(w, pk, { a: 'couples', b: 'override' });
+    await cancelAndReverse(w, id, w.B.memberId, false, 'override_return');
+    const [row] = await owner`
+      select count(*)::int as n from app.credit_ledger where appointment_id = ${id} and entry_kind = 'override_return'`;
+    expect(row?.['n']).toBe(1);
+  });
+
+  it('a package return still needs the choice to give the workout back', async () => {
+    const w = await world();
+    const pk = await packagesOf(w);
+    const id = await bookCouples(w, pk, { a: 'couples', b: 'override' });
+    await expectRule(cancelAndReverse(w, id, w.A.memberId, false, 'return'), 'LEDGER_MISMATCH');
+    await cancelAndReverse(w, id, w.A.memberId, true, 'return');
+    expect(await used(pk.couples[w.A.memberId] as string)).toBe(0);
+  });
+
+  it('a trainer session keeps the rule: an override_return needs the choice true', async () => {
+    const w = await world();
+    const operationId = await seedOperation(w.b);
+    const id = (await owner.begin(async (tx) => {
+      const appointmentId = await insertAppointment(tx, w.b, {
+        memberId: w.A.memberId, staffId: w.trainer.staffId, profileId: w.profileId, typeId: w.personalTypeId,
+        periodId: w.periodId, startsAt: at('12:00'), minutes: 60, accountId: w.trainer.accountId, role: 'trainer',
+      });
+      await overrideDebit(tx, w, w.A.memberId, appointmentId, operationId);
+      return appointmentId;
+    })) as string;
+    await expectRule(cancelAndReverse(w, id, w.A.memberId, false, 'override_return'), 'LEDGER_MISMATCH');
+  });
+});

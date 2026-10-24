@@ -50,22 +50,35 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
     allowed_actions: allowedActions(actorOf(viewer, row), factsOf(row), now),
   };
 
-  if (row.kind === 'trainer_session' && row.credit_found) {
+  if (isWorkoutKind(row.kind)) {
     // Where the credit came from and whether it came back; never the reason of an override.
     // D133: after a reassignment the package details belong to the new trainer; a retained (history) read keeps
     // only where the credit came from and whether it came back.
-    if (history) {
-      out['credit'] = { source: row.credit_package_id === null ? 'manager_override' : 'package', returned: row.credit_returned };
-    } else {
-      out['credit'] =
-        row.credit_package_id === null
-          ? { source: 'manager_override', package_expired_now: false, returned: row.credit_returned }
-          : {
-              source: 'package',
-              package_id: row.credit_package_id,
-              package_expired_now: row.credit_package_expired_now === true,
-              returned: row.credit_returned,
-            };
+    const first = creditOf(
+      { found: row.credit_found, packageId: row.credit_package_id, expiredNow: row.credit_package_expired_now, returned: row.credit_returned },
+      history,
+    );
+    if (row.kind === 'couples_session') {
+      // A couples session has one credit entry per partner. `credit` is the first member's side and `partner_credit` the
+      // second's; staff see both. A member sees only their own side, as `credit` (the other's funding is theirs, D225).
+      const second = creditOf(
+        {
+          found: row.credit_partner_found,
+          packageId: row.credit_partner_package_id,
+          expiredNow: row.credit_partner_package_expired_now,
+          returned: row.credit_partner_returned,
+        },
+        history,
+      );
+      if (isMember) {
+        const own = viewer.memberId !== null && viewer.memberId === row.partner_member_id ? second : first;
+        if (own !== undefined) out['credit'] = own;
+      } else {
+        if (first !== undefined) out['credit'] = first;
+        if (second !== undefined) out['partner_credit'] = second;
+      }
+    } else if (first !== undefined) {
+      out['credit'] = first;
     }
   }
   if (!isMember) {
@@ -77,4 +90,14 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
     if (row.hours_revision !== null) out['hours_revision'] = row.hours_revision;
   }
   return out;
+}
+
+type CreditSide = { found: boolean; packageId: string | null; expiredNow: boolean | null; returned: boolean };
+
+function creditOf(side: CreditSide, history: boolean): Record<string, unknown> | undefined {
+  if (!side.found) return undefined;
+  if (history) return { source: side.packageId === null ? 'manager_override' : 'package', returned: side.returned };
+  return side.packageId === null
+    ? { source: 'manager_override', package_expired_now: false, returned: side.returned }
+    : { source: 'package', package_id: side.packageId, package_expired_now: side.expiredNow === true, returned: side.returned };
 }

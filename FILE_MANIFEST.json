@@ -85,8 +85,8 @@
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
-      "bytes": 9222,
-      "sha256": "e03952e7fb124695af2381bf351c82894b94b7ffe2353906bb2d26cb870bed46"
+      "bytes": 11466,
+      "sha256": "2a4388a2c0dd5ed475f0edc28fce877005bfed6461db6bee62b757dd5d8d9d5f"
     },
     {
       "path": "apps/api/src/booking/containment.ts",
@@ -95,13 +95,13 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 30946,
-      "sha256": "885599980a6335cde4f57144276954e857c82d5c4a8230ebc60dbefdf0c480d7"
+      "bytes": 32152,
+      "sha256": "8c29e77c599591824ad64e0aa6a8796c244b0a12c1c70e24458f86b67a985a3b"
     },
     {
       "path": "apps/api/src/booking/move.ts",
-      "bytes": 16901,
-      "sha256": "9a454812a136eafbcaf8e652696527ba6a9c436f4b33b1d72a8bab539f57ca92"
+      "bytes": 17867,
+      "sha256": "3163933a608b1a1906c69755e32cf5285c36631ae2fbe6b1aa464646f133110e"
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
@@ -110,8 +110,8 @@
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 3823,
-      "sha256": "e8437d45b3af94f6692b308e7d90ce7e3207ea8dd0a90bd9c3116ee7ae91a2b9"
+      "bytes": 5010,
+      "sha256": "ffa2995cb59ab86c1675a5f9e166ed98d089ac827a34e2208956366efe1b1853"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",

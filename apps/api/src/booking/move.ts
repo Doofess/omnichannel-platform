@@ -3,6 +3,7 @@ import {
   DomainError,
   PILOT_TIME_ZONE,
   assertCan,
+  isWorkoutKind,
   localInstant,
   memberConflicts,
   type Actor,
@@ -14,7 +15,15 @@ import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, OverlapConfirmationRequiredError, VersionConflictError } from '../http/problem.js';
 import { compareIds, containingWindow, lockScope, periodIdsForRange } from './containment.js';
-import { getAppointment, loadProfile, loadViewer, memberBusy, type AppointmentRow, type Viewer } from './load.js';
+import {
+  getAppointment,
+  loadProfile,
+  loadViewer,
+  memberBusy,
+  type AppointmentRow,
+  type MemberBusyRow,
+  type Viewer,
+} from './load.js';
 import { overlapToken, overlapTokenMatches } from './overlap-token.js';
 
 // POST /appointments/{id}/move and PATCH /appointments/{id}/duration (plan 3, Task 7; spec 4.3). Both are one change of
@@ -27,6 +36,11 @@ import { overlapToken, overlapTokenMatches } from './overlap-token.js';
 // the row's provider. The database lets a trainer write those rows only for an appointment they provide (a hand-off
 // leaves the row with the target trainer), so a trainer cannot enqueue notices about another trainer's session. The
 // version they carry is the one the update produces (the touch trigger adds exactly 1, verified after the update).
+//
+// A couples session (plan 15, Task 6) is one appointment of two members: both are locked in ascending member id before
+// the row, both are checked for overlaps (one confirmation covers the pair, D123), and a hand-off (D136) moves the
+// session while both partners' trainer assignments stay. Neither partner's activity nor their packages' expiry is
+// consulted: an existing session may move (D135, D148), and its debits stay.
 
 const GRID_MINUTES = 30;
 
@@ -119,7 +133,9 @@ async function change(
   );
   if (source[0] === undefined) throw new DomainError('NOT_FOUND');
   const sourcePeriod = source[0].period_id;
-  const firstKind = first.kind === 'trainer_session' ? 'trainer' : 'consultant';
+  const firstKind = isWorkoutKind(first.kind) ? 'trainer' : 'consultant';
+  // the stored first member (the smaller id) and, for a couples session, the second: locked in this order
+  const members = first.partner_member_id === null ? [first.member_id] : [first.member_id, first.partner_member_id].sort(compareIds);
   const targetPeriods = async (from: AppointmentRow): Promise<string[]> => {
     // a malformed start, an unknown provider: nothing to pre-lock; the checks below refuse the request
     const profile = await loadProfile(tx, branchId, targetProvider, firstKind);
@@ -134,7 +150,7 @@ async function change(
     return periodIdsForRange(tx, branchId, profile.profile_id, range.startsAt, range.endsAt);
   };
   const toLock = [...new Set([sourcePeriod, ...(await targetPeriods(first))])].sort(compareIds);
-  for (const periodId of toLock) await lockScope(tx, first.member_id, targetProvider, periodId);
+  for (const periodId of toLock) for (const memberId of members) await lockScope(tx, memberId, targetProvider, periodId);
   const locked = await tx.execute<{ id: string; period_id: string; version: number }>(
     sql`select a.id::text as id, a.availability_period_id::text as period_id, a.version::int as version
         from app.appointments a where a.id = ${id}::uuid for update`,
@@ -173,11 +189,11 @@ async function change(
   }
 
   // ---- the provider. Only a trainer handing over their own session, or a manager, changes it, and only for a trainer
-  // session (other provider changes stay Q14); the target must be a bookable trainer of the branch (C2).
-  const providerKind = row.kind === 'trainer_session' ? 'trainer' : 'consultant';
+  // workout session (other provider changes stay Q14); the target must be a bookable trainer of the branch (C2).
+  const providerKind = isWorkoutKind(row.kind) ? 'trainer' : 'consultant';
   const profile = await loadProfile(tx, branchId, targetProvider, providerKind);
   if (handOff) {
-    if (row.kind !== 'trainer_session' || (viewer.role !== 'trainer' && viewer.role !== 'manager')) {
+    if (!isWorkoutKind(row.kind) || (viewer.role !== 'trainer' && viewer.role !== 'manager')) {
       throw new DomainError('FORBIDDEN');
     }
     if (!body.confirmed) invalid('confirmed', 'A hand-off needs confirmation.');
@@ -217,8 +233,15 @@ async function change(
   const afterLocks = await clock();
   const originalPast = judgeTime(afterLocks);
 
-  // ---- the member's other appointments (D123). The moved row's own range never counts against itself.
-  const overlapping = await memberBusy(tx, row.member_id, startsAt, endsAt, id);
+  // ---- the member's other appointments (D123), and the second member's for a couples session: one confirmation covers
+  // the pair. The moved row's own range never counts against itself.
+  const overlapping: MemberBusyRow[] = await memberBusy(tx, row.member_id, startsAt, endsAt, id);
+  if (row.partner_member_id !== null) {
+    for (const r of await memberBusy(tx, row.partner_member_id, startsAt, endsAt, id)) {
+      if (!overlapping.some((o) => o.id === r.id)) overlapping.push(r);
+    }
+    overlapping.sort((x, y) => (x.starts_at < y.starts_at ? -1 : x.starts_at > y.starts_at ? 1 : compareIds(x.id, y.id)));
+  }
   const hits = new Set(
     memberConflicts(
       overlapping.map((r) => ({
@@ -236,6 +259,7 @@ async function change(
     const scope = {
       branchId,
       memberId: row.member_id,
+      partnerId: row.partner_member_id,
       providerStaffId: targetProvider,
       startsAt,
       endsAt,
@@ -273,6 +297,7 @@ async function change(
   const payload = JSON.stringify({
     appointment_id: id,
     member_id: row.member_id,
+    ...(row.partner_member_id === null ? {} : { partner_member_id: row.partner_member_id }),
     before,
     after,
     ...(handOff ? { hand_off: { from_provider_staff_id: row.provider_staff_id, to_provider_staff_id: targetProvider } } : {}),
