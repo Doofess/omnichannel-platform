@@ -367,3 +367,59 @@ describe('member.trainer_reassigned outbox event', () => {
     }
   });
 });
+
+describe('app.member_notice_subject_form (D149)', () => {
+  const formFor = (b: Branch, actor: Actor, memberId: string) =>
+    asApi(ctxOf(b, actor), async (tx) => {
+      const [row] = await tx`select app.member_notice_subject_form(${memberId}::uuid) as form`;
+      return row!['form'] as string | null;
+    });
+
+  it('answers the account form, then the customer form, for staff who see the member, and NULL for staff who do not', async () => {
+    const b = await seedBranch();
+    const member = await seedMemberActor(b);
+    const trainer = await staffOf(b, 'trainer');
+    const stranger = await staffOf(b, 'trainer');
+    const receptionist = await staffOf(b, 'receptionist');
+    await owner`
+      insert into app.provider_profiles (organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
+      values (${b.orgId}, ${b.branchId}, ${trainer.staffId!}, 'trainer', true, false)`;
+    await owner`
+      insert into app.trainer_assignments
+        (organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_role)
+      values (${b.orgId}, ${b.branchId}, ${member.memberId}, ${trainer.staffId!}, now() - interval '1 day', 'seed', 'manager')`;
+    const [row] = await owner`select customer_id::text as c from app.member_records where id = ${member.memberId}`;
+    const customerId = row!['c'] as string;
+
+    await owner`update app.customers set form_of_address = 'masculine' where id = ${customerId}`;
+    await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${member.accountId}`;
+    expect(await formFor(b, trainer, member.memberId)).toBe('feminine'); // the account form wins
+    expect(await formFor(b, receptionist, member.memberId)).toBe('feminine');
+    await owner`update app.app_accounts set form_of_address = null where id = ${member.accountId}`;
+    expect(await formFor(b, trainer, member.memberId)).toBe('masculine'); // the customer form is the fallback
+    await owner`update app.customers set form_of_address = null where id = ${customerId}`;
+    expect(await formFor(b, trainer, member.memberId)).toBeNull();
+
+    // a trainer who does not see the member learns nothing
+    await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${member.accountId}`;
+    expect(await formFor(b, stranger, member.memberId)).toBeNull();
+    // the member themself is no staff actor
+    expect(await formFor(b, member, member.memberId)).toBeNull();
+  });
+
+  it('answers NULL for a member of another branch', async () => {
+    const b = await seedBranch();
+    const other = await seedBranch();
+    const foreign = await seedMemberActor(other);
+    await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${foreign.accountId}`;
+    const manager = await staffOf(b, 'manager');
+    expect(await formFor(b, manager, foreign.memberId)).toBeNull();
+  });
+
+  it('is executable by app_api and not by PUBLIC', async () => {
+    const [row] = await owner`
+      select has_function_privilege('app_api', 'app.member_notice_subject_form(uuid)', 'EXECUTE') as api,
+             has_function_privilege('public', 'app.member_notice_subject_form(uuid)', 'EXECUTE') as pub`;
+    expect(row).toMatchObject({ api: true, pub: false });
+  });
+});

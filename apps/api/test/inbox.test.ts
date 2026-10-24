@@ -214,6 +214,39 @@ describe('GET /branches/:branch_id/me/notifications', () => {
     expect(slash['body']).toContain('קבע/ה');
   });
 
+  it("a trainer's notice about a member (target_kind member) uses the member's form for the Hebrew words about them", async () => {
+    const m = await newMember();
+    const [found] = (await owner`select customer_id::text as c from app.member_records where id = ${m.memberId}`) as unknown as { c: string }[];
+    await owner`update app.customers set form_of_address = null where id = ${found!.c}`;
+    await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${m.accountId}`;
+    const n = await put({
+      staff: w.trainerA.staffId,
+      key: 'trainee_assigned_to_you',
+      args: { member_name: 'Noa' },
+      target: { kind: 'member', id: m.memberId },
+    });
+    const fem = (await call('GET', `/me/notifications/${n}`, w.trainerA, 'trainer')).body['data'];
+    expect(fem['title']).toBe('מתאמנת חדשה');
+    expect(fem['body']).toBe('Noa שובצה אליך לאימונים אישיים.');
+    expect(fem['target']).toEqual({ kind: 'member', id: m.memberId });
+    // the list renders it the same way
+    const listed = (await list(w.trainerA, 'trainer')).body['data'] as Json[];
+    expect(listed.find((r) => r['id'] === n)!['body']).toBe('Noa שובצה אליך לאימונים אישיים.');
+    await owner`update app.app_accounts set form_of_address = 'masculine' where id = ${m.accountId}`;
+    expect((await call('GET', `/me/notifications/${n}`, w.trainerA, 'trainer')).body['data']['title']).toBe('מתאמן חדש');
+    await owner`update app.app_accounts set form_of_address = null where id = ${m.accountId}`;
+    expect((await call('GET', `/me/notifications/${n}`, w.trainerA, 'trainer')).body['data']['title']).toBe('מתאמן/ת חדש/ה');
+    // a trainer who cannot see the member gets the slash form and learns nothing
+    const lost = await put({
+      staff: w.trainerB.staffId,
+      key: 'trainee_assigned_to_you',
+      args: { member_name: 'Noa' },
+      target: { kind: 'member', id: m.memberId },
+    });
+    await owner`update app.app_accounts set form_of_address = 'feminine' where id = ${m.accountId}`;
+    expect((await call('GET', `/me/notifications/${lost}`, w.trainerB, 'trainer')).body['data']['title']).toBe('מתאמן/ת חדש/ה');
+  });
+
   it('inactive member can list', async () => {
     const m = await newMember();
     await owner`update app.member_records set active = false where id = ${m.memberId}`;

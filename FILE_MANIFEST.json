@@ -205,8 +205,8 @@
     },
     {
       "path": "apps/api/src/routes/inbox.ts",
-      "bytes": 8064,
-      "sha256": "7078b00335f9d0c8eb10824e7b9244f8a90b54bd74b4989018dbe39c502d5518"
+      "bytes": 8515,
+      "sha256": "a2aa7823e228357fe18f0a87783863bea8de1c3fa7c30db484df8af9864e58ad"
     },
     {
       "path": "apps/api/src/routes/me.ts",
@@ -265,8 +265,8 @@
     },
     {
       "path": "apps/api/src/worker/push.ts",
-      "bytes": 25886,
-      "sha256": "2736cdd000587b6de4c660ce5f662e8cd42e0d2d3779f7d4e73edba2d61fb510"
+      "bytes": 25663,
+      "sha256": "b88a162002aeb834d6234dd0ec60aa0dfa6ab43d55b71fcf136057a6ca00a35d"
     },
     {
       "path": "apps/api/src/worker/recipients.ts",
@@ -330,8 +330,8 @@
     },
     {
       "path": "apps/api/test/inbox.test.ts",
-      "bytes": 16751,
-      "sha256": "c3a6b2581c8e1c5f915baefadb94cf510772a14106b3a3d01f0cb2c1595a770b"
+      "bytes": 18678,
+      "sha256": "00cd4ef4324f57bf146d8d0bfd99037d6d2bf7358ce033bd9989a31e31645b4a"
     },
     {
       "path": "apps/api/test/me.test.ts",
@@ -415,8 +415,8 @@
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
-      "bytes": 47256,
-      "sha256": "ccdc70423dcdd34f9d565b18b8eeda93cd8f9f17c454129576cb07846429b62c"
+      "bytes": 48153,
+      "sha256": "3461b2604b92a55f48f88d2439f4ac5641f86688f414aee2309f6c6bfe9a9b26"
     },
     {
       "path": "apps/api/test/worker-reminders.test.ts",

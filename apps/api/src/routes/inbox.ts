@@ -59,15 +59,26 @@ async function loadReader(tx: Tx): Promise<Reader> {
   };
 }
 
-/** The member's form for staff text about an appointment (D149); absent when the staff actor may not see the member. */
+/** Key of a subject form: the two target kinds could in principle share an id, so the kind is part of the key. */
+const subjectKey = (kind: string, id: string): string => `${kind}:${id}`;
+
+/**
+ * The member's form for staff text about an appointment, or about the member (D149); absent when the staff actor may not
+ * see the member.
+ */
 async function subjectForms(tx: Tx, rows: readonly Row[]): Promise<Map<string, Form>> {
-  const targets = [...new Set(rows.filter((r) => r.for_staff && r.target_kind === 'appointment').map((r) => r.target_id))];
   const out = new Map<string, Form>();
-  if (targets.length === 0) return out;
-  const found = await tx.execute<{ id: string; form: string | null }>(sql`
-    select t.id::text as id, app.notice_subject_form(t.id) as form
-    from unnest(array[${sql.join(targets.map((t) => sql`${t}::uuid`), sql`, `)}]) as t(id)`);
-  for (const f of found) if (f.form !== null) out.set(f.id, formFromAccount(f.form));
+  for (const [kind, fn] of [
+    ['appointment', sql`app.notice_subject_form`],
+    ['member', sql`app.member_notice_subject_form`],
+  ] as const) {
+    const targets = [...new Set(rows.filter((r) => r.for_staff && r.target_kind === kind).map((r) => r.target_id))];
+    if (targets.length === 0) continue;
+    const found = await tx.execute<{ id: string; form: string | null }>(sql`
+      select t.id::text as id, ${fn}(t.id) as form
+      from unnest(array[${sql.join(targets.map((t) => sql`${t}::uuid`), sql`, `)}]) as t(id)`);
+    for (const f of found) if (f.form !== null) out.set(subjectKey(kind, f.id), formFromAccount(f.form));
+  }
   return out;
 }
 
@@ -78,7 +89,9 @@ function project(row: Row, reader: Reader, subject: Map<string, Form>): Record<s
       row.template_key as TemplateKey,
       reviveArgs(row.template_args) as never,
       { language: reader.language, form: row.for_staff ? reader.staffForm : reader.memberForm },
-      row.for_staff && row.target_kind === 'appointment' ? subject.get(row.target_id) : undefined,
+      row.for_staff && (row.target_kind === 'appointment' || row.target_kind === 'member')
+        ? subject.get(subjectKey(row.target_kind, row.target_id))
+        : undefined,
     );
   } catch {
     // a row whose template cannot be rendered stays listed (and markable as read) with empty text
