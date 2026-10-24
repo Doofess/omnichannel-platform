@@ -509,6 +509,12 @@ const trainerReassigned: Handler = async (ctx) => {
   }
 };
 
+/**
+ * couple.linked / couple.unlinked (plan 15): recorded for the audit trail and later consumers; nothing is sent. Without a
+ * handler the worker would fail the event as UNKNOWN_EVENT_KIND and retry it.
+ */
+const coupleRecorded: Handler = async () => {};
+
 export const HANDLERS: Handlers = {
   'appointment.created': created,
   'appointment.moved': changed,
@@ -520,4 +526,6 @@ export const HANDLERS: Handlers = {
   'standing.occurrence_skipped': standingSkipped,
   'standing.occurrence_outside_hours': standingOutsideHours,
   'member.trainer_reassigned': trainerReassigned,
+  'couple.linked': coupleRecorded,
+  'couple.unlinked': coupleRecorded,
 };

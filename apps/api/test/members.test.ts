@@ -266,6 +266,10 @@ describe('read', () => {
       admission_state: 'registered',
       assigned_trainer: { staff_id: w.trainerA.staffId, display_name: trainerName },
       credit: { available: left, expired_unused: 0, override_consumptions: 0 },
+      // plan 15: no partner, and the couples credit is a separate (empty) figure
+      couple_id: null,
+      partner: null,
+      couples_credit: { available: 0, expired_unused: 0, override_consumptions: 0 },
     });
     expectProblem(await read(w, w.mA, 'member', w.mOther.memberId), 404, 'NOT_FOUND');
     expectProblem(await read(w, w.mA, 'member', randomUUID()), 404, 'NOT_FOUND');
@@ -276,6 +280,7 @@ describe('read', () => {
     const r = await read(w, w.receptionist, 'receptionist', w.mA.memberId);
     expect(r.status).toBe(200);
     expect(r.body['data']['credit']).toBeNull();
+    expect(r.body['data']['couples_credit']).toBeNull();
     expect(r.body['data']['phone_e164']).toMatch(/^\+/);
     for (const [role, actor] of [['consultant', w.consultant], ['manager', w.manager]] as const) {
       const res = await read(w, actor, role, w.mA.memberId);

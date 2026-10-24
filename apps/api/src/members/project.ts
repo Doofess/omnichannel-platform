@@ -1,4 +1,4 @@
-import type { Member } from '@omni/api-contract';
+import type { CouplePartner, Member } from '@omni/api-contract';
 import { DomainError, creditSummary, memberActiveOn, type FundingPackage } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
@@ -20,12 +20,14 @@ export type MemberCardRow = {
   version: number;
   trainer_id: string | null;
   trainer_name: string | null;
+  couple_id: string | null;
 };
 
 export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_id, c.display_name, c.form_of_address,
   m.phone_e164, m.active, m.membership_expires_on::text as membership_expires_on, m.admission_state,
   m.version::int as version, ta.trainer_staff_id::text as trainer_id,
-  (select s.display_name from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_name`;
+  (select s.display_name from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_name,
+  m.couple_id::text as couple_id`;
 
 /** The member's customer and current trainer assignment (database clock), the base of every member query. */
 export const MEMBER_FROM = sql`app.member_records m
@@ -35,11 +37,18 @@ export const MEMBER_FROM = sql`app.member_records m
     where a.member_id = m.id and a.valid_from <= now() and (a.valid_until is null or a.valid_until > now())
     order by a.valid_from desc limit 1) ta on true`;
 
-/** The wire body of a member; `credit` is null where the actor may not see it. */
+/** Credit over the member's personal packages and over their couples packages (plan 15). */
+export type CreditPair = { credit: Member['credit']; couplesCredit: Member['credit'] };
+
+/**
+ * The wire body of a member; the credits are null where the actor may not see them. `partner` is the live partner's name,
+ * which a member viewer gets only from app.member_partner() (D225).
+ */
 export function projectMember(
   row: MemberCardRow,
   today: Temporal.PlainDate,
-  credit: Member['credit'],
+  credits: CreditPair,
+  partner: CouplePartner | null,
 ): Member {
   const expiry = row.membership_expires_on === null ? null : Temporal.PlainDate.from(row.membership_expires_on);
   return {
@@ -55,7 +64,10 @@ export function projectMember(
     admission_state: row.admission_state,
     assigned_trainer:
       row.trainer_id === null ? null : { staff_id: row.trainer_id, display_name: row.trainer_name ?? '' },
-    credit,
+    credit: credits.credit,
+    couples_credit: credits.couplesCredit,
+    couple_id: row.couple_id,
+    partner,
     version: row.version,
   };
 }
@@ -97,29 +109,69 @@ export async function loadMemberViews(
   }
   const withCredit = visible.filter((r) => seesCredit(viewer, r));
   const credit = await creditOf(tx, withCredit.map((r) => r.id), today);
-  return visible.map((r) => projectMember(r, today, credit.get(r.id) ?? null));
+  const partners = await partnersOf(tx, viewer, visible);
+  return visible.map((r) =>
+    projectMember(r, today, credit.get(r.id) ?? { credit: null, couplesCredit: null }, partners.get(r.id) ?? null),
+  );
 }
 
-async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDate): Promise<Map<string, NonNullable<Member['credit']>>> {
-  const out = new Map<string, NonNullable<Member['credit']>>();
+/**
+ * The live partner of each linked member. A member viewer never reads the partner's card, customer or packages (D225):
+ * the name comes only from app.member_partner() (definer), and only for themselves. Staff read both members normally.
+ */
+async function partnersOf(tx: Tx, viewer: Viewer, rows: readonly MemberCardRow[]): Promise<Map<string, CouplePartner>> {
+  const out = new Map<string, CouplePartner>();
+  const linked = rows.filter((r) => r.couple_id !== null);
+  if (linked.length === 0) return out;
+  if (viewer.role === 'member') {
+    const [p] = await tx.execute<{ member_id: string; display_name: string }>(sql`
+      select member_id::text as member_id, display_name from app.member_partner()`);
+    if (p !== undefined && viewer.memberId !== null) {
+      out.set(viewer.memberId, { member_id: p.member_id, display_name: p.display_name });
+    }
+    return out;
+  }
+  const list = sql.join(linked.map((r) => sql`${r.id}::uuid`), sql`, `);
+  const found = await tx.execute<{ member_id: string; partner_id: string; display_name: string }>(sql`
+    select m.id::text as member_id, p.id::text as partner_id, c.display_name
+    from app.member_records m
+    join app.member_records p
+      on p.organization_id = m.organization_id and p.branch_id = m.branch_id and p.couple_id = m.couple_id and p.id <> m.id
+    join app.customers c on c.id = p.customer_id
+    where m.id in (${list})`);
+  for (const f of found) out.set(f.member_id, { member_id: f.partner_id, display_name: f.display_name });
+  return out;
+}
+
+async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDate): Promise<Map<string, CreditPair>> {
+  const out = new Map<string, CreditPair>();
   if (ids.length === 0) return out;
   const list = sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `);
-  const packages = await tx.execute<{ member_id: string; id: string; count: number; used: number; expires_on: string | null }>(sql`
-    select p.member_id::text as member_id, p.id::text as id, p.count::int as count, p.used::int as used,
+  const packages = await tx.execute<{
+    member_id: string;
+    id: string;
+    kind: string;
+    count: number;
+    used: number;
+    expires_on: string | null;
+  }>(sql`
+    select p.member_id::text as member_id, p.id::text as id, p.kind, p.count::int as count, p.used::int as used,
            p.expires_on::text as expires_on
     from app.workout_packages p where p.member_id in (${list})`);
-  const overrides = await tx.execute<{ member_id: string; n: number }>(sql`
-    select l.member_id::text as member_id,
+  // An override is a couples one when its appointment is a couples session; a hidden or missing appointment counts as personal.
+  const overrides = await tx.execute<{ member_id: string; couples: boolean; n: number }>(sql`
+    select l.member_id::text as member_id, coalesce(a.kind = 'couples_session', false) as couples,
            (count(*) filter (where l.entry_kind = 'override_consume')
             - count(*) filter (where l.entry_kind = 'override_return'))::int as n
     from app.credit_ledger l
+    left join app.appointments a on a.id = l.appointment_id
     where l.member_id in (${list}) and l.entry_kind in ('override_consume', 'override_return')
-    group by l.member_id`);
+    group by l.member_id, coalesce(a.kind = 'couples_session', false)`);
   const byMember = new Map<string, FundingPackage[]>();
   for (const p of packages) {
     const entry: FundingPackage = {
       id: p.id,
-      kind: 'personal',
+      kind: p.kind === 'couples' ? 'couples' : 'personal',
       count: p.count,
       used: p.used,
       expiresOn: p.expires_on === null ? null : Temporal.PlainDate.from(p.expires_on),
@@ -127,10 +179,18 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
     };
     byMember.set(p.member_id, [...(byMember.get(p.member_id) ?? []), entry]);
   }
-  const overrideCount = new Map(overrides.map((o) => [o.member_id, o.n]));
+  const overrideCount = new Map(overrides.map((o) => [`${o.member_id}:${o.couples}`, o.n]));
   for (const id of ids) {
-    const s = creditSummary(byMember.get(id) ?? [], today);
-    out.set(id, { available: s.available, expired_unused: s.expiredUnused, override_consumptions: overrideCount.get(id) ?? 0 });
+    const owned = byMember.get(id) ?? [];
+    const figures = (kind: 'personal' | 'couples'): NonNullable<Member['credit']> => {
+      const s = creditSummary(owned, today, kind);
+      return {
+        available: s.available,
+        expired_unused: s.expiredUnused,
+        override_consumptions: overrideCount.get(`${id}:${kind === 'couples'}`) ?? 0,
+      };
+    };
+    out.set(id, { credit: figures('personal'), couplesCredit: figures('couples') });
   }
   return out;
 }

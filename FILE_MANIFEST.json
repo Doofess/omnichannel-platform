@@ -45,8 +45,8 @@
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 4867,
-      "sha256": "98f297a5ff3f23eb1b86b58dc13b9db8617021311e54d11c4aeb17fc1b788748"
+      "bytes": 5059,
+      "sha256": "1c3e57571d430c58af709de9ea81eee77251391656b6eef924a7015e731af7f1"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -245,8 +245,8 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 28043,
-      "sha256": "30bb642eac93f69ad984028660bc3e7367e4db8c1cb4ad91fcc12dde58611591"
+      "bytes": 28374,
+      "sha256": "ad862712af8ba71e30a88f66d92d407679300e49d72e50b24d90d59d42bc347a"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -1445,8 +1445,8 @@
     },
     {
       "path": "apps/api/test/contract-responses.test.ts",
-      "bytes": 11757,
-      "sha256": "783d3d9e063f08eb4bd01d317683b790b92f1a29142024b96b9471d9e668c73e"
+      "bytes": 17373,
+      "sha256": "343369e9b979ab2e916023d150d0a1f4cf4615b464ddc4fbd8c1172ca290b8f6"
     },
     {
       "path": "apps/api/test/env.test.ts",
@@ -1930,8 +1930,8 @@
     },
     {
       "path": "packages/api-contract/src/index.ts",
-      "bytes": 94,
-      "sha256": "4c3d15f6758cb398e9f3124295a9ad9d7797fe3dc5b343227fea1cc75e59f982"
+      "bytes": 154,
+      "sha256": "301c1b2460d5c90a875f56d1006dec7f40dc58222f83433a0682dc09aae53113"
     },
     {
       "path": "packages/api-contract/src/requests.ts",

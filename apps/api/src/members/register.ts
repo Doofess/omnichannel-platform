@@ -73,11 +73,16 @@ export async function registerMember(
       version: 1,
       trainer_id: null,
       trainer_name: null,
+      couple_id: null,
     },
     today,
     // a new member has no packages; a receptionist and a trainer who is not their trainer never see credit (D133)
     actor.role === 'consultant' || actor.role === 'manager'
-      ? { available: 0, expired_unused: 0, override_consumptions: 0 }
-      : null,
+      ? {
+          credit: { available: 0, expired_unused: 0, override_consumptions: 0 },
+          couplesCredit: { available: 0, expired_unused: 0, override_consumptions: 0 },
+        }
+      : { credit: null, couplesCredit: null },
+    null,
   );
 }

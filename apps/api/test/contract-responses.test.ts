@@ -68,6 +68,8 @@ const strict = {
   member: Member.extend({
     assigned_trainer: Member.shape.assigned_trainer.unwrap().strict().nullable(),
     credit: Member.shape.credit.unwrap().strict().nullable(),
+    couples_credit: Member.shape.couples_credit.unwrap().strict().nullable(),
+    partner: Member.shape.partner.unwrap().strict().nullable(),
   }).strict(),
   package: Package.strict(),
   creditEntry: CreditEntry.extend({ actor: CreditEntry.shape.actor.unwrap().strict().optional() }).strict(),

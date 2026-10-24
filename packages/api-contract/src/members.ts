@@ -16,6 +16,10 @@ export const MemberCredit = z.object({
 });
 export type MemberCredit = z.output<typeof MemberCredit>;
 
+/** The other member of a couple, by name only (D225): a member never reads the partner's card. */
+export const CouplePartner = z.object({ member_id: z.string(), display_name: z.string() });
+export type CouplePartner = z.output<typeof CouplePartner>;
+
 /**
  * A member as the actor may see them. `credit` is null for a receptionist and for a trainer who is not the member's
  * current trainer (D133). `bookable` is the active switch and the membership expiry on the request's local date
@@ -34,6 +38,12 @@ export const Member = z.object({
   admission_state: open(MEMBER_ADMISSION_STATES),
   assigned_trainer: z.object({ staff_id: z.string(), display_name: z.string() }).nullable(),
   credit: MemberCredit.nullable(),
+  /** The same figures over the member's couples packages (plan 15); null where `credit` is. */
+  couples_credit: MemberCredit.nullable(),
+  /** The live couple's id; null when the member has no partner. */
+  couple_id: z.string().nullable(),
+  /** The live partner; null when the member has none. */
+  partner: CouplePartner.nullable(),
   version: z.number().int(),
 });
 export type Member = z.output<typeof Member>;
