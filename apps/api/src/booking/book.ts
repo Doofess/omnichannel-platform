@@ -389,6 +389,10 @@ export async function bookAppointment(
         const debited = sides.some((x) => x.memberId === member && x.packageId === p.id);
         return sum + Math.max(p.count - p.used - (debited ? 1 : 0), 0);
       }, 0);
+  const fundingOf = (member: string): 'package' | 'override' | null => {
+    const side = sides.find((x) => x.memberId === member);
+    return side === undefined ? null : side.overrideId !== null ? 'override' : 'package';
+  };
   const payload = JSON.stringify({
     appointment_id: appointmentId,
     member_id: storedMemberId,
@@ -396,6 +400,15 @@ export async function bookAppointment(
     usable_after: workout ? usableAfter(storedMemberId) : null,
     partner_member_id: storedPartnerId,
     partner_usable_after: storedPartnerId === null ? null : usableAfter(storedPartnerId),
+    // A couples session is funded per side and booked by one partner; the worker needs both to tell each partner the
+    // right thing (a low-workout notice only for a package-funded side, the booker's name for the other partner).
+    ...(storedPartnerId === null
+      ? {}
+      : {
+          member_funded_by: fundingOf(storedMemberId),
+          partner_funded_by: fundingOf(storedPartnerId),
+          booked_by_member_id: isMember ? memberId : null,
+        }),
   });
   await tx.execute(sql`
     insert into app.outbox_events

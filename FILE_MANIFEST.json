@@ -80,13 +80,13 @@
     },
     {
       "path": "apps/api/src/booking/book.ts",
-      "bytes": 21472,
-      "sha256": "b5b6043998d672aa6d1e5d80fec2a433b706ea7affd052ffb17c667616a7f83e"
+      "bytes": 22169,
+      "sha256": "0d0897be6fd57208e390e792a24b071872b47a8907008bfaa901cc80723b41df"
     },
     {
       "path": "apps/api/src/booking/cancel.ts",
-      "bytes": 11466,
-      "sha256": "2a4388a2c0dd5ed475f0edc28fce877005bfed6461db6bee62b757dd5d8d9d5f"
+      "bytes": 11510,
+      "sha256": "96c05b1e440cb82fd10c0742cace20b9e2dead4457302b8900ba5a5f78b69439"
     },
     {
       "path": "apps/api/src/booking/containment.ts",
@@ -95,13 +95,13 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 32152,
-      "sha256": "8c29e77c599591824ad64e0aa6a8796c244b0a12c1c70e24458f86b67a985a3b"
+      "bytes": 32301,
+      "sha256": "aeecc1563c5b35eabbd50946f0af6bbffcb8196eff330d0f0eefd063db6cc51d"
     },
     {
       "path": "apps/api/src/booking/move.ts",
-      "bytes": 17867,
-      "sha256": "3163933a608b1a1906c69755e32cf5285c36631ae2fbe6b1aa464646f133110e"
+      "bytes": 17911,
+      "sha256": "d2b9ee561aaa44a18f0b14d5bdbfcb90977eccbb782ac71857ed1d97f0c5ed85"
     },
     {
       "path": "apps/api/src/booking/overlap-token.ts",
@@ -110,8 +110,8 @@
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 5010,
-      "sha256": "ffa2995cb59ab86c1675a5f9e166ed98d089ac827a34e2208956366efe1b1853"
+      "bytes": 5054,
+      "sha256": "05857254c3e89619d74bc7b8702d12a2b738aa4fe4ffdcd6c4affeacfd552654"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",
@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 27326,
-      "sha256": "968ee73da8eeef25970b08ff43bd7d5420a6eebef4f3f9ad3dfffc95b2c0a0b4"
+      "bytes": 27449,
+      "sha256": "41471178450e6c807821e29892b8bcc42b9c6e9c8003be3b8b2b26058ccbaa42"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -205,8 +205,8 @@
     },
     {
       "path": "apps/api/src/routes/inbox.ts",
-      "bytes": 8515,
-      "sha256": "a2aa7823e228357fe18f0a87783863bea8de1c3fa7c30db484df8af9864e58ad"
+      "bytes": 8876,
+      "sha256": "779644244cd54f8e61efc0fb53e0cfe2e5cfb7009d915343c789c978e6933820"
     },
     {
       "path": "apps/api/src/routes/me.ts",
@@ -245,8 +245,8 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 28374,
-      "sha256": "ad862712af8ba71e30a88f66d92d407679300e49d72e50b24d90d59d42bc347a"
+      "bytes": 32111,
+      "sha256": "69e0aedb626f003c58377924e57771e0ccf82e7f9c094ff1f8c7da69840c8aa4"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -265,18 +265,18 @@
     },
     {
       "path": "apps/api/src/worker/push.ts",
-      "bytes": 25663,
-      "sha256": "b88a162002aeb834d6234dd0ec60aa0dfa6ab43d55b71fcf136057a6ca00a35d"
+      "bytes": 26319,
+      "sha256": "7926bf41c66393c11f3e4d2eeacbddeb396940425cd98030f2ef424be4b65eb9"
     },
     {
       "path": "apps/api/src/worker/recipients.ts",
-      "bytes": 4853,
-      "sha256": "f27937d772cf201d8b41391903e2c0c1068043448b1104224003e8542294cdab"
+      "bytes": 6540,
+      "sha256": "581a84bd0719a7f170a72efe0ebb37fdae803628454f865532c5866f3067343a"
     },
     {
       "path": "apps/api/src/worker/reminders.ts",
-      "bytes": 10260,
-      "sha256": "baf936d0f85453a87bab874ff14f7dc541ed445ce40e332c7ca20199c6e29825"
+      "bytes": 10258,
+      "sha256": "9a900572e516dd1e5cedd80e43e4b4266e905433560fdfdf97d0fb29433006ef"
     },
     {
       "path": "apps/api/test/acting-role.test.ts",
@@ -895,8 +895,8 @@
     },
     {
       "path": "packages/booking-domain/src/permissions.ts",
-      "bytes": 2740,
-      "sha256": "6a80c593d516d6a65281ccc7a68053434477fc0cf31e01ab271f479ebfe55404"
+      "bytes": 2958,
+      "sha256": "2e5a435719371b35bdd6f0b90f7400eca1768117d520303b35f1d2b925d3ad1c"
     },
     {
       "path": "packages/booking-domain/src/reminders.ts",
@@ -970,8 +970,8 @@
     },
     {
       "path": "packages/booking-domain/test/permissions.test.ts",
-      "bytes": 9111,
-      "sha256": "5d2d43436eb56d5a84f74d686bdd211d7cd03baa1ae3f1d7ea2a3b49bd725d88"
+      "bytes": 9697,
+      "sha256": "ec3a89a4c49cbdd272ddd1ba70beeb689a798298fbca9ab2eecac5259a318615"
     },
     {
       "path": "packages/booking-domain/test/reminders.test.ts",

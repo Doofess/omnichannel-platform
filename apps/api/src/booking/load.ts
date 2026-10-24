@@ -582,7 +582,8 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       a.couple_id::text as couple_id, a.partner_member_id::text as partner_member_id,
       case when a.partner_member_id is null then null
            when app.ctx_role() = 'member'
-             then (select n.display_name from app.member_partner_names(array[a.partner_member_id]) n limit 1)
+             -- the other participant, whichever of the two the viewer is (the function answers only for the one who is not the viewer)
+             then (select n.display_name from app.member_partner_names(array[a.member_id, a.partner_member_id]) n limit 1)
            else (select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id
                   where m.id = a.partner_member_id) end as partner_display_name,
       a.provider_staff_id::text as provider_staff_id,

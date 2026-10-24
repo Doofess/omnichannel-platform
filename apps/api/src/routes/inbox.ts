@@ -62,9 +62,12 @@ async function loadReader(tx: Tx): Promise<Reader> {
 /** Key of a subject form: the two target kinds could in principle share an id, so the kind is part of the key. */
 const subjectKey = (kind: string, id: string): string => `${kind}:${id}`;
 
+/** The one member-facing template with words about someone else: the partner who booked (D149). */
+const aboutPartner = (r: Row): boolean => r.template_key === 'couples_booked_by_partner';
+
 /**
  * The member's form for staff text about an appointment, or about the member (D149); absent when the staff actor may not
- * see the member.
+ * see the member. For a member reader, the other partner's form on a couples_booked_by_partner notice.
  */
 async function subjectForms(tx: Tx, rows: readonly Row[]): Promise<Map<string, Form>> {
   const out = new Map<string, Form>();
@@ -72,7 +75,9 @@ async function subjectForms(tx: Tx, rows: readonly Row[]): Promise<Map<string, F
     ['appointment', sql`app.notice_subject_form`],
     ['member', sql`app.member_notice_subject_form`],
   ] as const) {
-    const targets = [...new Set(rows.filter((r) => r.for_staff && r.target_kind === kind).map((r) => r.target_id))];
+    const targets = [
+      ...new Set(rows.filter((r) => (r.for_staff || (kind === 'appointment' && aboutPartner(r))) && r.target_kind === kind).map((r) => r.target_id)),
+    ];
     if (targets.length === 0) continue;
     const found = await tx.execute<{ id: string; form: string | null }>(sql`
       select t.id::text as id, ${fn}(t.id) as form
@@ -89,7 +94,7 @@ function project(row: Row, reader: Reader, subject: Map<string, Form>): Record<s
       row.template_key as TemplateKey,
       reviveArgs(row.template_args) as never,
       { language: reader.language, form: row.for_staff ? reader.staffForm : reader.memberForm },
-      row.for_staff && (row.target_kind === 'appointment' || row.target_kind === 'member')
+      (row.for_staff || aboutPartner(row)) && (row.target_kind === 'appointment' || row.target_kind === 'member')
         ? subject.get(subjectKey(row.target_kind, row.target_id))
         : undefined,
     );

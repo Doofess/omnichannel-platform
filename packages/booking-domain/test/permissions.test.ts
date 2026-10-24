@@ -195,6 +195,13 @@ describe('couples sessions follow trainer-session rules (D104, D141)', () => {
   it('a member (either partner) gets contact only', () => {
     expect(allowedActions(actor('member'), couples(), BEFORE)).toEqual(['contact']);
   });
+  it("the second partner is the appointment's member too: contact for either, nothing for a third member", () => {
+    const sess = couples({ memberId: 'm1', partnerMemberId: 'm2' });
+    expect(allowedActions(actor('member', { memberId: 'm1' }), sess, BEFORE)).toEqual(['contact']);
+    expect(allowedActions(actor('member', { memberId: 'm2' }), sess, BEFORE)).toEqual(['contact']);
+    expect(allowedActions(actor('member', { memberId: 'm3' }), sess, BEFORE)).toEqual([]);
+    expect(() => assertCan('contact', actor('member', { memberId: 'm2' }), sess, BEFORE)).not.toThrow();
+  });
   it('trainer with the session after start -> APPOINTMENT_IN_PAST', () => {
     const t = actor('trainer', { staffId: 'trainer-1', trainsMember: true });
     expect(codeOf(() => assertCan('move', t, couples(), AFTER))).toBe('APPOINTMENT_IN_PAST');

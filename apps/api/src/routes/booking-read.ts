@@ -521,8 +521,11 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       if (view === 'history') where.push(sql`(a.status = 'cancelled' or a.ends_at <= ${asOf}::timestamptz)`);
       if (status !== undefined) where.push(sql`a.status = ${status}`);
       if (providerId !== undefined) where.push(sql`a.provider_staff_id = ${providerId}::uuid`);
-      // a member's member_id filter cannot reach anyone else: RLS already limits it to its own rows
-      if (memberId !== undefined && viewer.role !== 'member') where.push(sql`a.member_id = ${memberId}::uuid`);
+      // a member's member_id filter cannot reach anyone else: RLS already limits it to its own rows. A couples session
+      // belongs to both of its members.
+      if (memberId !== undefined && viewer.role !== 'member') {
+        where.push(sql`(a.member_id = ${memberId}::uuid or a.partner_member_id = ${memberId}::uuid)`);
+      }
       if (from !== undefined && to !== undefined) {
         where.push(sql`a.starts_at < ${ts(to)}::timestamptz and a.ends_at > ${ts(from)}::timestamptz`);
       }

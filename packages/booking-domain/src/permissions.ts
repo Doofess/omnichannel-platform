@@ -14,6 +14,8 @@ export type ApptFacts = {
   kind: AppointmentKind;
   providerStaffId: string;
   memberId: string;
+  /** A couples session's second member; either partner counts as the appointment's member (null or absent otherwise). */
+  partnerMemberId?: string | null;
   status: 'confirmed' | 'cancelled';
   startsAt: Temporal.Instant;
 };
@@ -27,7 +29,9 @@ function entitled(actor: Actor, appt: ApptFacts): ApptAction[] {
   const isProvider = actor.staffId !== null && actor.staffId === appt.providerStaffId;
   switch (actor.role) {
     case 'member':
-      return actor.memberId !== null && actor.memberId === appt.memberId ? ['contact'] : [];
+      return actor.memberId !== null && (actor.memberId === appt.memberId || actor.memberId === appt.partnerMemberId)
+        ? ['contact']
+        : [];
     case 'trainer':
       // A retained session (trainer no longer assigned) is read-only (D171).
       return isWorkoutKind(appt.kind) && isProvider && actor.trainsMember

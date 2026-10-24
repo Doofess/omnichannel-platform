@@ -54,6 +54,8 @@ export type Handlers = Record<string, Handler>;
 
 type AppointmentRow = {
   member_id: string;
+  /** A couples session's second member (null for every other kind). */
+  partner_member_id: string | null;
   provider_staff_id: string;
   kind: AppointmentKind;
   status: string;
@@ -75,8 +77,8 @@ const instant = (v: unknown, what: string): Temporal.Instant => Temporal.Instant
 
 async function appointmentOf(tx: Tx, id: string): Promise<AppointmentRow> {
   const rows = await tx.execute<AppointmentRow>(sql`
-    select member_id::text as member_id, provider_staff_id::text as provider_staff_id, kind, status, version::int as version,
-           to_char(starts_at at time zone 'UTC', ${TS}) as starts_at
+    select member_id::text as member_id, partner_member_id::text as partner_member_id, provider_staff_id::text as provider_staff_id,
+           kind, status, version::int as version, to_char(starts_at at time zone 'UTC', ${TS}) as starts_at
     from app.appointments where id = ${id}::uuid`);
   if (rows[0] === undefined) throw new WorkerError('APPOINTMENT_NOT_FOUND');
   return rows[0];
@@ -104,6 +106,21 @@ async function staffName(tx: Tx, staffId: string): Promise<string> {
   const rows = await tx.execute<{ display_name: string }>(sql`select display_name from app.staff_members where id = ${staffId}::uuid`);
   if (rows[0] === undefined) throw new WorkerError('STAFF_NOT_FOUND');
   return rows[0].display_name;
+}
+
+/** The members a notice about the appointment goes to: its member and, on a couples session, the second member. */
+const participants = (appt: { member_id: string; partner_member_id: string | null }): string[] =>
+  appt.partner_member_id === null ? [appt.member_id] : [appt.member_id, appt.partner_member_id];
+
+/** What staff text calls the appointment's member(s): both names on a couples session. */
+async function subjectNames(tx: Tx, appt: AppointmentRow, branchId: string): Promise<string | null> {
+  const names: string[] = [];
+  for (const id of participants(appt)) {
+    const r = await resolveRecipient(tx, { memberId: id }, branchId);
+    if (r === null) return null;
+    names.push(r.displayName);
+  }
+  return names.join(' & ');
 }
 
 type To = { memberId: string } | { staffId: string };
@@ -172,43 +189,69 @@ const created: Handler = async (ctx) => {
   await replan(ctx, event.aggregateId, event.aggregateVersion, startsAt);
 
   if (row.actor_role !== 'member') {
-    if ((await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId)) !== null) {
-      await put(ctx, { memberId: appt.member_id }, 'appointment_booked_by_staff', {
+    // staff booked it: every participant (both partners of a couples session) gets the usual notice
+    for (const memberId of participants(appt)) {
+      if ((await resolveRecipient(tx, { memberId }, event.branchId)) === null) continue;
+      await put(ctx, { memberId }, 'appointment_booked_by_staff', {
         appointment_kind: appt.kind,
         provider_name: providerName,
         starts_at: startsAt,
       }, 'appointment', target);
     }
   } else {
-    const member = await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId);
-    const trainer = await staffMayHear(tx, providerId, event.branchId, { memberId: appt.member_id, providerStaffId: appt.provider_staff_id }, ctx.now);
-    if (member !== null && trainer !== null) {
+    // a member booked it: on a couples session, the booker is the partner whose account created it (payload v2)
+    const bookedBy = event.payload['booked_by_member_id'];
+    const bookerId = typeof bookedBy === 'string' && participants(appt).includes(bookedBy) ? bookedBy : appt.member_id;
+    const booker = await resolveRecipient(tx, { memberId: bookerId }, event.branchId);
+    const trainer = await staffMayHear(tx, providerId, event.branchId, {
+      memberId: appt.member_id,
+      partnerMemberId: appt.partner_member_id,
+      providerStaffId: appt.provider_staff_id,
+    }, ctx.now);
+    if (booker !== null && trainer !== null) {
       await put(ctx, { staffId: providerId }, 'trainee_self_booked', {
-        member_name: member.displayName,
+        member_name: booker.displayName,
         starts_at: startsAt,
       }, 'appointment', target);
+    }
+    // the other partner learns of it; the booker is told nothing
+    for (const memberId of participants(appt).filter((id) => id !== bookerId)) {
+      if (booker === null) break;
+      await put(ctx, { memberId }, 'couples_booked_by_partner', { partner_name: booker.displayName, starts_at: startsAt }, 'appointment', target);
     }
   }
 
   // D175: a package-funded booking that leaves 1 or 0 usable workouts; payload version 2 carries the facts.
   if (event.payloadVersion >= 2) {
-    const usable = event.payload['usable_after'];
-    if (typeof usable === 'number') {
-      const threshold = thresholdCrossed(usable, event.payload['funded_by'] === 'package');
-      if (threshold !== null) {
-        await tx.execute(sql`
-          insert into app.outbox_events
-            (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
-             payload, dedup_key, occurred_at, available_at)
-          values (${randomUUID()}::uuid, ${event.organizationId}::uuid, ${event.branchId}::uuid, 'appointment',
-                  ${event.aggregateId}::uuid, ${event.aggregateVersion}::int, 'credit.threshold', 1,
-                  ${JSON.stringify({ appointment_id: event.aggregateId, member_id: appt.member_id, threshold, usable })}::text::jsonb,
-                  ${`credit.threshold:${event.aggregateId}`}, ${event.occurredAt.toString()}::timestamptz, ${ctx.now.toString()}::timestamptz)
-          on conflict (organization_id, branch_id, dedup_key) do nothing`);
-      }
+    if (appt.partner_member_id === null) {
+      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['funded_by'] === 'package', false);
+    } else {
+      // a couples session: each partner's own couples count and own funding (an override for one side tells the other's
+      // package nothing wrong), and a separate event per partner
+      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['member_funded_by'] === 'package', true);
+      await creditThresholdEvent(ctx, appt.partner_member_id, event.payload['partner_usable_after'], event.payload['partner_funded_by'] === 'package', true);
     }
   }
 };
+
+/** Writes the derived credit.threshold event when a package-funded booking left `memberId` with 1 or 0 usable workouts. */
+async function creditThresholdEvent(ctx: HandlerCtx, memberId: string, usable: unknown, byPackage: boolean, couples: boolean): Promise<void> {
+  const { tx, event } = ctx;
+  if (typeof usable !== 'number') return;
+  const threshold = thresholdCrossed(usable, byPackage);
+  if (threshold === null) return;
+  const payload = { appointment_id: event.aggregateId, member_id: memberId, threshold, usable, ...(couples ? { couples: true } : {}) };
+  await tx.execute(sql`
+    insert into app.outbox_events
+      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+       payload, dedup_key, occurred_at, available_at)
+    values (${randomUUID()}::uuid, ${event.organizationId}::uuid, ${event.branchId}::uuid, 'appointment',
+            ${event.aggregateId}::uuid, ${event.aggregateVersion}::int, 'credit.threshold', 1,
+            ${JSON.stringify(payload)}::text::jsonb,
+            ${couples ? `credit.threshold:${event.aggregateId}:${memberId}` : `credit.threshold:${event.aggregateId}`},
+            ${event.occurredAt.toString()}::timestamptz, ${ctx.now.toString()}::timestamptz)
+    on conflict (organization_id, branch_id, dedup_key) do nothing`);
+}
 
 /** moved and duration_changed share the replan and the staff-actor member notice; a hand-off adds the trainers' notices. */
 const changed: Handler = async (ctx) => {
@@ -224,45 +267,48 @@ const changed: Handler = async (ctx) => {
 
   await replan(ctx, event.aggregateId, event.aggregateVersion, startsAt);
 
-  if (row.actor_role !== 'member' && (await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId)) !== null) {
-    if (event.eventKind === 'appointment.moved') {
-      await put(ctx, { memberId: appt.member_id }, 'appointment_moved', {
-        appointment_kind: appt.kind,
-        provider_name: providerName,
-        from: instant(before['starts_at'], 'before.starts_at'),
-        to: startsAt,
-      }, 'appointment', target);
-    } else {
-      const minutes = after['duration_minutes'];
-      if (typeof minutes !== 'number') throw new WorkerError('PAYLOAD_INVALID', 'duration_minutes missing');
-      await put(ctx, { memberId: appt.member_id }, 'appointment_duration_changed', {
-        appointment_kind: appt.kind,
-        provider_name: providerName,
-        starts_at: startsAt,
-        duration_minutes: minutes,
-      }, 'appointment', target);
+  if (row.actor_role !== 'member') {
+    for (const memberId of participants(appt)) {
+      if ((await resolveRecipient(tx, { memberId }, event.branchId)) === null) continue;
+      if (event.eventKind === 'appointment.moved') {
+        await put(ctx, { memberId }, 'appointment_moved', {
+          appointment_kind: appt.kind,
+          provider_name: providerName,
+          from: instant(before['starts_at'], 'before.starts_at'),
+          to: startsAt,
+        }, 'appointment', target);
+      } else {
+        const minutes = after['duration_minutes'];
+        if (typeof minutes !== 'number') throw new WorkerError('PAYLOAD_INVALID', 'duration_minutes missing');
+        await put(ctx, { memberId }, 'appointment_duration_changed', {
+          appointment_kind: appt.kind,
+          provider_name: providerName,
+          starts_at: startsAt,
+          duration_minutes: minutes,
+        }, 'appointment', target);
+      }
     }
   }
 
   const handOff = event.payload['hand_off'] as { from_provider_staff_id?: string; to_provider_staff_id?: string } | undefined;
   if (event.eventKind === 'appointment.moved' && handOff?.from_provider_staff_id && handOff.to_provider_staff_id) {
-    const member = await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId);
-    if (member !== null) {
-      const ref = { memberId: appt.member_id, providerStaffId: appt.provider_staff_id };
+    const memberName = await subjectNames(tx, appt, event.branchId);
+    if (memberName !== null) {
+      const ref = { memberId: appt.member_id, partnerMemberId: appt.partner_member_id, providerStaffId: appt.provider_staff_id };
       const oldName = await staffName(tx, handOff.from_provider_staff_id);
       const newName = await staffName(tx, handOff.to_provider_staff_id);
       // The previous provider is told about their former session even when they are not the member's assigned trainer (a
       // substitute); `put` still requires an active, granted, enabled recipient. Only the receiving trainer is checked
       // against the assignment (X8).
       await put(ctx, { staffId: handOff.from_provider_staff_id }, 'appointment_handed_over_from_you', {
-        member_name: member.displayName,
+        member_name: memberName,
         other_trainer_name: newName,
         other_trainer_form: await staffForm(tx, handOff.to_provider_staff_id),
         starts_at: startsAt,
       }, 'appointment', target);
       if ((await staffMayHear(tx, handOff.to_provider_staff_id, event.branchId, ref, ctx.now)) !== null) {
         await put(ctx, { staffId: handOff.to_provider_staff_id }, 'appointment_handed_over_to_you', {
-          member_name: member.displayName,
+          member_name: memberName,
           other_trainer_name: oldName,
           starts_at: startsAt,
         }, 'appointment', target);
@@ -278,14 +324,18 @@ const cancelled: Handler = async (ctx) => {
   await tx.execute(sql`
     update app.reminder_jobs set state = 'obsolete', reason_code = 'cancelled'
     where appointment_id = ${event.aggregateId}::uuid and state = 'scheduled'`);
-  if ((await resolveRecipient(tx, { memberId: appt.member_id }, event.branchId)) === null) return;
-  const outcome = (row.after_redacted['credit'] as CreditOutcome | undefined) ?? 'none';
-  await put(ctx, { memberId: appt.member_id }, 'appointment_cancelled', {
-    appointment_kind: appt.kind,
-    provider_name: await staffName(tx, appt.provider_staff_id),
-    starts_at: Temporal.Instant.from(appt.starts_at),
-    credit_outcome: outcome,
-  }, 'appointment', { kind: 'appointment', id: event.aggregateId });
+  // each partner of a couples session hears their own outcome: the first member's is `credit`, the second's `partner_credit`
+  const sides: [string, string][] = [[appt.member_id, 'credit']];
+  if (appt.partner_member_id !== null) sides.push([appt.partner_member_id, 'partner_credit']);
+  for (const [memberId, field] of sides) {
+    if ((await resolveRecipient(tx, { memberId }, event.branchId)) === null) continue;
+    await put(ctx, { memberId }, 'appointment_cancelled', {
+      appointment_kind: appt.kind,
+      provider_name: await staffName(tx, appt.provider_staff_id),
+      starts_at: Temporal.Instant.from(appt.starts_at),
+      credit_outcome: (row.after_redacted[field] as CreditOutcome | undefined) ?? 'none',
+    }, 'appointment', { kind: 'appointment', id: event.aggregateId });
+  }
 };
 
 const creditThreshold: Handler = async (ctx) => {
@@ -294,10 +344,10 @@ const creditThreshold: Handler = async (ctx) => {
   const usable = event.payload['usable'];
   if (typeof usable !== 'number') throw new WorkerError('PAYLOAD_INVALID', 'usable missing');
   if ((await resolveRecipient(ctx.tx, { memberId }, event.branchId)) === null) return;
-  await put(ctx, { memberId }, event.payload['threshold'] === 0 ? 'credit_low_0' : 'credit_low_1', { usable }, 'credit', {
-    kind: 'appointment',
-    id: str(event.payload['appointment_id'], 'appointment_id'),
-  });
+  const target: Target = { kind: 'appointment', id: str(event.payload['appointment_id'], 'appointment_id') };
+  // a couples count has its own wording (and its own two thresholds), computed from the member's couples packages
+  if (event.payload['couples'] === true) return put(ctx, { memberId }, 'couples_workouts_low', { usable }, 'credit', target);
+  await put(ctx, { memberId }, event.payload['threshold'] === 0 ? 'credit_low_0' : 'credit_low_1', { usable }, 'credit', target);
 };
 
 /**
@@ -423,7 +473,12 @@ const reminderDue: Handler = async (ctx) => {
   const now = await ctx.clock(tx); // after the appointment lock (X5)
   if (reminderVerdict({ deliverAfter, appointmentVersion: job.appointment_version }, appt, now) !== 'emit') return;
 
-  const member = await resolveRecipient(tx, { memberId: appt.memberId }, event.branchId);
+  const memberIds = appt.partnerMemberId === null ? [appt.memberId] : [appt.memberId, appt.partnerMemberId];
+  const members: Recipient[] = [];
+  for (const id of memberIds) {
+    const r = await resolveRecipient(tx, { memberId: id }, event.branchId);
+    if (r !== null) members.push(r);
+  }
   const provider = await resolveRecipient(tx, { staffId: appt.providerStaffId }, event.branchId);
   const give = async (to: Recipient, counterpartName: string): Promise<void> => {
     const args: TemplateArgs['reminder_24h'] = { appointment_kind: appt.kind, counterpart_name: counterpartName, starts_at: appt.startsAt };
@@ -438,9 +493,11 @@ const reminderDue: Handler = async (ctx) => {
   };
   // X9: an unbound member still gets the row; an account whose access is revoked does not, member or staff alike. Staff
   // need an active grant, but a provider who lost it does not cost the member their reminder: the name is read on its own
-  // (Codex T4).
-  if (mayReceive(member)) await give(member, await staffName(tx, appt.providerStaffId));
-  if (mayReceive(provider) && member !== null) await give(provider, member.displayName);
+  // (Codex T4). A couples session reminds both partners (D127 applies to the one job, so to each), and the provider hears
+  // both names.
+  const providerName = await staffName(tx, appt.providerStaffId);
+  for (const member of members) if (mayReceive(member)) await give(member, providerName);
+  if (mayReceive(provider) && members.length === memberIds.length) await give(provider, members.map((m) => m.displayName).join(' & '));
 };
 
 /**

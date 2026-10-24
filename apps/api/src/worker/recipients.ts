@@ -88,12 +88,16 @@ export function mayReceive(r: Recipient | null): r is Recipient {
   return r !== null && !r.accountBlocked;
 }
 
-/** X8: a staff member hears about a member's appointment only as its current provider or the member's trainer at `at`. */
+/**
+ * X8: a staff member hears about a member's appointment only as its current provider or the trainer of the member at `at`;
+ * on a couples session either partner's trainer counts (D224 gives a couple one trainer, but a hand-over of one partner
+ * must not silence the other's).
+ */
 export async function staffMayHear(
   tx: Tx,
   staffId: string,
   branchId: string,
-  appointment: { memberId: string; providerStaffId: string },
+  appointment: { memberId: string; partnerMemberId?: string | null; providerStaffId: string },
   at: Temporal.Instant,
 ): Promise<Recipient | null> {
   const recipient = await resolveRecipient(tx, { staffId }, branchId);
@@ -101,9 +105,37 @@ export async function staffMayHear(
   if (appointment.providerStaffId === staffId) return recipient;
   const rows = await tx.execute<{ n: number }>(sql`
     select count(*)::int as n from app.trainer_assignments a
-    where a.member_id = ${appointment.memberId}::uuid and a.branch_id = ${branchId}::uuid
+    where a.member_id in (${appointment.memberId}::uuid, ${appointment.partnerMemberId ?? appointment.memberId}::uuid)
+      and a.branch_id = ${branchId}::uuid
       and a.trainer_staff_id = ${staffId}::uuid
       and a.valid_from <= ${at.toString()}::timestamptz
       and (a.valid_until is null or a.valid_until > ${at.toString()}::timestamptz)`);
   return rows[0]!.n > 0 ? recipient : null;
+}
+
+/**
+ * The member a staff notice about an appointment speaks of (its gendered words follow that member's form, D149): the
+ * appointment's member, except that a couples session booked by one partner names the partner who booked it (the member
+ * whose account created it). Null when the appointment is gone.
+ */
+export async function noticeSubjectMemberId(tx: Tx, appointmentId: string): Promise<string | null> {
+  const rows = await tx.execute<{ id: string }>(sql`
+    select coalesce(
+             case when a.kind = 'couples_session' and a.created_by_role = 'member' then
+               (select b.member_id from app.member_auth_bindings b
+                 where b.account_id = a.created_by_account_id and b.member_id in (a.member_id, a.partner_member_id)
+                 order by b.bound_at desc limit 1)
+             end,
+             a.member_id)::text as id
+    from app.appointments a where a.id = ${appointmentId}::uuid`);
+  return rows[0]?.id ?? null;
+}
+
+/** The other participant of a couples session, for the member who is one of them (null for any other pairing). */
+export async function otherParticipantId(tx: Tx, appointmentId: string, memberId: string): Promise<string | null> {
+  const rows = await tx.execute<{ id: string | null }>(sql`
+    select case when a.member_id = ${memberId}::uuid then a.partner_member_id
+                when a.partner_member_id = ${memberId}::uuid then a.member_id end::text as id
+    from app.appointments a where a.id = ${appointmentId}::uuid`);
+  return rows[0]?.id ?? null;
 }

@@ -40,6 +40,7 @@ function check(row: AppointmentRow, viewer: Viewer, now: Temporal.Instant): void
     kind: row.kind,
     providerStaffId: row.provider_staff_id,
     memberId: row.member_id,
+    partnerMemberId: row.partner_member_id,
     status: row.status,
     startsAt: Temporal.Instant.from(row.starts_at),
   };
