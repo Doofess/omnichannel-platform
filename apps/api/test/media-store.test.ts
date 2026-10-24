@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { DomainError } from '@omni/booking-domain';
 import { SignJWT } from 'jose';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -111,8 +113,17 @@ describe('supabaseObjectStore', () => {
     await expect(down.stat(newPath())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
     await expect(down.signUpload(newPath())).rejects.toBeInstanceOf(DomainError);
 
-    const slow = supabaseObjectStore({ url: SUPABASE_URL, secretKey: keys.secretKey, bucket: 'media', timeoutMs: 1 });
-    await expect(slow.signUpload(newPath())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+    // A server that accepts the request and never answers, so the timeout fires whatever the machine's speed.
+    const hang = createServer(() => {});
+    await new Promise<void>((resolve) => hang.listen(0, '127.0.0.1', resolve));
+    try {
+      const { port } = hang.address() as AddressInfo;
+      const slow = supabaseObjectStore({ url: `http://127.0.0.1:${port}`, secretKey: keys.secretKey, bucket: 'media', timeoutMs: 200 });
+      await expect(slow.signUpload(newPath())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
+    } finally {
+      hang.closeAllConnections();
+      await new Promise<void>((resolve) => hang.close(() => resolve()));
+    }
 
     const wrong = supabaseObjectStore({ url: SUPABASE_URL, secretKey: 'not-a-key', bucket: 'media', timeoutMs: 10_000 });
     await expect(wrong.signUpload(newPath())).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' });
