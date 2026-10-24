@@ -235,6 +235,8 @@ describe('history', () => {
     expect(asMember.status, JSON.stringify(asMember.body)).toBe(200);
     expect((asMember.body['data'] as Json[]).map((r) => r['id'])).toEqual([nowRow['id']]);
     expect(asMember.body['data'][0]['reason']).toBeNull();
+    const bName = (await owner`select display_name from app.staff_members where id = ${w.trainerB.staffId}`)[0]!['display_name'];
+    expect(asMember.body['data'][0]['trainer_display_name']).toBe(bName);
 
     const asA = await send('GET', w.trainerA, 'trainer', `members/${m.memberId}/trainer-assignments`);
     expect(asA.status, JSON.stringify(asA.body)).toBe(200);

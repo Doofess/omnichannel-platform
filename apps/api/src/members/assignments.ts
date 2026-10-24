@@ -3,7 +3,7 @@ import type { Assignment, ReassignBody, ReassignResult } from '@omni/api-contrac
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
-import { loadMember, loadProfile, loadViewer, paginate } from '../booking/load.js';
+import { loadMember, loadProfile, loadViewer, memberDirectory, paginate } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
 import { lockMember } from './packages.js';
@@ -157,5 +157,10 @@ export async function listAssignments(tx: Tx, actor: ActorContext, memberId: str
       ${after === null ? sql`` : sql`and (ta.valid_from, ta.id) < (${after[0]!}::timestamptz, ${after[1]!}::uuid)`}
     order by ta.valid_from desc, ta.id desc limit ${limit + 1}`);
   const page = paginate([...rows], limit, (r) => [r.valid_from, r.id]);
+  // A member cannot read staff rows; their current trainer's name comes from the member provider directory (definer).
+  if (viewer.role === 'member' && page.rows.some((r) => r.trainer_display_name === null)) {
+    const names = new Map((await memberDirectory(tx)).map((d) => [d.staff_id, d.display_name]));
+    for (const r of page.rows) r.trainer_display_name ??= names.get(r.trainer_staff_id) ?? null;
+  }
   return { ...page, rows: page.rows.map((r) => toAssignment(r, viewer.role !== 'member')) };
 }

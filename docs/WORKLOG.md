@@ -611,3 +611,17 @@ Open: actual launch date; imported purchase ordering; Electron auth/signing/upda
 **Next:** final whole-branch review, PR, then plan 15 (couples workouts).
 
 **Branch:** `feat/member-administration`, commits `441be21..HEAD` (docs commit follows the code).
+
+## 2026-10-24 — Claude: plan 14 final review fixes and D223
+
+**Changed:** `apps/api/src/members/project.ts`, `apps/api/src/members/assignments.ts` (a member's own card and assignment history now carry the trainer's name through `app.member_provider_directory()`; the member's RLS hides `staff_members`), `apps/api/test/members.test.ts`, `apps/api/test/member-assignments.test.ts`, `docs/DECISIONS.md` (D223), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D223 is the user's explicit answer on 2026-10-24 ("consultant meetings are ok only if the membership is active"), asked after the whole-branch review noted that the database check blocks consultant meetings for inactive members while D213/D220 speak of workouts. The code already behaved this way; no code change for D223.
+
+**Review:** fresh whole-branch review (Opus): no critical findings, one important (blank trainer name for members, fixed with a test that failed first). Deferred minors: the admission/desk responses report `member_active` from the switch alone, not the membership expiry; availability drops starts after the membership expiry without a reason code; "today" comes from the API clock; the operator branch of the `member_records` insert policy can never be true (the importer apply step will need its own path); push does not re-check who may hear member-target notices; `phone_registry`/`admission_events` register policies do not tie the staff id or registration; the member_records guard does not cover the change-time columns and §5.5 omits receptionists from the assignment-history readers.
+
+**Verification:** the two changed test files RED (2 failed: empty trainer name) then GREEN 29/29; typecheck ok; full gate after `db reset` recorded in the PR.
+
+**Next:** PR for `feat/member-administration`; then plan 15 (couples workouts).
+
+**Branch:** `feat/member-administration`.

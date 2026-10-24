@@ -3,7 +3,7 @@ import { DomainError, creditSummary, memberActiveOn, type FundingPackage } from 
 import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
-import { loadViewer, type Viewer } from '../booking/load.js';
+import { loadViewer, memberDirectory, type Viewer } from '../booking/load.js';
 
 // The Member card (plan 14, section 5.5). Every query runs inside withActor, so RLS decides which members and which
 // packages the actor sees; this file only decides what part of a visible member is shown (credit, D133).
@@ -90,6 +90,11 @@ export async function loadMemberViews(
     ${tail}`);
   // A member reads only themselves, whatever the row policies show.
   const visible = rows.filter((r) => viewer.role !== 'member' || viewer.memberId === r.id);
+  // A member cannot read staff rows; their own trainer's name comes from the member provider directory (definer).
+  if (viewer.role === 'member' && visible.some((r) => r.trainer_id !== null && r.trainer_name === null)) {
+    const names = new Map((await memberDirectory(tx)).map((d) => [d.staff_id, d.display_name]));
+    for (const r of visible) if (r.trainer_id !== null && r.trainer_name === null) r.trainer_name = names.get(r.trainer_id) ?? null;
+  }
   const withCredit = visible.filter((r) => seesCredit(viewer, r));
   const credit = await creditOf(tx, withCredit.map((r) => r.id), today);
   return visible.map((r) => projectMember(r, today, credit.get(r.id) ?? null));

@@ -253,6 +253,9 @@ describe('read', () => {
     expect(own.status, JSON.stringify(own.body)).toBe(200);
     const left = (await owner`
       select coalesce(sum(count - used), 0)::int as left from app.workout_packages where member_id = ${w.mA.memberId}`)[0]!['left'];
+    // the member cannot read staff rows, so the name comes through the member's provider directory
+    const trainerName = (await owner`select display_name from app.staff_members where id = ${w.trainerA.staffId}`)[0]!['display_name'];
+    expect(trainerName).toBeTruthy();
     expect(own.body['data']).toMatchObject({
       id: w.mA.memberId,
       branch_id: w.b.branchId,
@@ -261,7 +264,7 @@ describe('read', () => {
       membership_current: true,
       membership_expires_on: null,
       admission_state: 'registered',
-      assigned_trainer: { staff_id: w.trainerA.staffId },
+      assigned_trainer: { staff_id: w.trainerA.staffId, display_name: trainerName },
       credit: { available: left, expired_unused: 0, override_consumptions: 0 },
     });
     expectProblem(await read(w, w.mA, 'member', w.mOther.memberId), 404, 'NOT_FOUND');
