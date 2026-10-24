@@ -162,14 +162,18 @@ export async function seedProvider(
 /** An enabled appointment type of the given kind. */
 export async function seedType(
   b: Branch,
-  kind: 'trainer_session' | 'consultant_meeting',
+  kind: 'trainer_session' | 'couples_session' | 'consultant_meeting',
   minutes = 60,
 ): Promise<string> {
   const id = randomUUID();
+  // the couples type carries its production names and color (plan 15, ruling 11)
+  const couples = kind === 'couples_session';
   await owner`
     insert into app.appointment_types
       (id, organization_id, branch_id, kind, name_he, name_en, color, default_duration_minutes, enabled)
-    values (${id}, ${b.orgId}, ${b.branchId}, ${kind}, 'סוג בדיקה', 'Test type', '#3366CC', ${minutes}, true)`;
+    values (${id}, ${b.orgId}, ${b.branchId}, ${kind},
+            ${couples ? 'אימון זוגי' : 'סוג בדיקה'}, ${couples ? 'Couples training' : 'Test type'},
+            ${couples ? '#00856A' : '#3366CC'}, ${minutes}, true)`;
   return id;
 }
 
@@ -269,6 +273,79 @@ export async function seedPackage(
               'opening balance', ${staffId}, 'consultant', ${operationId})`;
   });
   return id;
+}
+
+/** A current (open-ended) trainer assignment that started `startedSecondsAgo` seconds ago. */
+export async function assignTrainer(
+  b: Branch,
+  memberId: string,
+  trainerStaffId: string,
+  startedSecondsAgo = 172_800,
+): Promise<void> {
+  await owner`
+    insert into app.trainer_assignments
+      (organization_id, branch_id, member_id, trainer_staff_id, valid_from, valid_until, reason, actor_role)
+    values (${b.orgId}, ${b.branchId}, ${memberId}, ${trainerStaffId},
+            now() - make_interval(secs => ${startedSecondsAgo}), null, 'test assignment', 'manager')`;
+}
+
+/**
+ * Links two members as a couple in one transaction (the deferred link check runs at COMMIT, so both must already
+ * share a current trainer). member_a is the smaller id, as the table requires.
+ */
+export async function linkCouple(
+  b: Branch,
+  first: string,
+  second: string,
+  linkedByStaffId?: string,
+): Promise<{ coupleId: string; memberA: string; memberB: string }> {
+  const [memberA, memberB] = first < second ? [first, second] : [second, first];
+  const coupleId = randomUUID();
+  const staffId = linkedByStaffId ?? (await seedStaff(b.orgId));
+  await owner.begin(async (tx) => {
+    await tx`
+      insert into app.couples (id, organization_id, branch_id, member_a, member_b, linked_by_staff_id)
+      values (${coupleId}, ${b.orgId}, ${b.branchId}, ${memberA}, ${memberB}, ${staffId})`;
+    await tx`
+      update app.member_records set couple_id = ${coupleId}
+      where organization_id = ${b.orgId} and branch_id = ${b.branchId} and id in (${memberA}, ${memberB})`;
+  });
+  return { coupleId, memberA, memberB };
+}
+
+/**
+ * A couples purchase: one package row per partner (same count, price and expiry) plus the opening ledger entries,
+ * in one transaction. Returns the package ids by member.
+ */
+export async function seedCouplesPackage(
+  b: Branch,
+  memberA: string,
+  memberB: string,
+  opts: { count: number; expiresOn?: string },
+): Promise<Record<string, string>> {
+  const purchaseId = randomUUID();
+  const staffId = await seedStaff(b.orgId);
+  const operationId = await seedOperation(b);
+  const ids: Record<string, string> = {};
+  await owner.begin(async (tx) => {
+    for (const memberId of [memberA, memberB]) {
+      const id = randomUUID();
+      ids[memberId] = id;
+      await tx`
+        insert into app.workout_packages
+          (id, organization_id, branch_id, member_id, count, used, expires_on, source, entered_by_staff_id,
+           kind, couple_purchase_id)
+        values (${id}, ${b.orgId}, ${b.branchId}, ${memberId}, ${opts.count}, 0, ${opts.expiresOn ?? null},
+                'consultant_entry', ${staffId}, 'couples', ${purchaseId})`;
+      await tx`
+        insert into app.credit_ledger
+          (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason,
+           actor_staff_id, actor_role, operation_id)
+        values (${b.orgId}, ${b.branchId}, ${memberId}, ${id}, 'opening', ${opts.count},
+                'opening balance', ${staffId}, 'consultant', ${operationId})`;
+    }
+  });
+  return ids;
 }
 
 export type MeetingArgs = {

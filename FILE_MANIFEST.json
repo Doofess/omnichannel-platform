@@ -1350,8 +1350,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 57793,
-      "sha256": "2ea28e626945b552ade505eb0d08d3492cc56191f6122b24e32d06f64d1adef4"
+      "bytes": 57806,
+      "sha256": "3ca86158de661c06413e9c1d603d14cb0301c54a6572d10528d8666f8518dbb8"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
@@ -1375,8 +1375,8 @@
     },
     {
       "path": "tests/integration/db/support/fixtures.ts",
-      "bytes": 23005,
-      "sha256": "e2f93cad12b50a711dd3dfadeb8c8b268b3ae923e3043e0e20bfeb5d55839d48"
+      "bytes": 26338,
+      "sha256": "f9e3b6a400633ca46d40dbab114ac73806cd35f780e4fd80196665a4fa04ff58"
     },
     {
       "path": "tests/integration/db/support/global-setup.ts",
