@@ -1,0 +1,404 @@
+import type { ActingRole } from '@omni/api-client';
+import type { Appointment, AppointmentType, BookBody, Member, OverlapConflict } from '@omni/api-contract';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Temporal } from 'temporal-polyfill';
+import { isApiProblem, useErrorText } from '../auth/errors';
+import { useMyCard } from '../cards/queries';
+import { pilotBranchId } from '../env';
+import { useLocale } from '../i18n/LocaleProvider';
+import { useApi } from '../session/api';
+import { useActingRole } from '../session/SessionProvider';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
+import { Chip } from '../ui/Chip';
+import { Ltr } from '../ui/Ltr';
+import { Screen } from '../ui/Screen';
+import { Sheet } from '../ui/Sheet';
+import { Text } from '../ui/Text';
+import { MemberSearch } from './MemberSearch';
+import { OverlapSheet } from './OverlapSheet';
+import { OverrideSheet } from './OverrideSheet';
+import { ProviderPicker, useProviderChoice } from './ProviderPicker';
+import { apptKeys, invalidateBooking, useAppointmentTypes } from './queries';
+import { startsByDay } from './slots';
+import { TimeChips } from './TimeChips';
+import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { useSubmit } from './useSubmit';
+import { WeekStrip } from './WeekStrip';
+
+// The slot was taken, or is no longer offered (Review Focus 3): refetch and clear only the chosen time.
+const SLOT_GONE = new Set(['SLOT_UNAVAILABLE', 'OUTSIDE_AVAILABILITY', 'PROVIDER_UNAVAILABLE']);
+// A manager may book these without taking a workout from the package (ruling 8).
+const FUNDING = new Set(['NO_CREDIT', 'PACKAGE_EXPIRED']);
+const OVERLAP = 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED';
+
+/** The types a role may book (ruling 6). Couples types wait for plan 19. */
+export function typesForRole(types: readonly AppointmentType[], role: ActingRole): AppointmentType[] {
+  const kinds: string[] =
+    role === 'trainer' || role === 'consultant'
+      ? ['trainer_session']
+      : role === 'receptionist'
+        ? ['consultant_meeting']
+        : role === 'manager'
+          ? ['trainer_session', 'consultant_meeting']
+          : [];
+  return types.filter((x) => x.enabled && kinds.includes(x.kind));
+}
+
+type Step = 'none' | 'confirm' | 'overlap' | 'override';
+// What was added to the body after a first answer. It belongs to one body only, so it carries that body's key.
+type Extras = { key: string; overlap?: string | undefined; reason?: string | undefined };
+
+const safeDate = (iso: string | undefined): PlainDate | null => {
+  if (!iso) return null;
+  try {
+    return localDate(iso);
+  } catch {
+    return null;
+  }
+};
+
+/** The staff booking form (ruling 6): type, provider, member, day and time, then confirm. */
+export function BookingForm(props: { providerId?: string | undefined; typeId?: string | undefined; startsAt?: string | undefined }) {
+  const { role } = useActingRole();
+  const branchId = pilotBranchId();
+  const own = useMyCard(branchId, role);
+  // The own staff id comes from the caller's own card; wait for it so a trainer is locked to the right provider.
+  return (
+    <Screen>
+      {role !== null && !own.isPending ? (
+        <Loaded
+          {...props}
+          ownStaffId={own.data?.staff_id ?? null}
+          ownName={own.data?.display_name ?? null}
+          role={role}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+function Loaded({
+  providerId: providerParam,
+  typeId: typeParam,
+  startsAt,
+  ownStaffId,
+  ownName,
+  role,
+}: {
+  providerId?: string | undefined;
+  typeId?: string | undefined;
+  startsAt?: string | undefined;
+  ownStaffId: string | null;
+  ownName: string | null;
+  role: ActingRole;
+}) {
+  const router = useRouter();
+  const api = useApi();
+  const qc = useQueryClient();
+  const { t, lang } = useLocale();
+  const errorText = useErrorText();
+  const branchId = pilotBranchId();
+
+  // ---- type
+  const types = useAppointmentTypes();
+  const typeList = useMemo(() => typesForRole(types.data ?? [], role), [types.data, role]);
+  const [pickedType, setPickedType] = useState<string | null>(typeParam ?? null);
+  const type = typeList.find((x) => x.id === pickedType) ?? typeList[0] ?? null;
+  const typeName = (x: AppointmentType) => (lang === 'he' ? x.name_he : (x.name_en ?? x.name_he));
+
+  // ---- provider: the ones that can take this kind of type; a trainer is locked to themselves
+  const choice = useProviderChoice(role, ownStaffId);
+  const wantedKind = type?.kind === 'consultant_meeting' ? 'consultant' : 'trainer';
+  const candidates = useMemo(
+    () =>
+      choice.locked
+        ? []
+        : choice.providers.filter((p) => p.provider_profiles.some((x) => x.enabled && x.kind === wantedKind)),
+    [choice.locked, choice.providers, wantedKind],
+  );
+  const [pickedProvider, setPickedProvider] = useState<string | null>(providerParam ?? null);
+  const listed = (id: string | null | undefined) => id != null && candidates.some((p) => p.id === id);
+  const providerId = choice.locked
+    ? ownStaffId
+    : listed(pickedProvider)
+      ? pickedProvider
+      : listed(choice.providerId)
+        ? choice.providerId
+        : (candidates[0]?.id ?? null);
+  const providerName = candidates.find((p) => p.id === providerId)?.display_name ?? (choice.locked ? ownName : null) ?? '';
+
+  // ---- member: a trainer session lists that trainer's trainees only, so a pick belongs to the list it came from
+  const trainerFilter = type?.kind === 'trainer_session' ? providerId : null;
+  const [picked, setPicked] = useState<{ member: Member; scope: string } | null>(null);
+  const member = picked && picked.scope === (trainerFilter ?? '') ? picked.member : null;
+
+  // ---- day and time
+  const today = useMemo(() => todayLocal(), []);
+  const initialDay = useMemo(() => safeDate(startsAt), [startsAt]);
+  const [selected, setSelected] = useState<PlainDate | null>(initialDay);
+  const [shown, setShown] = useState<PlainDate>(initialDay ?? today);
+  const [time, setTime] = useState<string | null>(initialDay ? (startsAt ?? null) : null);
+  const days = weekOf(shown);
+  const { from, to } = rangeOf(days[0]!, days[6]!);
+
+  const availability = useQuery({
+    queryKey: apptKeys.availability(branchId, role, providerId ?? '', type?.id ?? '', member?.id ?? null, from, null),
+    enabled: providerId !== null && type !== null && member !== null,
+    queryFn: () =>
+      api.availability(branchId, role, {
+        provider_staff_id: providerId!,
+        appointment_type_id: type!.id,
+        from,
+        to,
+        member_id: member!.id,
+      }),
+    staleTime: 0,
+  });
+  const refetch = availability.refetch;
+  const reasons = availability.data?.eligibility.reason_codes ?? [];
+
+  const byDay = useMemo(
+    () =>
+      availability.data && type
+        ? startsByDay(availability.data.free_windows, type.default_duration_minutes, Temporal.Now.instant())
+        : new Map<string, { startsAt: string; state: 'draft' | 'published_locked' }[]>(),
+    [availability.data, type],
+  );
+
+  // Open on the first day that has a time.
+  useEffect(() => {
+    if (selected || byDay.size === 0) return;
+    const d = Temporal.PlainDate.from([...byDay.keys()].sort()[0]!);
+    setSelected(d);
+    setShown(d);
+  }, [byDay, selected]);
+
+  const starts = selected ? (byDay.get(selected.toString()) ?? []) : [];
+  // A time that is not offered (any more) is not selected, whether it came from the gap or from before a refetch.
+  const chosen = time !== null && starts.some((s) => s.startsAt === time) ? time : null;
+  const marks = new Map<string, 'has' | 'none'>(days.map((d) => [d.toString(), byDay.has(d.toString()) ? 'has' : 'none']));
+  const goWeek = (to: PlainDate) => {
+    setShown(to);
+    setSelected(null);
+    setTime(null);
+  };
+  const prevShown = addDays(shown, -7);
+  const nextShown = addDays(shown, 7);
+
+  // ---- submit
+  const [view, setView] = useState<Step>('none');
+  const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string } | null>(null);
+  const [extras, setExtras] = useState<Extras | null>(null);
+  const [offerOverride, setOfferOverride] = useState(false);
+
+  const base: BookBody | null =
+    member && providerId && type && chosen
+      ? { member_id: member.id, provider_staff_id: providerId, appointment_type_id: type.id, starts_at: chosen }
+      : null;
+  const baseKey = JSON.stringify(base);
+  const active = extras && extras.key === baseKey ? extras : null;
+  const withExtras = (ex: Extras | null): BookBody => ({
+    ...base!,
+    ...(ex?.overlap ? { overlap_confirmation: ex.overlap } : {}),
+    ...(ex?.reason ? { credit_override: { reason: ex.reason } } : {}),
+  });
+
+  const { submit, pending, error, reset } = useSubmit<BookBody, Appointment>(async (body, m) => {
+    try {
+      return await api.book(branchId, body, role, m);
+    } catch (e) {
+      if (isApiProblem(e)) {
+        if (SLOT_GONE.has(e.code)) {
+          setTime(null);
+          setView('none');
+          setOverlap(null);
+          setOfferOverride(false);
+          await refetch().catch(() => undefined);
+        } else if (e.code === OVERLAP && e.overlapConfirmation) {
+          setOverlap({ conflicts: e.conflicts, token: e.overlapConfirmation });
+          setView('overlap');
+        } else if (FUNDING.has(e.code) && role === 'manager') {
+          setOfferOverride(true);
+          setView((v) => (v === 'overlap' ? 'confirm' : v));
+        }
+      }
+      throw e;
+    }
+  });
+
+  const run = async (ex: Extras | null) => {
+    if (!base) return;
+    const done = await submit(withExtras(ex));
+    if (!done) return;
+    await invalidateBooking(qc);
+    // The timeline underneath keeps the day it was showing, so going back lands on it.
+    router.back();
+  };
+
+  const shownError = error && !(isApiProblem(error) && error.code === OVERLAP) ? error : null;
+  const banner = shownError ? <Banner kind="error" message={errorText(shownError)} testID="book-error" /> : null;
+
+  const closeAll = () => {
+    reset();
+    setView('none');
+    setOverlap(null);
+    setExtras(null);
+    setOfferOverride(false);
+  };
+
+  const summary =
+    member && type && chosen
+      ? t('appointments.bookSummaryStaff', {
+          type: typeName(type),
+          name: member.display_name,
+          trainer: providerName,
+          day: formatDayHeader(localDate(chosen), lang),
+          time: `⁦${formatTime(chosen)}⁩`,
+        })
+      : '';
+
+  return (
+    <View style={styles.gap}>
+      {view === 'none' ? banner : null}
+      {typeList.length > 1 ? (
+        <View style={styles.gap}>
+          <Text>{t('appointments.chooseType')}</Text>
+          <View style={styles.wrap}>
+            {typeList.map((x) => (
+              <Chip
+                key={x.id}
+                testID={`book-type-${x.id}`}
+                label={typeName(x)}
+                selected={x.id === type?.id}
+                onPress={() => setPickedType(x.id)}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <ProviderPicker providers={candidates} providerId={providerId} onChange={setPickedProvider} locked={choice.locked} />
+
+      {type && providerId ? (
+        member ? (
+          <View testID="member-picked" style={styles.picked}>
+            <View style={styles.grow}>
+              <Text>{member.display_name}</Text>
+              <Ltr>{member.phone_e164}</Ltr>
+            </View>
+            <Button
+              title={t('appointments.memberChange')}
+              variant="secondary"
+              onPress={() => setPicked(null)}
+              testID="member-change"
+            />
+          </View>
+        ) : (
+          <View style={styles.gap}>
+            <Text>{t('appointments.chooseMember')}</Text>
+            <MemberSearch
+              trainerId={trainerFilter}
+              onPick={(m) => setPicked({ member: m, scope: trainerFilter ?? '' })}
+            />
+          </View>
+        )
+      ) : null}
+
+      {member
+        ? reasons.map((code) => <Banner key={code} kind="info" message={errorText(code)} testID="book-ineligible" />)
+        : null}
+      {availability.isError ? <Banner kind="error" message={errorText(availability.error)} /> : null}
+      {member && availability.data ? (
+        <View style={styles.gap}>
+          <Text>{t('appointments.chooseDay')}</Text>
+          <WeekStrip
+            days={days}
+            selected={selected ?? days[0]!}
+            onSelect={(d) => {
+              setSelected(d);
+              setTime(null);
+            }}
+            marks={marks}
+            onPrevWeek={weekOf(prevShown)[6]!.since(today).days >= 0 ? () => goWeek(prevShown) : undefined}
+            onNextWeek={() => goWeek(nextShown)}
+          />
+          {selected ? (
+            starts.length > 0 ? (
+              <>
+                <Text>{t('appointments.chooseTime')}</Text>
+                <TimeChips starts={starts} selected={chosen ?? undefined} onSelect={setTime} showDraft />
+              </>
+            ) : (
+              <Text variant="muted">{t('appointments.noTimes')}</Text>
+            )
+          ) : byDay.size === 0 ? (
+            <Text variant="muted">{t('appointments.noTimes')}</Text>
+          ) : null}
+          {chosen ? <Button title={t('appointments.bookTitle')} onPress={() => setView('confirm')} testID="book-open" /> : null}
+        </View>
+      ) : null}
+
+      <Sheet visible={view === 'confirm'} onClose={closeAll} title={t('appointments.bookTitle')} testID="book-sheet">
+        {banner}
+        <Text>{summary}</Text>
+        <Button
+          title={t('appointments.bookConfirm')}
+          onPress={() => void run(active)}
+          loading={pending}
+          testID="book-confirm"
+        />
+        {role === 'manager' && offerOverride ? (
+          <Button
+            title={t('appointments.overrideOffer')}
+            variant="secondary"
+            onPress={() => {
+              reset();
+              setView('override');
+            }}
+            testID="override-open"
+          />
+        ) : null}
+      </Sheet>
+      {view === 'overlap' && overlap ? (
+        <OverlapSheet
+          conflicts={overlap.conflicts}
+          pending={pending}
+          banner={banner}
+          onClose={closeAll}
+          onConfirm={() => {
+            const ex: Extras = { key: baseKey, overlap: overlap.token, reason: active?.reason };
+            setExtras(ex);
+            void run(ex);
+          }}
+        />
+      ) : null}
+      {view === 'override' ? (
+        <OverrideSheet
+          pending={pending}
+          banner={banner}
+          onClose={() => {
+            // Back to the confirm sheet without the override; a reason typed there is not kept.
+            reset();
+            setExtras((e) => (e ? { ...e, reason: undefined } : e));
+            setView('confirm');
+          }}
+          onConfirm={(reason) => {
+            const ex: Extras = { key: baseKey, overlap: active?.overlap, reason };
+            setExtras(ex);
+            void run(ex);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  gap: { gap: 12 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  grow: { flex: 1, gap: 2 },
+});
