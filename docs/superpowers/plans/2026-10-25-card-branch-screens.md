@@ -69,7 +69,7 @@
   - `VERSION_CONFLICT` refetches and shows `errors.VERSION_CONFLICT` without losing the user's unsaved input.
   - Card writes send the acting role.
   - A manager writing someone else's card sends a `reason` (1–500 characters).
-- **Expo Go stays usable.** The user has an iPhone but no Mac, so iOS is tested in Expo Go. Add no native module that Expo Go for SDK 58 lacks. Every module this plan adds is in Expo Go. Check any new one against Expo Go before adding it, and stop and report if a task seems to need one outside Expo Go.
+- **iOS testing waits for a Mac** (user, 2026-10-25). iOS code paths (Liquid Glass, Apple Maps, the iOS-only Apple Maps button, pdf.js in WKWebView) are built and unit-tested, but not run on a device in this plan.
 - **Secrets:**
   - The Android Maps key comes only from `op://Projects/Google Maps API Key/password`, through `apps/mobile/.env.op` (`GOOGLE_MAPS_ANDROID_API_KEY=op://Projects/Google Maps API Key/password`) and `op run --env-file .env.op -- …`.
   - `app.config.ts` reads `process.env.GOOGLE_MAPS_ANDROID_API_KEY`. When the key is missing, the Android map picker is hidden and the link/coordinates editor still works.
@@ -569,20 +569,12 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   6. manager edits the gallery and drags the pin, and Check in Maps opens;
   7. dark mode, English LTR and reduce motion.
 
-  Record anything not run, and why.
-- [ ] **Step 1b: iPhone walkthrough in Expo Go.**
-  1. Find the PC's Wi-Fi IPv4 with `ipconfig`.
-  2. Set the API's `SUPABASE_URL` and the app's `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_API_URL` to `http://<LAN-IP>:54321` and `:8787`, so signed links resolve on the phone.
-  3. Start Metro with `npx expo start --lan`.
-  4. Give the user the Windows Firewall inbound rule for TCP 8081, 8787 and 54321 on the Private profile; adding it is the user's step.
-  5. The user scans the QR code with the iPhone camera.
-
-  Walk through items 1, 3 (the photo only), 4, 6 (Apple Maps pin and Check in Maps) and 7, and record the iOS version. Liquid Glass shows only on iOS 26+. Below that, record that the blur fallback was seen. Restore the `127.0.0.1` values afterwards, and commit no LAN address.
+  Record anything not run, and why. iOS is not run (see Global Constraints); record that.
 - [ ] **Step 2: Docs.**
   - **STATUS:** plan 17 built, stacked on #29, waiting for Actions minutes.
   - **LAUNCH_READINESS:**
     - restrict the Google Maps key to the Android app (package and SHA-1) and Maps SDK for Android, in the user's Google Cloud console;
-    - iOS store builds without a Mac go through EAS Build, which needs the user's Expo account and Apple Developer account; anything Expo Go could not show is checked on a development build made the same way;
+    - iOS device checks once the user has a Mac: Liquid Glass, the Apple Maps pin and button, and pdf.js in WKWebView;
     - check the TikTok and X brand guidelines;
     - the LinkedIn mark, if Ruling 9's fallback was used.
   - **WORKLOG:** the handoff, with the gate output.
