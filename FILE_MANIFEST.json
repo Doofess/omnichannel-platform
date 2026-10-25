@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 34938,
-      "sha256": "dd1ec426dc03430fca8a61ea2bcc7851a52ef2c80bc96fba7faa36b54327fdfc"
+      "bytes": 35628,
+      "sha256": "59331cef1a9235fdfa3b1f5f1c524d0823f3061d50db2bbceec2c66a1535d264"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 118614,
-      "sha256": "6eaffd43a3a180d1b238561d82a9af277a39f8ace11a61671bc7afa350b83e0b"
+      "bytes": 121947,
+      "sha256": "b33c10311c016291735fbbdc69a1c58d2f92f29561f7aa58adc2f1136d2dea90"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1550,8 +1550,8 @@
     },
     {
       "path": "apps/mobile/README.md",
-      "bytes": 7257,
-      "sha256": "12d5b1dbd5f3f8056f967e463815a201b1e4c39cb76506bcf987fbd3cd48e312"
+      "bytes": 8006,
+      "sha256": "8df1589a5d6ba1e7136aa5d44067c8a3ab092cc72f88a87a5e26617011672cc4"
     },
     {
       "path": "apps/mobile/src/app/(auth)/sign-in.tsx",
@@ -2151,7 +2151,7 @@
     {
       "path": "docs/superpowers/plans/2026-10-25-card-branch-screens.md",
       "bytes": 55058,
-      "sha256": "bd3e50e65b2489f0bb0dd7327d92cdbcad1be7d5185d8c9daf0dda216e664532"
+      "sha256": "5a873f940a6437d53ec1325e611eda735e0d918e9d726c8f3e8246463ecff69e"
     }
   ]
 }

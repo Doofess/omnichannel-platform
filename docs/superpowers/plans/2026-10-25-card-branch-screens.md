@@ -179,7 +179,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   - Each unwraps `{card}`, `{branch}` or the list `data`.
 - Produces (mocks): `mockApi` in `apps/mobile/test/screens/mocks.ts` gains a `jest.fn()` for each method above.
 
-- [ ] **Step 1: Write the failing API tests.** In `cards.test.ts`:
+- [x] **Step 1: Write the failing API tests.** In `cards.test.ts`:
   - `GET /me/card returns the owner view for a trainer acting as manager`: the account holds trainer and manager, sends `x-acting-role: manager`, and the response has `phone_visible` defined and `staff_id` equal to its own.
   - `GET /me/card is NOT_FOUND for a receptionist-only account and for a member`.
   - `card reports media_complete false when signing fails`: the memory store is made to throw `STORAGE_UNAVAILABLE` from `signReads`; expect `photo: null` and `media_complete: false`. In the normal case it is `true`.
@@ -187,21 +187,21 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   In `branch-info.test.ts`:
   - `PUT branch-info without background_media_id keeps the background`: create with a background, save again omitting it, and the background `media_id` is unchanged.
   - `public branch reports media_complete false when signing fails`.
-- [ ] **Step 2: Run** `npx supabase db reset >/dev/null 2>&1 && npx vitest run --project api apps/api/test/cards.test.ts apps/api/test/branch-info.test.ts`. Expected: the new tests FAIL.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run** `npx supabase db reset >/dev/null 2>&1 && npx vitest run --project api apps/api/test/cards.test.ts apps/api/test/branch-info.test.ts`. Expected: the new tests FAIL.
+- [x] **Step 3: Implement.**
   - Route `routes.get('/branches/:branch_id/me/card')`: resolve the actor's staff id, then `cardOf` in the owner view. `NOT_FOUND` when the account has no live trainer/consultant grant at the actor's branch.
   - Thread `complete` through card and branch loads, so `media_complete` is false if any `toMediaRefs` call in the response returned `complete: false`.
   - In `save.ts`, an omitted `background_media_id` keeps the stored value and does not retire it. Audit before/after stays unchanged for an omitted field.
   - Update the plan 16 route guard test if it lists routes.
-- [ ] **Step 4: Run** the same command. Expected: PASS.
-- [ ] **Step 5: Client tests.** In `client.test.ts`, add one test per new method with a fake `fetch`. Each asserts:
+- [x] **Step 4: Run** the same command. Expected: PASS.
+- [x] **Step 5: Client tests.** In `client.test.ts`, add one test per new method with a fake `fetch`. Each asserts:
   - method and path, for example `GET /api/v1/branches/b1/staff/s1/card`, `GET /api/v1/branches/b1/me/card`, `GET /api/v1/public/branches/b1`;
   - `x-acting-role` on authenticated calls and none on `publicBranch`;
   - an `idempotency-key` on writes only;
   - the unwrapped return.
 
   In `contract.test.ts`, add `StaffCard without media_complete parses as true`. Run `npx vitest run --project domain` and expect FAIL, then implement the methods and run again. Expected: PASS.
-- [ ] **Step 6: Gate**, then commit `feat(api): own card route, media_complete, keep-background save; client methods for cards and branch page`.
+- [x] **Step 6: Gate**, then commit `feat(api): own card route, media_complete, keep-background save; client methods for cards and branch page`.
 
 ### Task 2: Glass and depth in the shared UI (D211)
 
@@ -226,18 +226,18 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   - `GlassHeader`: a `headerBackground` renderer (`() => <GlassSurface style={StyleSheet.absoluteFill} />`) for stacks using `headerTransparent: true`.
 - Tab bar: `tabBarStyle: { position: 'absolute', borderTopColor: colors.border, backgroundColor: 'transparent' }` with `tabBarBackground: () => <GlassSurface style={StyleSheet.absoluteFill} />`. `Screen` adds bottom padding equal to `useBottomTabBarHeight()` when inside tabs; a `BottomTabBarHeightContext` value of `undefined` means 0.
 
-- [ ] **Step 1: Install** with `cd apps/mobile && npx expo install expo-glass-effect expo-blur`. In `test/setup.ts`, mock both as plain `View`s; the `isLiquidGlassAvailable` mock returns false.
-- [ ] **Step 2: Write failing tests** in `glass.test.tsx`:
+- [x] **Step 1: Install** with `cd apps/mobile && npx expo install expo-glass-effect expo-blur`. In `test/setup.ts`, mock both as plain `View`s; the `isLiquidGlassAvailable` mock returns false.
+- [x] **Step 2: Write failing tests** in `glass.test.tsx`:
   - a table test of `glassMode` for every row: iOS liquid, iOS reduce-transparency gives solid, iOS non-liquid gives blur, Android 31 with target gives blur, Android 30 gives solid, Android 31 without target gives solid;
   - `useMotionPrefs follows reduceMotionChanged`;
   - `Pressable3D does not animate when reduce motion is on` (spy `Animated.timing`, expect no call).
 
   In `ui.test.tsx`: `Button keeps primary yellow fill with onAccent text`. In the tabs tests: `tab bar renders a GlassSurface background`.
-- [ ] **Step 3: Run** the mobile tests. Expected: the new tests FAIL.
-- [ ] **Step 4: Implement** the interfaces above.
+- [x] **Step 3: Run** the mobile tests. Expected: the new tests FAIL.
+- [x] **Step 4: Implement** the interfaces above.
   - For Android blur, `Screen` wraps its content in `BlurTargetView` and publishes the ref through `GlassTargetContext`.
   - The tab bar's `GlassSurface` uses the focused screen's ref from that context. When no ref is registered, it renders the translucent solid.
-- [ ] **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): glass surfaces, depth and motion preferences (D211)`.
+- [x] **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): glass surfaces, depth and motion preferences (D211)`.
 
 ### Task 3: Media pipeline: pick, resize, upload, show
 
@@ -261,8 +261,8 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   - `MediaImage({ media: MediaRef | null, style, contentFit?, onExpired?, accessibilityLabel, testID? })`. It renders `expo-image` with `source={{ uri: media.url, cacheKey: media.media_id }}` and `recyclingKey={media.media_id}`. On `onError` it calls `onExpired` once per `media_id`. For `null` it renders a neutral placeholder with an icon.
 - Strings: `media.tooLarge`, `media.uploadFailed`, `media.pick`, `media.replace`, `media.remove`.
 
-- [ ] **Step 1: Install** with `npx expo install expo-image expo-image-picker expo-image-manipulator expo-document-picker expo-file-system`.
-- [ ] **Step 2: Write failing tests** in `media.test.ts`, with the ports mocked:
+- [x] **Step 1: Install** with `npx expo install expo-image expo-image-picker expo-image-manipulator expo-document-picker expo-file-system`.
+- [x] **Step 2: Write failing tests** in `media.test.ts`, with the ports mocked:
   - `preparePhoto resizes to 2000 px at 0.8`;
   - `preparePhoto retries at 0.6 when over 5 MiB, then throws tooLarge`;
   - `prepareCertificateImage uses 3000 px at 0.85 with a 10 MiB cap`;
@@ -277,7 +277,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   - `renders placeholder for null`.
 
   In `signOut.test.tsx`: `sign-out clears the image caches`.
-- [ ] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): media pick, resize, signed upload and cached images`.
+- [x] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): media pick, resize, signed upload and cached images`.
 
 ### Task 4: pdf.js engine: page-1 previews and the full viewer (D233)
 
@@ -298,10 +298,10 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
 - `usePdfPreview(): { render(file: LocalFile): Promise<LocalFile> }`. It reads the file as base64, streams the chunks, waits for `rendered`, then `writeBase64Jpeg`. A timeout of 20 s, `error` or 0 pages throws `LocalMediaError('pdfUnreadable')`. The engine is mounted by the screen that uses the hook.
 - `PdfViewer({ file: LocalFile, testID })`: a full-size `WebView` that renders every page as stacked canvases at the device width, lazily as they scroll into view. The web view handles pinch zoom (`<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">`). Errors show `certificate.pdfUnreadable` in an RN `Banner` in place of the web view.
 
-- [ ] **Step 1: Spike on the emulator first** (go/no-go). Generate `pdf.html`, add a temporary dev screen that renders page 1 of a synthetic two-page PDF (made with any local tool, never a real certificate) and shows the JPEG, then run on the Android emulator.
+- [x] **Step 1: Spike on the emulator first** (go/no-go). Generate `pdf.html`, add a temporary dev screen that renders page 1 of a synthetic two-page PDF (made with any local tool, never a real certificate) and shows the JPEG, then run on the Android emulator.
   - **Go:** the image appears within 5 s. Remove the dev screen and continue.
   - **No-go** (module or worker blocked): stop and report back; the plan does not silently switch engines.
-- [ ] **Step 2: Write failing tests.**
+- [x] **Step 2: Write failing tests.**
   - `pdfBridge.test.ts`: `chunkBase64 splits at 512 KiB and rejoins exactly`; `parseOut rejects unknown types and non-JSON`.
   - `pdfPreview.test.tsx`, with `react-native-webview` mocked so the test drives `onMessage`:
     - `render resolves with a JPEG LocalFile after rendered`;
@@ -309,7 +309,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - `render throws pdfUnreadable when 0 pages`;
     - `render throws pdfUnreadable after 20 s` (fake timers).
   - `pdfAsset.test.ts`: `pdf.html declares the pinned pdfjs-dist version and has no external src/href`.
-- [ ] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): bundled pdf.js for certificate previews and viewing (D233)`.
+- [x] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): bundled pdf.js for certificate previews and viewing (D233)`.
 
 ### Task 5: Public branch page, gate exception and image viewer
 
@@ -340,8 +340,8 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
 - `shouldRedirect` never redirects from `/branch-public`, whatever the target.
 - Strings: `branch.open`, `branch.title`, `branch.reception`, `branch.customerService`, `branch.contactWhatsApp`, `branch.mapsGoogle`, `branch.mapsWaze`, `branch.mapsApple`, `hours.title`, `hours.today`, `hours.closed`, `hours.special`, `hours.weekday.0..6`, `branch.gallery`, `branch.loadFailed`, `viewer.close`.
 
-- [ ] **Step 1: Install** with `npx expo install react-native-reanimated react-native-gesture-handler`, add the Reanimated babel/worklets plugin as its SDK 58 docs say, and add jest mocks for both in `test/setup.ts`.
-- [ ] **Step 2: Write failing tests.**
+- [x] **Step 1: Install** with `npx expo install react-native-reanimated react-native-gesture-handler`, add the Reanimated babel/worklets plugin as its SDK 58 docs say, and add jest mocks for both in `test/setup.ts`.
+- [x] **Step 2: Write failing tests.**
   - `gate.test.ts`: `/branch-public is never redirected` for the targets `/sign-in`, `/phone`, `/pending` and `/home`.
   - `hoursWeek.test.tsx`:
     - `shows the first seven days from Sunday`;
@@ -359,7 +359,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - `gallery tile opens the viewer at that index`;
     - `load error shows branch.loadFailed with retry`.
   - `signIn.test.tsx`: `branch link navigates to /branch-public`.
-- [ ] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): public branch page with hours, contacts, gallery viewer (D208)`.
+- [x] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): public branch page with hours, contacts, gallery viewer (D208)`.
 
 ### Task 6: Branch tab, team list and "My card"
 
@@ -379,7 +379,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   - Account: a "My card" row when `useMyCard` returns a card, pushing `/branch/team/<card.staff_id>`.
 - Strings: `tabs.branch` (הסניף), `team.title`, `team.empty`, `team.role.trainer`, `team.role.consultant`, `account.myCard`, `branch.edit`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - Tabs: `four tabs in order home, branch, inbox, account`.
   - `branchTab.test.tsx`:
     - `member sees the team list without edit action`;
@@ -387,7 +387,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - `manager sees the edit action`;
     - `row opens the card route`.
   - Account: `trainer sees My card`; `member does not` (`myCard` rejects with `NOT_FOUND`).
-- [ ] **Step 2: Run** the mobile tests. Expected: FAIL. **Step 3: Implement.** **Step 4: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): Branch tab with team list and My card`.
+- [x] **Step 2: Run** the mobile tests. Expected: FAIL. **Step 3: Implement.** **Step 4: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): Branch tab with team list and My card`.
 
 ### Task 7: Card view, social links and certificate viewer
 
@@ -415,8 +415,8 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - The title goes in the glass header.
 - Strings: `card.edit`, `card.manage`, `card.call`, `card.whatsapp`, `card.certificates`, `card.links`, `card.hidden`, `card.notFound`, `card.platform.<8 platforms>`, `certificate.title`, `certificate.pdfUnreadable`, `certificate.loading`.
 
-- [ ] **Step 1: Generate the icons** with `node scripts/build-brand-icons.mjs` and commit the generated file.
-- [ ] **Step 2: Write failing tests.**
+- [x] **Step 1: Generate the icons** with `node scripts/build-brand-icons.mjs` and commit the generated file.
+- [x] **Step 2: Write failing tests.**
   - `brandIcon.test.tsx`: `contrastRatio('#000000','#FFFFFF') is 21`; `X logo on dark background falls back to text colour`; `Instagram keeps its brand colour on white`.
   - `cardView.test.tsx`:
     - `member sees no phone actions when phone is null`;
@@ -431,7 +431,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - `image certificate renders ZoomableImage`;
     - `pdf certificate downloads then renders PdfViewer`;
     - `pdf error shows certificate.pdfUnreadable` (Review Focus 5).
-- [ ] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): staff card view, brand links and certificate viewer (D207)`.
+- [x] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): staff card view, brand links and certificate viewer (D207)`.
 
 ### Task 8: Card editor (owner and manager)
 
@@ -461,7 +461,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   Reorder sends `patchCertificate({ position, expected_version })`, and remove confirms and then sends `removeCertificate`. A failed upload follows Review Focus 2.
 - Strings: `cardEdit.title`, `cardEdit.photo`, `cardEdit.background`, `cardEdit.bio`, `cardEdit.showPhone`, `cardEdit.showPhoneHelp`, `cardEdit.links`, `cardEdit.linkInvalid`, `cardEdit.reason`, `cardEdit.save`, `cardEdit.saved`, `certificate.add`, `certificate.fromPhoto`, `certificate.fromPdf`, `certificate.titleLabel`, `certificate.moveUp`, `certificate.moveDown`, `certificate.rename`, `certificate.remove`, `certificate.removeConfirm`, `branch.mediaUnavailable`.
 
-- [ ] **Step 1: Write failing tests.**
+- [x] **Step 1: Write failing tests.**
   - `cardEditor.test.tsx`:
     - `owner saves bio with expected_version and no reason`;
     - `manager on another card must enter a reason before Save is enabled`;
@@ -478,7 +478,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - `Add hidden at 12 certificates`;
     - `move up sends position n-1`;
     - `remove asks for confirmation`.
-- [ ] **Step 2: Run** the mobile tests. Expected: FAIL. **Step 3: Implement.** **Step 4: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): profile card editor with photos, links and certificates`.
+- [x] **Step 2: Run** the mobile tests. Expected: FAIL. **Step 3: Implement.** **Step 4: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): profile card editor with photos, links and certificates`.
 
 ### Task 9: Manager visibility sheet
 
@@ -496,13 +496,13 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   - a mid-sequence failure stops, shows the error, and keeps the rows already applied as applied.
 - Strings: `visibility.title`, `visibility.card`, `visibility.photo`, `visibility.background`, `visibility.certificate`, `visibility.reason`, `visibility.apply`, `visibility.hiddenNote` ("Hidden items are not shown to members or other staff").
 
-- [ ] **Step 1: Write failing tests:**
+- [x] **Step 1: Write failing tests:**
   - `hiding the photo sends target photo with reason and expected_version`;
   - `certificate row sends certificate_id`;
   - `two changes chain versions`;
   - `Apply disabled without reason`;
   - `second call failing leaves the first applied and shows the error`.
-- [ ] **Step 2: Run** the mobile tests. Expected: FAIL. **Step 3: Implement.** **Step 4: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): manager hide and unhide for cards and certificates`.
+- [x] **Step 2: Run** the mobile tests. Expected: FAIL. **Step 3: Implement.** **Step 4: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): manager hide and unhide for cards and certificates`.
 
 ### Task 10: Branch page editor, gallery and map pin (manager)
 
@@ -528,8 +528,8 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - Save sends `saveBranchLocation({ location: { lat, lng }, expected_version })`, and "Remove pin" sends `location: null` after confirming.
 - Strings: `branchEdit.title`, `branchEdit.addressHe`, `branchEdit.addressEn`, `branchEdit.receptionPhone`, `branchEdit.servicePhone`, `branchEdit.whatsappPhone`, `branchEdit.phoneInvalid`, `branchEdit.background`, `branchEdit.gallery`, `branchEdit.location`, `branchEdit.save`, `gallery.add`, `gallery.moveEarlier`, `gallery.moveLater`, `gallery.full`, `branch.location.paste`, `branch.location.lat`, `branch.location.lng`, `branch.location.check`, `branch.location.remove`, `branch.location.removeConfirm`, `branch.location.shortLink`, `branch.location.unrecognised`, `branch.location.dragHint`.
 
-- [ ] **Step 1: Install** with `npx expo install react-native-maps`, and create `.env.op` holding only the `op://` reference from Global Constraints.
-- [ ] **Step 2: Write failing tests.**
+- [x] **Step 1: Install** with `npx expo install react-native-maps`, and create `.env.op` holding only the `op://` reference from Global Constraints.
+- [x] **Step 2: Write failing tests.**
   - `parseMapsLink.test.ts`:
     - `@32.0718,34.7867,17z`;
     - `?q=32.0718,34.7867`;
@@ -553,14 +553,14 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - `Check in Maps opens the Google URL`;
     - `picker hidden on Android when no key`;
     - `remove pin confirms then sends null`.
-- [ ] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): manager branch page editor with gallery and map pin`.
+- [x] **Step 3: Run** the mobile tests. Expected: FAIL. **Step 4: Implement.** **Step 5: Run** the mobile tests and the gate. Expected: PASS. Commit `feat(mobile): manager branch page editor with gallery and map pin`.
 
 ### Task 11: Emulator walkthrough and docs
 
 **Files:**
 - Modify: `docs/STATUS.md`, `docs/WORKLOG.md` (append-only handoff per `docs/COLLABORATION.md`), `docs/FRONTEND_PLAN.md` (Branch tab, card and editor screens), `docs/pilot/LAUNCH_READINESS.md`, `docs/superpowers/plans/2026-10-25-card-branch-screens.md` (tick boxes)
 
-- [ ] **Step 1: Walk through on the Android emulator.** Run against the local stack with `STORAGE_MODE=supabase` on local Supabase Storage, and start the app with `op run --env-file .env.op -- npx expo run:android`. Use synthetic users and synthetic images/PDFs only. Record pass or fail for each:
+- [x] **Step 1: Walk through on the Android emulator.** Run against the local stack with `STORAGE_MODE=supabase` on local Supabase Storage, and start the app with `op run --env-file .env.op -- npx expo run:android`. Use synthetic users and synthetic images/PDFs only. Record pass or fail for each:
   1. the branch page before sign-in;
   2. Branch tab as a member, as an inactive member, and as a manager;
   3. trainer adds a photo, a JPEG certificate and a 2-page PDF certificate;
@@ -570,7 +570,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
   7. dark mode, English LTR and reduce motion.
 
   Record anything not run, and why. iOS is not run (see Global Constraints); record that.
-- [ ] **Step 2: Docs.**
+- [x] **Step 2: Docs.**
   - **STATUS:** plan 17 built, stacked on #29, waiting for Actions minutes.
   - **LAUNCH_READINESS:**
     - restrict the Google Maps key to the Android app (package and SHA-1) and Maps SDK for Android, in the user's Google Cloud console;
@@ -578,7 +578,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - check the TikTok and X brand guidelines;
     - the LinkedIn mark, if Ruling 9's fallback was used.
   - **WORKLOG:** the handoff, with the gate output.
-- [ ] **Step 3: Final gate**, quoting its output. Then commit `docs: plan 17 built` and push the branch.
+- [x] **Step 3: Final gate**, quoting its output. Then commit `docs: plan 17 built` and push the branch.
 - [ ] **Step 4: Whole-branch Opus review** (`0e6b032..HEAD`). Fix Critical and Important findings, then rerun the gate. Open the PR against `feat/profile-cards-branch-page` with rulings, deferred minors and the walkthrough results. No auto-merge until #29 has merged and the base is retargeted to `main`.
 
 ## Not in this plan
