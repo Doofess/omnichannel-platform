@@ -736,3 +736,19 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** whole-branch Opus review and its fix pass, then the stacked PR.
 
 **Branch:** `feat/card-branch-screens` (worktree C:\dev\omni-wt-plan17), stacked on `feat/profile-cards-branch-page`, pushed.
+
+## 2026-10-25 — Claude: plan 17 final review and fixes
+
+**Changed:** `apps/mobile/src/cards/{VisibilitySheet.tsx,queries.ts,useCardSave.ts}`, `apps/mobile/src/app/(tabs)/branch/{team,card-edit}/[staffId].tsx`, tests in `apps/mobile/test/cards/`, the plan.
+
+**Decision source:** fixes for an Opus whole-branch review (1 Critical, 2 Important, 7 Minor). Claude's rulings and the deferred minors are listed in the plan 17 PR body.
+
+**Fixes:** hiding or unhiding a certificate sends the certificate's own version (it always failed with VERSION_CONFLICT before), and a conflict retry starts from the refetched card; card, team and own-card queries key on the acting role, so a manager who is also a trainer never sees the other role's privacy view after switching; a failed own-card check shows a retry instead of guessing the manager view or editor mode.
+
+**Verification:** full gate exit 0 at 46efb51: typecheck ok, db 861, api 1146 + 3 skipped, domain 330, mobile 38 suites / 254 tests, hooks 191 fail 0. Hiding a certificate was not rerun on the emulator (unit tests against the server's rule only).
+
+**Open:** as in the previous entry, plus hiding a certificate on a device during the next walkthrough.
+
+**Next:** stacked PR against `feat/profile-cards-branch-page`; after 2026-11-01, CI on #29, merge, retarget this PR to `main`.
+
+**Branch:** `feat/card-branch-screens` (worktree C:\dev\omni-wt-plan17), pushed.

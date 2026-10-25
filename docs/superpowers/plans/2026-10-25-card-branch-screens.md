@@ -579,7 +579,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - the LinkedIn mark, if Ruling 9's fallback was used.
   - **WORKLOG:** the handoff, with the gate output.
 - [x] **Step 3: Final gate**, quoting its output. Then commit `docs: plan 17 built` and push the branch.
-- [ ] **Step 4: Whole-branch Opus review** (`0e6b032..HEAD`). Fix Critical and Important findings, then rerun the gate. Open the PR against `feat/profile-cards-branch-page` with rulings, deferred minors and the walkthrough results. No auto-merge until #29 has merged and the base is retargeted to `main`.
+- [x] **Step 4: Whole-branch Opus review** (`0e6b032..HEAD`). Fix Critical and Important findings, then rerun the gate. Open the PR against `feat/profile-cards-branch-page` with rulings, deferred minors and the walkthrough results. No auto-merge until #29 has merged and the base is retargeted to `main`.
 
 ## Not in this plan
 

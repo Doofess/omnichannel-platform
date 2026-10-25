@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 121947,
-      "sha256": "b33c10311c016291735fbbdc69a1c58d2f92f29561f7aa58adc2f1136d2dea90"
+      "bytes": 123363,
+      "sha256": "22dc39f34aca277539a7a812af5f894918c51422bea952b0ba4b63465d275698"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -2151,7 +2151,7 @@
     {
       "path": "docs/superpowers/plans/2026-10-25-card-branch-screens.md",
       "bytes": 55058,
-      "sha256": "5a873f940a6437d53ec1325e611eda735e0d918e9d726c8f3e8246463ecff69e"
+      "sha256": "9e107171b7a3aec6a95cfe5599f5b658b60c88de4ce31550402845742a22a623"
     }
   ]
 }
