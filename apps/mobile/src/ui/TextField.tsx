@@ -13,9 +13,26 @@ export type TextFieldProps = {
   secure?: boolean;
   keyboardType?: KeyboardTypeOptions;
   testID?: string;
+  onBlur?: () => void;
+  multiline?: boolean;
+  maxLength?: number;
+  /** Turns typing off and dims the field. */
+  disabled?: boolean;
 };
 
-export function TextField({ label, value, onChangeText, error, secure, keyboardType, testID }: TextFieldProps) {
+export function TextField({
+  label,
+  value,
+  onChangeText,
+  error,
+  secure,
+  keyboardType,
+  testID,
+  onBlur,
+  multiline,
+  maxLength,
+  disabled,
+}: TextFieldProps) {
   const { colors } = useTheme();
   const ltr = keyboardType !== undefined && LTR_KEYBOARDS.includes(keyboardType);
   return (
@@ -25,6 +42,10 @@ export function TextField({ label, value, onChangeText, error, secure, keyboardT
         testID={testID}
         value={value}
         onChangeText={onChangeText}
+        onBlur={onBlur}
+        multiline={multiline}
+        maxLength={maxLength}
+        editable={!disabled}
         secureTextEntry={secure}
         keyboardType={keyboardType}
         autoCapitalize="none"
@@ -35,9 +56,15 @@ export function TextField({ label, value, onChangeText, error, secure, keyboardT
           styles.input,
           { color: colors.text, backgroundColor: colors.surface, borderColor: error ? colors.danger : colors.border },
           ltr && styles.ltr,
+          multiline && styles.multiline,
+          disabled && { opacity: 0.5 },
         ]}
       />
-      {error ? <Text variant="danger">{error}</Text> : null}
+      {error ? (
+        <Text variant="danger" testID={testID ? `${testID}-error` : undefined}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -46,4 +73,5 @@ const styles = StyleSheet.create({
   wrap: { gap: 6 },
   input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 16 },
   ltr: { writingDirection: 'ltr', textAlign: 'left' },
+  multiline: { minHeight: 120, paddingTop: 12, textAlignVertical: 'top' },
 });

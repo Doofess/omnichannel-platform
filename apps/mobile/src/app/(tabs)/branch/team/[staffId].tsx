@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { CardView, type CardViewer } from '../../../../cards/CardView';
 import { useCard, useMyCard } from '../../../../cards/queries';
@@ -19,6 +19,7 @@ const noop = () => {};
  */
 export default function TeamCard() {
   const { t } = useLocale();
+  const router = useRouter();
   const { staffId } = useLocalSearchParams<{ staffId: string }>();
   const branchId = pilotBranchId();
   const { role } = useActingRole();
@@ -33,11 +34,11 @@ export default function TeamCard() {
       {/* The stack header floats over the page (transparent glass), so the content starts below it. */}
       <View style={{ height: 48 }} />
       {card.data && !mine.isPending ? (
-        // Task 8 wires the editor and Task 9 the visibility sheet to these two.
+        // Task 9 wires the visibility sheet to onManage.
         <CardView
           card={card.data}
           viewer={viewer}
-          onEdit={noop}
+          onEdit={() => router.push(`/branch/card-edit/${staffId}`)}
           onManage={noop}
           onImageExpired={() => void card.refetch()}
         />
