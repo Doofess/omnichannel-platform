@@ -292,8 +292,9 @@ describe('toMediaRefs', () => {
       },
     };
     const now = new Date('2027-01-03T06:00:00Z');
-    const refs = await toMediaRefs(counting, rows, now);
+    const { refs, complete } = await toMediaRefs(counting, rows, now);
     expect(calls).toBe(1);
+    expect(complete).toBe(true);
     expect(refs.size).toBe(2);
     expect(refs.get(rows[0]!.id)).toMatchObject({
       media_id: rows[0]!.id,
@@ -306,7 +307,8 @@ describe('toMediaRefs', () => {
 
   it('an empty list makes no call and an unsigned (missing) object is left out', async () => {
     const s = memoryObjectStore();
-    expect((await toMediaRefs(s, [])).size).toBe(0);
+    expect(await toMediaRefs(s, [])).toMatchObject({ complete: true });
+    expect((await toMediaRefs(s, [])).refs.size).toBe(0);
     const id = randomUUID();
     s.put('x/y/staff_photo/3', new Uint8Array([1]), 'image/png');
     s.fail(true);
@@ -314,7 +316,9 @@ describe('toMediaRefs', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       const row = { id, object_path: 'x/y/staff_photo/3', content_type: 'image/png', byte_size: 1 };
-      expect((await toMediaRefs(s, [row])).size).toBe(0);
+      const down = await toMediaRefs(s, [row]);
+      expect(down.refs.size).toBe(0);
+      expect(down.complete).toBe(false);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0]![0])).not.toContain('x/y/staff_photo');
       const broken = { ...s, signReads: async () => Promise.reject(new Error('boom')) };
@@ -323,8 +327,9 @@ describe('toMediaRefs', () => {
       warn.mockRestore();
     }
     s.fail(false);
-    const refs = await toMediaRefs(s, [{ id, object_path: 'never/uploaded', content_type: 'image/png', byte_size: 1 }]);
+    const { refs, complete } = await toMediaRefs(s, [{ id, object_path: 'never/uploaded', content_type: 'image/png', byte_size: 1 }]);
     expect(refs.has(id)).toBe(false);
+    expect(complete).toBe(false);
   });
 });
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   AdmissionCheckBody,
   AdmissionResult,
+  BranchInfo,
+  BranchInfoBody,
   DeskDecision,
   DeskRequestBody,
   DeskRequestList,
@@ -16,6 +18,7 @@ import {
   PhoneVerifyBody,
   PreferencesBody,
   Problem,
+  StaffCard,
   SignoutBody,
   SignupProfileBody,
 } from '../src/index.js';
@@ -172,5 +175,62 @@ describe('response schemas tolerate additive server changes', () => {
       conflicts: [{ index: 0 }],
     });
     expect(p).toHaveProperty('conflicts');
+  });
+});
+
+describe('media_complete (plan 17, ruling 2)', () => {
+  const media = { media_id: ID, url: 'https://x/y', expires_at: '2026-10-25T00:15:00Z', content_type: 'image/png', byte_size: 5 };
+  const card = {
+    staff_id: ID,
+    display_name: 'Dana',
+    roles: ['trainer'],
+    bio: null,
+    photo: media,
+    background: null,
+    certificates: [],
+    social_links: [],
+    phone: null,
+    version: 1,
+  };
+
+  it('StaffCard without media_complete parses as true', () => {
+    const r = StaffCard.safeParse(card);
+    expect(r.success && r.data.media_complete).toBe(true);
+    const off = StaffCard.safeParse({ ...card, media_complete: false });
+    expect(off.success && off.data.media_complete).toBe(false);
+  });
+
+  it('BranchInfo without media_complete parses as true', () => {
+    const branch = {
+      branch_id: ID,
+      name_he: 'a',
+      name_en: 'a',
+      address_he: 'x',
+      address_en: 'x',
+      location: null,
+      map_links: null,
+      phones: { reception: null, customer_service: null, whatsapp: null },
+      whatsapp_url: null,
+      background: null,
+      gallery: [],
+      hours: { timezone: 'Asia/Jerusalem', days: [] },
+      version: 1,
+    };
+    const r = BranchInfo.safeParse(branch);
+    expect(r.success && r.data.media_complete).toBe(true);
+  });
+
+  it('BranchInfoBody accepts a body without background_media_id, and still takes null', () => {
+    const body = {
+      address_he: 'x',
+      address_en: 'x',
+      reception_phone_e164: null,
+      customer_service_phone_e164: null,
+      whatsapp_phone_e164: '+972500000009',
+      expected_version: 1,
+    };
+    expect(BranchInfoBody.safeParse(body).success).toBe(true);
+    expect(BranchInfoBody.safeParse({ ...body, background_media_id: null }).success).toBe(true);
+    expect(BranchInfoBody.safeParse({ ...body, background_media_id: 'nope' }).success).toBe(false);
   });
 });

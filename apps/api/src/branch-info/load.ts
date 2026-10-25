@@ -187,7 +187,7 @@ export async function renderBranchInfo(store: ObjectStore, data: BranchInfoData,
       byte_size: Number(r.background_byte_size ?? 0),
     });
   }
-  const refs = await toMediaRefs(store, files, now);
+  const { refs, complete } = await toMediaRefs(store, files, now);
 
   const hasPin = r.latitude !== null && r.longitude !== null;
   const lat = hasPin ? Number(r.latitude) : 0;
@@ -213,5 +213,6 @@ export async function renderBranchInfo(store: ObjectStore, data: BranchInfoData,
     }),
     hours: { timezone: PILOT_TIME_ZONE as 'Asia/Jerusalem', days: hoursDays(data) },
     version: Number(r.version),
+    media_complete: complete,
   };
 }

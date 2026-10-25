@@ -11,18 +11,25 @@ export interface MediaReadRow {
   byte_size: number;
 }
 
+/** The links by media id, and whether every row got one (plan 17, ruling 2: editors lock their file controls when not). */
+export interface SignedMedia {
+  refs: Map<string, MediaRef>;
+  complete: boolean;
+}
+
 /**
  * MediaRefs by media id. A row whose object the store does not know is left out of the map. Callers pass only rows
  * the reader may see: a hidden file never gets a link. When Storage is unavailable the map is empty (one warning, no
- * paths): the page renders without images instead of failing. Any other error still throws.
+ * paths): the page renders without images instead of failing. Any other error still throws. `complete` is false when
+ * Storage was unavailable or any row got no link, so a screen can tell a missing picture from one that is not there.
  */
 export async function toMediaRefs(
   store: ObjectStore,
   rows: readonly MediaReadRow[],
   now: Date = new Date(),
-): Promise<Map<string, MediaRef>> {
+): Promise<SignedMedia> {
   const out = new Map<string, MediaRef>();
-  if (rows.length === 0) return out;
+  if (rows.length === 0) return { refs: out, complete: true };
   const ttl = PROFILE_LIMITS.readUrlTtlSeconds;
   let urls: Map<string, string>;
   try {
@@ -33,7 +40,7 @@ export async function toMediaRefs(
   } catch (err) {
     if (err instanceof DomainError && err.code === 'STORAGE_UNAVAILABLE') {
       console.warn('media: signing read links failed (STORAGE_UNAVAILABLE), rendering without images');
-      return out;
+      return { refs: out, complete: false };
     }
     throw err;
   }
@@ -44,5 +51,5 @@ export async function toMediaRefs(
       out.set(r.id, { media_id: r.id, url, expires_at: expiresAt, content_type: r.content_type, byte_size: r.byte_size });
     }
   }
-  return out;
+  return { refs: out, complete: rows.every((r) => out.has(r.id)) };
 }
