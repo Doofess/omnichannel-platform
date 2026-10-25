@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 486183,
-      "sha256": "f9e5d882163561dc47874610952bbde0815d9b0c68cb1b8c5747022f64231891"
+      "bytes": 487713,
+      "sha256": "876eee2027e9fa73245ae4753e35a81a6f88f94540991b79f1a34263fc647880"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1535,8 +1535,8 @@
     },
     {
       "path": "apps/mobile/jest.config.js",
-      "bytes": 469,
-      "sha256": "8f54268254aa95fa67128cbb457970f7d50200128f5e31dbf94181eec56641b7"
+      "bytes": 649,
+      "sha256": "1a34cbc57baaa4893a797da732f46a3bbcccd3788936a962d0f493ef4bbe91e3"
     },
     {
       "path": "apps/mobile/metro.config.js",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 1837,
-      "sha256": "873ca276e13eae74d2051d634932c8baab85c4fc51cb57c5a88e2d5d646acec4"
+      "bytes": 1961,
+      "sha256": "2d172923993230cd36aa62b0a2f9e9dcfe87a1473b47d947234ed50af05d06fe"
     },
     {
       "path": "apps/mobile/README.md",
@@ -1555,8 +1555,8 @@
     },
     {
       "path": "apps/mobile/src/app/(auth)/sign-in.tsx",
-      "bytes": 5795,
-      "sha256": "a6e275ef35262ec1cc52cc336f716da0d2f92e1f57d30ba4ea35828f437bcbd5"
+      "bytes": 5995,
+      "sha256": "27398466c374b929792c12f020acc9c7fd328d23415fbb69deffed8dccf2c370"
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/form-of-address.tsx",
@@ -1565,8 +1565,8 @@
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/pending.tsx",
-      "bytes": 2772,
-      "sha256": "b5543e8896033b203d237a123222500311cf73ba6a37a51e3c620b73f466be0d"
+      "bytes": 2972,
+      "sha256": "f6b5a8b08d43df4a113a695f54d79a09918b4676ba2bbc43bf4c2964b475faa4"
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/phone.tsx",
@@ -1605,8 +1605,8 @@
     },
     {
       "path": "apps/mobile/src/app/_layout.tsx",
-      "bytes": 2899,
-      "sha256": "aaf68ce3faae4f82d3b2e41341caae4d32037c5ddcc4f9f883480b4dd6fbeac1"
+      "bytes": 3583,
+      "sha256": "79f06944f67af48d9d2f31a16b9e979642db7de5c9b62a3c3f03ad86cd789c40"
     },
     {
       "path": "apps/mobile/src/app/index.tsx",
@@ -1655,8 +1655,8 @@
     },
     {
       "path": "apps/mobile/src/gate.ts",
-      "bytes": 2468,
-      "sha256": "2612fd65aba80a106dfdf787e4895b7a1615a82d4999d54a8d2a424fc77eabc0"
+      "bytes": 2663,
+      "sha256": "d7a114aa3d5854041e94979366775433d61f1ae344e7d476ef42abd8392ee9cb"
     },
     {
       "path": "apps/mobile/src/i18n/LocaleProvider.tsx",
@@ -1775,8 +1775,8 @@
     },
     {
       "path": "apps/mobile/test/gate.test.ts",
-      "bytes": 5939,
-      "sha256": "8f9bbf1478e7b980f077feea64b6d17a3c5420b8b0d9cef7e9ec8cff09bc08fc"
+      "bytes": 6151,
+      "sha256": "c8216c24ca3f070d7aff3133b90d68106e932637159cba37d3d51ee45e0b417c"
     },
     {
       "path": "apps/mobile/test/matchers.d.ts",
@@ -1815,8 +1815,8 @@
     },
     {
       "path": "apps/mobile/test/screens/signIn.test.tsx",
-      "bytes": 4334,
-      "sha256": "aabc6761a1fca0a1ea834b7dfa04b45903e4f279f1117073716541a569b1c6b6"
+      "bytes": 4743,
+      "sha256": "c9ad9bd82f5ffe190efb29d64c3e5ae2bfa48d1e4368d2dd76f083ab896531fd"
     },
     {
       "path": "apps/mobile/test/screens/signOut.test.tsx",
@@ -1835,8 +1835,8 @@
     },
     {
       "path": "apps/mobile/test/setup.ts",
-      "bytes": 731,
-      "sha256": "a7b7839653d52a24a06e8a972c97199ba46c1982f7be545887af5fccbe9920e0"
+      "bytes": 1034,
+      "sha256": "d4814e980f20f2701fbe1647af1545a4ff9a1c48e0fe255091d38c829d135dcc"
     },
     {
       "path": "apps/mobile/test/tabs/account.test.tsx",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 5204,
-      "sha256": "068c0e900877948dad24977ccf7adf1f7b0c36fec4921bca49d90748e30aa167"
+      "bytes": 6014,
+      "sha256": "aa74272c9582c5f2f8f78e7b596152bf979e534e8696cdf4b0c01ed59bbcf882"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 9145,
-      "sha256": "8b1f9a53cd5ab471a35afabebe5de6c39e9900dd27f49eb919180a14ba7fc54a"
+      "bytes": 10061,
+      "sha256": "ad0b9fdad4a368f89467c4719b90347eb38b1d4b47a1173515d7d34cc077d5e7"
     },
     {
       "path": "packages/strings/src/errors.ts",

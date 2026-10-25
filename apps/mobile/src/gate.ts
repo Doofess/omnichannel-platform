@@ -47,9 +47,11 @@ const GATE_ROUTES: readonly string[] = ['/', '/sign-in', '/form-of-address', '/p
 
 /**
  * Whether the app at `pathname` must be sent to the gate target. Gate screens and the entry route always follow
- * the target. Once the target is `/home`, any other path (tabs, inbox items) is left alone.
+ * the target, except the public branch page. Once the target is `/home`, any other path (tabs, inbox items) is left alone.
  */
 export function shouldRedirect(pathname: string, target: Route): boolean {
+  // The branch page is public: it opens before sign-in and stays open for a signed-in user (plan 17, ruling 3).
+  if (pathname === '/branch-public') return false;
   if (pathname === target) return false;
   if (target === '/home') return GATE_ROUTES.includes(pathname);
   return true;

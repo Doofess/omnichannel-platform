@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { isNetworkError, useErrorText } from '../../auth/errors';
@@ -20,6 +21,7 @@ type Notice = { kind: 'resetSent' } | { kind: 'checkEmail'; email: string };
 /** S-01. Email and password sign-in or sign-up, password reset, and the native Google and Apple buttons. */
 export default function SignIn() {
   const api = useApi();
+  const router = useRouter();
   const { t } = useLocale();
   const errorText = useErrorText();
   const { pending, run } = useSingleFlight();
@@ -126,6 +128,7 @@ export default function SignIn() {
         }}
         testID="toggle-mode"
       />
+      <Button title={t('branch.open')} variant="secondary" onPress={() => router.push('/branch-public')} testID="branch-link" />
     </Screen>
   );
 }

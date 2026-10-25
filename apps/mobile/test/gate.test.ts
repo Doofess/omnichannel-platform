@@ -117,6 +117,11 @@ describe('shouldRedirect', () => {
     expect(shouldRedirect('/home', '/home')).toBe(false);
     expect(shouldRedirect('/inbox/3', '/home')).toBe(false);
   });
+  it('/branch-public is never redirected', () => {
+    for (const target of ['/sign-in', '/phone', '/pending', '/home'] as const) {
+      expect(shouldRedirect('/branch-public', target)).toBe(false);
+    }
+  });
   it('pulls a user out of the app when the gate says otherwise', () => {
     expect(shouldRedirect('/inbox/3', '/sign-in')).toBe(true);
     expect(shouldRedirect('/home', '/phone')).toBe(true);
