@@ -1745,8 +1745,8 @@
     },
     {
       "path": "apps/mobile/src/ui/Screen.tsx",
-      "bytes": 1972,
-      "sha256": "8f81e81dc5357fe0c27b2943814d3357d9448cdda201fce7169e1e752856153e"
+      "bytes": 2082,
+      "sha256": "2d4550af7231efd1b246697588a9ca15d30f5115b5ae18f0ddd3c3b9dd901159"
     },
     {
       "path": "apps/mobile/src/ui/Text.tsx",

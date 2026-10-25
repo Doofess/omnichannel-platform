@@ -16,6 +16,21 @@ export const GlassTargetContext = createContext<{
   setTarget: () => {},
 });
 
+/** True inside a screen's own BlurTargetView (set by `Screen`). */
+export const InsideGlassTargetContext = createContext(false);
+
+/**
+ * The view a surface blurs. One inside the screen's blur target must not blur that target: Android would draw the
+ * target into itself until the render thread overflows its stack. It falls back to a solid fill instead.
+ */
+export function surfaceTarget(
+  explicit: GlassTarget | null | undefined,
+  screen: GlassTarget | null,
+  insideScreenTarget: boolean,
+): GlassTarget | null {
+  return explicit ?? (insideScreenTarget ? null : screen);
+}
+
 /** A floating surface: Liquid Glass, blur, or a solid fill, following the device and accessibility settings. */
 export function GlassSurface({
   style,
@@ -29,7 +44,7 @@ export function GlassSurface({
   const { colors, name } = useTheme();
   const { reduceTransparency } = useMotionPrefs();
   const ctx = useContext(GlassTargetContext);
-  const target = blurTarget ?? ctx.target;
+  const target = surfaceTarget(blurTarget, ctx.target, useContext(InsideGlassTargetContext));
   const mode = glassMode({
     os: Platform.OS === 'android' ? 'android' : 'ios',
     iosLiquid: Platform.OS === 'ios' && isLiquidGlassAvailable(),

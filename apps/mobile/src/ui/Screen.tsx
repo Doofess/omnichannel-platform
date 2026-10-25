@@ -5,7 +5,7 @@ import { NavigationContext } from 'expo-router/react-navigation';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
-import { GlassTargetContext } from './GlassSurface';
+import { GlassTargetContext, InsideGlassTargetContext } from './GlassSurface';
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const { colors } = useTheme();
@@ -42,7 +42,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   if (!android) return content;
   return (
     <BlurTargetView ref={targetRef} style={styles.fill}>
-      {content}
+      <InsideGlassTargetContext.Provider value={true}>{content}</InsideGlassTargetContext.Provider>
     </BlurTargetView>
   );
 }
