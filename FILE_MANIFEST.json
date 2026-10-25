@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 96606,
-      "sha256": "903d9931b3ea01489f505b13f8466f9f4633840721bf4bf44551e02f62ae72c2"
+      "bytes": 98746,
+      "sha256": "1a32ad0745715cf4ee233f76bd6904046684aad39317385a0dfa2e8871ddf8a4"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -2147,6 +2147,11 @@
       "path": "docs/superpowers/plans/2026-10-24-profile-cards-branch-page.md",
       "bytes": 41147,
       "sha256": "95fc32b392c2841bd5c0e7211c9e4c673cfb349964fc5ca12af5ff1b0576decf"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-25-card-branch-screens.md",
+      "bytes": 54860,
+      "sha256": "d4a11f40a54cdf8d185641096495070add5c8f2ff84ad74375b11b5ae8c87597"
     }
   ]
 }
