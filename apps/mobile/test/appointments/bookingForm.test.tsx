@@ -5,7 +5,7 @@ import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Temporal } from 'temporal-polyfill';
 import { BookingForm, typesForRole } from '../../src/appointments/BookingForm';
-import { addDays, todayLocal } from '../../src/appointments/time';
+import { addDays, todayLocal, weekOf } from '../../src/appointments/time';
 import { staffCard } from '../cards/fixtures';
 import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
@@ -251,6 +251,26 @@ it('book sends member_id, provider, type, starts_at', async () => {
   expect(role).toBe('trainer');
   expect(body).toEqual(baseBody);
   expect(m).toEqual({ idempotencyKey: expect.any(String) });
+});
+
+it('after booking, the timeline opens on the day that was booked, not the first day shown', async () => {
+  // Found on the Android walkthrough: booking a later day of the week returned to the first day of that week.
+  const week = [...[0, 1, 2, 3, 4, 5, 6].map((i) => addDays(weekOf(day)[0]!, i))];
+  const other = week.filter((d) => d.toString() !== day.toString() && Temporal.PlainDate.compare(d, todayLocal()) > 0);
+  const first = [day, ...other].sort(Temporal.PlainDate.compare)[0]!;
+  const later = [day, ...other].sort(Temporal.PlainDate.compare).at(-1)!;
+  expect(first.toString()).not.toBe(later.toString());
+  const w = (d: Temporal.PlainDate) => ({ period_id: 'p1', state: 'published_locked', period_version: 1, starts_at: at(10, d), ends_at: at(12, d) });
+  mockApi.availability.mockResolvedValue(avail([w(first), w(later)]));
+  mockApi.book.mockResolvedValue({ id: 'new' });
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await fireEvent.press(await screen.findByTestId(`week-day-${later.toString()}`));
+  await fireEvent.press(await screen.findByTestId(`time-${at(10, later)}`));
+  await fireEvent.press(screen.getByTestId('book-open'));
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+  expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/(tabs)/appointments', params: { day: later.toString() } });
 });
 
 it('overlap: 409 opens the sheet with the conflict times; confirming resends with overlap_confirmation and a new key', async () => {

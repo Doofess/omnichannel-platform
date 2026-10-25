@@ -236,7 +236,7 @@ function Loaded({
     if (!done) return;
     await invalidateBooking(qc);
     // Back to the timeline, on the day just booked.
-    router.dismissTo({ pathname: '/(tabs)/appointments', params: { day: shown.toString() } });
+    router.dismissTo({ pathname: '/(tabs)/appointments', params: { day: (selected ?? shown).toString() } });
   };
 
   const shownError = error && !(isApiProblem(error) && error.code === OVERLAP) ? error : null;
