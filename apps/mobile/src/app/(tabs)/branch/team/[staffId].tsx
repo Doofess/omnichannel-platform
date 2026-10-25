@@ -11,8 +11,6 @@ import { Button } from '../../../../ui/Button';
 import { Screen } from '../../../../ui/Screen';
 import { Text } from '../../../../ui/Text';
 
-const noop = () => {};
-
 /**
  * One team member's card. The viewer is the owner when this is the caller's own card (even when acting as manager),
  * else a manager when acting as one, else anyone else.
@@ -34,12 +32,11 @@ export default function TeamCard() {
       {/* The stack header floats over the page (transparent glass), so the content starts below it. */}
       <View style={{ height: 48 }} />
       {card.data && !mine.isPending ? (
-        // Task 9 wires the visibility sheet to onManage.
         <CardView
           card={card.data}
           viewer={viewer}
           onEdit={() => router.push(`/branch/card-edit/${staffId}`)}
-          onManage={noop}
+          onManage={() => router.push(`/branch/visibility/${staffId}`)}
           onImageExpired={() => void card.refetch()}
         />
       ) : notFound ? (

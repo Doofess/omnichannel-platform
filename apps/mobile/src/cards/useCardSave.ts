@@ -4,6 +4,7 @@ import type {
   CertificateBody,
   CertificatePatchBody,
   CertificateDeleteBody,
+  VisibilityBody,
   StaffCard,
 } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,6 +69,12 @@ export function useCardSave(branchId: string, staffId: string, role: ActingRole 
         run(
           `remove:${certificateId}:${JSON.stringify(body)}`,
           (key) => api.removeCertificate(branchId, staffId, certificateId, body, r(), { idempotencyKey: key }),
+          (c) => c,
+        ),
+      setVisibility: (body: VisibilityBody) =>
+        run(
+          `visibility:${JSON.stringify(body)}`,
+          (key) => api.setVisibility(branchId, staffId, body, r(), { idempotencyKey: key }),
           (c) => c,
         ),
     };
