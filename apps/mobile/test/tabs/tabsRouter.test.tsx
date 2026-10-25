@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent } from '@testing-library/react-native';
+import { fireEvent, within } from '@testing-library/react-native';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { I18nManager, Text } from 'react-native';
 import RootLayout from '../../src/app/_layout';
@@ -73,6 +73,18 @@ it('tab bar renders a GlassSurface background', async () => {
   jest.useRealTimers();
   await waitFor(() => expect(screen).toHavePathname('/home'));
   expect(screen.getByTestId('glass-surface')).toBeTruthy();
+});
+
+it('tab labels stay on one line and shrink to fit, so English labels never break mid-word', async () => {
+  mockApi.me.mockResolvedValue(memberMe);
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  for (const name of ['home', 'branch', 'inbox', 'account'] as const) {
+    const label = within(screen.getByTestId(`tab-${name}`)).getByText(he(`tabs.${name}`));
+    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+  }
 });
 
 it('tabs: an English account on a Hebrew device keeps the layout left-to-right', async () => {

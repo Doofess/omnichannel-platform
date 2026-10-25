@@ -1575,8 +1575,8 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/_layout.tsx",
-      "bytes": 3004,
-      "sha256": "e79a0696dd150d2f62d0a6324cfdd3468647a374199efdc7de242b9cf62dbe22"
+      "bytes": 3091,
+      "sha256": "c994a794f559e8dfc1fa17480d02c0dd12ed4933ba0528040cc3b890e6728115"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/account.tsx",
@@ -1860,8 +1860,8 @@
     },
     {
       "path": "apps/mobile/test/tabs/tabsRouter.test.tsx",
-      "bytes": 6356,
-      "sha256": "8c499b376042929e0946bee1191d524a738158476df40704ea1962dfba7a90f6"
+      "bytes": 6920,
+      "sha256": "2a90b8820e6ba9a465437b381e43e768ff15e2bb01701aa64a7f92d864b8df50"
     },
     {
       "path": "apps/mobile/test/theme.test.tsx",

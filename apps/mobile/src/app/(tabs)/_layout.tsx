@@ -19,6 +19,9 @@ function TabLabel({ focused, name, title }: { focused: boolean; name: string; ti
         style={[styles.bar, { backgroundColor: focused ? colors.accent : 'transparent' }]}
       />
       <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
         style={{
           color: focused ? colors.text : colors.muted,
           fontWeight: focused ? '700' : '400',
