@@ -35,6 +35,9 @@ beforeEach(async () => {
   mockApi.member.mockResolvedValue(memberRecord());
   mockApi.appointments.mockResolvedValue(apptPage([]));
   mockApi.calendar.mockResolvedValue([]);
+  mockApi.myCard.mockResolvedValue(null);
+  mockApi.providers.mockResolvedValue([]);
+  mockApi.appointmentTypes.mockResolvedValue([]);
 });
 
 it('tab shows the staff screen for a trainer and never calls calendar as member', async () => {
@@ -46,9 +49,9 @@ it('tab shows the staff screen for a trainer and never calls calendar as member'
     memberTrainerWithId,
   );
   await screen.findByTestId('book-self');
-  expect(screen.queryByTestId('staff-calendar-pending')).toBeNull();
+  expect(screen.queryByTestId('staff-calendar')).toBeNull();
   await fireEvent.press(screen.getByTestId('to-trainer'));
-  await waitFor(() => expect(screen.getByTestId('staff-calendar-pending')).toBeTruthy());
+  await waitFor(() => expect(screen.getByTestId('staff-calendar')).toBeTruthy());
   expect(screen.queryByTestId('book-self')).toBeNull();
   for (const call of mockApi.calendar.mock.calls) expect(call[1]).toBe('trainer');
   for (const call of mockApi.appointments.mock.calls) expect(call[1]).toBe('member');
