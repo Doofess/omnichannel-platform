@@ -141,4 +141,10 @@ export const he: Record<StringKey, HeEntry> = {
   'account.role.receptionist': 'צוות קבלה',
   'account.role.manager': g('מנהל', 'מנהלת', 'מנהל/ת'),
   'account.signOut': 'התנתקות', // verbatim
+
+  'media.tooLarge': 'הקובץ גדול מדי. אפשר לבחור קובץ קטן יותר.',
+  'media.uploadFailed': 'לא הצלחנו להעלות את הקובץ. אפשר לנסות שוב.',
+  'media.pick': 'בחירת תמונה',
+  'media.replace': 'החלפה',
+  'media.remove': 'הסרה',
 };

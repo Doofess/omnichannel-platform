@@ -24,6 +24,10 @@ const config: ExpoConfig = {
   plugins: [
     'expo-router',
     'expo-localization',
+    [
+      'expo-image-picker',
+      { photosPermission: 'Allow access to photos to add them to your profile or the branch page.' },
+    ],
     ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/images/splash-icon.png', imageWidth: 76 }],
     ...(isDevelopment ? [['expo-build-properties', { android: { usesCleartextTraffic: true } }] as [string, object]] : []),
   ],

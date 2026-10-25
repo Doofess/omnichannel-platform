@@ -106,4 +106,9 @@ export const en = {
   'account.role.receptionist': 'Receptionist',
   'account.role.manager': 'Manager',
   'account.signOut': 'Sign out',
+  'media.tooLarge': 'The file is too large. Choose a smaller file.',
+  'media.uploadFailed': 'We could not upload the file. You can try again.',
+  'media.pick': 'Choose photo',
+  'media.replace': 'Replace',
+  'media.remove': 'Remove',
 } as const satisfies Record<string, string>;

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Image } from 'expo-image';
 import FormOfAddress from '../../src/app/(onboarding)/form-of-address';
 import Pending from '../../src/app/(onboarding)/pending';
 import Phone from '../../src/app/(onboarding)/phone';
@@ -9,6 +10,9 @@ jest.mock('../../src/session/supabase', () => ({ supabase: require('./mocks').mo
 jest.mock('../../src/session/api', () => ({
   useApi: () => require('./mocks').mockApi,
   newIdempotencyKey: () => require('./mocks').nextKey(),
+}));
+jest.mock('expo-image', () => ({
+  Image: { clearDiskCache: jest.fn(async () => true), clearMemoryCache: jest.fn(async () => true) },
 }));
 jest.mock('../../src/env', () => require('./mocks').envMock);
 
@@ -38,4 +42,15 @@ describe.each(screens)('%s', (_name, ui, me) => {
     await fireEvent.press(screen.getByTestId('sign-out'));
     await waitFor(() => expect(mockSupabase.auth.signOut).toHaveBeenCalledTimes(1));
   });
+});
+
+it('sign-out clears the image caches', async () => {
+  (Image.clearDiskCache as jest.Mock).mockClear();
+  (Image.clearMemoryCache as jest.Mock).mockClear();
+  mockApi.signOut.mockResolvedValue(undefined);
+  await renderScreen(<Pending />, { ...baseMe, ...withForm });
+  await fireEvent.press(screen.getByTestId('sign-out'));
+  await waitFor(() => expect(mockSupabase.auth.signOut).toHaveBeenCalledTimes(1));
+  expect(Image.clearDiskCache).toHaveBeenCalledTimes(1);
+  expect(Image.clearMemoryCache).toHaveBeenCalledTimes(1);
 });

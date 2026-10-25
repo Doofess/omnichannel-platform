@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 500215,
-      "sha256": "d01148c7e95d2d4ed546895463b10de2910f5dd16b8fe91e4635154dfc305432"
+      "bytes": 508242,
+      "sha256": "b3a3d4153b82c7fba3f09c5ae1a1a6af31cb1c1a973d96b761f557c3c8158d3a"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1485,8 +1485,8 @@
     },
     {
       "path": "apps/mobile/app.config.ts",
-      "bytes": 1423,
-      "sha256": "ffcf196d35d5a4b53b2eeac0b77281cac5f84727f93f83a42fc794288f0501d2"
+      "bytes": 1565,
+      "sha256": "e329bc1824c0db156ed3663097d6cda8d84b3aa67d5c06d5402604992d1f982c"
     },
     {
       "path": "apps/mobile/assets/images/android-icon-background.png",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 1485,
-      "sha256": "bedeebd013050427f631b1eb5f4c50b9492b342d7c89d35509f81e4439d643b2"
+      "bytes": 1669,
+      "sha256": "2a4d9c5c5f7951a5b53a1b8ed3af6ed174f9123486e8b70fb7a9dbc6b6f73613"
     },
     {
       "path": "apps/mobile/README.md",
@@ -1645,8 +1645,8 @@
     },
     {
       "path": "apps/mobile/src/auth/useSignOutAction.ts",
-      "bytes": 931,
-      "sha256": "600760978407a7eae533c79c777736b2c4bbca70822cb62e2cbc77e573952332"
+      "bytes": 1157,
+      "sha256": "db682060c162b6d48b357eea5e3553c1dd43597f425cd7035df4609993147575"
     },
     {
       "path": "apps/mobile/src/env.ts",
@@ -1820,8 +1820,8 @@
     },
     {
       "path": "apps/mobile/test/screens/signOut.test.tsx",
-      "bytes": 2096,
-      "sha256": "2de148e4adb706c713125379c5418e3bb86311c6252e67666b5a0a93fd007bf6"
+      "bytes": 2759,
+      "sha256": "d0ead3db3a173ed1c1e8a4ad07792cddf86f39021f1f98287e85e5b2332506c5"
     },
     {
       "path": "apps/mobile/test/secureStorage.test.ts",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 4845,
-      "sha256": "21a55131c87388d332903be75195b075e4aa4656418761c0f32480df24c9591a"
+      "bytes": 5080,
+      "sha256": "5f78084d367a31c0de4df1588b56b13906b71220d6645b76d00533c3686868f3"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 8661,
-      "sha256": "c180217923cf7e194813593939612c0b655793cb3efe815ee999a1016dd7a1e5"
+      "bytes": 8966,
+      "sha256": "9b399631769a780ecad2e08a5a3d5688c688874e64ffc0554b6cda5b376a9d9c"
     },
     {
       "path": "packages/strings/src/errors.ts",
