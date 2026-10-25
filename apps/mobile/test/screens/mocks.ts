@@ -47,6 +47,19 @@ export const mockApi = {
   saveBranchInfo: jest.fn(),
   saveBranchLocation: jest.fn(),
   saveBranchGallery: jest.fn(),
+  appointmentTypes: jest.fn(),
+  providers: jest.fn(),
+  availability: jest.fn(),
+  appointments: jest.fn(),
+  calendar: jest.fn(),
+  appointment: jest.fn(),
+  appointmentContact: jest.fn(),
+  preparedReminder: jest.fn(),
+  members: jest.fn(),
+  member: jest.fn(),
+  book: jest.fn(),
+  moveAppointment: jest.fn(),
+  cancelAppointment: jest.fn(),
 };
 
 let keyCounter = 0;

@@ -1800,8 +1800,8 @@
     },
     {
       "path": "apps/mobile/test/screens/mocks.ts",
-      "bytes": 2457,
-      "sha256": "ca7e6b97224929fc3478de0fc3aa1ec573d387513966b01a9604c2dbb1defb78"
+      "bytes": 2803,
+      "sha256": "36783b847861a92fc8245aa67d44dbee131386d76f1d2272181ea0a95c6c6181"
     },
     {
       "path": "apps/mobile/test/screens/pending.test.tsx",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 12789,
-      "sha256": "ff6fd3e57975c4dd678780c382e727748b86d28f9ef8edcbf2c77cbbe125bcf5"
+      "bytes": 18472,
+      "sha256": "38f0fc985da1b58f437f816c8e82f70829c9dd15cb185b4dbef5cb5ef8ddeaf7"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 20208,
-      "sha256": "6cd6b8ab0608b52361fbe2d8c9023d6822c1bb8d89c625514daa5608e5e5b18d"
+      "bytes": 24407,
+      "sha256": "9fbf6f886f4f2d76ee06f33ed0d8c89853cd23961040b60c12d1657c8755e5a7"
     },
     {
       "path": "packages/api-client/tsconfig.json",
@@ -1925,13 +1925,13 @@
     },
     {
       "path": "packages/api-contract/src/envelope.ts",
-      "bytes": 2003,
-      "sha256": "7d5c7b2f4790b8efa04eed388024b929f89a02fd8f7d18f350e27660be96279b"
+      "bytes": 2102,
+      "sha256": "9652f5e6cbc7a030fa170f31ee773670c25495c92cdf9638bd2b2304c0888ad8"
     },
     {
       "path": "packages/api-contract/src/index.ts",
-      "bytes": 154,
-      "sha256": "301c1b2460d5c90a875f56d1006dec7f40dc58222f83433a0682dc09aae53113"
+      "bytes": 220,
+      "sha256": "d533456616fbc96d41f3e1effd761a6d04689c72dec70214529c637b9c185ce6"
     },
     {
       "path": "packages/api-contract/src/requests.ts",
@@ -1945,8 +1945,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 10093,
-      "sha256": "a7886d4c14b506be5e54b62c4074d46abb02178c138a374f037e7abddabeac9b"
+      "bytes": 12165,
+      "sha256": "7b9a3d4cce375f793c69bfaba729ae722c0a31c7654607c1fcbc23566cf3eb6b"
     },
     {
       "path": "packages/api-contract/tsconfig.json",

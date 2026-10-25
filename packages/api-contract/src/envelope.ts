@@ -43,5 +43,7 @@ export const Problem = z.looseObject({
   retry_after_seconds: z.number().optional(),
   current_version: z.number().optional(),
   field_errors: z.array(FieldError).optional(),
+  conflicts: z.array(z.looseObject({})).optional(),
+  overlap_confirmation: z.string().optional(),
 });
 export type Problem = z.output<typeof Problem>;

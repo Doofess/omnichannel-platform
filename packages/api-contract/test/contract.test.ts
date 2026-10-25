@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   AdmissionCheckBody,
   AdmissionResult,
+  Appointment,
+  BookBody,
   BranchInfo,
   BranchInfoBody,
+  CancelBody,
   DeskDecision,
   DeskRequestBody,
   DeskRequestList,
@@ -232,5 +235,54 @@ describe('media_complete (plan 17, ruling 2)', () => {
     expect(BranchInfoBody.safeParse(body).success).toBe(true);
     expect(BranchInfoBody.safeParse({ ...body, background_media_id: null }).success).toBe(true);
     expect(BranchInfoBody.safeParse({ ...body, background_media_id: 'nope' }).success).toBe(false);
+  });
+});
+
+describe('appointment contract (plan 18)', () => {
+  const base = {
+    id: ID,
+    branch_id: ID,
+    member: { id: ID },
+    couple_id: null,
+    partner_member_id: null,
+    partner_display_name: null,
+    provider: { staff_id: ID, kind: 'trainer' },
+    type: { id: ID, name_he: 'אימון', name_en: null, color: '#ffd400' },
+    starts_at: '2026-11-01T07:00:00Z',
+    ends_at: '2026-11-01T08:00:00Z',
+    duration_minutes: 60,
+    status: 'confirmed',
+    version: 1,
+    history: false,
+    allowed_actions: ['contact'],
+  };
+  it('Appointment parses a member projection and a staff projection with credit and created_by', () => {
+    expect(Appointment.safeParse(base).success).toBe(true);
+    const staff = {
+      ...base,
+      member: { id: ID, display_name: 'Dana' },
+      allowed_actions: ['move', 'cancel'],
+      credit: { source: 'package', package_id: ID, package_expired_now: false, returned: false },
+      created_by: { actor_id: ID, role: 'manager' },
+      outside_branch_hours: false,
+    };
+    const r = Appointment.safeParse(staff);
+    expect(r.success).toBe(true);
+    expect(r.data?.created_by?.role).toBe('manager');
+  });
+  it('Appointment keeps an unknown allowed action as a string', () => {
+    const r = Appointment.parse({ ...base, allowed_actions: ['teleport'] });
+    expect(r.allowed_actions).toEqual(['teleport']);
+  });
+  it('BookBody rejects duration 20 and accepts 45', () => {
+    const b = { provider_staff_id: ID, appointment_type_id: ID, starts_at: '2026-11-01T07:00:00Z' };
+    expect(BookBody.safeParse({ ...b, duration_minutes: 20 }).success).toBe(false);
+    expect(BookBody.safeParse({ ...b, duration_minutes: 45 }).success).toBe(true);
+  });
+  it('CancelBody requires confirmed true', () => {
+    const b = { expected_version: 1, reason: 'x' };
+    expect(CancelBody.safeParse({ ...b, confirmed: false }).success).toBe(false);
+    expect(CancelBody.safeParse(b).success).toBe(false);
+    expect(CancelBody.safeParse({ ...b, confirmed: true }).success).toBe(true);
   });
 });
