@@ -36,7 +36,7 @@ export default function TabsLayout() {
   const { t } = useLocale();
   const { colors } = useTheme();
   const [target, setTarget] = useState<GlassTarget | null>(null);
-  const screen = (name: 'home' | 'branch' | 'inbox' | 'account', title: string) => ({
+  const screen = (name: 'home' | 'appointments' | 'branch' | 'inbox' | 'account', title: string) => ({
     title,
     tabBarButtonTestID: `tab-${name}`,
     tabBarLabel: ({ focused }: { focused: boolean }) => <TabLabel focused={focused} name={name} title={title} />,
@@ -61,6 +61,7 @@ export default function TabsLayout() {
         }}
       >
         <Tabs.Screen name="home" options={screen('home', t('tabs.home'))} />
+        <Tabs.Screen name="appointments" options={screen('appointments', t('tabs.appointments'))} />
         <Tabs.Screen name="branch" options={screen('branch', t('tabs.branch'))} />
         <Tabs.Screen name="inbox" options={screen('inbox', t('tabs.inbox'))} />
         <Tabs.Screen name="account" options={screen('account', t('tabs.account'))} />

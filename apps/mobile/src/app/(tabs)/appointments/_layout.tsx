@@ -1,0 +1,14 @@
+import { Stack } from 'expo-router';
+import { useLocale } from '../../../i18n/LocaleProvider';
+import { useGlassHeaderOptions } from '../../../ui/GlassHeader';
+
+/** Keeps the appointment screens inside the appointments tab. */
+export default function AppointmentsLayout() {
+  const { t } = useLocale();
+  const glass = useGlassHeaderOptions();
+  return (
+    <Stack screenOptions={glass}>
+      <Stack.Screen name="index" options={{ title: t('tabs.appointments') }} />
+    </Stack>
+  );
+}
