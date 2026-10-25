@@ -107,6 +107,7 @@ export function ProviderPicker({
     <ScrollView
       testID="provider-picker"
       horizontal
+      style={styles.scroll}
       showsHorizontalScrollIndicator={false}
       accessibilityLabel={t('appointments.providerPicker')}
       contentContainerStyle={styles.row}
@@ -124,4 +125,4 @@ export function ProviderPicker({
   );
 }
 
-const styles = StyleSheet.create({ row: { gap: 8 } });
+const styles = StyleSheet.create({ scroll: { flexGrow: 0 }, row: { gap: 8 } });

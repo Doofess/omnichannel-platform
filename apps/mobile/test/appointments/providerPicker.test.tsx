@@ -4,7 +4,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { providerDefaultType, ProviderPicker, useProviderChoice } from '../../src/appointments/ProviderPicker';
 import { renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { memberTrainerWithId } from './fixtures';
 
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
@@ -79,4 +79,11 @@ it('picking a provider stores it under the role key', async () => {
 it('a locked picker renders nothing', async () => {
   await renderScreen(<ProviderPicker providers={[provider('p1', 'Avi')]} providerId="p1" onChange={jest.fn()} locked />, managerMe);
   expect(screen.queryByTestId('provider-picker')).toBeNull();
+});
+
+it('the chip row does not grow to fill the screen height', async () => {
+  // Found on the Android walkthrough: a horizontal ScrollView is flexGrow 1 by default, so beside the timeline the chip row stretched into a tall block.
+  await renderScreen(<ProviderPicker providers={[provider('p1', 'Avi')]} providerId="p1" onChange={jest.fn()} locked={false} />, managerMe);
+  const style = StyleSheet.flatten(screen.getByTestId('provider-picker').props.style) ?? {};
+  expect(style.flexGrow).toBe(0);
 });
