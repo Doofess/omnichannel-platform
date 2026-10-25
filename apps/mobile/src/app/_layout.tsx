@@ -12,7 +12,7 @@ import { reloadApp } from '../i18n/reload';
 import { SessionProvider, useActingRole, useMe, useSession } from '../session/SessionProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { Button } from '../ui/Button';
-import { GlassHeader } from '../ui/GlassHeader';
+import { useGlassHeaderOptions } from '../ui/GlassHeader';
 import { Text } from '../ui/Text';
 
 /** Sends the user to the screen the session state calls for, whenever they are somewhere else. */
@@ -48,23 +48,20 @@ function GateRedirect() {
 /** The stack: the branch page keeps a floating glass header with a back button; every other screen has none. */
 function AppStack() {
   const { t } = useLocale();
+  const glass = useGlassHeaderOptions();
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen
         name="branch-public"
         options={{
-          headerShown: true,
-          headerTransparent: true,
-          headerBackground: () => <GlassHeader />,
+          ...glass,
           title: t('branch.title'),
         }}
       />
       <Stack.Screen
         name="certificate/[staffId]/[certificateId]"
         options={{
-          headerShown: true,
-          headerTransparent: true,
-          headerBackground: () => <GlassHeader />,
+          ...glass,
           title: t('certificate.title'),
         }}
       />

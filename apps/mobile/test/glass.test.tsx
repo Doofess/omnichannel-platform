@@ -2,6 +2,8 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { AccessibilityInfo, Animated, Text } from 'react-native';
 import { glassMode, useMotionPrefs } from '../src/theme/motion';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { tokens } from '../src/theme/tokens';
+import { glassHeaderOptions } from '../src/ui/GlassHeader';
 import { Pressable3D } from '../src/ui/Pressable3D';
 
 afterEach(() => jest.restoreAllMocks());
@@ -55,4 +57,13 @@ it('Pressable3D does not animate when reduce motion is on', async () => {
   fireEvent(screen.getByTestId('p'), 'pressIn');
   fireEvent(screen.getByTestId('p'), 'pressOut');
   expect(timing).not.toHaveBeenCalled();
+});
+
+describe('glassHeaderOptions', () => {
+  it.each(['light', 'dark'] as const)('tints the title and back button with the %s text colour', (name) => {
+    const options = glassHeaderOptions(tokens[name]);
+    expect(options.headerTintColor).toBe(tokens[name].text);
+    expect(options.headerTitleStyle).toEqual({ color: tokens[name].text });
+    expect(options.headerTransparent).toBe(true);
+  });
 });

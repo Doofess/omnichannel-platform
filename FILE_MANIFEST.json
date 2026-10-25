@@ -1605,8 +1605,8 @@
     },
     {
       "path": "apps/mobile/src/app/_layout.tsx",
-      "bytes": 3851,
-      "sha256": "b26bef199f68bcb5dbdedd8b70df3a16e3a2c3c623ba80a232bbeb4d37dfdd98"
+      "bytes": 3712,
+      "sha256": "1813ecba726a72b634e69d7f94d8559f471e8bd4ddd14b08af3d85ff0c912726"
     },
     {
       "path": "apps/mobile/src/app/index.tsx",
