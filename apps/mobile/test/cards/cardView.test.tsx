@@ -7,6 +7,7 @@ import { he, isolated, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe } from '../tabs/fixtures';
 import { certificate, staffCard } from './fixtures';
+import { inheritedColor } from '../inheritedColor';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -58,7 +59,7 @@ it('member sees no phone actions when phone is null', async () => {
 
 it('phone shown in Ltr with call and WhatsApp', async () => {
   await view(staffCard({ phone: { e164: '+972500000009', whatsapp_url: 'https://wa.me/972500000009' } }));
-  expect(screen.getByText(isolated('+972500000009'))).toBeTruthy();
+  expect(inheritedColor(screen.getByText(isolated('+972500000009')))).toBeDefined();
   await fireEvent.press(screen.getByText(he('card.call')));
   expect(openURL).toHaveBeenCalledWith('tel:+972500000009');
   await fireEvent.press(screen.getByText(he('card.whatsapp')));

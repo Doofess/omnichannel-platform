@@ -7,6 +7,7 @@ import { ContactActions } from '../../src/branch/ContactActions';
 import { he, isolated, renderScreen } from '../screens/helpers';
 import { mockApi, resetMocks } from '../screens/mocks';
 import { branchInfo } from './fixtures';
+import { inheritedColor } from '../inheritedColor';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
 jest.mock('expo-image', () => {
@@ -61,6 +62,7 @@ it('pressing reception opens tel_url', async () => {
   await renderScreen(<ContactActions info={branchInfo()} os="android" />, null);
   const number = screen.getByText(isolated('+972500000001'));
   expect(number.props.style).toEqual(expect.objectContaining({ writingDirection: 'ltr' }));
+  expect(inheritedColor(number)).toBeDefined();
   await fireEvent.press(screen.getByText(he('branch.reception')));
   expect(open).toHaveBeenCalledWith('tel:+972500000001');
 });

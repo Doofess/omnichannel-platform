@@ -74,7 +74,9 @@ export function CardView({
         {card.bio ? <Text>{card.bio}</Text> : null}
         {card.phone ? (
           <View style={styles.phone}>
-            <Ltr>{card.phone.e164}</Ltr>
+            <Text>
+              <Ltr>{card.phone.e164}</Ltr>
+            </Text>
             <View style={styles.phoneButtons}>
               <Button title={t('card.call')} variant="secondary" onPress={() => open(`tel:${card.phone!.e164}`)} />
               <Button title={t('card.whatsapp')} onPress={() => open(card.phone!.whatsapp_url)} />

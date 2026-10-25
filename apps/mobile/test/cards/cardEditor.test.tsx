@@ -8,6 +8,7 @@ import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe } from '../tabs/fixtures';
 import { staffCard } from './fixtures';
+import { inheritedColor } from '../inheritedColor';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
 jest.mock('expo-image', () => {
@@ -62,6 +63,7 @@ it('owner saves bio with expected_version and no reason', async () => {
   const [branch, staff, body, role] = mockApi.saveCard.mock.calls[0];
   expect([branch, staff, role]).toEqual([PILOT_BRANCH, 's1', 'trainer']);
   expect(body).toEqual({ bio: 'חדש', expected_version: 2 });
+  expect(inheritedColor(screen.getByText(/\/1000/))).toBeDefined();
 });
 
 const asManager = () => AsyncStorage.setItem('acting-role', 'manager');

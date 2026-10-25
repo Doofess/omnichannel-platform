@@ -239,7 +239,9 @@ export function CardEditor({
           maxLength={BIO_MAX}
           testID="bio-input"
         />
-        <Ltr>{`${bio.length}/${BIO_MAX}`}</Ltr>
+        <Text variant="muted">
+          <Ltr>{`${bio.length}/${BIO_MAX}`}</Ltr>
+        </Text>
       </View>
 
       {showPhoneSwitch ? (

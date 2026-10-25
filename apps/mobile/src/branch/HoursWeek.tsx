@@ -55,7 +55,11 @@ export function HoursWeek({ days, today }: { days: readonly HoursDay[]; today: s
                   <Text variant="muted">{t('hours.special')}</Text>
                 </View>
               ) : null}
-              {closed ? <Text>{t('hours.closed')}</Text> : <Ltr>{day.windows.map(range).join(', ')}</Ltr>}
+              {closed ? <Text>{t('hours.closed')}</Text> : (
+                <Text>
+                  <Ltr>{day.windows.map(range).join(', ')}</Ltr>
+                </Text>
+              )}
             </View>
           </View>
         );

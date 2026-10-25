@@ -16,7 +16,9 @@ function PhoneRow({ label, phone }: { label: string; phone: BranchPhone }) {
     <Card onPress={() => open(phone.tel_url)} testID={`phone-${phone.e164}`}>
       <View style={styles.phone}>
         <Text>{label}</Text>
-        <Ltr>{phone.e164}</Ltr>
+        <Text>
+          <Ltr>{phone.e164}</Ltr>
+        </Text>
       </View>
     </Card>
   );

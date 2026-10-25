@@ -3,6 +3,7 @@ import { HoursWeek, todayInJerusalem } from '../../src/branch/HoursWeek';
 import { he, isolated, renderScreen } from '../screens/helpers';
 import { resetMocks } from '../screens/mocks';
 import { hoursDays } from './fixtures';
+import { inheritedColor } from '../inheritedColor';
 
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
@@ -42,6 +43,7 @@ it('Saturday shows 08:00–13:00, 17:00–22:00 in an Ltr wrapper', async () => 
   await renderScreen(<HoursWeek days={hoursDays()} today="2026-03-24" />, null);
   const text = screen.getByText(isolated('08:00–13:00, 17:00–22:00'));
   expect(text.props.style).toEqual(expect.objectContaining({ writingDirection: 'ltr' }));
+  expect(inheritedColor(text)).toBeDefined();
 });
 
 it('closed day shows סגור', async () => {
