@@ -704,3 +704,19 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** final whole-branch review, then the PR.
 
 **Branch:** `feat/profile-cards-branch-page`, committed, not pushed.
+
+## 2026-10-25 — Claude: plan 16 final review and fixes
+
+**Changed:** `apps/api/src/ops/idempotency.ts` (optional `render` after commit and on replay), `apps/api/src/media/{sign,store}.ts`, `apps/api/src/cards/*`, `apps/api/src/branch-info/*`, `apps/api/src/routes/{cards,branch-info}.ts`, `apps/api/src/{env,index}.ts`, `apps/api/src/worker/main.ts`, `apps/api/.env.op`, tests, `docs/INFRASTRUCTURE.md`, `docs/pilot/DATA_MODEL_AND_API.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** fixes for an Opus whole-branch review (0 Critical, 3 Important, 7 Minor; all five Review Focus items held). Claude's rulings and the deferred minors are listed in the plan 16 PR body.
+
+**Fixes:** reads render without images when Storage fails (no more 503 for the page text); writes store the unsigned read model and sign after commit (no Storage call under a row lock, fresh links on replay); `STORAGE_MODE` defaults to `disabled` so the API starts without `STORAGE_SECRET_KEY` (pages without images, uploads 503); `.env.op` gets `STORAGE_MODE=supabase` only with the key reference.
+
+**Verification:** full gate exit 0 at 0313459: typecheck, domain 313, db 861, api 1139 + 3 skipped, mobile 131, hooks 191 fail 0. Targeted api suites 179/179 rerun by Claude.
+
+**Open:** 1Password item for `STORAGE_SECRET_KEY`, then `.env.op` reference and Vercel staging `STORAGE_MODE=supabase` + key (operator); phone/Windows screens plan (D228); D209.
+
+**Next:** PR with auto-merge; after merge remove worktree C:\dev\omni-wt-plan16 and the branch.
+
+**Branch:** `feat/profile-cards-branch-page`, pushed for the PR.
