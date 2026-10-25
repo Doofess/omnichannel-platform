@@ -11,10 +11,10 @@ import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { apptPage, memberRecord, memberTrainerWithId } from './fixtures';
 
-const mockBack = jest.fn();
+const mockDismissTo = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
-  useRouter: () => ({ push: jest.fn(), back: mockBack, replace: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), back: jest.fn(), dismissTo: mockDismissTo, replace: jest.fn() }),
 }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
@@ -90,7 +90,7 @@ const asRole = async (role: string) => {
 
 beforeEach(async () => {
   resetMocks();
-  mockBack.mockReset();
+  mockDismissTo.mockReset();
   await AsyncStorage.clear();
   await asRole('trainer');
   mockApi.appointmentTypes.mockResolvedValue(TYPES);
@@ -243,7 +243,9 @@ it('book sends member_id, provider, type, starts_at', async () => {
   await renderScreen(<BookingForm />, meWith('trainer'));
   await toConfirm();
   await fireEvent.press(screen.getByTestId('book-confirm'));
-  await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+  // Back to the timeline, on the day just booked.
+  expect(mockDismissTo).toHaveBeenCalledWith({ pathname: '/(tabs)/appointments', params: { day: day.toString() } });
   const [branch, body, role, m] = mockApi.book.mock.calls[0]!;
   expect(branch).toBe(PILOT_BRANCH);
   expect(role).toBe('trainer');
@@ -266,9 +268,9 @@ it('overlap: 409 opens the sheet with the conflict times; confirming resends wit
   const sheet = await screen.findByTestId('overlap-sheet');
   expect(within(sheet).getByText(/10:00/)).toBeTruthy();
   expect(within(sheet).getByText(/11:00/)).toBeTruthy();
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockDismissTo).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('overlap-confirm'));
-  await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
   expect(mockApi.book).toHaveBeenCalledTimes(2);
   expect(mockApi.book.mock.calls[1]![1]).toEqual({ ...baseBody, overlap_confirmation: 'tok-1' });
   expect(mockApi.book.mock.calls[1]![3]).not.toEqual(mockApi.book.mock.calls[0]![3]);
@@ -286,7 +288,7 @@ it('manager NO_CREDIT offers the override; override resends credit_override with
   expect(screen.getByTestId('override-confirm').props.accessibilityState?.disabled).toBe(true);
   await fireEvent.changeText(screen.getByTestId('override-reason'), 'חבילה בדרך');
   await fireEvent.press(screen.getByTestId('override-confirm'));
-  await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
   expect(mockApi.book.mock.calls[1]![1]).toEqual({ ...baseBody, credit_override: { reason: 'חבילה בדרך' } });
   expect(mockApi.book.mock.calls[1]![3]).not.toEqual(mockApi.book.mock.calls[0]![3]);
 });
@@ -311,7 +313,7 @@ it('SLOT_UNAVAILABLE refetches availability and keeps member and day', async () 
   expect(screen.getByTestId(`time-${at(10)}`).props.accessibilityState?.selected).toBeFalsy();
   expect(screen.getByTestId(`week-day-${day.toString()}`).props.accessibilityState?.selected).toBe(true);
   expect(screen.getByTestId('member-picked')).toBeTruthy();
-  expect(mockBack).not.toHaveBeenCalled();
+  expect(mockDismissTo).not.toHaveBeenCalled();
 });
 
 it('timeout then retry reuses the key and one booking results', async () => {
@@ -321,7 +323,7 @@ it('timeout then retry reuses the key and one booking results', async () => {
   await fireEvent.press(screen.getByTestId('book-confirm'));
   await screen.findByTestId('book-error');
   await fireEvent.press(screen.getByTestId('book-confirm'));
-  await waitFor(() => expect(mockBack).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalledTimes(1));
   expect(mockApi.book).toHaveBeenCalledTimes(2);
   const [first, second] = mockApi.book.mock.calls;
   expect(second![1]).toEqual(first![1]);

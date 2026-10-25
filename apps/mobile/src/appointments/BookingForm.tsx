@@ -235,8 +235,8 @@ function Loaded({
     const done = await submit(withExtras(ex));
     if (!done) return;
     await invalidateBooking(qc);
-    // The timeline underneath keeps the day it was showing, so going back lands on it.
-    router.back();
+    // Back to the timeline, on the day just booked.
+    router.dismissTo({ pathname: '/(tabs)/appointments', params: { day: shown.toString() } });
   };
 
   const shownError = error && !(isApiProblem(error) && error.code === OVERLAP) ? error : null;

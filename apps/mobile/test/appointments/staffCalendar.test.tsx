@@ -107,6 +107,19 @@ const openTomorrow = async () => {
   return tomorrow;
 };
 
+it('opens on the day it is given, such as the day just booked', async () => {
+  const later = addDays(today, 9);
+  await renderScreen(<StaffCalendar day={later.toString()} />, meWith('trainer'));
+  const sunday = weekOf(later)[0]!;
+  await waitFor(() =>
+    expect(mockApi.calendar).toHaveBeenCalledWith(PILOT_BRANCH, 'trainer', {
+      ...rangeOf(sunday, addDays(sunday, 6)),
+      provider_staff_id: OWN,
+    }),
+  );
+  expect((await screen.findByTestId(`week-day-${later.toString()}`)).props.accessibilityState.selected).toBe(true);
+});
+
 it('trainer sees no picker and their own week', async () => {
   await renderScreen(<StaffCalendar />, meWith('trainer'));
   await waitFor(() => expect(mockApi.calendar).toHaveBeenCalled());

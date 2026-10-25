@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { useErrorText } from '../auth/errors';
@@ -27,8 +27,20 @@ import { WeekStrip } from './WeekStrip';
 const STALE = 60_000;
 const BOOK = '/(tabs)/appointments/book';
 
-/** The staff day timeline (ruling 4): the provider picker, the week, one day, and a floating "+" to book. */
-export function StaffCalendar() {
+const parseDay = (s: string | undefined): Temporal.PlainDate | null => {
+  if (!s) return null;
+  try {
+    return Temporal.PlainDate.from(s);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The staff day timeline (ruling 4): the provider picker, the week, one day, and a floating "+" to book.
+ * `day` (YYYY-MM-DD) selects a day, such as the one just booked.
+ */
+export function StaffCalendar({ day }: { day?: string | undefined } = {}) {
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   const own = useMyCard(branchId, role);
@@ -36,13 +48,13 @@ export function StaffCalendar() {
   return (
     <Screen scroll={false}>
       <View testID="staff-calendar" style={styles.fill}>
-        {role !== null && !own.isPending ? <Loaded ownStaffId={own.data?.staff_id ?? null} /> : null}
+        {role !== null && !own.isPending ? <Loaded ownStaffId={own.data?.staff_id ?? null} day={day} /> : null}
       </View>
     </Screen>
   );
 }
 
-function Loaded({ ownStaffId }: { ownStaffId: string | null }) {
+function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string | undefined }) {
   const router = useRouter();
   const api = useApi();
   const { t } = useLocale();
@@ -58,7 +70,11 @@ function Loaded({ ownStaffId }: { ownStaffId: string | null }) {
   const kind = role ? providerKindFor(role, provider, ownStaffId) : 'trainer';
   const type = types.data ? providerDefaultType(types.data, kind) : undefined;
 
-  const [selected, setSelected] = useState(() => todayLocal());
+  const [selected, setSelected] = useState(() => parseDay(day) ?? todayLocal());
+  useEffect(() => {
+    const d = parseDay(day);
+    if (d) setSelected(d);
+  }, [day]);
   const days = weekOf(selected);
   const weekStart = days[0]!;
   const { from, to } = rangeOf(weekStart, days[6]!);
