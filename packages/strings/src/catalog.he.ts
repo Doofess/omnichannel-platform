@@ -147,4 +147,5 @@ export const he: Record<StringKey, HeEntry> = {
   'media.pick': 'בחירת תמונה',
   'media.replace': 'החלפה',
   'media.remove': 'הסרה',
+  'certificate.pdfUnreadable': 'לא הצלחנו לקרוא את קובץ ה-PDF. ייתכן שהוא פגום או מוגן בסיסמה. אפשר לבחור קובץ אחר.',
 };

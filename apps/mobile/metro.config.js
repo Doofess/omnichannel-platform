@@ -20,4 +20,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return resolve(context, moduleName, platform);
 };
 
+config.resolver.assetExts.push('html');
+
 module.exports = config;

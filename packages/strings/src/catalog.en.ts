@@ -111,4 +111,5 @@ export const en = {
   'media.pick': 'Choose photo',
   'media.replace': 'Replace',
   'media.remove': 'Remove',
+  'certificate.pdfUnreadable': 'We could not read this PDF. It may be damaged or password-protected. Choose another file.',
 } as const satisfies Record<string, string>;
