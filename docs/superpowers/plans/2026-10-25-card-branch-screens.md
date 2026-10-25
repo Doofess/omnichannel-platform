@@ -256,7 +256,7 @@ apps/mobile/src/app/certificate/[staffId]/[certificateId].tsx
     - `putFile(url, file): Promise<number>`, using `new File(file.uri).upload(url, { httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT, mimeType: file.mimeType, headers: { 'content-type': file.mimeType } })`. It returns the HTTP status.
   - `preparePhoto(file): Promise<LocalFile>` and `prepareCertificateImage(file): Promise<LocalFile>`. Both follow Ruling 8 and throw `LocalMediaError('tooLarge')`.
   - `uploadMedia(api, branchId, role, purpose: MediaPurpose, file: LocalFile): Promise<string>`. It calls `reserveUpload({ purpose, content_type, byte_size })`, then `putFile`. A status outside 200–299, or a thrown error, becomes `LocalMediaError('uploadFailed')`. It returns `media_id`.
-  - `class LocalMediaError extends Error { kind: 'tooLarge'|'uploadFailed'|'cancelled'|'pdfUnreadable' }`.
+  - `class LocalMediaError extends Error { kind: 'tooLarge'|'uploadFailed'|'pdfUnreadable' }`.
   - `MediaImage({ media: MediaRef | null, style, contentFit?, onExpired?, accessibilityLabel, testID? })`. It renders `expo-image` with `source={{ uri: media.url, cacheKey: media.media_id }}` and `recyclingKey={media.media_id}`. On `onError` it calls `onExpired` once per `media_id`. For `null` it renders a neutral placeholder with an icon.
 - Strings: `media.tooLarge`, `media.uploadFailed`, `media.pick`, `media.replace`, `media.remove`.
 
