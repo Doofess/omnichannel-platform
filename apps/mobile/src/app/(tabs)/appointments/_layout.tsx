@@ -9,6 +9,7 @@ export default function AppointmentsLayout() {
   return (
     <Stack screenOptions={glass}>
       <Stack.Screen name="index" options={{ title: t('tabs.appointments') }} />
+      <Stack.Screen name="[id]" options={{ title: t('appointments.detail') }} />
     </Stack>
   );
 }

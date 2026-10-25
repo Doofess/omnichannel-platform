@@ -1,14 +1,15 @@
 import { ApiProblem } from '@omni/api-client';
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import InboxItem from '../../src/app/(tabs)/inbox/[id]';
 import { he, queryClient, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { formatWhen } from '../../src/ui/formatWhen';
 import { memberMe, note } from './fixtures';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
   useLocalSearchParams: () => ({ id: 'n1' }),
 }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
@@ -18,7 +19,10 @@ jest.mock('../../src/session/api', () => ({
 }));
 jest.mock('../../src/env', () => require('../screens/mocks').envMock);
 
-beforeEach(resetMocks);
+beforeEach(() => {
+  resetMocks();
+  mockPush.mockReset();
+});
 
 it('tabs: opening an unread item marks it read once, even after a re-render, then refreshes the inbox', async () => {
   mockApi.notification.mockResolvedValue(note('n1', '2026-10-21T08:00:00Z'));
@@ -63,4 +67,11 @@ it('tabs: the item date is plain text in branch time, not wrapped in a left-to-r
   const shown = screen.getByText(formatWhen('2026-10-21T08:00:00Z', 'he'));
   expect(shown).toBeTruthy();
   expect(JSON.stringify(shown.props.children)).not.toMatch(/[⁦⁩]/);
+});
+
+it('inbox appointment notification opens the appointment', async () => {
+  mockApi.notification.mockResolvedValue({ ...note('n1', '2026-10-21T08:00:00Z', '2026-10-21T09:00:00Z'), target: { kind: 'appointment', id: 'a1' } });
+  await renderScreen(<InboxItem />, memberMe);
+  await fireEvent.press(await screen.findByTestId('inbox-open-appointment'));
+  expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/a1');
 });

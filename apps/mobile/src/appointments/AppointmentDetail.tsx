@@ -1,0 +1,174 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+import { isApiProblem, useErrorText } from '../auth/errors';
+import { pilotBranchId } from '../env';
+import { useLocale } from '../i18n/LocaleProvider';
+import { useApi } from '../session/api';
+import { useActingRole } from '../session/SessionProvider';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
+import { Ltr } from '../ui/Ltr';
+import { Screen } from '../ui/Screen';
+import { Text } from '../ui/Text';
+import { CancelSheet } from './CancelSheet';
+import { apptKeys, useAppointment } from './queries';
+import { formatDayHeader, formatRange, localDate } from './time';
+
+/** One appointment, with only the actions the server allows for this viewer (ruling 11). */
+export function AppointmentDetail({ id }: { id: string }) {
+  const api = useApi();
+  const { t, lang } = useLocale();
+  const errorText = useErrorText();
+  const { role } = useActingRole();
+  const branchId = pilotBranchId();
+  const query = useAppointment(id);
+  const appt = query.data;
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [actionError, setActionError] = useState<unknown>(null);
+
+  const allowed = appt?.allowed_actions ?? [];
+  const contact = useQuery({
+    queryKey: [...apptKeys.one(branchId, id, role), 'contact'],
+    enabled: role !== null && allowed.includes('contact'),
+    queryFn: () => api.appointmentContact(branchId, id, role!),
+  });
+
+  const openUrl = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+      return true;
+    } catch {
+      setActionError('unexpected');
+      return false;
+    }
+  };
+
+  const remind = async (memberId?: string) => {
+    if (!role) return;
+    setActionError(null);
+    setChoosing(false);
+    try {
+      const r = await api.preparedReminder(branchId, id, role, { language: lang, ...(memberId ? { member_id: memberId } : {}) });
+      if (await openUrl(r.whatsapp_url)) setOpened(true);
+    } catch (e) {
+      setActionError(e);
+    }
+  };
+
+  const gone = query.isError && isApiProblem(query.error) && query.error.code === 'NOT_FOUND';
+  const staff = role !== null && role !== 'member';
+
+  if (!appt) {
+    return (
+      <Screen>
+        {gone ? <Text testID="appt-gone">{t('inbox.gone')}</Text> : null}
+        {query.isError && !gone ? <Banner kind="error" message={errorText(query.error)} /> : null}
+      </Screen>
+    );
+  }
+
+  const typeName = lang === 'en' ? (appt.type.name_en ?? appt.type.name_he) : appt.type.name_he;
+  const couple = appt.partner_member_id !== null;
+  const credit = appt.credit;
+  const creditLine = credit
+    ? credit.returned
+      ? t('appointments.credit.returned')
+      : credit.source === 'manager_override'
+        ? t('appointments.credit.override')
+        : t('appointments.credit.package')
+    : null;
+
+  return (
+    <Screen>
+      <View style={styles.head}>
+        <View style={[styles.bar, { backgroundColor: appt.type.color }]} />
+        <View style={styles.headText}>
+          <Text variant="title">{typeName}</Text>
+          <Text>{formatDayHeader(localDate(appt.starts_at), lang)}</Text>
+          <Text>
+            <Ltr>{formatRange(appt.starts_at, appt.ends_at)}</Ltr>
+          </Text>
+        </View>
+      </View>
+      {appt.status === 'cancelled' ? <Text testID="appt-cancelled">{t('appointments.cancelled')}</Text> : null}
+      {appt.history ? <Text>{t('appointments.historyTag')}</Text> : null}
+      {appt.provider.display_name ? <Text>{t('appointments.with', { name: appt.provider.display_name })}</Text> : null}
+      {staff ? (
+        <>
+          <Text>{[appt.member.display_name, appt.partner_display_name].filter(Boolean).join(' + ')}</Text>
+          {creditLine ? <Text testID="appt-credit">{creditLine}</Text> : null}
+          {credit?.package_expired_now ? <Text>{t('appointments.credit.expired')}</Text> : null}
+          {appt.outside_branch_hours ? <Text>{t('appointments.outsideHours')}</Text> : null}
+          {appt.cancel_reason ? <Text>{t('appointments.reasonLine', { reason: appt.cancel_reason })}</Text> : null}
+        </>
+      ) : null}
+
+      {actionError ? <Banner kind="error" message={errorText(actionError)} testID="appt-error" /> : null}
+
+      {allowed.includes('contact') && contact.data ? (
+        <Button
+          title={contact.data.destination === 'branch' ? t('appointments.messageBranch') : t('appointments.messageTrainer')}
+          variant="secondary"
+          onPress={() => void openUrl(contact.data.whatsapp_url)}
+          testID="contact-open"
+        />
+      ) : null}
+
+      {allowed.includes('prepared_reminder') ? (
+        <>
+          <Button
+            title={t('appointments.reminder')}
+            variant="secondary"
+            onPress={() => (couple ? setChoosing(true) : void remind())}
+            testID="reminder-open"
+          />
+          {choosing && appt.partner_member_id ? (
+            <View style={styles.choose}>
+              <Text>{t('appointments.reminderWho')}</Text>
+              <Button
+                title={appt.member.display_name ?? ''}
+                variant="secondary"
+                onPress={() => void remind(appt.member.id)}
+                testID="reminder-member"
+              />
+              <Button
+                title={appt.partner_display_name ?? ''}
+                variant="secondary"
+                onPress={() => void remind(appt.partner_member_id!)}
+                testID="reminder-partner"
+              />
+            </View>
+          ) : null}
+          {opened ? <Text testID="reminder-note">{t('appointments.reminderOpened')}</Text> : null}
+        </>
+      ) : null}
+
+      {allowed.includes('cancel') ? (
+        <>
+          <Button
+            title={t('appointments.cancelAction')}
+            variant="danger"
+            onPress={() => setCancelOpen(true)}
+            testID="cancel-open"
+          />
+          <CancelSheet
+            appt={appt}
+            visible={cancelOpen}
+            onClose={() => setCancelOpen(false)}
+            onDone={() => setCancelOpen(false)}
+          />
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', gap: 12 },
+  bar: { width: 6, borderRadius: 3 },
+  headText: { flex: 1, gap: 2 },
+  choose: { gap: 8 },
+});
