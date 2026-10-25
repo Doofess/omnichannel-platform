@@ -1,4 +1,56 @@
-/** Placeholder until Task 7 builds the card view. */
-export default function CardPlaceholder() {
-  return null;
+import { useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { CardView, type CardViewer } from '../../../../cards/CardView';
+import { useCard, useMyCard } from '../../../../cards/queries';
+import { isApiProblem } from '../../../../auth/errors';
+import { pilotBranchId } from '../../../../env';
+import { useLocale } from '../../../../i18n/LocaleProvider';
+import { useActingRole } from '../../../../session/SessionProvider';
+import { Banner } from '../../../../ui/Banner';
+import { Button } from '../../../../ui/Button';
+import { Screen } from '../../../../ui/Screen';
+import { Text } from '../../../../ui/Text';
+
+const noop = () => {};
+
+/**
+ * One team member's card. The viewer is the owner when this is the caller's own card (even when acting as manager),
+ * else a manager when acting as one, else anyone else.
+ */
+export default function TeamCard() {
+  const { t } = useLocale();
+  const { staffId } = useLocalSearchParams<{ staffId: string }>();
+  const branchId = pilotBranchId();
+  const { role } = useActingRole();
+  const card = useCard(branchId, staffId, role);
+  const mine = useMyCard(branchId, role);
+  const notFound = isApiProblem(card.error) && card.error.code === 'NOT_FOUND';
+  // Who the viewer is waits for the own-card answer so a manager's own card never flashes the manager view.
+  const viewer: CardViewer =
+    mine.data?.staff_id === staffId ? 'owner' : role === 'manager' ? 'manager' : 'other';
+  return (
+    <Screen scroll={false}>
+      {/* The stack header floats over the page (transparent glass), so the content starts below it. */}
+      <View style={{ height: 48 }} />
+      {card.data && !mine.isPending ? (
+        // Task 8 wires the editor and Task 9 the visibility sheet to these two.
+        <CardView
+          card={card.data}
+          viewer={viewer}
+          onEdit={noop}
+          onManage={noop}
+          onImageExpired={() => void card.refetch()}
+        />
+      ) : notFound ? (
+        <Text variant="muted">{t('card.notFound')}</Text>
+      ) : card.isError ? (
+        <>
+          <Banner kind="error" message={t('branch.loadFailed')} />
+          <Button title={t('common.retry')} onPress={() => void card.refetch()} testID="card-retry" />
+        </>
+      ) : (
+        <Text variant="muted">{t('common.loading')}</Text>
+      )}
+    </Screen>
+  );
 }

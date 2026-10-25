@@ -59,6 +59,15 @@ function AppStack() {
           title: t('branch.title'),
         }}
       />
+      <Stack.Screen
+        name="certificate/[staffId]/[certificateId]"
+        options={{
+          headerShown: true,
+          headerTransparent: true,
+          headerBackground: () => <GlassHeader />,
+          title: t('certificate.title'),
+        }}
+      />
     </Stack>
   );
 }

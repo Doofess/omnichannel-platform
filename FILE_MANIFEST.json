@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 487713,
-      "sha256": "876eee2027e9fa73245ae4753e35a81a6f88f94540991b79f1a34263fc647880"
+      "bytes": 491526,
+      "sha256": "ab37a6c0812ee3b2d5397b6507189ec7bb24bab84033c908a0151bb37069871f"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 1961,
-      "sha256": "2d172923993230cd36aa62b0a2f9e9dcfe87a1473b47d947234ed50af05d06fe"
+      "bytes": 2084,
+      "sha256": "3bdda522ab1a41f0e06d2cebb443e425d6d3711009f246ea798b116af5e18d71"
     },
     {
       "path": "apps/mobile/README.md",
@@ -1605,8 +1605,8 @@
     },
     {
       "path": "apps/mobile/src/app/_layout.tsx",
-      "bytes": 3583,
-      "sha256": "79f06944f67af48d9d2f31a16b9e979642db7de5c9b62a3c3f03ad86cd789c40"
+      "bytes": 3851,
+      "sha256": "b26bef199f68bcb5dbdedd8b70df3a16e3a2c3c623ba80a232bbeb4d37dfdd98"
     },
     {
       "path": "apps/mobile/src/app/index.tsx",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 6266,
-      "sha256": "8a103871fee80cd06e5acc165fe49955254e07dd94c88e5f217518f5e5669c4d"
+      "bytes": 6905,
+      "sha256": "61643a5504a833d9dcccd93c4484d532156b55d69c2854a66f9a44ae6aa82126"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 10358,
-      "sha256": "a439ee99760f8d742b6c81df51d213a19ad671f44381e8f91cc398e8ae4a6671"
+      "bytes": 11057,
+      "sha256": "0c723710ed01bf2e4db06856cc16464ea92f6b54b8769765a7bedbe54fbd40da"
     },
     {
       "path": "packages/strings/src/errors.ts",

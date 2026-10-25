@@ -14,6 +14,7 @@ export default function BranchLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ title: t('tabs.branch') }} />
+      <Stack.Screen name="team/[staffId]" options={{ title: t('team.title') }} />
     </Stack>
   );
 }
