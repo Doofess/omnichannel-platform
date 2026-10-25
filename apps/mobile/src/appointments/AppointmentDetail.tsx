@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
@@ -18,6 +19,7 @@ import { formatDayHeader, formatRange, localDate } from './time';
 /** One appointment, with only the actions the server allows for this viewer (ruling 11). */
 export function AppointmentDetail({ id }: { id: string }) {
   const api = useApi();
+  const router = useRouter();
   const { t, lang } = useLocale();
   const errorText = useErrorText();
   const { role } = useActingRole();
@@ -144,6 +146,15 @@ export function AppointmentDetail({ id }: { id: string }) {
           ) : null}
           {opened ? <Text testID="reminder-note">{t('appointments.reminderOpened')}</Text> : null}
         </>
+      ) : null}
+
+      {allowed.includes('move') ? (
+        <Button
+          title={t('appointments.moveAction')}
+          variant="secondary"
+          onPress={() => router.push(`/(tabs)/appointments/move/${appt.id}`)}
+          testID="move-open"
+        />
       ) : null}
 
       {allowed.includes('cancel') ? (

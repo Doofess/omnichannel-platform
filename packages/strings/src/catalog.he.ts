@@ -116,9 +116,6 @@ export const he: Record<StringKey, HeEntry> = {
   'branch.edit': 'עריכת דף הסניף',
   'tabs.account': 'חשבון', // verbatim (S-06 title)
 
-  'home.placeholder.member': 'מסכי קביעת האימונים יתווספו בגרסה מאוחרת יותר.',
-  'home.placeholder.trainer': 'מסכי המאמנים יתווספו בגרסה מאוחרת יותר.',
-  'home.placeholder.consultant': 'מסכי היועצים יתווספו בגרסה מאוחרת יותר.',
   'home.placeholder.receptionist': 'מסכי הקבלה יתווספו בגרסה מאוחרת יותר.',
   'home.placeholder.manager': 'מסכי הניהול יתווספו בגרסה מאוחרת יותר.',
 
@@ -240,7 +237,6 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.hiddenAfter': 'תורים נוספים אחרי 23:00: {n}',
   'appointments.providerPicker': 'בחירת נותן שירות',
   'appointments.addBooking': 'הוספת תור',
-  'appointments.dayEmpty': 'אין תורים ביום הזה.',
   'appointments.chooseMember': 'אפשר לבחור מתאמן/ת.',
   'appointments.memberSearch': 'חיפוש לפי שם או טלפון',
   'appointments.noMembers': 'לא נמצאו תוצאות.',
@@ -252,6 +248,10 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.overlapConfirm': 'לקבוע בכל זאת',
   'appointments.overrideOffer': 'לקבוע בלי אימון מהחבילה',
   'appointments.overrideHelp': 'האימון לא יירשם בחבילה. אפשר לכתוב סיבה.',
+  'appointments.moveAction': 'העברת התור',
+  'appointments.moveConfirm': 'אישור ההעברה',
+  'appointments.moveSummary': 'העברת {type} של {name}. מועד חדש: {day} ב-{time}',
+  'home.nextTitle': 'התור הבא',
   'certificate.pdfUnreadable':'לא הצלחנו לקרוא את קובץ ה-PDF. ייתכן שהוא פגום או מוגן בסיסמה. אפשר לבחור קובץ אחר.',
   'card.edit': 'עריכת הכרטיס',
   'card.manage': 'ניהול נראות',

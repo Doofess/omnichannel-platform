@@ -50,15 +50,16 @@ beforeEach(async () => {
   mockApi.notifications.mockResolvedValue(page([note('n1', '2026-10-21T08:00:00Z')]));
   mockApi.notification.mockResolvedValue(note('n1', '2026-10-21T08:00:00Z'));
   mockApi.markNotificationRead.mockResolvedValue({ id: 'n1', read_at: '2026-10-22T08:00:00Z' });
+  mockApi.appointments.mockResolvedValue(page([]));
 });
 afterEach(() => jest.restoreAllMocks());
 
-it('tabs: the gate lands on home with the role placeholder, and the active tab carries the accent bar', async () => {
+it('tabs: the gate lands on home with no next appointment, and the active tab carries the accent bar', async () => {
   mockApi.me.mockResolvedValue(memberMe);
   renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
   await waitFor(() => expect(screen).toHavePathname('/home'));
-  expect(await screen.findByText(he('home.placeholder.member'))).toBeTruthy();
+  expect(await screen.findByText(he('appointments.empty.upcoming'))).toBeTruthy();
   expect(screen.getByTestId('tab-active-home')).toBeTruthy();
   expect(screen.queryByTestId('tab-active-account')).toBeNull();
   expect(screen.getByText(he('tabs.inbox'))).toBeTruthy();

@@ -1,5 +1,6 @@
 import type { ActingRole } from '@omni/api-client';
 import { useInfiniteQuery, useQuery, type QueryClient } from '@tanstack/react-query';
+import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
 import { useApi } from '../session/api';
 import { useActingRole, useMe } from '../session/SessionProvider';
@@ -12,6 +13,8 @@ export type ListView = 'upcoming' | 'history';
 // The role is part of every key (as in plan 17): the answers differ by what the acting role may see.
 export const apptKeys = {
   list: (branchId: string, role: ActingRole | null, view: ListView) => ['appointments', branchId, role, view] as const,
+  next: (branchId: string, role: ActingRole | null, ownStaffId: string | null) =>
+    ['appointments', branchId, role, 'next', ownStaffId] as const,
   one: (branchId: string, id: string, role: ActingRole | null) => ['appointment', branchId, id, role] as const,
   calendar: (branchId: string, role: ActingRole | null, providerId: string | null, weekStart: string) =>
     ['calendar', branchId, role, providerId, weekStart] as const,
@@ -103,6 +106,31 @@ export function useProviders(typeId?: string) {
     queryKey: apptKeys.providers(branchId, role, typeId ?? null),
     enabled: role !== null,
     queryFn: () => api.providers(branchId, role!, typeId ? { appointment_type_id: typeId } : undefined),
+    staleTime: STALE,
+  });
+}
+
+/**
+ * Home's next appointment (ruling 13): the member's own first upcoming row, or a trainer's or consultant's own. Other
+ * roles do not ask. It sits under the `appointments` key, so every booking write refreshes it.
+ */
+export function useNextAppointment() {
+  const api = useApi();
+  const { role } = useActingRole();
+  const branchId = pilotBranchId();
+  const provider = role === 'trainer' || role === 'consultant';
+  const ownStaffId = useMyCard(branchId, provider ? role : null).data?.staff_id ?? null;
+  return useQuery({
+    queryKey: apptKeys.next(branchId, role, ownStaffId),
+    enabled: role === 'member' || (provider && ownStaffId !== null),
+    queryFn: async () => {
+      const page = await api.appointments(branchId, role!, {
+        view: 'upcoming',
+        ...(provider ? { provider_staff_id: ownStaffId! } : {}),
+        limit: 1,
+      });
+      return page.data[0] ?? null;
+    },
     staleTime: STALE,
   });
 }

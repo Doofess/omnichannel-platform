@@ -81,9 +81,6 @@ export const en = {
   'branch.edit': 'Edit branch page',
   'tabs.account': 'Account',
 
-  'home.placeholder.member': 'Booking screens for members arrive in a later release.',
-  'home.placeholder.trainer': 'Trainer screens arrive in a later release.',
-  'home.placeholder.consultant': 'Consultant screens arrive in a later release.',
   'home.placeholder.receptionist': 'Reception screens arrive in a later release.',
   'home.placeholder.manager': 'Manager screens arrive in a later release.',
 
@@ -204,7 +201,6 @@ export const en = {
   'appointments.hiddenAfter': 'More appointments after 23:00: {n}',
   'appointments.providerPicker': 'Choose a provider',
   'appointments.addBooking': 'Add an appointment',
-  'appointments.dayEmpty': 'No appointments this day.',
   'appointments.chooseMember': 'Choose a member.',
   'appointments.memberSearch': 'Search by name or phone',
   'appointments.noMembers': 'No results.',
@@ -216,6 +212,10 @@ export const en = {
   'appointments.overlapConfirm': 'Book anyway',
   'appointments.overrideOffer': 'Book without a package workout',
   'appointments.overrideHelp': 'No workout is taken from the package. Please give a reason.',
+  'appointments.moveAction': 'Move appointment',
+  'appointments.moveConfirm': 'Confirm the move',
+  'appointments.moveSummary': 'Move {type} for {name}. New time: {day} at {time}',
+  'home.nextTitle': 'Next appointment',
   'certificate.pdfUnreadable':'We could not read this PDF. It may be damaged or password-protected. Choose another file.',
   'card.edit': 'Edit card',
   'card.manage': 'Manage visibility',
