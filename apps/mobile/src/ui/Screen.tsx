@@ -1,16 +1,36 @@
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useContext, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
+import { NavigationContext } from 'expo-router/react-navigation';
+import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
+import { GlassTargetContext } from './GlassSurface';
 
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const pad = { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 };
-  if (!scroll) {
-    return <View style={[styles.body, pad, { backgroundColor: colors.bg }]}>{children}</View>;
-  }
-  return (
+  const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
+  const { setTarget } = useContext(GlassTargetContext);
+  const nav = useContext(NavigationContext);
+  const targetRef = useRef<ComponentRef<typeof View>>(null);
+  const android = Platform.OS === 'android';
+
+  // Publish this screen's blur target while it is the focused one (Android blurs it behind the tab bar).
+  useEffect(() => {
+    if (!android) return;
+    setTarget(targetRef);
+    const off = nav?.addListener('focus', () => setTarget(targetRef));
+    return () => off?.();
+  }, [android, nav, setTarget]);
+
+  const pad = {
+    paddingTop: insets.top + 16,
+    paddingBottom: insets.bottom + 16 + tabBar,
+  };
+  const content = !scroll ? (
+    <View style={[styles.body, pad, { backgroundColor: colors.bg }]}>{children}</View>
+  ) : (
     <ScrollView
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={[styles.body, pad, { backgroundColor: colors.bg }]}
@@ -19,8 +39,15 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       {children}
     </ScrollView>
   );
+  if (!android) return content;
+  return (
+    <BlurTargetView ref={targetRef} style={styles.fill}>
+      {content}
+    </BlurTargetView>
+  );
 }
 
 const styles = StyleSheet.create({
   body: { flexGrow: 1, paddingHorizontal: 20, gap: 16 },
+  fill: { flex: 1 },
 });

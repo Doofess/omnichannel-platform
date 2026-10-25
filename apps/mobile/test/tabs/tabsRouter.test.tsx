@@ -57,6 +57,14 @@ it('tabs: the gate lands on home with the role placeholder, and the active tab c
   expect(screen.queryAllByText(String.fromCodePoint(0x23f7))).toHaveLength(0);
 });
 
+it('tab bar renders a GlassSurface background', async () => {
+  mockApi.me.mockResolvedValue(memberMe);
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  expect(screen.getByTestId('glass-surface')).toBeTruthy();
+});
+
 it('tabs: an English account on a Hebrew device keeps the layout left-to-right', async () => {
   const force = jest.spyOn(I18nManager, 'forceRTL').mockImplementation(() => {});
   jest.spyOn(I18nManager, 'allowRTL').mockImplementation(() => {});

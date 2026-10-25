@@ -1,5 +1,7 @@
 import { Tabs } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GlassSurface, GlassTargetContext, type GlassTarget } from '../../ui/GlassSurface';
 import { Text } from '../../ui/Text';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -16,7 +18,13 @@ function TabLabel({ focused, name, title }: { focused: boolean; name: string; ti
         testID={focused ? `tab-active-${name}` : undefined}
         style={[styles.bar, { backgroundColor: focused ? colors.accent : 'transparent' }]}
       />
-      <Text style={{ color: focused ? colors.text : colors.muted, fontWeight: focused ? '700' : '400', fontSize: 13 }}>
+      <Text
+        style={{
+          color: focused ? colors.text : colors.muted,
+          fontWeight: focused ? '700' : '400',
+          fontSize: 13,
+        }}
+      >
         {title}
       </Text>
     </View>
@@ -27,6 +35,7 @@ function TabLabel({ focused, name, title }: { focused: boolean; name: string; ti
 export default function TabsLayout() {
   const { t } = useLocale();
   const { colors } = useTheme();
+  const [target, setTarget] = useState<GlassTarget | null>(null);
   const screen = (name: 'home' | 'inbox' | 'account', title: string) => ({
     title,
     tabBarButtonTestID: `tab-${name}`,
@@ -37,18 +46,25 @@ export default function TabsLayout() {
     tabBarIconStyle: { display: 'none' as const },
   });
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.text,
-        tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.border },
-      }}
-    >
-      <Tabs.Screen name="home" options={screen('home', t('tabs.home'))} />
-      <Tabs.Screen name="inbox" options={screen('inbox', t('tabs.inbox'))} />
-      <Tabs.Screen name="account" options={screen('account', t('tabs.account'))} />
-    </Tabs>
+    <GlassTargetContext.Provider value={{ target, setTarget }}>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarActiveTintColor: colors.text,
+          tabBarInactiveTintColor: colors.muted,
+          tabBarStyle: {
+            position: 'absolute' as const,
+            borderTopColor: colors.border,
+            backgroundColor: 'transparent',
+          },
+          tabBarBackground: () => <GlassSurface style={StyleSheet.absoluteFill} />,
+        }}
+      >
+        <Tabs.Screen name="home" options={screen('home', t('tabs.home'))} />
+        <Tabs.Screen name="inbox" options={screen('inbox', t('tabs.inbox'))} />
+        <Tabs.Screen name="account" options={screen('account', t('tabs.account'))} />
+      </Tabs>
+    </GlassTargetContext.Provider>
   );
 }
 

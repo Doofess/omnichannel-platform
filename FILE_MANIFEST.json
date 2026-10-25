@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 497952,
-      "sha256": "612901a985c014bb87e98af836f2e5562b227ef452888b4a86e06f47b8b52761"
+      "bytes": 500215,
+      "sha256": "d01148c7e95d2d4ed546895463b10de2910f5dd16b8fe91e4635154dfc305432"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 1421,
-      "sha256": "8f97fa635a6694b28991ead1fa290ae071cbae9d0403e7eb440b725f4360a1ee"
+      "bytes": 1485,
+      "sha256": "bedeebd013050427f631b1eb5f4c50b9492b342d7c89d35509f81e4439d643b2"
     },
     {
       "path": "apps/mobile/README.md",
@@ -1575,8 +1575,8 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/_layout.tsx",
-      "bytes": 2258,
-      "sha256": "9e492e02da896eafc0717536547681b4d4631de9edefc506c373a580613d85aa"
+      "bytes": 2793,
+      "sha256": "6bb5f8461cc9a2d94093c068f52572567aec7365c403be9b9b1a85cc0c9033ca"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/account.tsx",
@@ -1705,8 +1705,8 @@
     },
     {
       "path": "apps/mobile/src/theme/tokens.ts",
-      "bytes": 840,
-      "sha256": "6992c89a679f1210d7b534ce9ff40e8a57926ae56ca7b787fbf424b9c20990af"
+      "bytes": 1352,
+      "sha256": "0ab8d5f97544a357a5591449fbacbca0ebe1a875c3dda2b79898b5b2e579d4e1"
     },
     {
       "path": "apps/mobile/src/ui/Banner.tsx",
@@ -1715,8 +1715,8 @@
     },
     {
       "path": "apps/mobile/src/ui/Button.tsx",
-      "bytes": 1732,
-      "sha256": "45c51b989e0873585ec50ecc1011202ae176a706459a9c63fa80b919978704d3"
+      "bytes": 1853,
+      "sha256": "b42c07766c1cd36369b88987e47502cd4c080ddc072aacb24156d9657674ccc5"
     },
     {
       "path": "apps/mobile/src/ui/Chip.tsx",
@@ -1745,8 +1745,8 @@
     },
     {
       "path": "apps/mobile/src/ui/Screen.tsx",
-      "bytes": 927,
-      "sha256": "0f9f6cae350eb4f5b5ec8a4612e16a9448f0ef08c94defbc8a8abf935578d2af"
+      "bytes": 1972,
+      "sha256": "8f81e81dc5357fe0c27b2943814d3357d9448cdda201fce7169e1e752856153e"
     },
     {
       "path": "apps/mobile/src/ui/Text.tsx",
@@ -1835,8 +1835,8 @@
     },
     {
       "path": "apps/mobile/test/setup.ts",
-      "bytes": 383,
-      "sha256": "c207a256fc61b95843629467ac1a08e5db541a0f834a46d7a3d5cf00052c440b"
+      "bytes": 731,
+      "sha256": "a7b7839653d52a24a06e8a972c97199ba46c1982f7be545887af5fccbe9920e0"
     },
     {
       "path": "apps/mobile/test/tabs/account.test.tsx",
@@ -1860,8 +1860,8 @@
     },
     {
       "path": "apps/mobile/test/tabs/tabsRouter.test.tsx",
-      "bytes": 5080,
-      "sha256": "12c63bf5f16bf9808143564927c03ceb57b87ddebef495bc9283aa0732905a2f"
+      "bytes": 5381,
+      "sha256": "2fdadfe559c948867532dc2cd3a06b439a383c7189d3bcc3b2108bc840dd7b26"
     },
     {
       "path": "apps/mobile/test/theme.test.tsx",
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "apps/mobile/test/ui.test.tsx",
-      "bytes": 6298,
-      "sha256": "4c46eeb98f25b725455df5a6d077c1fd9942fe68e38c01ea8cca8e9558f5a7c4"
+      "bytes": 6628,
+      "sha256": "e344a6c6a8a7d7fd1159bd34fefc77eec96d5951315e09b440f4b6a12da64cd1"
     },
     {
       "path": "apps/mobile/tsconfig.json",
