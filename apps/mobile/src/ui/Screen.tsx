@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import { NavigationContext } from 'expo-router/react-navigation';
+import { HeaderHeightContext, NavigationContext } from 'expo-router/react-navigation';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
@@ -11,6 +11,8 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
+  // A transparent (glass) stack header floats over the screen; its height already includes the status bar inset.
+  const header = useContext(HeaderHeightContext) ?? 0;
   const { setTarget } = useContext(GlassTargetContext);
   const nav = useContext(NavigationContext);
   const targetRef = useRef<ComponentRef<typeof View>>(null);
@@ -25,7 +27,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   }, [android, nav, setTarget]);
 
   const pad = {
-    paddingTop: insets.top + 16,
+    paddingTop: (header > 0 ? header : insets.top) + 16,
     paddingBottom: insets.bottom + 16 + tabBar,
   };
   const content = !scroll ? (
