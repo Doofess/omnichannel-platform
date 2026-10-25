@@ -19,17 +19,19 @@ export default function CardEdit() {
   const { role } = useActingRole();
   const card = useCard(branchId, staffId, role);
   const mine = useMyCard(branchId, role);
+  // The mode needs the own-card answer: a failed check offers a retry, never a guess at manager mode.
   const mode = mine.data?.staff_id === staffId ? 'owner' : 'manager';
+  const retry = () => Promise.all([card.isError ? card.refetch() : null, mine.isError ? mine.refetch() : null]);
   return (
     <Screen>
       {/* The stack header floats over the page (transparent glass), so the content starts below it. */}
       <View style={{ height: 48 }} />
-      {card.data && !mine.isPending ? (
+      {card.data && mine.isSuccess ? (
         <CardEditor card={card.data} mode={mode} onSaved={() => router.back()} />
-      ) : card.isError ? (
+      ) : card.isError || mine.isError ? (
         <>
           <Banner kind="error" message={t('branch.loadFailed')} />
-          <Button title={t('common.retry')} onPress={() => void card.refetch()} testID="card-edit-retry" />
+          <Button title={t('common.retry')} onPress={() => void retry()} testID="card-edit-retry" />
         </>
       ) : (
         <Text variant="muted">{t('common.loading')}</Text>

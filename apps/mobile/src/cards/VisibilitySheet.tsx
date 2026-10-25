@@ -11,6 +11,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
+import { cardKey } from './queries';
 import { useCardSave } from './useCardSave';
 
 type Row = { key: string; label: string; target: VisibilityBody['target']; certificateId?: string; hidden: boolean };
@@ -24,6 +25,12 @@ function rowsOf(card: StaffCard, label: (k: 'card' | 'photo' | 'background' | 'c
   for (const c of [...card.certificates].sort((a, b) => a.position - b.position))
     rows.push({ key: `cert-${c.id}`, label: c.title, target: 'certificate', certificateId: c.id, hidden: c.hidden === true });
   return rows;
+}
+
+/** The version the server checks for a row: a certificate has its own; the card, photo and background share the card's. */
+function versionOf(card: StaffCard, r: Row): number {
+  if (r.certificateId === undefined) return card.version;
+  return card.certificates.find((c) => c.id === r.certificateId)?.version ?? card.version;
 }
 
 /**
@@ -67,15 +74,16 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
           ...(r.certificateId ? { certificate_id: r.certificateId } : {}),
           hidden: want(r),
           reason: reasonText,
-          expected_version: current.version,
+          expected_version: versionOf(current, r),
         });
         setLatest(current);
       }
       onDone?.();
     } catch (e) {
-      // A conflict refetches the card into the cache; keep that newer version for the retry.
-      const cached = qc.getQueryData<StaffCard>(['card', branchId, card.staff_id]);
-      if (cached && cached.version > current.version) setLatest(cached);
+      // A conflict refetches the card into the cache, and every success was written there too, so the cache holds the
+      // freshest card (and certificate versions, which move without the card's); the retry starts from it.
+      const cached = qc.getQueryData<StaffCard>(cardKey(branchId, card.staff_id, role));
+      if (cached) setLatest(cached);
       setError(errorText(e));
     } finally {
       setBusy(false);

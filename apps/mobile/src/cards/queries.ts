@@ -6,10 +6,16 @@ import { useApi } from '../session/api';
 // Signed links live 900 s, so these go stale after 5 minutes (plan 17, ruling 7).
 const STALE = 5 * 60_000;
 
+// The answers depend on the acting role (a manager also sees what is hidden), so the role is part of every key.
+export const teamKey = (branchId: string, role: ActingRole | null) => ['team', branchId, role] as const;
+export const cardKey = (branchId: string, staffId: string, role: ActingRole | null) =>
+  ['card', branchId, staffId, role] as const;
+export const myCardKey = (branchId: string, role: ActingRole | null) => ['my-card', branchId, role] as const;
+
 export function useTeam(branchId: string, role: ActingRole | null) {
   const api = useApi();
   return useQuery({
-    queryKey: ['team', branchId],
+    queryKey: teamKey(branchId, role),
     enabled: role !== null,
     queryFn: () => api.team(branchId, role!),
     staleTime: STALE,
@@ -19,7 +25,7 @@ export function useTeam(branchId: string, role: ActingRole | null) {
 export function useCard(branchId: string, staffId: string, role: ActingRole | null) {
   const api = useApi();
   return useQuery({
-    queryKey: ['card', branchId, staffId],
+    queryKey: cardKey(branchId, staffId, role),
     enabled: role !== null,
     queryFn: () => api.card(branchId, staffId, role!),
     staleTime: STALE,
@@ -30,7 +36,7 @@ export function useCard(branchId: string, staffId: string, role: ActingRole | nu
 export function useMyCard(branchId: string, role: ActingRole | null) {
   const api = useApi();
   return useQuery({
-    queryKey: ['my-card', branchId],
+    queryKey: myCardKey(branchId, role),
     enabled: role !== null,
     retry: false,
     queryFn: async () => {

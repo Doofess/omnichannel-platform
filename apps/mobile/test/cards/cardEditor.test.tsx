@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiProblem } from '@omni/api-client';
 import { errorMessage } from '@omni/strings';
+import CardEditRoute from '../../src/app/(tabs)/branch/card-edit/[staffId]';
 import { CardEditor } from '../../src/cards/CardEditor';
 import * as ports from '../../src/media/ports';
 import { he, renderScreen } from '../screens/helpers';
@@ -10,6 +11,11 @@ import { memberMe, memberTrainerMe } from '../tabs/fixtures';
 import { staffCard } from './fixtures';
 import { inheritedColor } from '../inheritedColor';
 
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useLocalSearchParams: () => ({ staffId: 's1' }),
+}));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
 jest.mock('expo-image', () => {
   const { View } = require('react-native');
@@ -191,4 +197,22 @@ it('media_complete false disables photo controls but bio stays editable', async 
   await typeBio('עדיין אפשר');
   expect(screen.getByTestId('bio-input').props.value).toBe('עדיין אפשר');
   expect(screen.getByTestId('card-save')).toBeEnabled();
+});
+
+it('card-edit route: own-card check failing shows retry, not manager mode', async () => {
+  await AsyncStorage.setItem('acting-role', 'manager');
+  mockApi.card.mockResolvedValue(ownerCard());
+  mockApi.myCard.mockRejectedValue(new ApiProblem({ status: 503, code: 'INTERNAL', message: 'x' }));
+  const managerTrainerMe = {
+    ...memberMe,
+    branches: [{ branch_id: PILOT_BRANCH, admission: 'admitted', staff_roles: ['manager', 'trainer'] }],
+  };
+  await renderScreen(<CardEditRoute />, managerTrainerMe);
+  expect(await screen.findByTestId('card-edit-retry')).toBeTruthy();
+  expect(screen.queryByTestId('reason-input')).toBeNull();
+  mockApi.myCard.mockResolvedValue(ownerCard());
+  await press('card-edit-retry');
+  expect(await screen.findByTestId('bio-input')).toBeTruthy();
+  // Owner mode: no reason field even though acting as manager.
+  expect(screen.queryByTestId('reason-input')).toBeNull();
 });

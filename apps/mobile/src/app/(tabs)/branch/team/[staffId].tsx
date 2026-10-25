@@ -27,11 +27,12 @@ export default function TeamCard() {
   // Who the viewer is waits for the own-card answer so a manager's own card never flashes the manager view.
   const viewer: CardViewer =
     mine.data?.staff_id === staffId ? 'owner' : role === 'manager' ? 'manager' : 'other';
+  const retry = () => Promise.all([card.isError ? card.refetch() : null, mine.isError ? mine.refetch() : null]);
   return (
     <Screen scroll={false}>
       {/* The stack header floats over the page (transparent glass), so the content starts below it. */}
       <View style={{ height: 48 }} />
-      {card.data && !mine.isPending ? (
+      {card.data && mine.isSuccess ? (
         <CardView
           card={card.data}
           viewer={viewer}
@@ -41,10 +42,10 @@ export default function TeamCard() {
         />
       ) : notFound ? (
         <Text variant="muted">{t('card.notFound')}</Text>
-      ) : card.isError ? (
+      ) : card.isError || mine.isError ? (
         <>
           <Banner kind="error" message={t('branch.loadFailed')} />
-          <Button title={t('common.retry')} onPress={() => void card.refetch()} testID="card-retry" />
+          <Button title={t('common.retry')} onPress={() => void retry()} testID="card-retry" />
         </>
       ) : (
         <Text variant="muted">{t('common.loading')}</Text>

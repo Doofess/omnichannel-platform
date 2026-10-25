@@ -65,8 +65,24 @@ it('certificate row sends certificate_id', async () => {
     certificate_id: CERT,
     hidden: true,
     reason: 'בקשת המאמן',
-    expected_version: 2,
+    // A certificate is versioned on its own: the card is v2, the certificate v1.
+    expected_version: 1,
   });
+});
+
+it('certificate conflict retry sends the refetched certificate version', async () => {
+  mockApi.setVisibility.mockRejectedValueOnce(new ApiProblem({ status: 409, code: 'VERSION_CONFLICT', message: 'x' }));
+  // Someone renamed the certificate meanwhile: its version moved, the card's did not.
+  mockApi.card.mockResolvedValue(card({ certificates: [certificate(CERT, { hidden: false, version: 4 })] }));
+  await renderScreen(<VisibilitySheet card={card()} />, managerMe);
+  await toggle(`vis-cert-${CERT}`);
+  await reason();
+  await apply();
+  await waitFor(() => expect(screen.getByTestId('visibility-error')).toBeTruthy());
+  mockApi.setVisibility.mockResolvedValueOnce(card({ certificates: [certificate(CERT, { hidden: true, version: 5 })] }));
+  await apply();
+  await waitFor(() => expect(mockApi.setVisibility).toHaveBeenCalledTimes(2));
+  expect(mockApi.setVisibility.mock.calls[1][2]).toMatchObject({ target: 'certificate', expected_version: 4 });
 });
 
 it('two changes chain versions', async () => {

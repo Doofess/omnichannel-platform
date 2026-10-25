@@ -8,6 +8,15 @@ import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe } from '../tabs/fixtures';
 import { certificate, staffCard } from './fixtures';
 import { inheritedColor } from '../inheritedColor';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Pressable } from 'react-native';
+import type { ActingRole } from '@omni/api-client';
+import { useActingRole } from '../../src/session/SessionProvider';
+
+function RoleSwitch({ to }: { to: ActingRole }) {
+  const { setRole } = useActingRole();
+  return <Pressable testID="role-switch" onPress={() => void setRole(to)} />;
+}
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -134,6 +143,35 @@ describe('card route', () => {
     await renderScreen(<CardRoute />, memberMe);
     expect(await screen.findByText('אבי כהן')).toBeTruthy();
     expect(screen.queryByText(he('card.edit'))).toBeNull();
+    expect(screen.queryByText(he('card.manage'))).toBeNull();
+  });
+
+  it('switching the acting role refetches the card for that role', async () => {
+    await AsyncStorage.setItem('acting-role', 'manager');
+    mockApi.card.mockResolvedValue(staffCard());
+    await renderScreen(
+      <>
+        <RoleSwitch to="trainer" />
+        <CardRoute />
+      </>,
+      managerTrainerMe,
+    );
+    expect(await screen.findByText(he('card.manage'))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('role-switch'));
+    await waitFor(() => expect(mockApi.card).toHaveBeenCalledWith(PILOT_BRANCH, 's1', 'trainer'));
+    await waitFor(() => expect(screen.queryByText(he('card.manage'))).toBeNull());
+  });
+
+  it('own-card check failing shows retry, not the manager view', async () => {
+    await AsyncStorage.setItem('acting-role', 'manager');
+    mockApi.card.mockResolvedValue(staffCard());
+    mockApi.myCard.mockRejectedValue(new ApiProblem({ status: 503, code: 'INTERNAL', message: 'x' }));
+    await renderScreen(<CardRoute />, managerTrainerMe);
+    expect(await screen.findByTestId('card-retry')).toBeTruthy();
+    expect(screen.queryByText(he('card.manage'))).toBeNull();
+    mockApi.myCard.mockResolvedValue(staffCard());
+    await fireEvent.press(screen.getByTestId('card-retry'));
+    expect(await screen.findByText(he('card.edit'))).toBeTruthy();
     expect(screen.queryByText(he('card.manage'))).toBeNull();
   });
 
