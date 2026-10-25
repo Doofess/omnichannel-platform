@@ -28,7 +28,7 @@ export default function MemberAppointments() {
       {member?.bookable && trainer ? (
         <Button
           title={t('appointments.bookWith', { trainer: trainer.display_name })}
-          onPress={() => router.push('/appointments/book')}
+          onPress={() => router.push('/(tabs)/appointments/book-self')}
           testID="book-self"
         />
       ) : null}

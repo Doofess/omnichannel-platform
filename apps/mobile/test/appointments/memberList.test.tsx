@@ -50,7 +50,7 @@ it('member header shows workouts left and the book button', async () => {
   const book = await screen.findByTestId('book-self');
   expect(screen.getByText('קביעת תור עם Noa')).toBeTruthy();
   await fireEvent.press(book);
-  expect(mockPush).toHaveBeenCalledWith('/appointments/book');
+  expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/book-self');
 });
 
 it('inactive member sees the rejoin banner and no book button', async () => {
