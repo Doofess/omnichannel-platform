@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 25187,
-      "sha256": "1ab886d44a4f3d24adc14a221533a16c2331ab4c1f057cba6c764a57c462e798"
+      "bytes": 27830,
+      "sha256": "41e41d511ee19444d32a972a2deba302adf50f28c0d898d3941ee0a06e977233"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 60970,
-      "sha256": "2f2273fcbd81f1ae2ab8a026bd76042e724b0bdaa6f83462e6a42fabf9aae054"
+      "bytes": 62226,
+      "sha256": "b3b662ddfe97e3ae48103fd40fbcfce2f14724603cdc2a14d7ce661c46d1443d"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",

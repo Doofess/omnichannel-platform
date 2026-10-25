@@ -120,6 +120,16 @@ These are proposed operational launch gates for the staff-only Windows client, n
 
 - [ ] **O19 — Store build of the mobile app.** Plan 9 ships a development build only (Android emulator, no Expo/EAS, Firebase, Google or Apple account). Still open for a store build: (1) final app name and app IDs, now provisional `GymBro (dev)` / `dev.omni.pilot`; (2) Google OAuth client for native sign-in; (3) Apple sign-in once its SDK is set up; (4) Firebase/FCM for Android push and APNs for iOS (see O15); (5) passkey domain association files (`assetlinks.json`, `apple-app-site-association`) on the chosen domain; (6) an iOS build path, which needs a Mac or a cloud build service, not provisioned; (7) release signing keys; (8) store listings and privacy/data-safety forms; (9) an account deletion route (the stores require it; the API has none yet, and the app's Account screen omits it); (10) the user's review of the Hebrew draft copy (keys marked `// draft copy` in `packages/strings`); (11) a run on a physical device, not only the emulator. **Owner:** build for 1, 4-7 and 9; user/business for accounts, listings and copy review. Close with evidence per item; the emulator run alone does not close this gate.
 
+- [ ] **O20 — Restrict the Google Maps API key (plan 17).** In the user's Google Cloud console, restrict the key to the Android app (package name and release SHA-1) and to the Maps SDK for Android only. The key is built into the Android app and is readable from the APK. **Owner:** user (cloud console).
+
+- [ ] **O21 — iOS device checks once a Mac exists (plan 17).** No iOS testing has happened. Check on a device: the Liquid Glass surfaces (tab bar, headers, sheets), the Apple Maps pin picker and the Apple Maps button, and pdf.js in WKWebView. iOS 16.0–16.3 may fail on the class static block in the legacy pdf.js build; test the lowest supported iOS version or raise the minimum.
+
+- [ ] **O22 — Social brand guidelines (plan 17).** Check the TikTok and X brand guidelines for logo use before release. The app draws their Simple Icons marks on staff cards.
+
+- [ ] **O23 — LinkedIn mark (plan 17, Ruling 9).** The official mark from LinkedIn's brand kit was not obtained. The app shows a generic link icon for LinkedIn until it is added.
+
+- [ ] **O24 — Fresh native build (plan 17).** `react-native-svg` and `react-native-maps` were added, so the release build must be a fresh native build, not an over-the-air update or a cached prebuild.
+
 ## Primary-source ledger
 
 **All entries: accessed 2026-10-19.** Sources are platform owners, Israeli authorities or the official consolidated-regulation publisher; no secondary legal article establishes a duty here. Access date identifies this research pass, not a guarantee that a page is a point-in-time legal archive. Specific legal applicability and source versions require professional confirmation.
