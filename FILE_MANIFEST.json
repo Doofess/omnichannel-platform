@@ -830,8 +830,8 @@
     },
     {
       "path": "packages/booking-domain/package.json",
-      "bytes": 203,
-      "sha256": "b08d8aed83b0ce4d5d14484eb039a635dc33865490817d943790f98a5233328a"
+      "bytes": 240,
+      "sha256": "fdc5ddd01a06d252e3d20e348c588b9d95371f7bcddb087ebc1552cc8a43ed5c"
     },
     {
       "path": "packages/booking-domain/src/availability-edit.ts",

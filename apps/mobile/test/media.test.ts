@@ -91,3 +91,12 @@ describe('uploadMedia', () => {
     expect(putFile).toHaveBeenLastCalledWith('https://storage.test/u2', file);
   });
 });
+
+describe('shared profile rules', () => {
+  it('the domain profile rules load in the app without the Temporal polyfill', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const profile = require('@omni/booking-domain/profile') as typeof import('@omni/booking-domain/profile');
+    expect(profile.MEDIA_RULES.staff_photo.maxBytes).toBe(5 * 1024 * 1024);
+    expect(profile.normalizeSocialLink('instagram', 'https://www.instagram.com/gym').ok).toBe(true);
+  });
+});

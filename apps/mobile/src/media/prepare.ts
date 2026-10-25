@@ -1,10 +1,11 @@
+import { MEDIA_RULES } from '@omni/booking-domain/profile';
 import { resizeJpeg, type LocalFile } from './ports';
 
 export type { LocalFile } from './ports';
 
-// Plan 16 limits (MEDIA_RULES in the booking domain); the domain's runtime code does not load under Jest here.
-const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-const CERTIFICATE_MAX_BYTES = 10 * 1024 * 1024;
+// The plan 16 limits, from the domain's dependency-free profile module (its index pulls in the Temporal polyfill).
+const PHOTO_MAX_BYTES = MEDIA_RULES.staff_photo.maxBytes;
+const CERTIFICATE_MAX_BYTES = MEDIA_RULES.certificate_file.maxBytes;
 
 export class LocalMediaError extends Error {
   constructor(readonly kind: 'tooLarge' | 'uploadFailed' | 'pdfUnreadable') {
