@@ -56,7 +56,7 @@ export function layoutDay(d: PlainDate, appts: readonly Appointment[], free: rea
   };
 
   for (const a of appts) place('appt', a.id, a.starts_at, a.ends_at, { state: a.status, appt: a });
-  free.forEach((w, i) => place('free', w.window_id ?? `${w.period_id}:${i}`, w.starts_at, w.ends_at, { state: w.state }));
+  free.forEach((w, i) => place('free', `${w.window_id ?? w.period_id}:${i}`, w.starts_at, w.ends_at, { state: w.state }));
   items.sort((x, y) => x.top - y.top);
   return { items, hiddenBefore, hiddenAfter };
 }

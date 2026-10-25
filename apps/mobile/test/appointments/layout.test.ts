@@ -52,4 +52,17 @@ describe('layoutDay', () => {
     );
     expect(r.items.map((i) => i.id)).toEqual(['a0', 'a1']);
   });
+
+  it('gives every free gap its own id when one window is split around a booking', () => {
+    // The API returns the gaps either side of a booked session as two entries of the same window (found on the Android walkthrough: duplicate React keys).
+    const w = (s: string, e: string): FreeWindow => ({ ...free(s, e), window_id: 'w1' });
+    const r = layoutDay(
+      day,
+      [],
+      [w('2026-11-01T14:00:00Z', '2026-11-01T15:00:00Z'), w('2026-11-01T16:00:00Z', '2026-11-01T18:00:00Z')],
+      opts,
+    );
+    const ids = r.items.map((x) => x.id);
+    expect(new Set(ids).size).toBe(2);
+  });
 });
