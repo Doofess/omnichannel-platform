@@ -1,14 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import Home from '../../src/app/(tabs)/home';
 import { staffCard } from '../cards/fixtures';
 import { appt, apptPage, memberRecord, memberTrainerWithId, memberWithId } from '../appointments/fixtures';
 import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
@@ -41,6 +42,14 @@ it('member home shows the next appointment and workouts left', async () => {
   await screen.findByText(he('appointments.workoutsLeft', { n: 4 }));
   expect(mockApi.appointments).toHaveBeenCalledWith(PILOT_BRANCH, 'member', { view: 'upcoming', limit: 1 });
   expect(screen.queryByTestId('home-placeholder')).toBeNull();
+});
+
+// Home is another tab: without the anchor the Appointments stack would hold the detail alone and lose its list.
+it('the next appointment opens with the appointments list beneath it', async () => {
+  await asRole('member');
+  await renderScreen(<Home />, memberWithId);
+  await fireEvent.press(await screen.findByTestId('next-appointment'));
+  expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/a1', { withAnchor: true });
 });
 
 it('trainer home asks for own upcoming with limit 1', async () => {

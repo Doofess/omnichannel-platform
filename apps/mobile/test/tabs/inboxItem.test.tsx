@@ -73,5 +73,5 @@ it('inbox appointment notification opens the appointment', async () => {
   mockApi.notification.mockResolvedValue({ ...note('n1', '2026-10-21T08:00:00Z', '2026-10-21T09:00:00Z'), target: { kind: 'appointment', id: 'a1' } });
   await renderScreen(<InboxItem />, memberMe);
   await fireEvent.press(await screen.findByTestId('inbox-open-appointment'));
-  expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/a1');
+  expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/a1', { withAnchor: true });
 });

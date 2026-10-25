@@ -24,7 +24,7 @@ export function NextAppointmentCard({ appt }: { appt: Appointment }) {
     <Pressable
       testID="next-appointment"
       accessibilityRole="button"
-      onPress={() => router.push(`/(tabs)/appointments/${appt.id}`)}
+      onPress={() => router.push(`/(tabs)/appointments/${appt.id}`, { withAnchor: true })}
       style={[styles.card, { backgroundColor: tint(appt.type.color, colors.surface), borderColor: colors.border }]}
     >
       <View style={[styles.bar, { backgroundColor: appt.type.color }]} />

@@ -2,6 +2,9 @@ import { Stack } from 'expo-router';
 import { useLocale } from '../../../i18n/LocaleProvider';
 import { useGlassHeaderOptions } from '../../../ui/GlassHeader';
 
+/** Opening a detail from another tab still builds this stack with the list beneath it. */
+export const unstable_settings = { anchor: 'index' };
+
 /** Keeps the appointment screens inside the appointments tab. */
 export default function AppointmentsLayout() {
   const { t } = useLocale();

@@ -1590,8 +1590,8 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/inbox/[id].tsx",
-      "bytes": 2958,
-      "sha256": "e6ed4f9c1d9c9b4de8092f9befd71a74207663ca20b570831c17765a743263d7"
+      "bytes": 2980,
+      "sha256": "f733077e98710ad8a828a13ecb277e74c85e9e0250451f4ebdf010f8de15a182"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/inbox/_layout.tsx",
@@ -1855,8 +1855,8 @@
     },
     {
       "path": "apps/mobile/test/tabs/inboxItem.test.tsx",
-      "bytes": 3968,
-      "sha256": "f8104d88a469e8746d17e6eec1dfa5962c19ecf52455ca1dbb548230c0d9aaa1"
+      "bytes": 3990,
+      "sha256": "03f52bfd8efde80f0687dd648dc6b526cb94d088006a134bbaf23170205fc51c"
     },
     {
       "path": "apps/mobile/test/tabs/tabsRouter.test.tsx",
