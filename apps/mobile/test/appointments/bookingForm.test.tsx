@@ -313,6 +313,35 @@ it('manager NO_CREDIT offers the override; override resends credit_override with
   expect(mockApi.book.mock.calls[1]![3]).not.toEqual(mockApi.book.mock.calls[0]![3]);
 });
 
+it('manager with an unfunded member sees the provider free time and reaches the override', async () => {
+  await asRole('manager');
+  // With member_id the server hides every time the member cannot fund; without it, the provider's free time.
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { member_id?: string }) =>
+    q.member_id
+      ? avail([], { eligibility: { bookable: false, reason_codes: ['NO_CREDIT'] } })
+      : avail([windowOf(10, 12)]),
+  );
+  mockApi.book.mockRejectedValueOnce(problem('NO_CREDIT')).mockResolvedValue({ id: 'new' });
+  await renderScreen(<BookingForm providerId={OWN} />, meWith('manager'));
+  await toConfirm();
+  expect(mockApi.availability).toHaveBeenCalledWith(PILOT_BRANCH, 'manager', expect.not.objectContaining({ member_id: expect.anything() }));
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await fireEvent.press(await screen.findByTestId('override-open'));
+  await fireEvent.changeText(screen.getByTestId('override-reason'), 'חבילה בדרך');
+  await fireEvent.press(screen.getByTestId('override-confirm'));
+  await waitFor(() => expect(mockApi.book).toHaveBeenCalledTimes(2));
+  expect(mockApi.book.mock.calls[1]![1]).toEqual({ ...baseBody, credit_override: { reason: 'חבילה בדרך' } });
+});
+
+it('a trainer with an unfunded member gets no provider-only availability', async () => {
+  mockApi.availability.mockResolvedValue(avail([], { eligibility: { bookable: false, reason_codes: ['NO_CREDIT'] } }));
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await waitFor(() => expect(mockApi.availability).toHaveBeenCalled());
+  for (const c of mockApi.availability.mock.calls) expect(c[2]).toHaveProperty('member_id', M1);
+  expect(screen.queryByTestId(`time-${at(10)}`)).toBeNull();
+});
+
 it('the trainer does not get the override', async () => {
   mockApi.book.mockRejectedValue(problem('NO_CREDIT'));
   await renderScreen(<BookingForm />, meWith('trainer'));

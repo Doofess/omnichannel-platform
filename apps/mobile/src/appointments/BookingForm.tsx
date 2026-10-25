@@ -158,15 +158,28 @@ function Loaded({
       }),
     staleTime: 0,
   });
-  const refetch = availability.refetch;
   const reasons = availability.data?.eligibility.reason_codes ?? [];
+
+  // With member_id the server leaves out every time the member cannot fund. A manager may still book by override
+  // (ruling 8), so for an unfunded member the manager picks from the provider's own free time and the override
+  // follows from the booking's NO_CREDIT or PACKAGE_EXPIRED.
+  const unfunded = role === 'manager' && reasons.some((r) => FUNDING.has(r));
+  const providerOnly = useQuery({
+    queryKey: apptKeys.availability(branchId, role, providerId ?? '', type?.id ?? '', null, from, null),
+    enabled: unfunded && providerId !== null && type !== null,
+    queryFn: () =>
+      api.availability(branchId, role, { provider_staff_id: providerId!, appointment_type_id: type!.id, from, to }),
+    staleTime: 0,
+  });
+  const offered = unfunded ? providerOnly.data : availability.data;
+  const refetch = () => Promise.all([availability.refetch(), unfunded ? providerOnly.refetch() : null]);
 
   const byDay = useMemo(
     () =>
-      availability.data && type
-        ? startsByDay(availability.data.free_windows, type.default_duration_minutes, Temporal.Now.instant())
+      offered && type
+        ? startsByDay(offered.free_windows, type.default_duration_minutes, Temporal.Now.instant())
         : new Map<string, { startsAt: string; state: 'draft' | 'published_locked' }[]>(),
-    [availability.data, type],
+    [offered, type],
   );
 
   // Open on the first day that has a time.
@@ -310,7 +323,9 @@ function Loaded({
       {member
         ? reasons.map((code) => <Banner key={code} kind="info" message={errorText(code)} testID="book-ineligible" />)
         : null}
-      {availability.isError ? <Banner kind="error" message={errorText(availability.error)} /> : null}
+      {availability.isError || providerOnly.isError ? (
+        <Banner kind="error" message={errorText(availability.error ?? providerOnly.error)} />
+      ) : null}
       {member && availability.data ? (
         <View style={styles.gap}>
           <Text>{t('appointments.chooseDay')}</Text>

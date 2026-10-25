@@ -1550,8 +1550,8 @@
     },
     {
       "path": "apps/mobile/README.md",
-      "bytes": 8006,
-      "sha256": "8df1589a5d6ba1e7136aa5d44067c8a3ab092cc72f88a87a5e26617011672cc4"
+      "bytes": 8734,
+      "sha256": "d5dc0f2d4cebb4d22a5361a832d2f8d6ef1de71696a04baacef1d45bfd069097"
     },
     {
       "path": "apps/mobile/src/app/(auth)/sign-in.tsx",
