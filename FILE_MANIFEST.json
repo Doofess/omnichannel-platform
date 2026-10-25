@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 491526,
-      "sha256": "ab37a6c0812ee3b2d5397b6507189ec7bb24bab84033c908a0151bb37069871f"
+      "bytes": 492961,
+      "sha256": "46cecb9b705e8c4820c0425b175dc0dee61831633c55d82a5e53ce55cd81b4fe"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1475,8 +1475,8 @@
     },
     {
       "path": "apps/mobile/.env.example",
-      "bytes": 422,
-      "sha256": "975325321aa7079287a3e14e805f61a189e26980275e2e1aad9e39908b7c1bdd"
+      "bytes": 559,
+      "sha256": "03ba5c27f4c886ef6b01b9106126c48bb82c277c2b8f3b8d64983edfd63a6a39"
     },
     {
       "path": "apps/mobile/.gitignore",
@@ -1485,8 +1485,8 @@
     },
     {
       "path": "apps/mobile/app.config.ts",
-      "bytes": 1565,
-      "sha256": "e329bc1824c0db156ed3663097d6cda8d84b3aa67d5c06d5402604992d1f982c"
+      "bytes": 1878,
+      "sha256": "dcbfbde126bc5c71096d205864cd47548f10b2c2a6f466ff0381d8bb9ba8beba"
     },
     {
       "path": "apps/mobile/assets/images/android-icon-background.png",
@@ -1545,13 +1545,13 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 2084,
-      "sha256": "3bdda522ab1a41f0e06d2cebb443e425d6d3711009f246ea798b116af5e18d71"
+      "bytes": 2120,
+      "sha256": "8a93c0ded2222ed6d71a1baeea3cb630f06241162a971c95e24bf1a246779b7a"
     },
     {
       "path": "apps/mobile/README.md",
-      "bytes": 6764,
-      "sha256": "7c061056777fa36e88520e675367ca9ec2e798f521913ef801ae435c290521e0"
+      "bytes": 7257,
+      "sha256": "12d5b1dbd5f3f8056f967e463815a201b1e4c39cb76506bcf987fbd3cd48e312"
     },
     {
       "path": "apps/mobile/src/app/(auth)/sign-in.tsx",
@@ -1650,8 +1650,8 @@
     },
     {
       "path": "apps/mobile/src/env.ts",
-      "bytes": 1580,
-      "sha256": "34bc74cfa03674ee3aa25a577ba442403a3090973ad8f67e0e44bc12dc380bc3"
+      "bytes": 1814,
+      "sha256": "a3f0f4f4877a1e13a1a362b39c620fc79e454bb86715f24087c19ac0c53e22de"
     },
     {
       "path": "apps/mobile/src/gate.ts",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 8309,
-      "sha256": "78708f65d4d5a73988f3124791ba9fe9621fd3361f2610b03ce391e6cd219a58"
+      "bytes": 9720,
+      "sha256": "70b6e42054080a057d0e83ad87a8520525b91b042e94b8e7a1009f7dcc6b2974"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 12728,
-      "sha256": "e3bee9f5b181111726d9163f958a57c987dd5326a7e450f99844b8ad20fc2163"
+      "bytes": 14462,
+      "sha256": "53bdd9712f790f6db5d9240a8c9837708f381c4fe4b25d7b9d2894c8d5c55ee9"
     },
     {
       "path": "packages/strings/src/errors.ts",

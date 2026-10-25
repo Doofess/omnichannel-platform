@@ -1,6 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 
 const isDevelopment = process.env.APP_VARIANT === 'development';
+// Injected by `op run --env-file .env.op`; never committed. Without it the Android map picker is hidden.
+const mapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;
 
 // App name and Android package are provisional; final IDs are chosen before store setup (see README).
 const config: ExpoConfig = {
@@ -29,6 +31,7 @@ const config: ExpoConfig = {
       { photosPermission: 'Allow access to photos to add them to your profile or the branch page.' },
     ],
     ['expo-splash-screen', { backgroundColor: '#FFFFFF', image: './assets/images/splash-icon.png', imageWidth: 76 }],
+    ...(mapsKey ? [['react-native-maps', { androidGoogleMapsApiKey: mapsKey }] as [string, object]] : []),
     ...(isDevelopment ? [['expo-build-properties', { android: { usesCleartextTraffic: true } }] as [string, object]] : []),
   ],
   experiments: { typedRoutes: true },
@@ -37,6 +40,7 @@ const config: ExpoConfig = {
     supabasePublishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     apiUrl: process.env.EXPO_PUBLIC_API_URL,
     pilotBranchId: process.env.EXPO_PUBLIC_PILOT_BRANCH_ID,
+    mapsPickerAvailable: Boolean(mapsKey),
   },
 };
 
