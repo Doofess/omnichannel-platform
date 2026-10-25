@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 492961,
-      "sha256": "46cecb9b705e8c4820c0425b175dc0dee61831633c55d82a5e53ce55cd81b4fe"
+      "bytes": 493035,
+      "sha256": "1bf51aeea74ead673c58fcffc733327499369eb5d97dd954220dc38379bf2fe2"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1535,8 +1535,8 @@
     },
     {
       "path": "apps/mobile/jest.config.js",
-      "bytes": 649,
-      "sha256": "1a34cbc57baaa4893a797da732f46a3bbcccd3788936a962d0f493ef4bbe91e3"
+      "bytes": 1154,
+      "sha256": "22977750f8bc475935e807e980989a8ae74dae552292927b348d8540aed77b3c"
     },
     {
       "path": "apps/mobile/metro.config.js",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 2120,
-      "sha256": "8a93c0ded2222ed6d71a1baeea3cb630f06241162a971c95e24bf1a246779b7a"
+      "bytes": 2155,
+      "sha256": "3b239cf705468140574e63e8611c4a5d4a15ddabfdb7ba2fb555580187556c76"
     },
     {
       "path": "apps/mobile/README.md",
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "apps/mobile/test/ui.test.tsx",
-      "bytes": 6628,
-      "sha256": "e344a6c6a8a7d7fd1159bd34fefc77eec96d5951315e09b440f4b6a12da64cd1"
+      "bytes": 8487,
+      "sha256": "f769ad8af67782b0168d9b007e9506aa1392d17598eea7ec896e8b7c20f6073a"
     },
     {
       "path": "apps/mobile/tsconfig.json",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 9720,
-      "sha256": "70b6e42054080a057d0e83ad87a8520525b91b042e94b8e7a1009f7dcc6b2974"
+      "bytes": 10027,
+      "sha256": "2394f244163779eb59b0e2c6216481b54116bb62cb1b73abcdf69c5044ab9ca4"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 14462,
-      "sha256": "53bdd9712f790f6db5d9240a8c9837708f381c4fe4b25d7b9d2894c8d5c55ee9"
+      "bytes": 14825,
+      "sha256": "64b5986346a417a9f11e013063ec459ad712e3e3955e0d3930c568cc1865dbc9"
     },
     {
       "path": "packages/strings/src/errors.ts",

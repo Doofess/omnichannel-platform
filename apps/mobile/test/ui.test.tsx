@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import * as RN from 'react-native';
 import { StyleSheet } from 'react-native';
+import { LocaleProvider } from '../src/i18n/LocaleProvider';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { tokens } from '../src/theme/tokens';
 import { Banner } from '../src/ui/Banner';
@@ -10,6 +11,8 @@ import { CodeField } from '../src/ui/CodeField';
 import { ListRow } from '../src/ui/ListRow';
 import { Ltr } from '../src/ui/Ltr';
 import { Screen } from '../src/ui/Screen';
+import { Segmented } from '../src/ui/Segmented';
+import { Sheet } from '../src/ui/Sheet';
 import { Text } from '../src/ui/Text';
 import { TextField } from '../src/ui/TextField';
 
@@ -163,5 +166,56 @@ describe('TextField direction', () => {
     await withTheme('light', <TextField label="n" value="" onChangeText={() => {}} secure testID="plain" />);
     expect(style('plain').writingDirection).toBeUndefined();
     expect(style('plain').textAlign).toBeUndefined();
+  });
+});
+
+describe('Sheet', () => {
+  it('shows its title and closes from the backdrop and the close button', async () => {
+    const onClose = jest.fn();
+    await withTheme(
+      'light',
+      <LocaleProvider me={null}>
+        <Sheet visible onClose={onClose} title="Pick a time" testID="sheet">
+          <Text>inside</Text>
+        </Sheet>
+      </LocaleProvider>,
+    );
+    expect(screen.getByText('Pick a time')).toBeTruthy();
+    expect(screen.getByText('inside')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sheet-backdrop'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: /Close|סגירה/ }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders nothing when hidden', async () => {
+    await withTheme(
+      'light',
+      <LocaleProvider me={null}>
+        <Sheet visible={false} onClose={() => {}} title="Hidden title" testID="sheet" />
+      </LocaleProvider>,
+    );
+    expect(screen.queryByText('Hidden title')).toBeNull();
+  });
+});
+
+describe('Segmented', () => {
+  it('calls onChange with the pressed option and marks the selected one', async () => {
+    const onChange = jest.fn();
+    await withTheme(
+      'light',
+      <Segmented
+        options={[
+          { value: 'upcoming', label: 'Upcoming' },
+          { value: 'history', label: 'History' },
+        ]}
+        value="upcoming"
+        onChange={onChange}
+        testID="seg"
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Upcoming' }).props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByText('History'));
+    expect(onChange).toHaveBeenCalledWith('history');
   });
 });
