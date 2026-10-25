@@ -107,6 +107,13 @@ export const he: Record<StringKey, HeEntry> = {
 
   'tabs.home': 'בית', // verbatim (M-01 title)
   'tabs.inbox': 'התראות', // verbatim (S-05 title)
+  'tabs.branch': 'הסניף',
+  'team.title': 'צוות',
+  'team.empty': 'עדיין אין אנשי צוות להצגה.',
+  'team.role.trainer': 'אימונים',
+  'team.role.consultant': 'ייעוץ',
+  'account.myCard': 'הכרטיס שלי',
+  'branch.edit': 'עריכת דף הסניף',
   'tabs.account': 'חשבון', // verbatim (S-06 title)
 
   'home.placeholder.member': 'מסכי קביעת האימונים יתווספו בגרסה מאוחרת יותר.',

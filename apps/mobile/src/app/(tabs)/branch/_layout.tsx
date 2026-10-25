@@ -1,0 +1,19 @@
+import { Stack } from 'expo-router';
+import { useLocale } from '../../../i18n/LocaleProvider';
+import { GlassHeader } from '../../../ui/GlassHeader';
+
+/** Keeps the team card and the editors inside the branch tab. */
+export default function BranchLayout() {
+  const { t } = useLocale();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: true,
+        headerTransparent: true,
+        headerBackground: () => <GlassHeader />,
+      }}
+    >
+      <Stack.Screen name="index" options={{ title: t('tabs.branch') }} />
+    </Stack>
+  );
+}

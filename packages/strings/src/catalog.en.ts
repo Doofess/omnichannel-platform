@@ -72,6 +72,13 @@ export const en = {
 
   'tabs.home': 'Home',
   'tabs.inbox': 'Notifications',
+  'tabs.branch': 'Branch',
+  'team.title': 'Team',
+  'team.empty': 'There are no team members to show yet.',
+  'team.role.trainer': 'Training',
+  'team.role.consultant': 'Consulting',
+  'account.myCard': 'My card',
+  'branch.edit': 'Edit branch page',
   'tabs.account': 'Account',
 
   'home.placeholder.member': 'Booking screens for members arrive in a later release.',

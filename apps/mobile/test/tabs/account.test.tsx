@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiNetworkError, ApiProblem } from '@omni/api-client';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { I18nManager } from 'react-native';
@@ -7,6 +8,11 @@ import { he, isolated, queryClient, renderScreen } from '../screens/helpers';
 import { mockApi, mockSession, mockSupabase, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe } from './fixtures';
 
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+}));
 jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn(async () => {}) }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
@@ -88,4 +94,20 @@ it('tabs: with two roles the chips show and tapping one stores it', async () => 
   expect(await screen.findByText(he('account.roles.label'))).toBeTruthy();
   expect(screen.getByTestId('role-trainer')).toBeTruthy();
   expect(screen.getByTestId('role-member')).toBeTruthy();
+});
+
+it('trainer sees My card', async () => {
+  mockApi.myCard.mockResolvedValue({ staff_id: 's9', display_name: 'x', roles: ['trainer'] });
+  await AsyncStorage.setItem('acting-role', 'trainer');
+  await renderScreen(<Account />, memberTrainerMe);
+  await fireEvent.press(await screen.findByText(he('account.myCard')));
+  expect(mockPush).toHaveBeenCalledWith('/branch/team/s9');
+});
+
+it('member does not see My card', async () => {
+  mockApi.myCard.mockRejectedValue(new ApiProblem({ status: 404, code: 'NOT_FOUND', message: 'x' }));
+  await renderScreen(<Account />, memberMe);
+  await screen.findByText(he('account.language.label'));
+  await waitFor(() => expect(mockApi.myCard).toHaveBeenCalled());
+  expect(screen.queryByText(he('account.myCard'))).toBeNull();
 });

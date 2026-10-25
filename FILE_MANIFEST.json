@@ -1575,13 +1575,13 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/_layout.tsx",
-      "bytes": 2793,
-      "sha256": "6bb5f8461cc9a2d94093c068f52572567aec7365c403be9b9b1a85cc0c9033ca"
+      "bytes": 2886,
+      "sha256": "da5cbf19c409036d54cc4519a67c7e986dd4f9c0a70979a1aaebd41cb0df65a8"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/account.tsx",
-      "bytes": 6446,
-      "sha256": "e064ad7fa2192576133884ac734efeb2a5c522d895c1da8c9fe1730dc74bd785"
+      "bytes": 6880,
+      "sha256": "54e9549dc2b59652b4d0a8ef70dffcd6b127377872dddc5e99a991853bd329cb"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/home.tsx",
@@ -1840,8 +1840,8 @@
     },
     {
       "path": "apps/mobile/test/tabs/account.test.tsx",
-      "bytes": 4854,
-      "sha256": "8cf24dadd1ed6152c5dfbffdcd920e1ee481ed61b6880656dcf26a5ba9318d5a"
+      "bytes": 5856,
+      "sha256": "c588b82fd12fddbdcad2de8f51c7fdc970a2e56b5bfcd3cf7d7cff2c539953d1"
     },
     {
       "path": "apps/mobile/test/tabs/fixtures.ts",
@@ -1860,8 +1860,8 @@
     },
     {
       "path": "apps/mobile/test/tabs/tabsRouter.test.tsx",
-      "bytes": 5381,
-      "sha256": "2fdadfe559c948867532dc2cd3a06b439a383c7189d3bcc3b2108bc840dd7b26"
+      "bytes": 6301,
+      "sha256": "62517ccda127407cd8e59cb2a9c96641bf5cdbf74cfff52c1d500b23f333cefc"
     },
     {
       "path": "apps/mobile/test/theme.test.tsx",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 6014,
-      "sha256": "aa74272c9582c5f2f8f78e7b596152bf979e534e8696cdf4b0c01ed59bbcf882"
+      "bytes": 6266,
+      "sha256": "8a103871fee80cd06e5acc165fe49955254e07dd94c88e5f217518f5e5669c4d"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 10061,
-      "sha256": "ad0b9fdad4a368f89467c4719b90347eb38b1d4b47a1173515d7d34cc077d5e7"
+      "bytes": 10358,
+      "sha256": "a439ee99760f8d742b6c81df51d213a19ad671f44381e8f91cc398e8ae4a6671"
     },
     {
       "path": "packages/strings/src/errors.ts",
