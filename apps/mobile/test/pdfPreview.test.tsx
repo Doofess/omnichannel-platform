@@ -141,3 +141,12 @@ describe('PdfViewer', () => {
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
 });
+
+it('the preview engine refuses to navigate away from its page', async () => {
+  await mountEngine();
+  const allow = (mockWebView.props as unknown as { onShouldStartLoadWithRequest?: (r: { url: string }) => boolean })
+    .onShouldStartLoadWithRequest;
+  expect(allow).toBeDefined();
+  expect(allow!({ url: 'https://pdf.invalid/' })).toBe(true);
+  expect(allow!({ url: 'https://attacker.example/x' })).toBe(false);
+});

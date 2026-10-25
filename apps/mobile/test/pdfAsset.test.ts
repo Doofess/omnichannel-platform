@@ -14,3 +14,10 @@ it('pdf.html declares the pinned pdfjs-dist version and has no external src/href
   expect(tags.length).toBeGreaterThan(0);
   for (const tag of tags) expect(tag).not.toMatch(/\b(src|href)\s*=/i);
 });
+
+it('pdf.html carries a content security policy that allows no network access', () => {
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1];
+  expect(csp).toBeDefined();
+  expect(csp).toContain("default-src 'none'");
+  expect(csp).not.toMatch(/https?:|\*/);
+});

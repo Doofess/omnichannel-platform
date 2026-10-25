@@ -23,6 +23,9 @@ export function loadPdfHtml(): Promise<string> {
 /** `baseUrl` gives the page a real origin: from `about:blank` Chromium refuses to start the Blob worker. It is never fetched. */
 export const PDF_BASE_URL = 'https://pdf.invalid/';
 
+/** Both web views stay on their own page: a link or script in a PDF cannot navigate them anywhere. */
+export const stayOnPdfPage = (req: { url: string }): boolean => req.url === PDF_BASE_URL || req.url.startsWith('about:');
+
 /** A 1×1 invisible web view that runs pdf.js for `usePdfPreview`. The screen that uses the hook mounts it. */
 export function PdfEngine({ link = previewLink }: { link?: EngineLink }) {
   const [html, setHtml] = useState<string | null>(null);
@@ -53,6 +56,8 @@ export function PdfEngine({ link = previewLink }: { link?: EngineLink }) {
       originWhitelist={['*']}
       javaScriptEnabled
       source={{ html, baseUrl: PDF_BASE_URL }}
+      onShouldStartLoadWithRequest={stayOnPdfPage}
+      setSupportMultipleWindows={false}
       onMessage={(e) => link.receive(e.nativeEvent.data)}
       accessible={false}
       importantForAccessibility="no-hide-descendants"

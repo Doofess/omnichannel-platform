@@ -2,12 +2,11 @@ import { File } from 'expo-file-system';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewHandle } from './webview';
-import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import { useLocale } from '../i18n/LocaleProvider';
 import type { LocalFile } from '../media/ports';
 import { Banner } from '../ui/Banner';
 import { chunkMessages, EngineLink, newRequestId } from './bridge';
-import { loadPdfHtml, PDF_BASE_URL } from './PdfEngine';
+import { loadPdfHtml, PDF_BASE_URL, stayOnPdfPage } from './PdfEngine';
 import { PREVIEW_TIMEOUT_MS } from './usePdfPreview';
 
 /**
@@ -76,7 +75,8 @@ export function PdfViewer({ file, testID }: { file: LocalFile; testID: string })
       javaScriptEnabled
       source={{ html, baseUrl: PDF_BASE_URL }}
       onMessage={(e) => link.receive(e.nativeEvent.data)}
-      onShouldStartLoadWithRequest={(req: ShouldStartLoadRequest) => req.url === PDF_BASE_URL || req.url.startsWith('about:')}
+      onShouldStartLoadWithRequest={stayOnPdfPage}
+      setSupportMultipleWindows={false}
     />
   );
 }
