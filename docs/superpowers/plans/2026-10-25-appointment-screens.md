@@ -218,21 +218,21 @@ apps/mobile/test/appointments/*.test.ts(x)
     - `cancelAppointment(branchId, id, b: CancelBody, role, m?): Promise<Appointment>`.
 - `mocks.ts` `mockApi` gains a `jest.fn()` for each new method.
 
-- [ ] **Step 1: Write failing contract tests**:
+- [x] **Step 1: Write failing contract tests**:
   - `Appointment parses a member projection and a staff projection with credit and created_by`;
   - `Appointment keeps an unknown allowed action as a string` (open enum);
   - `BookBody rejects duration 20 and accepts 45`;
   - `CancelBody requires confirmed true`.
-- [ ] **Step 2: Write failing client tests**, using the existing fetch double in `client.test.ts`:
+- [x] **Step 2: Write failing client tests**, using the existing fetch double in `client.test.ts`:
   - `calendar follows next_cursor until has_more is false`: two pages, one returned array of 3.
   - `book sends idempotency-key from the given mutation`: `m = { idempotencyKey: 'k1' }`, header `k1`.
   - `book problem carries overlapConfirmation and conflicts`: 409 body `{code:'MEMBER_OVERLAP_CONFIRMATION_REQUIRED', overlap_confirmation:'tok', conflicts:[{starts_at, ends_at}]}`; then `e.overlapConfirmation === 'tok'` and `e.conflicts.length === 1`.
   - `cancel VERSION_CONFLICT carries currentVersion`.
   - `availability encodes from/to and member_id in the query`.
-- [ ] **Step 3: Run them and confirm they fail.** `npx -y pnpm@12.4.1 --filter @omni/api-contract test` and `--filter @omni/api-client test`. Expected: failures naming the missing exports and methods.
-- [ ] **Step 4: Implement the schemas, the `Problem` and `ApiProblem` fields, and the methods.** Paths reuse `e()` encoding; queries go through the same `URLSearchParams` helper the inbox uses.
-- [ ] **Step 5: Run both packages' tests, then the full gate.** Expected: pass, gate exit 0.
-- [ ] **Step 6: Commit** `feat(client): appointment contract and client methods`.
+- [x] **Step 3: Run them and confirm they fail.** `npx -y pnpm@12.4.1 --filter @omni/api-contract test` and `--filter @omni/api-client test`. Expected: failures naming the missing exports and methods.
+- [x] **Step 4: Implement the schemas, the `Problem` and `ApiProblem` fields, and the methods.** Paths reuse `e()` encoding; queries go through the same `URLSearchParams` helper the inbox uses.
+- [x] **Step 5: Run both packages' tests, then the full gate.** Expected: pass, gate exit 0.
+- [x] **Step 6: Commit** `feat(client): appointment contract and client methods`.
 
 ### Task 2: Time, slot and layout helpers, plus the shared Sheet and Segmented control
 
@@ -264,7 +264,7 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `Sheet({ visible, onClose, title, children, testID })`: `Modal` with `transparent`, a `GlassSurface` panel at the bottom, a backdrop that closes it, and an accessible close button.
   - `Segmented<T extends string>({ options: {value: T; label: string}[], value: T, onChange, testID })`.
 
-- [ ] **Step 1: Write failing tests**:
+- [x] **Step 1: Write failing tests**:
   - `weekOf(2026-10-28)` starts on `2026-10-25` (Sunday).
   - `dayRange(2027-03-26)` → `from` `2027-03-25T22:00:00Z`, `to` `2027-03-26T21:00:00Z` (a 23-hour day).
   - `dayRange(2026-10-25)` → `from` `2026-10-24T21:00:00Z`, `to` `2026-10-25T22:00:00Z` (a 25-hour day).
@@ -274,10 +274,10 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `layoutDay`: an appointment 08:00–09:00 → `top 128`, `height 64`; a free window 05:00–07:00 → clipped to `top 0`, `height 64`; an appointment 23:30–00:30 → dropped with `hiddenAfter 1`.
   - `Sheet` renders its title, and the backdrop press calls `onClose`.
   - `Segmented` calls `onChange('history')`.
-- [ ] **Step 2: Run them and confirm they fail.**
-- [ ] **Step 3: Install and implement.** `npx expo install` is not needed: `npx -y pnpm@12.4.1 --filter @omni/mobile add temporal-polyfill@^1.0.6`. Import `Temporal` from `temporal-polyfill`. `formatTime` and `formatDayHeader` use `Temporal` wall-clock fields, not `Intl` with the device zone.
-- [ ] **Step 4: Run the mobile tests and the full gate.** Expected: pass, gate exit 0.
-- [ ] **Step 5: Commit** `feat(mobile): appointment time, slot and timeline helpers; Sheet and Segmented`.
+- [x] **Step 2: Run them and confirm they fail.**
+- [x] **Step 3: Install and implement.** `npx expo install` is not needed: `npx -y pnpm@12.4.1 --filter @omni/mobile add temporal-polyfill@^1.0.6`. Import `Temporal` from `temporal-polyfill`. `formatTime` and `formatDayHeader` use `Temporal` wall-clock fields, not `Intl` with the device zone.
+- [x] **Step 4: Run the mobile tests and the full gate.** Expected: pass, gate exit 0.
+- [x] **Step 5: Commit** `feat(mobile): appointment time, slot and timeline helpers; Sheet and Segmented`.
 
 ### Task 3: The תורים tab, queries, and the member list
 
@@ -316,17 +316,17 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `AppointmentList({ view, viewer })`: sections by local day with a `formatDayHeader` header, an empty state and "טעינת עוד".
 - Tab: `(tabs)/_layout.tsx` adds `appointments` with `t('tabs.appointments')` = תורים / Appointments in the Ruling 1 order. `index.tsx` renders `MemberAppointments` when the role is `member`, else `StaffCalendar` (Task 6; until then a `Text` stub with testID `staff-calendar-pending`, replaced in Task 6).
 
-- [ ] **Step 1: Write failing tests** (`renderScreen` from `test/screens/helpers.tsx`):
+- [x] **Step 1: Write failing tests** (`renderScreen` from `test/screens/helpers.tsx`):
   - `member sees upcoming rows grouped by day, newest-first in history`: switching the segment calls `appointments` with `view: 'history'`.
   - `member header shows workouts left and the book button`: member `bookable: true`, `credit.available 3`, `assigned_trainer` set → "אימונים שנותרו: 3" and the `book-self` button.
   - `inactive member sees the rejoin banner and no book button`.
   - `member without a trainer sees the no-trainer note and no book button`.
   - `cancelled row shows the word בוטל`.
   - `tab shows the staff screen for a trainer and never calls calendar as member`: render as `member`, then switch the acting role to `trainer`; `calendar` mock calls all carry role `trainer`. Review Focus 5.
-- [ ] **Step 2: Run and confirm failure.**
-- [ ] **Step 3: Implement.** Strings: `tabs.appointments`, `appointments.upcoming`, `appointments.history`, `appointments.empty.upcoming`, `appointments.empty.history`, `appointments.workoutsLeft`, `appointments.bookWith`, `appointments.noTrainer`, `appointments.cancelled`, `appointments.historyTag`, `appointments.loadMore`.
-- [ ] **Step 4: Run the mobile tests and the full gate.**
-- [ ] **Step 5: Commit** `feat(mobile): appointments tab and member appointment list`.
+- [x] **Step 2: Run and confirm failure.**
+- [x] **Step 3: Implement.** Strings: `tabs.appointments`, `appointments.upcoming`, `appointments.history`, `appointments.empty.upcoming`, `appointments.empty.history`, `appointments.workoutsLeft`, `appointments.bookWith`, `appointments.noTrainer`, `appointments.cancelled`, `appointments.historyTag`, `appointments.loadMore`.
+- [x] **Step 4: Run the mobile tests and the full gate.**
+- [x] **Step 5: Commit** `feat(mobile): appointments tab and member appointment list`.
 
 ### Task 4: Appointment detail, contact, WhatsApp reminder and cancel
 
@@ -343,7 +343,7 @@ apps/mobile/test/appointments/*.test.ts(x)
   - It keeps the last `{bodyJson, key}`: when the next body serialises the same and the last attempt ended in `ApiNetworkError`, it reuses the key; otherwise it makes a new one with `newIdempotencyKey()`.
   - `CancelSheet({ appt, visible, onClose, onDone })`.
 
-- [ ] **Step 1: Write failing tests**:
+- [x] **Step 1: Write failing tests**:
   - `useSubmit reuses the key after a network error and not after a problem`: three calls → keys `k1, k1, k2` (the 2nd after an `ApiNetworkError`, the 3rd after a 409).
   - `useSubmit ignores a second press while pending`. Review Focus 2.
   - `member detail shows message-trainer and no move or cancel` (`allowed_actions: ['contact']`); pressing it calls `Linking.openURL` with the `whatsapp_url`.
@@ -354,14 +354,14 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `cancel VERSION_CONFLICT refetches, shows the message and keeps the reason`. Review Focus 4.
   - `cancel needs a reason`: the confirm button is disabled while the reason is blank.
   - `inbox appointment notification opens the appointment` (`router.push('/(tabs)/appointments/a1')`).
-- [ ] **Step 2: Run and confirm failure.**
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run and confirm failure.**
+- [x] **Step 3: Implement.**
   - Detail shows: the type and its colour bar, `formatDayHeader` plus `formatRange`, the provider, and for staff the member (and partner).
   - Staff also see the credit line: "מתוך חבילה" / "ללא אימון (אישור מנהל)" / "האימון הוחזר", and "חבילה פגה" when `package_expired_now` is true. For staff the cancel reason and the outside-hours flag "מחוץ לשעות הסניף" show when present.
   - Members see none of these fields; the API does not send them.
   - Actions follow Ruling 11.
-- [ ] **Step 4: Run the mobile tests and the full gate.**
-- [ ] **Step 5: Commit** `feat(mobile): appointment detail, contact, reminder and cancel`.
+- [x] **Step 4: Run the mobile tests and the full gate.**
+- [x] **Step 5: Commit** `feat(mobile): appointment detail, contact, reminder and cancel`.
 
 ### Task 5: Member self-booking
 
@@ -379,7 +379,7 @@ apps/mobile/test/appointments/*.test.ts(x)
     - Week arrows show only when their handler is given.
   - `TimeChips({ starts: {startsAt: string; state: string}[], selected?: string, onSelect, showDraft: boolean })`. Chips in `Ltr` `HH:MM`; with `showDraft`, a draft start is labelled "טיוטה".
 
-- [ ] **Step 1: Write failing tests**:
+- [x] **Step 1: Write failing tests**:
   - `self-booking asks for the member's trainer and type`: `providers` (member) → one trainer; `appointmentTypes` → one `trainer_session` type, so no type step.
   - `availability is requested once for today to 13 days ahead without member_id`.
   - `days without starts are not pressable`.
@@ -388,10 +388,10 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `SLOT_UNAVAILABLE refetches availability, keeps the day and clears the time`. Review Focus 3.
   - `MEMBER_SELF_BOOKING_OVERLAP shows the plain error, with no overlap sheet`.
   - `two trainer-session types show a type step first`.
-- [ ] **Step 2: Run and confirm failure.**
-- [ ] **Step 3: Implement** per Ruling 3. The confirm sheet reads "קביעת {type} עם {trainer}, {day} ב-{time}". A press calls `useSubmit` with `client.book`.
-- [ ] **Step 4: Run the mobile tests and the full gate.**
-- [ ] **Step 5: Commit** `feat(mobile): member self-booking with the assigned trainer`.
+- [x] **Step 2: Run and confirm failure.**
+- [x] **Step 3: Implement** per Ruling 3. The confirm sheet reads "קביעת {type} עם {trainer}, {day} ב-{time}". A press calls `useSubmit` with `client.book`.
+- [x] **Step 4: Run the mobile tests and the full gate.**
+- [x] **Step 5: Commit** `feat(mobile): member self-booking with the assigned trainer`.
 
 ### Task 6: Staff day timeline and provider picker
 
@@ -413,7 +413,7 @@ apps/mobile/test/appointments/*.test.ts(x)
     - Data: `calendar` for the selected week (`rangeOf(weekStart, weekStart+6)`, provider filter) and `availability` for the same week (provider default type, no `member_id`).
     - Tapping a free block opens `book` with `providerId`, `typeId` and `startsAt` = the first start in that block on the 30-minute grid, from `startsByDay`.
 
-- [ ] **Step 1: Write failing tests**:
+- [x] **Step 1: Write failing tests**:
   - `trainer sees no picker and their own week`: `calendar` is called with `provider_staff_id` = own id and a Sunday-to-Sunday range.
   - `receptionist picker lists consultants only`: `providers` called with `kind: 'consultant'`.
   - `consultant opens on themselves and may pick a trainer`.
@@ -423,10 +423,10 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `tapping a free block opens book with provider, type and the first grid start`. For a free window 09:10–10:30 → `startsAt` 09:30 local.
   - `week arrows load the previous and next week`.
   - `an appointment after 23:00 shows the hidden-after note`.
-- [ ] **Step 2: Run and confirm failure.**
-- [ ] **Step 3: Implement.** Use `ScrollView` with `scrollTo` once on layout to the first item or the current time (Ruling 4). Under reduce-motion there is no animated scroll.
-- [ ] **Step 4: Run the mobile tests and the full gate.**
-- [ ] **Step 5: Commit** `feat(mobile): staff day timeline with provider picker and free time`.
+- [x] **Step 2: Run and confirm failure.**
+- [x] **Step 3: Implement.** Use `ScrollView` with `scrollTo` once on layout to the first item or the current time (Ruling 4). Under reduce-motion there is no animated scroll.
+- [x] **Step 4: Run the mobile tests and the full gate.**
+- [x] **Step 5: Commit** `feat(mobile): staff day timeline with provider picker and free time`.
 
 ### Task 7: Staff booking form, overlap and manager override
 
@@ -443,7 +443,7 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `MemberSearch({ trainerId: string | null, onPick(member: Member), selectedId? })`: debounced 300 ms. Rows show the name, the phone in `Ltr`, "לא פעיל" (disabled) when `bookable` is false, and the credit `available` when the API gives it.
   - `OverlapSheet({ conflicts, onConfirm, onClose })` and `OverrideSheet({ onConfirm(reason), onClose })`.
 
-- [ ] **Step 1: Write failing tests**:
+- [x] **Step 1: Write failing tests**:
   - `trainer: type list has no consultant meeting and no couples type; provider locked to self`.
   - `receptionist: only consultant-meeting types`.
   - `member search filters by the trainer for a trainer session and not for a consultant meeting` (`assigned_trainer_id` present or absent).
@@ -456,10 +456,10 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `manager NO_CREDIT offers the override; the trainer does not get it; override resends credit_override with the reason`.
   - `SLOT_UNAVAILABLE refetches availability and keeps member and day`. Review Focus 3.
   - `timeout then retry reuses the key and one booking results`: the first `book` rejects with `ApiNetworkError`, the second resolves; both calls carry the same `idempotencyKey`. Review Focus 2.
-- [ ] **Step 2: Run and confirm failure.**
-- [ ] **Step 3: Implement** per Rulings 6–8. After success: `invalidateBooking`, then go back to the timeline on the booked day.
-- [ ] **Step 4: Run the mobile tests and the full gate.**
-- [ ] **Step 5: Commit** `feat(mobile): staff booking with overlap confirmation and manager override`.
+- [x] **Step 2: Run and confirm failure.**
+- [x] **Step 3: Implement** per Rulings 6–8. After success: `invalidateBooking`, then go back to the timeline on the booked day.
+- [x] **Step 4: Run the mobile tests and the full gate.**
+- [x] **Step 5: Commit** `feat(mobile): staff booking with overlap confirmation and manager override`.
 
 ### Task 8: Move, and Home's next-appointment card
 
@@ -472,7 +472,7 @@ apps/mobile/test/appointments/*.test.ts(x)
 - Consumes: Tasks 1–7 (`moveAppointment`, `availability`, `WeekStrip`, `TimeChips`, `OverlapSheet`, `useSubmit`, `useAppointment`, `invalidateBooking`).
 - Produces: `NextAppointmentCard({ appt })`; `MoveForm({ appt })`.
 
-- [ ] **Step 1: Write failing tests**:
+- [x] **Step 1: Write failing tests**:
   - `move asks availability with member_id and the appointment's duration` (for staff).
   - `move sends starts_at, expected_version, confirmed true and the reason`.
   - `move VERSION_CONFLICT refetches, shows the message, keeps the reason and the chosen time`. Review Focus 4.
@@ -481,10 +481,10 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `member home shows the next appointment and workouts left`.
   - `trainer home asks for own upcoming with limit 1`.
   - `manager home keeps the desk link and has no next card`.
-- [ ] **Step 2: Run and confirm failure.**
-- [ ] **Step 3: Implement** per Rulings 9 and 13. Strings: `home.placeholder.member`, `home.placeholder.trainer` and `home.placeholder.consultant` are removed. Delete any key no screen uses.
-- [ ] **Step 4: Run the mobile tests and the full gate.**
-- [ ] **Step 5: Commit** `feat(mobile): move appointments and the next-appointment card`.
+- [x] **Step 2: Run and confirm failure.**
+- [x] **Step 3: Implement** per Rulings 9 and 13. Strings: `home.placeholder.member`, `home.placeholder.trainer` and `home.placeholder.consultant` are removed. Delete any key no screen uses.
+- [x] **Step 4: Run the mobile tests and the full gate.**
+- [x] **Step 5: Commit** `feat(mobile): move appointments and the next-appointment card`.
 
 ### Task 9: Emulator walkthrough and docs
 
@@ -497,7 +497,7 @@ apps/mobile/test/appointments/*.test.ts(x)
   - `docs/pilot/LAUNCH_READINESS.md` (iOS checks);
   - this plan (tick boxes).
 
-- [ ] **Step 1: Walk through on the Android emulator** against the local stack, with synthetic data only: a trainer with a published week, a consultant, a receptionist, a manager, and one member with a package and one without. Record pass or fail for each:
+- [x] **Step 1: Walk through on the Android emulator** against the local stack, with synthetic data only: a trainer with a published week, a consultant, a receptionist, a manager, and one member with a package and one without. Record pass or fail for each:
   1. member list, both segments;
   2. member self-booking, plus a member with no credit;
   3. message-trainer opens WhatsApp (or the share sheet on an emulator without WhatsApp);
@@ -510,12 +510,12 @@ apps/mobile/test/appointments/*.test.ts(x)
   10. dark mode, English LTR and reduce motion.
 
   Record anything not run, and why. iOS is not run.
-- [ ] **Step 2: Docs.**
+- [x] **Step 2: Docs.**
   - **DECISIONS:** D234, the user's five answers of 2026-10-25 (Spec section), source "Explicit user answers, 2026-10-25".
   - **STATUS:** plan 18 built, stacked on #30.
   - **FRONTEND_PLAN:** what is built, with Rulings 1–13 marked as Claude rulings.
   - **WORKLOG:** the handoff, with the gate output.
-- [ ] **Step 3: Final gate**, quoting its output. Then commit `docs: plan 18 built` and push the branch.
+- [x] **Step 3: Final gate**, quoting its output. Then commit `docs: plan 18 built` and push the branch.
 - [ ] **Step 4: Whole-branch Opus review** (`708dbfc..HEAD`). Fix Critical and Important findings, then rerun the gate. Open the PR against `feat/card-branch-screens` with rulings, deferred minors and the walkthrough results. No auto-merge until #29 and #30 have merged and the base is retargeted to `main`.
 
 ## Not in this plan

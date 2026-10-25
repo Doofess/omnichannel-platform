@@ -122,7 +122,7 @@ These are proposed operational launch gates for the staff-only Windows client, n
 
 - [ ] **O20 — Restrict the Google Maps API key (plan 17).** In the user's Google Cloud console, restrict the key to the Android app (package name and release SHA-1) and to the Maps SDK for Android only. The key is built into the Android app and is readable from the APK. **Owner:** user (cloud console).
 
-- [ ] **O21 — iOS device checks once a Mac exists (plan 17).** No iOS testing has happened. Check on a device: the Liquid Glass surfaces (tab bar, headers, sheets), the Apple Maps pin picker and the Apple Maps button, and pdf.js in WKWebView. iOS 16.0–16.3 may fail on the class static block in the legacy pdf.js build; test the lowest supported iOS version or raise the minimum.
+- [ ] **O21 — iOS device checks once a Mac exists (plan 17).** No iOS testing has happened. Check on a device: the Liquid Glass surfaces (tab bar, headers, sheets), the Apple Maps pin picker and the Apple Maps button, and pdf.js in WKWebView. iOS 16.0–16.3 may fail on the class static block in the legacy pdf.js build; test the lowest supported iOS version or raise the minimum. Plan 18 adds: the תורים tab and staff day timeline (scrolling to the first block or now, RTL hour labels), glass sheets for overlap, override, move and cancel, `Linking.openURL` to WhatsApp for the member message and the trainer reminder (with and without WhatsApp installed), returning to the booked day after a booking, and Asia/Jerusalem times on a device set to another zone, across a DST change.
 
 - [ ] **O22 — Social brand guidelines (plan 17).** Check the TikTok and X brand guidelines for logo use before release. The app draws their Simple Icons marks on staff cards.
 

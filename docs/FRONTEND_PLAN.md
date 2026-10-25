@@ -113,6 +113,20 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 - **Glass and depth (D211):** shared UI components (`GlassSurface`, `GlassHeader`, `Pressable3D`). "Reduce transparency" swaps glass for a solid surface; "reduce motion" turns off press and transition animation. State never relies on colour alone.
 - **Writes:** every save sends the last read `expected_version`; a conflict refetches and keeps the user's unsaved input. Editors disable photo controls while storage is unavailable (`media_complete` false).
 
+## Phone appointment screens (plan 18) — D234, D098–D105, D116, D122–D123, D141
+
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146); iOS has not been run on a device yet. D234 records the user's answers (two plans, staff day timeline, "+" and free-gap booking, the tab name תורים, one provider at a time with a picker). Everything else below is a Claude ruling from [plan 18](superpowers/plans/2026-10-25-appointment-screens.md), not user-confirmed:
+
+- **Tabs (ruling 1):** בית, תורים, הסניף, התראות, חשבון. The תורים tab shows the member screen for the member role and the staff timeline for every staff role.
+- **Member list (ruling 2):** קרובים / היסטוריה segments, "אימונים שנותרו: N", a "קביעת תור" button with the assigned trainer when bookable, a no-trainer note with the branch WhatsApp link, and the rejoin banner for inactive members (D098).
+- **Member self-booking (ruling 3):** today plus 13 days; a week strip where days without starts say "אין זמנים"; time chips on the 30-minute grid; the type default duration. Start times are computed on the device with the booking domain's `offeredStarts` in Asia/Jerusalem; the server stays the judge and a taken slot refetches and clears the chosen time.
+- **Staff timeline (rulings 4–5):** one day, 06:00–23:00, blocks with time, member and type; free time from availability, "פנוי" or "פנוי · טיוטה". A provider picker by role (trainers none; consultants themselves plus trainers; receptionists consultants; managers everyone), remembered per role.
+- **Staff booking (rulings 6–8):** one staged screen (type by role, provider, member search limited to the trainer's trainees for trainer sessions, day and time, confirm), opened from "+" or prefilled from a free gap; couples types wait for plan 19. A member overlap with another provider opens a confirmation sheet ("לקבוע בכל זאת", D123). A manager blocked by no credit or an expired package may book "בלי אימון מהחבילה" with a reason. After booking, the timeline shows the booked day.
+- **Move and cancel (rulings 9–10):** same provider and type, reason required, confirmed. A move that overlaps the appointment's own current time is not offered (availability still counts it busy). Cancel asks for a reason and, for workouts, "להחזיר את האימון" (default on, D105/D131).
+- **Detail (ruling 11):** actions come only from the server's `allowed_actions`: the member's message to trainer or branch, the trainer's WhatsApp reminder with "וואטסאפ נפתח. השליחה עצמה לא נבדקת." (D116), move and cancel. Members never move or cancel (D104); after start only a manager (D141).
+- **Inbox and Home (rulings 12–13):** an appointment notification opens the appointment; Home shows the next appointment for members (with workouts left), trainers and consultants.
+- **Writes:** one idempotency key per confirm press, reused on a network retry and replaced when the body changes (overlap confirmation, override); move and cancel send `expected_version`, and a conflict refetches and keeps the typed reason.
+
 ## Responsive, RTL and accessibility design requirements proposed for review
 
 - Use desktop space for multi-column calendars/tables and split detail views. On phones, default to single-column lists/day views, full-screen forms and explicit week/day controls. Large roster grids may offer scrolling as an alternate view, but basic editing must not require it.
