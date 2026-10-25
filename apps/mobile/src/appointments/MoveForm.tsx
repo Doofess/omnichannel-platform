@@ -67,7 +67,9 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   const { from, to } = rangeOf(days[0]!, days[6]!);
 
   const availability = useQuery({
-    queryKey: apptKeys.availability(branchId, role, providerId, typeId, appt.member.id, from, duration),
+    // No member_id: a moved session keeps its credit (D138), and with member_id the server would hide every time
+    // the member could not fund with a new workout. The server still checks overlaps and hours on the move itself.
+    queryKey: apptKeys.availability(branchId, role, providerId, typeId, null, from, duration),
     enabled: role !== null,
     queryFn: () =>
       api.availability(branchId, role!, {
@@ -75,7 +77,6 @@ export function MoveForm({ appt }: { appt: Appointment }) {
         appointment_type_id: typeId,
         from,
         to,
-        member_id: appt.member.id,
         duration_minutes: duration,
       }),
     staleTime: 0,

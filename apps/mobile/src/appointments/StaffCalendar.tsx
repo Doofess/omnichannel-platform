@@ -16,6 +16,7 @@ import { GlassSurface } from '../ui/GlassSurface';
 import { Pressable3D } from '../ui/Pressable3D';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
+import { typesForRole } from './BookingForm';
 import { DayTimeline, END_HOUR, PX_PER_HOUR, START_HOUR } from './DayTimeline';
 import { layoutDay, type LayoutItem } from './layout';
 import { providerDefaultType, ProviderPicker, providerKindFor, useProviderChoice } from './ProviderPicker';
@@ -127,6 +128,10 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
     });
   };
 
+  // Only when the acting role books this provider's kind: a consultant books trainer sessions, never their own
+  // meetings (D103), so their own calendar shows free time without a way to book it.
+  const canBook = role !== null && types.data !== undefined && typesForRole(types.data, role).some((x) => x.kind === (kind === 'trainer' ? 'trainer_session' : 'consultant_meeting'));
+
   const openNew = () => {
     if (!providerId) return;
     router.push({ pathname: BOOK, params: { providerId, ...(type ? { typeId: type.id } : {}) } });
@@ -158,14 +163,14 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
         day={selected}
         items={layout.items}
         onAppt={(id) => router.push(`/(tabs)/appointments/${id}`)}
-        onFree={openFree}
+        onFree={canBook ? openFree : undefined}
       />
       {layout.hiddenAfter > 0 ? (
         <Text variant="muted" testID="hidden-after">
           {t('appointments.hiddenAfter', { n: layout.hiddenAfter })}
         </Text>
       ) : null}
-      {providerId ? (
+      {providerId && canBook ? (
         <GlassSurface style={styles.fab}>
           <Pressable3D
             testID="add-booking"

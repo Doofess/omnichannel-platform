@@ -207,6 +207,23 @@ it("role switch resets the picker to that role's stored choice", async () => {
   expect(calendarCallsFor('member')).toHaveLength(0);
 });
 
+it('a consultant on their own calendar sees free time but gets no booking from it; a trainer they pick does', async () => {
+  // Consultants book trainer sessions only (D103); consultant meetings are booked by reception and managers.
+  await AsyncStorage.setItem('acting-role', 'consultant');
+  mockApi.providers.mockResolvedValue([prov(OWN, 'Me', 'consultant'), prov('t1', 'Noa', 'trainer')]);
+  const tomorrow = addDays(today, 1);
+  mockApi.availability.mockResolvedValue(avail([window([9, 0], [10, 0], tomorrow)]));
+  await renderScreen(<StaffCalendar />, meWith('consultant'));
+  await screen.findByTestId('provider-t1');
+  await openTomorrow();
+  await waitFor(() => expect(screen.getByText(he('appointments.free'))).toBeTruthy());
+  expect(screen.queryByTestId('add-booking')).toBeNull();
+  expect(screen.getByTestId('free-p1:0').props.onClick).toBeUndefined();
+  expect(screen.getByTestId('free-p1:0').props.accessibilityRole).not.toBe('button');
+  await fireEvent.press(screen.getByTestId('provider-t1'));
+  expect(await screen.findByTestId('add-booking')).toBeTruthy();
+});
+
 it('blocks show time, member and type; a draft free window says פנוי · טיוטה', async () => {
   const tomorrow = addDays(today, 1);
   mockApi.calendar.mockResolvedValue([appt('a1', at(9), { type: { id: TRAINER_TYPE, name_he: 'אימון אישי', name_en: null, color: '#3B82F6' } })]);

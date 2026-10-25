@@ -188,6 +188,22 @@ describe('Sheet', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('lifts its panel above the keyboard so a typed reason and the confirm button stay reachable', async () => {
+    await withTheme(
+      'light',
+      <LocaleProvider me={null}>
+        <Sheet visible onClose={() => {}} title="Reason" testID="sheet">
+          <Text>inside</Text>
+        </Sheet>
+      </LocaleProvider>,
+    );
+    // KeyboardAvoidingView in padding mode measures itself and pads its bottom by the keyboard's height (0 here).
+    const root = screen.getByTestId('sheet');
+    expect(root.props.onLayout).toEqual(expect.any(Function));
+    expect(flat(root.props.style).paddingBottom).toBe(0);
+    expect(screen.getByText('inside')).toBeTruthy();
+  });
+
   it('renders nothing when hidden', async () => {
     await withTheme(
       'light',

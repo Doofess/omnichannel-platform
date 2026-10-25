@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '../i18n/LocaleProvider';
 import { radius, space } from '../theme/tokens';
 import { GlassSurface } from './GlassSurface';
 import { Text } from './Text';
 
-/** A bottom sheet: a dimmed backdrop that closes it, and a glass panel with a title and a close button. */
+/**
+ * A bottom sheet: a dimmed backdrop that closes it, and a glass panel with a title and a close button.
+ * The panel rises above the keyboard (padding on both platforms: Android runs edge-to-edge, so the window does not
+ * resize for it), keeping a typed reason and the confirm button in view.
+ */
 export function Sheet({
   visible,
   onClose,
@@ -24,7 +28,7 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root} testID={testID}>
+      <KeyboardAvoidingView behavior="padding" style={styles.root} testID={testID}>
         <Pressable
           testID={testID ? `${testID}-backdrop` : undefined}
           accessible={false}
@@ -51,7 +55,7 @@ export function Sheet({
           </View>
           {children}
         </GlassSurface>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

@@ -1870,8 +1870,8 @@
     },
     {
       "path": "apps/mobile/test/ui.test.tsx",
-      "bytes": 8487,
-      "sha256": "f769ad8af67782b0168d9b007e9506aa1392d17598eea7ec896e8b7c20f6073a"
+      "bytes": 9163,
+      "sha256": "38086746bd7ff869e4dcf071c8ef602ea56c8dad26c2cdeb46c5f98aebe33627"
     },
     {
       "path": "apps/mobile/tsconfig.json",

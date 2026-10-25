@@ -42,7 +42,8 @@ export function DayTimeline({
   day: PlainDate;
   items: LayoutItem[];
   onAppt: (id: string) => void;
-  onFree: (startsAt: string, item: LayoutItem) => void;
+  /** Absent when the viewer may not book this provider: free time is still shown, as a label only. */
+  onFree?: ((startsAt: string, item: LayoutItem) => void) | undefined;
 }) {
   const { t, lang } = useLocale();
   const { colors } = useTheme();
@@ -80,6 +81,21 @@ export function DayTimeline({
             const pos = { top: item.top, height: Math.max(item.height, 28) };
             if (item.kind === 'free') {
               const label = t(item.state === 'draft' ? 'appointments.freeDraft' : 'appointments.free');
+              if (!onFree) {
+                return (
+                  <View
+                    key={`free-${item.id}`}
+                    testID={`free-${item.id}`}
+                    accessible
+                    accessibilityLabel={`${label}, ${range}`}
+                    style={[styles.block, styles.free, pos, { borderColor: colors.border }]}
+                  >
+                    <Text variant="muted" style={styles.freeText} numberOfLines={1}>
+                      {label}
+                    </Text>
+                  </View>
+                );
+              }
               return (
                 <Pressable
                   key={`free-${item.id}`}

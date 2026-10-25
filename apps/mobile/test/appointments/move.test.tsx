@@ -64,7 +64,15 @@ const toConfirm = async (reason = 'trainer is ill') => {
   await fireEvent.press(screen.getByTestId('move-open'));
 };
 
-it("move asks availability with member_id and the appointment's duration", async () => {
+it("move asks the provider's free time for the appointment's duration, without member_id", async () => {
+  // A moved session keeps its credit (D138): with member_id the server would hide every time the member
+  // could not fund with a new workout, so a member with no credit left would get no times at all.
+  const base = mockApi.availability.getMockImplementation();
+  mockApi.availability.mockImplementation(async (...args: unknown[]) => {
+    const q = args[2] as { member_id?: string };
+    if (q.member_id) return { ...(await base!(...args)), free_windows: [], eligibility: { bookable: false, reason_codes: ['NO_CREDIT'] } };
+    return base!(...args);
+  });
   await renderScreen(<MoveScreen id="a1" />, memberTrainerWithId);
   await waitFor(() => expect(mockApi.availability).toHaveBeenCalled());
   expect(mockApi.availability).toHaveBeenCalledWith(
@@ -73,10 +81,10 @@ it("move asks availability with member_id and the appointment's duration", async
     expect.objectContaining({
       provider_staff_id: 's1',
       appointment_type_id: 't1',
-      member_id: MEMBER_ID,
       duration_minutes: 90,
     }),
   );
+  for (const c of mockApi.availability.mock.calls) expect(c[2]).not.toHaveProperty('member_id');
   // A 90-minute move must end by 13:00, so 12:00 is not offered.
   await screen.findByTestId(`time-${at(11, day)}`);
   expect(screen.queryByTestId(`time-${at(12)}`)).toBeNull();
