@@ -27,7 +27,7 @@ import { MemberSearch } from './MemberSearch';
 import { OverlapSheet } from './OverlapSheet';
 import { OverrideSheet } from './OverrideSheet';
 import { ProviderPicker, useProviderChoice } from './ProviderPicker';
-import { apptKeys, invalidateBooking, useAppointmentTypes } from './queries';
+import { apptKeys, invalidateBooking, keepOtherWeek, useAppointmentTypes } from './queries';
 import { startsByDay } from './slots';
 import { TimeChips } from './TimeChips';
 import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
@@ -155,10 +155,18 @@ function Loaded({
   // ---- member: a trainer session lists that trainer's trainees only, so a pick belongs to the list it came from
   const couples = type?.kind === 'couples_session';
   const trainerFilter = type?.kind === 'trainer_session' || couples ? providerId : null;
-  // A couples pick is a different list from a personal one: switching type drops it.
   const scope = `${trainerFilter ?? ''}${couples ? '|couples' : ''}`;
   const [picked, setPicked] = useState<{ member: Member; scope: string } | null>(null);
-  const member = picked && picked.scope === scope ? picked.member : null;
+  // Ruling 5: a pick survives a type or provider change when the member still fits it; otherwise it is dropped and
+  // the line says why until the next pick. A consultant meeting takes any member.
+  const fits = (m: Member): boolean =>
+    couples
+      ? m.couple_id != null && m.assigned_trainer?.staff_id === providerId
+      : type?.kind === 'trainer_session'
+        ? m.assigned_trainer?.staff_id === providerId
+        : true;
+  const member = picked && (picked.scope === scope || fits(picked.member)) ? picked.member : null;
+  const dropped = picked && !member ? picked.member : null;
   // One disable path (Task 3): an unlinked member cannot be picked for a couples session.
   const disabledReason = couples
     ? (m: Member) =>
@@ -186,8 +194,11 @@ function Loaded({
   const days = weekOf(shown);
   const { from, to } = rangeOf(days[0]!, days[6]!);
 
+  const weekKey = (memberId: string | null) =>
+    apptKeys.availability(branchId, role, providerId ?? '', type?.id ?? '', memberId, from, null);
   const availability = useQuery({
-    queryKey: apptKeys.availability(branchId, role, providerId ?? '', type?.id ?? '', member?.id ?? null, from, null),
+    queryKey: weekKey(member?.id ?? null),
+    placeholderData: keepOtherWeek(weekKey(member?.id ?? null)),
     enabled: providerId !== null && type !== null && member !== null,
     queryFn: () =>
       api.availability(branchId, role, {
@@ -206,13 +217,16 @@ function Loaded({
   // follows from the booking's NO_CREDIT.
   const unfunded = role === 'manager' && reasons.some((r) => FUNDING.has(r));
   const providerOnly = useQuery({
-    queryKey: apptKeys.availability(branchId, role, providerId ?? '', type?.id ?? '', null, from, null),
+    queryKey: weekKey(null),
+    placeholderData: keepOtherWeek(weekKey(null)),
     enabled: unfunded && providerId !== null && type !== null,
     queryFn: () =>
       api.availability(branchId, role, { provider_staff_id: providerId!, appointment_type_id: type!.id, from, to }),
     staleTime: 0,
   });
-  const offered = unfunded ? providerOnly.data : availability.data;
+  // A previous week's answer keeps the header and strip on screen while the next one loads; it is not this week's times.
+  const loadingWeek = unfunded ? providerOnly.isPlaceholderData : availability.isPlaceholderData;
+  const offered = loadingWeek ? undefined : unfunded ? providerOnly.data : availability.data;
   const refetch = () => Promise.all([availability.refetch(), unfunded ? providerOnly.refetch() : null]);
 
   const byDay = useMemo(
@@ -373,6 +387,13 @@ function Loaded({
           </View>
         ) : (
           <View style={styles.gap}>
+            {dropped ? (
+              <Text testID="booking-member-dropped">
+                {tAbout(dropped.form_of_address, couples && dropped.couple_id == null ? 'booking.memberNotCouple' : 'booking.memberNotTrainee', {
+                  name: dropped.display_name,
+                })}
+              </Text>
+            ) : null}
             <Text>{t('appointments.chooseMember')}</Text>
             <MemberSearch
               trainerId={trainerFilter}
@@ -431,7 +452,7 @@ function Loaded({
             ) : (
               <Text variant="muted">{t('appointments.noTimes')}</Text>
             )
-          ) : byDay.size === 0 ? (
+          ) : byDay.size === 0 && !loadingWeek ? (
             <Text variant="muted">{t('appointments.noTimes')}</Text>
           ) : null}
           {chosen ? <Button title={t('appointments.bookTitle')} onPress={() => setView('confirm')} testID="book-open" /> : null}
@@ -439,25 +460,27 @@ function Loaded({
       ) : null}
 
       <Sheet visible={view === 'confirm'} onClose={closeAll} title={t('appointments.bookTitle')} testID="book-sheet">
-        {banner}
-        <Text>{summary}</Text>
-        <Button
-          title={t('appointments.bookConfirm')}
-          onPress={() => void run(active)}
-          loading={pending}
-          testID="book-confirm"
-        />
-        {role === 'manager' && offerOverride ? (
+        <View style={styles.confirm}>
+          {banner}
+          <Text>{summary}</Text>
           <Button
-            title={t('appointments.overrideOffer')}
-            variant="secondary"
-            onPress={() => {
-              reset();
-              setView('override');
-            }}
-            testID="override-open"
+            title={t('appointments.bookConfirm')}
+            onPress={() => void run(active)}
+            loading={pending}
+            testID="book-confirm"
           />
-        ) : null}
+          {role === 'manager' && offerOverride ? (
+            <Button
+              title={t('appointments.overrideOffer')}
+              variant="secondary"
+              onPress={() => {
+                reset();
+                setView('override');
+              }}
+              testID="override-open"
+            />
+          ) : null}
+        </View>
       </Sheet>
       {view === 'overlap' && overlap ? (
         <OverlapSheet
@@ -495,6 +518,7 @@ function Loaded({
 
 const styles = StyleSheet.create({
   gap: { gap: 12 },
+  confirm: { gap: 16 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   picked: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1, gap: 2 },

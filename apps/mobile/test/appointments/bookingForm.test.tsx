@@ -609,9 +609,18 @@ it('stays and says so when nothing is free in the coming month', async () => {
   expect(screen.getByTestId(`week-day-${todayLocal().toString()}`)).toBeTruthy();
 });
 
+// Monday 08:00 in Asia/Jerusalem: tomorrow and the day after are in the shown week whatever day the suite runs.
+let clock: jest.SpyInstance | null = null;
+const pinClock = () => {
+  clock = jest.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-26T06:00:00Z'));
+};
+afterEach(() => {
+  clock?.mockRestore();
+  clock = null;
+});
+
 it('does not jump when the shown week already has a time', async () => {
-  // Tomorrow is in the shown week except on a Saturday, when the shown week has no future day left.
-  if (todayLocal().dayOfWeek === 6) return;
+  pinClock();
   const near = addDays(todayLocal(), 1);
   mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) =>
     avail(within_(q, [windowOn(near, 10, 12), windowOn(addDays(todayLocal(), 16), 10, 12)])),
@@ -674,4 +683,87 @@ it('the week header pages by week with worded buttons and has no today button', 
   expect(screen.getByTestId('week-header-next')).toHaveTextContent(he('appointments.nextWeek'));
   expect(screen.queryByTestId('week-header-today')).toBeNull();
   expect(screen.queryByTestId('week-header-prev')).toBeNull(); // the week before today is gone
+});
+
+// ---- a member who still fits stays (plan 20, Task 5, ruling 5)
+const fit = (assigned: string, over: Record<string, unknown> = {}) =>
+  memberRecord({ id: M1, display_name: 'Dana', assigned_trainer: { staff_id: assigned, display_name: 'x' }, ...over });
+const asManager = async (types?: string) => {
+  await asRole('manager');
+  await renderScreen(<BookingForm providerId={OWN} {...(types ? { typeId: types } : {})} />, meWith('manager'));
+};
+
+it('a provider change keeps a member assigned to the new trainer', async () => {
+  mockApi.members.mockResolvedValue(apptPage([fit(TRAINER_2)]));
+  await asManager();
+  await pickMember();
+  await fireEvent.press(await screen.findByTestId(`provider-${TRAINER_2}`));
+  await screen.findByTestId('member-picked');
+  expect(screen.queryByTestId('booking-member-dropped')).toBeNull();
+});
+
+it('a provider change drops a member of another trainer and says why, with the name', async () => {
+  mockApi.members.mockResolvedValue(apptPage([fit(OWN)]));
+  await asManager();
+  await pickMember();
+  await fireEvent.press(await screen.findByTestId(`provider-${TRAINER_2}`));
+  await screen.findByTestId('member-search');
+  expect(screen.queryByTestId('member-picked')).toBeNull();
+  expect(screen.getByTestId('booking-member-dropped')).toHaveTextContent(he('booking.memberNotTrainee', { name: 'Dana' }));
+  await pickMember();
+  expect(screen.queryByTestId('booking-member-dropped')).toBeNull();
+});
+
+it("the drop line follows the dropped member's own form of address", async () => {
+  mockApi.members.mockResolvedValue(apptPage([fit(OWN, { form_of_address: 'feminine' })]));
+  await asManager();
+  await pickMember();
+  await fireEvent.press(await screen.findByTestId(`provider-${TRAINER_2}`));
+  expect(await screen.findByText('Dana לא משויכת למאמן הזה. צריך לבחור מתאמנת אחרת.')).toBeTruthy();
+});
+
+it('personal to couples keeps a linked member of the same trainer', async () => {
+  mockApi.members.mockResolvedValue(apptPage([fit(OWN, { couple_id: 'cp1', partner: { member_id: PARTNER, display_name: 'Eli' } })]));
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await fireEvent.press(screen.getByTestId(`book-type-${T_COUPLES}`));
+  await screen.findByTestId('member-picked');
+  expect(screen.queryByTestId('booking-member-dropped')).toBeNull();
+});
+
+it('personal to couples drops an unlinked member with the couple reason', async () => {
+  mockApi.members.mockResolvedValue(apptPage([fit(OWN)]));
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await fireEvent.press(screen.getByTestId(`book-type-${T_COUPLES}`));
+  await screen.findByTestId('member-search');
+  expect(screen.getByTestId('booking-member-dropped')).toHaveTextContent(he('booking.memberNotCouple', { name: 'Dana' }));
+});
+
+it('a consultant meeting keeps the member whichever provider is chosen', async () => {
+  await asRole('manager');
+  mockApi.members.mockResolvedValue(apptPage([fit('someone-else')]));
+  await renderScreen(<BookingForm providerId={CONSULTANT} typeId={T_CONSULT} />, meWith('manager'));
+  await pickMember();
+  await screen.findByTestId('member-picked');
+  expect(screen.queryByTestId('booking-member-dropped')).toBeNull();
+});
+
+it('keeps the week header and strip on screen while the next week loads', async () => {
+  let release: (() => void) | null = null;
+  mockApi.availability.mockImplementation((_b: string, _r: string, q: { from: string; to: string }) => {
+    const result = avail(within_(q, [windowOn(addDays(todayLocal(), 1), 10, 12)]));
+    if (q.from === rangeOf(weekOf(addDays(todayLocal(), 7))[0]!, weekOf(addDays(todayLocal(), 7))[6]!).from)
+      return new Promise((res) => (release = () => res(result)));
+    return Promise.resolve(result);
+  });
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await fireEvent.press(await screen.findByTestId('week-header-next'));
+  await waitFor(() => expect(release).not.toBeNull());
+  expect(screen.getByTestId('week-header')).toBeTruthy();
+  expect(screen.getByTestId(`week-day-${weekOf(addDays(todayLocal(), 7))[0]!.toString()}`)).toBeTruthy();
+  await act(async () => {
+    release!();
+  });
 });

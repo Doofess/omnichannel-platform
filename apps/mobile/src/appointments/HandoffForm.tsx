@@ -22,7 +22,7 @@ import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
 import { OverlapSheet } from './OverlapSheet';
-import { apptKeys, useAppointment } from './queries';
+import { apptKeys, keepOtherWeek, useAppointment } from './queries';
 import { startsByDay, type DaySlot } from './slots';
 import { TimeChips } from './TimeChips';
 import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
@@ -83,8 +83,10 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
   const days = weekOf(shown);
   const { from, to } = rangeOf(days[0]!, days[6]!);
 
+  const weekKey = apptKeys.availability(branchId, role, target ?? '', typeId, null, from, duration);
   const availability = useQuery({
-    queryKey: apptKeys.availability(branchId, role, target ?? '', typeId, null, from, duration),
+    queryKey: weekKey,
+    placeholderData: keepOtherWeek(weekKey),
     enabled: role !== null && target !== null,
     queryFn: () =>
       api.availability(branchId, role!, {
@@ -97,17 +99,19 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
     staleTime: 0,
   });
   const refetchAvailability = availability.refetch;
+  // A previous week's answer keeps the header and strip on screen while the next one loads; it is not this week's times.
+  const weekData = availability.isPlaceholderData ? undefined : availability.data;
 
   const byDay = useMemo(
     () =>
-      availability.data
+      weekData
         ? startsByDay(
-            availability.data.free_windows.filter(isPublished),
+            weekData.free_windows.filter(isPublished),
             duration,
             Temporal.Now.instant(),
           )
         : new Map<string, DaySlot[]>(),
-    [availability.data, duration],
+    [weekData, duration],
   );
 
   // Open on the first day that has a time.
@@ -272,7 +276,7 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
             ) : (
               <Text variant="muted">{t('appointments.noTimes')}</Text>
             )
-          ) : byDay.size === 0 ? (
+          ) : byDay.size === 0 && weekData ? (
             <Text variant="muted">{t('appointments.noTimes')}</Text>
           ) : null}
         </View>

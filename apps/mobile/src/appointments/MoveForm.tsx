@@ -20,7 +20,7 @@ import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
 import { OverlapSheet } from './OverlapSheet';
-import { apptKeys, invalidateBooking, useAppointment } from './queries';
+import { apptKeys, invalidateBooking, keepOtherWeek, useAppointment } from './queries';
 import { startsByDay, type DaySlot } from './slots';
 import { TimeChips } from './TimeChips';
 import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
@@ -73,11 +73,13 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   const days = weekOf(shown);
   const { from, to } = rangeOf(days[0]!, days[6]!);
 
+  const weekKey = apptKeys.availability(branchId, role, providerId, typeId, null, from, duration);
   const availability = useQuery({
     // No member_id: a moved session keeps its credit (D138), and with member_id the server would hide every time
     // the member could not fund with a new workout. The server still checks overlaps and hours on the move itself.
     // exclude_appointment_id lets the appointment's own current time count as free (ruling 12).
-    queryKey: apptKeys.availability(branchId, role, providerId, typeId, null, from, duration),
+    queryKey: weekKey,
+    placeholderData: keepOtherWeek(weekKey),
     enabled: role !== null,
     queryFn: () =>
       api.availability(branchId, role!, {
@@ -91,13 +93,15 @@ export function MoveForm({ appt }: { appt: Appointment }) {
     staleTime: 0,
   });
   const refetchAvailability = availability.refetch;
+  // A previous week's answer keeps the header and strip on screen while the next one loads; it is not this week's times.
+  const weekData = availability.isPlaceholderData ? undefined : availability.data;
 
   const byDay = useMemo(
     () =>
-      availability.data
-        ? startsByDay(availability.data.free_windows, duration, Temporal.Now.instant())
+      weekData
+        ? startsByDay(weekData.free_windows, duration, Temporal.Now.instant())
         : new Map<string, DaySlot[]>(),
-    [availability.data, duration],
+    [weekData, duration],
   );
 
   // Open on the first day that has a time.
@@ -245,7 +249,7 @@ export function MoveForm({ appt }: { appt: Appointment }) {
             ) : (
               <Text variant="muted">{t('appointments.noTimes')}</Text>
             )
-          ) : byDay.size === 0 ? (
+          ) : byDay.size === 0 && weekData ? (
             <Text variant="muted">{t('appointments.noTimes')}</Text>
           ) : null}
         </View>

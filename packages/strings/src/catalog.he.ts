@@ -209,6 +209,16 @@ export const he: Record<StringKey, HeEntry> = {
   'calendar.nextMonth': 'חודש הבא',
   'booking.jumped': 'השבוע אין זמנים פנויים, לכן מוצג השבוע הראשון שיש בו זמנים.',
   'booking.noneSoon': 'אין זמנים פנויים בחודש הקרוב.',
+  'booking.memberNotTrainee': g(
+    '{name} לא משויך למאמן הזה. צריך לבחור מתאמן אחר.',
+    '{name} לא משויכת למאמן הזה. צריך לבחור מתאמנת אחרת.',
+    '{name} לא משויך/ת למאמן הזה. צריך לבחור מתאמן/ת אחר/ת.',
+  ), // about the dropped member
+  'booking.memberNotCouple': g(
+    '{name} לא מקושר כזוג. צריך לבחור מתאמן אחר.',
+    '{name} לא מקושרת כזוג. צריך לבחור מתאמנת אחרת.',
+    '{name} לא מקושר/ת כזוג. צריך לבחור מתאמן/ת אחר/ת.',
+  ), // about the dropped member
   'appointments.weekdayShort.0': 'יום א׳',
   'appointments.weekdayShort.1': 'יום ב׳',
   'appointments.weekdayShort.2': 'יום ג׳',

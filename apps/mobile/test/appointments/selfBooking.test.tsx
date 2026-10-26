@@ -281,11 +281,22 @@ it('self-booking opens on the first week with a time inside its 14 days and says
   expect(mockApi.availability).toHaveBeenCalledTimes(1); // no extra probe
 });
 
+// Monday 08:00 in Asia/Jerusalem: tomorrow and the day after are in the shown week whatever day the suite runs.
+let clock: jest.SpyInstance | null = null;
+const pinClock = () => {
+  clock = jest.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-26T06:00:00Z'));
+};
+afterEach(() => {
+  clock?.mockRestore();
+  clock = null;
+});
+
 it('self-booking shows no jump line when the first week has a time, and no today button', async () => {
-  // The window is the day after tomorrow: in the shown week unless today is Friday or Saturday.
-  if (todayLocal().dayOfWeek >= 5) return;
+  pinClock();
+  const wed = addDays(todayLocal(), 2);
+  mockApi.availability.mockResolvedValue(avail([windowOf(10, 12, wed)]));
   await renderScreen(<SelfBooking />, memberWithId);
-  await screen.findByTestId(`time-${at(10)}`);
+  await screen.findByTestId(`time-${at(10, wed)}`);
   expect(screen.queryByText(he('booking.jumped'))).toBeNull();
   expect(screen.queryByTestId('week-header-today')).toBeNull();
 });

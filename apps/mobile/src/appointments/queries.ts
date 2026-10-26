@@ -134,3 +134,15 @@ export function useNextAppointment() {
     staleTime: STALE,
   });
 }
+
+/**
+ * placeholderData for a week query: while the next week of the same question loads, the screen keeps the previous
+ * week's answer, so the header and strip stay on screen. Only the week (`from`, index 6) may differ; another provider,
+ * type or member never borrows an answer. Callers treat `isPlaceholderData` data as not yet this week's times.
+ */
+export const keepOtherWeek =
+  <T,>(key: readonly unknown[]) =>
+  (prev: T | undefined, prevQuery: { queryKey: readonly unknown[] } | undefined): T | undefined =>
+    prevQuery && prevQuery.queryKey.length === key.length && prevQuery.queryKey.every((v, i) => i === 6 || v === key[i])
+      ? prev
+      : undefined;

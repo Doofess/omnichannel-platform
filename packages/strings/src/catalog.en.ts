@@ -173,6 +173,8 @@ export const en = {
   'calendar.nextMonth': 'Next month',
   'booking.jumped': 'This week has no free times, so the first week with free times is shown.',
   'booking.noneSoon': 'No free times in the coming month.',
+  'booking.memberNotTrainee': '{name} is not assigned to this trainer. Please choose another member.',
+  'booking.memberNotCouple': '{name} is not linked as a couple. Please choose another member.',
   'appointments.weekdayShort.0': 'Sun',
   'appointments.weekdayShort.1': 'Mon',
   'appointments.weekdayShort.2': 'Tue',
