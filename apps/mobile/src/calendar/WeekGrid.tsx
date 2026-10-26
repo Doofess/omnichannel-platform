@@ -164,7 +164,7 @@ export function WeekGrid({
                     key={item.id}
                     testID={`week-appt-${item.id}`}
                     accessibilityRole="button"
-                    accessibilityLabel={[typeName, `⁦${formatRange(a.starts_at, a.ends_at)}⁩`, who].filter(Boolean).join(', ')}
+                    accessibilityLabel={[typeName, formatRange(a.starts_at, a.ends_at), who].filter(Boolean).join(', ')}
                     onPress={() => onAppt(item.id)}
                     hitSlop={{ top: slop, bottom: slop }}
                     style={[
