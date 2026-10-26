@@ -74,14 +74,17 @@ it('owner saves bio with expected_version and no reason', async () => {
 
 const asManager = () => AsyncStorage.setItem('acting-role', 'manager');
 
-it('manager on another card must enter a reason before Save is enabled', async () => {
+it('manager on another card: Save stays active and a tap without a reason explains it and sends nothing', async () => {
   await asManager();
   mockApi.saveCard.mockResolvedValue(staffCard({ bio: 'חדש', version: 3 }));
   await renderScreen(<CardEditor card={ownerCard()} mode="manager" />, managerMe);
   await typeBio('חדש');
-  expect(screen.getByTestId('card-save')).toBeDisabled();
-  await fireEvent.changeText(screen.getByTestId('reason-input'), 'תיקון שגיאת כתיב');
   expect(screen.getByTestId('card-save')).toBeEnabled();
+  await press('card-save');
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(mockApi.saveCard).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('reason-input'), 'תיקון שגיאת כתיב');
+  expect(screen.queryByText(he('common.reasonRequired'))).toBeNull();
   await press('card-save');
   expect(mockApi.saveCard.mock.calls[0][2]).toEqual({
     bio: 'חדש',

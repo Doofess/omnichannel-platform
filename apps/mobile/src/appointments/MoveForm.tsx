@@ -1,8 +1,8 @@
 import type { Appointment, MoveBody, OverlapConflict } from '@omni/api-contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
@@ -142,6 +142,9 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   // ---- reason and submit
   const [reason, setReason] = useState('');
   const trimmed = reason.trim();
+  // A tap with something missing explains it instead of the button being grey; the lines clear as it is filled in.
+  const [attempted, setAttempted] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [view, setView] = useState<Step>('none');
   const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string; key: string } | null>(null);
 
@@ -254,18 +257,27 @@ export function MoveForm({ appt }: { appt: Appointment }) {
           ) : null}
         </View>
       ) : null}
+      {attempted && !chosen ? <Text variant="danger" testID="move-time-required">{t('appointments.timeRequired')}</Text> : null}
       <TextField
         label={t('appointments.reason')}
         value={reason}
         onChangeText={setReason}
+        error={attempted && !trimmed ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         multiline
         testID="move-reason"
       />
       <Button
         title={t('appointments.moveAction')}
-        onPress={() => setView('confirm')}
-        disabled={!base}
+        onPress={() => {
+          if (!base) {
+            setAttempted(true);
+            if (chosen && !trimmed) reasonRef.current?.focus();
+            return;
+          }
+          setView('confirm');
+        }}
         testID="move-open"
       />
 

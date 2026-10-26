@@ -96,17 +96,27 @@ it('offers starts only from the published window, never from a draft one (Review
   expect(screen.queryByTestId(`time-${at(9)}`)).toBeNull();
 });
 
-it('needs a trainer, a time and a reason', async () => {
+it('needs a trainer, a time and a reason: the button stays active and a tap explains what is missing', async () => {
   await renderScreen(<HandoffScreen id="a1" />, memberTrainerWithId);
   await screen.findByTestId('trainer-s2');
-  expect(screen.getByTestId('handoff-open')).toBeDisabled();
+  expect(screen.getByTestId('handoff-open')).toBeEnabled();
+  await fireEvent.press(screen.getByTestId('handoff-open'));
+  expect(screen.getByText(he('reassign.pickRequired'))).toBeTruthy();
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(screen.queryByTestId('handoff-sheet')).toBeNull();
   await fireEvent.press(screen.getByTestId('trainer-s2'));
+  await fireEvent.press(await screen.findByTestId('handoff-open'));
+  expect(screen.queryByText(he('reassign.pickRequired'))).toBeNull();
+  expect(screen.getByText(he('appointments.timeRequired'))).toBeTruthy();
   await fireEvent.press(await screen.findByTestId(`time-${at(10)}`));
-  expect(screen.getByTestId('handoff-open')).toBeDisabled();
+  expect(screen.queryByText(he('appointments.timeRequired'))).toBeNull();
   await fireEvent.changeText(screen.getByTestId('handoff-reason'), '  ');
-  expect(screen.getByTestId('handoff-open')).toBeDisabled();
+  await fireEvent.press(screen.getByTestId('handoff-open'));
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(screen.queryByTestId('handoff-sheet')).toBeNull();
   await fireEvent.changeText(screen.getByTestId('handoff-reason'), 'x');
-  expect(screen.getByTestId('handoff-open')).not.toBeDisabled();
+  await fireEvent.press(screen.getByTestId('handoff-open'));
+  await screen.findByTestId('handoff-confirm');
 });
 
 it('the confirm sheet names the new trainer and says both trainers are notified', async () => {
@@ -138,7 +148,12 @@ it('OUTSIDE_AVAILABILITY clears the chosen time and refetches availability', asy
   const before = mockApi.availability.mock.calls.length;
   await fireEvent.press(await screen.findByTestId('handoff-confirm'));
   await waitFor(() => expect(mockApi.availability.mock.calls.length).toBeGreaterThan(before));
-  await waitFor(() => expect(screen.getByTestId('handoff-open')).toBeDisabled());
+  // The cleared time is explained on the next tap, not by a grey button.
+  await waitFor(async () => {
+    await fireEvent.press(screen.getByTestId('handoff-open'));
+    expect(screen.getByText(he('appointments.timeRequired'))).toBeTruthy();
+  });
+  expect(screen.getByTestId('handoff-open')).toBeEnabled();
   expect(screen.getByTestId('handoff-reason').props.value).toBe('covering a trip');
   expect(mockBack).not.toHaveBeenCalled();
 });

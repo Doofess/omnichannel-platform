@@ -107,14 +107,25 @@ it('move sends starts_at, expected_version, confirmed true and the reason, then 
   await waitFor(() => expect(mockBack).toHaveBeenCalled());
 });
 
-it('move needs a reason and a time', async () => {
+it('move needs a reason and a time: the button stays active and a tap explains what is missing', async () => {
   await renderScreen(<MoveScreen id="a1" />, memberTrainerWithId);
-  await fireEvent.press(await screen.findByTestId(`time-${at(10)}`));
-  expect(screen.getByTestId('move-open')).toBeDisabled();
+  await screen.findByTestId(`time-${at(10)}`);
+  expect(screen.getByTestId('move-open')).toBeEnabled();
+  expect(screen.queryByText(he('common.reasonRequired'))).toBeNull();
+  await fireEvent.press(screen.getByTestId('move-open'));
+  expect(screen.getByText(he('appointments.timeRequired'))).toBeTruthy();
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(screen.queryByTestId('move-sheet')).toBeNull();
+  await fireEvent.press(screen.getByTestId(`time-${at(10)}`));
+  expect(screen.queryByText(he('appointments.timeRequired'))).toBeNull();
   await fireEvent.changeText(screen.getByTestId('move-reason'), '   ');
-  expect(screen.getByTestId('move-open')).toBeDisabled();
+  await fireEvent.press(screen.getByTestId('move-open'));
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(screen.queryByTestId('move-sheet')).toBeNull();
   await fireEvent.changeText(screen.getByTestId('move-reason'), 'x');
-  expect(screen.getByTestId('move-open')).not.toBeDisabled();
+  expect(screen.queryByText(he('common.reasonRequired'))).toBeNull();
+  await fireEvent.press(screen.getByTestId('move-open'));
+  await screen.findByTestId('move-confirm');
 });
 
 it('move VERSION_CONFLICT refetches, shows the message, keeps the reason and the chosen time', async () => {

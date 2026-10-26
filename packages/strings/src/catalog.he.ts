@@ -269,6 +269,7 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.chooseType': 'אפשר לבחור סוג אימון.',
   'appointments.chooseDay': 'אפשר לבחור יום.',
   'appointments.chooseTime': 'אפשר לבחור שעה.',
+  'appointments.timeRequired': 'צריך לבחור שעה',
   'appointments.noTimes': 'אין זמנים',
   'appointments.noTimesAny': 'אין זמנים פנויים בשבועיים הקרובים.',
   'appointments.today': 'היום',

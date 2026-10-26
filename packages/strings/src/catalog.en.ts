@@ -225,6 +225,7 @@ export const en = {
   'appointments.chooseType': 'Choose a session type.',
   'appointments.chooseDay': 'Choose a day.',
   'appointments.chooseTime': 'Choose a time.',
+  'appointments.timeRequired': 'Please choose a time',
   'appointments.noTimes': 'No times',
   'appointments.noTimesAny': 'No free times in the next two weeks.',
   'appointments.today': 'Today',

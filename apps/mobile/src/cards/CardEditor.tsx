@@ -2,8 +2,8 @@ import type { CardBody, StaffCard } from '@omni/api-contract';
 import { normalizeSocialLink, SOCIAL_PLATFORMS, type SocialPlatform } from '@omni/booking-domain/profile';
 import type { StringKey } from '@omni/strings';
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Alert, StyleSheet, Switch, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Alert, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -68,6 +68,8 @@ export function CardEditor({
   const [slots, setSlots] = useState<Record<SlotName, Slot>>({ photo: { status: 'idle' }, background: { status: 'idle' } });
   const [slotErrors, setSlotErrors] = useState<Record<SlotName, string | null>>({ photo: null, background: null });
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [certError, setCertError] = useState<string | null>(null);
@@ -131,10 +133,18 @@ export function CardEditor({
   const draft = body();
   const changed = Object.keys(draft).some((k) => k !== 'expected_version');
   const uploading = slots.photo.status === 'uploading' || slots.background.status === 'uploading';
-  const canSave = changed && !linksInvalid && !uploading && !reasonMissing && !saving && role !== null;
+  const canSave = changed && !linksInvalid && !uploading && !saving && role !== null;
+
+  // A manager's action without a reason is not greyed out: the tap explains it under the field and focuses it.
+  const needsReason = () => {
+    if (!reasonMissing) return false;
+    setReasonError(true);
+    reasonRef.current?.focus();
+    return true;
+  };
 
   const submit = async () => {
-    if (!canSave) return;
+    if (!canSave || needsReason()) return;
     setSaving(true);
     setError(null);
     setServerLinkErrors({});
@@ -162,7 +172,7 @@ export function CardEditor({
   };
 
   const runCert = async (call: () => Promise<unknown>) => {
-    if (certBusy) return;
+    if (certBusy || needsReason()) return;
     setCertBusy(true);
     setCertError(null);
     try {
@@ -175,7 +185,7 @@ export function CardEditor({
   };
 
   const certificates = [...card.certificates].sort((a, b) => a.position - b.position);
-  const certLocked = certBusy || reasonMissing;
+  const certLocked = certBusy;
   const withReason = <T extends object>(b: T) => (manager ? { ...b, reason: reasonText } : b);
 
   const slotView = (name: SlotName) => {
@@ -335,14 +345,17 @@ export function CardEditor({
                 title={t('certificate.rename')}
                 variant="secondary"
                 disabled={certLocked}
-                onPress={() => setRenaming({ id: c.id, title: c.title })}
+                onPress={() => {
+                  if (!needsReason()) setRenaming({ id: c.id, title: c.title });
+                }}
                 testID={`cert-rename-${c.id}`}
               />
               <Button
                 title={t('certificate.remove')}
                 variant="danger"
                 disabled={certLocked}
-                onPress={() =>
+                onPress={() => {
+                  if (needsReason()) return;
                   Alert.alert(t('certificate.removeConfirm'), undefined, [
                     { text: t('common.cancel'), style: 'cancel' },
                     {
@@ -354,8 +367,8 @@ export function CardEditor({
                           success(t('feedback.saved'));
                         }),
                     },
-                  ])
-                }
+                  ]);
+                }}
                 testID={`cert-remove-${c.id}`}
               />
             </View>
@@ -367,7 +380,9 @@ export function CardEditor({
           <Button
             title={t('certificate.add')}
             variant="secondary"
-            onPress={() => setAdding(true)}
+            onPress={() => {
+              if (!needsReason()) setAdding(true);
+            }}
             disabled={mediaLocked || certLocked}
             testID="cert-add"
           />
@@ -375,7 +390,17 @@ export function CardEditor({
       </View>
 
       {manager ? (
-        <TextField label={t('cardEdit.reason')} value={reason} onChangeText={setReason} testID="reason-input" />
+        <TextField
+          label={t('cardEdit.reason')}
+          value={reason}
+          onChangeText={(v) => {
+            setReason(v);
+            if (v.trim()) setReasonError(false);
+          }}
+          error={reasonError && reasonMissing ? t('common.reasonRequired') : undefined}
+          inputRef={reasonRef}
+          testID="reason-input"
+        />
       ) : null}
 
       <Button title={t('cardEdit.save')} onPress={() => void submit()} disabled={!canSave} loading={saving} testID="card-save" />

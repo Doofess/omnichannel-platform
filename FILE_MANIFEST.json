@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 19364,
-      "sha256": "842c39271d6ace498b23a8401a92962b5ae5d6d50ed12bf323d8e4ade05f2a24"
+      "bytes": 19419,
+      "sha256": "69a0d8971a4b3bc35c25fe088c5ebd2038e48e91fb0c8f36f30d7449c46de369"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 26589,
-      "sha256": "53947ddcc681d75d62caa5c276b1ce3f830b786c20a1d68c28ec4c61a53996da"
+      "bytes": 26650,
+      "sha256": "e671f2d9fc5380f9683fa783b31bd7a4c9fad30458026eca7e3a7864d4c0a4ee"
     },
     {
       "path": "packages/strings/src/errors.ts",

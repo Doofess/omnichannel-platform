@@ -1,8 +1,8 @@
 import type { Appointment, FreeWindow, MoveBody, OverlapConflict } from '@omni/api-contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
@@ -153,6 +153,9 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
   // ---- reason and submit
   const [reason, setReason] = useState('');
   const trimmed = reason.trim();
+  // A tap with something missing explains it instead of the button being grey; the lines clear as it is filled in.
+  const [attempted, setAttempted] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [view, setView] = useState<Step>('none');
   const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string; key: string } | null>(null);
 
@@ -232,6 +235,7 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
           />
         ))}
       </View>
+      {attempted && !target ? <Text variant="danger" testID="handoff-trainer-required">{t('reassign.pickRequired')}</Text> : null}
       {trainers.length === 0 ? <Text variant="muted">{t('handoff.none')}</Text> : null}
       {availability.isError ? <Banner kind="error" message={errorText(availability.error)} /> : null}
       {target && availability.data ? (
@@ -281,15 +285,31 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
           ) : null}
         </View>
       ) : null}
+      {attempted && target && !chosen ? (
+        <Text variant="danger" testID="handoff-time-required">{t('appointments.timeRequired')}</Text>
+      ) : null}
       <TextField
         label={t('appointments.reason')}
         value={reason}
         onChangeText={setReason}
+        error={attempted && !trimmed ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         multiline
         testID="handoff-reason"
       />
-      <Button title={t('handoff.action')} onPress={() => setView('confirm')} disabled={!base} testID="handoff-open" />
+      <Button
+        title={t('handoff.action')}
+        onPress={() => {
+          if (!base) {
+            setAttempted(true);
+            if (target && chosen && !trimmed) reasonRef.current?.focus();
+            return;
+          }
+          setView('confirm');
+        }}
+        testID="handoff-open"
+      />
 
       <Sheet visible={view === 'confirm'} onClose={closeAll} title={t('handoff.action')} testID="handoff-sheet">
         {banner}
