@@ -22,7 +22,7 @@ import { Text } from '../ui/Text';
 import { apptKeys, invalidateBooking, useAppointmentTypes, useOwnMember, useProviders } from './queries';
 import { startsByDay } from './slots';
 import { TimeChips } from './TimeChips';
-import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf } from './time';
+import { addDays, formatTime, localDate, rangeOf, todayLocal, weekOf } from './time';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
 
@@ -141,7 +141,7 @@ export function SelfBooking() {
       ? t('appointments.bookSummary', {
           type: lang === 'he' ? type.name_he : (type.name_en ?? type.name_he),
           trainer: trainer.display_name,
-          day: formatDayHeader(localDate(time), lang),
+          day: dateText.day(localDate(time)),
           time: `⁦${formatTime(time)}⁩`,
         })
       : '';

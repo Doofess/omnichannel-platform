@@ -1,5 +1,4 @@
 import { PILOT_TIME_ZONE } from '@omni/booking-domain';
-import { t } from '@omni/strings';
 import { Temporal } from 'temporal-polyfill';
 
 // Every instant is read and bucketed in Asia/Jerusalem through Temporal wall-clock fields, never the device zone.
@@ -66,14 +65,6 @@ export function minutesFromDayStart(iso: string, d: PlainDate): number {
 export function formatTime(iso: string): string {
   const w = wall(iso);
   return `${pad(w.hour)}:${pad(w.minute)}`;
-}
-
-export function formatDayHeader(d: PlainDate, lang: 'he' | 'en'): string {
-  const weekday = t(`appointments.weekdayShort.${d.dayOfWeek % 7}` as 'appointments.weekdayShort.0', {
-    lang,
-    form: 'slash',
-  });
-  return `${weekday}, ${d.day}.${d.month}`;
 }
 
 export function formatRange(startIso: string, endIso: string): string {

@@ -99,7 +99,7 @@ export default function DeskApprovals() {
         <View key={item.id} style={styles.item}>
           <ListRow
             title={nameOf(item)}
-            subtitle={`${LRI}${item.reference}${PDI} · ${LRI}${item.phone_e164}${PDI} · ${LRI}${formatWhen(item.requested_at, lang)}${PDI}`}
+            subtitle={`${LRI}${item.reference}${PDI} · ${LRI}${item.phone_e164}${PDI} · ${formatWhen(item.requested_at, lang)}`}
           />
           {item.staff ? (
             <Text variant="muted" testID={`desk-staff-badge-${item.id}`}>

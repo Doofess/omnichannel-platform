@@ -6,7 +6,8 @@ import { Button } from '../ui/Button';
 import { Ltr } from '../ui/Ltr';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
-import { formatDayHeader, formatRange, localDate } from './time';
+import { useDateText } from '../calendar/dates';
+import { formatRange, localDate } from './time';
 
 /**
  * Staff booking a member who already has an appointment then (D123): lists the clashing times and asks first.
@@ -25,7 +26,8 @@ export function OverlapSheet({
   pending?: boolean;
   banner?: ReactNode;
 }) {
-  const { t, lang } = useLocale();
+  const { t } = useLocale();
+  const dates = useDateText();
   return (
     <Sheet visible onClose={onClose} title={t('appointments.overlapTitle')} testID="overlap-sheet">
       {banner}
@@ -33,7 +35,7 @@ export function OverlapSheet({
       <View style={styles.list}>
         {conflicts.map((c) => (
           <Text key={`${c.starts_at}-${c.appointment_id ?? ''}`}>
-            {formatDayHeader(localDate(c.starts_at), lang)} <Ltr>{formatRange(c.starts_at, c.ends_at)}</Ltr>
+            {dates.day(localDate(c.starts_at))} <Ltr>{formatRange(c.starts_at, c.ends_at)}</Ltr>
           </Text>
         ))}
       </View>
@@ -47,4 +49,4 @@ export function OverlapSheet({
   );
 }
 
-const styles = StyleSheet.create({ list: { gap: 4, marginVertical: 12 } });
+const styles = StyleSheet.create({ list: { gap: 4 } });

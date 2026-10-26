@@ -30,7 +30,7 @@ import { ProviderPicker, useProviderChoice } from './ProviderPicker';
 import { apptKeys, invalidateBooking, keepOtherWeek, useAppointmentTypes } from './queries';
 import { startsByDay } from './slots';
 import { TimeChips } from './TimeChips';
-import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { addDays, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
 import { useFirstFreeWeek } from './useFirstFreeWeek';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
@@ -114,6 +114,7 @@ function Loaded({
   const api = useApi();
   const qc = useQueryClient();
   const { t, tAbout, lang } = useLocale();
+  const dates = useDateText();
   const { success } = useFeedback();
   const whenLines = useWhenLines();
   const errorText = useErrorText();
@@ -343,7 +344,7 @@ function Loaded({
           type: typeName(type),
           name: couples && member.partner ? `${member.display_name} + ${member.partner.display_name}` : member.display_name,
           trainer: providerName,
-          day: formatDayHeader(localDate(chosen), lang),
+          day: dates.day(localDate(chosen)),
           time: `⁦${formatTime(chosen)}⁩`,
         })
       : '';

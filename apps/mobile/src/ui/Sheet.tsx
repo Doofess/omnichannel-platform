@@ -75,7 +75,8 @@ export function Sheet({
               </Pressable>
               ) : null}
             </View>
-            <ScrollView testID={testID ? `${testID}-scroll` : undefined} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <ScrollView testID={testID ? `${testID}-scroll` : undefined} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
+              showsVerticalScrollIndicator={false}>
               {children}
             </ScrollView>
           </Surface>
@@ -101,5 +102,6 @@ const styles = StyleSheet.create({
   panel: { padding: space.l, flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: space.m },
   title: { flex: 1 },
+  content: { gap: space.m },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

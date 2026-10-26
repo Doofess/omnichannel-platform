@@ -7,13 +7,15 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Ltr } from '../ui/Ltr';
 import { Text } from '../ui/Text';
 import { tint } from './AppointmentRow';
-import { formatDayHeader, formatRange, localDate } from './time';
+import { useDateText } from '../calendar/dates';
+import { formatRange, localDate } from './time';
 
 /** Home's next appointment: day, time, type and the other party. Opens the appointment. */
 export function NextAppointmentCard({ appt }: { appt: Appointment }) {
   const router = useRouter();
   const { role } = useActingRole();
   const { t, lang } = useLocale();
+  const dates = useDateText();
   const { colors } = useTheme();
   const typeName = lang === 'en' ? (appt.type.name_en ?? appt.type.name_he) : appt.type.name_he;
   const who =
@@ -30,7 +32,7 @@ export function NextAppointmentCard({ appt }: { appt: Appointment }) {
       <View style={[styles.bar, { backgroundColor: appt.type.color }]} />
       <View style={styles.body}>
         <Text variant="muted">{t('home.nextTitle')}</Text>
-        <Text style={styles.strong}>{formatDayHeader(localDate(appt.starts_at), lang)}</Text>
+        <Text style={styles.strong}>{dates.day(localDate(appt.starts_at))}</Text>
         <Text style={styles.strong}>
           <Ltr>{formatRange(appt.starts_at, appt.ends_at)}</Ltr>
         </Text>

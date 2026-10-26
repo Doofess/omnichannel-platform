@@ -80,7 +80,7 @@ export function DayTimeline({
         ))}
         <View style={styles.track}>
           {items.map((item) => {
-            const range = formatRange(item.startsAt, item.endsAt);
+            const range = `⁦${formatRange(item.startsAt, item.endsAt)}⁩`;
             const pos = { top: item.top, height: Math.max(item.height, 28) };
             if (item.kind === 'free') {
               const label = t(item.state === 'draft' ? 'appointments.freeDraft' : 'appointments.free');

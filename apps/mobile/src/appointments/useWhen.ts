@@ -16,7 +16,7 @@ export function useWhenLines() {
   return useCallback(
     (appt: Timed, opts: { provider?: boolean; providerName?: string } = {}): string[] => {
       if (typeof appt.starts_at !== 'string' || typeof appt.ends_at !== 'string') return [];
-      const lines = [`${dates.day(localDate(appt.starts_at))}, ${formatRange(appt.starts_at, appt.ends_at)}`];
+      const lines = [`${dates.day(localDate(appt.starts_at))}, ⁦${formatRange(appt.starts_at, appt.ends_at)}⁩`];
       const name = opts.providerName ?? (opts.provider ? appt.provider?.display_name : undefined);
       if (name) lines.push(t('appointments.with', { name }));
       return lines;

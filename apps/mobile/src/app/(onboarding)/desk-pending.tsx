@@ -59,7 +59,7 @@ export default function DeskPending() {
           </Text>
           <LtrSentence text={`⁦${desk.phone_e164}⁩`} value={desk.phone_e164} />
           <Text variant="muted">
-            <Ltr>{formatWhen(desk.requested_at, lang)}</Ltr>
+            {formatWhen(desk.requested_at, lang)}
           </Text>
         </>
       ) : null}

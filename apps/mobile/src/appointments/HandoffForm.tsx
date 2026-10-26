@@ -25,7 +25,7 @@ import { OverlapSheet } from './OverlapSheet';
 import { apptKeys, keepOtherWeek, useAppointment } from './queries';
 import { startsByDay, type DaySlot } from './slots';
 import { TimeChips } from './TimeChips';
-import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { addDays, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
 import { useFirstFreeWeek } from './useFirstFreeWeek';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
@@ -63,6 +63,7 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
   const api = useApi();
   const qc = useQueryClient();
   const { t, lang } = useLocale();
+  const dates = useDateText();
   const { success } = useFeedback();
   const whenLines = useWhenLines();
   const errorText = useErrorText();
@@ -215,7 +216,7 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
         type: typeName,
         name: appt.member.display_name ?? '',
         trainer: targetName,
-        day: formatDayHeader(localDate(chosen), lang),
+        day: dates.day(localDate(chosen)),
         time: `⁦${formatTime(chosen)}⁩`,
       })
     : '';
