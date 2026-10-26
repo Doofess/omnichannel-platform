@@ -1800,8 +1800,8 @@
     },
     {
       "path": "apps/mobile/test/screens/mocks.ts",
-      "bytes": 3043,
-      "sha256": "01b20bf68be8b7d20b81fa8872cf75bd1229cbc35a4a16f9cb3c8d0cf95e728a"
+      "bytes": 3077,
+      "sha256": "6ad66fe285dab8d9f718878209fe042c1f7fbea60e94cd576e083546799656f7"
     },
     {
       "path": "apps/mobile/test/screens/pending.test.tsx",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 21082,
-      "sha256": "61a67f438a7f78447328a440c0a46115f8cdd6765b205aee7b65c85421c71a9b"
+      "bytes": 21377,
+      "sha256": "deeb97b0ba0dd6df3907a077acf5ab464a60f713b3da5d8d0e8fab39d38a027a"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 29946,
-      "sha256": "c84f57ef199e7dd0fa9ad371def7b3706b2e2b4cdadf9e41e1c477a792c83d18"
+      "bytes": 30892,
+      "sha256": "40f14f305a1ea8e5f5f8e5ab642565e443c1f9837042ab306887a51af39793ea"
     },
     {
       "path": "packages/api-client/tsconfig.json",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 18712,
-      "sha256": "cad235a3f5ffcc7c840c529de9480d10a5d271cf14828fae00db9c4452113c68"
+      "bytes": 18840,
+      "sha256": "0c405c032901e15b5da0460e644d6506af5971d4341b58d7355015d5263cec19"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 25883,
-      "sha256": "0fd5aa2e837017fe3be3da30871ca675b96371def792a3bd7730d404789a1252"
+      "bytes": 26027,
+      "sha256": "1eb01adf9aa050167a49bb47cdd9d5fb4cffead735984547ab21e9c01550a3c4"
     },
     {
       "path": "packages/strings/src/errors.ts",

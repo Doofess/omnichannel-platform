@@ -93,6 +93,16 @@ it('an active member is not labelled inactive', async () => {
   expect(screen.queryByText(he('appointments.memberInactive'))).toBeNull();
 });
 
+it('upcoming rows sit under a dated heading', async () => {
+  mockApi.appointments.mockResolvedValue(
+    apptPage([appt('a1', '2026-11-03T07:00:00Z'), appt('a2', '2026-11-03T09:00:00Z'), appt('a3', '2026-11-05T07:00:00Z')]),
+  );
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  await screen.findByTestId('appt-row-a1');
+  expect(screen.getAllByTestId(/^day-header-/)).toHaveLength(2);
+  expect(screen.getByText(/יום שלישי,.*3.*בנובמבר/)).toBeTruthy();
+});
+
 it('upcoming rows open the appointment and the book button preselects the member', async () => {
   mockApi.appointments.mockResolvedValue(apptPage([appt('a1', '2026-10-27T07:00:00Z')]));
   await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));

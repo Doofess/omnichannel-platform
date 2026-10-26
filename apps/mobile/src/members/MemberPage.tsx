@@ -2,6 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppointmentRow } from '../appointments/AppointmentRow';
+import { DayHeading } from '../calendar/DayHeading';
+import { groupByDay } from '../calendar/group';
 import { useErrorText } from '../auth/errors';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useActingRole } from '../session/SessionProvider';
@@ -125,8 +127,13 @@ export function MemberPage({ id }: { id: string }) {
         <Text variant="title">{t('member.upcoming')}</Text>
         {upcoming.isError ? <Banner kind="error" message={errorText(upcoming.error)} /> : null}
         {upcoming.isSuccess && rows.length === 0 ? <Text variant="muted">{t('appointments.empty.upcoming')}</Text> : null}
-        {rows.map((a) => (
-          <AppointmentRow key={a.id} appt={a} viewer="staff" onPress={() => router.push(`${APPOINTMENTS}/${a.id}`)} />
+        {groupByDay(rows).map((g) => (
+          <View key={g.day.toString()} style={styles.gap}>
+            <DayHeading day={g.day} />
+            {g.items.map((a) => (
+              <AppointmentRow key={a.id} appt={a} viewer="staff" onPress={() => router.push(`${APPOINTMENTS}/${a.id}`)} />
+            ))}
+          </View>
         ))}
       </View>
 

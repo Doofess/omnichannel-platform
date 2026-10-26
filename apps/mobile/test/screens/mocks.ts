@@ -52,6 +52,7 @@ export const mockApi = {
   availability: jest.fn(),
   appointments: jest.fn(),
   calendar: jest.fn(),
+  appointmentsInRange: jest.fn(),
   appointment: jest.fn(),
   appointmentContact: jest.fn(),
   preparedReminder: jest.fn(),

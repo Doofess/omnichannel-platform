@@ -497,6 +497,24 @@ describe('appointment client (plan 18)', () => {
     expect(calls[1]!.url).toContain('cursor=c1');
   });
 
+  it('appointmentsInRange asks for confirmed rows of every view and follows next_cursor', async () => {
+    const pages = [
+      { data: [appt(1)], page: { next_cursor: 'c1', has_more: true, as_of: 'a' }, request_id: 'r' },
+      { data: [appt(2)], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' },
+    ];
+    let i = 0;
+    const { client, calls } = setup(() => json(pages[i++]));
+    const out = await client.appointmentsInRange('b1', 'member', { from: '2026-11-01T00:00:00Z', to: '2026-12-01T00:00:00Z' });
+    expect(out).toHaveLength(2);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.url).toContain('/branches/b1/appointments?');
+    expect(calls[0]!.url).toContain('view=all');
+    expect(calls[0]!.url).toContain('status=confirmed');
+    expect(calls[0]!.url).toContain('from=2026-11-01');
+    expect(calls[0]!.url).toContain('to=2026-12-01');
+    expect(calls[1]!.url).toContain('cursor=c1');
+  });
+
   it('book sends idempotency-key from the given mutation', async () => {
     const { client, calls } = setup(() => json({ data: appt(1), request_id: 'r' }, 201));
     await client.book(

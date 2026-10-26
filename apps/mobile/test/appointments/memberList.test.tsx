@@ -33,6 +33,7 @@ it('member sees upcoming rows grouped by day, newest-first in history', async ()
   await renderScreen(<MemberAppointments />, memberWithId);
   await screen.findByTestId('appt-row-a1');
   expect(screen.getAllByTestId(/^day-header-/)).toHaveLength(2);
+  expect(screen.getByText(/יום שלישי,.*27.*באוקטובר/)).toBeTruthy();
   expect(mockApi.appointments).toHaveBeenCalledWith(PILOT_BRANCH, 'member', { view: 'upcoming', limit: 50 });
   await fireEvent.press(screen.getByTestId('appt-view-history'));
   await screen.findByTestId('appt-row-h2');
