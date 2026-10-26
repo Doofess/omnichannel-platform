@@ -2162,6 +2162,11 @@
       "path": "docs/superpowers/plans/2026-10-26-appointment-actions.md",
       "bytes": 30793,
       "sha256": "6558d02162b63ace70cad82d134863b926cc5be2068686b5f1e4ba6c653ab55f"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-26-ux-pass-calendar-views.md",
+      "bytes": 37082,
+      "sha256": "a4bc98fc1ed72bec58f31e40d5afad70e83f95ed1a999353151e9cdcb76b3000"
     }
   ]
 }
