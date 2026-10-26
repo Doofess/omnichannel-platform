@@ -341,4 +341,9 @@ describe('standing series, duration (plan 19)', () => {
     expect(SeriesList.safeParse({ series: [s] }).success).toBe(true);
     expect(SeriesWriteResult.safeParse({ series, occurrences: [occ], cancelled: [ID] }).success).toBe(true);
   });
+  it('a booked occurrence whose appointment the viewer cannot see has appointment_status null', () => {
+    // e.g. the date was handed off to another trainer: the left join finds no visible appointment row.
+    const occ = { local_date: '2026-11-01', local_time: '19:00', outcome: 'booked', appointment_id: ID, appointment_status: null };
+    expect(SeriesList.safeParse({ series: [{ ...series, occurrences: [occ] }] }).success).toBe(true);
+  });
 });

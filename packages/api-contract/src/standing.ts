@@ -61,7 +61,8 @@ export const StandingOccurrence = z.object({
   outcome: open(OCCURRENCE_OUTCOMES),
   reason: z.string().optional(),
   appointment_id: z.string().optional(),
-  appointment_status: z.string().optional(),
+  // null when the viewer cannot see the appointment (e.g. that date was handed off to another trainer).
+  appointment_status: z.string().nullish(),
 });
 export type StandingOccurrence = z.output<typeof StandingOccurrence>;
 

@@ -1945,8 +1945,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 14960,
-      "sha256": "e54cbfed4f012e30bf2c418c077e3a1540a3f910574b4c01762e7d98f3613615"
+      "bytes": 15408,
+      "sha256": "6ec1b92c2812f75fd1661af755ea88621bc2108dd2870e63b58f5d87f4432844"
     },
     {
       "path": "packages/api-contract/tsconfig.json",
