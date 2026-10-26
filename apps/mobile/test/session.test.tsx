@@ -78,8 +78,9 @@ it('a SESSION_REVOKED answer signs out once, clears the cache and lands on sign-
     new ApiProblem({ status: 401, code: 'SESSION_REVOKED', message: 'GET /api/v1/me failed: SESSION_REVOKED' }),
   );
   const clear = jest.spyOn(QueryClient.prototype, 'clear');
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
 
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(supabase.auth.signOut).toHaveBeenCalledTimes(1);
@@ -101,8 +102,9 @@ const revoked = () =>
 it('a local sign-out that comes back with an error still forgets the stored session and stops refreshing', async () => {
   mockMe.mockRejectedValue(revoked());
   (supabase.auth.signOut as jest.Mock).mockResolvedValueOnce({ error: new Error('could not read the session') });
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
 
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(supabase.auth.stopAutoRefresh).toHaveBeenCalledTimes(1);
@@ -112,8 +114,9 @@ it('a local sign-out that comes back with an error still forgets the stored sess
 it('a local sign-out that throws is handled the same way', async () => {
   mockMe.mockRejectedValue(revoked());
   (supabase.auth.signOut as jest.Mock).mockRejectedValueOnce(new Error('boom'));
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
 
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(supabase.auth.stopAutoRefresh).toHaveBeenCalledTimes(1);
@@ -122,8 +125,9 @@ it('a local sign-out that throws is handled the same way', async () => {
 
 it('a clean local sign-out leaves refreshing and storage to the library', async () => {
   mockMe.mockRejectedValue(revoked());
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
 
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(supabase.auth.stopAutoRefresh).not.toHaveBeenCalled();
@@ -132,16 +136,18 @@ it('a clean local sign-out leaves refreshing and storage to the library', async 
 
 it('an admitted member whose me() succeeds lands on home', async () => {
   mockMe.mockResolvedValue(admittedMember);
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
   expect(supabase.auth.signOut).not.toHaveBeenCalled();
 });
 
 it('with no stored session the app opens on sign-in without calling the API', async () => {
   mockCurrent = null;
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/sign-in'));
   expect(mockMe).not.toHaveBeenCalled();
 });
