@@ -72,11 +72,20 @@ export function DayTimeline({
       <View style={[styles.canvas, { height: HEIGHT }]}>
         {hours.map((h) => (
           <View key={h} style={[styles.hourRow, { top: (h - START_HOUR) * PX_PER_HOUR }]} pointerEvents="none">
-            <Text variant="muted" style={styles.hourLabel} testID={`hour-label-${h}`}>
-              <Ltr>{`${String(h).padStart(2, '0')}:00`}</Ltr>
-            </Text>
+            <View style={styles.labelGap} />
             <View style={[styles.line, { backgroundColor: colors.border }]} />
           </View>
+        ))}
+        {/* outside the 1 dp rows: Android cuts a child at its parent's edge */}
+        {hours.map((h) => (
+          <Text
+            key={h}
+            variant="muted"
+            style={[styles.hourLabel, { top: (h - START_HOUR) * PX_PER_HOUR }]}
+            testID={`hour-label-${h}`}
+          >
+            <Ltr>{`${String(h).padStart(2, '0')}:00`}</Ltr>
+          </Text>
         ))}
         <View style={styles.track}>
           {items.map((item) => {
@@ -158,7 +167,8 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   canvas: { position: 'relative' },
   hourRow: { position: 'absolute', start: 0, end: 0, flexDirection: 'row', alignItems: 'center', height: 1 },
-  hourLabel: { width: LABEL_WIDTH, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: -10 },
+  labelGap: { width: LABEL_WIDTH },
+  hourLabel: { position: 'absolute', start: 0, width: LABEL_WIDTH, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: -10 },
   line: { flex: 1, height: StyleSheet.hairlineWidth },
   track: { position: 'absolute', top: 0, bottom: 0, start: LABEL_WIDTH, end: 0 },
   block: { position: 'absolute', start: 0, end: 0, borderRadius: radius.s, overflow: 'hidden' },

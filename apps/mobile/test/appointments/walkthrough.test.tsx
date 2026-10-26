@@ -87,7 +87,14 @@ it('F4: the shared sheet puts space between its message and its buttons', async 
 
 it('F5: day-view hour labels have room for their glyphs', async () => {
   await renderScreen(<DayTimeline day={todayLocal()} items={[]} onAppt={jest.fn()} />, memberWithId);
-  const style = StyleSheet.flatten(screen.getByTestId('hour-label-9').props.style);
+  const label = screen.getByTestId('hour-label-9');
+  const style = StyleSheet.flatten(label.props.style);
   expect(style.lineHeight).toBeGreaterThanOrEqual(style.fontSize * 1.5);
   expect(style.marginTop).toBe(-style.lineHeight / 2);
+  // Android cuts a child at its parent's edge: no ancestor may be shorter than the label (the re-walk found it inside a
+  // 1 dp row, showing only the top of the digits)
+  for (let node = label.parent; node; node = node.parent) {
+    const height = StyleSheet.flatten(node.props.style)?.height;
+    if (typeof height === 'number') expect(height).toBeGreaterThanOrEqual(style.lineHeight);
+  }
 });
