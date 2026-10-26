@@ -371,8 +371,11 @@ export const he: Record<StringKey, HeEntry> = {
   'standing.minutesLess': 'הפחתת 15 דקות',
   'standing.managerReason': g('כמנהל צריך לציין סיבה.', 'כמנהלת צריך לציין סיבה.', 'כמנהל/ת צריך לציין סיבה.'), // addresses the viewer
   'standing.bookedFuture': 'תורים שכבר נקבעו',
-  'standing.keep': 'להשאיר',
-  'standing.cancelBooked': 'לבטל',
+  'standing.keep': 'להשאיר אותם',
+  'standing.cancelBooked': 'לבטל אותם',
+  'standing.keepExplain': 'התורים שכבר נקבעו יישארו ויתקיימו כרגיל.',
+  'standing.cancelExplain': 'התורים שכבר נקבעו יבוטלו, והמתאמנים יקבלו הודעה.',
+  'standing.rowsIncomplete': 'צריך לבחור יום ושעה לכל תור קבוע',
   'standing.save': 'שמירה',
   'standing.stopTitle': 'עצירת תור קבוע',
   'standing.stopConfirm': 'אישור העצירה',
@@ -420,6 +423,8 @@ export const he: Record<StringKey, HeEntry> = {
   'visibility.certificate': 'תעודה',
   'visibility.reason': 'סיבת השינוי',
   'visibility.apply': 'החלה',
+  'visibility.shown': 'מוצג',
+  'visibility.hidden': 'מוסתר',
   'visibility.hiddenNote': 'פריטים מוסתרים לא מוצגים למתאמנים ולצוות אחר',
 
   'certificate.add': 'הוספת תעודה',

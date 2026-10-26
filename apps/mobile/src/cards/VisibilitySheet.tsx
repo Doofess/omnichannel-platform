@@ -102,12 +102,14 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
 
   return (
     <View style={styles.box}>
-      <Text variant="title">{t('visibility.title')}</Text>
       <Text variant="muted">{t('visibility.hiddenNote')}</Text>
       {error ? <Banner kind="error" message={error} testID="visibility-error" /> : null}
       {rows.map((r) => (
         <View style={styles.row} key={r.key}>
           <Text style={styles.grow}>{r.label}</Text>
+          <Text variant="muted" testID={`vis-${r.key}-word`}>
+            {want(r) ? t('visibility.hidden') : t('visibility.shown')}
+          </Text>
           <Switch
             testID={`vis-${r.key}`}
             value={want(r)}

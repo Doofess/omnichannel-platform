@@ -147,6 +147,8 @@ describe('the section for the member trainer', () => {
     expect(screen.getByText(he('standing.stopped'))).toBeTruthy();
     expect(screen.getByText(new RegExp(errorMessage('NO_CREDIT', { lang: 'he', form: 'slash' })))).toBeTruthy();
     expect(screen.getByText(new RegExp(he('standing.skip.MEMBER_OVERLAP')))).toBeTruthy();
+    expect(screen.getByText(new RegExp('\u20668\u2069 בנובמבר \u20662026\u2069'))).toBeTruthy();
+    expect(screen.queryByText(new RegExp('2026-11-08'))).toBeNull();
   });
 
   it('add opens the form, edit opens it with the series, stop opens the sheet', async () => {
@@ -175,7 +177,7 @@ describe('the form', () => {
     await screen.findByTestId(`series-type-${T_PERSONAL}`);
     expect(screen.queryByTestId(`series-type-${T_CONSULT}`)).toBeNull();
     expect(screen.queryByTestId(`series-type-${T_COUPLES}`)).toBeNull();
-    expect(screen.getByTestId('series-save')).toBeDisabled();
+    expect(screen.getByTestId('series-save')).toBeEnabled();
     await pickSlot(0, 0, '19:00');
     await fireEvent.press(screen.getByTestId('slot-0-plus'));
     await fireEvent.press(screen.getByTestId('slot-add'));
@@ -277,7 +279,25 @@ describe('the form', () => {
     await screen.findByTestId('series-summary');
     expect(screen.getByText(he('standing.summaryBooked', { n: 2 }))).toBeTruthy();
     expect(screen.getByText(new RegExp(errorMessage('OUTSIDE_BRANCH_HOURS', { lang: 'he', form: 'slash' })))).toBeTruthy();
-    expect(screen.getByText(new RegExp('2026-11-15'))).toBeTruthy();
+    expect(screen.getByText(new RegExp('\u206615\u2069 בנובמבר \u20662026\u2069'))).toBeTruthy();
+    expect(screen.queryByText(new RegExp('2026-11-15'))).toBeNull();
+  });
+});
+
+describe('an incomplete weekly time explains on tap (D237)', () => {
+  it('shows the red line and sends nothing until every row has a day and a time', async () => {
+    mockApi.createSeries.mockResolvedValue(result());
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} />, asStaff('trainer'));
+    await screen.findByTestId(`series-type-${T_PERSONAL}`);
+    expect(screen.queryByTestId('series-rows-error')).toBeNull();
+    await fireEvent.press(screen.getByTestId('series-save'));
+    expect(screen.getByTestId('series-rows-error')).toHaveTextContent(he('standing.rowsIncomplete'));
+    expect(mockApi.createSeries).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('slot-0-day-0'));
+    await fireEvent.press(screen.getByTestId('slot-0-time-19:00'));
+    expect(screen.queryByTestId('series-rows-error')).toBeNull();
+    await fireEvent.press(screen.getByTestId('series-save'));
+    await waitFor(() => expect(mockApi.createSeries).toHaveBeenCalled());
   });
 });
 
@@ -303,6 +323,20 @@ describe('stopping', () => {
         { idempotencyKey: expect.any(String) },
       ),
     );
+  });
+
+  it('shows two large choice rows with an explanation each, keep checked by default', async () => {
+    await open();
+    const keep = screen.getByTestId('stop-booked-keep');
+    const cancel = screen.getByTestId('stop-booked-cancel');
+    expect(keep.props.accessibilityRole).toBe('radio');
+    expect(keep.props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+    expect(cancel.props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
+    expect(screen.getByText(he('standing.keepExplain'))).toBeTruthy();
+    expect(screen.getByText(he('standing.cancelExplain'))).toBeTruthy();
+    await fireEvent.press(cancel);
+    expect(screen.getByTestId('stop-booked-cancel').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+    expect(screen.getByTestId('stop-booked-keep').props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
   });
 
   it('cancels them when chosen, and a manager needs a reason', async () => {

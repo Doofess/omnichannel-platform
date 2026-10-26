@@ -228,3 +228,19 @@ it("a trainer sees the book button on their own trainee", async () => {
   await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('trainer'));
   expect(await screen.findByTestId('member-book')).toBeTruthy();
 });
+
+it('the membership expiry reads as words, not YYYY-MM-DD', async () => {
+  mockApi.member.mockResolvedValue(memberRecord({ membership_expires_on: '2026-11-03' }));
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  await screen.findByTestId('section-state');
+  expect(screen.getByText(new RegExp('\u20663\u2069 בנובמבר \u20662026\u2069'))).toBeTruthy();
+  expect(screen.queryByText(new RegExp('2026-11-03'))).toBeNull();
+});
+
+it('an inactive member gets no add-standing button', async () => {
+  mockApi.member.mockResolvedValue(memberRecord({ active: false, bookable: false }));
+  mockApi.standingSeries.mockResolvedValue([]);
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  await screen.findByTestId('section-standing');
+  expect(screen.queryByTestId('standing-add')).toBeNull();
+});

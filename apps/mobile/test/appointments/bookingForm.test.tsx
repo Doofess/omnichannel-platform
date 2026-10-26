@@ -767,3 +767,20 @@ it('keeps the week header and strip on screen while the next week loads', async 
     release!();
   });
 });
+
+it('a member row shows the couples count beside the workouts left', async () => {
+  mockApi.members.mockResolvedValue(
+    apptPage([
+      memberRecord({
+        id: M1,
+        display_name: 'Dana',
+        couple_id: 'c1',
+        couples_credit: { available: 2, expired_unused: 0, override_consumptions: 0 },
+      }),
+    ]),
+  );
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await screen.findByTestId(`member-${M1}`);
+  expect(screen.getByText(he('appointments.workoutsLeft', { n: 3 }))).toBeTruthy();
+  expect(screen.getByText(he('member.couplesLeft', { n: 2 }))).toBeTruthy();
+});

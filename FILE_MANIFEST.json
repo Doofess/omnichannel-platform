@@ -1585,8 +1585,8 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/home.tsx",
-      "bytes": 2093,
-      "sha256": "4f8cbcaeb89933ed2b7b1bda371665109b430c57dc6401b4bfd502ad4eddfde3"
+      "bytes": 2287,
+      "sha256": "b00c277381483b024371479a518e86f4afe74730ee920052258fc1d4da137a1c"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/inbox/[id].tsx",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 19085,
-      "sha256": "1140960704a3f98ecae8fd7fd4e62019415b854502b0ed928cb1748d5bee867e"
+      "bytes": 19424,
+      "sha256": "670131195328ada0ffcf205c290727ee562267f6ad56bb06479540c90a7f84b5"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 26295,
-      "sha256": "19d3aa684fd0cb425836ea2e5d03a789d62b184b25eac4892c2f754873005675"
+      "bytes": 26699,
+      "sha256": "e32ea275049ceaa950d09b09fa5ddadff50214ac86201c470457f28ba6e772e5"
     },
     {
       "path": "packages/strings/src/errors.ts",

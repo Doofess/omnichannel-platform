@@ -54,6 +54,18 @@ it('hiding the photo sends target photo with reason and expected_version', async
   expect(body).toEqual({ target: 'photo', hidden: true, reason: 'בקשת המאמן', expected_version: 2 });
 });
 
+it('each row says shown or hidden, and the word follows the switch', async () => {
+  await renderScreen(<VisibilitySheet card={card()} />, managerMe);
+  const row = (id: string) => screen.getByTestId(`vis-${id}-word`);
+  expect(row('card')).toHaveTextContent(he('visibility.shown'));
+  expect(row(`cert-${CERT}`)).toHaveTextContent(he('visibility.shown'));
+  await toggle('vis-card');
+  expect(row('card')).toHaveTextContent(he('visibility.hidden'));
+  expect(row(`cert-${CERT}`)).toHaveTextContent(he('visibility.shown'));
+  await toggle('vis-card', false);
+  expect(row('card')).toHaveTextContent(he('visibility.shown'));
+});
+
 it('certificate row sends certificate_id', async () => {
   mockApi.setVisibility.mockResolvedValue(card({ version: 3 }));
   await renderScreen(<VisibilitySheet card={card()} />, managerMe);

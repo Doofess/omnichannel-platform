@@ -70,7 +70,6 @@ export function CardEditor({
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [certError, setCertError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
@@ -138,12 +137,10 @@ export function CardEditor({
     if (!canSave) return;
     setSaving(true);
     setError(null);
-    setSaved(false);
     setServerLinkErrors({});
     try {
       const next = await save.saveCard(manager ? { ...draft, reason: reasonText } : draft);
       setSlots({ photo: { status: 'idle' }, background: { status: 'idle' } });
-      setSaved(true);
       onSaved?.(next);
       success(t('feedback.saved'));
     } catch (e) {
@@ -228,7 +225,6 @@ export function CardEditor({
   return (
     <View style={styles.box}>
       {error ? <Banner kind="error" message={error} testID="card-error" /> : null}
-      {saved ? <Banner kind="success" message={t('cardEdit.saved')} testID="card-saved" /> : null}
 
       {slotView('photo')}
       {slotView('background')}

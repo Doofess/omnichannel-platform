@@ -223,4 +223,5 @@ it('a saved card opens the saved window', async () => {
   await typeBio('חדש');
   await press('card-save');
   await expectSuccess(he('feedback.saved'));
+  expect(screen.queryByTestId('card-saved')).toBeNull();
 });

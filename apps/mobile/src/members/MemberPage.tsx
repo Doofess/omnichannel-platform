@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppointmentRow } from '../appointments/AppointmentRow';
 import { DayHeading } from '../calendar/DayHeading';
+import { useDateText } from '../calendar/dates';
 import { groupByDay } from '../calendar/group';
 import { useErrorText } from '../auth/errors';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -27,6 +28,7 @@ export function MemberPage({ id }: { id: string }) {
   const router = useRouter();
   const { t } = useLocale();
   const errorText = useErrorText();
+  const { long } = useDateText();
   const { role } = useActingRole();
   const query = useMember(id);
   const upcoming = useMemberUpcoming(id);
@@ -53,7 +55,7 @@ export function MemberPage({ id }: { id: string }) {
         </Text>
         {!member.active ? <Text>{t('appointments.memberInactive')}</Text> : null}
         {member.membership_expires_on ? (
-          <Text>{t('member.expires', { date: `⁦${member.membership_expires_on}⁩` })}</Text>
+          <Text>{t('member.expires', { date: long(member.membership_expires_on) })}</Text>
         ) : null}
       </View>
 

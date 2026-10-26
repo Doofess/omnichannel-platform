@@ -23,7 +23,14 @@ function Next() {
 function WorkoutsLeft() {
   const { t } = useLocale();
   const member = useOwnMember().data;
-  return member?.credit ? <Text>{t('appointments.workoutsLeft', { n: member.credit.available })}</Text> : null;
+  return (
+    <>
+      {member?.credit ? <Text>{t('appointments.workoutsLeft', { n: member.credit.available })}</Text> : null}
+      {member?.couple_id != null && member.couples_credit ? (
+        <Text>{t('member.couplesLeft', { n: member.couples_credit.available })}</Text>
+      ) : null}
+    </>
+  );
 }
 
 /** Home: a next-appointment card for members, trainers and consultants; the desk link for reception and managers. */

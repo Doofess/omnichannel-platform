@@ -86,4 +86,5 @@ it('a saved branch page opens the saved window', async () => {
   await fireEvent.changeText(await screen.findByTestId('info-address-he'), 'רחוב חדש 2');
   await press('info-save');
   await expectSuccess(he('feedback.saved'));
+  expect(screen.queryByTestId('info-saved')).toBeNull();
 });

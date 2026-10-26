@@ -14,6 +14,7 @@ import { useAppointmentTypes } from '../appointments/queries';
 import { useSubmit } from '../appointments/useSubmit';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
@@ -22,7 +23,6 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Screen } from '../ui/Screen';
-import { Segmented } from '../ui/Segmented';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
@@ -55,19 +55,61 @@ export function Step({ symbol, label, onPress, disabled, testID }: { symbol: str
   );
 }
 
+/** One large radio row: a bold title, then a line saying what it does. Checked rows get a border and a filled circle. */
+function ChoiceRow({
+  title,
+  explain,
+  checked,
+  onPress,
+  testID,
+}: {
+  title: string;
+  explain: string;
+  checked: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="radio"
+      accessibilityState={{ checked }}
+      onPress={onPress}
+      style={[
+        styles.choice,
+        { backgroundColor: colors.surface, borderColor: checked ? colors.text : colors.border, borderWidth: checked ? 2 : 1 },
+      ]}
+    >
+      <View style={[styles.radio, { borderColor: colors.text }]}>
+        {checked ? <View style={[styles.radioDot, { backgroundColor: colors.text }]} /> : null}
+      </View>
+      <View style={styles.grow}>
+        <Text style={styles.bold}>{title}</Text>
+        <Text variant="muted">{explain}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 function BookedChoice({ value, onChange, testID }: { value: Booked; onChange: (v: Booked) => void; testID: string }) {
   const { t } = useLocale();
   return (
-    <View style={styles.gap}>
+    <View style={styles.gap} accessibilityRole="radiogroup">
       <Text>{t('standing.bookedFuture')}</Text>
-      <Segmented<Booked>
-        testID={testID}
-        value={value}
-        onChange={onChange}
-        options={[
-          { value: 'keep', label: t('standing.keep') },
-          { value: 'cancel', label: t('standing.cancelBooked') },
-        ]}
+      <ChoiceRow
+        testID={`${testID}-keep`}
+        title={t('standing.keep')}
+        explain={t('standing.keepExplain')}
+        checked={value === 'keep'}
+        onPress={() => onChange('keep')}
+      />
+      <ChoiceRow
+        testID={`${testID}-cancel`}
+        title={t('standing.cancelBooked')}
+        explain={t('standing.cancelExplain')}
+        checked={value === 'cancel'}
+        onPress={() => onChange('cancel')}
       />
     </View>
   );
@@ -85,6 +127,7 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
   const { t, tAbout, lang } = useLocale();
   const errorText = useErrorText();
   const skipText = useSkipText();
+  const { long } = useDateText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   const member = useMember(memberId).data;
@@ -102,6 +145,7 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
   const [reasonError, setReasonError] = useState(false);
   const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [booked, setBooked] = useState<Booked>('keep');
+  const [rowsError, setRowsError] = useState(false);
   const [result, setResult] = useState<SeriesWriteResult | null>(null);
 
   const seeded = useRef(false);
@@ -142,10 +186,14 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
 
   const trimmed = reason.trim();
   const complete = rows.length >= 1 && rows.every((r) => r.weekday !== null && r.time !== null);
-  const ready = complete && !!chosenTypeId && !!profileId && (!seriesId || !!existing);
+  const ready = !!chosenTypeId && !!profileId && (!seriesId || !!existing);
 
   const save = async () => {
     if (!ready || !role || !chosenTypeId) return;
+    if (!complete) {
+      setRowsError(true);
+      return;
+    }
     if (role === 'manager' && !trimmed) {
       setReasonError(true);
       reasonRef.current?.focus();
@@ -174,7 +222,7 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
           ) : null}
           {skipped.map((o) => (
             <Text key={`${o.local_date}-${o.local_time}`} variant="muted">
-              {t('standing.skipped', { date: `⁦${o.local_date}⁩`, reason: skipText(o.reason, member.form_of_address) })}
+              {t('standing.skipped', { date: long(o.local_date), reason: skipText(o.reason, member.form_of_address) })}
             </Text>
           ))}
           <Button title={t('standing.done')} onPress={() => router.back()} testID="series-done" />
@@ -254,6 +302,11 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
           ) : null}
         </View>
       ))}
+      {rowsError && !complete ? (
+        <Text variant="danger" testID="series-rows-error">
+          {t('standing.rowsIncomplete')}
+        </Text>
+      ) : null}
       <Button
         title={t('standing.addSlot')}
         variant="secondary"
@@ -393,6 +446,11 @@ export function StopSeriesSheet({
 
 const styles = StyleSheet.create({
   gap: { gap: 8 },
+  grow: { flex: 1, gap: 4 },
+  bold: { fontWeight: '700' },
+  choice: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, padding: 12 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 12, height: 12, borderRadius: 6 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slot: { borderWidth: 1, borderRadius: 12, padding: 12 },
   minutes: { flexDirection: 'row', alignItems: 'center', gap: 12 },

@@ -73,3 +73,17 @@ it('manager home keeps the desk link and has no next card', async () => {
   expect(screen.queryByTestId('next-appointment')).toBeNull();
   await waitFor(() => expect(mockApi.appointments).not.toHaveBeenCalled());
 });
+
+it('a linked member also sees the couples workouts left', async () => {
+  await asRole('member');
+  mockApi.member.mockResolvedValue(
+    memberRecord({
+      credit: { available: 4, expired_unused: 0, override_consumptions: 0 },
+      couples_credit: { available: 2, expired_unused: 0, override_consumptions: 0 },
+      couple_id: 'c1',
+    }),
+  );
+  await renderScreen(<Home />, memberWithId);
+  await screen.findByText(he('appointments.workoutsLeft', { n: 4 }));
+  expect(await screen.findByText(he('member.couplesLeft', { n: 2 }))).toBeTruthy();
+});

@@ -58,7 +58,6 @@ function InfoForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
   const [slotError, setSlotError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const mediaLocked = !info.media_complete;
   const phoneOk = (name: PhoneName) => {
@@ -93,7 +92,6 @@ function InfoForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
     if (!canSave) return;
     setSaving(true);
     setError(null);
-    setSaved(false);
     // `background_media_id` is sent only when the manager changed it; omitting it keeps the stored background (ruling 2).
     const body: BranchInfoBody = {
       address_he: addressHe.trim(),
@@ -108,7 +106,6 @@ function InfoForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
     try {
       await save.saveInfo(body);
       setSlot({ status: 'idle' });
-      setSaved(true);
       success(t('feedback.saved'));
     } catch (e) {
       setError(errorText(e));
@@ -137,7 +134,6 @@ function InfoForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
   return (
     <View style={styles.box}>
       {error ? <Banner kind="error" message={error} testID="info-error" /> : null}
-      {saved ? <Banner kind="success" message={t('branchEdit.saved')} testID="info-saved" /> : null}
 
       <TextField label={t('branchEdit.addressHe')} value={addressHe} onChangeText={setAddressHe} maxLength={ADDRESS_MAX} testID="info-address-he" />
       <TextField label={t('branchEdit.addressEn')} value={addressEn} onChangeText={setAddressEn} maxLength={ADDRESS_MAX} testID="info-address-en" />

@@ -47,6 +47,7 @@ export function TeamList({
             style={styles.photo}
             onExpired={onImageExpired}
             accessibilityLabel={m.display_name}
+            fallbackName={m.display_name}
           />
           <View style={styles.texts}>
             <Text>{m.display_name}</Text>

@@ -61,6 +61,7 @@ export function CardView({
             style={[styles.photo, { borderColor: colors.bg }]}
             onExpired={onImageExpired}
             accessibilityLabel={card.display_name}
+            fallbackName={card.display_name}
             testID="card-photo"
           />
           <Text variant="title">{card.display_name}</Text>
