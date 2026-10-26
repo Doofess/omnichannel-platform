@@ -5,3 +5,4 @@ export * from './members.js';
 export * from './couples.js';
 export * from './profiles.js';
 export * from './appointments.js';
+export * from './standing.js';

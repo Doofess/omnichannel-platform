@@ -569,3 +569,96 @@ describe('appointment client (plan 18)', () => {
     expect(calls[0]!.url).toContain('from=2026-11-01T00%3A00%3A00%2B02%3A00');
   });
 });
+
+describe('appointment action client (plan 19)', () => {
+  const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+  const slots = [{ id: ID, weekday: 1, local_time: '19:00', duration_minutes: 60 }];
+  const series = {
+    id: ID,
+    version: 1,
+    member_id: ID,
+    member_name: 'Dana',
+    partner_member_id: null,
+    partner_name: null,
+    appointment_type_id: ID,
+    books_from: '2027-01-03',
+    state: 'active',
+    stop_reason: null,
+    slots,
+  };
+  const partner = { member_id: ID, display_name: 'Dana' };
+  const couple = { id: ID, member_a: partner, member_b: partner, linked_at: 'x', unlinked_at: null, version: 1 };
+  const memberCard = {
+    id: ID, branch_id: 'b1', display_name: 'Dana', form_of_address: null, phone_e164: '+972501234567', active: true,
+    membership_expires_on: null, membership_current: true, bookable: true, admission_state: 'registered',
+    assigned_trainer: null, credit: null, couples_credit: null, couple_id: null, partner: null, version: 1,
+  };
+  const wrap = (data: unknown, status = 200) => json({ data, request_id: 'r' }, status);
+
+  it('standingSeries unwraps the series array and sends the acting role', async () => {
+    const { client, calls } = setup(() => wrap({ series: [series] }));
+    const out = await client.standingSeries('b1', 'p1', 'trainer');
+    expect(out).toHaveLength(1);
+    expect(calls[0]!.init.method).toBe('GET');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/providers/p1/standing-series');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('trainer');
+  });
+
+  it('createSeries, changeSeries and stopSeries use their method and path with a key', async () => {
+    const { client, calls } = setup(() => wrap({ series, occurrences: [], cancelled: [] }));
+    const slot = { weekday: 1, local_time: '19:00' };
+    await client.createSeries('b1', 'p1', { member_id: ID, appointment_type_id: ID, slots: [slot] }, 'manager', { idempotencyKey: 'k1' });
+    await client.changeSeries('b1', 'p1', 's1', { expected_version: 1, slots: [slot] }, 'manager', { idempotencyKey: 'k2' });
+    await client.stopSeries('b1', 'p1', 's1', { expected_version: 2, booked_future: 'cancel' }, 'manager', { idempotencyKey: 'k3' });
+    expect(calls.map((c) => [c.init.method, new URL(c.url).pathname])).toEqual([
+      ['POST', '/api/v1/branches/b1/providers/p1/standing-series'],
+      ['PUT', '/api/v1/branches/b1/providers/p1/standing-series/s1'],
+      ['POST', '/api/v1/branches/b1/providers/p1/standing-series/s1/stop'],
+    ]);
+    expect(calls.map((c) => headers(c).get('idempotency-key'))).toEqual(['k1', 'k2', 'k3']);
+    expect(headers(calls[2]!).get('x-acting-role')).toBe('manager');
+  });
+
+  it('changeDuration PATCHes /duration and returns the appointment', async () => {
+    const appt = {
+      id: 'a1', branch_id: 'b1', member: { id: ID }, couple_id: null, partner_member_id: null, partner_display_name: null,
+      provider: { staff_id: ID, kind: 'trainer' }, type: { id: ID, name_he: 'x', name_en: null, color: '#ffd400' },
+      starts_at: '2026-11-01T07:00:00Z', ends_at: '2026-11-01T08:30:00Z', duration_minutes: 90, status: 'confirmed',
+      version: 2, history: false, allowed_actions: [],
+    };
+    const { client, calls } = setup(() => wrap(appt));
+    const out = await client.changeDuration('b1', 'a1', { duration_minutes: 90, expected_version: 1, confirmed: true, reason: 'r' }, 'trainer', { idempotencyKey: 'k' });
+    expect(out.duration_minutes).toBe(90);
+    expect(calls[0]!.init.method).toBe('PATCH');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/appointments/a1/duration');
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
+  });
+
+  it('couple, linkCouple and unlinkCouple', async () => {
+    const { client, calls } = setup(() => wrap(couple));
+    expect((await client.couple('b1', 'c1', 'consultant')).id).toBe(ID);
+    const { client: c2, calls: calls2 } = setup(() => wrap({ couple, members: [memberCard, memberCard] }, 201));
+    const r = await c2.linkCouple('b1', { member_ids: [ID, ID], expected_member_versions: [1, 1] }, 'consultant', { idempotencyKey: 'k1' });
+    expect(r.members).toHaveLength(2);
+    await c2.unlinkCouple('b1', 'c1', { reason: 'r', expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/couples/c1');
+    expect(calls2.map((c) => [c.init.method, new URL(c.url).pathname])).toEqual([
+      ['POST', '/api/v1/branches/b1/couples'],
+      ['POST', '/api/v1/branches/b1/couples/c1/unlink'],
+    ]);
+    expect(headers(calls2[1]!).get('idempotency-key')).toBe('k2');
+    expect(headers(calls2[1]!).get('x-acting-role')).toBe('manager');
+  });
+
+  it('reassignTrainer POSTs trainer-assignments', async () => {
+    const assignment = {
+      id: ID, member_id: ID, trainer_staff_id: ID, trainer_display_name: 'T', valid_from: '2027-01-03', valid_until: null, reason: 'r',
+    };
+    const { client, calls } = setup(() => wrap({ assignment, member: memberCard }));
+    const out = await client.reassignTrainer('b1', 'm1', { trainer_staff_id: ID, expected_member_version: 1, reason: 'r' }, 'consultant', { idempotencyKey: 'k' });
+    expect(out.assignment.trainer_staff_id).toBe(ID);
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/members/m1/trainer-assignments');
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
+  });
+});

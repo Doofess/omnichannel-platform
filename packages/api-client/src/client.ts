@@ -8,6 +8,8 @@ import {
   AuthConfiguration,
   BranchInfo,
   Certificate,
+  Couple,
+  CoupleResult,
   DeskDecision,
   DeskRequestList,
   DeskRequestOpened,
@@ -25,6 +27,9 @@ import {
   Preferences,
   Provider,
   Problem,
+  ReassignResult,
+  SeriesList,
+  SeriesWriteResult,
   StaffCard,
   TeamMember,
   UploadResult,
@@ -32,7 +37,15 @@ import {
   type AppointmentListQuery,
   type BookBody,
   type CancelBody,
+  type ChangeSeriesBody,
+  type CreateSeriesBody,
+  type DurationBody,
+  type LinkCoupleBody,
   type MoveBody,
+  type ReassignBody,
+  type StandingSeries,
+  type StopSeriesBody,
+  type UnlinkCoupleBody,
   type OverlapConflict,
   type BranchGalleryBody,
   type BranchInfoBody,
@@ -229,6 +242,7 @@ export function createApiClient(o: ApiClientOptions) {
   const write = <S extends z.ZodType>(method: string, path: string, schema: S, body: unknown, role: ActingRole, m?: Mutation) =>
     one(method, path, schema, { body, mutation: m, mutating: true, role });
   const apptPath = (b: string, id: string, rest = '') => `/branches/${e(b)}/appointments/${e(id)}${rest}`;
+  const seriesPath = (b: string, profile: string, rest = '') => `/branches/${e(b)}/providers/${e(profile)}/standing-series${rest}`;
   /** `?a=1&b=2` from the defined values of q, or an empty string. */
   const qs = (q?: object): string => {
     const entries = Object.entries(q ?? {})
@@ -395,5 +409,37 @@ export function createApiClient(o: ApiClientOptions) {
       write('POST', apptPath(branchId, id, '/move'), Appointment, b, role, m),
     cancelAppointment: (branchId: string, id: string, b: CancelBody, role: ActingRole, m?: Mutation): Promise<Appointment> =>
       write('POST', apptPath(branchId, id, '/cancel'), Appointment, b, role, m),
+
+    // Duration, couples, trainer reassignment and standing weekly times (plan 19).
+    changeDuration: (branchId: string, id: string, b: DurationBody, role: ActingRole, m?: Mutation): Promise<Appointment> =>
+      write('PATCH', apptPath(branchId, id, '/duration'), Appointment, b, role, m),
+    couple: (branchId: string, coupleId: string, role: ActingRole): Promise<Couple> =>
+      one('GET', `/branches/${e(branchId)}/couples/${e(coupleId)}`, Couple, { role }),
+    linkCouple: (branchId: string, b: LinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
+      write('POST', `/branches/${e(branchId)}/couples`, CoupleResult, b, role, m),
+    unlinkCouple: (branchId: string, coupleId: string, b: UnlinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
+      write('POST', `/branches/${e(branchId)}/couples/${e(coupleId)}/unlink`, CoupleResult, b, role, m),
+    reassignTrainer: (branchId: string, memberId: string, b: ReassignBody, role: ActingRole, m?: Mutation): Promise<ReassignResult> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/trainer-assignments`, ReassignResult, b, role, m),
+    standingSeries: async (branchId: string, profileId: string, role: ActingRole): Promise<StandingSeries[]> =>
+      (await one('GET', seriesPath(branchId, profileId), SeriesList, { role })).series,
+    createSeries: (branchId: string, profileId: string, b: CreateSeriesBody, role: ActingRole, m?: Mutation): Promise<SeriesWriteResult> =>
+      write('POST', seriesPath(branchId, profileId), SeriesWriteResult, b, role, m),
+    changeSeries: (
+      branchId: string,
+      profileId: string,
+      seriesId: string,
+      b: ChangeSeriesBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<SeriesWriteResult> => write('PUT', seriesPath(branchId, profileId, `/${e(seriesId)}`), SeriesWriteResult, b, role, m),
+    stopSeries: (
+      branchId: string,
+      profileId: string,
+      seriesId: string,
+      b: StopSeriesBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<SeriesWriteResult> => write('POST', seriesPath(branchId, profileId, `/${e(seriesId)}/stop`), SeriesWriteResult, b, role, m),
   };
 }

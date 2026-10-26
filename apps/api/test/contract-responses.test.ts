@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   ADMISSION_STATES,
   AdmissionResult,
+  Appointment,
+  Assignment,
   AuthConfiguration,
+  Couple,
   CreatePackageBody,
   CreditEntry,
+  DurationBody,
   ExtendExpiryBody,
   Me,
   Member,
   MeBranch,
+  ReassignResult,
   RegisterMemberBody,
   Notification,
   NOTIFICATION_KINDS,
@@ -24,6 +29,10 @@ import {
   Preferences,
   Problem,
   SessionTokens,
+  SeriesList,
+  StandingOccurrence,
+  StandingSeries,
+  StandingSlot,
   STAFF_ROLES,
 } from '@omni/api-contract';
 import { owner } from '../../../tests/integration/db/support/db.js';
@@ -40,6 +49,7 @@ import {
   type Actor,
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { assignTrainer, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
 import { newUser, testApp, tokenFor } from './support/harness.js';
 
 // The contract package describes what the API sends and accepts. Here every in-scope route is called once on its
@@ -350,5 +360,95 @@ describe('member routes', () => {
     expect(extended.data.expires_on).toBeNull();
     await invalid(await send('POST', `${base}/packages/${pkgId}/extend-expiry`, mgr, { expires_on: null, expected_version: extended.data.version }, { role: 'manager' }));
     await invalid(await send('POST', `${base}/packages`, mgr, { count: 0, expected_member_version: 1 }, { role: 'manager' }));
+  });
+});
+
+describe('appointment action routes (plan 19)', () => {
+  let w: BookingWorld;
+  beforeAll(async () => {
+    w = await seedBookingWorld();
+  }, 120_000);
+
+  const seriesStrict = StandingSeries.extend({
+    slots: z.array(StandingSlot.strict()),
+    occurrences: z.array(StandingOccurrence.strict()).optional(),
+  }).strict();
+  const coupleStrict = Couple.extend({ member_a: Couple.shape.member_a.strict(), member_b: Couple.shape.member_b.strict() }).strict();
+  const asRole = (a: Actor, role: string, path: string, method = 'GET', body?: unknown) =>
+    tokenFor(a).then((t) => send(method, `/branches/${w.b.branchId}/${path}`, t, body, { role }));
+
+  it('standing series: create, list, change and stop parse with the strict contract', async () => {
+    const profile = `providers/${w.profA}/standing-series`;
+    const slot = { weekday: 1, local_time: '10:00' };
+    const created = await parsed(
+      await asRole(w.trainerA, 'trainer', profile, 'POST', { member_id: w.mA.memberId, appointment_type_id: w.typeT, slots: [slot] }),
+      201,
+      Ok(z.object({ series: seriesStrict, occurrences: z.array(StandingOccurrence.strict()) }).strict()),
+    );
+    expect(created.data.series).toMatchObject({ member_id: w.mA.memberId, state: 'active' });
+    expect(created.data.series.slots).toHaveLength(1);
+    const id = created.data.series.id;
+
+    const listed = await parsed(await asRole(w.trainerA, 'trainer', profile), 200, Ok(SeriesList.extend({ series: z.array(seriesStrict) }).strict()));
+    expect(listed.data.series.map((s) => s.id)).toContain(id);
+
+    const changed = await parsed(
+      await asRole(w.trainerA, 'trainer', `${profile}/${id}`, 'PUT', { expected_version: created.data.series.version, slots: [{ ...slot, local_time: '11:00' }] }),
+      200,
+      Ok(z.object({ series: seriesStrict, occurrences: z.array(StandingOccurrence.strict()), cancelled: z.array(z.string()) }).strict()),
+    );
+    expect(changed.data.series.slots[0]!.local_time).toBe('11:00');
+
+    const stopped = await parsed(
+      await asRole(w.trainerA, 'trainer', `${profile}/${id}/stop`, 'POST', { expected_version: changed.data.series.version, booked_future: 'keep' }),
+      200,
+      Ok(z.object({ series: seriesStrict, cancelled: z.array(z.string()) }).strict()),
+    );
+    expect(stopped.data.series.state).toBe('stopped');
+  });
+
+  it('couple link, read and unlink, and a trainer reassignment parse with the strict contract', async () => {
+    const x = (await seedMemberActor(w.b)) as MemberPerson;
+    const y = (await seedMemberActor(w.b)) as MemberPerson;
+    await assignTrainer(w.b, x.memberId, w.trainerA.staffId);
+    await assignTrainer(w.b, y.memberId, w.trainerA.staffId);
+    const version = async (m: MemberPerson) =>
+      (await parsed(await asRole(w.consultant, 'consultant', `members/${m.memberId}`), 200, Ok(strict.member))).data.version;
+    const result = z.object({ couple: coupleStrict, members: z.tuple([strict.member, strict.member]) }).strict();
+    const linked = await parsed(
+      await asRole(w.consultant, 'consultant', 'couples', 'POST', {
+        member_ids: [x.memberId, y.memberId],
+        expected_member_versions: [await version(x), await version(y)],
+      }),
+      201,
+      Ok(result),
+    );
+    const read = await parsed(await asRole(w.consultant, 'consultant', `couples/${linked.data.couple.id}`), 200, Ok(coupleStrict));
+    expect(read.data.id).toBe(linked.data.couple.id);
+    const unlinked = await parsed(
+      await asRole(w.consultant, 'consultant', `couples/${read.data.id}/unlink`, 'POST', { reason: 'stopped together', expected_version: read.data.version }),
+      200,
+      Ok(result),
+    );
+    expect(unlinked.data.couple.unlinked_at).not.toBeNull();
+
+    const reassigned = await parsed(
+      await asRole(w.consultant, 'consultant', `members/${x.memberId}/trainer-assignments`, 'POST', {
+        trainer_staff_id: w.trainerB.staffId,
+        expected_member_version: await version(x),
+        reason: 'new trainer',
+      }),
+      200,
+      Ok(ReassignResult.extend({ assignment: Assignment.strict(), member: strict.member }).strict()),
+    );
+    expect(reassigned.data.assignment.trainer_staff_id).toBe(w.trainerB.staffId);
+  });
+
+  it('a duration change returns the Appointment', async () => {
+    const [row] = await owner`select version::int as v from app.appointments where id = ${w.appts.aMine}`;
+    const body = { duration_minutes: 90, expected_version: row!['v'], confirmed: true, reason: 'longer session' };
+    const out = await parsed(await asRole(w.trainerA, 'trainer', `appointments/${w.appts.aMine}/duration`, 'PATCH', body), 200, Ok(Appointment));
+    expect(out.data).toMatchObject({ id: w.appts.aMine, duration_minutes: 90 });
+    expect(DurationBody.safeParse(body).success).toBe(true);
   });
 });

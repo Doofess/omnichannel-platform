@@ -7,6 +7,9 @@ import {
   BranchInfo,
   BranchInfoBody,
   CancelBody,
+  ChangeSeriesBody,
+  CreateSeriesBody,
+  DurationBody,
   DeskDecision,
   DeskRequestBody,
   DeskRequestList,
@@ -23,7 +26,12 @@ import {
   Problem,
   StaffCard,
   SignoutBody,
+  SeriesList,
+  SeriesWriteResult,
   SignupProfileBody,
+  StandingSeries,
+  StandingSlotBody,
+  StopSeriesBody,
 } from '../src/index.js';
 
 const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
@@ -284,5 +292,53 @@ describe('appointment contract (plan 18)', () => {
     expect(CancelBody.safeParse({ ...b, confirmed: false }).success).toBe(false);
     expect(CancelBody.safeParse(b).success).toBe(false);
     expect(CancelBody.safeParse({ ...b, confirmed: true }).success).toBe(true);
+  });
+});
+
+describe('standing series, duration (plan 19)', () => {
+  const dur = { duration_minutes: 60, expected_version: 1, confirmed: true, reason: 'longer' };
+  const slot = { weekday: 1, local_time: '19:00' };
+  const series = {
+    id: ID,
+    version: 1,
+    member_id: ID,
+    member_name: null,
+    partner_member_id: null,
+    partner_name: null,
+    appointment_type_id: ID,
+    books_from: '2027-01-03',
+    state: 'active',
+    stop_reason: null,
+    slots: [{ id: ID, weekday: 1, local_time: '19:00', duration_minutes: 60 }],
+  };
+  it('DurationBody rejects 50 and 255, an unknown key and confirmed false', () => {
+    expect(DurationBody.safeParse(dur).success).toBe(true);
+    expect(DurationBody.safeParse({ ...dur, duration_minutes: 50 }).success).toBe(false);
+    expect(DurationBody.safeParse({ ...dur, duration_minutes: 255 }).success).toBe(false);
+    expect(DurationBody.safeParse({ ...dur, extra: 1 }).success).toBe(false);
+    expect(DurationBody.safeParse({ ...dur, confirmed: false }).success).toBe(false);
+  });
+  it('StandingSlotBody rejects weekday 7 and local_time 7:00', () => {
+    expect(StandingSlotBody.safeParse(slot).success).toBe(true);
+    expect(StandingSlotBody.safeParse({ ...slot, weekday: 7 }).success).toBe(false);
+    expect(StandingSlotBody.safeParse({ ...slot, local_time: '7:00' }).success).toBe(false);
+  });
+  it('the series request bodies accept a minimal body and reject an unknown key', () => {
+    const create = { member_id: ID, appointment_type_id: ID, slots: [slot] };
+    expect(CreateSeriesBody.safeParse(create).success).toBe(true);
+    expect(CreateSeriesBody.safeParse({ ...create, extra: 1 }).success).toBe(false);
+    const change = { expected_version: 1, slots: [slot], booked_future: 'keep' };
+    expect(ChangeSeriesBody.safeParse(change).success).toBe(true);
+    expect(ChangeSeriesBody.safeParse({ ...change, booked_future: 'drop' }).success).toBe(false);
+    expect(ChangeSeriesBody.safeParse({ ...change, extra: 1 }).success).toBe(false);
+    expect(StopSeriesBody.safeParse({ expected_version: 1 }).success).toBe(true);
+    expect(StopSeriesBody.safeParse({ expected_version: 1, extra: 1 }).success).toBe(false);
+  });
+  it('responses accept an unknown outcome and state', () => {
+    const occ = { local_date: '2027-01-04', local_time: '19:00', outcome: 'paused' };
+    const s = { ...series, state: 'archived', occurrences: [occ] };
+    expect(StandingSeries.safeParse(s).success).toBe(true);
+    expect(SeriesList.safeParse({ series: [s] }).success).toBe(true);
+    expect(SeriesWriteResult.safeParse({ series, occurrences: [occ], cancelled: [ID] }).success).toBe(true);
   });
 });
