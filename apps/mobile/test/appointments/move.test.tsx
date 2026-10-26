@@ -82,6 +82,7 @@ it("move asks the provider's free time for the appointment's duration, without m
       provider_staff_id: 's1',
       appointment_type_id: 't1',
       duration_minutes: 90,
+      exclude_appointment_id: 'a1',
     }),
   );
   for (const c of mockApi.availability.mock.calls) expect(c[2]).not.toHaveProperty('member_id');

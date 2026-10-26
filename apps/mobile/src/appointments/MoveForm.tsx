@@ -69,6 +69,7 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   const availability = useQuery({
     // No member_id: a moved session keeps its credit (D138), and with member_id the server would hide every time
     // the member could not fund with a new workout. The server still checks overlaps and hours on the move itself.
+    // exclude_appointment_id lets the appointment's own current time count as free (ruling 12).
     queryKey: apptKeys.availability(branchId, role, providerId, typeId, null, from, duration),
     enabled: role !== null,
     queryFn: () =>
@@ -78,6 +79,7 @@ export function MoveForm({ appt }: { appt: Appointment }) {
         from,
         to,
         duration_minutes: duration,
+        exclude_appointment_id: appt.id,
       }),
     staleTime: 0,
   });

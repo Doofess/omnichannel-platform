@@ -38,7 +38,7 @@ type Row = { weekday: number | null; time: string | null; minutes: number | null
 type Booked = 'keep' | 'cancel';
 
 /** A round − or + button; the label is for screen readers. */
-function Step({ symbol, label, onPress, disabled, testID }: { symbol: string; label: string; onPress: () => void; disabled: boolean; testID: string }) {
+export function Step({ symbol, label, onPress, disabled, testID }: { symbol: string; label: string; onPress: () => void; disabled: boolean; testID: string }) {
   const { colors } = useTheme();
   return (
     <Pressable

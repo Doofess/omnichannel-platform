@@ -8,9 +8,10 @@ import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId, memberWithId } from './fixtures';
 
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
-  useRouter: () => ({ push: jest.fn(), back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn() }),
 }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
@@ -29,6 +30,7 @@ async function asRole(role: 'member' | 'trainer') {
 
 beforeEach(() => {
   resetMocks();
+  mockPush.mockReset();
   open.mockReset();
   open.mockResolvedValue(undefined as never);
 });
@@ -145,4 +147,61 @@ it('cancel needs a reason', async () => {
   expect(screen.getByTestId('cancel-confirm')).toBeDisabled();
   await fireEvent.changeText(screen.getByTestId('cancel-reason'), 'x');
   expect(screen.getByTestId('cancel-confirm')).not.toBeDisabled();
+});
+
+describe('hand-off and duration actions', () => {
+  const workout = (over: Record<string, unknown> = {}) =>
+    appt('a1', START, { allowed_actions: ['move', 'duration', 'cancel'], ...over });
+  const consultant = (over: Record<string, unknown> = {}) =>
+    workout({ provider: { staff_id: 's1', display_name: 'Noa', kind: 'consultant' }, ...over });
+  const withRole = async (role: 'trainer' | 'manager' | 'receptionist' | 'consultant', data: unknown) => {
+    await asRole(role as never);
+    mockApi.appointment.mockResolvedValue(data);
+    const roles = [role];
+    await renderScreen(<AppointmentDetail id="a1" />, {
+      ...memberTrainerWithId,
+      branches: [{ ...memberTrainerWithId.branches[0]!, staff_roles: roles }],
+    });
+    await screen.findByText('אימון אישי');
+  };
+
+  it('a trainer sees the hand-off action on a workout session and it opens the hand-off screen', async () => {
+    await withRole('trainer', workout());
+    await fireEvent.press(screen.getByTestId('handoff-open'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/handoff/a1');
+    expect(screen.getByText(he('handoff.action'))).toBeTruthy();
+    expect(he('handoff.action')).toBe('העברה למאמן אחר');
+  });
+
+  it('a manager sees the hand-off action', async () => {
+    await withRole('manager', workout());
+    expect(screen.getByTestId('handoff-open')).toBeTruthy();
+  });
+
+  it('no hand-off for a consultant meeting, a receptionist, or without move allowed', async () => {
+    await withRole('manager', consultant());
+    expect(screen.queryByTestId('handoff-open')).toBeNull();
+  });
+
+  it('no hand-off for a receptionist', async () => {
+    await withRole('receptionist', workout());
+    expect(screen.queryByTestId('handoff-open')).toBeNull();
+  });
+
+  it('no hand-off without move in allowed_actions', async () => {
+    await withRole('trainer', workout({ allowed_actions: ['duration', 'cancel'] }));
+    expect(screen.queryByTestId('handoff-open')).toBeNull();
+  });
+
+  it('the duration action shows only with duration allowed and opens the sheet', async () => {
+    await withRole('trainer', workout());
+    await fireEvent.press(screen.getByTestId('duration-open'));
+    await screen.findByTestId('duration-sheet');
+    expect(he('duration.action')).toBe('שינוי משך');
+  });
+
+  it('no duration action without duration allowed', async () => {
+    await withRole('trainer', workout({ allowed_actions: ['move', 'cancel'] }));
+    expect(screen.queryByTestId('duration-open')).toBeNull();
+  });
 });

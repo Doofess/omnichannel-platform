@@ -13,6 +13,7 @@ import { Ltr } from '../ui/Ltr';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
 import { CancelSheet } from './CancelSheet';
+import { DurationSheet } from './DurationSheet';
 import { apptKeys, useAppointment } from './queries';
 import { formatDayHeader, formatRange, localDate } from './time';
 
@@ -27,6 +28,7 @@ export function AppointmentDetail({ id }: { id: string }) {
   const query = useAppointment(id);
   const appt = query.data;
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [durationOpen, setDurationOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [opened, setOpened] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -74,6 +76,9 @@ export function AppointmentDetail({ id }: { id: string }) {
 
   const typeName = lang === 'en' ? (appt.type.name_en ?? appt.type.name_he) : appt.type.name_he;
   const couple = appt.partner_member_id !== null;
+  // Hand-off (D136): a trainer or manager, a workout session (trainer provider) and move allowed. Never a receptionist.
+  const handoff =
+    (role === 'trainer' || role === 'manager') && appt.provider.kind === 'trainer' && allowed.includes('move');
   const credit = appt.credit;
   const creditLine = credit
     ? credit.returned
@@ -175,6 +180,34 @@ export function AppointmentDetail({ id }: { id: string }) {
           onPress={() => router.push(`/(tabs)/appointments/move/${appt.id}`)}
           testID="move-open"
         />
+      ) : null}
+
+      {handoff ? (
+        <Button
+          title={t('handoff.action')}
+          variant="secondary"
+          onPress={() => router.push(`/(tabs)/appointments/handoff/${appt.id}`)}
+          testID="handoff-open"
+        />
+      ) : null}
+
+      {allowed.includes('duration') ? (
+        <>
+          <Button
+            title={t('duration.action')}
+            variant="secondary"
+            onPress={() => setDurationOpen(true)}
+            testID="duration-open"
+          />
+          {durationOpen ? (
+            <DurationSheet
+              appt={appt}
+              visible
+              onClose={() => setDurationOpen(false)}
+              onDone={() => setDurationOpen(false)}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {allowed.includes('cancel') ? (
