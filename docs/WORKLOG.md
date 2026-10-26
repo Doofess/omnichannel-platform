@@ -771,7 +771,7 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 
 ## 2026-10-26 — Claude: plan 18 review fixes and gate
 
-**Changed:** `apps/mobile/src/appointments/MoveForm.tsx`, `apps/mobile/src/appointments/StaffCalendar.tsx`, `apps/mobile/src/ui/Sheet.tsx`, mobile tests (4a67531); `apps/mobile/test/` session and tabs router tests (9d6071c).
+**Changed:** `apps/mobile/src/appointments/{MoveForm,StaffCalendar,DayTimeline}.tsx`, `apps/mobile/src/ui/Sheet.tsx`, `apps/mobile/test/appointments/{move,staffCalendar}.test.tsx`, `apps/mobile/test/ui.test.tsx` (4a67531); `apps/mobile/test/{session,apiSessionEnd}.test.tsx`, `apps/mobile/test/tabs/tabsRouter.test.tsx` (9d6071c); `FILE_MANIFEST.json`.
 
 **Decision source:** fixes for the Opus whole-branch review; the rulings and 13 deferred minors are listed in PR #31's body (Claude's, not user-confirmed).
 
