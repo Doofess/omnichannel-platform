@@ -130,15 +130,15 @@ apps/mobile/test/members/*.test.ts(x), apps/mobile/test/appointments/{handoff,du
 **Interfaces:**
 - Produces: query param `exclude_appointment_id` (uuid). Staff only. The appointment must be visible to the viewer (else `NOT_FOUND`); when it is confirmed and its `provider_staff_id` equals `provider_staff_id`, its exact `[starts_at, ends_at)` range is removed from `busy` before `freeWindows`. For another provider it changes nothing. A member sending it gets `INVALID_REQUEST` on field `exclude_appointment_id`.
 
-- [ ] **Step 1: Write the failing tests** in `booking-read.test.ts`, reusing the world and helpers already in that describe:
+- [x] **Step 1: Write the failing tests** in `booking-read.test.ts`, reusing the world and helpers already in that describe:
   - `it('exclude_appointment_id frees the appointment's own range for its provider')`: book a 60-minute session 10:00–11:00 in a free window 09:00–13:00; without the param no start in [09:30, 10:30] is offered for 60 minutes; with it, 09:30, 10:00 and 10:30 are offered.
   - `it('exclude_appointment_id for another provider changes nothing')`: same session; availability of a second trainer with the param equals the response without it.
   - `it('exclude_appointment_id from a member is INVALID_REQUEST')`: `problem.code === 'INVALID_REQUEST'` and the field is `exclude_appointment_id`.
   - `it('an unknown exclude_appointment_id is NOT_FOUND')`: `randomUUID()` → 404 `NOT_FOUND`.
-- [ ] **Step 2: Run** `npx supabase db reset >/dev/null 2>&1; npx vitest run --project api apps/api/test/booking-read.test.ts -t exclude` — expect 4 FAIL.
-- [ ] **Step 3: Implement** in the route: parse with `uuidParam(q, 'exclude_appointment_id')`; reject for members with `invalid('exclude_appointment_id', 'Not allowed for a member.')`; load the row with `getAppointment(tx, id, now)` from `apps/api/src/booking/load.ts:648` (RLS-respecting, as `move.ts` uses it); `NOT_FOUND` when absent; filter `busy` by exact instant equality when the row is confirmed and same provider. Add the param to the client's `availability` query type.
-- [ ] **Step 4: Run** the four tests, then the whole file — expect PASS. Client test: `availability` with `exclude_appointment_id` puts it in the query string.
-- [ ] **Step 5: Commit** `feat(api): availability can exclude the appointment being moved`.
+- [x] **Step 2: Run** `npx supabase db reset >/dev/null 2>&1; npx vitest run --project api apps/api/test/booking-read.test.ts -t exclude` — expect 4 FAIL.
+- [x] **Step 3: Implement** in the route: parse with `uuidParam(q, 'exclude_appointment_id')`; reject for members with `invalid('exclude_appointment_id', 'Not allowed for a member.')`; load the row with `getAppointment(tx, id, now)` from `apps/api/src/booking/load.ts:648` (RLS-respecting, as `move.ts` uses it); `NOT_FOUND` when absent; filter `busy` by exact instant equality when the row is confirmed and same provider. Add the param to the client's `availability` query type.
+- [x] **Step 4: Run** the four tests, then the whole file — expect PASS. Client test: `availability` with `exclude_appointment_id` puts it in the query string.
+- [x] **Step 5: Commit** `feat(api): availability can exclude the appointment being moved`.
 
 ### Task 2: Contracts and the typed client
 
@@ -162,11 +162,11 @@ apps/mobile/test/members/*.test.ts(x), apps/mobile/test/appointments/{handoff,du
   - `standingSeries(branchId, profileId, role): Promise<StandingSeries[]>`; `createSeries(branchId, profileId, b, role, m)`, `changeSeries(branchId, profileId, seriesId, b, role, m)`, `stopSeries(branchId, profileId, seriesId, b, role, m)`: `Promise<SeriesWriteResult>`
   - `appointments` already takes `member_id` (`AppointmentListQuery`, `appointments.ts:160`); no change.
 
-- [ ] **Step 1: Write the failing contract tests:** each request schema rejects an unknown key and accepts a minimal valid body; `DurationBody` rejects 50 and 255; `StandingSlotBody` rejects weekday 7 and `local_time: '7:00'`; responses accept an unknown `outcome` value.
-- [ ] **Step 2: Write the failing client tests:** each method's method, path, `Idempotency-Key` on writes, acting-role header, and parsed result, against the existing fetch stub.
-- [ ] **Step 3: Write the failing API response tests** in `contract-responses.test.ts`: create a series for a seeded trainer/trainee, list it, change it, stop it; link and read a couple; reassign; change a duration — each response parses with the new strict-enough contract (`Ok(SeriesList)`, `Ok(SeriesWriteResult)`, `Ok(Couple)`, `Ok(CoupleResult)`, `Ok(ReassignResult)`, `Ok(Appointment)`).
-- [ ] **Step 4: Run all three** — expect FAIL. **Implement** the schemas and methods. **Run** — expect PASS.
-- [ ] **Step 5: Commit** `feat(contract): standing series, duration and couple client methods`.
+- [x] **Step 1: Write the failing contract tests:** each request schema rejects an unknown key and accepts a minimal valid body; `DurationBody` rejects 50 and 255; `StandingSlotBody` rejects weekday 7 and `local_time: '7:00'`; responses accept an unknown `outcome` value.
+- [x] **Step 2: Write the failing client tests:** each method's method, path, `Idempotency-Key` on writes, acting-role header, and parsed result, against the existing fetch stub.
+- [x] **Step 3: Write the failing API response tests** in `contract-responses.test.ts`: create a series for a seeded trainer/trainee, list it, change it, stop it; link and read a couple; reassign; change a duration — each response parses with the new strict-enough contract (`Ok(SeriesList)`, `Ok(SeriesWriteResult)`, `Ok(Couple)`, `Ok(CoupleResult)`, `Ok(ReassignResult)`, `Ok(Appointment)`).
+- [x] **Step 4: Run all three** — expect FAIL. **Implement** the schemas and methods. **Run** — expect PASS.
+- [x] **Step 5: Commit** `feat(contract): standing series, duration and couple client methods`.
 
 ### Task 3: Members screen, member page, change trainer
 
@@ -179,11 +179,11 @@ apps/mobile/test/members/*.test.ts(x), apps/mobile/test/appointments/{handoff,du
 - Produces: `memberKeys = { one(branchId, id, role), upcoming(branchId, id, role), couple(branchId, coupleId, role), series(branchId, profileId, role) }` with first elements `'member'`, `'appointments'`, `'couple'`, `'standing'`. Hooks `useMember(id)`, `useMemberUpcoming(id)`, `useCouple(coupleId | null)`, `useTrainerProfile(staffId | null): string | null` (the enabled `trainer` profile id from `useProviders()`), `useStandingSeries(profileId | null, enabled: boolean)`.
 - Produces: `MemberSearch` prop `disabledReason`. Route `/(tabs)/appointments/member/{id}`.
 
-- [ ] **Step 1: Failing tests (`memberPage.test.tsx`):** sections render in ruling 2's order for a manager; "לא פעיל" shows for `active: false`; couples count shows only when `couples_credit` is set; upcoming rows open `/(tabs)/appointments/{id}`; "קביעת תור" pushes the book route with `memberId`; the calendar header button is absent for the member role; tapping the member name on a staff detail opens the member page.
-- [ ] **Step 2: Failing tests (`reassign.test.tsx`):** button shown to consultant and manager only; trainer list excludes the current trainer; the D224 note shows only for a linked member; a send carries `trainer_staff_id`, `expected_member_version`, `reason`; `VERSION_CONFLICT` refetches the member, keeps reason and choice (Review Focus 1); success invalidates `['member']` and `['members']` (Review Focus 2).
-- [ ] **Step 3: Run** — FAIL. **Implement.** `book.tsx` and `BookingForm` accept `memberId` and preselect it after loading the member.
-- [ ] **Step 4: Run** the mobile suite — PASS.
-- [ ] **Step 5: Commit** `feat(mobile): member page and trainer change`.
+- [x] **Step 1: Failing tests (`memberPage.test.tsx`):** sections render in ruling 2's order for a manager; "לא פעיל" shows for `active: false`; couples count shows only when `couples_credit` is set; upcoming rows open `/(tabs)/appointments/{id}`; "קביעת תור" pushes the book route with `memberId`; the calendar header button is absent for the member role; tapping the member name on a staff detail opens the member page.
+- [x] **Step 2: Failing tests (`reassign.test.tsx`):** button shown to consultant and manager only; trainer list excludes the current trainer; the D224 note shows only for a linked member; a send carries `trainer_staff_id`, `expected_member_version`, `reason`; `VERSION_CONFLICT` refetches the member, keeps reason and choice (Review Focus 1); success invalidates `['member']` and `['members']` (Review Focus 2).
+- [x] **Step 3: Run** — FAIL. **Implement.** `book.tsx` and `BookingForm` accept `memberId` and preselect it after loading the member.
+- [x] **Step 4: Run** the mobile suite — PASS.
+- [x] **Step 5: Commit** `feat(mobile): member page and trainer change`.
 
 ### Task 4: Partner link and unlink, standing weekly times
 
@@ -196,11 +196,11 @@ apps/mobile/test/members/*.test.ts(x), apps/mobile/test/appointments/{handoff,du
 - Consumes: Task 2 client methods; Task 3 hooks and `disabledReason`.
 - Produces: `formatSlot(slot: { weekday: number; local_time: string; duration_minutes: number }, t): string`; `gridTimes(): string[]` (`'06:00'`…`'22:30'`, 34 entries); `clampMinutes(n: number): number` (15–240, multiple of 15).
 
-- [ ] **Step 1: Failing pure tests (`slots.test.ts`):** `gridTimes()` has 34 entries from `06:00` to `22:30`; `clampMinutes(10) === 15`, `clampMinutes(250) === 240`; `formatSlot({ weekday: 0, local_time: '19:00', duration_minutes: 60 })` is "יום א׳ 19:00 · 60 דקות" in Hebrew and starts with "Sun" in English, with the jest timezone set to `Europe/London` (Review Focus 5).
-- [ ] **Step 2: Failing tests (`partner.test.tsx`):** link button for consultant and manager only and only with an assigned trainer; the search is narrowed by `assigned_trainer_id`; self, linked and inactive members are disabled with a word; confirm sends both ids and versions in that order; `VERSION_CONFLICT` refetches both members and keeps the pick; unlink reads the couple version, requires a reason, and keeps the sheet open on `COUPLE_HAS_FUTURE_SESSIONS`.
-- [ ] **Step 3: Failing tests (`standing.test.tsx`):** for a consultant, and for a trainer viewing another trainer's trainee, no `standingSeries` call is made and no section renders (Review Focus 4); for the member's trainer the section lists only this member's series (also as partner), active before stopped, with skipped reasons; the form sends `CreateSeriesBody` with slots and the type; a manager cannot save without a reason, a trainer can; edit and stop send `booked_future: 'keep'` unless "לבטל" is chosen; the summary after a write lists booked count and skipped dates.
-- [ ] **Step 4: Run** — FAIL. **Implement.** **Run** the mobile suite — PASS.
-- [ ] **Step 5: Commit** `feat(mobile): partner link and standing weekly times`.
+- [x] **Step 1: Failing pure tests (`slots.test.ts`):** `gridTimes()` has 34 entries from `06:00` to `22:30`; `clampMinutes(10) === 15`, `clampMinutes(250) === 240`; `formatSlot({ weekday: 0, local_time: '19:00', duration_minutes: 60 })` is "יום א׳ 19:00 · 60 דקות" in Hebrew and starts with "Sun" in English, with the jest timezone set to `Europe/London` (Review Focus 5).
+- [x] **Step 2: Failing tests (`partner.test.tsx`):** link button for consultant and manager only and only with an assigned trainer; the search is narrowed by `assigned_trainer_id`; self, linked and inactive members are disabled with a word; confirm sends both ids and versions in that order; `VERSION_CONFLICT` refetches both members and keeps the pick; unlink reads the couple version, requires a reason, and keeps the sheet open on `COUPLE_HAS_FUTURE_SESSIONS`.
+- [x] **Step 3: Failing tests (`standing.test.tsx`):** for a consultant, and for a trainer viewing another trainer's trainee, no `standingSeries` call is made and no section renders (Review Focus 4); for the member's trainer the section lists only this member's series (also as partner), active before stopped, with skipped reasons; the form sends `CreateSeriesBody` with slots and the type; a manager cannot save without a reason, a trainer can; edit and stop send `booked_future: 'keep'` unless "לבטל" is chosen; the summary after a write lists booked count and skipped dates.
+- [x] **Step 4: Run** — FAIL. **Implement.** **Run** the mobile suite — PASS.
+- [x] **Step 5: Commit** `feat(mobile): partner link and standing weekly times`.
 
 ### Task 5: Couples booking
 
@@ -211,9 +211,9 @@ apps/mobile/test/members/*.test.ts(x), apps/mobile/test/appointments/{handoff,du
 **Interfaces:**
 - Produces: `typesForRole` returns `couples_session` types for trainer, consultant and manager; `FUNDING` gains `PARTNER_NO_CREDIT` and `PARTNER_PACKAGE_EXPIRED`.
 
-- [ ] **Step 1: Failing tests:** a trainer's type list includes the couples type and a receptionist's does not; for a couples type, unlinked members are disabled with "לא מקושר/ת לזוג" and the picked row shows both names; the book body has the one `member_id` (no partner field); a manager's `PARTNER_NO_CREDIT` opens the override sheet and resends with `credit_override`; a linked member's self-booking offers the couples type and shows both counts; an unlinked member's does not offer it; `PARTNER_OVERLAP` shows its copy.
-- [ ] **Step 2: Run** — FAIL. **Implement.** **Run** the mobile suite — PASS.
-- [ ] **Step 3: Commit** `feat(mobile): couples booking`.
+- [x] **Step 1: Failing tests:** a trainer's type list includes the couples type and a receptionist's does not; for a couples type, unlinked members are disabled with "לא מקושר/ת לזוג" and the picked row shows both names; the book body has the one `member_id` (no partner field); a manager's `PARTNER_NO_CREDIT` opens the override sheet and resends with `credit_override`; a linked member's self-booking offers the couples type and shows both counts; an unlinked member's does not offer it; `PARTNER_OVERLAP` shows its copy.
+- [x] **Step 2: Run** — FAIL. **Implement.** **Run** the mobile suite — PASS.
+- [x] **Step 3: Commit** `feat(mobile): couples booking`.
 
 ### Task 6: Hand-off, duration change, move over own time
 
@@ -225,25 +225,25 @@ apps/mobile/test/members/*.test.ts(x), apps/mobile/test/appointments/{handoff,du
 **Interfaces:**
 - Consumes: `changeDuration`, `availability` with `exclude_appointment_id` (Tasks 1–2); `useSubmit`, `OverlapSheet`, `startsByDay`, `WeekStrip`, `TimeChips` (plan 18).
 
-- [ ] **Step 1: Failing tests (`detail.test.tsx`):** "העברה למאמן אחר" shows for a trainer or manager on a workout session with `move` allowed, not for a consultant meeting or a receptionist; "שינוי משך" shows only with `duration` allowed.
-- [ ] **Step 2: Failing tests (`handoff.test.tsx`):** the trainer list excludes the current provider; a response with one draft and one published window offers starts only from the published one (Review Focus 3); the body has `provider_staff_id`, `starts_at`, `expected_version`, `confirmed: true`, `reason`; `OUTSIDE_AVAILABILITY` clears the time and refetches.
-- [ ] **Step 3: Failing tests (`duration.test.tsx`):** −/+ clamps at 15 and 240; the new end time shows; the body is `DurationBody`; `MEMBER_OVERLAP_CONFIRMATION_REQUIRED` opens the overlap sheet and the resend carries `overlap_confirmation` with a new idempotency key.
-- [ ] **Step 4: Failing test (`move.test.tsx`):** the availability call includes `exclude_appointment_id: appt.id`.
-- [ ] **Step 5: Run** — FAIL. **Implement.** **Run** the mobile suite — PASS.
-- [ ] **Step 6: Commit** `feat(mobile): hand-off, duration change and move over own time`.
+- [x] **Step 1: Failing tests (`detail.test.tsx`):** "העברה למאמן אחר" shows for a trainer or manager on a workout session with `move` allowed, not for a consultant meeting or a receptionist; "שינוי משך" shows only with `duration` allowed.
+- [x] **Step 2: Failing tests (`handoff.test.tsx`):** the trainer list excludes the current provider; a response with one draft and one published window offers starts only from the published one (Review Focus 3); the body has `provider_staff_id`, `starts_at`, `expected_version`, `confirmed: true`, `reason`; `OUTSIDE_AVAILABILITY` clears the time and refetches.
+- [x] **Step 3: Failing tests (`duration.test.tsx`):** −/+ clamps at 15 and 240; the new end time shows; the body is `DurationBody`; `MEMBER_OVERLAP_CONFIRMATION_REQUIRED` opens the overlap sheet and the resend carries `overlap_confirmation` with a new idempotency key.
+- [x] **Step 4: Failing test (`move.test.tsx`):** the availability call includes `exclude_appointment_id: appt.id`.
+- [x] **Step 5: Run** — FAIL. **Implement.** **Run** the mobile suite — PASS.
+- [x] **Step 6: Commit** `feat(mobile): hand-off, duration change and move over own time`.
 
 ### Task 7: Full gate and whole-branch review
 
-- [ ] **Step 1:** `npx supabase db reset >/dev/null 2>&1 && bash scripts/gate.sh` — exit 0; quote the counts.
-- [ ] **Step 2:** whole-branch Opus review of `dc460e1..HEAD`; fix Critical and Important findings test-first; rerun the gate.
+- [x] **Step 1:** `npx supabase db reset >/dev/null 2>&1 && bash scripts/gate.sh` — exit 0; quote the counts.
+- [x] **Step 2:** whole-branch Opus review of `dc460e1..HEAD`; fix Critical and Important findings test-first; rerun the gate.
 
 ### Task 8: Emulator walkthrough and docs
 
 **Files:**
 - Modify: `docs/DECISIONS.md` (D235), `docs/STATUS.md`, `docs/FRONTEND_PLAN.md`, `docs/WORKLOG.md`, `apps/mobile/README.md` (walkthrough notes), this plan (tick boxes)
 
-- [ ] **Step 1: Walk through on the Android emulator** against the local stack, synthetic data only, recording pass or fail: (1) members screen as trainer and manager; (2) change trainer of a linked member, both partners move; (3) link and unlink a couple, plus unlink refused with a future couples session; (4) add, edit and stop a standing series, with one skipped occurrence shown; (5) staff books a couples session; (6) a linked member self-books one; (7) manager override for a partner without credit; (8) hand-off to another trainer's published time; (9) duration change; (10) move by 30 minutes over the session's own time; (11) the plan 18 leftovers: keyboard in the cancel and override sheets, hiding a certificate; (12) dark mode and English LTR. iOS is not run.
-- [ ] **Step 2: Docs.** DECISIONS D235 (the three answers of 2026-10-26, "Explicit user answers, 2026-10-26, asked while planning plan 19"); STATUS (plan 19 built, stacked on #31; plan 20 next); FRONTEND_PLAN (built, rulings 1–12 marked as Claude rulings); WORKLOG handoff with the gate output.
+- [x] **Step 1: Walk through on the Android emulator** against the local stack, synthetic data only, recording pass or fail: (1) members screen as trainer and manager; (2) change trainer of a linked member, both partners move; (3) link and unlink a couple, plus unlink refused with a future couples session; (4) add, edit and stop a standing series, with one skipped occurrence shown; (5) staff books a couples session; (6) a linked member self-books one; (7) manager override for a partner without credit; (8) hand-off to another trainer's published time; (9) duration change; (10) move by 30 minutes over the session's own time; (11) the plan 18 leftovers: keyboard in the cancel and override sheets, hiding a certificate; (12) dark mode and English LTR. iOS is not run.
+- [x] **Step 2: Docs.** DECISIONS D235 (the three answers of 2026-10-26, "Explicit user answers, 2026-10-26, asked while planning plan 19"); STATUS (plan 19 built, stacked on #31; plan 20 next); FRONTEND_PLAN (built, rulings 1–12 marked as Claude rulings); WORKLOG handoff with the gate output.
 - [ ] **Step 3: Final gate**, quote it; commit `docs: plan 19 built`; push; open the PR against `feat/appointment-screens` with rulings, deferred minors and walkthrough results. No auto-merge until the stack below has merged and the base is retargeted to `main`.
 
 ## Not in this plan

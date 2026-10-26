@@ -784,3 +784,46 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** after 2026-11-01, CI on #29 and merge; retarget #30 then #31 to `main` in order.
 
 **Branch:** `feat/appointment-screens` (worktree C:\dev\omni-wt-plan18), PR #31 stacked on #30.
+
+## 2026-10-26 — Claude: plan 19 appointment actions built
+
+**Date/time and timezone:** 2026-10-26, Asia/Jerusalem.
+
+**Agent / task / branch / starting commit:** Claude, plan 19 (appointment actions and the member page), `feat/appointment-actions` (worktree C:\dev\omni-wt-plan19), from `dc460e1`.
+
+**Purpose:** the remaining appointment workflows on the existing APIs, as phone screens ([plan](superpowers/plans/2026-10-26-appointment-actions.md)).
+
+**Changed files:** API `GET /availability` `exclude_appointment_id` (staff only, `bc11478`); `packages/api-contract` and `packages/api-client` standing-series, duration and couple client methods (`8ba2aa7`, contract fix `76573d8`); `apps/mobile` screens: members screen and member page with trainer change (`98e1188`), partner link/unlink and standing weekly times (`83ec72f`), couples booking for staff and members (`04eeecf`), hand-off, duration change and move over own time (`729866e`), centred pop-ups (`6ab4b97`); review fixes (`a9c2ec9`); this docs commit (DECISIONS, STATUS, FRONTEND_PLAN, `apps/mobile/README.md`, the plan's ticked boxes, FILE_MANIFEST.json).
+
+**Decisions and their source/status:** D235 (plan 19 scope, member page and standing times; explicit user answers 2026-10-26, all three recommended options). D236 (pop-ups as centred windows; explicit user instruction 2026-10-26, built in `6ab4b97`). D237 (technophobic audience, intuitive UX first; explicit user requirement 2026-10-26; a UX pass is proposed, not scheduled). The 12 rulings in the plan header are Claude rulings, not user-confirmed; the rulings made during the work (client-side FUNDING limited to NO_CREDIT and PARTNER_NO_CREDIT, which also corrects plan 18 ruling 8; Hebrew member copy uses the member's form of address; reassign note keeps the slash form because the Member contract carries no partner form) are in `.superpowers/sdd/2026-10-26-appointment-actions/progress.md` and the PR body.
+
+**Verification:** FINAL-GATE-PLACEHOLDER
+
+**Walkthrough** (Android emulator `omni_pixel`, local stack, `VERIFY_MODE=dev`, synthetic users): items 1–10 PASS (item 1 checked as manager; the trainer-role list was not checked separately). Item 11 PARTIAL: centred pop-ups checked for stop-series, unlink, override and cancel in dark and for booking confirm and overlap in light; the keyboard keeps reason and confirm visible; the duration and reassign pop-ups were not screenshotted and a tall pop-up was not tested; hiding a certificate PASS. Item 12 PARTIAL: dark OK; English LTR checked on the member page, series form and week strip; hand-off in English not checked. iOS not run (O21).
+
+**Bugs fixed test-first during the walkthrough:** `3b30e62` phone numbers outside a Text took no theme colour (invisible on dark); `91c7380` the pop-up panel is opaque on Android (a Modal has no blur target); `1243c8e` the standing series edit pushes a string href (typed routes reject the pathname object); `29ffb39` week arrows point the right way in English; `76573d8` a standing occurrence's `appointment_status` may be null (a handed-off date made the trainer's whole standing section fail to parse).
+
+**Review:** Opus whole-branch review, 3 Important findings plus 1 minor re-graded to Important, fixed in `a9c2ec9` (stop-series version after a conflict, no expiry override, member-page trainer preselected, member form of address in Hebrew copy).
+
+**Rulings:** the 12 plan rulings and the mid-work rulings are listed in the PR body and in the ledger summary (above): `GET /availability` takes `exclude_appointment_id`; a booked-from date stays regex-only in the contract; a manager's stop of a series needs a reason; a member picked under one type is dropped when the type changes; hand-off "workout kind" is a trainer provider; the duration sheet reuses the series form's step; skip reasons `MEMBER_OVERLAP` and `TYPE_DISABLED` are catalog keys, not error codes.
+
+**Deferred minors:** availability cache key leaves out `exclude_appointment_id` / the appointment id (MoveForm, HandoffForm), so another appointment's slot can flash free until refetch (the server still refuses); `VERSION_CONFLICT` untested for unlink and duration change, and the DST-Friday slot label is not tested literally; raw ISO dates in `MemberPage.tsx`, `StandingSection.tsx` and `SeriesForm.tsx` (use `formatDayHeader`); "הוספת תור קבוע" shows for an inactive member (hide when `!member.bookable`); `ReassignSheet` keeps a picked trainer that a conflict refetch shows is now current, and Confirm stays enabled; `Step` lives in `members/SeriesForm` (move to `ui/`), `CancelBody` spacing, "1 sessions booked" plural, member preset not reapplied after a type switch; `Sheet` has no scroll (maxHeight 90%), so very tall content clips; `VisibilitySheet` (plan 17) is a native form sheet, not the centred `Sheet` (D236); the gate typecheck misses expo-router typed-route errors; a standing series edit keeps already-skipped dates skipped (possible product question).
+
+**UX friction list for D237** (from the walkthrough, the starting point for the proposed pass):
+- Member page upcoming rows show no date.
+- Booking, move and hand-off open on the current week, often empty; the week arrows are icon-only and there is no month name.
+- Switching type or provider clears the chosen member.
+- Reason-required confirm buttons look disabled with only a small hint; the override sheet says the reason is optional yet looks disabled when empty.
+- Visibility toggles have no on/off words.
+- Staff-booked flows give no success message.
+- Member Home and the member list show only the personal count, not the couples count.
+- Manager Home is a placeholder.
+- The stop-series keep/cancel control is unexplained.
+- The avatar placeholder "▣" in the team list.
+- The light-theme booking confirm button sits tight under the text.
+
+**Open questions / blockers:** the account language/theme reset seen twice during the walkthrough and not reproduced (possibly Fast Refresh); CI after 2026-11-01, and merge order #29 → #30 → #31 → the plan 19 PR.
+
+**Next action and suggested owner:** plan 20 (D210/D214 colours, D212 holidays) or the D237 UX pass, the user's choice.
+
+**Branch / commit:** `feat/appointment-actions` (worktree C:\dev\omni-wt-plan19), pushed after the final gate; stacked on PR #31.

@@ -59,6 +59,13 @@ The local stack only; no cloud resources.
 - New worktree: `android/` is gitignored, so a fresh worktree has no native build. When a plan changes only JavaScript dependencies, an APK built from another worktree runs against this worktree's Metro; after a native dependency change, build again (step 5).
 - "Unable to load script" on a cold launch means Metro was not warm yet: press RELOAD or relaunch the app.
 - In the dev build, typing a word containing "rr" into a field can trigger React Native's double-R reload shortcut.
+- Walkthrough gaps (plan 19):
+  - `adb` and `ANDROID_HOME` are not on PATH by default; call the SDK's `platform-tools\adb.exe` by its full path.
+  - `adb shell input text` with "rr" in the text triggers the double-R reload; type such text in pieces or avoid it.
+  - A couples purchase needs both partners' rows (member records and package entries).
+  - Certificate media must exist in local Storage, or the card API drops it (`media_complete` false).
+  - The Branch tab needs a `branch_profiles` row for the branch.
+  - expo-router typed routes are generated only while Metro runs (gitignored), so the gate typecheck misses route-string errors. Run `npx tsc -p apps/mobile/tsconfig.json` with Metro's generated types present before trusting a typecheck of route strings.
 - Inbox rows need the notification worker; run it against the local database with a stub push transport so nothing is sent.
 - Install failure: if `expo run:android` builds but its install step fails with adb exit `0xC0000142`, install the APK yourself with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
 - Dev toast: opening the system photo or file picker drops the Metro socket and raises a LogBox toast ("Cannot connect to Expo CLI") at the bottom of the screen. It swallows taps on buttons under it, such as the card editor's Save. Dismiss it before pressing. Release builds have no LogBox.

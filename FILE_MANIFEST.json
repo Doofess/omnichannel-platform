@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 99832,
-      "sha256": "b09d132ea135c44504dc88d65774ac6adcb6cef87f1e2f0ec11c2736db16f015"
+      "bytes": 101856,
+      "sha256": "cae7b64dcd0a6dbfc28b2c7a745d3fee4b5747b1ca3b8ff33a087feed3464613"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 31057,
-      "sha256": "638b0e2a306f19765c8bbf02b33ae4d5777341f55397a2a5736171b760b10f64"
+      "bytes": 33789,
+      "sha256": "7c183ac16234948d2230c90e686b2ab8d25e09f35b7dde7eee0768912c39a5dd"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 36470,
-      "sha256": "bc4803db212e6a3924a5e36150d217df48fa689dd38d446230212cf5346352c8"
+      "bytes": 37588,
+      "sha256": "94a5ddb8b8befc9e080184b6beeebd8d3b9f3cc8048d0600018569cff0da33cc"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 128167,
-      "sha256": "f4b7e96632df4945df14b474437aecbd791b64121c4d2be13e162c361952d10b"
+      "bytes": 134472,
+      "sha256": "b0f2fa888b2e829bbfb0fb78fc5df5f6a3fb29eadc6efcb27bf10e4e024112d4"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1550,8 +1550,8 @@
     },
     {
       "path": "apps/mobile/README.md",
-      "bytes": 8734,
-      "sha256": "d5dc0f2d4cebb4d22a5361a832d2f8d6ef1de71696a04baacef1d45bfd069097"
+      "bytes": 9505,
+      "sha256": "8901f9c44f60f03e8da8faa4a066bf5d6bc8af7960c744370672aa9eb711c14c"
     },
     {
       "path": "apps/mobile/src/app/(auth)/sign-in.tsx",
@@ -2161,7 +2161,7 @@
     {
       "path": "docs/superpowers/plans/2026-10-26-appointment-actions.md",
       "bytes": 30793,
-      "sha256": "9bcd7144cd652ebd2a77cbcc477a8ce82600d5c949e77732805a0c7e65a72143"
+      "sha256": "35cb92ca702ab6107c6259581f101c3ee2d45ac0fc09a199d23b057c18347219"
     }
   ]
 }
