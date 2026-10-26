@@ -103,6 +103,53 @@ it("a trainer's month reads the calendar for the provider; March 2027 stays insi
   expect(mockApi.appointmentsInRange).not.toHaveBeenCalled();
 });
 
+const HOUR = 3_600_000;
+const monthCalls = () =>
+  mockApi.calendar.mock.calls.map((c: unknown[]) => c[2] as { from: string; to: string; provider_staff_id: string });
+const serveByRange = () =>
+  mockApi.calendar.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) => {
+    // The server's cap: at most 31 x 24 hours of raw time (TIME_RANGE_INVALID).
+    if (Date.parse(q.to) - Date.parse(q.from) > 744 * HOUR) throw new Error('TIME_RANGE_INVALID');
+    return [
+      appt('early', zoned('2026-10-05T10:00:00')),
+      appt('late', zoned('2026-10-28T10:00:00')),
+      appt('edge', zoned('2026-10-31T23:30:00')),
+    ].filter((a) => a.starts_at < q.to && a.ends_at > q.from);
+  });
+
+it('October 2026 (745 hours with the clock change) splits into requests of at most 744 hours that cover the month and show both halves', async () => {
+  const clock = jest.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-26T06:00:00Z'));
+  try {
+    await asRole('trainer');
+    await AsyncStorage.setItem('calendarView.trainer', 'month');
+    serveByRange();
+    await renderScreen(<CalendarScreen day="2026-10-26" />, asTrainer);
+    await screen.findByTestId('month-dot-2026-10-05');
+    await screen.findByTestId('month-dot-2026-10-28');
+    await screen.findByTestId('month-dot-2026-10-31');
+    const calls = monthCalls().sort((a, b) => a.from.localeCompare(b.from));
+    expect(calls.length).toBeGreaterThan(1);
+    for (const c of calls) expect((Date.parse(c.to) - Date.parse(c.from)) / HOUR).toBeLessThanOrEqual(744);
+    expect(calls[0]!.from).toBe(zoned('2026-10-01T00:00:00'));
+    expect(calls[calls.length - 1]!.to).toBe(zoned('2026-11-01T00:00:00'));
+    for (let i = 1; i < calls.length; i += 1) expect(calls[i]!.from).toBe(calls[i - 1]!.to);
+    expect(screen.queryByTestId('calendar-error')).toBeNull();
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it('a 30-day month stays one request', async () => {
+  await asRole('trainer');
+  await AsyncStorage.setItem('calendarView.trainer', 'month');
+  await renderScreen(<CalendarScreen day="2026-11-10" />, asTrainer);
+  await screen.findByTestId('month-day-2026-11-30');
+  await waitFor(() => expect(mockApi.calendar).toHaveBeenCalled());
+  expect(monthCalls()).toEqual([
+    { from: zoned('2026-11-01T00:00:00'), to: zoned('2026-12-01T00:00:00'), provider_staff_id: OWN },
+  ]);
+});
+
 it('tapping a month day opens the day view on that date, and the remembered choice stays the month', async () => {
   await asRole('trainer');
   await AsyncStorage.setItem('calendarView.trainer', 'month');

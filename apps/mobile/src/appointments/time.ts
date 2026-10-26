@@ -43,6 +43,21 @@ export function rangeOf(first: PlainDate, lastInclusive: PlainDate): { from: str
   return { from: midnight(first), to: midnight(lastInclusive.add({ days: 1 })) };
 }
 
+const MAX_CALENDAR_HOURS = 744; // the server's cap on one calendar request: 31 x 24 hours of raw time
+
+/**
+ * Splits a period into consecutive requests of at most 744 hours, each ending on a local midnight. A 31-day month
+ * that holds the autumn clock change spans 745 hours, so the staff month cannot ask for it in one request.
+ */
+export function capRange(range: { from: string; to: string }): { from: string; to: string }[] {
+  const hours = (Date.parse(range.to) - Date.parse(range.from)) / 3_600_000;
+  if (hours <= MAX_CALENDAR_HOURS) return [{ from: range.from, to: range.to }];
+  const start = wall(range.from).toPlainDate();
+  const end = wall(range.to).toPlainDate();
+  const mid = midnight(start.add({ days: Math.floor(start.until(end, { largestUnit: 'day' }).days / 2) }));
+  return [...capRange({ from: range.from, to: mid }), ...capRange({ from: mid, to: range.to })];
+}
+
 /** Minutes since local 00:00 of `d` by wall clock; negative before it and above 1440 after it. */
 export function minutesFromDayStart(iso: string, d: PlainDate): number {
   return wall(iso).since(d.toPlainDateTime(), { largestUnit: 'hour' }).total({ unit: 'minute' });
