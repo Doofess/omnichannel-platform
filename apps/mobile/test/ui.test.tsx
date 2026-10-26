@@ -170,6 +170,22 @@ describe('TextField direction', () => {
 });
 
 describe('Sheet', () => {
+  it('opens as a centered window, not a bottom pane (user preference, 2026-10-26)', async () => {
+    await withTheme(
+      'light',
+      <LocaleProvider me={null}>
+        <Sheet visible onClose={() => {}} title="Centered" testID="sheet">
+          <Text>inside</Text>
+        </Sheet>
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId('sheet-modal').props.animationType).toBe('fade');
+    expect(flat(screen.getByTestId('sheet').props.style).justifyContent).toBe('center');
+    const panel = flat(screen.getByTestId('sheet-panel').props.style);
+    expect(panel.borderRadius).toBeGreaterThan(0);
+    expect(panel.borderTopStartRadius).toBeUndefined();
+  });
+
   it('shows its title and closes from the backdrop and the close button', async () => {
     const onClose = jest.fn();
     await withTheme(
