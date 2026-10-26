@@ -268,3 +268,24 @@ it('a self-booked session opens the confirmation window with the day, time and t
   await fireEvent.press(await screen.findByTestId('book-confirm'));
   await expectSuccess(he('feedback.booked'), [whenLine(made.starts_at, made.ends_at), he('appointments.with', { name: 'Noa' })]);
 });
+
+// ---- first free week (plan 20 task 4)
+it('self-booking opens on the first week with a time inside its 14 days and says so', async () => {
+  const far = addDays(todayLocal(), 9);
+  mockApi.availability.mockResolvedValue(avail([windowOf(10, 12, far)]));
+  await renderScreen(<SelfBooking />, memberWithId);
+  await screen.findByTestId(`time-${at(10, far)}`);
+  expect(screen.getByText(he('booking.jumped'))).toBeTruthy();
+  expect(screen.getByTestId('week-header')).toBeTruthy();
+  expect(screen.getByTestId(`week-day-${far.toString()}`)).toBeTruthy();
+  expect(mockApi.availability).toHaveBeenCalledTimes(1); // no extra probe
+});
+
+it('self-booking shows no jump line when the first week has a time, and no today button', async () => {
+  // The window is the day after tomorrow: in the shown week unless today is Friday or Saturday.
+  if (todayLocal().dayOfWeek >= 5) return;
+  await renderScreen(<SelfBooking />, memberWithId);
+  await screen.findByTestId(`time-${at(10)}`);
+  expect(screen.queryByText(he('booking.jumped'))).toBeNull();
+  expect(screen.queryByTestId('week-header-today')).toBeNull();
+});

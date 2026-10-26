@@ -8,6 +8,7 @@ import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useFeedback } from '../ui/Feedback';
 import { useWhenLines } from '../appointments/useWhen';
@@ -17,6 +18,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { Ltr } from '../ui/Ltr';
+import { PeriodHeader } from '../ui/PeriodHeader';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
@@ -29,6 +31,7 @@ import { apptKeys, invalidateBooking, useAppointmentTypes } from './queries';
 import { startsByDay } from './slots';
 import { TimeChips } from './TimeChips';
 import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { useFirstFreeWeek } from './useFirstFreeWeek';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
 
@@ -239,6 +242,24 @@ function Loaded({
   };
   const prevShown = addDays(shown, -7);
   const nextShown = addDays(shown, 7);
+  const dateText = useDateText();
+  // The first free week (ruling 4): the same question as the one feeding the slots, over the next 30 days. A day that
+  // came with the screen (the free time just tapped on the calendar) is the person's choice and is not second-guessed.
+  const firstFree = useFirstFreeWeek({
+    enabled: initialDay === null && availability.data !== undefined,
+    params:
+      providerId && type && member
+        ? {
+            provider_staff_id: providerId,
+            appointment_type_id: type.id,
+            ...(unfunded ? {} : { member_id: member.id }),
+          }
+        : null,
+    durationMinutes: type?.default_duration_minutes ?? 60,
+    armKey: `${providerId ?? ''}|${type?.id ?? ''}|${member?.id ?? ''}`,
+    shownWeekStart: days[0]!,
+    onJump: goWeek,
+  });
 
   // ---- submit
   const [view, setView] = useState<Step>('none');
@@ -371,16 +392,35 @@ function Loaded({
       {member && availability.data ? (
         <View style={styles.gap}>
           <Text>{t('appointments.chooseDay')}</Text>
+          <PeriodHeader
+            testID="week-header"
+            title={dateText.week(days)}
+            prevLabel={t('appointments.prevWeek')}
+            nextLabel={t('appointments.nextWeek')}
+            onPrev={
+              weekOf(prevShown)[6]!.since(today).days >= 0
+                ? () => {
+                    firstFree.disarm();
+                    goWeek(prevShown);
+                  }
+                : undefined
+            }
+            onNext={() => {
+              firstFree.disarm();
+              goWeek(nextShown);
+            }}
+          />
+          {firstFree.jumped ? <Banner kind="info" message={t('booking.jumped')} testID="week-jumped" /> : null}
+          {firstFree.noneSoon ? <Banner kind="info" message={t('booking.noneSoon')} testID="week-none-soon" /> : null}
           <WeekStrip
             days={days}
             selected={selected ?? days[0]!}
             onSelect={(d) => {
+              firstFree.disarm();
               setSelected(d);
               setTime(null);
             }}
             marks={marks}
-            onPrevWeek={weekOf(prevShown)[6]!.since(today).days >= 0 ? () => goWeek(prevShown) : undefined}
-            onNextWeek={() => goWeek(nextShown)}
           />
           {selected ? (
             starts.length > 0 ? (

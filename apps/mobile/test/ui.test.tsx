@@ -12,6 +12,7 @@ import { FeedbackProvider, useFeedback } from '../src/ui/Feedback';
 import { ListRow } from '../src/ui/ListRow';
 import { Ltr } from '../src/ui/Ltr';
 import { MediaImage } from '../src/ui/MediaImage';
+import { PeriodHeader } from '../src/ui/PeriodHeader';
 import { Screen } from '../src/ui/Screen';
 import { Segmented } from '../src/ui/Segmented';
 import { Sheet } from '../src/ui/Sheet';
@@ -321,5 +322,55 @@ describe('MediaImage initials', () => {
   it('shows a plain surface without a name', async () => {
     await withTheme('light', <MediaImage media={null} style={{ width: 40, height: 40 }} accessibilityLabel="avatar" testID="av" />);
     expect(screen.queryByText('▣')).toBeNull();
+  });
+});
+
+describe('PeriodHeader', () => {
+  const header = (extra: Record<string, unknown> = {}) => (
+    <LocaleProvider me={{ language: 'he' } as never}>
+      <PeriodHeader
+        testID="week-header"
+        title="26 באוקטובר – 1 בנובמבר 2026"
+        prevLabel="שבוע קודם"
+        nextLabel="שבוע הבא"
+        onPrev={onPrev}
+        onNext={onNext}
+        {...extra}
+      />
+    </LocaleProvider>
+  );
+  const onPrev = jest.fn();
+  const onNext = jest.fn();
+  beforeEach(() => {
+    onPrev.mockReset();
+    onNext.mockReset();
+  });
+
+  it('shows the title as a header between two worded buttons that call their handlers', async () => {
+    await withTheme('light', header());
+    expect(screen.getByTestId('week-header-title')).toHaveTextContent('26 באוקטובר – 1 בנובמבר 2026');
+    expect(screen.getByTestId('week-header-title').props.accessibilityRole).toBe('header');
+    expect(screen.getByText('שבוע קודם')).toBeTruthy();
+    expect(screen.getByText('שבוע הבא')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('week-header-prev'));
+    expect(onPrev).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByTestId('week-header-next'));
+    expect(onNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('has a today button only with onToday', async () => {
+    await withTheme('light', header());
+    expect(screen.queryByTestId('week-header-today')).toBeNull();
+    const onToday = jest.fn();
+    await withTheme('light', header({ onToday }));
+    await fireEvent.press(screen.getByTestId('week-header-today'));
+    expect(onToday).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('היום')).toBeTruthy();
+  });
+
+  it('leaves out a button without its handler', async () => {
+    await withTheme('light', header({ onPrev: undefined }));
+    expect(screen.queryByTestId('week-header-prev')).toBeNull();
+    expect(screen.getByTestId('week-header-next')).toBeTruthy();
   });
 });

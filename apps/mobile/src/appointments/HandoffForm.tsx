@@ -1,4 +1,4 @@
-import type { Appointment, MoveBody, OverlapConflict } from '@omni/api-contract';
+import type { Appointment, FreeWindow, MoveBody, OverlapConflict } from '@omni/api-contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useFeedback } from '../ui/Feedback';
 import { useWhenLines } from '../appointments/useWhen';
@@ -15,6 +16,7 @@ import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
+import { PeriodHeader } from '../ui/PeriodHeader';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
@@ -24,6 +26,7 @@ import { apptKeys, useAppointment } from './queries';
 import { startsByDay, type DaySlot } from './slots';
 import { TimeChips } from './TimeChips';
 import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { useFirstFreeWeek } from './useFirstFreeWeek';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
 
@@ -44,6 +47,9 @@ export function HandoffScreen({ id }: { id: string }) {
     </Screen>
   );
 }
+
+// The server requires published time for a hand-off; the week and the first-free-week probe both keep only this.
+const isPublished = (w: FreeWindow) => w.state === 'published_locked';
 
 /**
  * Hand a workout session to another trainer (D136, ruling 10): an enabled trainer other than the current provider, then
@@ -96,7 +102,7 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
     () =>
       availability.data
         ? startsByDay(
-            availability.data.free_windows.filter((w) => w.state === 'published_locked'),
+            availability.data.free_windows.filter(isPublished),
             duration,
             Temporal.Now.instant(),
           )
@@ -128,6 +134,17 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
   };
   const prevShown = addDays(shown, -7);
   const nextShown = addDays(shown, 7);
+  const dateText = useDateText();
+  // The first free week (ruling 4): the new trainer's published time only, as the week shows it.
+  const firstFree = useFirstFreeWeek({
+    enabled: role !== null && target !== null,
+    params: target ? { provider_staff_id: target, appointment_type_id: typeId, duration_minutes: duration } : null,
+    durationMinutes: duration,
+    armKey: `${target ?? ''}|${typeId}|`,
+    shownWeekStart: days[0]!,
+    onJump: goWeek,
+    filter: isPublished,
+  });
 
   // ---- reason and submit
   const [reason, setReason] = useState('');
@@ -216,16 +233,35 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
       {target && availability.data ? (
         <View style={styles.gap}>
           <Text>{t('appointments.chooseDay')}</Text>
+          <PeriodHeader
+            testID="week-header"
+            title={dateText.week(days)}
+            prevLabel={t('appointments.prevWeek')}
+            nextLabel={t('appointments.nextWeek')}
+            onPrev={
+              weekOf(prevShown)[6]!.since(today).days >= 0
+                ? () => {
+                    firstFree.disarm();
+                    goWeek(prevShown);
+                  }
+                : undefined
+            }
+            onNext={() => {
+              firstFree.disarm();
+              goWeek(nextShown);
+            }}
+          />
+          {firstFree.jumped ? <Banner kind="info" message={t('booking.jumped')} testID="week-jumped" /> : null}
+          {firstFree.noneSoon ? <Banner kind="info" message={t('booking.noneSoon')} testID="week-none-soon" /> : null}
           <WeekStrip
             days={days}
             selected={selected ?? days[0]!}
             onSelect={(d) => {
+              firstFree.disarm();
               setSelected(d);
               setTime(null);
             }}
             marks={marks}
-            onPrevWeek={weekOf(prevShown)[6]!.since(today).days >= 0 ? () => goWeek(prevShown) : undefined}
-            onNextWeek={() => goWeek(nextShown)}
           />
           {selected ? (
             starts.length > 0 ? (

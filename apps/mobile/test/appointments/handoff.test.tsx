@@ -4,7 +4,7 @@ import { PILOT_TIME_ZONE } from '@omni/booking-domain';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Temporal } from 'temporal-polyfill';
 import { HandoffScreen } from '../../src/appointments/HandoffForm';
-import { addDays, todayLocal } from '../../src/appointments/time';
+import { addDays, rangeOf, todayLocal } from '../../src/appointments/time';
 import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId } from './fixtures';
@@ -22,8 +22,8 @@ jest.mock('../../src/session/api', () => ({
 jest.mock('../../src/env', () => require('../screens/mocks').envMock);
 
 const day = addDays(todayLocal(), 2);
-const at = (h: number) =>
-  day.toZonedDateTime({ timeZone: PILOT_TIME_ZONE, plainTime: Temporal.PlainTime.from({ hour: h }) }).toInstant().toString();
+const at = (h: number, d = day) =>
+  d.toZonedDateTime({ timeZone: PILOT_TIME_ZONE, plainTime: Temporal.PlainTime.from({ hour: h }) }).toInstant().toString();
 const prov = (id: string, name: string, enabled = true) => ({
   id,
   display_name: name,
@@ -149,4 +149,37 @@ it('a handed-off session opens the confirmation window naming the new trainer', 
   await toConfirm();
   await fireEvent.press(await screen.findByTestId('handoff-confirm'));
   await expectSuccess(he('feedback.handedOff', { name: 'Eli' }), [whenLine(at(10), at(11)), he('appointments.with', { name: 'Eli' })]);
+});
+
+// ---- first free week (plan 20 task 4)
+const spanDays = (q: { from: string; to: string }) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000;
+const inRange = <W extends { starts_at: string }>(q: { from: string; to: string }, windows: W[]) =>
+  windows.filter((w) => w.starts_at >= q.from && w.starts_at < q.to);
+
+it('hand-off opens on the first week with a published time; a draft in this week does not count', async () => {
+  const far = addDays(todayLocal(), 9);
+  const farWin = { ...win('published_locked', 10, 13), starts_at: at(10, far), ends_at: at(13, far) };
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) =>
+    avail(inRange(q, [win('draft', 8, 10), farWin])),
+  );
+  await renderScreen(<HandoffScreen id="a1" />, memberTrainerWithId);
+  await fireEvent.press(await screen.findByTestId('trainer-s2'));
+  await screen.findByTestId(`week-day-${far.toString()}`);
+  expect(screen.getByText(he('booking.jumped'))).toBeTruthy();
+  expect(screen.getByTestId('week-header')).toBeTruthy();
+  await screen.findByTestId(`time-${at(10, far)}`);
+  const probe = mockApi.availability.mock.calls.map((c) => c[2]).find((q) => spanDays(q) === 30);
+  expect(probe).toEqual({
+    provider_staff_id: 's2',
+    appointment_type_id: 't1',
+    duration_minutes: 60,
+    ...rangeOf(todayLocal(), addDays(todayLocal(), 29)),
+  });
+});
+
+it('hand-off says so when the new trainer has nothing free in the coming month', async () => {
+  mockApi.availability.mockResolvedValue(avail([win('draft', 8, 10)]));
+  await renderScreen(<HandoffScreen id="a1" />, memberTrainerWithId);
+  await fireEvent.press(await screen.findByTestId('trainer-s2'));
+  await screen.findByText(he('booking.noneSoon'));
 });

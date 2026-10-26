@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useFeedback } from '../ui/Feedback';
 import { useWhenLines } from '../appointments/useWhen';
@@ -13,6 +14,7 @@ import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { PeriodHeader } from '../ui/PeriodHeader';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
@@ -22,6 +24,7 @@ import { apptKeys, invalidateBooking, useAppointment } from './queries';
 import { startsByDay, type DaySlot } from './slots';
 import { TimeChips } from './TimeChips';
 import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { useFirstFreeWeek } from './useFirstFreeWeek';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
 
@@ -116,6 +119,21 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   };
   const prevShown = addDays(shown, -7);
   const nextShown = addDays(shown, 7);
+  const dateText = useDateText();
+  // The first free week (ruling 4), with the week query's parameters.
+  const firstFree = useFirstFreeWeek({
+    enabled: role !== null,
+    params: {
+      provider_staff_id: providerId,
+      appointment_type_id: typeId,
+      duration_minutes: duration,
+      exclude_appointment_id: appt.id,
+    },
+    durationMinutes: duration,
+    armKey: `${providerId}|${typeId}|`,
+    shownWeekStart: days[0]!,
+    onJump: goWeek,
+  });
 
   // ---- reason and submit
   const [reason, setReason] = useState('');
@@ -188,16 +206,35 @@ export function MoveForm({ appt }: { appt: Appointment }) {
       {availability.data ? (
         <View style={styles.gap}>
           <Text>{t('appointments.chooseDay')}</Text>
+          <PeriodHeader
+            testID="week-header"
+            title={dateText.week(days)}
+            prevLabel={t('appointments.prevWeek')}
+            nextLabel={t('appointments.nextWeek')}
+            onPrev={
+              weekOf(prevShown)[6]!.since(today).days >= 0
+                ? () => {
+                    firstFree.disarm();
+                    goWeek(prevShown);
+                  }
+                : undefined
+            }
+            onNext={() => {
+              firstFree.disarm();
+              goWeek(nextShown);
+            }}
+          />
+          {firstFree.jumped ? <Banner kind="info" message={t('booking.jumped')} testID="week-jumped" /> : null}
+          {firstFree.noneSoon ? <Banner kind="info" message={t('booking.noneSoon')} testID="week-none-soon" /> : null}
           <WeekStrip
             days={days}
             selected={selected ?? days[0]!}
             onSelect={(d) => {
+              firstFree.disarm();
               setSelected(d);
               setTime(null);
             }}
             marks={marks}
-            onPrevWeek={weekOf(prevShown)[6]!.since(today).days >= 0 ? () => goWeek(prevShown) : undefined}
-            onNextWeek={() => goWeek(nextShown)}
           />
           {selected ? (
             starts.length > 0 ? (

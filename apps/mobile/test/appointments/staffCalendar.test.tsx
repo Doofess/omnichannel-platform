@@ -102,7 +102,7 @@ beforeEach(async () => {
 /** Opens tomorrow, going to the next week first when tomorrow falls in it. */
 const openTomorrow = async () => {
   const tomorrow = addDays(today, 1);
-  if (!weekOf(tomorrow)[0]!.equals(weekOf(today)[0]!)) await fireEvent.press(await screen.findByTestId('week-next'));
+  if (!weekOf(tomorrow)[0]!.equals(weekOf(today)[0]!)) await fireEvent.press(await screen.findByTestId('week-header-next'));
   await fireEvent.press(await screen.findByTestId(`week-day-${tomorrow.toString()}`));
   return tomorrow;
 };
@@ -276,15 +276,15 @@ it('week arrows load the previous and next week', async () => {
   await renderScreen(<StaffCalendar />, meWith('trainer'));
   await waitFor(() => expect(mockApi.calendar).toHaveBeenCalledTimes(1));
   const sunday = weekOf(today)[0]!;
-  await fireEvent.press(screen.getByTestId('week-next'));
+  await fireEvent.press(screen.getByTestId('week-header-next'));
   await waitFor(() =>
     expect(mockApi.calendar).toHaveBeenLastCalledWith(PILOT_BRANCH, 'trainer', {
       ...rangeOf(addDays(sunday, 7), addDays(sunday, 13)),
       provider_staff_id: OWN,
     }),
   );
-  await fireEvent.press(screen.getByTestId('week-prev'));
-  await fireEvent.press(screen.getByTestId('week-prev'));
+  await fireEvent.press(screen.getByTestId('week-header-prev'));
+  await fireEvent.press(screen.getByTestId('week-header-prev'));
   await waitFor(() =>
     expect(mockApi.calendar).toHaveBeenLastCalledWith(PILOT_BRANCH, 'trainer', {
       ...rangeOf(addDays(sunday, -7), addDays(sunday, -1)),
@@ -299,4 +299,19 @@ it('an appointment after 23:00 shows the hidden-after note', async () => {
   await screen.findByTestId('hidden-after');
   expect(screen.getByTestId('hidden-after')).toHaveTextContent(he('appointments.hiddenAfter', { n: 1 }));
   expect(screen.queryByTestId('hidden-before')).toBeNull();
+});
+
+it('the week header shows the week as words, and a today button only when another week is shown', async () => {
+  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await screen.findByTestId('week-header-title');
+  expect(screen.getByTestId('week-header-next')).toHaveTextContent(he('appointments.nextWeek'));
+  expect(screen.getByTestId('week-header-prev')).toHaveTextContent(he('appointments.prevWeek'));
+  expect(screen.queryByTestId('week-header-today')).toBeNull();
+  const thisWeek = screen.getByTestId('week-header-title').props.children;
+  await fireEvent.press(screen.getByTestId('week-header-next'));
+  await waitFor(() => expect(screen.getByTestId('week-header-title').props.children).not.toBe(thisWeek));
+  await fireEvent.press(await screen.findByTestId('week-header-today'));
+  await waitFor(() => expect(screen.queryByTestId('week-header-today')).toBeNull());
+  expect(screen.getByTestId('week-header-title').props.children).toBe(thisWeek);
+  expect(screen.getByTestId(`week-day-${today.toString()}`).props.accessibilityState?.selected).toBe(true);
 });

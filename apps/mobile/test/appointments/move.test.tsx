@@ -2,11 +2,11 @@ import { ApiProblem } from '@omni/api-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PILOT_TIME_ZONE } from '@omni/booking-domain';
 import { errorMessage } from '@omni/strings';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Temporal } from 'temporal-polyfill';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
 import { MoveScreen } from '../../src/appointments/MoveForm';
-import { addDays, todayLocal } from '../../src/appointments/time';
+import { addDays, rangeOf, todayLocal, weekOf } from '../../src/appointments/time';
 import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, MEMBER_ID, memberTrainerWithId } from './fixtures';
@@ -191,4 +191,50 @@ it('a refused move shows the error banner and no confirmation window', async () 
   await fireEvent.press(await screen.findByTestId('move-confirm'));
   await screen.findByTestId('move-error');
   expect(screen.queryByTestId('success-modal')).toBeNull();
+});
+
+// ---- first free week (plan 20 task 4)
+const spanDays = (q: { from: string; to: string }) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000;
+const inRange = <W extends { starts_at: string }>(q: { from: string; to: string }, windows: W[]) =>
+  windows.filter((w) => w.starts_at >= q.from && w.starts_at < q.to);
+
+it('move opens on the first week with free time and says so', async () => {
+  const far = addDays(todayLocal(), 9);
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) =>
+    avail(inRange(q, [{ ...win(10, 13), starts_at: at(10, far), ends_at: at(13, far) }])),
+  );
+  await renderScreen(<MoveScreen id="a1" />, memberTrainerWithId);
+  await screen.findByTestId(`week-day-${far.toString()}`);
+  expect(screen.getByText(he('booking.jumped'))).toBeTruthy();
+  expect(screen.getByTestId('week-header')).toBeTruthy();
+  await screen.findByTestId(`time-${at(10, far)}`);
+  // Same parameters as the week query (duration, exclusion, no member), over today ... today + 29.
+  const probe = mockApi.availability.mock.calls.map((c) => c[2]).find((q) => spanDays(q) === 30);
+  expect(probe).toEqual({
+    provider_staff_id: 's1',
+    appointment_type_id: 't1',
+    duration_minutes: 90,
+    exclude_appointment_id: 'a1',
+    ...rangeOf(todayLocal(), addDays(todayLocal(), 29)),
+  });
+});
+
+it('move: pressing a week button turns the jump off', async () => {
+  const far = addDays(todayLocal(), 16);
+  let release: (() => void) | null = null;
+  mockApi.availability.mockImplementation((_b: string, _r: string, q: { from: string; to: string }) => {
+    const result = avail(inRange(q, [{ ...win(10, 13), starts_at: at(10, far), ends_at: at(13, far) }]));
+    if (spanDays(q) === 30) return new Promise((res) => (release = () => res(result)));
+    return Promise.resolve(result);
+  });
+  await renderScreen(<MoveScreen id="a1" />, memberTrainerWithId);
+  await waitFor(() => expect(release).not.toBeNull());
+  await fireEvent.press(await screen.findByTestId('week-header-next'));
+  await screen.findByTestId(`week-day-${weekOf(addDays(todayLocal(), 7))[0]!.toString()}`);
+  await act(async () => {
+    release!();
+  });
+  await act(async () => {});
+  expect(screen.queryByText(he('booking.jumped'))).toBeNull();
+  expect(screen.queryByTestId(`week-day-${far.toString()}`)).toBeNull();
 });

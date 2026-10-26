@@ -6,6 +6,7 @@ import { Temporal } from 'temporal-polyfill';
 import { useErrorText } from '../auth/errors';
 import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
@@ -14,6 +15,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { GlassSurface } from '../ui/GlassSurface';
+import { PeriodHeader } from '../ui/PeriodHeader';
 import { Pressable3D } from '../ui/Pressable3D';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
@@ -78,6 +80,8 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
     if (d) setSelected(d);
   }, [day]);
   const days = weekOf(selected);
+  const dateText = useDateText();
+  const today = todayLocal();
   const weekStart = days[0]!;
   const { from, to } = rangeOf(weekStart, days[6]!);
 
@@ -153,13 +157,16 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
         onChange={choice.setProviderId}
         locked={choice.locked}
       />
-      <WeekStrip
-        days={days}
-        selected={selected}
-        onSelect={setSelected}
-        onPrevWeek={() => setSelected(addDays(selected, -7))}
-        onNextWeek={() => setSelected(addDays(selected, 7))}
+      <PeriodHeader
+        testID="week-header"
+        title={dateText.week(days)}
+        prevLabel={t('appointments.prevWeek')}
+        nextLabel={t('appointments.nextWeek')}
+        onPrev={() => setSelected(addDays(selected, -7))}
+        onNext={() => setSelected(addDays(selected, 7))}
+        onToday={days.some((d) => d.equals(today)) ? undefined : () => setSelected(today)}
       />
+      <WeekStrip days={days} selected={selected} onSelect={setSelected} />
       {error ? <Banner kind="error" message={errorText(error)} testID="calendar-error" /> : null}
       {layout.hiddenBefore > 0 ? (
         <Text variant="muted" testID="hidden-before">

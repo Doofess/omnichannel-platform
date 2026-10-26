@@ -2,10 +2,12 @@ import { ApiNetworkError, ApiProblem } from '@omni/api-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PILOT_TIME_ZONE } from '@omni/booking-domain';
 import { errorMessage } from '@omni/strings';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Temporal } from 'temporal-polyfill';
 import { BookingForm, typesForRole } from '../../src/appointments/BookingForm';
-import { addDays, todayLocal, weekOf } from '../../src/appointments/time';
+import { addDays, rangeOf, todayLocal, weekOf, type PlainDate } from '../../src/appointments/time';
+import { useDateText } from '../../src/calendar/dates';
+import { Text } from '../../src/ui/Text';
 import { staffCard } from '../cards/fixtures';
 import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
@@ -360,7 +362,8 @@ it('SLOT_UNAVAILABLE refetches availability and keeps member and day', async () 
   await toConfirm();
   await fireEvent.press(screen.getByTestId('book-confirm'));
   await screen.findByText(errorMessage('SLOT_UNAVAILABLE', { lang: 'he', form: 'slash' }));
-  await waitFor(() => expect(mockApi.availability).toHaveBeenCalledTimes(2));
+  // The week, the first-free-week probe, and the refetch after the refusal.
+  await waitFor(() => expect(mockApi.availability).toHaveBeenCalledTimes(3));
   expect(screen.queryByTestId('book-open')).toBeNull();
   expect(screen.getByTestId(`time-${at(10)}`).props.accessibilityState?.selected).toBeFalsy();
   expect(screen.getByTestId(`week-day-${day.toString()}`).props.accessibilityState?.selected).toBe(true);
@@ -548,4 +551,127 @@ it('a refused booking shows the error banner and no confirmation window', async 
   await screen.findByTestId('book-error');
   expect(screen.queryByTestId('success-modal')).toBeNull();
   expect(mockDismissTo).not.toHaveBeenCalled();
+});
+
+// ---- first free week (plan 20 task 4)
+const windowOn = (d: PlainDate, from: number, to: number) => ({
+  period_id: 'p1',
+  state: 'published_locked',
+  period_version: 1,
+  starts_at: at(from, d),
+  ends_at: at(to, d),
+});
+/** Like the server: only the windows that start inside the asked range. */
+const within_ = (q: { from: string; to: string }, windows: { starts_at: string }[]) =>
+  windows.filter((w) => w.starts_at >= q.from && w.starts_at < q.to);
+const spanDays = (q: { from: string; to: string }) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000;
+/** The week() text for a week, rendered by the real hook so a title is compared with it. */
+function ExpectedTitle({ days }: { days: PlainDate[] }) {
+  const text = useDateText();
+  return <Text testID="expected-title">{text.week(days)}</Text>;
+}
+const titleOf = () => screen.getByTestId('week-header-title').props.children;
+
+it('opens on the first week with free time and says so', async () => {
+  const far = addDays(todayLocal(), 9);
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) =>
+    avail(within_(q, [windowOn(far, 10, 12)])),
+  );
+  await renderScreen(
+    <>
+      <ExpectedTitle days={weekOf(far)} />
+      <BookingForm />
+    </>,
+    meWith('trainer'),
+  );
+  await pickMember();
+  await screen.findByTestId(`week-day-${far.toString()}`);
+  expect(screen.getByText(he('booking.jumped'))).toBeTruthy();
+  expect(screen.getByTestId('week-header-title')).toHaveTextContent(screen.getByTestId('expected-title').props.children);
+  expect(screen.queryByText(he('booking.noneSoon'))).toBeNull();
+  await screen.findByTestId(`time-${at(10, far)}`);
+  // The probe covers today ... today + 29 with the week query's parameters.
+  const probe = mockApi.availability.mock.calls.map((c) => c[2]).find((q) => spanDays(q) === 30);
+  expect(probe).toEqual({
+    provider_staff_id: OWN,
+    appointment_type_id: T_PERSONAL,
+    member_id: M1,
+    ...rangeOf(todayLocal(), addDays(todayLocal(), 29)),
+  });
+});
+
+it('stays and says so when nothing is free in the coming month', async () => {
+  mockApi.availability.mockResolvedValue(avail([]));
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await screen.findByText(he('booking.noneSoon'));
+  expect(screen.queryByText(he('booking.jumped'))).toBeNull();
+  expect(screen.getByTestId(`week-day-${todayLocal().toString()}`)).toBeTruthy();
+});
+
+it('does not jump when the shown week already has a time', async () => {
+  // Tomorrow is in the shown week except on a Saturday, when the shown week has no future day left.
+  if (todayLocal().dayOfWeek === 6) return;
+  const near = addDays(todayLocal(), 1);
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) =>
+    avail(within_(q, [windowOn(near, 10, 12), windowOn(addDays(todayLocal(), 16), 10, 12)])),
+  );
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await screen.findByTestId(`week-day-${near.toString()}`);
+  await waitFor(() => expect(mockApi.availability.mock.calls.some((c) => spanDays(c[2]) === 30)).toBe(true));
+  expect(screen.queryByText(he('booking.jumped'))).toBeNull();
+  expect(screen.queryByTestId(`week-day-${addDays(todayLocal(), 16).toString()}`)).toBeNull();
+});
+
+it('a later probe result never moves the week back after next week was pressed (Review Focus 5)', async () => {
+  const far = addDays(todayLocal(), 16);
+  let release: (() => void) | null = null;
+  mockApi.availability.mockImplementation((_b: string, _r: string, q: { from: string; to: string }) => {
+    const result = avail(within_(q, [windowOn(far, 10, 12)]));
+    if (spanDays(q) === 30) return new Promise((res) => (release = () => res(result)));
+    return Promise.resolve(result);
+  });
+  const nextWeek = weekOf(addDays(todayLocal(), 7));
+  await renderScreen(
+    <>
+      <ExpectedTitle days={nextWeek} />
+      <BookingForm />
+    </>,
+    meWith('trainer'),
+  );
+  await pickMember();
+  await waitFor(() => expect(release).not.toBeNull());
+  await fireEvent.press(await screen.findByTestId('week-header-next'));
+  await screen.findByTestId(`week-day-${nextWeek[0]!.toString()}`);
+  await waitFor(() => expect(titleOf()).toBe(screen.getByTestId('expected-title').props.children));
+  await act(async () => {
+    release!();
+  });
+  await act(async () => {});
+  expect(titleOf()).toBe(screen.getByTestId('expected-title').props.children);
+  expect(screen.queryByText(he('booking.jumped'))).toBeNull();
+  expect(screen.queryByTestId(`week-day-${far.toString()}`)).toBeNull();
+});
+
+it('choosing another provider arms the jump again', async () => {
+  await asRole('manager');
+  const far = addDays(todayLocal(), 9);
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { provider_staff_id: string; from: string; to: string }) =>
+    avail(within_(q, q.provider_staff_id === TRAINER_2 ? [windowOn(far, 10, 12)] : [])),
+  );
+  await renderScreen(<BookingForm />, meWith('manager'));
+  await fireEvent.press(await screen.findByTestId(`provider-${TRAINER_2}`));
+  await pickMember();
+  await screen.findByTestId(`week-day-${far.toString()}`);
+  expect(screen.getByText(he('booking.jumped'))).toBeTruthy();
+});
+
+it('the week header pages by week with worded buttons and has no today button', async () => {
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  await screen.findByTestId('week-header');
+  expect(screen.getByTestId('week-header-next')).toHaveTextContent(he('appointments.nextWeek'));
+  expect(screen.queryByTestId('week-header-today')).toBeNull();
+  expect(screen.queryByTestId('week-header-prev')).toBeNull(); // the week before today is gone
 });
