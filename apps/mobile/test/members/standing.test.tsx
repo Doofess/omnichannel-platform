@@ -251,6 +251,20 @@ describe('the form', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
+  it('edit waits for the stored series before offering slots, so an early change is not overwritten', async () => {
+    let resolveList!: (v: unknown) => void;
+    mockApi.standingSeries.mockReturnValue(new Promise((r) => (resolveList = r)));
+    mockApi.changeSeries.mockResolvedValue(result());
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} seriesId={SERIES_ID} />, asStaff('trainer'));
+    await screen.findByText(he('common.loading'));
+    expect(screen.queryByTestId('slot-0')).toBeNull();
+    resolveList([series(SERIES_ID)]);
+    await fireEvent.press(await screen.findByTestId('slot-0-plus'));
+    await fireEvent.press(screen.getByTestId('series-save'));
+    await waitFor(() => expect(mockApi.changeSeries).toHaveBeenCalledTimes(1));
+    expect(mockApi.changeSeries.mock.calls[0]![3].slots).toEqual([{ weekday: 0, local_time: '19:00', duration_minutes: 75 }]);
+  });
+
   it('edit with cancel chosen sends cancel', async () => {
     mockApi.standingSeries.mockResolvedValue([series(SERIES_ID)]);
     mockApi.changeSeries.mockResolvedValue(result());

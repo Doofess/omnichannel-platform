@@ -183,6 +183,8 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
 
   if (!member) return <Screen>{null}</Screen>;
   if (!allowed) return <Screen><Banner kind="error" message={tAbout(member.form_of_address, 'standing.noAccess')} testID="series-noaccess" /></Screen>;
+  // Editing starts from the stored slots; a blank slot shown earlier would be overwritten when they arrive.
+  if (seriesId && list.isPending) return <Screen><Text variant="muted">{t('common.loading')}</Text></Screen>;
 
   const trimmed = reason.trim();
   const complete = rows.length >= 1 && rows.every((r) => r.weekday !== null && r.time !== null);
