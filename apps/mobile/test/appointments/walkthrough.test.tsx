@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { screen } from '@testing-library/react-native';
 import { StyleSheet, Text as RNText } from 'react-native';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
+import { DayTimeline } from '../../src/appointments/DayTimeline';
+import { todayLocal } from '../../src/appointments/time';
 import { NextAppointmentCard } from '../../src/appointments/NextAppointmentCard';
 import { OverlapSheet } from '../../src/appointments/OverlapSheet';
 import { useWhenLines } from '../../src/appointments/useWhen';
@@ -81,4 +83,11 @@ it('F4: the shared sheet puts space between its message and its buttons', async 
   );
   const style = StyleSheet.flatten(screen.getByTestId('s-scroll').props.contentContainerStyle);
   expect(style?.gap).toBeGreaterThanOrEqual(12);
+});
+
+it('F5: day-view hour labels have room for their glyphs', async () => {
+  await renderScreen(<DayTimeline day={todayLocal()} items={[]} onAppt={jest.fn()} />, memberWithId);
+  const style = StyleSheet.flatten(screen.getByTestId('hour-label-9').props.style);
+  expect(style.lineHeight).toBeGreaterThanOrEqual(style.fontSize * 1.5);
+  expect(style.marginTop).toBe(-style.lineHeight / 2);
 });

@@ -133,7 +133,7 @@ export function MemberPage({ id }: { id: string }) {
           <View key={g.day.toString()} style={styles.gap}>
             <DayHeading day={g.day} />
             {g.items.map((a) => (
-              <AppointmentRow key={a.id} appt={a} viewer="staff" onPress={() => router.push(`${APPOINTMENTS}/${a.id}`)} />
+              <AppointmentRow key={a.id} appt={a} viewer="member" onPress={() => router.push(`${APPOINTMENTS}/${a.id}`)} />
             ))}
           </View>
         ))}

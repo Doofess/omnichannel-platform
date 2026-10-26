@@ -7,6 +7,7 @@ import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useFeedback } from '../ui/Feedback';
 import { useActingRole } from '../session/SessionProvider';
+import { useTheme } from '../theme/ThemeProvider';
 import { space } from '../theme/tokens';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -46,6 +47,7 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
   const qc = useQueryClient();
   const branchId = pilotBranchId();
   const { role } = useActingRole();
+  const { colors } = useTheme();
   const save = useCardSave(branchId, card.staff_id, role);
 
   const [latest, setLatest] = useState(card);
@@ -56,6 +58,8 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
   const [reasonError, setReasonError] = useState(false);
   const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [busy, setBusy] = useState(false);
+  // A tap with nothing changed explains it; the line clears as a switch is flipped.
+  const [unchanged, setUnchanged] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const label = (k: 'card' | 'photo' | 'background' | 'certificate') => t(`visibility.${k}`);
@@ -66,7 +70,11 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
   const canApply = pending.length > 0 && !busy && role !== null;
 
   const apply = async () => {
-    if (!canApply) return;
+    if (busy || role === null) return;
+    if (pending.length === 0) {
+      setUnchanged(true);
+      return;
+    }
     if (!reasonText) {
       setReasonError(true);
       reasonRef.current?.focus();
@@ -113,7 +121,12 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
           <Switch
             testID={`vis-${r.key}`}
             value={want(r)}
-            onValueChange={(v) => setDesired((d) => ({ ...d, [r.key]: v }))}
+            onValueChange={(v) => {
+              setUnchanged(false);
+              setDesired((d) => ({ ...d, [r.key]: v }));
+            }}
+            trackColor={{ false: colors.muted, true: colors.accent }}
+            thumbColor={want(r) ? colors.onAccent : colors.bg}
             disabled={busy}
             accessibilityLabel={r.label}
           />
@@ -131,7 +144,8 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
         maxLength={500}
         testID="reason-input"
       />
-      <Button title={t('visibility.apply')} onPress={() => void apply()} disabled={!canApply} loading={busy} testID="visibility-apply" />
+      {unchanged ? <Text variant="danger" testID="visibility-unchanged">{t('visibility.unchanged')}</Text> : null}
+      <Button title={t('visibility.apply')} onPress={() => void apply()} loading={busy} testID="visibility-apply" />
     </View>
   );
 }

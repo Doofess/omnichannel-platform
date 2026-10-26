@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiProblem } from '@omni/api-client';
 import { errorMessage } from '@omni/strings';
+import { tokens } from '../../src/theme/tokens';
 import { VisibilitySheet } from '../../src/cards/VisibilitySheet';
 import { expectSuccess, he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
@@ -155,4 +156,30 @@ it('a successful apply calls onDone, then opens the saved window', async () => {
   await apply();
   await expectSuccess(he('feedback.saved'));
   expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+it('F9: apply stays active, and tapping it with nothing changed says so in words', async () => {
+  await renderScreen(<VisibilitySheet card={card()} />, managerMe);
+  const button = screen.getByTestId('visibility-apply');
+  expect(button.props.accessibilityState?.disabled).not.toBe(true);
+  expect(screen.queryByTestId('visibility-unchanged')).toBeNull();
+  await apply();
+  expect(screen.getByTestId('visibility-unchanged')).toHaveTextContent(he('visibility.unchanged'));
+  expect(mockApi.setVisibility).not.toHaveBeenCalled();
+  await toggle('vis-photo');
+  expect(screen.queryByTestId('visibility-unchanged')).toBeNull();
+});
+
+it('F8: the switches have a visible track and thumb in both themes', async () => {
+  await renderScreen(<VisibilitySheet card={card()} />, managerMe);
+  // The host switch gets the off track as tintColor and the on track as onTintColor.
+  const sw = screen.getByTestId('vis-card');
+  expect([sw.props.tintColor, sw.props.onTintColor]).toEqual([tokens.light.muted, tokens.light.accent]);
+  expect(sw.props.thumbTintColor).toBe(tokens.light.bg);
+  const lum = (hex: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  };
+  const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const th of [tokens.light, tokens.dark]) expect(ratio(th.muted, th.bg)).toBeGreaterThanOrEqual(3);
 });

@@ -315,3 +315,10 @@ it('the week header shows the week as words, and a today button only when anothe
   expect(screen.getByTestId('week-header-title').props.children).toBe(thisWeek);
   expect(screen.getByTestId(`week-day-${today.toString()}`).props.accessibilityState?.selected).toBe(true);
 });
+
+it('F6: the plus button carries a word beside it and keeps its accessibility label', async () => {
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
+  const button = await screen.findByTestId('add-booking');
+  expect(button.props.accessibilityLabel).toBe(he('appointments.addBooking'));
+  expect(screen.getByText(he('appointments.addBooking'), { includeHiddenElements: true })).toBeTruthy();
+});

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import AppointmentsTab from '../../src/app/(tabs)/appointments/index';
 import { BookingForm } from '../../src/appointments/BookingForm';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
@@ -243,4 +243,19 @@ it('an inactive member gets no add-standing button', async () => {
   await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
   await screen.findByTestId('section-standing');
   expect(screen.queryByTestId('standing-add')).toBeNull();
+});
+
+it('F7: no partner is said without slash forms', async () => {
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  const line = await screen.findByText(he('member.noPartner'));
+  expect(line).toBeTruthy();
+  expect(he('member.noPartner')).not.toContain('/');
+});
+
+it('F10: upcoming rows name the provider, not the member the page is about', async () => {
+  mockApi.appointments.mockResolvedValue(apptPage([appt('a1', '2026-11-03T07:00:00Z')]));
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  const row = await screen.findByTestId('appt-row-a1');
+  expect(within(row).getByText('Noa')).toBeTruthy();
+  expect(within(row).queryByText('Dana')).toBeNull();
 });

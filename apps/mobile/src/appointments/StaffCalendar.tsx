@@ -127,6 +127,9 @@ export function StaffDayView({
             <Text style={[styles.plus, { color: colors.text }]} accessibilityElementsHidden importantForAccessibility="no">
               +
             </Text>
+            <Text style={[styles.fabLabel, { color: colors.text }]} accessibilityElementsHidden importantForAccessibility="no">
+              {t('appointments.addBooking')}
+            </Text>
           </Pressable3D>
         </GlassSurface>
       ) : null}
@@ -139,11 +142,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     end: 4,
     bottom: 4,
-    width: 56,
     height: 56,
     borderRadius: radius.pill,
     overflow: 'hidden',
   },
-  fabPress: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  fabPress: { minWidth: 56, height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   plus: { fontSize: 28, lineHeight: 32, fontWeight: '600' },
+  fabLabel: { fontSize: 16, lineHeight: 24, fontWeight: '600' },
 });
