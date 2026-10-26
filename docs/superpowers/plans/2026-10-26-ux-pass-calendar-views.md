@@ -506,4 +506,4 @@ Copy:
   - `docs/WORKLOG.md`: an entry in the COLLABORATION format.
   - Tick this plan's boxes.
   - Manifest.
-- [ ] **Step 5: Push and open the PR** with base `feat/appointment-actions`. The body lists the rulings, deferred minors and the walkthrough result. No auto-merge.
+- [x] **Step 5: Push and open the PR** with base `feat/appointment-actions`. The body lists the rulings, deferred minors and the walkthrough result. No auto-merge.
