@@ -25,7 +25,7 @@ export function WeekStrip({
   onPrevWeek?: () => void;
   onNextWeek?: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, isRTL } = useLocale();
   const { colors } = useTheme();
   const today = todayLocal();
   return (
@@ -39,7 +39,7 @@ export function WeekStrip({
           style={styles.arrow}
         >
           <Text accessibilityElementsHidden importantForAccessibility="no">
-            {'›'}
+            {isRTL ? '›' : '‹'}
           </Text>
         </Pressable>
       ) : null}
@@ -86,7 +86,7 @@ export function WeekStrip({
           style={styles.arrow}
         >
           <Text accessibilityElementsHidden importantForAccessibility="no">
-            {'‹'}
+            {isRTL ? '‹' : '›'}
           </Text>
         </Pressable>
       ) : null}
