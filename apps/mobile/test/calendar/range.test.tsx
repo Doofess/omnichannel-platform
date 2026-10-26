@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { screen } from '@testing-library/react-native';
+import { screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { useRangeAppointments } from '../../src/calendar/useRangeAppointments';
 import { apptKeys } from '../../src/appointments/queries';
@@ -30,7 +30,7 @@ beforeEach(async () => {
 
 it('a member reads their own confirmed appointments in the range', async () => {
   await renderScreen(<Probe providerId={null} />, memberWithId);
-  expect((await screen.findByTestId('n')).props.children).toBe('2');
+  await waitFor(() => expect(screen.getByTestId('n').props.children).toBe('2'));
   expect(mockApi.appointmentsInRange).toHaveBeenCalledWith(PILOT_BRANCH, 'member', { from: range.from, to: range.to });
   expect(mockApi.calendar).not.toHaveBeenCalled();
 });
