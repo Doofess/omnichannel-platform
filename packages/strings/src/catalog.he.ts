@@ -94,6 +94,8 @@ export const he: Record<StringKey, HeEntry> = {
   'deskPending.expired': 'הבקשה בקבלה פגה אחרי 24 שעות. אפשר לשלוח בקשה חדשה.',
   'deskPending.useCode': 'ניסיון חוזר עם קוד בוואטסאפ',
 
+  'home.today': 'היום בסניף',
+  'home.todayEmpty': 'אין היום תורים בסניף',
   'desk.open': 'ממתינים לאישור',
   'desk.title': 'ממתינים לאישור',
   'desk.empty': 'אין כרגע בקשות שממתינות לאישור.',
@@ -116,8 +118,6 @@ export const he: Record<StringKey, HeEntry> = {
   'branch.edit': 'עריכת דף הסניף',
   'tabs.account': 'חשבון', // verbatim (S-06 title)
 
-  'home.placeholder.receptionist': 'מסכי הקבלה יתווספו בגרסה מאוחרת יותר.',
-  'home.placeholder.manager': 'מסכי הניהול יתווספו בגרסה מאוחרת יותר.',
 
   'inbox.title': 'התראות', // verbatim
   'inbox.empty': 'אין התראות חדשות', // verbatim

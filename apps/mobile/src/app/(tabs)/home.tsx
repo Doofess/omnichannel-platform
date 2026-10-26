@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { DeskToday } from '../../appointments/DeskToday';
 import { NextAppointmentCard } from '../../appointments/NextAppointmentCard';
 import { useNextAppointment, useOwnMember } from '../../appointments/queries';
 import { useErrorText } from '../../auth/errors';
@@ -44,7 +45,7 @@ export default function Home() {
       <Text variant="title">{t('tabs.home')}</Text>
       {role === 'member' || role === 'trainer' || role === 'consultant' ? <Next /> : null}
       {role === 'member' ? <WorkoutsLeft /> : null}
-      {desk ? <Text testID="home-placeholder">{t(`home.placeholder.${role}`)}</Text> : null}
+      {desk ? <DeskToday /> : null}
       {desk ? (
         <Button
           title={t('desk.open')}

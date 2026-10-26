@@ -59,6 +59,8 @@ export const en = {
   'deskPending.declined': 'Reception declined your request. You can ask again at reception.',
   'deskPending.expired': 'Your reception request expired after 24 hours. You can send a new one.',
 
+  'home.today': 'Today at the branch',
+  'home.todayEmpty': 'No appointments at the branch today',
   'desk.open': 'Waiting for approval',
   'desk.title': 'Waiting for approval',
   'desk.empty': 'No one is waiting for approval.',
@@ -81,8 +83,6 @@ export const en = {
   'branch.edit': 'Edit branch page',
   'tabs.account': 'Account',
 
-  'home.placeholder.receptionist': 'Reception screens arrive in a later release.',
-  'home.placeholder.manager': 'Manager screens arrive in a later release.',
 
   'inbox.title': 'Notifications',
   'inbox.empty': 'No new notifications',

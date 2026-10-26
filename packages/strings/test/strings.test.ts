@@ -53,12 +53,6 @@ describe('catalogs', () => {
       }
     }
   });
-
-  it('has a home placeholder for the desk roles', () => {
-    for (const r of ['receptionist', 'manager']) {
-      expect(`home.placeholder.${r}` in en).toBe(true);
-    }
-  });
 });
 
 describe('formFor', () => {
