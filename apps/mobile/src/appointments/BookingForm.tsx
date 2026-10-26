@@ -334,7 +334,9 @@ function Loaded({
           <View testID="member-picked" style={styles.picked}>
             <View style={styles.grow}>
               <Text>{couples && member.partner ? `${member.display_name} + ${member.partner.display_name}` : member.display_name}</Text>
-              <Ltr>{member.phone_e164}</Ltr>
+              <Text>
+                <Ltr>{member.phone_e164}</Ltr>
+              </Text>
             </View>
             <Button
               title={t('appointments.memberChange')}

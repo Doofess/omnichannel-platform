@@ -4,7 +4,8 @@ import AppointmentsTab from '../../src/app/(tabs)/appointments/index';
 import { BookingForm } from '../../src/appointments/BookingForm';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
 import { MemberPage } from '../../src/members/MemberPage';
-import { he, renderScreen } from '../screens/helpers';
+import { inheritedColor } from '../inheritedColor';
+import { he, isolated, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { staffCard } from '../cards/fixtures';
 import { appt, apptPage, MEMBER_ID, memberRecord, memberTrainerWithId, memberWithId } from '../appointments/fixtures';
@@ -40,6 +41,12 @@ beforeEach(async () => {
   mockApi.myCard.mockResolvedValue(staffCard({ staff_id: 's9' }));
   mockApi.calendar.mockResolvedValue([]);
   mockApi.appointmentTypes.mockResolvedValue([]);
+});
+
+it('the phone number carries the theme text colour (black text vanished on the dark theme)', async () => {
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  const phone = await screen.findByText(isolated('+972500000001'));
+  expect(inheritedColor(phone as never)).toBeDefined();
 });
 
 it('manager sees the sections in order', async () => {

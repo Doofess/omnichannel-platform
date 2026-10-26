@@ -86,7 +86,9 @@ export function MemberSearch({
           >
             <View style={styles.grow}>
               <Text>{m.display_name}</Text>
-              <Ltr>{m.phone_e164}</Ltr>
+              <Text>
+                <Ltr>{m.phone_e164}</Ltr>
+              </Text>
             </View>
             <View style={styles.side}>
               {reason ? <Text variant="muted">{reason}</Text> : null}

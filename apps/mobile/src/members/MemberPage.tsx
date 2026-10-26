@@ -46,7 +46,9 @@ export function MemberPage({ id }: { id: string }) {
     <Screen>
       <View testID="section-state" style={styles.gap}>
         <Text variant="title">{member.display_name}</Text>
-        <Ltr>{member.phone_e164}</Ltr>
+        <Text>
+          <Ltr>{member.phone_e164}</Ltr>
+        </Text>
         {!member.active ? <Text>{t('appointments.memberInactive')}</Text> : null}
         {member.membership_expires_on ? (
           <Text>{t('member.expires', { date: `⁦${member.membership_expires_on}⁩` })}</Text>
