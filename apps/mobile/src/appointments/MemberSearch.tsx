@@ -18,16 +18,19 @@ const DEBOUNCE_MS = 300;
 
 /**
  * Finds the member to book for (ruling 6): the typed text is sent 300 ms after the last key. For a trainer session
- * `trainerId` narrows the list to that trainer's trainees. An inactive member is listed but cannot be picked.
+ * `trainerId` narrows the list to that trainer's trainees. A member with a `disabledReason` is listed but cannot be
+ * picked, and the reason shows as a word; by default that is an inactive member.
  */
 export function MemberSearch({
   trainerId,
   onPick,
   selectedId,
+  disabledReason,
 }: {
   trainerId: string | null;
   onPick: (member: Member) => void;
   selectedId?: string;
+  disabledReason?: (m: Member) => string | null;
 }) {
   const api = useApi();
   const { t } = useLocale();
@@ -54,6 +57,7 @@ export function MemberSearch({
     staleTime: 30_000,
   });
   const members = list.data?.data ?? [];
+  const reasonOf = disabledReason ?? ((m: Member) => (m.bookable ? null : t('appointments.memberInactive')));
 
   return (
     <View testID="member-search-box" style={styles.gap}>
@@ -62,7 +66,8 @@ export function MemberSearch({
       {list.isSuccess && members.length === 0 ? <Text variant="muted">{t('appointments.noMembers')}</Text> : null}
       {members.map((m) => {
         const on = m.id === selectedId;
-        const blocked = !m.bookable;
+        const reason = reasonOf(m);
+        const blocked = reason !== null;
         return (
           <Pressable
             key={m.id}
@@ -84,7 +89,7 @@ export function MemberSearch({
               <Ltr>{m.phone_e164}</Ltr>
             </View>
             <View style={styles.side}>
-              {blocked ? <Text variant="muted">{t('appointments.memberInactive')}</Text> : null}
+              {reason ? <Text variant="muted">{reason}</Text> : null}
               {m.credit ? <Text variant="muted">{t('appointments.workoutsLeft', { n: m.credit.available })}</Text> : null}
             </View>
           </Pressable>

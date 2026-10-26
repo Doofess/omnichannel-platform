@@ -16,6 +16,8 @@ export default function AppointmentsLayout() {
       <Stack.Screen name="book-self" options={{ title: t('appointments.bookTitle') }} />
       <Stack.Screen name="book" options={{ title: t('appointments.bookTitle') }} />
       <Stack.Screen name="move/[id]" options={{ title: t('appointments.moveAction') }} />
+      <Stack.Screen name="members" options={{ title: t('members.title') }} />
+      <Stack.Screen name="member/[id]" options={{ title: t('members.title') }} />
     </Stack>
   );
 }

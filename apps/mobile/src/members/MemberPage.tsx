@@ -1,0 +1,111 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { AppointmentRow } from '../appointments/AppointmentRow';
+import { useErrorText } from '../auth/errors';
+import { useLocale } from '../i18n/LocaleProvider';
+import { useActingRole } from '../session/SessionProvider';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
+import { ListRow } from '../ui/ListRow';
+import { Ltr } from '../ui/Ltr';
+import { Screen } from '../ui/Screen';
+import { Text } from '../ui/Text';
+import { useMember, useMemberUpcoming } from './queries';
+import { ReassignSheet } from './ReassignSheet';
+
+const APPOINTMENTS = '/(tabs)/appointments';
+
+/** A staff member page (ruling 2): state, workouts left, trainer, partner, upcoming appointments, and booking. */
+export function MemberPage({ id }: { id: string }) {
+  const router = useRouter();
+  const { t } = useLocale();
+  const errorText = useErrorText();
+  const { role } = useActingRole();
+  const query = useMember(id);
+  const upcoming = useMemberUpcoming(id);
+  const [reassignOpen, setReassignOpen] = useState(false);
+  const member = query.data;
+
+  if (!member) {
+    return (
+      <Screen>{query.isError ? <Banner kind="error" message={errorText(query.error)} testID="member-error" /> : null}</Screen>
+    );
+  }
+
+  const canReassign = role === 'consultant' || role === 'manager';
+  const trainer = member.assigned_trainer;
+  const rows = upcoming.data?.data ?? [];
+  return (
+    <Screen>
+      <View testID="section-state" style={styles.gap}>
+        <Text variant="title">{member.display_name}</Text>
+        <Ltr>{member.phone_e164}</Ltr>
+        {!member.active ? <Text>{t('appointments.memberInactive')}</Text> : null}
+        {member.membership_expires_on ? (
+          <Text>{t('member.expires', { date: `⁦${member.membership_expires_on}⁩` })}</Text>
+        ) : null}
+      </View>
+
+      {member.credit || member.couples_credit ? (
+        <View testID="section-credit" style={styles.gap}>
+          {member.credit ? <Text>{t('appointments.workoutsLeft', { n: member.credit.available })}</Text> : null}
+          {member.couples_credit ? <Text>{t('member.couplesLeft', { n: member.couples_credit.available })}</Text> : null}
+        </View>
+      ) : null}
+
+      <View testID="section-trainer" style={styles.gap}>
+        <Text>{trainer ? t('member.trainer', { name: trainer.display_name }) : t('member.noTrainer')}</Text>
+        {canReassign ? (
+          <>
+            <Button
+              title={t('reassign.action')}
+              variant="secondary"
+              onPress={() => setReassignOpen(true)}
+              testID="reassign-open"
+            />
+            <ReassignSheet
+              member={member}
+              visible={reassignOpen}
+              onClose={() => setReassignOpen(false)}
+              onDone={() => setReassignOpen(false)}
+            />
+          </>
+        ) : null}
+      </View>
+
+      <View testID="section-partner" style={styles.gap}>
+        {member.partner ? (
+          <ListRow
+            testID="member-partner"
+            title={t('member.partner', { name: member.partner.display_name })}
+            onPress={() => router.push(`${APPOINTMENTS}/member/${member.partner!.member_id}`)}
+          />
+        ) : (
+          <Text variant="muted">{t('member.noPartner')}</Text>
+        )}
+      </View>
+
+      <View testID="section-upcoming" style={styles.gap}>
+        <Text variant="title">{t('member.upcoming')}</Text>
+        {upcoming.isError ? <Banner kind="error" message={errorText(upcoming.error)} /> : null}
+        {upcoming.isSuccess && rows.length === 0 ? <Text variant="muted">{t('appointments.empty.upcoming')}</Text> : null}
+        {rows.map((a) => (
+          <AppointmentRow key={a.id} appt={a} viewer="staff" onPress={() => router.push(`${APPOINTMENTS}/${a.id}`)} />
+        ))}
+      </View>
+
+      {member.bookable ? (
+        <Button
+          title={t('appointments.bookTitle')}
+          onPress={() => router.push({ pathname: `${APPOINTMENTS}/book`, params: { memberId: member.id } })}
+          testID="member-book"
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  gap: { gap: 8 },
+});

@@ -2,7 +2,7 @@ import type { ActingRole } from '@omni/api-client';
 import type { Appointment, AppointmentType, BookBody, Member, OverlapConflict } from '@omni/api-contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
@@ -18,6 +18,7 @@ import { Ltr } from '../ui/Ltr';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
+import { useMember } from '../members/queries';
 import { MemberSearch } from './MemberSearch';
 import { OverlapSheet } from './OverlapSheet';
 import { OverrideSheet } from './OverrideSheet';
@@ -62,7 +63,12 @@ const safeDate = (iso: string | undefined): PlainDate | null => {
 };
 
 /** The staff booking form (ruling 6): type, provider, member, day and time, then confirm. */
-export function BookingForm(props: { providerId?: string | undefined; typeId?: string | undefined; startsAt?: string | undefined }) {
+export function BookingForm(props: {
+  providerId?: string | undefined;
+  typeId?: string | undefined;
+  startsAt?: string | undefined;
+  memberId?: string | undefined;
+}) {
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   const own = useMyCard(branchId, role);
@@ -85,6 +91,7 @@ function Loaded({
   providerId: providerParam,
   typeId: typeParam,
   startsAt,
+  memberId,
   ownStaffId,
   ownName,
   role,
@@ -92,6 +99,7 @@ function Loaded({
   providerId?: string | undefined;
   typeId?: string | undefined;
   startsAt?: string | undefined;
+  memberId?: string | undefined;
   ownStaffId: string | null;
   ownName: string | null;
   role: ActingRole;
@@ -135,6 +143,15 @@ function Loaded({
   const trainerFilter = type?.kind === 'trainer_session' ? providerId : null;
   const [picked, setPicked] = useState<{ member: Member; scope: string } | null>(null);
   const member = picked && picked.scope === (trainerFilter ?? '') ? picked.member : null;
+
+  // From the member page: pick that member once they have loaded and the type and provider are settled.
+  const preset = useMember(memberId ?? '', memberId !== undefined);
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (presetDone.current || !preset.data || !type || !providerId) return;
+    presetDone.current = true;
+    if (preset.data.bookable) setPicked({ member: preset.data, scope: trainerFilter ?? '' });
+  }, [preset.data, type, providerId, trainerFilter]);
 
   // ---- day and time
   const today = useMemo(() => todayLocal(), []);
