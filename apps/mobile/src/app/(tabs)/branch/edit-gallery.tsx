@@ -7,6 +7,7 @@ import { useErrorText } from '../../../auth/errors';
 import { EditShell } from '../../../branch/EditShell';
 import { useBranchSave } from '../../../branch/useBranchSave';
 import { useLocale } from '../../../i18n/LocaleProvider';
+import { useFeedback } from '../../../ui/Feedback';
 import { pickImage } from '../../../media/ports';
 import { LocalMediaError, preparePhoto } from '../../../media/prepare';
 import { uploadMedia } from '../../../media/upload';
@@ -30,6 +31,7 @@ export default function EditGallery() {
 
 function GalleryForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const api = useApi();
   const { role } = useActingRole();
@@ -81,6 +83,7 @@ function GalleryForm({ info, branchId }: { info: BranchInfo; branchId: string })
     try {
       await save.saveGallery({ media_ids: ids, expected_version: info.version });
       setSaved(true);
+      success(t('feedback.saved'));
     } catch (e) {
       setError(errorText(e));
     } finally {

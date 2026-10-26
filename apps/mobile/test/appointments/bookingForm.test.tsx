@@ -7,9 +7,9 @@ import { Temporal } from 'temporal-polyfill';
 import { BookingForm, typesForRole } from '../../src/appointments/BookingForm';
 import { addDays, todayLocal, weekOf } from '../../src/appointments/time';
 import { staffCard } from '../cards/fixtures';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
-import { apptPage, memberRecord, memberTrainerWithId } from './fixtures';
+import { appt, apptPage, memberRecord, memberTrainerWithId } from './fixtures';
 
 const mockDismissTo = jest.fn();
 jest.mock('expo-router', () => ({
@@ -529,4 +529,23 @@ it("couples type: the unlinked reason follows the listed member's own form of ad
   await fireEvent.press(await screen.findByTestId(`book-type-${T_COUPLES}`));
   expect(within(await screen.findByTestId(`member-${M2}`)).getByText('לא מקושרת לזוג')).toBeTruthy();
   expect(within(screen.getByTestId(`member-${M1}`)).getByText('לא מקושר לזוג')).toBeTruthy();
+});
+
+it('a booked appointment opens the confirmation window with the day, time and provider', async () => {
+  const made = appt('new', at(10), { provider: { staff_id: OWN, display_name: 'Noa', kind: 'trainer' } });
+  mockApi.book.mockResolvedValue(made);
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await toConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await expectSuccess(he('feedback.booked'), [whenLine(made.starts_at, made.ends_at), he('appointments.with', { name: 'Noa' })]);
+});
+
+it('a refused booking shows the error banner and no confirmation window', async () => {
+  mockApi.book.mockRejectedValue(problem('BOOKING_CONFLICT'));
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await toConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await screen.findByTestId('book-error');
+  expect(screen.queryByTestId('success-modal')).toBeNull();
+  expect(mockDismissTo).not.toHaveBeenCalled();
 });

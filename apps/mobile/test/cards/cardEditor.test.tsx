@@ -5,7 +5,7 @@ import { errorMessage } from '@omni/strings';
 import CardEditRoute from '../../src/app/(tabs)/branch/card-edit/[staffId]';
 import { CardEditor } from '../../src/cards/CardEditor';
 import * as ports from '../../src/media/ports';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe } from '../tabs/fixtures';
 import { staffCard } from './fixtures';
@@ -215,4 +215,12 @@ it('card-edit route: own-card check failing shows retry, not manager mode', asyn
   expect(await screen.findByTestId('bio-input')).toBeTruthy();
   // Owner mode: no reason field even though acting as manager.
   expect(screen.queryByTestId('reason-input')).toBeNull();
+});
+
+it('a saved card opens the saved window', async () => {
+  mockApi.saveCard.mockResolvedValue(staffCard({ bio: 'חדש', version: 3 }));
+  await renderScreen(<CardEditor card={ownerCard()} mode="owner" />, memberTrainerMe);
+  await typeBio('חדש');
+  await press('card-save');
+  await expectSuccess(he('feedback.saved'));
 });

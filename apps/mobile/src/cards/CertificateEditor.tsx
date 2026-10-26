@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { pickImage, pickPdf, resizeJpeg, type LocalFile } from '../media/ports';
 import { LocalMediaError, prepareCertificateImage } from '../media/prepare';
 import { uploadMedia } from '../media/upload';
@@ -39,6 +40,7 @@ export function CertificateEditor({
   onDone: () => void;
 }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const api = useApi();
   const branchId = pilotBranchId();
@@ -100,6 +102,7 @@ export function CertificateEditor({
         ...(reason ? { reason } : {}),
       });
       onDone();
+      success(t('feedback.saved'));
     } catch (e) {
       setError(messageFor(e));
     } finally {

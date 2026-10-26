@@ -5,6 +5,7 @@ import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { useActingRole } from '../session/SessionProvider';
 import { space } from '../theme/tokens';
 import { Banner } from '../ui/Banner';
@@ -40,6 +41,7 @@ function versionOf(card: StaffCard, r: Row): number {
  */
 export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: () => void }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const qc = useQueryClient();
   const branchId = pilotBranchId();
@@ -86,6 +88,7 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
         setLatest(current);
       }
       onDone?.();
+      success(t('feedback.saved'));
     } catch (e) {
       // A conflict refetches the card into the cache, and every success was written there too, so the cache holds the
       // freshest card (and certificate versions, which move without the card's); the retry starts from it.

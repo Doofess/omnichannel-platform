@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Temporal } from 'temporal-polyfill';
 import { HandoffScreen } from '../../src/appointments/HandoffForm';
 import { addDays, todayLocal } from '../../src/appointments/time';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId } from './fixtures';
 
@@ -141,4 +141,12 @@ it('OUTSIDE_AVAILABILITY clears the chosen time and refetches availability', asy
   await waitFor(() => expect(screen.getByTestId('handoff-open')).toBeDisabled());
   expect(screen.getByTestId('handoff-reason').props.value).toBe('covering a trip');
   expect(mockBack).not.toHaveBeenCalled();
+});
+
+it('a handed-off session opens the confirmation window naming the new trainer', async () => {
+  const moved = current({ version: 2, starts_at: at(10), ends_at: at(11), provider: { staff_id: 's2', display_name: 'Eli', kind: 'trainer' } });
+  mockApi.moveAppointment.mockResolvedValue(moved);
+  await toConfirm();
+  await fireEvent.press(await screen.findByTestId('handoff-confirm'));
+  await expectSuccess(he('feedback.handedOff', { name: 'Eli' }), [whenLine(at(10), at(11)), he('appointments.with', { name: 'Eli' })]);
 });

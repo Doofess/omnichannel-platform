@@ -6,6 +6,7 @@ import { useSubmit } from '../appointments/useSubmit';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -34,6 +35,7 @@ export function UnlinkSheet({
   const api = useApi();
   const qc = useQueryClient();
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -83,6 +85,7 @@ export function UnlinkSheet({
     await invalidateMembers(qc);
     setReason('');
     onDone();
+    success(t('feedback.unlinked'));
   };
   const close = () => {
     reset();

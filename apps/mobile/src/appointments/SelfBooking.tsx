@@ -7,6 +7,8 @@ import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -32,6 +34,8 @@ export function SelfBooking() {
   const api = useApi();
   const qc = useQueryClient();
   const { t, lang } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -123,6 +127,7 @@ export function SelfBooking() {
     if (!done) return;
     await invalidateBooking(qc);
     router.back();
+    success(t('feedback.booked'), whenLines(done, { provider: true }));
   };
 
   const summary =

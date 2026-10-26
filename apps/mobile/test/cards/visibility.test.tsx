@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiProblem } from '@omni/api-client';
 import { errorMessage } from '@omni/strings';
 import { VisibilitySheet } from '../../src/cards/VisibilitySheet';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe } from '../tabs/fixtures';
 import { certificate, staffCard } from './fixtures';
@@ -132,4 +132,15 @@ it('second call failing leaves the first applied and shows the error', async () 
   await apply();
   await waitFor(() => expect(mockApi.setVisibility).toHaveBeenCalledTimes(3));
   expect(mockApi.setVisibility.mock.calls[2][2]).toMatchObject({ target: 'photo', expected_version: 5 });
+});
+
+it('a successful apply calls onDone, then opens the saved window', async () => {
+  mockApi.setVisibility.mockResolvedValue(card({ photo_hidden: true, version: 3 }));
+  const onDone = jest.fn();
+  await renderScreen(<VisibilitySheet card={card()} onDone={onDone} />, managerMe);
+  await toggle('vis-photo');
+  await reason();
+  await apply();
+  await expectSuccess(he('feedback.saved'));
+  expect(onDone).toHaveBeenCalledTimes(1);
 });

@@ -6,6 +6,7 @@ import { EditShell } from '../../../branch/EditShell';
 import { useBranchSave } from '../../../branch/useBranchSave';
 import { mapsPickerAvailable } from '../../../env';
 import { useLocale } from '../../../i18n/LocaleProvider';
+import { useFeedback } from '../../../ui/Feedback';
 import { parseMapsLink } from '../../../maps/parseMapsLink';
 import { PinPicker, type Pin } from '../../../maps/PinPicker';
 import { useActingRole } from '../../../session/SessionProvider';
@@ -31,6 +32,7 @@ export default function EditLocation() {
 
 function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const save = useBranchSave(branchId, role);
@@ -90,6 +92,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
         setPaste('');
       }
       setSaved(true);
+      success(t('feedback.saved'));
       return next;
     } catch (e) {
       setError(errorText(e));

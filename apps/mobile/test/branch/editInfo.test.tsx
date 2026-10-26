@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen } from '@testing-library/react-native';
 import EditInfo from '../../src/app/(tabs)/branch/edit-info';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe } from '../tabs/fixtures';
 import { branchInfo } from './fixtures';
@@ -79,4 +79,11 @@ it('phone 050-1234567 normalises to +972501234567', async () => {
   await fireEvent.changeText(await screen.findByTestId('info-phone-reception'), '050-1234567');
   await press('info-save');
   expect(mockApi.saveBranchInfo.mock.calls[0][1].reception_phone_e164).toBe('+972501234567');
+});
+
+it('a saved branch page opens the saved window', async () => {
+  await renderScreen(<EditInfo />, managerMe);
+  await fireEvent.changeText(await screen.findByTestId('info-address-he'), 'רחוב חדש 2');
+  await press('info-save');
+  await expectSuccess(he('feedback.saved'));
 });

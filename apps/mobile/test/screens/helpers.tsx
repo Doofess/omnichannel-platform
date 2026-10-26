@@ -2,8 +2,11 @@ import { QueryClient, useQueryClient } from '@tanstack/react-query';
 import { t as translate, type StringKey } from '@omni/strings';
 import { render, screen, waitFor } from '@testing-library/react-native';
 import { View } from 'react-native';
+import { Temporal } from 'temporal-polyfill';
 import type { ReactElement, ReactNode } from 'react';
+import { formatRange } from '../../src/appointments/time';
 import { LocaleProvider } from '../../src/i18n/LocaleProvider';
+import { FeedbackProvider } from '../../src/ui/Feedback';
 import { SessionProvider, useMe } from '../../src/session/SessionProvider';
 import { ThemeProvider } from '../../src/theme/ThemeProvider';
 import { mockApi, mockSupabase, PILOT_BRANCH } from './mocks';
@@ -41,7 +44,9 @@ function Ready({ children, signedOut }: { children: ReactNode; signedOut: boolea
   if (!me.data) return null;
   return (
     <LocaleProvider me={me.data}>
-      <View testID="screen-ready">{children}</View>
+      <FeedbackProvider>
+        <View testID="screen-ready">{children}</View>
+      </FeedbackProvider>
     </LocaleProvider>
   );
 }
@@ -72,3 +77,32 @@ export async function renderScreen(
 
 /** How `Ltr` renders text: inside LRI/PDI isolates. */
 export const isolated = (text: string) => `\u2066${text}\u2069`;
+
+const LRI = String.fromCharCode(0x2066);
+const PDI = String.fromCharCode(0x2069);
+const SPECIAL = '.*+?^${}()|[]';
+const BACKSLASH = String.fromCharCode(92);
+const pattern = (line: string) =>
+  line
+    .split(/([0-9]+)/)
+    .map((part, k) =>
+      k % 2 === 1
+        ? `[${LRI}]?${part}[${PDI}]?`
+        : [...part].map((c) => (SPECIAL.includes(c) ? BACKSLASH + c : c)).join(''),
+    )
+    .join('');
+
+/** The confirmation window is open with this title and these detail lines (numbers may sit inside isolates). */
+export async function expectSuccess(title: string, lines: string[] = []) {
+  await screen.findByTestId('success-modal');
+  expect(screen.getByTestId('success-title')).toHaveTextContent(title);
+  for (const line of lines) expect(screen.getByText(new RegExp(`^${pattern(line)}$`))).toBeTruthy();
+}
+
+/** The "{when}" detail line of a confirmation: the weekday, day and month in words, then the time range. */
+export function whenLine(startsAt: string, endsAt: string): string {
+  const d = Temporal.Instant.from(startsAt).toZonedDateTimeISO('Asia/Jerusalem').toPlainDate();
+  const weekday = he(`hours.weekday.${d.dayOfWeek % 7}` as StringKey);
+  const month = he(`calendar.month.${d.month}` as StringKey);
+  return `${he('calendar.dayHeading', { weekday, day: d.day, month })}, ${formatRange(startsAt, endsAt)}`;
+}

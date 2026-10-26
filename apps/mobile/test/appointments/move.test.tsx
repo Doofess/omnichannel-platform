@@ -7,7 +7,7 @@ import { Temporal } from 'temporal-polyfill';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
 import { MoveScreen } from '../../src/appointments/MoveForm';
 import { addDays, todayLocal } from '../../src/appointments/time';
-import { renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, MEMBER_ID, memberTrainerWithId } from './fixtures';
 
@@ -174,4 +174,21 @@ it('after-start appointment shows no move or cancel for a trainer', async () => 
 it('detail offers the move button when the server allows it', async () => {
   await renderScreen(<AppointmentDetail id="a1" />, memberTrainerWithId);
   expect(await screen.findByTestId('move-open')).toBeTruthy();
+});
+
+it('a moved appointment opens the confirmation window with the NEW time', async () => {
+  const moved = current({ version: 2, starts_at: at(10), ends_at: at(11) });
+  mockApi.moveAppointment.mockResolvedValue(moved);
+  await toConfirm();
+  await fireEvent.press(await screen.findByTestId('move-confirm'));
+  await expectSuccess(he('feedback.moved'), [whenLine(at(10), at(11)), he('appointments.with', { name: 'Noa' })]);
+  expect(screen.queryByText(whenLine(at(14), at(15)))).toBeNull();
+});
+
+it('a refused move shows the error banner and no confirmation window', async () => {
+  mockApi.moveAppointment.mockRejectedValue(problem('VERSION_CONFLICT'));
+  await toConfirm();
+  await fireEvent.press(await screen.findByTestId('move-confirm'));
+  await screen.findByTestId('move-error');
+  expect(screen.queryByTestId('success-modal')).toBeNull();
 });

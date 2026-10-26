@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { DurationSheet } from '../../src/appointments/DurationSheet';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId } from './fixtures';
 
@@ -133,4 +133,15 @@ it('a slot error keeps the sheet open with the message and the reason', async ()
   expect(screen.getByTestId('duration-sheet')).toBeTruthy();
   expect(screen.getByTestId('duration-reason').props.value).toBe('longer');
   expect(onDone).not.toHaveBeenCalled();
+});
+
+it('a changed length opens the confirmation window with the new time range', async () => {
+  const longer = current({ version: 2, duration_minutes: 75, ends_at: '2026-10-27T08:15:00Z' });
+  mockApi.changeDuration.mockResolvedValue(longer);
+  await open();
+  await fireEvent.press(screen.getByTestId('duration-more'));
+  await fireEvent.changeText(screen.getByTestId('duration-reason'), 'longer warm-up');
+  await fireEvent.press(screen.getByTestId('duration-confirm'));
+  await expectSuccess(he('feedback.duration'), [whenLine(START, '2026-10-27T08:15:00Z'), he('appointments.with', { name: 'Noa' })]);
+  expect(onDone).toHaveBeenCalled();
 });

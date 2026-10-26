@@ -7,6 +7,7 @@ import { Alert, StyleSheet, Switch, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { pickImage } from '../media/ports';
 import { LocalMediaError, preparePhoto } from '../media/prepare';
 import { uploadMedia } from '../media/upload';
@@ -49,6 +50,7 @@ export function CardEditor({
   onSaved?: (card: StaffCard) => void;
 }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const api = useApi();
   const branchId = pilotBranchId();
@@ -143,6 +145,7 @@ export function CardEditor({
       setSlots({ photo: { status: 'idle' }, background: { status: 'idle' } });
       setSaved(true);
       onSaved?.(next);
+      success(t('feedback.saved'));
     } catch (e) {
       if (isApiProblem(e) && e.code === 'LINK_INVALID') {
         const marked: Record<string, boolean> = {};
@@ -306,6 +309,7 @@ export function CardEditor({
                     void runCert(async () => {
                       await save.patchCertificate(c.id, withReason({ title: renaming.title.trim(), expected_version: c.version }));
                       setRenaming(null);
+                      success(t('feedback.saved'));
                     })
                   }
                   testID={`cert-rename-save-${c.id}`}
@@ -349,7 +353,10 @@ export function CardEditor({
                       text: t('certificate.remove'),
                       style: 'destructive',
                       onPress: () =>
-                        void runCert(() => save.removeCertificate(c.id, withReason({ expected_version: c.version }))),
+                        void runCert(async () => {
+                          await save.removeCertificate(c.id, withReason({ expected_version: c.version }));
+                          success(t('feedback.saved'));
+                        }),
                     },
                   ])
                 }

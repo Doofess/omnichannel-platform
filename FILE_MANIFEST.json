@@ -1795,8 +1795,8 @@
     },
     {
       "path": "apps/mobile/test/screens/helpers.tsx",
-      "bytes": 2707,
-      "sha256": "7616e013ec57d63b370913d2ee58f803271bb694e45e69a2f81b25483191719d"
+      "bytes": 4182,
+      "sha256": "65a15df48df8f7a85d719cf1fbe36b362e292a58343d6bcd1d7be9bea37ad1cb"
     },
     {
       "path": "apps/mobile/test/screens/mocks.ts",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 17673,
-      "sha256": "3cf974a73e2b4ce424148f25b538ff60050e54509e53cff65284cf4276ce93e8"
+      "bytes": 18205,
+      "sha256": "363c2c10c2b20a5f1c74fa3a283ed7d06d4f4905a76044c4c60e89da5dff3738"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 24271,
-      "sha256": "87edfa079f9818eadc278fbae95dcd66359827274ce8976d5bd32b1c34fed333"
+      "bytes": 24850,
+      "sha256": "148e7301b07ea6e4ef8508ca91c97bb7e3515996280c9734ec910baf1c3ea286"
     },
     {
       "path": "packages/strings/src/errors.ts",

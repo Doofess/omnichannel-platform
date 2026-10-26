@@ -168,8 +168,10 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
       <Screen>
         <View testID="series-summary" style={styles.gap}>
           <Text variant="title">{t('standing.summary')}</Text>
-          <Text>{t('standing.summaryBooked', { n: bookedCount })}</Text>
-          {result.cancelled?.length ? <Text>{t('standing.summaryCancelled', { n: result.cancelled.length })}</Text> : null}
+          <Text>{bookedCount === 1 ? t('standing.summaryBookedOne') : t('standing.summaryBooked', { n: bookedCount })}</Text>
+          {result.cancelled?.length ? (
+            <Text>{result.cancelled.length === 1 ? t('standing.summaryCancelledOne') : t('standing.summaryCancelled', { n: result.cancelled.length })}</Text>
+          ) : null}
           {skipped.map((o) => (
             <Text key={`${o.local_date}-${o.local_time}`} variant="muted">
               {t('standing.skipped', { date: `⁦${o.local_date}⁩`, reason: skipText(o.reason, member.form_of_address) })}
@@ -361,7 +363,7 @@ export function StopSeriesSheet({
     <Sheet visible={visible} onClose={close} title={t('standing.stopTitle')} testID="stop-sheet">
       {result ? (
         <View style={styles.gap} testID="stop-summary">
-          <Text>{t('standing.summaryCancelled', { n: result.cancelled?.length ?? 0 })}</Text>
+          <Text>{result.cancelled?.length === 1 ? t('standing.summaryCancelledOne') : t('standing.summaryCancelled', { n: result.cancelled?.length ?? 0 })}</Text>
           <Button title={t('standing.done')} onPress={close} testID="stop-done" />
         </View>
       ) : (

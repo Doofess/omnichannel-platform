@@ -6,6 +6,8 @@ import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { clampMinutes, MAX_MINUTES, MIN_MINUTES, STEP_MINUTES } from '../members/slots';
 import { invalidateMembers } from '../members/queries';
 import { Step } from '../members/SeriesForm';
@@ -42,6 +44,8 @@ export function DurationSheet({
   const api = useApi();
   const qc = useQueryClient();
   const { t } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -92,6 +96,7 @@ export function DurationSheet({
     setOverlap(null);
     setReason('');
     onDone();
+    success(t('feedback.duration'), whenLines(done, { provider: true }));
   };
 
   const close = () => {

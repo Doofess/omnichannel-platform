@@ -9,6 +9,8 @@ import { isApiProblem, useErrorText } from '../auth/errors';
 import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -109,6 +111,8 @@ function Loaded({
   const api = useApi();
   const qc = useQueryClient();
   const { t, tAbout, lang } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const branchId = pilotBranchId();
 
@@ -284,6 +288,7 @@ function Loaded({
     await invalidateBooking(qc);
     // Back to the timeline, on the day just booked.
     router.dismissTo({ pathname: '/(tabs)/appointments', params: { day: (selected ?? shown).toString() } });
+    success(t('feedback.booked'), whenLines(done, { provider: true }));
   };
 
   const shownError = error && !(isApiProblem(error) && error.code === OVERLAP) ? error : null;

@@ -363,3 +363,34 @@ describe("copy about the member follows the member's form of address (D149, D152
     expect(await screen.findByText('כמנהלת צריך לציין סיבה.')).toBeTruthy();
   });
 });
+
+describe('one session', () => {
+  const pickSlot = async (i: number, weekday: number, time: string) => {
+    await fireEvent.press(screen.getByTestId(`slot-${i}-day-${weekday}`));
+    await fireEvent.press(screen.getByTestId(`slot-${i}-time-${time}`));
+  };
+
+  it('the save summary says "one session booked" for a single booking', async () => {
+    mockApi.createSeries.mockResolvedValue(
+      result({ occurrences: [{ local_date: '2026-11-01', local_time: '19:00', outcome: 'booked' }] }),
+    );
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} />, asStaff('trainer'));
+    await screen.findByTestId(`series-type-${T_PERSONAL}`);
+    await pickSlot(0, 0, '19:00');
+    await fireEvent.press(screen.getByTestId('series-save'));
+    await screen.findByTestId('series-summary');
+    expect(screen.getByText(he('standing.summaryBookedOne'))).toBeTruthy();
+    expect(he('standing.summaryBookedOne')).toBe('תור אחד נקבע.');
+  });
+
+  it('the stop summary says "one session cancelled" for a single cancellation', async () => {
+    mockApi.stopSeries.mockResolvedValue({ series: series('act', { state: 'stopped' }), cancelled: ['a1'] });
+    await asRole('trainer');
+    mockApi.standingSeries.mockResolvedValue([series('act')]);
+    await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('trainer'));
+    await fireEvent.press(await screen.findByTestId('series-stop-act'));
+    await fireEvent.press(screen.getByTestId('stop-booked-cancel'));
+    await fireEvent.press(screen.getByTestId('stop-confirm'));
+    await screen.findByText(he('standing.summaryCancelledOne'));
+  });
+});

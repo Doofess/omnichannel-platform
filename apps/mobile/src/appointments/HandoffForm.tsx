@@ -7,6 +7,8 @@ import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { invalidateMembers, useTrainers } from '../members/queries';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
@@ -55,6 +57,8 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
   const api = useApi();
   const qc = useQueryClient();
   const { t, lang } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -170,6 +174,7 @@ export function HandoffForm({ appt }: { appt: Appointment }) {
     if (!done) return;
     await invalidateMembers(qc);
     router.back();
+    success(t('feedback.handedOff', { name: targetName }), whenLines(done, { providerName: targetName }));
   };
 
   const closeAll = () => {

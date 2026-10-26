@@ -9,6 +9,7 @@ import { normalizePhone } from '../../../auth/phone';
 import { EditShell } from '../../../branch/EditShell';
 import { useBranchSave } from '../../../branch/useBranchSave';
 import { useLocale } from '../../../i18n/LocaleProvider';
+import { useFeedback } from '../../../ui/Feedback';
 import { pickImage } from '../../../media/ports';
 import { LocalMediaError, preparePhoto } from '../../../media/prepare';
 import { uploadMedia } from '../../../media/upload';
@@ -38,6 +39,7 @@ export default function EditInfo() {
 
 function InfoForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const router = useRouter();
   const errorText = useErrorText();
   const api = useApi();
@@ -107,6 +109,7 @@ function InfoForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
       await save.saveInfo(body);
       setSlot({ status: 'idle' });
       setSaved(true);
+      success(t('feedback.saved'));
     } catch (e) {
       setError(errorText(e));
     } finally {

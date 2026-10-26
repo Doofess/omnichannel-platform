@@ -5,6 +5,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -34,6 +35,7 @@ export function ReassignSheet({
   const api = useApi();
   const qc = useQueryClient();
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -71,12 +73,14 @@ export function ReassignSheet({
       if (!trimmed) reasonRef.current?.focus();
       return;
     }
+    const name = trainers.find((p) => p.id === picked)?.display_name ?? '';
     const done = await submit({ trainer_staff_id: picked, expected_member_version: member.version, reason: trimmed });
     if (!done) return;
     await invalidateMembers(qc);
     setPicked(null);
     setReason('');
     onDone();
+    success(t('feedback.reassigned', { name }));
   };
   const close = () => {
     reset();
