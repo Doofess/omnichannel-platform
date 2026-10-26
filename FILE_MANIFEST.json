@@ -2157,6 +2157,11 @@
       "path": "docs/superpowers/plans/2026-10-25-appointment-screens.md",
       "bytes": 45353,
       "sha256": "e5742df1e24c908a94132e5fb6600ed146a793e679551eb156b3860e0886a7d1"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-26-appointment-actions.md",
+      "bytes": 30793,
+      "sha256": "9bcd7144cd652ebd2a77cbcc477a8ce82600d5c949e77732805a0c7e65a72143"
     }
   ]
 }
