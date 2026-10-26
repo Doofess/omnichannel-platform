@@ -1605,8 +1605,8 @@
     },
     {
       "path": "apps/mobile/src/app/_layout.tsx",
-      "bytes": 3712,
-      "sha256": "1813ecba726a72b634e69d7f94d8559f471e8bd4ddd14b08af3d85ff0c912726"
+      "bytes": 3818,
+      "sha256": "cd04c1164bc20e1b99658117767201cefbb3c1b044cf480f79b0f18cb75abb17"
     },
     {
       "path": "apps/mobile/src/app/index.tsx",
@@ -1755,8 +1755,8 @@
     },
     {
       "path": "apps/mobile/src/ui/TextField.tsx",
-      "bytes": 2257,
-      "sha256": "02ce0b1df3b17e51a22bd591ac6e1565bd2cb94b6da100d44aacbdeff92f409e"
+      "bytes": 2479,
+      "sha256": "45a4c7629f8c1032d91dcdebcba3db5a7534531c7f1f1430d573318b1e42ddc9"
     },
     {
       "path": "apps/mobile/src/ui/useCountdown.ts",
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "apps/mobile/test/ui.test.tsx",
-      "bytes": 10442,
-      "sha256": "42d48553fecf94e00bcb4366f30bd2436030e5bdad65778c60d8b086fec632dc"
+      "bytes": 12747,
+      "sha256": "cbd0a5172be6e27cfb6c7cc76b378a4b382e42a9df7850e353471d2a5c96a11e"
     },
     {
       "path": "apps/mobile/tsconfig.json",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 16777,
-      "sha256": "891ae519426018daf1abbc2fca83731b7bb2e05c49fe59d5b6399e5abcce99d6"
+      "bytes": 17619,
+      "sha256": "c311a83494e8c6a888c2786cf604f443e268d43b1f677da464a2640be9282e8e"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 23291,
-      "sha256": "85254777d90eab396c617997bfeb79e159d2f1cd8b9b56d8d3e15722345bac48"
+      "bytes": 24212,
+      "sha256": "0399740126e034a61cd16a252f5f11f62db9e989044ba65cc52c0f1fe3f647d9"
     },
     {
       "path": "packages/strings/src/errors.ts",

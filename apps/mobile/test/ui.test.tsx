@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import * as RN from 'react-native';
 import { StyleSheet } from 'react-native';
@@ -8,13 +8,20 @@ import { tokens } from '../src/theme/tokens';
 import { Banner } from '../src/ui/Banner';
 import { Button } from '../src/ui/Button';
 import { CodeField } from '../src/ui/CodeField';
+import { FeedbackProvider, useFeedback } from '../src/ui/Feedback';
 import { ListRow } from '../src/ui/ListRow';
 import { Ltr } from '../src/ui/Ltr';
+import { MediaImage } from '../src/ui/MediaImage';
 import { Screen } from '../src/ui/Screen';
 import { Segmented } from '../src/ui/Segmented';
 import { Sheet } from '../src/ui/Sheet';
 import { Text } from '../src/ui/Text';
 import { TextField } from '../src/ui/TextField';
+
+jest.mock('expo-image', () => {
+  const { View } = require('react-native');
+  return { Image: (props: object) => <View {...props} /> };
+});
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -263,5 +270,56 @@ describe('Segmented', () => {
     expect(screen.getByRole('button', { name: 'Upcoming' }).props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByText('History'));
     expect(onChange).toHaveBeenCalledWith('history');
+  });
+});
+
+describe('Feedback window', () => {
+  function Probe() {
+    const { success } = useFeedback();
+    return <Button title="go" onPress={() => success('התור נקבע', ['יום שני, 3 בנובמבר'])} testID="go" />;
+  }
+
+  it('success window shows title and lines and closes on סגירה', async () => {
+    await withTheme(
+      'light',
+      <LocaleProvider me={{ language: 'he' } as never}>
+        <FeedbackProvider>
+          <Probe />
+        </FeedbackProvider>
+      </LocaleProvider>,
+    );
+    expect(screen.queryByTestId('success-modal')).toBeNull();
+    await fireEvent.press(screen.getByTestId('go'));
+    expect(screen.getByTestId('success-title')).toHaveTextContent('התור נקבע');
+    expect(screen.getByText('יום שני, 3 בנובמבר')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('success-close'));
+    expect(screen.queryByTestId('success-modal')).toBeNull();
+  });
+});
+
+describe('Sheet scrolling', () => {
+  it('sheet content scrolls', async () => {
+    await withTheme(
+      'light',
+      <LocaleProvider me={null}>
+        <Sheet visible onClose={() => {}} title="Tall" testID="x">
+          <Text>inside</Text>
+        </Sheet>
+      </LocaleProvider>,
+    );
+    const scroll = within(screen.getByTestId('x-panel')).getByTestId('x-scroll');
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+});
+
+describe('MediaImage initials', () => {
+  it('MediaImage shows initials without media', async () => {
+    await withTheme('light', <MediaImage media={null} fallbackName="Dana Levi" style={{ width: 40, height: 40 }} accessibilityLabel="avatar" testID="av" />);
+    expect(screen.getByText('DL', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('▣')).toBeNull();
+  });
+  it('shows a plain surface without a name', async () => {
+    await withTheme('light', <MediaImage media={null} style={{ width: 40, height: 40 }} accessibilityLabel="avatar" testID="av" />);
+    expect(screen.queryByText('▣')).toBeNull();
   });
 });

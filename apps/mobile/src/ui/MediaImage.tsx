@@ -16,6 +16,7 @@ export function MediaImage({
   onExpired,
   accessibilityLabel,
   testID,
+  fallbackName,
 }: {
   media: MediaRef | null;
   style: StyleProp<ViewStyle>;
@@ -23,9 +24,12 @@ export function MediaImage({
   onExpired?: () => void;
   accessibilityLabel: string;
   testID?: string;
+  /** Shown as initials on the surface colour when there is no picture; without it the surface stays plain. */
+  fallbackName?: string;
 }) {
   const { colors } = useTheme();
   const reported = useRef<string | null>(null);
+  const initials = fallbackName ? initialsOf(fallbackName) : '';
   if (!media) {
     return (
       <View
@@ -33,9 +37,11 @@ export function MediaImage({
         accessibilityLabel={accessibilityLabel}
         testID={testID ? `${testID}-placeholder` : undefined}
       >
-        <Text style={{ color: colors.muted, fontSize: 24 }} accessibilityElementsHidden importantForAccessibility="no">
-          {'▣'}
-        </Text>
+        {initials ? (
+          <Text style={{ color: colors.muted, fontSize: 18, fontWeight: '600' }} accessibilityElementsHidden importantForAccessibility="no">
+            {initials}
+          </Text>
+        ) : null}
       </View>
     );
   }
@@ -54,6 +60,16 @@ export function MediaImage({
       }}
     />
   );
+}
+
+/** The first letter of the first two words, upper-cased for Latin letters. */
+function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => Array.from(w)[0]?.toLocaleUpperCase('en') ?? '')
+    .join('');
 }
 
 const styles = StyleSheet.create({ placeholder: { alignItems: 'center', justifyContent: 'center' } });
