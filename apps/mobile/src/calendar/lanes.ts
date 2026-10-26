@@ -5,10 +5,12 @@ export type Laned = { item: LayoutItem; lane: number; lanes: number };
 /**
  * Side-by-side lanes for blocks that overlap in time. Blocks that overlap, even through a chain of others, form one
  * cluster that shares its width; inside it each block takes the first lane that is free at its top. Blocks that only
- * touch do not overlap. The result is ordered by top.
+ * touch do not overlap. The result is ordered by top. `minHeight` is the shortest a block is drawn: lanes follow the
+ * drawn height, so two short blocks that would overlap once drawn at that height sit side by side.
  */
-export function lanesOf(items: LayoutItem[]): Laned[] {
-  const sorted = [...items].sort((a, b) => a.top - b.top || b.height - a.height);
+export function lanesOf(items: LayoutItem[], minHeight = 0): Laned[] {
+  const drawn = (i: LayoutItem) => Math.max(i.height, minHeight);
+  const sorted = [...items].sort((a, b) => a.top - b.top || drawn(b) - drawn(a));
   const out: Laned[] = [];
   let cluster: Laned[] = [];
   let laneEnds: number[] = [];
@@ -26,8 +28,8 @@ export function lanesOf(items: LayoutItem[]): Laned[] {
     if (item.top >= clusterEnd) close();
     let lane = laneEnds.findIndex((end) => end <= item.top);
     if (lane === -1) lane = laneEnds.length;
-    laneEnds[lane] = item.top + item.height;
-    clusterEnd = Math.max(clusterEnd, item.top + item.height);
+    laneEnds[lane] = item.top + drawn(item);
+    clusterEnd = Math.max(clusterEnd, item.top + drawn(item));
     cluster.push({ item, lane, lanes: 1 });
   }
   close();

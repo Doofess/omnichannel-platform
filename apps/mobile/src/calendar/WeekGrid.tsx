@@ -21,7 +21,8 @@ const HEIGHT = (END_HOUR - START_HOUR) * PX_PER_HOUR;
 /** A block shows its start time only when it is tall enough to hold a line of text. */
 const TIME_MIN_HEIGHT = 24;
 const NAME_MIN_HEIGHT = 40;
-const MIN_BLOCK = 16;
+const MIN_BLOCK = 32; // the shortest a block is drawn, so a half-hour session is a target a finger can find (D237)
+const TOUCH_TARGET = 44;
 
 /** The type colour as a 16% tint; anything that is not #RRGGBB falls back to the surface. */
 const tint16 = (color: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(color) ? `${color}29` : fallback);
@@ -63,7 +64,7 @@ export function WeekGrid({
     () =>
       days.map((d) => {
         const layout = layoutDay(d, appts, [], { startHour: START_HOUR, endHour: END_HOUR, pxPerHour: PX_PER_HOUR });
-        return { day: d, laned: lanesOf(layout.items), before: layout.hiddenBefore, after: layout.hiddenAfter };
+        return { day: d, laned: lanesOf(layout.items, MIN_BLOCK), before: layout.hiddenBefore, after: layout.hiddenAfter };
       }),
     [days, appts],
   );
@@ -156,6 +157,8 @@ export function WeekGrid({
                     ? (a.provider.display_name ?? '')
                     : [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ');
                 const height = Math.max(item.height, MIN_BLOCK);
+                // The block grows down from its start time; the touch area reaches 44 px for a short one.
+                const slop = Math.max(0, Math.ceil((TOUCH_TARGET - height) / 2));
                 return (
                   <Pressable
                     key={item.id}
@@ -163,6 +166,7 @@ export function WeekGrid({
                     accessibilityRole="button"
                     accessibilityLabel={[typeName, formatRange(a.starts_at, a.ends_at), who].filter(Boolean).join(', ')}
                     onPress={() => onAppt(item.id)}
+                    hitSlop={{ top: slop, bottom: slop }}
                     style={[
                       styles.block,
                       {

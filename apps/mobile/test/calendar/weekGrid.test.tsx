@@ -63,7 +63,25 @@ it('the start time shows inside a block only when it is at least 24 px tall', as
   await renderScreen(<WeekGrid days={days} appts={[appt('a1', sunday10), short]} onAppt={jest.fn()} onDay={jest.fn()} />);
   expect(within(screen.getByTestId('week-appt-a1')).getByText(isolated('10:00'))).toBeTruthy();
   expect(within(screen.getByTestId('week-appt-s1')).queryByText(isolated('10:00'))).toBeNull();
-  expect(style('week-appt-s1').height).toBeLessThan(24);
+});
+
+it('a short block is at least 32 px tall, starts at its own time and has a hit slop that reaches 44 px', async () => {
+  const short = appt('s1', '2026-11-02T08:00:00Z', { ends_at: '2026-11-02T08:30:00Z' });
+  await renderScreen(<WeekGrid days={days} appts={[short]} onAppt={jest.fn()} onDay={jest.fn()} />);
+  const s = style('week-appt-s1');
+  expect(s.height).toBeGreaterThanOrEqual(32);
+  expect(s.top).toBe((10 - START_HOUR) * 48);
+  const slop = screen.getByTestId('week-appt-s1').props.hitSlop as { top: number; bottom: number };
+  expect(slop).toBeTruthy();
+  expect(s.height + slop.top + slop.bottom).toBeGreaterThanOrEqual(44);
+});
+
+it('two short blocks that would overlap at the minimum height sit side by side instead', async () => {
+  const a = appt('p1', '2026-11-02T08:00:00Z', { ends_at: '2026-11-02T08:15:00Z' });
+  const b = appt('p2', '2026-11-02T08:20:00Z', { ends_at: '2026-11-02T08:35:00Z' });
+  await renderScreen(<WeekGrid days={days} appts={[a, b]} onAppt={jest.fn()} onDay={jest.fn()} />);
+  expect(style('week-appt-p1').width).toBe('50%');
+  expect(style('week-appt-p2').width).toBe('50%');
 });
 
 it('a staff block says the type, the time and the member', async () => {
