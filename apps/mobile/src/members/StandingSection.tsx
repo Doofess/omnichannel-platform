@@ -61,9 +61,7 @@ export function StandingSection({ member }: { member: Member }) {
                   <Button
                     title={t('standing.edit')}
                     variant="secondary"
-                    onPress={() =>
-                      router.push({ pathname: `${APPOINTMENTS}/standing/${member.id}`, params: { seriesId: s.id } })
-                    }
+                    onPress={() => router.push(`${APPOINTMENTS}/standing/${member.id}?seriesId=${s.id}`)}
                     testID={`series-edit-${s.id}`}
                   />
                   <Button

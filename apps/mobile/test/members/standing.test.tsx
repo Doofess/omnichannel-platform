@@ -155,10 +155,9 @@ describe('the section for the member trainer', () => {
     await fireEvent.press(await screen.findByTestId('standing-add'));
     expect(mockPush).toHaveBeenLastCalledWith(`/(tabs)/appointments/standing/${MEMBER_ID}`);
     await fireEvent.press(screen.getByTestId('series-edit-act'));
-    expect(mockPush).toHaveBeenLastCalledWith({
-      pathname: `/(tabs)/appointments/standing/${MEMBER_ID}`,
-      params: { seriesId: 'act' },
-    });
+    // a string href, not a pathname/params object: with generated typed routes the object form needs the `[memberId]`
+    // pattern and does not type-check with a concrete id
+    expect(mockPush).toHaveBeenLastCalledWith(`/(tabs)/appointments/standing/${MEMBER_ID}?seriesId=act`);
     await fireEvent.press(screen.getByTestId('series-stop-act'));
     expect(await screen.findByTestId('stop-sheet')).toBeTruthy();
   });
