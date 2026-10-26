@@ -244,7 +244,7 @@ apps/mobile/test/members/*.test.ts(x), apps/mobile/test/appointments/{handoff,du
 
 - [x] **Step 1: Walk through on the Android emulator** against the local stack, synthetic data only, recording pass or fail: (1) members screen as trainer and manager; (2) change trainer of a linked member, both partners move; (3) link and unlink a couple, plus unlink refused with a future couples session; (4) add, edit and stop a standing series, with one skipped occurrence shown; (5) staff books a couples session; (6) a linked member self-books one; (7) manager override for a partner without credit; (8) hand-off to another trainer's published time; (9) duration change; (10) move by 30 minutes over the session's own time; (11) the plan 18 leftovers: keyboard in the cancel and override sheets, hiding a certificate; (12) dark mode and English LTR. iOS is not run.
 - [x] **Step 2: Docs.** DECISIONS D235 (the three answers of 2026-10-26, "Explicit user answers, 2026-10-26, asked while planning plan 19"); STATUS (plan 19 built, stacked on #31; plan 20 next); FRONTEND_PLAN (built, rulings 1–12 marked as Claude rulings); WORKLOG handoff with the gate output.
-- [ ] **Step 3: Final gate**, quote it; commit `docs: plan 19 built`; push; open the PR against `feat/appointment-screens` with rulings, deferred minors and walkthrough results. No auto-merge until the stack below has merged and the base is retargeted to `main`.
+- [x] **Step 3: Final gate**, quote it; commit `docs: plan 19 built`; push; open the PR against `feat/appointment-screens` with rulings, deferred minors and walkthrough results. No auto-merge until the stack below has merged and the base is retargeted to `main`.
 
 ## Not in this plan
 
