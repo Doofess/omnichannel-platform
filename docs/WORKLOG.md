@@ -827,3 +827,29 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next action and suggested owner:** plan 20 (D210/D214 colours, D212 holidays) or the D237 UX pass, the user's choice.
 
 **Branch / commit:** `feat/appointment-actions` (worktree C:\dev\omni-wt-plan19), pushed after the final gate; stacked on PR #31.
+
+## 2026-10-27 — Claude: plan 20 usability pass and calendar views built
+
+**Date/time and timezone:** 2026-10-26 to 2026-10-27, Asia/Jerusalem.
+
+**Agent / task / branch / starting commit:** Claude, plan 20 (usability pass and calendar views), `feat/ux-pass` (worktree C:\dev\omni-wt-ux), stacked on plan 19 (`feat/appointment-actions`, PR #32), from `9603fc8`.
+
+**Purpose:** the D237 usability pass from the plan 19 friction list, plus Day/Week/Month/List calendar views for every role ([plan](superpowers/plans/2026-10-26-ux-pass-calendar-views.md)). Phone app only, no API change.
+
+**Changed files:** `apps/mobile` and `packages/strings`: feedback window, scrolling pop-ups, date text and initials (`d3b278c`, `4f74e48`); reason buttons explain on tap (`beabe11`); a confirmation window after every action (`79b3385`); worded week header that opens on the first free week (`9154914`); member kept or explained on a switch (`6fbd9c4`); calendar data, remembered view and dated lists (`c9926e6`); Day/Week/Month views (`4a054f0`, `802a990`); dated member page, centred visibility window and initials (`dcced04`); desk Home (`0ab9915`); review fixes (`033a966`, `4515b14`, `c6aa4cb`, `3731c41`); walkthrough fixes F1–F10 (`37e6678`, `ab4e472`, `36a29b4`, `de90239`); this docs commit (DECISIONS D238–D241, STATUS, FRONTEND_PLAN, `apps/mobile/README.md`, the plan's ticked boxes, this entry, FILE_MANIFEST.json).
+
+**Decisions and their source/status:** D238 (usability answers and renumbering; explicit user answers 2026-10-26, all recommended options). D239 (calendar views for every role with a remembered choice; explicit user requirement 2026-10-26). D240 (fitness-counselling packages booked with a consultant) and D241 (couples links confirmed by both members) are explicit user requirements recorded for plan 21, not built. The 13 plan rulings and the review rulings are Claude rulings, not user-confirmed; they are listed in the PR body and in `.superpowers/sdd/2026-10-26-ux-pass-calendar-views/progress.md`.
+
+**Verification:** after `supabase db reset` + `scripts/gate.sh` on 2026-10-27: typecheck ok; db 861/861; api: one file failed, `media-store.test.ts`. Its `beforeAll` hit its 10 s limit around a synchronous `npx supabase status` on a freshly restarted stack. It passed alone (6/6), and an API re-run passed 52 files, 1153 tests, 3 skipped. Domain 353/353; mobile 70 suites / 569 tests; hooks 191, fail 0. After the F5 fix (`de90239`): typecheck ok, mobile 70 suites / 569 tests. The gate script never exited 0 in one run; the flake is the same one seen after the previous restart.
+
+**Review:** Opus whole-branch review: Critical 1, the staff Month view broke on 31-day months with the autumn clock change (October 2026), fixed in `033a966`. Important findings were fixed test-first (`4515b14`, `c6aa4cb`). Codex read-only second opinion on the walkthrough fixes: it found bidi isolates added to screen-reader labels, removed in `36a29b4`.
+
+**Walkthrough** (Android emulator `omni_pixel`, local stack, `VERIFY_MODE=dev`, synthetic users; dark and light, he and en; manager, trainer and member): items 1–9 and 11 PASS. Item 10 (dates as words) was PARTIAL and led to findings F1–F10. The re-walk on 2026-10-27 passed F1, F2, F4, F6, F7, F8 (track), F9 and F10. F5 failed on the device: hour labels were still cut, because they sat inside a 1 dp row and the earlier fix's test only checked style numbers. It was root-caused through uiautomator bounds and fixed test-first in `de90239`; on the device the labels are now whole. iOS not run (O21).
+
+**Deferred minors:** the PR body lists them. Added by the re-walk: in dark mode a switch's off thumb is the page colour, so it reads as a crescent (VisibilitySheet, CancelSheet, CardEditor; fix together). Also: `media-store.test.ts` `beforeAll` has a 10 s limit around a call allowed 60 s.
+
+**Unresolved questions:** none new. iOS rendering of the success window when one Modal closes as another opens is unverified (no Mac).
+
+**Next action:** push `feat/ux-pass` and open the PR with base `feat/appointment-actions`, no auto-merge. After 2026-11-01, merge #29 → #30 → #31 → #32 → plan 20 in order once CI runs. Plan 21 builds D240/D241.
+
+**Branch/commit state:** `feat/ux-pass` at this docs commit, pushed with the PR.

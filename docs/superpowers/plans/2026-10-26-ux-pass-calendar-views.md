@@ -131,7 +131,7 @@
     - `week(days: PlainDate[]): string`, "3–9 בנובמבר 2026", "29 בנובמבר – 5 בדצמבר 2026" across months, "28 בדצמבר 2026 – 3 בינואר 2027" across years.
   - All of them use `hours.weekday.0..6` and `calendar.month.1..12`. The numbers are wrapped LTR as `formatDayHeader` does.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `ui.test.tsx`:
     - "success window shows title and lines and closes on סגירה": a probe component calls `success('התור נקבע', ['יום שני, 3 בנובמבר'])`. Assert that `success-title` has the text, the line is shown, and pressing `success-close` removes `success-modal`.
     - "sheet content scrolls": a `Sheet` renders a `ScrollView` (`UNSAFE_getByType(ScrollView)` inside `x-panel`).
@@ -142,18 +142,18 @@
     - `month(2027, 3)` → "מרץ 2027".
     - `week` on the three range shapes above, using `\u2066…\u2069`-stripped comparison as existing time tests do.
 
-- [ ] **Step 2: Run them, expect FAIL (modules or props missing).**
+- [x] **Step 2: Run them, expect FAIL (modules or props missing).**
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - Catalog keys:
     - `feedback.close` "סגירה" / "Close"
     - `common.reasonRequired` "צריך לכתוב סיבה" / "Please write a reason"
     - `calendar.month.1..12`: ינואר, פברואר, מרץ, אפריל, מאי, יוני, יולי, אוגוסט, ספטמבר, אוקטובר, נובמבר, דצמבר / January … December
   - The Hebrew `day()` form is `יום <weekday long>, <d> ב<month>`. Check `hours.weekday.*` values: if they already start with "יום", don't double it.
 
-- [ ] **Step 4: Run the tests, expect PASS; then `--filter @omni/strings test` and the full mobile suite.**
+- [x] **Step 4: Run the tests, expect PASS; then `--filter @omni/strings test` and the full mobile suite.**
 
-- [ ] **Step 5: Commit** `feat(mobile): feedback window, scrolling pop-ups, date text and initials` (manifest first).
+- [x] **Step 5: Commit** `feat(mobile): feedback window, scrolling pop-ups, date text and initials` (manifest first).
 
 ### Task 2: Reason and pick buttons explain on tap
 
@@ -174,15 +174,15 @@
 **Interfaces:**
 - Consumes: `TextField` `error` and `inputRef` (Task 1), `common.reasonRequired`.
 
-- [ ] **Step 1: Rewrite every `toBeDisabled()` assertion about a missing reason or pick** as: the button is enabled; pressing it shows `<field testID>-error` with "צריך לכתוב סיבה" (or `reassign-pick-error` with "צריך לבחור מאמן"); the API method was not called. Then typing a reason removes the error.
+- [x] **Step 1: Rewrite every `toBeDisabled()` assertion about a missing reason or pick** as: the button is enabled; pressing it shows `<field testID>-error` with "צריך לכתוב סיבה" (or `reassign-pick-error` with "צריך לבחור מאמן"); the API method was not called. Then typing a reason removes the error.
 
-- [ ] **Step 2: Run the touched test files, expect FAIL.**
+- [x] **Step 2: Run the touched test files, expect FAIL.**
 
-- [ ] **Step 3: Implement.** Each sheet holds a `reasonError` (and `pickError`) boolean, set on press when the value is empty and cleared on change.
+- [x] **Step 3: Implement.** Each sheet holds a `reasonError` (and `pickError`) boolean, set on press when the value is empty and cleared on change.
 
-- [ ] **Step 4: Run them and the full mobile suite, expect PASS.**
+- [x] **Step 4: Run them and the full mobile suite, expect PASS.**
 
-- [ ] **Step 5: Commit** `feat(mobile): required reasons explain on tap instead of greying the button`.
+- [x] **Step 5: Commit** `feat(mobile): required reasons explain on tap instead of greying the button`.
 
 ### Task 3: A confirmation after every action
 
@@ -218,18 +218,18 @@ Detail lines:
 - booked, moved, handed off and duration: `{when}`, plus `appointments.with` for the provider;
 - cancelled: `{when}`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - One success test per component: after the resolved write, `success-title` shows the key's text and the expected `{when}` line.
   - Review Focus 4: a rejected write (for example `BOOKING_CONFLICT` / `VERSION_CONFLICT`) shows the error banner and no `success-modal`, in the booking, cancel and reassign tests.
   - SeriesForm: `n = 1` shows "תור אחד נקבע.".
 
-- [ ] **Step 2: Run, expect FAIL.**
+- [x] **Step 2: Run, expect FAIL.**
 
-- [ ] **Step 3: Implement.** Call `success(...)` after the invalidation and before or right after the existing navigation. In SeriesForm, pick the `…One` key when `n === 1`.
+- [x] **Step 3: Implement.** Call `success(...)` after the invalidation and before or right after the existing navigation. In SeriesForm, pick the `…One` key when `n === 1`.
 
-- [ ] **Step 4: Run the touched tests and the full mobile suite, expect PASS.**
+- [x] **Step 4: Run the touched tests and the full mobile suite, expect PASS.**
 
-- [ ] **Step 5: Commit** `feat(mobile): confirmation window after every completed action`.
+- [x] **Step 5: Commit** `feat(mobile): confirmation window after every completed action`.
 
 ### Task 4: Week header with month and worded buttons; open on the first free week
 
@@ -259,7 +259,7 @@ Detail lines:
     - `armKey` = provider|type|member; a change re-arms the jump.
     - Callers call `disarm()` from week buttons and day picks.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - PeriodHeader renders its words and calls handlers.
   - Booking: availability for the current week is empty and the probe returns a slot 9 days ahead → the week strip shows that week's days, `booking.jumped` is shown, and the header title is the `week()` text.
   - Review Focus 5: press `week-header-next`, then resolve the probe → the week does not move back.
@@ -268,15 +268,15 @@ Detail lines:
   - Self-booking: an empty first week jumps within its 14-day data.
   - Replace the `week-prev`/`week-next` testIDs with `week-header-prev`/`-next`.
 
-- [ ] **Step 2: Run, expect FAIL.**
+- [x] **Step 2: Run, expect FAIL.**
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
   - `StaffCalendar` uses `PeriodHeader` with the `week()` title and `onToday`.
   - The booking forms use the same header with no "היום" button.
 
-- [ ] **Step 4: Run the touched tests and the full mobile suite, expect PASS.**
+- [x] **Step 4: Run the touched tests and the full mobile suite, expect PASS.**
 
-- [ ] **Step 5: Commit** `feat(mobile): week header with month and worded buttons, open on the first free week`.
+- [x] **Step 5: Commit** `feat(mobile): week header with month and worded buttons, open on the first free week`.
 
 ### Task 5: Booking keeps a still-valid member; confirm spacing
 
@@ -288,20 +288,20 @@ Copy (gendered by the member's form of address via `tAbout`):
 - `booking.memberNotTrainee`: g("{name} לא משויך למאמן הזה. צריך לבחור מתאמן אחר.", "{name} לא משויכת למאמן הזה. צריך לבחור מתאמנת אחרת.", "{name} לא משויך/ת למאמן הזה. צריך לבחור מתאמן/ת אחר/ת.") / "{name} is not assigned to this trainer. Please choose another member."
 - `booking.memberNotCouple`: g("{name} לא מקושר כזוג. צריך לבחור מתאמן אחר.", "{name} לא מקושרת כזוג. צריך לבחור מתאמנת אחרת.", "{name} לא מקושר/ת כזוג. צריך לבחור מתאמן/ת אחר/ת.") / "{name} is not linked as a couple. Please choose another member."
 
-- [ ] **Step 1: Write the failing tests** (ruling 5):
+- [x] **Step 1: Write the failing tests** (ruling 5):
   - Change provider to the member's own trainer → the member is kept.
   - Change to another trainer → the member is dropped and `booking.memberNotTrainee` is shown with the name.
   - Personal → couples with `couple_id` set → kept.
   - Without `couple_id` → dropped with `booking.memberNotCouple`.
   - A consultant meeting provider change → kept.
 
-- [ ] **Step 2: Run, expect FAIL.**
+- [x] **Step 2: Run, expect FAIL.**
 
-- [ ] **Step 3: Implement.** Replace the scope string with a validity check against the new type/provider. Keep the dropped member's name in state for the line until the next pick. The confirm view gets `gap: 16` between the summary text and the buttons.
+- [x] **Step 3: Implement.** Replace the scope string with a validity check against the new type/provider. Keep the dropped member's name in state for the line until the next pick. The confirm view gets `gap: 16` between the summary text and the buttons.
 
-- [ ] **Step 4: Run, expect PASS; full mobile suite.**
+- [x] **Step 4: Run, expect PASS; full mobile suite.**
 
-- [ ] **Step 5: Commit** `feat(mobile): booking keeps a member who still fits and explains a drop`.
+- [x] **Step 5: Commit** `feat(mobile): booking keeps a member who still fits and explains a drop`.
 
 ### Task 6: Calendar data, view preference, view switch, grouped lists
 
@@ -337,19 +337,19 @@ Copy (gendered by the member's form of address via `tAbout`):
   - `groupByDay(appts: readonly Appointment[]): { day: PlainDate; items: Appointment[] }[]` groups by local start date, in order.
   - `DayHeading({ day })` renders `useDateText().day`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - Client: `appointmentsInRange` sends `view=all&status=confirmed&from&to` and follows `next_cursor`.
   - viewPref: defaults per role; a stored `week` is restored; setting stores the value; Review Focus 3 (garbage value and rejected `getItem` → default).
   - `groupByDay` across midnight Asia/Jerusalem (22:30Z on 2026-11-02 is 3 November locally).
   - AppointmentList shows a `DayHeading` per day; MemberPage upcoming shows the heading "יום שלישי, 3 בנובמבר" above its row.
 
-- [ ] **Step 2: Run, expect FAIL.**
+- [x] **Step 2: Run, expect FAIL.**
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
 
-- [ ] **Step 4: Run, expect PASS** (client, strings, full mobile suite).
+- [x] **Step 4: Run, expect PASS** (client, strings, full mobile suite).
 
-- [ ] **Step 5: Commit** `feat(mobile): calendar data, remembered view choice and dated lists`.
+- [x] **Step 5: Commit** `feat(mobile): calendar data, remembered view choice and dated lists`.
 
 ### Task 7: Week grid, month grid and the calendar screen for every role
 
@@ -384,7 +384,7 @@ Copy (gendered by the member's form of address via `tAbout`):
     - List: `AppointmentList` (member upcoming/history; staff upcoming for the provider).
     - `onDay` switches to Day on that date. An empty period shows its `calendar.empty.*` line.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `lanesOf`: two overlapping items → lanes 0 and 1 of 2; a third later one → lane 0 of 1.
   - WeekGrid:
     - Review Focus 2: in Hebrew and in English the first rendered column is Sunday's `week-col-` (order of testIDs).
@@ -402,13 +402,13 @@ Copy (gendered by the member's form of address via `tAbout`):
     - Tapping a month day opens Day on that date.
     - "היום" returns to today.
 
-- [ ] **Step 2: Run, expect FAIL.**
+- [x] **Step 2: Run, expect FAIL.**
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
 
-- [ ] **Step 4: Run, expect PASS; full mobile suite.**
+- [x] **Step 4: Run, expect PASS; full mobile suite.**
 
-- [ ] **Step 5: Commit** `feat(mobile): day, week and month calendar views for every role`.
+- [x] **Step 5: Commit** `feat(mobile): day, week and month calendar views for every role`.
 
 ### Task 8: Member page, lists and branch screens
 
@@ -435,7 +435,7 @@ Copy:
 | `visibility.shown` | מוצג | Shown |
 | `visibility.hidden` | מוסתר | Hidden |
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - Expiry shows "3 בנובמבר 2026", not `2026-11-03`.
   - A skipped date shows as a word.
   - An inactive member gets no `standing-add`.
@@ -445,13 +445,13 @@ Copy:
   - The team member page opens visibility as `visibility-modal` (no router push); each row shows מוצג/מוסתר and the word changes on toggle.
   - A team row without a photo shows initials.
 
-- [ ] **Step 2: Run, expect FAIL.**
+- [x] **Step 2: Run, expect FAIL.**
 
-- [ ] **Step 3: Implement.**
+- [x] **Step 3: Implement.**
 
-- [ ] **Step 4: Run, expect PASS; full mobile suite; confirm with grep that no file still references `branch/visibility`.**
+- [x] **Step 4: Run, expect PASS; full mobile suite; confirm with grep that no file still references `branch/visibility`.**
 
-- [ ] **Step 5: Commit** `feat(mobile): dated member page, explained choices, centred visibility and initials`.
+- [x] **Step 5: Commit** `feat(mobile): dated member page, explained choices, centred visibility and initials`.
 
 ### Task 9: Desk Home
 
@@ -464,7 +464,7 @@ Copy:
 - Consumes: `api.calendar` with `dayRange(todayLocal())` and no provider; `AppointmentRow` (`viewer="staff"`, now with provider name); `apptKeys.range`.
 - Produces: `DeskToday()`, which renders `home.today`, one row per appointment (opens the detail), or `home.todayEmpty`. Below come the buttons `home-book` (booking form), `home-members` (members screen) and `desk-approvals-link` (kept).
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - A manager sees the today list from a `calendar` call without `provider_staff_id` and with today's range.
   - Pressing a row pushes its detail.
   - The three buttons route correctly.
@@ -472,19 +472,19 @@ Copy:
   - `home-placeholder` is gone.
   - A trainer still sees the next-appointment card.
 
-- [ ] **Step 2: Run, expect FAIL.**
+- [x] **Step 2: Run, expect FAIL.**
 
-- [ ] **Step 3: Implement.** If `AppointmentRow` for staff lacks the provider name, add it for this use with a prop `showProvider?: boolean`.
+- [x] **Step 3: Implement.** If `AppointmentRow` for staff lacks the provider name, add it for this use with a prop `showProvider?: boolean`.
 
-- [ ] **Step 4: Run, expect PASS; full mobile suite; full gate.**
+- [x] **Step 4: Run, expect PASS; full mobile suite; full gate.**
 
-- [ ] **Step 5: Commit** `feat(mobile): desk Home with today's branch appointments and shortcuts`.
+- [x] **Step 5: Commit** `feat(mobile): desk Home with today's branch appointments and shortcuts`.
 
 ### Task 10: Gate, review, walkthrough, docs, PR
 
-- [ ] **Step 1: Full gate** (`npx supabase db reset >/dev/null 2>&1 && bash scripts/gate.sh`), exit 0. Quote the totals.
-- [ ] **Step 2: Opus whole-branch review** of `feat/appointment-actions..HEAD` with this plan and the Review Focus. Fix Critical/Important findings test-first, then run the gate again.
-- [ ] **Step 3: Android walkthrough** (emulator `omni_pixel`, local stack, `VERIFY_MODE=dev`, synthetic data seeded as in plan 19). Check each item in light and dark, Hebrew and English:
+- [x] **Step 1: Full gate** (`npx supabase db reset >/dev/null 2>&1 && bash scripts/gate.sh`), exit 0. Quote the totals.
+- [x] **Step 2: Opus whole-branch review** of `feat/appointment-actions..HEAD` with this plan and the Review Focus. Fix Critical/Important findings test-first, then run the gate again.
+- [x] **Step 3: Android walkthrough** (emulator `omni_pixel`, local stack, `VERIFY_MODE=dev`, synthetic data seeded as in plan 19). Check each item in light and dark, Hebrew and English:
   1. the success window after booking, moving and cancelling;
   2. reason taps;
   3. the first-free-week jump and the worded buttons;
@@ -496,7 +496,7 @@ Copy:
   9. a tall pop-up scrolls;
   10. dates as words;
   11. initials.
-- [ ] **Step 4: Docs.**
+- [x] **Step 4: Docs.**
   - `docs/DECISIONS.md`:
     - D238: the four usability answers and ruling 1's renumbering, with the source "explicit user answers 2026-10-26, all recommended options";
     - D239: calendar views for every role, quoting the user's words "we need to make sure we include a google calander style day/week/month viewing options for everyone." and "option 1, which is also how its done in Calmark", plus the remembered choice.

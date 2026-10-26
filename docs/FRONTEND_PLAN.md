@@ -141,6 +141,17 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 - **Pop-ups as centred windows (D236):** the shared `Sheet` opens as a window in the middle of the screen, not a bottom pane; opaque on Android. The plan 17 branch visibility screen is a native form sheet and is listed to change.
 - **Hebrew copy:** copy about a member uses that member's form of address (D149/D152) through `tAbout`.
 
+## Usability pass and calendar views (plan 20) — D237, D238, D239, D236
+
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146). It was walked through on the Android emulator; iOS has not been run on a device yet. D238 records the user's answers to the usability questions and the renumbering, and D239 records the calendar views. The 13 numbered rulings in the plan are Claude rulings, not user-confirmed.
+
+- **A confirmation after every action (rulings 2–3):** a feedback window, mounted once at the app root, confirms each booking, move, cancel, hand-off, reassignment and link with the day and time in words. A refused write shows the error and never the confirmation. Reason and pick buttons stay active: tapping one with the field empty shows a red line, and focus moves to the field.
+- **Booking opens on the first free week (rulings 4–5, 10):** booking, move and hand-off jump to the first week with open times within 30 days and say so. The week header names the month, and the week buttons are words. After a type or provider switch, a still-valid member stays picked; otherwise the member is dropped with an explanation.
+- **Calendar views for every role (D239, rulings 6–10):** Day, Week, Month and List, staff starting on Day and members on List. The chosen view and provider are remembered on the device; an unknown stored value falls back to the role default. The week grid shows appointments only, with Sunday on the start edge (the right in Hebrew). Free time and tap-to-book stay in the Day view. Months are worded from catalog keys, and switching view keeps the selected date, with a "היום" button.
+- **Desk Home (ruling 13):** receptionists and managers see "היום בסניף" with today's branch appointments, then large buttons for booking, members and desk approvals.
+- **Visibility and avatars (rulings 11–12):** the branch visibility form is a centred window on the team member page, and each switch is labelled "מוצג" / "מוסתר". Missing photos show the person's initials.
+- **Dates as words (D237):** every date on these screens reads like "יום שני, 26 באוקטובר", never numeric. Time ranges stay left to right inside Hebrew text.
+
 ## Responsive, RTL and accessibility design requirements proposed for review
 
 - Use desktop space for multi-column calendars/tables and split detail views. On phones, default to single-column lists/day views, full-screen forms and explicit week/day controls. Large roster grids may offer scrolling as an alternate view, but basic editing must not require it.
