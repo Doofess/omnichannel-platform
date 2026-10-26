@@ -211,6 +211,11 @@ export const he: Record<StringKey, HeEntry> = {
   'calendar.nextDay': 'יום הבא',
   'calendar.prevMonth': 'חודש קודם',
   'calendar.nextMonth': 'חודש הבא',
+  'calendar.count': '{n} תורים',
+  'calendar.countOne': 'תור אחד',
+  'calendar.empty.day': 'אין תורים ביום הזה',
+  'calendar.empty.week': 'אין תורים בשבוע הזה',
+  'calendar.empty.month': 'אין תורים בחודש הזה',
   'booking.jumped': 'השבוע אין זמנים פנויים, לכן מוצג השבוע הראשון שיש בו זמנים.',
   'booking.noneSoon': 'אין זמנים פנויים בחודש הקרוב.',
   'booking.memberNotTrainee': g(

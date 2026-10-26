@@ -6,22 +6,20 @@ import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
-import { Screen } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
 import { AppointmentList } from './AppointmentList';
 import { useOwnMember, type ListView } from './queries';
 
-/** The member tab: workouts left, the way to book, and their appointments (rulings 2 and 13). */
-export default function MemberAppointments() {
+/** The top of the member tab, above the view switch: workouts left, the way to book, the rejoin note (rulings 2 and 13). */
+export function MemberTop() {
   const router = useRouter();
   const { t } = useLocale();
-  const [view, setView] = useState<ListView>('upcoming');
   const member = useOwnMember().data;
   const whatsapp = useBranchInfo(pilotBranchId()).data?.whatsapp_url;
   const trainer = member?.assigned_trainer ?? null;
   return (
-    <Screen>
+    <>
       <Text variant="title">{t('tabs.appointments')}</Text>
       {member?.credit ? <Text>{t('appointments.workoutsLeft', { n: member.credit.available })}</Text> : null}
       {member?.couple_id != null && member.couples_credit ? (
@@ -48,6 +46,16 @@ export default function MemberAppointments() {
           ) : null}
         </>
       ) : null}
+    </>
+  );
+}
+
+/** The member's List view: upcoming or history, grouped under day headings. */
+export function MemberListView() {
+  const { t } = useLocale();
+  const [view, setView] = useState<ListView>('upcoming');
+  return (
+    <>
       <Segmented
         testID="appt-view"
         value={view}
@@ -58,6 +66,6 @@ export default function MemberAppointments() {
         ]}
       />
       <AppointmentList view={view} viewer="member" />
-    </Screen>
+    </>
   );
 }

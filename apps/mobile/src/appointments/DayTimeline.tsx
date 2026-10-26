@@ -38,12 +38,15 @@ export function DayTimeline({
   items,
   onAppt,
   onFree,
+  party = 'member',
 }: {
   day: PlainDate;
   items: LayoutItem[];
   onAppt: (id: string) => void;
   /** Absent when the viewer may not book this provider: free time is still shown, as a label only. */
   onFree?: ((startsAt: string, item: LayoutItem) => void) | undefined;
+  /** Whom a block names: the member (staff) or the provider (a member's own timeline). */
+  party?: 'member' | 'provider';
 }) {
   const { t, lang } = useLocale();
   const { colors } = useTheme();
@@ -116,7 +119,10 @@ export function DayTimeline({
             }
             const a = item.appt!;
             const typeName = lang === 'en' ? (a.type.name_en ?? a.type.name_he) : a.type.name_he;
-            const who = [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ');
+            const who =
+              party === 'provider'
+                ? (a.provider.display_name ?? '')
+                : [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ');
             const tags = [
               a.status === 'cancelled' ? t('appointments.cancelled') : null,
               a.history ? t('appointments.historyTag') : null,

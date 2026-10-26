@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import MemberAppointments from '../../src/appointments/MemberAppointments';
+import { CalendarScreen } from '../../src/calendar/CalendarScreen';
 import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, apptPage, MEMBER_ID, memberRecord, memberWithId } from './fixtures';
@@ -30,7 +30,7 @@ it('member sees upcoming rows grouped by day, newest-first in history', async ()
       ? apptPage([appt('h2', '2026-10-20T07:00:00Z', { history: true }), appt('h1', '2026-10-19T07:00:00Z', { history: true })])
       : apptPage([appt('a1', '2026-10-27T07:00:00Z'), appt('a2', '2026-10-27T09:00:00Z'), appt('a3', '2026-10-28T07:00:00Z')]),
   );
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   await screen.findByTestId('appt-row-a1');
   expect(screen.getAllByTestId(/^day-header-/)).toHaveLength(2);
   expect(screen.getByText(/יום שלישי,.*27.*באוקטובר/)).toBeTruthy();
@@ -45,7 +45,7 @@ it('member sees upcoming rows grouped by day, newest-first in history', async ()
 });
 
 it('member header shows workouts left and the book button', async () => {
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   expect(await screen.findByText('אימונים שנותרו: 3')).toBeTruthy();
   expect(mockApi.member).toHaveBeenCalledWith(PILOT_BRANCH, MEMBER_ID, 'member');
   const book = await screen.findByTestId('book-self');
@@ -58,34 +58,34 @@ it('a linked member also sees the couples workouts left', async () => {
   mockApi.member.mockResolvedValue(
     memberRecord({ couple_id: 'cp1', couples_credit: { available: 2, expired_unused: 0, override_consumptions: 0 } }),
   );
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   expect(await screen.findByText('אימונים שנותרו: 3')).toBeTruthy();
   expect(screen.getByText('אימונים זוגיים שנותרו: 2')).toBeTruthy();
 });
 
 it('an unlinked member sees no couples count', async () => {
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   await screen.findByText('אימונים שנותרו: 3');
   expect(screen.queryByText(/זוגיים/)).toBeNull();
 });
 
 it('inactive member sees the rejoin banner and no book button', async () => {
   mockApi.member.mockResolvedValue(memberRecord({ bookable: false, active: false }));
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   expect(await screen.findByText(he('appointments.rejoin'))).toBeTruthy();
   expect(screen.queryByTestId('book-self')).toBeNull();
 });
 
 it('member without a trainer sees the no-trainer note and no book button', async () => {
   mockApi.member.mockResolvedValue(memberRecord({ assigned_trainer: null }));
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   expect(await screen.findByText(he('appointments.noTrainer'))).toBeTruthy();
   expect(screen.queryByTestId('book-self')).toBeNull();
 });
 
 it('cancelled row shows the word בוטל', async () => {
   mockApi.appointments.mockResolvedValue(apptPage([appt('c1', '2026-10-27T07:00:00Z', { status: 'cancelled' })]));
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   await screen.findByTestId('appt-row-c1');
   expect(screen.getByText('בוטל')).toBeTruthy();
 });
@@ -94,7 +94,7 @@ it('load more follows the cursor', async () => {
   mockApi.appointments
     .mockResolvedValueOnce(apptPage([appt('p1', '2026-10-27T07:00:00Z')], 'cur-1'))
     .mockResolvedValueOnce(apptPage([appt('p2', '2026-10-28T07:00:00Z')]));
-  await renderScreen(<MemberAppointments />, memberWithId);
+  await renderScreen(<CalendarScreen />, memberWithId);
   await fireEvent.press(await screen.findByTestId('appt-load-more'));
   await waitFor(() => expect(screen.getByTestId('appt-row-p2')).toBeTruthy());
   expect(mockApi.appointments).toHaveBeenLastCalledWith(PILOT_BRANCH, 'member', {

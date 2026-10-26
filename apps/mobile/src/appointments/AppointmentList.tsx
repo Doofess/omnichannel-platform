@@ -11,11 +11,20 @@ import { AppointmentRow } from './AppointmentRow';
 import { useAppointmentList, type ListView } from './queries';
 
 /** The list for one view, in the order the server sent it, split into sections by local day. */
-export function AppointmentList({ view, viewer }: { view: ListView; viewer: 'member' | 'staff' }) {
+export function AppointmentList({
+  view,
+  viewer,
+  providerId,
+}: {
+  view: ListView;
+  viewer: 'member' | 'staff';
+  /** Staff read one provider's list. */
+  providerId?: string | null;
+}) {
   const router = useRouter();
   const { t } = useLocale();
   const errorText = useErrorText();
-  const list = useAppointmentList(view);
+  const list = useAppointmentList(view, providerId);
   const rows = list.data?.pages.flatMap((p) => p.data) ?? [];
   const sections = groupByDay(rows);
   return (
