@@ -305,7 +305,10 @@ it('manager NO_CREDIT offers the override; override resends credit_override with
   await screen.findByText(errorMessage('NO_CREDIT', { lang: 'he', form: 'slash' }));
   expect(screen.getByText(he('appointments.overrideOffer'))).toBeTruthy();
   await fireEvent.press(screen.getByTestId('override-open'));
-  expect(screen.getByTestId('override-confirm').props.accessibilityState?.disabled).toBe(true);
+  expect(screen.getByTestId('override-confirm').props.accessibilityState?.disabled).toBeFalsy();
+  await fireEvent.press(screen.getByTestId('override-confirm'));
+  expect(screen.getByTestId('override-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+  expect(mockApi.book).toHaveBeenCalledTimes(1);
   await fireEvent.changeText(screen.getByTestId('override-reason'), 'חבילה בדרך');
   await fireEvent.press(screen.getByTestId('override-confirm'));
   await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());

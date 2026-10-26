@@ -218,8 +218,12 @@ describe('the form', () => {
     await renderScreen(<SeriesForm memberId={MEMBER_ID} />, asStaff('manager'));
     await screen.findByTestId(`series-type-${T_PERSONAL}`);
     await pickSlot(0, 2, '10:00');
-    expect(screen.getByTestId('series-save')).toBeDisabled();
+    expect(screen.getByTestId('series-save')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('series-save'));
+    expect(screen.getByTestId('series-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+    expect(mockApi.createSeries).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId('series-reason'), 'on behalf');
+    expect(screen.queryByTestId('series-reason-error')).toBeNull();
     await fireEvent.press(screen.getByTestId('series-save'));
     await waitFor(() => expect(mockApi.createSeries).toHaveBeenCalled());
     expect(mockApi.createSeries.mock.calls[0]![2].reason).toBe('on behalf');
@@ -305,8 +309,12 @@ describe('stopping', () => {
     mockApi.stopSeries.mockResolvedValue({ series: series('act', { state: 'stopped' }), cancelled: ['a1', 'a2'] });
     await open('manager');
     await fireEvent.press(screen.getByTestId('stop-booked-cancel'));
-    expect(screen.getByTestId('stop-confirm')).toBeDisabled();
+    expect(screen.getByTestId('stop-confirm')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('stop-confirm'));
+    expect(screen.getByTestId('stop-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+    expect(mockApi.stopSeries).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId('stop-reason'), 'left');
+    expect(screen.queryByTestId('stop-reason-error')).toBeNull();
     await fireEvent.press(screen.getByTestId('stop-confirm'));
     await waitFor(() => expect(mockApi.stopSeries).toHaveBeenCalled());
     expect(mockApi.stopSeries.mock.calls[0]![3]).toEqual({ expected_version: 3, booked_future: 'cancel', reason: 'left' });

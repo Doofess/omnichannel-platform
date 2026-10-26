@@ -142,11 +142,15 @@ it('cancel VERSION_CONFLICT refetches, shows the message and keeps the reason', 
 
 it('cancel needs a reason', async () => {
   await openCancel();
-  expect(screen.getByTestId('cancel-confirm')).toBeDisabled();
-  await fireEvent.changeText(await screen.findByTestId('cancel-reason'), '   ');
-  expect(screen.getByTestId('cancel-confirm')).toBeDisabled();
+  expect(await screen.findByTestId('cancel-confirm')).not.toBeDisabled();
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  expect(screen.getByTestId('cancel-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+  await fireEvent.changeText(screen.getByTestId('cancel-reason'), '   ');
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  expect(screen.getByTestId('cancel-reason-error')).toBeTruthy();
+  expect(mockApi.cancelAppointment).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('cancel-reason'), 'x');
-  expect(screen.getByTestId('cancel-confirm')).not.toBeDisabled();
+  expect(screen.queryByTestId('cancel-reason-error')).toBeNull();
 });
 
 describe('hand-off and duration actions', () => {

@@ -156,9 +156,12 @@ describe('unlinking', () => {
     mockApi.unlinkCouple.mockResolvedValue({});
     await open();
     await waitFor(() => expect(mockApi.couple).toHaveBeenCalledWith(PILOT_BRANCH, COUPLE, 'consultant'));
-    expect(screen.getByTestId('unlink-confirm')).toBeDisabled();
-    await fireEvent.changeText(screen.getByTestId('unlink-reason'), 'ended');
     await waitFor(() => expect(screen.getByTestId('unlink-confirm')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('unlink-confirm'));
+    expect(screen.getByTestId('unlink-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+    expect(mockApi.unlinkCouple).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('unlink-reason'), 'ended');
+    expect(screen.queryByTestId('unlink-reason-error')).toBeNull();
     await fireEvent.press(screen.getByTestId('unlink-confirm'));
     await waitFor(() =>
       expect(mockApi.unlinkCouple).toHaveBeenCalledWith(

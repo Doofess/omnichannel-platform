@@ -90,9 +90,17 @@ it('the partner note shows for a linked member', async () => {
 it('needs a trainer and a reason, then sends the version and refreshes every member key', async () => {
   mockApi.reassignTrainer.mockResolvedValue({ assignment: {}, member: memberRecord({ version: 2 }) });
   await open();
+  await fireEvent.press(await screen.findByTestId('reassign-confirm'));
+  expect(screen.getByTestId('reassign-pick-error')).toHaveTextContent(he('reassign.pickRequired'));
+  expect(mockApi.reassignTrainer).not.toHaveBeenCalled();
   await fireEvent.press(await screen.findByTestId(`trainer-${NEW}`));
-  expect(screen.getByTestId('reassign-confirm')).toBeDisabled();
+  expect(screen.queryByTestId('reassign-pick-error')).toBeNull();
+  expect(screen.getByTestId('reassign-confirm')).toBeEnabled();
+  await fireEvent.press(screen.getByTestId('reassign-confirm'));
+  expect(screen.getByTestId('reassign-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+  expect(mockApi.reassignTrainer).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('reassign-reason'), 'moved shifts');
+  expect(screen.queryByTestId('reassign-reason-error')).toBeNull();
   const spy = jest.spyOn(queryClient(), 'invalidateQueries');
   await fireEvent.press(screen.getByTestId('reassign-confirm'));
   await waitFor(() =>

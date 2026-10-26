@@ -1,7 +1,7 @@
 import type { StaffCard, VisibilityBody } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -51,6 +51,8 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
     Object.fromEntries(rowsOf(card, () => '').map((r) => [r.key, r.hidden])),
   );
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,10 +61,15 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
   const want = (r: Row) => desired[r.key] ?? r.hidden;
   const pending = rows.filter((r) => want(r) !== r.hidden);
   const reasonText = reason.trim();
-  const canApply = pending.length > 0 && reasonText !== '' && !busy && role !== null;
+  const canApply = pending.length > 0 && !busy && role !== null;
 
   const apply = async () => {
     if (!canApply) return;
+    if (!reasonText) {
+      setReasonError(true);
+      reasonRef.current?.focus();
+      return;
+    }
     setBusy(true);
     setError(null);
     let current = latest;
@@ -110,7 +117,12 @@ export function VisibilitySheet({ card, onDone }: { card: StaffCard; onDone?: ()
       <TextField
         label={t('visibility.reason')}
         value={reason}
-        onChangeText={setReason}
+        onChangeText={(v) => {
+          setReason(v);
+          if (v.trim()) setReasonError(false);
+        }}
+        error={reasonError ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         testID="reason-input"
       />

@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiProblem } from '@omni/api-client';
 import { errorMessage } from '@omni/strings';
 import { VisibilitySheet } from '../../src/cards/VisibilitySheet';
-import { renderScreen } from '../screens/helpers';
+import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe } from '../tabs/fixtures';
 import { certificate, staffCard } from './fixtures';
@@ -102,12 +102,15 @@ it('two changes chain versions', async () => {
   ]);
 });
 
-it('Apply disabled without reason', async () => {
+it('Apply without a reason explains on tap', async () => {
   await renderScreen(<VisibilitySheet card={card()} />, managerMe);
   await toggle('vis-photo');
-  expect(screen.getByTestId('visibility-apply')).toBeDisabled();
-  await reason();
   expect(screen.getByTestId('visibility-apply')).toBeEnabled();
+  await apply();
+  expect(screen.getByTestId('reason-input-error')).toHaveTextContent(he('common.reasonRequired'));
+  expect(mockApi.setVisibility).not.toHaveBeenCalled();
+  await reason();
+  expect(screen.queryByTestId('reason-input-error')).toBeNull();
 });
 
 it('second call failing leaves the first applied and shows the error', async () => {

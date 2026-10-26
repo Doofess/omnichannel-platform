@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { DurationSheet } from '../../src/appointments/DurationSheet';
-import { renderScreen } from '../screens/helpers';
+import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId } from './fixtures';
 
@@ -68,7 +68,12 @@ it('needs a reason and a changed length', async () => {
   await fireEvent.press(screen.getByTestId('duration-more'));
   expect(screen.getByTestId('duration-confirm')).not.toBeDisabled();
   await fireEvent.changeText(screen.getByTestId('duration-reason'), ' ');
-  expect(screen.getByTestId('duration-confirm')).toBeDisabled();
+  expect(screen.getByTestId('duration-confirm')).not.toBeDisabled();
+  await fireEvent.press(screen.getByTestId('duration-confirm'));
+  expect(screen.getByTestId('duration-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+  expect(mockApi.changeDuration).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('duration-reason'), 'x');
+  expect(screen.queryByTestId('duration-reason-error')).toBeNull();
 });
 
 it('sends the DurationBody and closes on success', async () => {

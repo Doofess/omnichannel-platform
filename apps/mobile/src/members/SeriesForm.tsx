@@ -8,8 +8,8 @@ import type {
 import type { StringKey } from '@omni/strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useAppointmentTypes } from '../appointments/queries';
 import { useSubmit } from '../appointments/useSubmit';
 import { isApiProblem, useErrorText } from '../auth/errors';
@@ -99,6 +99,8 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
   const [typeId, setTypeId] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[]>([{ weekday: null, time: null, minutes: null }]);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [booked, setBooked] = useState<Booked>('keep');
   const [result, setResult] = useState<SeriesWriteResult | null>(null);
 
@@ -140,10 +142,15 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
 
   const trimmed = reason.trim();
   const complete = rows.length >= 1 && rows.every((r) => r.weekday !== null && r.time !== null);
-  const ready = complete && !!chosenTypeId && !!profileId && (role !== 'manager' || trimmed.length > 0) && (!seriesId || !!existing);
+  const ready = complete && !!chosenTypeId && !!profileId && (!seriesId || !!existing);
 
   const save = async () => {
     if (!ready || !role || !chosenTypeId) return;
+    if (role === 'manager' && !trimmed) {
+      setReasonError(true);
+      reasonRef.current?.focus();
+      return;
+    }
     const slots = rows.map((r) => ({ weekday: r.weekday!, local_time: r.time!, duration_minutes: minutesOf(r) }));
     const body: CreateSeriesBody | ChangeSeriesBody = existing
       ? { expected_version: existing.version, slots, booked_future: booked, ...(trimmed ? { reason: trimmed } : {}) }
@@ -254,7 +261,19 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
       />
 
       {existing ? <BookedChoice value={booked} onChange={setBooked} testID="series-booked" /> : null}
-      <TextField label={t('appointments.reason')} value={reason} onChangeText={setReason} maxLength={500} multiline testID="series-reason" />
+      <TextField
+        label={t('appointments.reason')}
+        value={reason}
+        onChangeText={(v) => {
+          setReason(v);
+          if (v.trim()) setReasonError(false);
+        }}
+        error={reasonError ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
+        maxLength={500}
+        multiline
+        testID="series-reason"
+      />
       {role === 'manager' ? <Text variant="muted">{t('standing.managerReason')}</Text> : null}
       <Button title={t('standing.save')} onPress={() => void save()} disabled={!ready} loading={pending} testID="series-save" />
     </Screen>
@@ -284,6 +303,8 @@ export function StopSeriesSheet({
   const branchId = pilotBranchId();
   const [booked, setBooked] = useState<Booked>('keep');
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [result, setResult] = useState<SeriesWriteResult | null>(null);
 
   const { submit, pending, error, reset } = useSubmit<StopSeriesBody, SeriesWriteResult>(async (body, m) => {
@@ -304,9 +325,14 @@ export function StopSeriesSheet({
   });
 
   const trimmed = reason.trim();
-  const ready = role !== null && (role !== 'manager' || trimmed.length > 0);
+  const ready = role !== null;
   const confirm = async () => {
     if (!ready) return;
+    if (role === 'manager' && !trimmed) {
+      setReasonError(true);
+      reasonRef.current?.focus();
+      return;
+    }
     const done = await submit({
       expected_version: series.version,
       booked_future: booked,
@@ -321,6 +347,7 @@ export function StopSeriesSheet({
     setResult(null);
     setBooked('keep');
     setReason('');
+    setReasonError(false);
     onClose();
   };
 
@@ -341,7 +368,19 @@ export function StopSeriesSheet({
         <>
           {error ? <Banner kind="error" message={errorText(error)} testID="stop-error" /> : null}
           <BookedChoice value={booked} onChange={setBooked} testID="stop-booked" />
-          <TextField label={t('appointments.reason')} value={reason} onChangeText={setReason} maxLength={500} multiline testID="stop-reason" />
+          <TextField
+            label={t('appointments.reason')}
+            value={reason}
+            onChangeText={(v) => {
+              setReason(v);
+              if (v.trim()) setReasonError(false);
+            }}
+            error={reasonError ? t('common.reasonRequired') : undefined}
+            inputRef={reasonRef}
+            maxLength={500}
+            multiline
+            testID="stop-reason"
+          />
           {role === 'manager' ? <Text variant="muted">{t('standing.managerReason')}</Text> : null}
           <Button title={t('standing.stopConfirm')} onPress={() => void confirm()} disabled={!ready} loading={pending} testID="stop-confirm" />
         </>
