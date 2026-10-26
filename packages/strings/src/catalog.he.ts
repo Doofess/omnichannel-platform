@@ -275,6 +275,7 @@ export const he: Record<StringKey, HeEntry> = {
   'partner.linked': 'כבר מקושר/ת לזוג',
   'partner.summary': 'קישור כזוג: {a} + {b}',
   'partner.confirm': 'אישור הקישור',
+  'couples.notLinked': 'לא מקושר/ת לזוג',
   'unlink.action': 'ביטול הקישור',
   'unlink.confirm': 'אישור ביטול הקישור',
   'standing.title': 'תורים קבועים',

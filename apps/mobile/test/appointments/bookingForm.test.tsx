@@ -118,21 +118,21 @@ const baseBody = { member_id: M1, provider_staff_id: OWN, appointment_type_id: T
 const problem = (code: string, extra: Record<string, unknown> = {}) =>
   new ApiProblem({ status: 409, code, message: 'x', ...extra });
 
-it('typesForRole offers each role its own kinds and never a couples type', () => {
+it('typesForRole offers each role its own kinds; couples types go to trainer, consultant and manager only', () => {
   const ids = (role: Parameters<typeof typesForRole>[1]) => typesForRole(TYPES as never, role).map((x) => x.id);
-  expect(ids('trainer')).toEqual([T_PERSONAL, T_STRENGTH]);
-  expect(ids('consultant')).toEqual([T_PERSONAL, T_STRENGTH]);
+  expect(ids('trainer')).toEqual([T_PERSONAL, T_STRENGTH, T_COUPLES]);
+  expect(ids('consultant')).toEqual([T_PERSONAL, T_STRENGTH, T_COUPLES]);
   expect(ids('receptionist')).toEqual([T_CONSULT]);
-  expect(ids('manager')).toEqual([T_PERSONAL, T_STRENGTH, T_CONSULT]);
+  expect(ids('manager')).toEqual([T_PERSONAL, T_STRENGTH, T_CONSULT, T_COUPLES]);
   expect(ids('member')).toEqual([]);
 });
 
-it('trainer: type list has no consultant meeting and no couples type; provider locked to self', async () => {
+it('trainer: type list has the couples type but no consultant meeting; provider locked to self', async () => {
   await renderScreen(<BookingForm />, meWith('trainer'));
   await screen.findByTestId(`book-type-${T_PERSONAL}`);
   expect(screen.getByTestId(`book-type-${T_STRENGTH}`)).toBeTruthy();
   expect(screen.queryByTestId(`book-type-${T_CONSULT}`)).toBeNull();
-  expect(screen.queryByTestId(`book-type-${T_COUPLES}`)).toBeNull();
+  expect(screen.getByTestId(`book-type-${T_COUPLES}`)).toBeTruthy();
   expect(screen.queryByTestId('provider-picker')).toBeNull();
   expect(mockApi.providers).not.toHaveBeenCalled();
   await waitFor(() =>
@@ -377,4 +377,106 @@ it('timeout then retry reuses the key and one booking results', async () => {
   const [first, second] = mockApi.book.mock.calls;
   expect(second![1]).toEqual(first![1]);
   expect(second![3]).toEqual(first![3]);
+});
+
+// ---- couples (plan 19, Task 5)
+const PARTNER = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const linked = (id: string, name: string, partner: string) =>
+  memberRecord({ id, display_name: name, couple_id: 'cp1', partner: { member_id: PARTNER, display_name: partner } });
+const couplesBody = { ...baseBody, appointment_type_id: T_COUPLES };
+const toCouplesConfirm = async () => {
+  await fireEvent.press(await screen.findByTestId(`book-type-${T_COUPLES}`));
+  await pickMember();
+  await pickTime();
+  await fireEvent.press(screen.getByTestId('book-open'));
+};
+
+it('a receptionist is never offered the couples type', async () => {
+  await asRole('receptionist');
+  mockApi.appointmentTypes.mockResolvedValue([...TYPES, type('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'x', 'consultant_meeting')]);
+  await renderScreen(<BookingForm />, meWith('receptionist'));
+  await screen.findByTestId(`book-type-${T_CONSULT}`);
+  expect(screen.queryByTestId(`book-type-${T_COUPLES}`)).toBeNull();
+});
+
+it('couples type: unlinked members are disabled with the reason and linked ones show both names when picked', async () => {
+  mockApi.members.mockResolvedValue(
+    apptPage([memberRecord({ id: M2, display_name: 'Ron' }), linked(M1, 'Dana', 'Eli')]),
+  );
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await fireEvent.press(await screen.findByTestId(`book-type-${T_COUPLES}`));
+  const row = await screen.findByTestId(`member-${M2}`);
+  expect(within(row).getByText('לא מקושר/ת לזוג')).toBeTruthy();
+  expect(row.props.accessibilityState?.disabled).toBe(true);
+  await fireEvent.press(row);
+  expect(screen.queryByTestId('member-picked')).toBeNull();
+  expect(within(screen.getByTestId(`member-${M1}`)).queryByText('לא מקושר/ת לזוג')).toBeNull();
+  await pickMember(M1);
+  expect(within(screen.getByTestId('member-picked')).getByText('Dana + Eli')).toBeTruthy();
+});
+
+it('personal type: an unlinked member is still bookable (no couples reason)', async () => {
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  const row = await screen.findByTestId(`member-${M1}`);
+  expect(within(row).queryByText('לא מקושר/ת לזוג')).toBeNull();
+});
+
+it('switching to a couples type drops an unlinked pick', async () => {
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await pickMember();
+  expect(screen.getByTestId('member-picked')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId(`book-type-${T_COUPLES}`));
+  await screen.findByTestId('member-search');
+  expect(screen.queryByTestId('member-picked')).toBeNull();
+});
+
+it('couples book sends the one member_id and no partner field', async () => {
+  mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
+  mockApi.book.mockResolvedValue({ id: 'new' });
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await toCouplesConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+  const body = mockApi.book.mock.calls[0]![1];
+  expect(body).toEqual(couplesBody);
+  expect(Object.keys(body).sort()).toEqual(['appointment_type_id', 'member_id', 'provider_staff_id', 'starts_at']);
+});
+
+it.each(['PARTNER_NO_CREDIT', 'PARTNER_PACKAGE_EXPIRED'])(
+  'manager %s opens the override and resends with credit_override',
+  async (code) => {
+    await asRole('manager');
+    mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
+    mockApi.book.mockRejectedValueOnce(problem(code)).mockResolvedValue({ id: 'new' });
+    await renderScreen(<BookingForm providerId={OWN} />, meWith('manager'));
+    await toCouplesConfirm();
+    await fireEvent.press(screen.getByTestId('book-confirm'));
+    await screen.findByText(errorMessage(code as never, { lang: 'he', form: 'slash' }));
+    await fireEvent.press(await screen.findByTestId('override-open'));
+    await fireEvent.changeText(screen.getByTestId('override-reason'), 'חבילה בדרך');
+    await fireEvent.press(screen.getByTestId('override-confirm'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+    expect(mockApi.book.mock.calls[1]![1]).toEqual({ ...couplesBody, credit_override: { reason: 'חבילה בדרך' } });
+  },
+);
+
+it('a trainer does not get the override for PARTNER_NO_CREDIT', async () => {
+  mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
+  mockApi.book.mockRejectedValue(problem('PARTNER_NO_CREDIT'));
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await toCouplesConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await screen.findByText(errorMessage('PARTNER_NO_CREDIT', { lang: 'he', form: 'slash' }));
+  expect(screen.queryByTestId('override-open')).toBeNull();
+});
+
+it('PARTNER_OVERLAP shows its copy and no overlap sheet', async () => {
+  mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
+  mockApi.book.mockRejectedValue(problem('PARTNER_OVERLAP'));
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await toCouplesConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await screen.findByText(errorMessage('PARTNER_OVERLAP', { lang: 'he', form: 'slash' }));
+  expect(screen.queryByTestId('overlap-sheet')).toBeNull();
+  expect(mockDismissTo).not.toHaveBeenCalled();
 });

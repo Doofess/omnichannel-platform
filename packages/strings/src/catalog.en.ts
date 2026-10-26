@@ -239,6 +239,7 @@ export const en = {
   'partner.linked': 'Already linked',
   'partner.summary': 'Link as a couple: {a} + {b}',
   'partner.confirm': 'Confirm the link',
+  'couples.notLinked': 'Not linked as a couple',
   'unlink.action': 'Unlink partner',
   'unlink.confirm': 'Confirm unlinking',
   'standing.title': 'Standing weekly times',

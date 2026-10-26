@@ -53,6 +53,21 @@ it('member header shows workouts left and the book button', async () => {
   expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/book-self');
 });
 
+it('a linked member also sees the couples workouts left', async () => {
+  mockApi.member.mockResolvedValue(
+    memberRecord({ couple_id: 'cp1', couples_credit: { available: 2, expired_unused: 0, override_consumptions: 0 } }),
+  );
+  await renderScreen(<MemberAppointments />, memberWithId);
+  expect(await screen.findByText('אימונים שנותרו: 3')).toBeTruthy();
+  expect(screen.getByText('אימונים זוגיים שנותרו: 2')).toBeTruthy();
+});
+
+it('an unlinked member sees no couples count', async () => {
+  await renderScreen(<MemberAppointments />, memberWithId);
+  await screen.findByText('אימונים שנותרו: 3');
+  expect(screen.queryByText(/זוגיים/)).toBeNull();
+});
+
 it('inactive member sees the rejoin banner and no book button', async () => {
   mockApi.member.mockResolvedValue(memberRecord({ bookable: false, active: false }));
   await renderScreen(<MemberAppointments />, memberWithId);

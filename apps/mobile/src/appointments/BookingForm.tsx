@@ -33,18 +33,18 @@ import { WeekStrip } from './WeekStrip';
 // The slot was taken, or is no longer offered (Review Focus 3): refetch and clear only the chosen time.
 const SLOT_GONE = new Set(['SLOT_UNAVAILABLE', 'OUTSIDE_AVAILABILITY', 'PROVIDER_UNAVAILABLE']);
 // A manager may book these without taking a workout from the package (ruling 8).
-const FUNDING = new Set(['NO_CREDIT', 'PACKAGE_EXPIRED']);
+const FUNDING = new Set(['NO_CREDIT', 'PACKAGE_EXPIRED', 'PARTNER_NO_CREDIT', 'PARTNER_PACKAGE_EXPIRED']);
 const OVERLAP = 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED';
 
-/** The types a role may book (ruling 6). Couples types wait for plan 19. */
+/** The types a role may book (rulings 6 and 8). A receptionist books consultant meetings only, never couples. */
 export function typesForRole(types: readonly AppointmentType[], role: ActingRole): AppointmentType[] {
   const kinds: string[] =
     role === 'trainer' || role === 'consultant'
-      ? ['trainer_session']
+      ? ['trainer_session', 'couples_session']
       : role === 'receptionist'
         ? ['consultant_meeting']
         : role === 'manager'
-          ? ['trainer_session', 'consultant_meeting']
+          ? ['trainer_session', 'couples_session', 'consultant_meeting']
           : [];
   return types.filter((x) => x.enabled && kinds.includes(x.kind));
 }
@@ -140,9 +140,16 @@ function Loaded({
   const providerName = candidates.find((p) => p.id === providerId)?.display_name ?? (choice.locked ? ownName : null) ?? '';
 
   // ---- member: a trainer session lists that trainer's trainees only, so a pick belongs to the list it came from
-  const trainerFilter = type?.kind === 'trainer_session' ? providerId : null;
+  const couples = type?.kind === 'couples_session';
+  const trainerFilter = type?.kind === 'trainer_session' || couples ? providerId : null;
+  // A couples pick is a different list from a personal one: switching type drops it.
+  const scope = `${trainerFilter ?? ''}${couples ? '|couples' : ''}`;
   const [picked, setPicked] = useState<{ member: Member; scope: string } | null>(null);
-  const member = picked && picked.scope === (trainerFilter ?? '') ? picked.member : null;
+  const member = picked && picked.scope === scope ? picked.member : null;
+  // One disable path (Task 3): an unlinked member cannot be picked for a couples session.
+  const disabledReason = couples
+    ? (m: Member) => (!m.bookable ? t('appointments.memberInactive') : m.couple_id === null ? t('couples.notLinked') : null)
+    : undefined;
 
   // From the member page: pick that member once they have loaded and the type and provider are settled.
   const preset = useMember(memberId ?? '', memberId !== undefined);
@@ -150,8 +157,8 @@ function Loaded({
   useEffect(() => {
     if (presetDone.current || !preset.data || !type || !providerId) return;
     presetDone.current = true;
-    if (preset.data.bookable) setPicked({ member: preset.data, scope: trainerFilter ?? '' });
-  }, [preset.data, type, providerId, trainerFilter]);
+    if (preset.data.bookable && (!couples || preset.data.couple_id !== null)) setPicked({ member: preset.data, scope });
+  }, [preset.data, type, providerId, scope, couples]);
 
   // ---- day and time
   const today = useMemo(() => todayLocal(), []);
@@ -284,7 +291,7 @@ function Loaded({
     member && type && chosen
       ? t('appointments.bookSummaryStaff', {
           type: typeName(type),
-          name: member.display_name,
+          name: couples && member.partner ? `${member.display_name} + ${member.partner.display_name}` : member.display_name,
           trainer: providerName,
           day: formatDayHeader(localDate(chosen), lang),
           time: `⁦${formatTime(chosen)}⁩`,
@@ -316,7 +323,7 @@ function Loaded({
         member ? (
           <View testID="member-picked" style={styles.picked}>
             <View style={styles.grow}>
-              <Text>{member.display_name}</Text>
+              <Text>{couples && member.partner ? `${member.display_name} + ${member.partner.display_name}` : member.display_name}</Text>
               <Ltr>{member.phone_e164}</Ltr>
             </View>
             <Button
@@ -331,7 +338,8 @@ function Loaded({
             <Text>{t('appointments.chooseMember')}</Text>
             <MemberSearch
               trainerId={trainerFilter}
-              onPick={(m) => setPicked({ member: m, scope: trainerFilter ?? '' })}
+              onPick={(m) => setPicked({ member: m, scope })}
+              {...(disabledReason ? { disabledReason } : {})}
             />
           </View>
         )
