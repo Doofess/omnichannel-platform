@@ -210,6 +210,67 @@ describe('GET /availability', () => {
     for (const id of [w.appts.aOther, w.mOther.memberId, w.mB.memberId]) expect(text).not.toContain(id);
   });
 
+  describe('exclude_appointment_id (staff only): the appointment being moved frees its own range', () => {
+    const THU = '2027-01-07';
+    const thuRange = { from: '2027-01-06T22:00:00Z', to: '2027-01-07T22:00:00Z' }; // Thursday local
+    const windows = (res: Res) => (res.body['data']['free_windows'] as Json[]).map((f) => [f['starts_at'], f['ends_at']]);
+    // A 10:00-11:00 session with trainer A inside a free window 09:00-13:00 (local = UTC + 2), in the second world.
+    let appt: string;
+    beforeAll(async () => {
+      const m = await seedMemberActor(w2.b);
+      const pkg = await seedPackage(w2.b, m.memberId, { count: 3 });
+      const winA = await addWindow(w2.b, w2.perA1, w2.trainerA.staffId, at(THU, '09:00'), at(THU, '13:00'));
+      await addWindow(w2.b, w2.perB1, w2.trainerB.staffId, at(THU, '09:00'), at(THU, '13:00'));
+      appt = await bookTrainerSession(owner, w2.b, {
+        packageId: pkg, memberId: m.memberId, staffId: w2.trainerA.staffId, profileId: w2.profA, typeId: w2.typeT,
+        periodId: w2.perA1, startsAt: at(THU, '10:00'), minutes: 60, accountId: w2.trainerA.accountId, windowId: winA,
+      });
+    });
+    const q = (staffId: string, extra: Record<string, string> = {}) => ({
+      ...thuRange, provider_staff_id: staffId, appointment_type_id: w2.typeT, ...extra,
+    });
+
+    it("exclude_appointment_id frees the appointment's own range for its provider", async () => {
+      const without = await get(w2.manager, 'manager', '/availability', q(w2.trainerA.staffId), w2);
+      // 10:00-11:00 is busy: a 60-minute start fits 09:00 and from 11:00, not 09:30..10:30
+      expect(windows(without)).toEqual([
+        ['2027-01-07T07:00:00Z', '2027-01-07T08:00:00Z'],
+        ['2027-01-07T09:00:00Z', '2027-01-07T11:00:00Z'],
+      ]);
+      const withParam = await get(w2.manager, 'manager', '/availability', q(w2.trainerA.staffId, { exclude_appointment_id: appt }), w2);
+      expect(withParam.status).toBe(200);
+      // one window 09:00-13:00: 09:30, 10:00 and 10:30 are offered again
+      expect(windows(withParam)).toEqual([['2027-01-07T07:00:00Z', '2027-01-07T11:00:00Z']]);
+    });
+
+    it('exclude_appointment_id for another provider changes nothing', async () => {
+      const plain = await get(w2.manager, 'manager', '/availability', q(w2.trainerB.staffId), w2);
+      const withParam = await get(w2.manager, 'manager', '/availability', q(w2.trainerB.staffId, { exclude_appointment_id: appt }), w2);
+      expect(withParam.status).toBe(200);
+      expect(windows(plain).length).toBeGreaterThan(0);
+      expect(windows(withParam)).toEqual(windows(plain));
+    });
+
+    it('exclude_appointment_id from a member is INVALID_REQUEST', async () => {
+      const res = await avail(w.mA, 'member', {
+        provider_staff_id: w.trainerA.staffId,
+        appointment_type_id: w.typeT,
+        exclude_appointment_id: w.appts.aMine,
+      });
+      expectProblem(res, 400, 'INVALID_REQUEST');
+      expect(res.body['field_errors']).toEqual([{ field: 'exclude_appointment_id', message: expect.any(String) }]);
+    });
+
+    it('an unknown exclude_appointment_id is NOT_FOUND', async () => {
+      const res = await avail(w.manager, 'manager', {
+        provider_staff_id: w.trainerA.staffId,
+        appointment_type_id: w.typeT,
+        exclude_appointment_id: randomUUID(),
+      });
+      expectProblem(res, 404, 'NOT_FOUND');
+    });
+  });
+
   it('a member asking about any other provider learns nothing: TRAINER_NOT_ASSIGNED and no windows', async () => {
     for (const [who, trainer] of [
       [w.mA, w.trainerB],

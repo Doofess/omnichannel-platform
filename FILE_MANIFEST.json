@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 27463,
-      "sha256": "a848efdef1f928350cb4bbe9e0a498b9da14c0a576df8e15be9feb17eee9b7cc"
+      "bytes": 28269,
+      "sha256": "c8c1a0fabdf2097d5392014c2abd84f21d57e7db4737197885ee1b06db76163b"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -305,8 +305,8 @@
     },
     {
       "path": "apps/api/test/booking-read.test.ts",
-      "bytes": 49219,
-      "sha256": "40e376fa736099f8077e7f31376c976f755f04a723564c6491aa36c737aedb13"
+      "bytes": 52611,
+      "sha256": "46265c7a8acca760793ef7b6fa1975fd7f311e748cd3aaffba47069427eee870"
     },
     {
       "path": "apps/api/test/cancel.test.ts",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 18472,
-      "sha256": "38f0fc985da1b58f437f816c8e82f70829c9dd15cb185b4dbef5cb5ef8ddeaf7"
+      "bytes": 18505,
+      "sha256": "b822a692d1a2b01bedc836ff132e0ecaa03e16208812674a2466718e26d5feb2"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 24407,
-      "sha256": "9fbf6f886f4f2d76ee06f33ed0d8c89853cd23961040b60c12d1657c8755e5a7"
+      "bytes": 24508,
+      "sha256": "63c2975e2d437495e05abc69eb1b75e8f8bb121aee5023a2ad34bd810394eb83"
     },
     {
       "path": "packages/api-client/tsconfig.json",

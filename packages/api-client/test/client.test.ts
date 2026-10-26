@@ -558,9 +558,11 @@ describe('appointment client (plan 18)', () => {
       from: '2026-11-01T00:00:00+02:00',
       to: '2026-11-02T00:00:00Z',
       member_id: ID,
+      exclude_appointment_id: ID,
     });
     const u = new URL(calls[0]!.url);
     expect(u.pathname).toBe('/api/v1/branches/b1/availability');
+    expect(u.searchParams.get('exclude_appointment_id')).toBe(ID);
     expect(u.searchParams.get('from')).toBe('2026-11-01T00:00:00+02:00');
     expect(u.searchParams.get('to')).toBe('2026-11-02T00:00:00Z');
     expect(u.searchParams.get('member_id')).toBe(ID);

@@ -364,7 +364,7 @@ export function createApiClient(o: ApiClientOptions) {
     availability: (
       branchId: string,
       role: ActingRole,
-      q: { provider_staff_id: string; appointment_type_id: string; from: string; to: string; member_id?: string; duration_minutes?: number },
+      q: { provider_staff_id: string; appointment_type_id: string; from: string; to: string; member_id?: string; duration_minutes?: number; exclude_appointment_id?: string },
     ): Promise<Availability> => one('GET', `/branches/${e(branchId)}/availability`, Availability, { role, query: qs(q) }),
     appointments: async (branchId: string, role: ActingRole, q?: AppointmentListQuery): Promise<OkList<Appointment>> =>
       (await call('GET', `/branches/${e(branchId)}/appointments`, OkList(Appointment), { role, query: qs(q) })) as OkList<Appointment>,
