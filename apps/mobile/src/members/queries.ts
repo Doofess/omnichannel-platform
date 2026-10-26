@@ -1,5 +1,7 @@
 import type { ActingRole } from '@omni/api-client';
+import type { Member } from '@omni/api-contract';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
 import { apptKeys, invalidateBooking, useProviders } from '../appointments/queries';
 import { useApi } from '../session/api';
@@ -92,4 +94,19 @@ export function useStandingSeries(profileId: string | null, enabled: boolean) {
     queryFn: () => api.standingSeries(branchId, profileId!, role!),
     staleTime: STALE,
   });
+}
+
+/**
+ * Who may manage a member's standing times (D188): a manager, or the trainer the member is assigned to. Anyone else
+ * (a consultant, a receptionist, another trainer) never calls `/standing-series`. `profileId` is the member's current
+ * trainer's enabled trainer profile.
+ */
+export function useStandingAccess(member: Member | undefined): { allowed: boolean; profileId: string | null } {
+  const { role } = useActingRole();
+  const branchId = pilotBranchId();
+  const own = useMyCard(branchId, role === 'trainer' ? role : null).data?.staff_id ?? null;
+  const trainerId = member?.assigned_trainer?.staff_id ?? null;
+  const profileId = useTrainerProfile(trainerId);
+  const allowed = trainerId !== null && (role === 'manager' || (role === 'trainer' && own === trainerId));
+  return { allowed, profileId };
 }

@@ -50,6 +50,7 @@ it('manager sees the sections in order', async () => {
       partner: { member_id: 'm2', display_name: 'Eli' },
     }),
   );
+  mockApi.standingSeries.mockResolvedValue([]);
   await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
   await screen.findByTestId('section-state');
   await screen.findByTestId('section-upcoming');
@@ -58,6 +59,7 @@ it('manager sees the sections in order', async () => {
     'section-credit',
     'section-trainer',
     'section-partner',
+    'section-standing',
     'section-upcoming',
   ]);
   expect(mockApi.member).toHaveBeenCalledWith(PILOT_BRANCH, MEMBER_ID, 'manager');

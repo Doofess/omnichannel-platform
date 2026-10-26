@@ -110,7 +110,7 @@ describe('t', () => {
   });
 
   it('every key resolves in both languages when all its args are supplied', () => {
-    const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x' };
+    const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x', a: 'Dana', b: 'Eli' };
     for (const key of Object.keys(en) as StringKey[]) {
       for (const lang of ['he', 'en'] as const) {
         expect(t(key, { lang, form: 'slash' }, args).length).toBeGreaterThan(0);

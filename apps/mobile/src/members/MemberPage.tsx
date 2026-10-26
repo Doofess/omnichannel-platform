@@ -13,6 +13,8 @@ import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
 import { useMember, useMemberUpcoming } from './queries';
 import { ReassignSheet } from './ReassignSheet';
+import { StandingSection } from './StandingSection';
+import { UnlinkSheet } from './UnlinkSheet';
 
 const APPOINTMENTS = '/(tabs)/appointments';
 
@@ -25,6 +27,7 @@ export function MemberPage({ id }: { id: string }) {
   const query = useMember(id);
   const upcoming = useMemberUpcoming(id);
   const [reassignOpen, setReassignOpen] = useState(false);
+  const [unlinkOpen, setUnlinkOpen] = useState(false);
   const member = query.data;
 
   if (!member) {
@@ -84,7 +87,34 @@ export function MemberPage({ id }: { id: string }) {
         ) : (
           <Text variant="muted">{t('member.noPartner')}</Text>
         )}
+        {canReassign && !member.partner && trainer ? (
+          <Button
+            title={t('partner.link')}
+            variant="secondary"
+            onPress={() => router.push(`${APPOINTMENTS}/link/${member.id}`)}
+            testID="partner-link"
+          />
+        ) : null}
+        {canReassign && !member.partner && !trainer ? <Text variant="muted">{t('partner.needTrainer')}</Text> : null}
+        {canReassign && member.partner ? (
+          <>
+            <Button
+              title={t('unlink.action')}
+              variant="secondary"
+              onPress={() => setUnlinkOpen(true)}
+              testID="partner-unlink"
+            />
+            <UnlinkSheet
+              member={member}
+              visible={unlinkOpen}
+              onClose={() => setUnlinkOpen(false)}
+              onDone={() => setUnlinkOpen(false)}
+            />
+          </>
+        ) : null}
       </View>
+
+      <StandingSection member={member} />
 
       <View testID="section-upcoming" style={styles.gap}>
         <Text variant="title">{t('member.upcoming')}</Text>
