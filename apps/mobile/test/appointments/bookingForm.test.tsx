@@ -442,23 +442,57 @@ it('couples book sends the one member_id and no partner field', async () => {
   expect(Object.keys(body).sort()).toEqual(['appointment_type_id', 'member_id', 'provider_staff_id', 'starts_at']);
 });
 
-it.each(['PARTNER_NO_CREDIT', 'PARTNER_PACKAGE_EXPIRED'])(
-  'manager %s opens the override and resends with credit_override',
-  async (code) => {
-    await asRole('manager');
-    mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
-    mockApi.book.mockRejectedValueOnce(problem(code)).mockResolvedValue({ id: 'new' });
-    await renderScreen(<BookingForm providerId={OWN} />, meWith('manager'));
-    await toCouplesConfirm();
-    await fireEvent.press(screen.getByTestId('book-confirm'));
-    await screen.findByText(errorMessage(code as never, { lang: 'he', form: 'slash' }));
-    await fireEvent.press(await screen.findByTestId('override-open'));
-    await fireEvent.changeText(screen.getByTestId('override-reason'), 'חבילה בדרך');
-    await fireEvent.press(screen.getByTestId('override-confirm'));
-    await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
-    expect(mockApi.book.mock.calls[1]![1]).toEqual({ ...couplesBody, credit_override: { reason: 'חבילה בדרך' } });
-  },
-);
+it('manager PARTNER_NO_CREDIT opens the override and resends with credit_override', async () => {
+  await asRole('manager');
+  mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
+  mockApi.book.mockRejectedValueOnce(problem('PARTNER_NO_CREDIT')).mockResolvedValue({ id: 'new' });
+  await renderScreen(<BookingForm providerId={OWN} />, meWith('manager'));
+  await toCouplesConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await screen.findByText(errorMessage('PARTNER_NO_CREDIT', { lang: 'he', form: 'slash' }));
+  await fireEvent.press(await screen.findByTestId('override-open'));
+  await fireEvent.changeText(screen.getByTestId('override-reason'), 'חבילה בדרך');
+  await fireEvent.press(screen.getByTestId('override-confirm'));
+  await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+  expect(mockApi.book.mock.calls[1]![1]).toEqual({ ...couplesBody, credit_override: { reason: 'חבילה בדרך' } });
+});
+
+// The server honours credit_override for NO_CREDIT only; an expired package blocks new bookings (D115/D138).
+it('manager PACKAGE_EXPIRED shows the error and no override', async () => {
+  await asRole('manager');
+  mockApi.book.mockRejectedValue(problem('PACKAGE_EXPIRED'));
+  await renderScreen(<BookingForm providerId={OWN} />, meWith('manager'));
+  await toConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await screen.findByText(errorMessage('PACKAGE_EXPIRED', { lang: 'he', form: 'slash' }));
+  expect(screen.queryByTestId('override-open')).toBeNull();
+  expect(screen.queryByText(he('appointments.overrideOffer'))).toBeNull();
+});
+
+it('manager PARTNER_PACKAGE_EXPIRED shows the error and no override', async () => {
+  await asRole('manager');
+  mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
+  mockApi.book.mockRejectedValue(problem('PARTNER_PACKAGE_EXPIRED'));
+  await renderScreen(<BookingForm providerId={OWN} />, meWith('manager'));
+  await toCouplesConfirm();
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await screen.findByText(errorMessage('PARTNER_PACKAGE_EXPIRED', { lang: 'he', form: 'slash' }));
+  expect(screen.queryByTestId('override-open')).toBeNull();
+});
+
+it('manager with an expired-package member does not get the provider-only time list', async () => {
+  await asRole('manager');
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { member_id?: string }) =>
+    q.member_id
+      ? avail([], { eligibility: { bookable: false, reason_codes: ['PACKAGE_EXPIRED'] } })
+      : avail([windowOf(10, 12)]),
+  );
+  await renderScreen(<BookingForm providerId={OWN} />, meWith('manager'));
+  await pickMember();
+  await waitFor(() => expect(mockApi.availability).toHaveBeenCalled());
+  for (const c of mockApi.availability.mock.calls) expect(c[2]).toHaveProperty('member_id', M1);
+  expect(screen.queryByTestId(`time-${at(10)}`)).toBeNull();
+});
 
 it('a trainer does not get the override for PARTNER_NO_CREDIT', async () => {
   mockApi.members.mockResolvedValue(apptPage([linked(M1, 'Dana', 'Eli')]));
@@ -479,4 +513,17 @@ it('PARTNER_OVERLAP shows its copy and no overlap sheet', async () => {
   await screen.findByText(errorMessage('PARTNER_OVERLAP', { lang: 'he', form: 'slash' }));
   expect(screen.queryByTestId('overlap-sheet')).toBeNull();
   expect(mockDismissTo).not.toHaveBeenCalled();
+});
+
+it("couples type: the unlinked reason follows the listed member's own form of address (D149)", async () => {
+  mockApi.members.mockResolvedValue(
+    apptPage([
+      memberRecord({ id: M2, display_name: 'Ron', form_of_address: 'feminine' }),
+      memberRecord({ id: M1, display_name: 'Dana', form_of_address: 'masculine' }),
+    ]),
+  );
+  await renderScreen(<BookingForm />, meWith('trainer'));
+  await fireEvent.press(await screen.findByTestId(`book-type-${T_COUPLES}`));
+  expect(within(await screen.findByTestId(`member-${M2}`)).getByText('לא מקושרת לזוג')).toBeTruthy();
+  expect(within(screen.getByTestId(`member-${M1}`)).getByText('לא מקושר לזוג')).toBeTruthy();
 });

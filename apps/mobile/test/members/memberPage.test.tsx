@@ -163,3 +163,51 @@ it('the booking form preselects the member from the member page', async () => {
   expect(screen.queryByTestId('member-search')).toBeNull();
   expect(mockApi.member).toHaveBeenCalledWith(PILOT_BRANCH, MEMBER_ID, 'trainer');
 });
+
+const trainerOf = (id: string, name: string) => ({
+  id,
+  display_name: name,
+  provider_profiles: [{ id: `pp-${id}`, branch_id: PILOT_BRANCH, kind: 'trainer', enabled: true }],
+});
+
+it("booking from the member page presets the member's assigned trainer, not the first provider", async () => {
+  await asRole('manager');
+  const T = '44444444-4444-4444-8444-444444444444';
+  mockApi.providers.mockResolvedValue([trainerOf('s1', 'Noa'), trainerOf('s2', 'Ron')]);
+  mockApi.member.mockResolvedValue(memberRecord({ assigned_trainer: { staff_id: 's2', display_name: 'Ron' } }));
+  mockApi.appointmentTypes.mockResolvedValue([
+    {
+      id: T,
+      branch_id: PILOT_BRANCH,
+      kind: 'trainer_session',
+      name_he: 'x',
+      name_en: null,
+      color: '#3B82F6',
+      default_duration_minutes: 60,
+      enabled: true,
+      version: 1,
+    },
+  ]);
+  mockApi.members.mockResolvedValue(apptPage([memberRecord()]));
+  mockApi.availability.mockResolvedValue({ free_windows: [], eligibility: { bookable: true, reason_codes: [] } });
+  await renderScreen(<BookingForm memberId={MEMBER_ID} />, asStaff('manager'));
+  await screen.findByTestId('member-picked');
+  await waitFor(() => expect(mockApi.availability).toHaveBeenCalled());
+  for (const c of mockApi.availability.mock.calls) expect(c[2]).toHaveProperty('provider_staff_id', 's2');
+});
+
+it("a trainer sees no book button on another trainer's trainee", async () => {
+  await asRole('trainer');
+  mockApi.myCard.mockResolvedValue(staffCard({ staff_id: 's9' }));
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('trainer'));
+  await screen.findByTestId('section-state');
+  await waitFor(() => expect(mockApi.myCard).toHaveBeenCalled());
+  expect(screen.queryByTestId('member-book')).toBeNull();
+});
+
+it("a trainer sees the book button on their own trainee", async () => {
+  await asRole('trainer');
+  mockApi.myCard.mockResolvedValue(staffCard({ staff_id: 's1' }));
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('trainer'));
+  expect(await screen.findByTestId('member-book')).toBeTruthy();
+});

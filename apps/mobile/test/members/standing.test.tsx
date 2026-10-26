@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ApiProblem } from '@omni/api-client';
 import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { MemberPage } from '../../src/members/MemberPage';
@@ -311,5 +312,47 @@ describe('stopping', () => {
     await waitFor(() => expect(mockApi.stopSeries).toHaveBeenCalled());
     expect(mockApi.stopSeries.mock.calls[0]![3]).toEqual({ expected_version: 3, booked_future: 'cancel', reason: 'left' });
     await screen.findByText(he('standing.summaryCancelled', { n: 2 }));
+  });
+
+  it('after VERSION_CONFLICT the next press sends the refetched version', async () => {
+    mockApi.stopSeries
+      .mockRejectedValueOnce(new ApiProblem({ status: 409, code: 'VERSION_CONFLICT', message: 'x', currentVersion: 4 }))
+      .mockResolvedValue({ series: series('act', { state: 'stopped' }), cancelled: [] });
+    await open();
+    mockApi.standingSeries.mockResolvedValue([series('act', { version: 4 })]);
+    await fireEvent.press(screen.getByTestId('stop-confirm'));
+    await screen.findByTestId('stop-error');
+    await waitFor(() => expect(mockApi.standingSeries.mock.calls.length).toBeGreaterThan(1));
+    await fireEvent.press(screen.getByTestId('stop-confirm'));
+    await waitFor(() => expect(mockApi.stopSeries).toHaveBeenCalledTimes(2));
+    expect(mockApi.stopSeries.mock.calls[0]![3].expected_version).toBe(3);
+    expect(mockApi.stopSeries.mock.calls[1]![3].expected_version).toBe(4);
+  });
+});
+
+describe("copy about the member follows the member's form of address (D149, D152)", () => {
+  it('a skipped overlap names a female member in the feminine', async () => {
+    mockApi.member.mockResolvedValue(memberRecord({ form_of_address: 'feminine' }));
+    mockApi.standingSeries.mockResolvedValue([
+      series('act', {
+        occurrences: [{ local_date: '2026-11-08', local_time: '19:00', outcome: 'skipped', reason: 'MEMBER_OVERLAP' }],
+      }),
+    ]);
+    await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('trainer'));
+    expect(await screen.findByText(/יש למתאמנת תור אחר באותה שעה\./)).toBeTruthy();
+  });
+
+  it('no access to the standing times of a female member reads in the feminine; a male one in the masculine', async () => {
+    await asRole('trainer', 'someone-else');
+    mockApi.member.mockResolvedValue(memberRecord({ form_of_address: 'feminine' }));
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} />, asStaff('trainer'));
+    expect(await screen.findByText('אין הרשאה לתורים קבועים של המתאמנת הזאת.')).toBeTruthy();
+  });
+
+  it('the manager reason hint follows the viewer, not the member', async () => {
+    await asRole('manager');
+    mockApi.member.mockResolvedValue(memberRecord({ form_of_address: 'masculine' }));
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} />, { ...asStaff('manager'), form_of_address: 'feminine' });
+    expect(await screen.findByText('כמנהלת צריך לציין סיבה.')).toBeTruthy();
   });
 });

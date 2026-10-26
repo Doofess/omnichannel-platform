@@ -136,3 +136,40 @@ describe('final copy (D204)', () => {
     expect(text.split('Dana').length - 1).toBe(2);
   });
 });
+
+describe('copy about a member (D149, D152)', () => {
+  const MEMBER_KEYS: StringKey[] = [
+    'partner.self',
+    'partner.linked',
+    'couples.notLinked',
+    'standing.skip.MEMBER_OVERLAP',
+    'standing.noAccess',
+  ];
+
+  it('names the member in the masculine, the feminine or the slash form', () => {
+    for (const key of MEMBER_KEYS) {
+      const m = t(key, { lang: 'he', form: 'masculine' });
+      const f = t(key, { lang: 'he', form: 'feminine' });
+      const s = t(key, { lang: 'he', form: 'slash' });
+      expect(m, key).not.toBe(f);
+      expect(m, key).not.toContain('/');
+      expect(f, key).not.toContain('/');
+      expect(s, key).toContain('/');
+    }
+  });
+
+  it('standing.noAccess agrees with its noun', () => {
+    expect(t('standing.noAccess', { lang: 'he', form: 'masculine' })).toContain('המתאמן הזה');
+    expect(t('standing.noAccess', { lang: 'he', form: 'feminine' })).toContain('המתאמנת הזאת');
+    expect(t('standing.noAccess', { lang: 'he', form: 'slash' })).not.toContain('הזה');
+  });
+
+  it('standing.managerReason addresses the viewer', () => {
+    expect(t('standing.managerReason', { lang: 'he', form: 'masculine' })).toBe('כמנהל צריך לציין סיבה.');
+    expect(t('standing.managerReason', { lang: 'he', form: 'feminine' })).toBe('כמנהלת צריך לציין סיבה.');
+  });
+
+  it('reassign.noteCouple has a singular subject for its verb', () => {
+    expect(t('reassign.noteCouple', { lang: 'he', form: 'slash' })).not.toContain('יעברו');
+  });
+});

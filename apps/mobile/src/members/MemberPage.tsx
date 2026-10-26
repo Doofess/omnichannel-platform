@@ -11,6 +11,8 @@ import { ListRow } from '../ui/ListRow';
 import { Ltr } from '../ui/Ltr';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
+import { useMyCard } from '../cards/queries';
+import { pilotBranchId } from '../env';
 import { useMember, useMemberUpcoming } from './queries';
 import { ReassignSheet } from './ReassignSheet';
 import { StandingSection } from './StandingSection';
@@ -29,6 +31,7 @@ export function MemberPage({ id }: { id: string }) {
   const [reassignOpen, setReassignOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const member = query.data;
+  const ownStaffId = useMyCard(pilotBranchId(), role === 'trainer' ? role : null).data?.staff_id ?? null;
 
   if (!member) {
     return (
@@ -125,7 +128,7 @@ export function MemberPage({ id }: { id: string }) {
         ))}
       </View>
 
-      {member.bookable ? (
+      {member.bookable && (role !== 'trainer' || ownStaffId === trainer?.staff_id) ? (
         <Button
           title={t('appointments.bookTitle')}
           onPress={() => router.push({ pathname: `${APPOINTMENTS}/book`, params: { memberId: member.id } })}

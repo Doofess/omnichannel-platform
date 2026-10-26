@@ -32,8 +32,9 @@ import { WeekStrip } from './WeekStrip';
 
 // The slot was taken, or is no longer offered (Review Focus 3): refetch and clear only the chosen time.
 const SLOT_GONE = new Set(['SLOT_UNAVAILABLE', 'OUTSIDE_AVAILABILITY', 'PROVIDER_UNAVAILABLE']);
-// A manager may book these without taking a workout from the package (ruling 8).
-const FUNDING = new Set(['NO_CREDIT', 'PACKAGE_EXPIRED', 'PARTNER_NO_CREDIT', 'PARTNER_PACKAGE_EXPIRED']);
+// A manager may book these without taking a workout from the package (ruling 8). The server honours
+// credit_override for these two only: an expired package blocks new bookings for everyone (D115, D138).
+const FUNDING = new Set(['NO_CREDIT', 'PARTNER_NO_CREDIT']);
 const OVERLAP = 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED';
 
 /** The types a role may book (rulings 6 and 8). A receptionist books consultant meetings only, never couples. */
@@ -107,7 +108,7 @@ function Loaded({
   const router = useRouter();
   const api = useApi();
   const qc = useQueryClient();
-  const { t, lang } = useLocale();
+  const { t, tAbout, lang } = useLocale();
   const errorText = useErrorText();
   const branchId = pilotBranchId();
 
@@ -130,13 +131,18 @@ function Loaded({
   );
   const [pickedProvider, setPickedProvider] = useState<string | null>(providerParam ?? null);
   const listed = (id: string | null | undefined) => id != null && candidates.some((p) => p.id === id);
+  // From the member page a workout is booked with that member's assigned trainer, unless a provider was named.
+  const preset = useMember(memberId ?? '', memberId !== undefined);
+  const memberTrainer = wantedKind === 'trainer' ? (preset.data?.assigned_trainer?.staff_id ?? null) : null;
   const providerId = choice.locked
     ? ownStaffId
     : listed(pickedProvider)
       ? pickedProvider
-      : listed(choice.providerId)
-        ? choice.providerId
-        : (candidates[0]?.id ?? null);
+      : listed(memberTrainer)
+        ? memberTrainer
+        : listed(choice.providerId)
+          ? choice.providerId
+          : (candidates[0]?.id ?? null);
   const providerName = candidates.find((p) => p.id === providerId)?.display_name ?? (choice.locked ? ownName : null) ?? '';
 
   // ---- member: a trainer session lists that trainer's trainees only, so a pick belongs to the list it came from
@@ -148,11 +154,15 @@ function Loaded({
   const member = picked && picked.scope === scope ? picked.member : null;
   // One disable path (Task 3): an unlinked member cannot be picked for a couples session.
   const disabledReason = couples
-    ? (m: Member) => (!m.bookable ? t('appointments.memberInactive') : m.couple_id === null ? t('couples.notLinked') : null)
+    ? (m: Member) =>
+        !m.bookable
+          ? t('appointments.memberInactive')
+          : m.couple_id === null
+            ? tAbout(m.form_of_address, 'couples.notLinked')
+            : null
     : undefined;
 
   // From the member page: pick that member once they have loaded and the type and provider are settled.
-  const preset = useMember(memberId ?? '', memberId !== undefined);
   const presetDone = useRef(false);
   useEffect(() => {
     if (presetDone.current || !preset.data || !type || !providerId) return;
@@ -186,7 +196,7 @@ function Loaded({
 
   // With member_id the server leaves out every time the member cannot fund. A manager may still book by override
   // (ruling 8), so for an unfunded member the manager picks from the provider's own free time and the override
-  // follows from the booking's NO_CREDIT or PACKAGE_EXPIRED.
+  // follows from the booking's NO_CREDIT.
   const unfunded = role === 'manager' && reasons.some((r) => FUNDING.has(r));
   const providerOnly = useQuery({
     queryKey: apptKeys.availability(branchId, role, providerId ?? '', type?.id ?? '', null, from, null),

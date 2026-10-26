@@ -1,4 +1,4 @@
-import type { Member, StandingSeries } from '@omni/api-contract';
+import type { Member } from '@omni/api-contract';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -28,9 +28,12 @@ export function StandingSection({ member }: { member: Member }) {
   const skipText = useSkipText();
   const { allowed, profileId } = useStandingAccess(member);
   const query = useStandingSeries(profileId, allowed);
-  const [stopping, setStopping] = useState<StandingSeries | null>(null);
+  const [stoppingId, setStoppingId] = useState<string | null>(null);
   if (!allowed) return null;
 
+  // Only the id is kept: the sheet reads the series from the query on every render, so a refetch after
+  // VERSION_CONFLICT hands it the new version.
+  const stopping = (query.data ?? []).find((s) => s.id === stoppingId) ?? null;
   const mine = (query.data ?? []).filter((s) => s.member_id === member.id || s.partner_member_id === member.id);
   const ordered = [...mine.filter((s) => s.state === 'active'), ...mine.filter((s) => s.state !== 'active')];
   return (
@@ -50,7 +53,7 @@ export function StandingSection({ member }: { member: Member }) {
               ))}
               {skipped.map((o) => (
                 <Text key={`${o.local_date}-${o.local_time}`} variant="muted">
-                  {t('standing.skipped', { date: `⁦${o.local_date}⁩`, reason: skipText(o.reason) })}
+                  {t('standing.skipped', { date: `⁦${o.local_date}⁩`, reason: skipText(o.reason, member.form_of_address) })}
                 </Text>
               ))}
               {active ? (
@@ -66,7 +69,7 @@ export function StandingSection({ member }: { member: Member }) {
                   <Button
                     title={t('standing.stop')}
                     variant="danger"
-                    onPress={() => setStopping(s)}
+                    onPress={() => setStoppingId(s.id)}
                     testID={`series-stop-${s.id}`}
                   />
                 </View>
@@ -82,7 +85,7 @@ export function StandingSection({ member }: { member: Member }) {
         testID="standing-add"
       />
       {stopping && profileId ? (
-        <StopSeriesSheet series={stopping} profileId={profileId} visible onClose={() => setStopping(null)} />
+        <StopSeriesSheet series={stopping} profileId={profileId} visible onClose={() => setStoppingId(null)} />
       ) : null}
     </View>
   );

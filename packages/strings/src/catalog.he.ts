@@ -274,17 +274,17 @@ export const he: Record<StringKey, HeEntry> = {
   'reassign.none': 'אין מאמנים אחרים לבחירה.',
   'reassign.noteOld': 'תורים שכבר נקבעו עם המאמן הקודם יישארו.',
   'reassign.noteStanding': 'תורים קבועים עם המאמן הקודם ייעצרו.',
-  'reassign.noteCouple': 'גם בן/בת הזוג יעברו למאמן הזה.',
+  'reassign.noteCouple': 'ההעברה תחול גם על בן/בת הזוג.',
   'reassign.confirm': 'אישור ההחלפה',
   'partner.link': 'קישור כזוג',
   'partner.needTrainer': 'צריך קודם לשייך מאמן.',
   'partner.choose': 'אפשר לבחור בן/בת זוג.',
   'partner.sameTrainer': 'מוצגים רק מתאמנים של אותו מאמן.',
-  'partner.self': 'המתאמן/ת עצמו/ה',
-  'partner.linked': 'כבר מקושר/ת לזוג',
+  'partner.self': g('המתאמן עצמו', 'המתאמנת עצמה', 'המתאמן/ת עצמו/ה'), // about the listed member: their own form
+  'partner.linked': g('כבר מקושר לזוג', 'כבר מקושרת לזוג', 'כבר מקושר/ת לזוג'), // about the listed member
   'partner.summary': 'קישור כזוג: {a} + {b}',
   'partner.confirm': 'אישור הקישור',
-  'couples.notLinked': 'לא מקושר/ת לזוג',
+  'couples.notLinked': g('לא מקושר לזוג', 'לא מקושרת לזוג', 'לא מקושר/ת לזוג'), // about the listed member
   'unlink.action': 'ביטול הקישור',
   'unlink.confirm': 'אישור ביטול הקישור',
   'standing.title': 'תורים קבועים',
@@ -293,10 +293,18 @@ export const he: Record<StringKey, HeEntry> = {
   'standing.stop': 'עצירה',
   'standing.stopped': 'נעצר',
   'standing.none': 'אין תורים קבועים.',
-  'standing.noAccess': 'אין הרשאה לתורים קבועים של המתאמן/ת הזה.',
+  'standing.noAccess': g(
+    'אין הרשאה לתורים קבועים של המתאמן הזה.',
+    'אין הרשאה לתורים קבועים של המתאמנת הזאת.',
+    'אין הרשאה לתורים קבועים של המתאמן/ת.',
+  ), // about the member
   'standing.slotMinutes': '{n} דקות',
   'standing.skipped': 'דולג על {date}: {reason}',
-  'standing.skip.MEMBER_OVERLAP': 'יש למתאמן/ת תור אחר באותה שעה.',
+  'standing.skip.MEMBER_OVERLAP': g(
+    'יש למתאמן תור אחר באותה שעה.',
+    'יש למתאמנת תור אחר באותה שעה.',
+    'יש למתאמן/ת תור אחר באותה שעה.',
+  ), // about the member
   'standing.skip.TYPE_DISABLED': 'סוג התור כבוי.',
   'standing.type': 'סוג התור',
   'standing.slots': 'זמנים בשבוע',
@@ -306,7 +314,7 @@ export const he: Record<StringKey, HeEntry> = {
   'standing.minutes': 'משך בדקות',
   'standing.minutesMore': 'הוספת 15 דקות',
   'standing.minutesLess': 'הפחתת 15 דקות',
-  'standing.managerReason': 'כמנהל/ת צריך לציין סיבה.',
+  'standing.managerReason': g('כמנהל צריך לציין סיבה.', 'כמנהלת צריך לציין סיבה.', 'כמנהל/ת צריך לציין סיבה.'), // addresses the viewer
   'standing.bookedFuture': 'תורים שכבר נקבעו',
   'standing.keep': 'להשאיר',
   'standing.cancelBooked': 'לבטל',

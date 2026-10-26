@@ -82,7 +82,7 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
   const api = useApi();
   const qc = useQueryClient();
   const router = useRouter();
-  const { t, lang } = useLocale();
+  const { t, tAbout, lang } = useLocale();
   const errorText = useErrorText();
   const skipText = useSkipText();
   const { role } = useActingRole();
@@ -136,7 +136,7 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
   });
 
   if (!member) return <Screen>{null}</Screen>;
-  if (!allowed) return <Screen><Banner kind="error" message={t('standing.noAccess')} testID="series-noaccess" /></Screen>;
+  if (!allowed) return <Screen><Banner kind="error" message={tAbout(member.form_of_address, 'standing.noAccess')} testID="series-noaccess" /></Screen>;
 
   const trimmed = reason.trim();
   const complete = rows.length >= 1 && rows.every((r) => r.weekday !== null && r.time !== null);
@@ -165,7 +165,7 @@ export function SeriesForm({ memberId, seriesId }: { memberId: string; seriesId?
           {result.cancelled?.length ? <Text>{t('standing.summaryCancelled', { n: result.cancelled.length })}</Text> : null}
           {skipped.map((o) => (
             <Text key={`${o.local_date}-${o.local_time}`} variant="muted">
-              {t('standing.skipped', { date: `⁦${o.local_date}⁩`, reason: skipText(o.reason) })}
+              {t('standing.skipped', { date: `⁦${o.local_date}⁩`, reason: skipText(o.reason, member.form_of_address) })}
             </Text>
           ))}
           <Button title={t('standing.done')} onPress={() => router.back()} testID="series-done" />
@@ -313,8 +313,8 @@ export function StopSeriesSheet({
       ...(trimmed ? { reason: trimmed } : {}),
     });
     if (!done) return;
-    await invalidateMembers(qc);
     setResult(done);
+    await invalidateMembers(qc);
   };
   const close = () => {
     reset();
@@ -323,6 +323,12 @@ export function StopSeriesSheet({
     setReason('');
     onClose();
   };
+
+  // Someone else stopped the series (a refetch shows it): nothing left to stop, so close the sheet.
+  const gone = !result && series.state !== 'active';
+  useEffect(() => {
+    if (visible && gone) close();
+  }, [visible, gone]);
 
   return (
     <Sheet visible={visible} onClose={close} title={t('standing.stopTitle')} testID="stop-sheet">

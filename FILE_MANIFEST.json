@@ -1660,8 +1660,8 @@
     },
     {
       "path": "apps/mobile/src/i18n/LocaleProvider.tsx",
-      "bytes": 2258,
-      "sha256": "ad85d5cab8d3cd7d63253bc2650ae6f4df73f0cdfa8a23c888e7e5b3ab2cd0c3"
+      "bytes": 2629,
+      "sha256": "1ef984dd7658d00d92dc74daf51bd24109d1bd180d26389831456f97397d9cbc"
     },
     {
       "path": "apps/mobile/src/i18n/reload.ts",
@@ -1975,8 +1975,8 @@
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 22565,
-      "sha256": "e4bd67ac5dfcd7ae678761fbcd9aefbca9a846d1a102bc15371b6cdf93b3a2ff"
+      "bytes": 23291,
+      "sha256": "85254777d90eab396c617997bfeb79e159d2f1cd8b9b56d8d3e15722345bac48"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1990,8 +1990,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 5416,
-      "sha256": "b063615d09faa609d268c495a70791ced2472b30de3e2d4d146185b97359d20a"
+      "bytes": 6959,
+      "sha256": "d8388393a7cce31c4b887c3ab3c751cb84f86e038ae057866e7edc02d09ae47c"
     },
     {
       "path": "packages/strings/tsconfig.json",

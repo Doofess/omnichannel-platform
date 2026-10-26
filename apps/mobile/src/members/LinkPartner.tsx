@@ -26,7 +26,7 @@ export function LinkPartner({ memberId }: { memberId: string }) {
   const api = useApi();
   const qc = useQueryClient();
   const router = useRouter();
-  const { t } = useLocale();
+  const { t, tAbout } = useLocale();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -65,8 +65,8 @@ export function LinkPartner({ memberId }: { memberId: string }) {
   }
 
   const reasonOf = (m: Member): string | null => {
-    if (m.id === member.id) return t('partner.self');
-    if (m.couple_id) return t('partner.linked');
+    if (m.id === member.id) return tAbout(m.form_of_address, 'partner.self');
+    if (m.couple_id) return tAbout(m.form_of_address, 'partner.linked');
     if (!m.active) return t('appointments.memberInactive');
     return null;
   };
