@@ -186,6 +186,20 @@ describe('Sheet', () => {
     expect(panel.borderTopStartRadius).toBeUndefined();
   });
 
+  it.each(['light', 'dark'] as const)('has an opaque panel on Android in %s (a Modal has no blur target; a translucent fill let the page show through)', async (scheme) => {
+    jest.replaceProperty(RN.Platform, 'OS', 'android');
+    await withTheme(
+      scheme,
+      <LocaleProvider me={null}>
+        <Sheet visible onClose={() => {}} title="Opaque" testID="sheet">
+          <Text>inside</Text>
+        </Sheet>
+      </LocaleProvider>,
+    );
+    const fill = flat(screen.getByTestId('sheet-surface').props.style).backgroundColor as string;
+    expect(fill).toBe(tokens[scheme].glassSolid);
+  });
+
   it('shows its title and closes from the backdrop and the close button', async () => {
     const onClose = jest.fn();
     await withTheme(

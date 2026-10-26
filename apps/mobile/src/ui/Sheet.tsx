@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useTheme } from '../theme/ThemeProvider';
 import { radius, space } from '../theme/tokens';
 import { GlassSurface } from './GlassSurface';
 import { Text } from './Text';
@@ -27,6 +28,9 @@ export function Sheet({
 }) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
+  // A Modal is its own window with no blur target, so on Android a glass surface falls back to a translucent fill that
+  // lets the page show through; the panel is opaque there. iOS keeps the glass.
+  const Surface = Platform.OS === 'android' ? SolidPanel : GlassSurface;
   return (
     <Modal
       visible={visible}
@@ -48,7 +52,7 @@ export function Sheet({
           style={styles.backdrop}
         />
         <View style={styles.window} testID={testID ? `${testID}-panel` : undefined}>
-          <GlassSurface style={styles.panel}>
+          <Surface style={styles.panel}>
             <View style={styles.header}>
               <Text variant="title" accessibilityRole="header" style={styles.title}>
                 {title}
@@ -67,10 +71,19 @@ export function Sheet({
               </Pressable>
             </View>
             {children}
-          </GlassSurface>
+          </Surface>
         </View>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+function SolidPanel({ style, children }: { style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="sheet-surface" style={[{ backgroundColor: colors.glassSolid }, style]}>
+      {children}
+    </View>
   );
 }
 
