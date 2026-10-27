@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { t as translate } from '@omni/strings';
 import { LinkPartner } from '../../src/members/LinkPartner';
 import { MemberPage } from '../../src/members/MemberPage';
 import { expectSuccess, he, renderScreen } from '../screens/helpers';
@@ -34,6 +35,7 @@ const open = (over: Record<string, unknown> = {}) => ({
   id: REQUEST,
   other_member_id: OTHER,
   other_display_name: 'Eli',
+  other_form_of_address: null,
   this_answer: null,
   other_answer: null,
   expires_at: '2026-11-03T10:00:00Z',
@@ -97,6 +99,15 @@ describe('the partner row with an open request', () => {
     );
     expect(screen.getByTestId('partner-request-expires')).toHaveTextContent(/בנובמבר/);
     expect(screen.queryByTestId('partner-link')).toBeNull();
+  });
+
+  it('words the other side in their own form of address', async () => {
+    await render('consultant', open({ other_form_of_address: 'feminine', other_answer: 'confirm' }));
+    expect(screen.getByTestId('partner-request-other')).toHaveTextContent(
+      he('partner.sideState', { name: 'Eli', state: translate('partner.answered', { lang: 'he', form: 'feminine' }) }),
+    );
+    expect(screen.getByTestId('partner-request-other')).toHaveTextContent(/אישרה/);
+    expect(screen.getByTestId('partner-request-this')).toHaveTextContent(/ממתין\/ה/);
   });
 
   it('consultants and managers can withdraw it, receptionists cannot', async () => {

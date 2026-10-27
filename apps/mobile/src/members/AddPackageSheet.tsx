@@ -2,7 +2,7 @@ import type { CreatePackageBody, CreatePackageResult, Member } from '@omni/api-c
 import { defaultPackageExpiry } from '@omni/booking-domain';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
@@ -17,6 +17,7 @@ import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { useFeedback } from '../ui/Feedback';
 import { Sheet } from '../ui/Sheet';
+import { SwitchRow } from '../ui/SwitchRow';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
 import { invalidateMembers, refetchMemberOnConflict, useTrainers } from './queries';
@@ -83,10 +84,7 @@ export function ExpiryField({
           </View>
         </>
       )}
-      <View style={styles.switchRow}>
-        <Text style={styles.grow}>{t('packages.noExpiry')}</Text>
-        <Switch testID={`${prefix}-no-expiry`} value={none} onValueChange={onNone} accessibilityLabel={t('packages.noExpiry')} />
-      </View>
+      <SwitchRow label={t('packages.noExpiry')} value={none} onValueChange={onNone} testID={`${prefix}-no-expiry`} />
     </View>
   );
 }
@@ -254,5 +252,4 @@ const styles = StyleSheet.create({
   gap: { gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   grow: { flex: 1 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
 });

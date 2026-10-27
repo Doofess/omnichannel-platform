@@ -1,7 +1,7 @@
 import type { Appointment, CancelBody } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, Switch, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -12,6 +12,7 @@ import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
+import { SwitchRow } from '../ui/SwitchRow';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
 import { apptKeys, invalidateBooking } from './queries';
@@ -110,15 +111,12 @@ export function CancelSheet({
         testID="cancel-reason"
       />
       {returnable ? (
-        <View style={styles.row}>
-          <Text style={styles.grow}>{t(counselling ? 'appointments.returnCounselling' : 'appointments.returnCredit')}</Text>
-          <Switch
-            testID="cancel-return-credit"
-            value={returnCredit}
-            onValueChange={setReturnCredit}
-            accessibilityLabel={t(counselling ? 'appointments.returnCounselling' : 'appointments.returnCredit')}
-          />
-        </View>
+        <SwitchRow
+          label={t(counselling ? 'appointments.returnCounselling' : 'appointments.returnCredit')}
+          value={returnCredit}
+          onValueChange={setReturnCredit}
+          testID="cancel-return-credit"
+        />
       ) : null}
       <Button
         title={t('appointments.cancelConfirm')}

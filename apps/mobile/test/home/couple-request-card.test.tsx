@@ -101,15 +101,33 @@ describe('the Home card', () => {
     expect(mockApi.declineCoupleRequest).not.toHaveBeenCalled();
   });
 
-  it('an error answer shows its catalog text in the card and leaves the card in place', async () => {
-    mockApi.confirmCoupleRequest.mockRejectedValue(
-      new ApiProblem({ status: 409, code: 'COUPLE_TRAINER_MISMATCH', message: 'x' }),
-    );
+  it.each(['COUPLE_TRAINER_MISMATCH', 'MEMBER_ALREADY_LINKED', 'INVALID_REQUEST', 'MEMBER_INACTIVE'])(
+    'a staff-worded %s answer shows member copy with a next step and leaves the card in place',
+    async (code) => {
+      mockApi.confirmCoupleRequest.mockRejectedValue(new ApiProblem({ status: 409, code, message: 'x' }));
+      await renderScreen(<Home />, memberWithId);
+      await fireEvent.press(await screen.findByTestId('couple-confirm-r1'));
+      await screen.findByText('אי אפשר להשלים את הקישור מהאפליקציה. צריך לפנות לקבלה.');
+      expect(screen.queryByText(errorMessage('COUPLE_TRAINER_MISMATCH', { lang: 'he', form: 'slash' }))).toBeNull();
+      expect(screen.getByTestId('couple-request-r1')).toBeTruthy();
+      expect(mockApi.myCoupleRequests).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('a decline that fails shows the same member copy', async () => {
+    mockApi.declineCoupleRequest.mockRejectedValue(new ApiProblem({ status: 409, code: 'INVALID_REQUEST', message: 'x' }));
+    await renderScreen(<Home />, memberWithId);
+    await fireEvent.press(await screen.findByTestId('couple-decline-r1'));
+    await fireEvent.press(await screen.findByTestId('couple-decline-confirm'));
+    await screen.findByText('אי אפשר להשלים את הקישור מהאפליקציה. צריך לפנות לקבלה.');
+  });
+
+  it('a network failure keeps the generic text, not the reception copy', async () => {
+    mockApi.confirmCoupleRequest.mockRejectedValue(new TypeError('Network request failed'));
     await renderScreen(<Home />, memberWithId);
     await fireEvent.press(await screen.findByTestId('couple-confirm-r1'));
-    await screen.findByText(errorMessage('COUPLE_TRAINER_MISMATCH', { lang: 'he', form: 'slash' }));
-    expect(screen.getByTestId('couple-request-r1')).toBeTruthy();
-    expect(mockApi.myCoupleRequests).toHaveBeenCalledTimes(1);
+    await screen.findByTestId('couple-request-r1-error');
+    expect(screen.queryByText('אי אפשר להשלים את הקישור מהאפליקציה. צריך לפנות לקבלה.')).toBeNull();
   });
 
   it('closed request error leaves card with text', async () => {

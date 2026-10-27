@@ -43,7 +43,7 @@ export function CoupleRequestRow({ member, request }: { member: Member; request:
   const canDesk = role === 'receptionist' || role === 'manager';
   const sides = [
     { id: member.id, name: member.display_name, answer: request.this_answer, form: member.form_of_address, key: 'this' },
-    { id: request.other_member_id, name: request.other_display_name, answer: request.other_answer, form: null, key: 'other' },
+    { id: request.other_member_id, name: request.other_display_name, answer: request.other_answer, form: request.other_form_of_address, key: 'other' },
   ];
   const state = (s: (typeof sides)[number]) => tAbout(s.form, s.answer ? 'partner.answered' : 'partner.waiting');
 

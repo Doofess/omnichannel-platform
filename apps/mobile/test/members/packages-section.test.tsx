@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { defaultPackageExpiry } from '@omni/booking-domain';
 import { todayLocal } from '../../src/appointments/time';
 import { MemberPage } from '../../src/members/MemberPage';
@@ -109,10 +110,34 @@ it('no expiry switch leaves the expiry out', async () => {
   await open('manager');
   await fireEvent.press(await screen.findByTestId('package-add-personal'));
   await fireEvent.changeText(screen.getByTestId('package-count'), '5');
-  await fireEvent(screen.getByTestId('package-no-expiry'), 'valueChange', true);
+  await fireEvent.press(screen.getByText(he('packages.noExpiry')));
   await fireEvent.press(screen.getByTestId('package-confirm'));
   await waitFor(() => expect(mockApi.createPackage).toHaveBeenCalled());
   expect(mockApi.createPackage.mock.calls[0]![2]).toEqual({ kind: 'personal', count: 5, expected_member_version: 1 });
+});
+
+it('the no expiry row is one switch of at least 44dp that the label toggles', async () => {
+  await open('manager');
+  await fireEvent.press(await screen.findByTestId('package-add-personal'));
+  const row = screen.getByTestId('package-no-expiry');
+  expect(row.props.accessibilityRole).toBe('switch');
+  expect(row.props.accessibilityState).toMatchObject({ checked: false });
+  expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  expect(screen.getByTestId('package-date')).toBeTruthy();
+  await fireEvent.press(screen.getByText(he('packages.noExpiry')));
+  expect(screen.getByTestId('package-no-expiry').props.accessibilityState).toMatchObject({ checked: true });
+  expect(screen.queryByTestId('package-date')).toBeNull();
+  await fireEvent.press(screen.getByText(he('packages.noExpiry')));
+  expect(screen.getByTestId('package-date')).toBeTruthy();
+});
+
+it('the extend sheet no expiry label toggles it too', async () => {
+  await open('manager', {}, [pkg()]);
+  await fireEvent.press(await screen.findByTestId('package-extend-p1'));
+  expect(screen.getByTestId('extend-date')).toBeTruthy();
+  await fireEvent.press(screen.getByText(he('packages.noExpiry')));
+  expect(screen.getByTestId('extend-no-expiry').props.accessibilityState).toMatchObject({ checked: true });
+  expect(screen.queryByTestId('extend-date')).toBeNull();
 });
 
 it('missing count shows red line, no request', async () => {

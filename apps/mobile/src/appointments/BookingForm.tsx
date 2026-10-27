@@ -304,6 +304,14 @@ function Loaded({
         : t('appointments.workoutsLeft', { n: kindCredit.available })
     : null;
   const atZero = kindCredit !== null && kindCredit.available === 0;
+  // A counselling meeting spends a counselling session: its funding refusals say so (plan 21), never "workout".
+  const counsellingType = type?.kind === 'consultant_meeting';
+  const fundingText = (e: unknown): string => {
+    const code = typeof e === 'string' ? e : isApiProblem(e) ? e.code : null;
+    if (counsellingType && code === 'NO_CREDIT') return t('booking.noCounselling');
+    if (counsellingType && code === 'PACKAGE_EXPIRED') return t('booking.counsellingExpired');
+    return errorText(e);
+  };
   const needsConsultant = type?.kind === 'consultant_meeting' && member !== null && member.assigned_consultant === null;
   const [consultantOpen, setConsultantOpen] = useState(false);
 
@@ -364,7 +372,7 @@ function Loaded({
   };
 
   const shownError = error && !(isApiProblem(error) && (error.code === OVERLAP || error.code === OTHER_CONSULTANT)) ? error : null;
-  const banner = shownError ? <Banner kind="error" message={errorText(shownError)} testID="book-error" /> : null;
+  const banner = shownError ? <Banner kind="error" message={fundingText(shownError)} testID="book-error" /> : null;
 
   const closeAll = () => {
     reset();
@@ -455,10 +463,10 @@ function Loaded({
         </View>
       ) : null}
       {member && atZero && role !== 'manager' && !reasons.includes('NO_CREDIT') ? (
-        <Banner kind="info" message={errorText('NO_CREDIT')} testID="book-no-credit" />
+        <Banner kind="info" message={fundingText('NO_CREDIT')} testID="book-no-credit" />
       ) : null}
       {member
-        ? reasons.map((code) => <Banner key={code} kind="info" message={errorText(code)} testID="book-ineligible" />)
+        ? reasons.map((code) => <Banner key={code} kind="info" message={fundingText(code)} testID="book-ineligible" />)
         : null}
       {availability.isError || providerOnly.isError ? (
         <Banner kind="error" message={errorText(availability.error ?? providerOnly.error)} />
@@ -524,7 +532,7 @@ function Loaded({
           />
           {role === 'manager' && (offerOverride || atZero) ? (
             <Button
-              title={t('appointments.overrideOffer')}
+              title={t(counsellingType ? 'appointments.overrideOfferCounselling' : 'appointments.overrideOffer')}
               variant="secondary"
               onPress={() => {
                 reset();
@@ -580,6 +588,7 @@ function Loaded({
       ) : null}
       {view === 'override' ? (
         <OverrideSheet
+          counselling={counsellingType}
           pending={pending}
           banner={banner}
           onClose={() => {

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { invalidateBooking } from '../appointments/queries';
 import { localDate } from '../appointments/time';
 import { useSubmit } from '../appointments/useSubmit';
-import { useErrorText } from '../auth/errors';
+import { isApiProblem, useErrorText } from '../auth/errors';
 import { useDateText } from '../calendar/dates';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -17,6 +17,11 @@ import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/Feedback';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
+
+/** Refusals whose catalog text already suits a member. */
+const MEMBER_READABLE = new Set(['COUPLE_REQUEST_CLOSED', 'COUPLE_REQUEST_ANSWERED']);
+/** Statuses that are not about the request: sign-in, timeouts and rate limits keep their generic text. */
+const GENERIC = new Set([401, 408, 429]);
 
 const key = (branchId: string) => ['couple-requests', branchId] as const;
 
@@ -65,6 +70,12 @@ export function CoupleRequestCard({ request }: { request: MemberCoupleRequest })
   const confirm = useSubmit<null, { state: string }>((_b, m) => api.confirmCoupleRequest(branchId, request.id, m));
   const decline = useSubmit<null, unknown>((_b, m) => api.declineCoupleRequest(branchId, request.id, m));
   const error = confirm.error ?? decline.error;
+  // A member is told what they can do about a refusal, not the staff wording of why (a trainer mismatch, an existing
+  // partner). The closed and answered codes already read well for a member; a transient failure keeps the generic text.
+  const errorMessage = (e: unknown): string =>
+    isApiProblem(e) && e.status >= 400 && e.status < 500 && !MEMBER_READABLE.has(e.code) && !GENERIC.has(e.status)
+      ? t('couple.card.contactReception')
+      : errorText(e);
   const busy = confirm.pending || decline.pending;
 
   const onConfirm = async () => {
@@ -102,7 +113,7 @@ export function CoupleRequestCard({ request }: { request: MemberCoupleRequest })
         <Text variant="muted" testID={`couple-request-${request.id}-expires`}>
           {t('couple.card.expires', { date: dates.long(localDate(request.expires_at)) })}
         </Text>
-        {error ? <Banner kind="error" message={errorText(error)} testID={`couple-request-${request.id}-error`} /> : null}
+        {error ? <Banner kind="error" message={errorMessage(error)} testID={`couple-request-${request.id}-error`} /> : null}
         <Button
           title={t('couple.card.confirm')}
           loading={confirm.pending}

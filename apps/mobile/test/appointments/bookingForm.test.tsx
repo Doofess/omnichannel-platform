@@ -876,13 +876,51 @@ describe('counselling (plan 21)', () => {
     await waitFor(() => expect(screen.getByTestId('book-sessions-left')).toHaveTextContent(he('appointments.workoutsLeft', { n: 5 })));
   });
 
-  it('at zero a receptionist sees the NO_CREDIT copy before sending', async () => {
+  const NO_COUNSELLING = 'לא נשארו פגישות ייעוץ בחבילה. אפשר להוסיף חבילה בכרטיס המנוי.';
+  it('at zero a receptionist sees counselling copy before sending, not the workout copy', async () => {
     await staff('receptionist');
     withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(0) });
     await renderScreen(<BookingForm />, meWith('receptionist'));
     await pickMember();
-    expect(await screen.findByTestId('book-no-credit')).toHaveTextContent(errorMessage('NO_CREDIT', { lang: 'he', form: 'slash' }));
+    expect(await screen.findByTestId('book-no-credit')).toHaveTextContent(NO_COUNSELLING);
+    expect(screen.queryByText(errorMessage('NO_CREDIT', { lang: 'he', form: 'slash' }))).toBeNull();
     expect(mockApi.book).not.toHaveBeenCalled();
+  });
+
+  it('a manager told NO_CREDIT for counselling reads counselling copy that does not send them to reception', async () => {
+    await staff('manager');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(0) });
+    mockApi.availability.mockResolvedValue(avail([], { eligibility: { bookable: false, reason_codes: ['NO_CREDIT'] } }));
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('manager'));
+    await pickMember();
+    expect(await screen.findByTestId('book-ineligible')).toHaveTextContent(NO_COUNSELLING);
+    expect(screen.queryByText(/אימונים/)).toBeNull();
+    expect(screen.queryByText(/לקבלה/)).toBeNull();
+  });
+
+  it('a booking refused with NO_CREDIT for counselling shows counselling copy, and the override reads counselling', async () => {
+    await staff('manager');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(1) });
+    mockApi.book.mockRejectedValueOnce(problem('NO_CREDIT'));
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('manager'));
+    await pickMember();
+    await pickTime();
+    await fireEvent.press(screen.getByTestId('book-open'));
+    await fireEvent.press(screen.getByTestId('book-confirm'));
+    expect((await screen.findAllByText(NO_COUNSELLING)).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('override-open')).toHaveTextContent('לקבוע בלי ייעוץ מהחבילה');
+    await fireEvent.press(screen.getByTestId('override-open'));
+    expect(screen.getByText('הייעוץ לא יירשם בחבילה. צריך לכתוב סיבה.')).toBeTruthy();
+    expect(screen.queryByText(he('appointments.overrideHelp'))).toBeNull();
+  });
+
+  it('an expired counselling package reads counselling copy', async () => {
+    await staff('receptionist');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(1) });
+    mockApi.availability.mockResolvedValue(avail([], { eligibility: { bookable: false, reason_codes: ['PACKAGE_EXPIRED'] } }));
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('receptionist'));
+    await pickMember();
+    expect(await screen.findByTestId('book-ineligible')).toHaveTextContent('תוקף חבילת הייעוץ פג, ולכן אי אפשר לקבוע פגישת ייעוץ חדשה.');
   });
 
   it('at zero a manager gets the override reason field in the confirm window', async () => {

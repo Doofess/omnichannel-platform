@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { HeaderHeightContext, NavigationContext } from 'expo-router/react-navigation';
 import { BottomTabBarHeightContext } from 'expo-router/tabs';
@@ -7,7 +7,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { GlassTargetContext, InsideGlassTargetContext } from './GlassSurface';
 
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({
+  children,
+  scroll = true,
+  onRefresh,
+  refreshing = false,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  /** Pull to refresh: shown only on a scrolling screen. */
+  onRefresh?: () => void;
+  refreshing?: boolean;
+}) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBar = useContext(BottomTabBarHeightContext) ?? 0;
@@ -37,6 +48,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={[styles.body, pad, { backgroundColor: colors.bg }]}
       keyboardShouldPersistTaps="handled"
+      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
     >
       {children}
     </ScrollView>

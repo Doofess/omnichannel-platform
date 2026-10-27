@@ -2,7 +2,7 @@ import { ApiProblem } from '@omni/api-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
 import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
@@ -86,6 +86,39 @@ it('couples reminder asks which partner first', async () => {
     }),
   );
   await waitFor(() => expect(open).toHaveBeenCalledWith('https://wa.me/1'));
+});
+
+describe('the credit line of a counselling meeting', () => {
+  const consultant = { staff_id: 's1', display_name: 'Noa', kind: 'consultant' };
+  const view = async (over: Record<string, unknown>) => {
+    mockApi.appointment.mockResolvedValue(appt('a1', START, over));
+    await renderScreen(<AppointmentDetail id="a1" />, memberTrainerWithId);
+    return screen.findByTestId('appt-credit');
+  };
+  it('says no counselling for a manager override', async () => {
+    expect(await view({ provider: consultant, credit: { source: 'manager_override', returned: false } })).toHaveTextContent('ללא ייעוץ (אישור מנהל)');
+  });
+  it('says the counselling was returned', async () => {
+    expect(await view({ provider: consultant, credit: { source: 'package', returned: true } })).toHaveTextContent('הייעוץ הוחזר');
+  });
+  it('keeps the workout wording for a workout', async () => {
+    expect(await view({ credit: { source: 'manager_override', returned: false } })).toHaveTextContent('ללא אימון (אישור מנהל)');
+  });
+});
+
+it('pressing the label of the return switch toggles it, and the row is one 44dp switch', async () => {
+  mockApi.cancelAppointment.mockResolvedValue(appt('a1', START, { status: 'cancelled', version: 2 }));
+  await openCancel({ provider: { staff_id: 's1', display_name: 'Noa', kind: 'consultant' } });
+  const row = await screen.findByTestId('cancel-return-credit');
+  expect(row.props.accessibilityRole).toBe('switch');
+  expect(row.props.accessibilityState).toMatchObject({ checked: true });
+  expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  await fireEvent.press(screen.getByText(he('appointments.returnCounselling')));
+  expect(screen.getByTestId('cancel-return-credit').props.accessibilityState).toMatchObject({ checked: false });
+  await fireEvent.changeText(screen.getByTestId('cancel-reason'), 'sick');
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  await waitFor(() => expect(mockApi.cancelAppointment).toHaveBeenCalled());
+  expect(mockApi.cancelAppointment.mock.calls[0][2]).toEqual({ expected_version: 1, confirmed: true, reason: 'sick', return_credit: false });
 });
 
 async function openCancel(over: Record<string, unknown> = {}) {
