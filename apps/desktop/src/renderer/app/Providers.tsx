@@ -1,0 +1,102 @@
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import type { ThemeName } from '@omni/client-core/theme';
+import { formFor, t, type FormOfAddress, type Lang, type StringKey } from '@omni/strings';
+import type { DesktopBridge } from '../../shared/bridge';
+import { applyThemeVars } from '../ui/tokens.css';
+import '../ui/base.css';
+
+export type ThemePreference = 'light' | 'dark' | 'system';
+export type LocaleSource = { language: Lang; form_of_address: FormOfAddress | null };
+
+/** window.desktop, exposed by the preload script. */
+export function useBridge(): DesktopBridge {
+  return window.desktop;
+}
+
+type LocaleValue = {
+  lang: Lang;
+  dir: 'rtl' | 'ltr';
+  t: (key: StringKey, args?: Record<string, string | number>) => string;
+};
+const LocaleContext = createContext<LocaleValue | null>(null);
+
+export function useLocale(): LocaleValue {
+  const v = useContext(LocaleContext);
+  if (!v) throw new Error('LocaleProvider is missing');
+  return v;
+}
+export function useT(): LocaleValue['t'] {
+  return useLocale().t;
+}
+
+/** Before sign-in there is no profile, so the OS locale decides: he* gives Hebrew, everything else English. */
+function osLang(): Lang {
+  return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('he') ? 'he' : 'en';
+}
+
+export function LocaleProvider({ me, children }: { me?: LocaleSource | null | undefined; children: ReactNode }) {
+  const lang = me?.language ?? osLang();
+  const form = formFor(me?.form_of_address);
+  const dir = lang === 'he' ? 'rtl' : 'ltr';
+  useLayoutEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+  }, [lang, dir]);
+  const value = useMemo<LocaleValue>(
+    () => ({ lang, dir, t: (key, args) => t(key, { lang, form }, args) }),
+    [lang, dir, form],
+  );
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
+}
+
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+const ThemeContext = createContext<ThemeName>('light');
+export function useTheme(): ThemeName {
+  return useContext(ThemeContext);
+}
+
+function systemTheme(): ThemeName {
+  return typeof window.matchMedia === 'function' && window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light';
+}
+
+export function ThemeProvider({
+  preference = 'system',
+  children,
+}: {
+  preference?: ThemePreference | undefined;
+  children: ReactNode;
+}) {
+  const [system, setSystem] = useState<ThemeName>(systemTheme);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(DARK_QUERY);
+    const onChange = () => setSystem(mq.matches ? 'dark' : 'light');
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  const theme: ThemeName = preference === 'system' ? system : preference;
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    applyThemeVars(root, theme);
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
+    void window.desktop?.window.setTitleBarTheme(theme)?.catch(() => {});
+  }, [theme]);
+  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+}
+
+export function Providers({
+  me,
+  themePreference,
+  children,
+}: {
+  me?: LocaleSource | null | undefined;
+  themePreference?: ThemePreference | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <ThemeProvider preference={themePreference}>
+      <LocaleProvider me={me}>{children}</LocaleProvider>
+    </ThemeProvider>
+  );
+}

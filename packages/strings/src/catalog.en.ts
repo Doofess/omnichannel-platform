@@ -537,4 +537,10 @@ export const en = {
   'observance.shift.later': ' (observed)',
   'observance.shift.earlier': ' (observed)',
   'observance.hebrewDate.tisha_bav': '9 Av',
+
+  // Staff desktop shell (plan 23).
+  'shell.nav.label': 'Main navigation',
+  'shell.nav.calendar': 'Calendar',
+  'shell.unread': '{n} unread',
+  'shell.dismiss': 'Dismiss',
 } as const satisfies Record<string, string>;

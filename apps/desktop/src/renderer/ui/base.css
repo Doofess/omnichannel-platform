@@ -1,0 +1,69 @@
+/* Reset and base. Colour custom properties (--bg, --text, --accent ...) are set on <html> by ThemeProvider from
+   @omni/client-core/theme; nothing here invents a brand colour. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+:root {
+  --font: 'Segoe UI Variable Text', 'Segoe UI', Arial, sans-serif;
+  --step-0: 0.9375rem;
+  --step-1: 1.125rem;
+  --step-2: 1.5rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --caption-reserve: 140px; /* Windows caption buttons, always drawn on the physical right */
+  --titlebar-height: 40px;
+  --sidebar-width: 240px;
+  interpolate-size: allow-keywords;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+html,
+body,
+#root {
+  block-size: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--step-0) / 1.5 var(--font);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  text-wrap: balance;
+  font-weight: 600;
+}
+h1 {
+  font-size: var(--step-2);
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+:focus-visible {
+  outline: max(2px, 0.08em) solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+}

@@ -593,4 +593,10 @@ export const he: Record<StringKey, HeEntry> = {
   'observance.shift.later': ' (נדחה)',
   'observance.shift.earlier': ' (הוקדם)',
   'observance.hebrewDate.tisha_bav': 'ט׳ באב',
+
+  // Staff desktop shell (plan 23).
+  'shell.nav.label': 'ניווט ראשי',
+  'shell.nav.calendar': 'יומן',
+  'shell.unread': '{n} שלא נקראו',
+  'shell.dismiss': 'סגירה',
 };

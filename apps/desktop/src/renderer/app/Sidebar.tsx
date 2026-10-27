@@ -1,0 +1,40 @@
+import { useT } from './Providers';
+import { SECTIONS, SECTION_LABEL, type Section } from './routes';
+
+const MAX_BADGE = 99;
+
+export function Sidebar({
+  section,
+  onSection,
+  unread = 0,
+}: {
+  section: Section;
+  onSection: (s: Section) => void;
+  unread?: number | undefined;
+}) {
+  const t = useT();
+  return (
+    <aside className="sidebar">
+      {/* Windows draws the caption buttons on the right; in Hebrew that is this column, so shell.css reserves room. */}
+      <div className="sidebar-head" />
+      <nav className="nav" aria-label={t('shell.nav.label')}>
+        {SECTIONS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            className="nav-item"
+            aria-current={s === section ? 'page' : undefined}
+            onClick={() => onSection(s)}
+          >
+            <span className="nav-label">{t(SECTION_LABEL[s])}</span>
+            {s === 'inbox' && unread > 0 ? (
+              <span className="badge" aria-label={t('shell.unread', { n: unread })}>
+                {unread > MAX_BADGE ? `${MAX_BADGE}+` : unread}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </nav>
+    </aside>
+  );
+}
