@@ -248,7 +248,7 @@ It walks every civil day of Asia/Jerusalem, reads the Hebrew month and day with 
 A shifted day keeps its key, is shown with " (נדחה)" / " (observed)" or " (הוקדם)" / " (observed)", and shows no Hebrew date. Spans: Rosh Hashana 1-2 Tishrei, Sukkot Chol HaMoed 16-21 Tishrei (Hoshana Rabba is the sixth day), Chanukah 25 Kislev for eight days (it ends on 2 or 3 Tevet), Pesach Chol HaMoed 16-20 Nisan.
 
 **Judgement calls.**
-- For the 7 October day only Shabbat counts as the "rest day". The law's wording leaves open whether Friday is also one; in 2026-2029 the date falls on Monday, Monday, Shabbat and Wednesday, so the table does not depend on it. Revisit before generating a year where 24 Tishrei falls on a Thursday.
+- For the 7 October day only Shabbat counts as the "rest day". The law's wording leaves open whether Friday is also one; in 2026-2029 the date falls on Monday, Monday, Shabbat and Wednesday, so the table does not depend on it. Revisit before generating a year where 24 Tishrei falls on a Thursday. The generator throws for such a year (the first is 2045) so it cannot be skipped by accident; the Friday case of the law's wording cannot occur, because 24 Tishrei is only ever a Monday, Wednesday, Thursday or Shabbat.
 - Sukkot Chol HaMoed is 16-21 Tishrei, six days, as Hebcal and the research table of section 2.4 have it; the plan text said 16-20.
 - Erev Tisha B'Av follows the observed fast (see the table above), as Hebcal does.
 

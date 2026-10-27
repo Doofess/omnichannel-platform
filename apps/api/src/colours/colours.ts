@@ -52,11 +52,16 @@ export async function loadMyColours(db: Db, actor: ActorContext): Promise<MyColo
   const own = await withActor(db, actor, typeColours);
   const byId = new Map<string, MyColoursResponse['types'][number]>();
   for (const roles of await contextsOf(db, actor)) {
-    // one role per branch: the type rows are the same whichever role reads them
-    const rows = await withActor(db, roles[0]!, (tx) =>
-      tx.execute<{ id: string; kind: string; name_he: string; name_en: string | null }>(sql`
-        select t.id::text as id, t.kind, t.name_he, t.name_en from app.appointment_types t where t.enabled`),
-    );
+    // The type rows are the same whichever role reads them, but a role can be refused by row security (a staff grant
+    // without the D202 phone check): the first role that returns rows wins, an empty one tries the next.
+    let rows: { id: string; kind: string; name_he: string; name_en: string | null }[] = [];
+    for (const ctx of roles) {
+      rows = await withActor(db, ctx, (tx) =>
+        tx.execute<{ id: string; kind: string; name_he: string; name_en: string | null }>(sql`
+          select t.id::text as id, t.kind, t.name_he, t.name_en from app.appointment_types t where t.enabled`),
+      );
+      if (rows.length > 0) break;
+    }
     for (const r of rows) {
       if (byId.has(r.id)) continue;
       byId.set(r.id, {

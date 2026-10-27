@@ -9,7 +9,8 @@
 //
 // Shift rules (docs/research/ISRAELI_HOLIDAYS.md, "Generated table 2026-2029"). "dow" is the civil weekday of the
 // nominal Hebrew date, 0 = Sunday ... 6 = Saturday.
-//   Erev Tisha B'Av 8 Av, but the day before the observed fast: Friday 8 Av (9 Av is Shabbat) -> Shabbat (later).
+//   Erev Tisha B'Av 8 Av, but the day before the observed fast: Friday 8 Av (9 Av is Shabbat) -> Shabbat. It is derived
+//                  from the fast, not moved by law, so its shift stays 'none'.
 //   Fasts          3 Tishrei, 17 Tammuz, 9 Av: Shabbat -> Sunday (later). 13 Adar (Adar II in a leap year): Shabbat
 //                  -> the Thursday before (earlier). 10 Tevet never falls on Shabbat.
 //   Yom HaShoah    27 Nisan: Friday -> Thursday (earlier); Sunday -> Monday (later).
@@ -17,8 +18,10 @@
 //   Ha'atzmaut     Zikaron the day before it (earlier); Monday -> Zikaron on Monday 5 Iyar and Independence Day on
 //                  Tuesday (later).
 //   Rabin day      12 Heshvan: Friday or Shabbat -> the Thursday before (earlier). Law of 1997, section 1(b).
-//   7 October      24 Tishrei: Shabbat, or the day before it (Friday) -> the first weekday after, Sunday (later).
-//                  Law of 22.7.2026, section 3(a). Only Shabbat counts as the rest day (see the ruling in the doc).
+//   7 October      24 Tishrei: Shabbat -> Sunday (later). Law of 22.7.2026, section 3(a). 24 Tishrei is only ever a
+//                  Monday, Wednesday, Thursday or Shabbat (Rosh Hashana is never a Sunday, Wednesday or Friday), so the
+//                  law's "day before the rest day" case is a Thursday, which this generator refuses to guess (it throws;
+//                  see "Revisit before generating a year" in docs/research/ISRAELI_HOLIDAYS.md).
 // A shifted day keeps its key and carries shift 'later' or 'earlier'; no Hebrew date is shown on it.
 
 import { pathToFileURL } from 'node:url';
@@ -54,7 +57,7 @@ export function hebrewOf(ms) {
  * Observances of one civil day (its nominal Hebrew date): `[key, offsetDays, shift, extraSpanDays, scope]`. The offset
  * moves the nominal date to the observed one; `extraSpanDays` makes a span of that many further consecutive days.
  */
-function observancesOn({ month, day }, dow) {
+function observancesOn({ month, day }, dow, ms) {
   const out = [];
   const add = (key, offset = 0, shift = 'none', span = 0, scope = 'israel') => out.push({ key, offset, shift, span, scope });
   const later = (key, n, span = 0) => add(key, n, 'later', span);
@@ -72,9 +75,14 @@ function observancesOn({ month, day }, dow) {
     if (day === 16) add('sukkot_chol_hamoed', 0, 'none', 5); // 16-21 Tishrei, the last day is Hoshana Rabba
     if (day === 22) add('simchat_torah');
     if (day === 24) {
-      // Shabbat -> Sunday (+1); Friday, the day before Shabbat -> Sunday (+2)
+      // Shabbat -> Sunday (+1). A Thursday (first in 2045) is the open case of the law's wording: stop, do not skip it.
+      if (dow === 4) {
+        throw new Error(
+          `24 Tishrei falls on a Thursday (${iso(ms)}): the shift of the 7 October memorial day is not settled; ` +
+            'see "Revisit before generating a year where 24 Tishrei falls on a Thursday" in docs/research/ISRAELI_HOLIDAYS.md',
+        );
+      }
       if (dow === 6) later('oct7_memorial', 1);
-      else if (dow === 5) later('oct7_memorial', 2);
       else add('oct7_memorial');
     }
   }
@@ -125,7 +133,7 @@ function observancesOn({ month, day }, dow) {
   if (month === 'Tamuz' && day === 17) (dow === 6 ? later('tzom_tammuz', 1) : add('tzom_tammuz'));
   if (month === 'Av') {
     // the day before the fast: when 9 Av is Shabbat the fast moves to Sunday and the eve to Shabbat
-    if (day === 8) (dow === 5 ? later('tisha_bav_eve', 1) : add('tisha_bav_eve'));
+    if (day === 8) add('tisha_bav_eve', dow === 5 ? 1 : 0); // Friday 8 Av: the fast moves to Sunday, the eve to Shabbat
     if (day === 9) (dow === 6 ? later('tisha_bav', 1) : add('tisha_bav'));
     if (day === 15) add('tu_bav');
   }
@@ -143,7 +151,7 @@ export function generate(fromYear, toYear) {
   // a week of margin each side so a shifted day whose nominal date is just outside the range is still found
   for (let ms = first - 8 * DAY_MS; ms <= last + 8 * DAY_MS; ms += DAY_MS) {
     const dow = new Date(ms).getUTCDay();
-    for (const o of observancesOn(hebrewOf(ms), dow)) {
+    for (const o of observancesOn(hebrewOf(ms), dow, ms)) {
       for (let i = 0; i <= o.span; i += 1) {
         const at = ms + (o.offset + i) * DAY_MS;
         if (at >= first && at <= last) days.push({ at, key: o.key, shift: o.shift, scope: o.scope });

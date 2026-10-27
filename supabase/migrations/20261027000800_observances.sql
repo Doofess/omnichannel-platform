@@ -145,7 +145,7 @@ INSERT INTO app.observances (key, starts_on, ends_on, shift, show_hebrew_date, s
   ('shavuot_eve', '2029-05-19', '2029-05-19', 'none', false, 'israel'),
   ('shavuot', '2029-05-20', '2029-05-20', 'none', false, 'israel'),
   ('tzom_tammuz', '2029-07-01', '2029-07-01', 'later', false, 'israel'),
-  ('tisha_bav_eve', '2029-07-21', '2029-07-21', 'later', false, 'israel'),
+  ('tisha_bav_eve', '2029-07-21', '2029-07-21', 'none', false, 'israel'),
   ('tisha_bav', '2029-07-22', '2029-07-22', 'later', false, 'israel'),
   ('tu_bav', '2029-07-27', '2029-07-27', 'none', false, 'israel'),
   ('rosh_hashana_eve', '2029-09-09', '2029-09-09', 'none', false, 'israel'),

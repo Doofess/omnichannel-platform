@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import type { Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { randomPhone, seedMemberActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, at, TUE, type BookingWorld } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
 
@@ -187,5 +187,26 @@ describe('personal colours over HTTP', () => {
     expect((own.body['data']['types'] as Json[]).find((x) => x['appointment_type_id'] === w.typeT)!['colour']).toEqual({ key: 'teal', source: 'type' });
     const member = await call(w.mA, null, 'GET', '/me/colours');
     expect((member.body['data']['types'] as Json[]).find((x) => x['appointment_type_id'] === w.typeT)!['colour']).toEqual({ key: 'orange', source: 'type' });
+  });
+
+  it('11. GET /me/colours still lists the branch types when the first role of the caller fails row security', async () => {
+    // A member who also holds a trainer grant whose staff row records another phone (D167/D202): the staff role is
+    // refused by row security, the member role reads the types. The list must not depend on which role comes first.
+    const both = await seedMemberActor(w.b);
+    const staffId = randomUUID();
+    await owner.begin(async (tx) => {
+      await tx`
+        insert into app.staff_members (id, organization_id, account_id, display_name, state, phone_e164)
+        values (${staffId}, ${w.b.orgId}, ${both.accountId}, ${'staff-' + staffId}, 'active', ${randomPhone()})`;
+      await tx`
+        insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+        values (${w.b.orgId}, ${w.b.branchId}, ${staffId}, 'trainer', true, false)`;
+    });
+    const asStaff = await get(both, 'trainer', '/appointments?view=all&limit=1');
+    expect(asStaff.status).toBe(403); // the staff role really is refused for this account
+    const res = await call(both, null, 'GET', '/me/colours');
+    expect(res.status).toBe(200);
+    const ids = (res.body['data']['types'] as Json[]).map((t) => t['appointment_type_id']);
+    expect(ids).toEqual(expect.arrayContaining([w.typeT, w.typeC]));
   });
 });

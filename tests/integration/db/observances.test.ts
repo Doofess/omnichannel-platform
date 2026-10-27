@@ -40,7 +40,7 @@ const VERIFIED: [string, string, string][] = [
   ['tzom_gedaliah', '2028-09-24', 'later'],
   ['tzom_tammuz', '2029-07-01', 'later'],
   ['tisha_bav', '2029-07-22', 'later'],
-  ['tisha_bav_eve', '2029-07-21', 'later'],
+  ['tisha_bav_eve', '2029-07-21', 'none'],
   ['tisha_bav_eve', '2026-07-22', 'none'],
   ['tisha_bav', '2026-07-23', 'none'],
   ['tisha_bav', '2027-08-12', 'none'],

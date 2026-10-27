@@ -35,7 +35,7 @@ const VERIFIED = [
   ['tzom_gedaliah', '2028-09-24', 'later'],
   ['tzom_tammuz', '2029-07-01', 'later'],
   ['tisha_bav', '2029-07-22', 'later'],
-  ['tisha_bav_eve', '2029-07-21', 'later'],
+  ['tisha_bav_eve', '2029-07-21', 'none'], // the eve is derived (the day before the observed fast), not moved by law
   ['tisha_bav_eve', '2026-07-22', 'none'],
   ['tisha_bav', '2026-07-23', 'none'],
   ['tisha_bav', '2027-08-12', 'none'],
@@ -164,4 +164,11 @@ test('the command prints the INSERT, is deterministic and checks its arguments',
   assert.ok(!a.stdout.includes("'shushan_purim', '2026-03-04', '2026-03-04', 'none', false, 'israel'"));
   assert.ok(a.stdout.includes("('tisha_bav', '2029-07-22', '2029-07-22', 'later', false, 'israel')"));
   assert.equal(run('2029').status, 2);
+});
+
+test('a year whose 24 Tishrei is a Thursday is refused, pointing at the doc note', () => {
+  // 24 Tishrei can only be Monday, Wednesday, Thursday or Shabbat; the law leaves a Thursday open (2045-10-05 is the first).
+  assert.throws(() => generate(2045, 2045), /24 Tishrei.*Thursday.*ISRAELI_HOLIDAYS\.md/s);
+  assert.throws(() => generate(2026, 2050), /2045-10-05/);
+  assert.doesNotThrow(() => generate(2026, 2029));
 });
