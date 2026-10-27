@@ -1,4 +1,4 @@
-import { allowedActions, isFundedKind, isWorkoutKind, type Actor, type ApptFacts } from '@omni/booking-domain';
+import { allowedActions, isFundedKind, isWorkoutKind, resolveColour, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import type { AppointmentRow, Viewer } from './load.js';
 
@@ -43,6 +43,8 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
       kind: providerKind,
     },
     type: { id: row.appointment_type_id, name_he: row.type_name_he, name_en: row.type_name_en, color: row.color },
+    // Plan 22: the viewer's colour. Task 4 joins the viewer's overrides; until then every viewer reads the kind default.
+    colour: resolveColour({ appointmentKey: null, typeKey: null, kind: row.kind }),
     starts_at: Temporal.Instant.from(row.starts_at).toString(),
     ends_at: Temporal.Instant.from(row.ends_at).toString(),
     duration_minutes: row.duration_minutes,

@@ -465,6 +465,7 @@ describe('appointment client (plan 18)', () => {
     partner_display_name: null,
     provider: { staff_id: ID, kind: 'trainer' },
     type: { id: ID, name_he: 'x', name_en: null, color: '#ffd400' },
+    colour: { key: 'blue', source: 'default' },
     starts_at: '2026-11-01T07:00:00Z',
     ends_at: '2026-11-01T08:00:00Z',
     duration_minutes: 60,
@@ -664,6 +665,7 @@ describe('appointment action client (plan 19)', () => {
     const appt = {
       id: 'a1', branch_id: 'b1', member: { id: ID }, couple_id: null, partner_member_id: null, partner_display_name: null,
       provider: { staff_id: ID, kind: 'trainer' }, type: { id: ID, name_he: 'x', name_en: null, color: '#ffd400' },
+      colour: { key: 'blue', source: 'default' },
       starts_at: '2026-11-01T07:00:00Z', ends_at: '2026-11-01T08:30:00Z', duration_minutes: 90, status: 'confirmed',
       version: 2, unfunded_legacy: false, history: false, allowed_actions: [],
     };

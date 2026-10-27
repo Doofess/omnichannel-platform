@@ -256,6 +256,7 @@ describe('appointment contract (plan 18)', () => {
     partner_display_name: null,
     provider: { staff_id: ID, kind: 'trainer' },
     type: { id: ID, name_he: 'אימון', name_en: null, color: '#ffd400' },
+    colour: { key: 'blue', source: 'default' },
     starts_at: '2026-11-01T07:00:00Z',
     ends_at: '2026-11-01T08:00:00Z',
     duration_minutes: 60,

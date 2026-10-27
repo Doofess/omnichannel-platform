@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AppointmentColourSchema } from './colours.js';
 
 // Appointments, types, providers and availability as the phone reads and writes them (plan 18). Requests are strict and
 // match apps/api/src/routes/booking-write.ts field for field; responses are tolerant (see envelope.ts).
@@ -26,6 +27,8 @@ export const Appointment = z.object({
   partner_display_name: z.string().nullable(),
   provider: z.object({ staff_id: z.string(), display_name: z.string().optional(), kind: open(PROVIDER_KINDS) }),
   type: z.object({ id: z.string(), name_he: z.string(), name_en: z.string().nullable(), color: z.string() }),
+  /** The viewer's resolved colour (plan 22): their override, else the kind default. Never another viewer's. */
+  colour: AppointmentColourSchema,
   starts_at: z.string(),
   ends_at: z.string(),
   duration_minutes: z.number().int(),

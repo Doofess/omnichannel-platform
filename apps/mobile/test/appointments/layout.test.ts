@@ -12,6 +12,7 @@ const appt = (starts_at: string, ends_at: string): Appointment =>
     ends_at,
     status: 'confirmed',
     type: { id: 't', name_he: 'x', name_en: null, color: '#3366ff' },
+    colour: { key: 'blue', source: 'default' },
   }) as Appointment;
 const free = (starts_at: string, ends_at: string): FreeWindow => ({
   period_id: 'p',

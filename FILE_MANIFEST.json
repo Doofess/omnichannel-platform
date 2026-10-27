@@ -110,8 +110,8 @@
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 5472,
-      "sha256": "23aa28850718c0e1f38628feb458f74a9fc00c7542fc25c8df93f8bc628b9379"
+      "bytes": 5693,
+      "sha256": "35a5ad42419f37bf7add41ef1c686b7b1aff631ecaabca6126999f34f6348b15"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",
@@ -305,8 +305,8 @@
     },
     {
       "path": "apps/api/test/booking-read.test.ts",
-      "bytes": 52641,
-      "sha256": "6dfdfde85e031160b29f0b599c42f3fb25151625513573ee6f966cf23eecca2b"
+      "bytes": 52691,
+      "sha256": "b794abf451e4d91baf84ec85fc9ecc61560a047a3e7ac7b4539245c615e03b41"
     },
     {
       "path": "apps/api/test/cancel.test.ts",
@@ -860,8 +860,8 @@
     },
     {
       "path": "packages/booking-domain/src/index.ts",
-      "bytes": 540,
-      "sha256": "69ead36b61d7d05b30bcd1ea1daf725072e0d43ec08b24be4b60c6755379be20"
+      "bytes": 600,
+      "sha256": "14869dafd03673b93477617dced4470b4efb7dd1e465dce7c8695e2c7f7b0e66"
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 37020,
-      "sha256": "beab28342afea3d6c2d883c5cb1dae1432af9ceada120be53a56700ad2dc29cd"
+      "bytes": 37118,
+      "sha256": "9e84d852b8be27167a5ba3e0776a10207eb8751e57657044195ae8f816391067"
     },
     {
       "path": "packages/api-client/tsconfig.json",
@@ -1930,8 +1930,8 @@
     },
     {
       "path": "packages/api-contract/src/index.ts",
-      "bytes": 251,
-      "sha256": "e0eff89612e757a5da0c51629620b72a581565ef6621dbd7406c33c69a620b3c"
+      "bytes": 315,
+      "sha256": "d955c32a4a5c211167612bbfd42bd74be45faea8ebb884d9e2566ef00725d6fe"
     },
     {
       "path": "packages/api-contract/src/requests.ts",
@@ -1945,8 +1945,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 15436,
-      "sha256": "429b256f9e224a7347043530f61e2d1946a4e30b8d5535d382bec3038f55e201"
+      "bytes": 15484,
+      "sha256": "7fc41fde9ebd64d1df371db1e3301aa6b7931ee3aa842c84b19159ade96f6a6e"
     },
     {
       "path": "packages/api-contract/tsconfig.json",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 23208,
-      "sha256": "0684607042b7e5a39e95fc0ca652d552823defa09f7e244ac8f11c5c37fe5f3a"
+      "bytes": 25925,
+      "sha256": "a2128e3c0a8095619c3d740c52a442c935853d934ba77c3f26b655de66aa5e4d"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 31399,
-      "sha256": "ab4b36485d1736c240180c660a93a38242807b3c33f2d575619e5e8fc3c81c53"
+      "bytes": 34457,
+      "sha256": "3c40eda2b885f93f0b6bad36ec021c7c0825743b3ee47113506a234e426fcd33"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1990,8 +1990,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 6984,
-      "sha256": "3433041f4891620f7a14f11da9b6122ac9d1cf00c4683d8e56c7880967de933e"
+      "bytes": 8426,
+      "sha256": "5ed3c99cb119490c8276f82722867cf2a256cb854ee618eb1254552b9c870247"
     },
     {
       "path": "packages/strings/tsconfig.json",
