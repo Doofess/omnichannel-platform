@@ -1,4 +1,4 @@
-import type { Appointment } from '@omni/api-contract';
+import type { Appointment, Observance } from '@omni/api-contract';
 import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
@@ -15,6 +15,8 @@ import { Ltr } from '../ui/Ltr';
 import { Text } from '../ui/Text';
 import { useDateText } from './dates';
 import { lanesOf } from './lanes';
+import { observanceLabel } from './observanceText';
+import { useObservances } from './useObservances';
 
 const PX_PER_HOUR = 48;
 const HOUR_WIDTH = 32;
@@ -24,6 +26,8 @@ const TIME_MIN_HEIGHT = 24;
 const NAME_MIN_HEIGHT = 40;
 const MIN_BLOCK = 32; // the shortest a block is drawn, so a half-hour session is a target a finger can find (D237)
 const TOUCH_TARGET = 44;
+const BAR = 18; // one all-day observance bar
+const BAR_ROW = 20;
 
 /** The type colour as a 16% tint; anything that is not #RRGGBB falls back to the surface. */
 
@@ -56,6 +60,7 @@ export function WeekGrid({
   const { colors } = useTheme();
   const { reduceMotion } = useMotionPrefs();
   const dateText = useDateText();
+  const { byDay } = useObservances(days[0]?.toString() ?? '', days[days.length - 1]?.toString() ?? '', days.length > 0);
   const today = todayLocal();
   const scroller = useRef<ScrollViewInstance>(null);
   const scrolledFor = useRef<string | null>(null);
@@ -68,6 +73,29 @@ export function WeekGrid({
       }),
     [days, appts],
   );
+  // One bar per observance, clipped to the visible week; overlapping bars take the next row down.
+  const bars = useMemo(() => {
+    const seen = new Map<string, { o: Observance; from: number; to: number }>();
+    days.forEach((d, i) => {
+      for (const o of byDay.get(d.toString()) ?? []) {
+        const id = `${o.key}-${o.starts_on}`;
+        const hit = seen.get(id);
+        if (hit) hit.to = i;
+        else seen.set(id, { o, from: i, to: i });
+      }
+    });
+    const rowEnds: number[] = [];
+    return [...seen.entries()]
+      .sort(([, a], [, b]) => a.from - b.from || b.to - a.to)
+      .map(([id, b]) => {
+        let row = rowEnds.findIndex((end) => end < b.from);
+        if (row < 0) row = rowEnds.length;
+        rowEnds[row] = b.to;
+        return { id, ...b, row };
+      });
+  }, [days, byDay]);
+  const bandRows = bars.reduce((n, b) => Math.max(n, b.row + 1), 0);
+
   const hiddenBefore = columns.reduce((n, c) => n + c.before, 0);
   const hiddenAfter = columns.reduce((n, c) => n + c.after, 0);
   const firstTop = columns.reduce<number | null>((m, c) => {
@@ -116,6 +144,34 @@ export function WeekGrid({
           );
         })}
       </View>
+      {bars.length > 0 ? (
+        <View testID="week-allday" style={styles.bandRow}>
+          <View style={styles.hourCol} />
+          <View style={[styles.band, { height: bandRows * BAR_ROW }]}>
+            {bars.map((b) => (
+              <View
+                key={b.id}
+                testID={`week-obs-${b.id}`}
+                accessibilityLabel={observanceLabel(b.o, lang)}
+                style={[
+                  styles.bar,
+                  {
+                    top: b.row * BAR_ROW,
+                    start: `${(b.from / days.length) * 100}%`,
+                    width: `${((b.to - b.from + 1) / days.length) * 100}%`,
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text numberOfLines={1} style={[styles.barText, { color: colors.muted }]}>
+                  {observanceLabel(b.o, lang)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {hiddenBefore > 0 ? (
         <Text variant="muted" testID="week-hidden-before">
           {t('appointments.hiddenBefore', { n: hiddenBefore })}
@@ -215,6 +271,18 @@ const styles = StyleSheet.create({
   grid: { flex: 1, marginHorizontal: -12 },
   headRow: { flexDirection: 'row', alignItems: 'center' },
   bodyRow: { flexDirection: 'row' },
+  bandRow: { flexDirection: 'row' },
+  band: { flex: 1, position: 'relative' },
+  bar: {
+    position: 'absolute',
+    height: BAR,
+    borderRadius: radius.s,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  barText: { fontSize: 11, lineHeight: 14 },
   hourCol: { width: HOUR_WIDTH },
   hourLabel: { position: 'absolute', start: 0, end: 4, textAlign: 'center', fontSize: 11, lineHeight: 14, marginTop: -7 },
   head: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 },

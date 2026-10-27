@@ -39,6 +39,7 @@ export const mockApi = {
   card: jest.fn(),
   myCard: jest.fn(),
   myColours: jest.fn(),
+  observances: jest.fn(),
   setTypeColour: jest.fn(),
   setAppointmentColour: jest.fn(),
   saveCard: jest.fn(),
@@ -105,6 +106,7 @@ export function resetMocks() {
   }));
   mockSupabase.auth.signOut.mockImplementation(async () => ({ error: null }));
   mockApi.listPackages.mockResolvedValue([]);
+  mockApi.observances.mockResolvedValue({ observances: [] });
   mockApi.myCoupleRequests.mockResolvedValue([]);
   mockApi.authConfiguration.mockResolvedValue({
     signup_methods: ['google', 'email_password'],

@@ -10,6 +10,8 @@ import { radius } from '../theme/tokens';
 import { Ltr } from '../ui/Ltr';
 import { Text } from '../ui/Text';
 import { useDateText } from './dates';
+import { observanceLabel } from './observanceText';
+import { useObservances } from './useObservances';
 
 const MAX_DOTS = 3;
 
@@ -40,11 +42,17 @@ export function MonthGrid({
   appts: readonly Appointment[];
   onDay: (d: PlainDate) => void;
 }) {
-  const { t } = useLocale();
+  const { t, lang } = useLocale();
   const { colors } = useTheme();
   const dateText = useDateText();
   const today = todayLocal();
   const weeks = useMemo(() => weeksOf(year, month), [year, month]);
+  // The month's own days only (at most 31): the neighbours' days carry no marks.
+  const monthStart = Temporal.PlainDate.from({ year, month, day: 1 });
+  const { byDay: observed } = useObservances(
+    monthStart.toString(),
+    monthStart.with({ day: monthStart.daysInMonth }).toString(),
+  );
   const byDay = useMemo(() => {
     const map = new Map<string, Appointment[]>();
     for (const a of appts) {
@@ -75,12 +83,15 @@ export function MonthGrid({
             const countText =
               count === 0 ? t('calendar.empty.day') : count === 1 ? t('calendar.countOne') : t('calendar.count', { n: count });
             const isToday = d.equals(today);
+            const names = inMonth ? (observed.get(key) ?? []).map((o) => observanceLabel(o, lang)) : [];
             return (
               <Pressable
                 key={key}
                 testID={`month-day-${key}`}
                 accessibilityRole="button"
-                accessibilityLabel={inMonth ? `${dateText.day(d)}, ${countText}` : dateText.day(d)}
+                accessibilityLabel={
+                  inMonth ? `${dateText.day(d)}, ${countText}${names.length ? `, ${names.join(', ')}` : ''}` : dateText.day(d)
+                }
                 accessibilityState={{ disabled: !inMonth }}
                 disabled={!inMonth}
                 onPress={() => onDay(d)}
@@ -93,8 +104,11 @@ export function MonthGrid({
                 <Text style={{ color: inMonth ? colors.text : colors.muted, fontWeight: isToday ? '700' : '400' }}>
                   <Ltr>{d.day}</Ltr>
                 </Text>
-                {count > 0 ? (
+                {count > 0 || names.length > 0 ? (
                   <View style={styles.dots}>
+                    {names.length > 0 ? (
+                      <View testID={`month-obs-${key}`} style={[styles.obs, { borderColor: colors.muted }]} />
+                    ) : null}
                     {list.slice(0, MAX_DOTS).map((a, i) => (
                       <View
                         key={a.id + i}
@@ -133,5 +147,6 @@ const styles = StyleSheet.create({
   outside: { opacity: 0.4 },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 2, flexWrap: 'wrap', justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: radius.pill },
+  obs: { width: 6, height: 6, borderRadius: radius.pill, borderWidth: 1.5 },
   more: { fontSize: 10, lineHeight: 12 },
 });
