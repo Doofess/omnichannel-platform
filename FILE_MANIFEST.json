@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1168,
-      "sha256": "ff5076dbdeaf70bfc13d70c256167c45300e9b72d1718ea1a8c8ace5ac07880e"
+      "bytes": 1361,
+      "sha256": "68c7b87eec240349f7ca0ae03e0316ab14a7ff86380e3e4dd15462ddaf24a596"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -990,18 +990,18 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 493550,
-      "sha256": "09d2abbfdb153f383c0ea10b41a8c9e5920da7cc64b51e6ccd827c7c80dfc6e5"
+      "bytes": 511744,
+      "sha256": "1cb52ff54c8af6ecbe4f4bea1d70b621bda664990102d2c814edfd3ba249beda"
     },
     {
       "path": "pnpm-workspace.yaml",
-      "bytes": 1271,
-      "sha256": "4556f5007429bd92dd8450aa0719ddce9966e731617fd97f2ae29391f0f8b245"
+      "bytes": 1308,
+      "sha256": "8fdb14e07dbbd520e0cf410b641ffc2257e0b34190e8ae5ab9f8aae75c189c60"
     },
     {
       "path": "README.md",
-      "bytes": 14656,
-      "sha256": "0e892c1aa97ec2821687aa0c69a6ab5309c54b3dce3cb00d6ec5d7b6014216ce"
+      "bytes": 15575,
+      "sha256": "10b7efe8b5c08a647f73ad079ac52fbc584c3fab6731cb0b9cb2e2a4939977a2"
     },
     {
       "path": "supabase/.gitignore",
@@ -2182,6 +2182,11 @@
       "path": "docs/superpowers/plans/2026-10-28-desktop-shell.md",
       "bytes": 49595,
       "sha256": "929f8df8874b5c36835e36a8dd440d7977a4d7f1456b49b7f11ae0ffedb3d98a"
+    },
+    {
+      "path": "docs/research/DESKTOP_ELECTRON.md",
+      "bytes": 7747,
+      "sha256": "7d063e692a684285e47db8707bce5a9f627aa371f655faac12ac785c169bfb4e"
     }
   ]
 }
