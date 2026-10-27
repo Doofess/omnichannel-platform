@@ -880,3 +880,33 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next action:** push `feat/packages-links` and open the PR with base `feat/ux-pass`, no auto-merge (the user does this). After 2026-11-01 merge #29 -> #30 -> #31 -> #32 -> #33 -> plan 21 in order once CI runs. Then plan 22 (D210/D214 colours, D212 holidays).
 
 **Branch/commit state:** `feat/packages-links` at this docs commit, not pushed.
+
+## 2026-10-27 — Claude: plan 22 personal colours and Israeli holidays built
+
+**Date/time and timezone:** 2026-10-27, Asia/Jerusalem.
+
+**Agent / task / branch / starting commit:** Claude, plan 22 ([plan](superpowers/plans/2026-10-27-colours-and-holidays.md)), `feat/colours-holidays` (worktree C:\dev\omni-wt-colours), stacked on plan 21 (`feat/packages-links`, PR #34).
+
+**Purpose:** D210/D214/D246 personal appointment colours (private per account, per type and per appointment, six-colour palette) and D212 Israeli observances on every calendar.
+
+**Changed files:** `supabase/migrations/20261027000700_personal_colours.sql` and `20261027000800_observances.sql`; `scripts/observances/generate.mjs` (Intl-only generator, node tests in the hooks gate); `apps/api` (colour resolution in the one appointment projection, routes `colours.ts` and `observances.ts`); `packages/booking-domain`, `api-contract`, `api-client` and `strings` (palette, defaults, observance names, colour copy); `apps/mobile` (palette replacing the type hex, colour sheet, Account "צבעי תורים", observances on the day heading, week strip, week grid, month grid and list day headers); this plan's checkboxes; `docs/DECISIONS.md` (implementation notes), `docs/pilot/DATA_MODEL_AND_API.md`, `docs/STATUS.md`, this entry and `FILE_MANIFEST.json`. Commits `d747f51` to `be86d6a` (plan, 8 task commits and the fix-pass commits) plus this docs commit.
+
+**Decisions and their source/status:** D210, D212, D214 and D246 are explicit user requirements and answers (2026-10-23, 2026-10-24 and 2026-10-27). The 13 plan rulings and the review and fix-pass rulings are Claude rulings, not user-confirmed; they are in the PR body and in `.superpowers/sdd/2026-10-27-colours-and-holidays/progress.md` (git-ignored). DECISIONS.md carries the implementation notes.
+
+**Verification:** 2026-10-27 after the fix pass: typecheck ok; db 916; api 1230 passed + 3 skipped (one unrelated `worker-events.test.ts` timeout in the first full run; that file 30/30 and the full API suite green on rerun); domain 393; mobile 676; hooks 207, 0 fail. Android emulator walkthrough (local stack, synthetic users, Hebrew and English, light and dark): 0 must-fix; its should-fix findings (default tick in the colour sheet, week-strip observance dot identical to the appointment dot) and minors were fixed in the fix pass. Opus whole-branch review: 0 must-fix, 3 should-fix (unknown observance key crash, week-grid accessibility and truncation, colour sheet default label), 6 minor, all fixed. iOS not run (no Mac); real push not involved.
+
+**Manual and deploy steps:** apply migrations `20261027000700` and `20261027000800` together with the API deploy; no manual data step.
+
+**Open items:**
+- (a) Regenerate `app.observances` before 2029-06 (`scripts/observances/generate.mjs`); it throws on a Thursday 24 Tishrei (first in 2045).
+- (b) Staff calendars hide cancelled appointments (pre-existing, not changed here); member history draws them neutral.
+- (c) The 7 October memorial name contains "7 באוקטובר" although it is observed on 24 Tishrei; the user may want a different label.
+- (d) An idempotent replay can return an older colour (same account).
+- (e) The generator clips spans at year edges; this matters only when extending past 2029.
+- (f) The Hebrew colour names (כחול, טורקיז, סגול, כתום, פטל, אפור פחם) await the user's review.
+
+**Unresolved questions:** none that block. The Claude rulings (type defaults as a constant, last-write-wins colour writes, "(הוקדם)" suffix, Hoshana Rabba as Chol HaMoed) may be overturned by the user.
+
+**Next action:** push `feat/colours-holidays` and open the PR with base `feat/packages-links`, no auto-merge (the user does this). After 2026-11-01 merge the stack in order once CI runs, with plan 22 last.
+
+**Branch/commit state:** `feat/colours-holidays` at this docs commit, not pushed.

@@ -265,20 +265,20 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - `observance.hebrewDate.tisha_bav`.
   - `appointment.cancelledLabel`, if no "בוטל" label key exists yet.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `defaultColourKey('trainer_session') === 'blue'`, `'couples_session'` → `'teal'`, `'consultant_meeting'` → `'berry'`, `'x'` → `'graphite'`.
   - `resolveColour` returns the appointment override first, then the type override, then the default, with the matching `source`.
   - `COLOUR_KEYS` deep-equals the fixed order.
   - The contract rejects `colour_key: 'red'` and accepts `null`.
   - The appointment summary schema rejects a payload without `colour`.
   - Strings: every `COLOUR_KEYS` entry and every observance key in the table has a he and an en string. Assert `t('observance.tisha_bav', he)` is "תשעה באב" and `t('colours.hint', he)` is "הצבעים נראים רק לך.".
-- [ ] **Step 2: Run them and see them fail** with `npx -y pnpm@12.4.1 --filter @omni/booking-domain --filter @omni/api-contract --filter @omni/strings test`. Expected: FAIL on the missing modules and keys.
-- [ ] **Step 3: Implement** the modules and keys with the fixed values.
+- [x] **Step 2: Run them and see them fail** with `npx -y pnpm@12.4.1 --filter @omni/booking-domain --filter @omni/api-contract --filter @omni/strings test`. Expected: FAIL on the missing modules and keys.
+- [x] **Step 3: Implement** the modules and keys with the fixed values.
   - Making `colour` required breaks API and client fixtures, which is expected.
   - Mark the schema field required and let Task 4 fill it.
   - Until then, add `colour` to existing contract-test fixtures only.
-- [ ] **Step 4: Run the tests and see them pass.** Typecheck may fail in `apps/api` where projections lack `colour`. That's expected until Task 4: note it in the ledger and run the package tests only.
-- [ ] **Step 5: Commit:** `feat(domain,contract,strings): colour palette, defaults and observance names`, with the plan and D246.
+- [x] **Step 4: Run the tests and see them pass.** Typecheck may fail in `apps/api` where projections lack `colour`. That's expected until Task 4: note it in the ledger and run the package tests only.
+- [x] **Step 5: Commit:** `feat(domain,contract,strings): colour palette, defaults and observance names`, with the plan and D246.
 
 ### Task 2: Private colour tables
 
@@ -296,7 +296,7 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - INSERT and UPDATE also require `EXISTS (SELECT 1 FROM app.appointment_types|appointments WHERE id = …)` under the caller's RLS.
   - No grant to `app_worker`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   1. A trainer and the member of one appointment each insert a different colour, and each SELECT returns only their own row.
   2. Account A cannot SELECT, UPDATE or DELETE account B's row: 0 rows.
   3. Inserting with `account_id` of another account fails RLS.
@@ -305,10 +305,10 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   6. Inserting or updating a colour row leaves `appointments.version` unchanged and adds no `outbox_events` row.
   7. Deleting the appointment, as a superuser fixture, cascades.
   8. `app_worker` has no SELECT privilege on either table.
-- [ ] **Step 2: Run them and see them fail** with the single-file DB command from `scripts/gate.sh`. Expected: FAIL, because the relations don't exist.
-- [ ] **Step 3: Write the migration.**
-- [ ] **Step 4: Run them and see them pass.** Then run the full DB suite.
-- [ ] **Step 5: Commit:** `feat(db): private personal colour tables`.
+- [x] **Step 2: Run them and see them fail** with the single-file DB command from `scripts/gate.sh`. Expected: FAIL, because the relations don't exist.
+- [x] **Step 3: Write the migration.**
+- [x] **Step 4: Run them and see them pass.** Then run the full DB suite.
+- [x] **Step 5: Commit:** `feat(db): private personal colour tables`.
 
 ### Task 3: Observance table and generator
 
@@ -336,7 +336,7 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - Spans are one row each.
   - The month names come from Node's ICU (`Tishri`, `Heshvan`, `Kislev`, `Tevet`, `Shevat`, `Adar I`, `Adar II`/`Adar`, `Nisan`, `Iyar`, `Sivan`, `Tamuz`, `Av`, `Elul`). Pin them in a test.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - **Generator unit tests:**
     - Every verification date in Fixed values comes out with its key and shift.
     - Chanukah 2026 spans 2026-12-05 to 2026-12-12.
@@ -348,13 +348,13 @@ The observance keys and names (he / en) are listed in the table below. Spans are
     - No key outside the Fixed-values table.
     - No year in the range is missing `rosh_hashana`, `yom_kippur`, `pesach` or `yom_haatzmaut`. Pesach 2026 starts 2026-04-02.
     - The years 2026–2029 have 0 rows outside the range.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Write the generator.**
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Write the generator.**
   - Generate the rows and write the migration.
   - In a scratch folder outside the repo, run `@hebcal/core` (Israel mode, `il: true`, with modern holidays) over 2026–2029. Diff its dates against the generated rows for every key Hebcal knows. Record "N keys, M dates, 0 differences", or list every difference and rule on it in the ledger.
   - Never add Hebcal to any `package.json`.
-- [ ] **Step 4: Run all the tests and see them pass.**
-- [ ] **Step 5: Commit:** `feat(db): Israeli observances 2026-2029 with an Intl-only generator`.
+- [x] **Step 4: Run all the tests and see them pass.**
+- [x] **Step 5: Commit:** `feat(db): Israeli observances 2026-2029 with an Intl-only generator`.
 
 ### Task 4: Colour API
 
@@ -382,7 +382,7 @@ The observance keys and names (he / en) are listed in the table below. Spans are
     - It returns 404 `NOT_FOUND` when the caller cannot read the appointment, and for an unknown type.
   - Every appointment payload carries `colour`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   1. A new appointment's `colour` is `{ key: 'blue', source: 'default' }`, and a counselling one is `berry`.
   2. After `PUT /me/colours/types/:id` with `violet`, the trainer's list and detail show `violet`/`type`. The member's list of the same appointment still shows `blue`/`default`.
   3. After `PUT /appointments/:id/my-colour` with `orange` by the member, the member sees `orange`/`appointment` and the trainer still sees `violet`/`type`.
@@ -393,10 +393,10 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   8. After a staff move of the appointment, the member's override is still `orange`.
   9. `GET /me/colours` for a trainer lists the branch's types with names and colours, and is unchanged by another account's overrides.
   10. The worker's notice payload for a staff move has no `colour` key. Assert on the outbox `payload` JSON.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.** Follow the `routes/me.ts` patterns for auth and problem responses. There is no idempotency or version (ruling 6).
-- [ ] **Step 4: Run them and see them pass.** Then run the whole API suite and typecheck.
-- [ ] **Step 5: Commit:** `feat(api): personal colours resolved per viewer`.
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Implement.** Follow the `routes/me.ts` patterns for auth and problem responses. There is no idempotency or version (ruling 6).
+- [x] **Step 4: Run them and see them pass.** Then run the whole API suite and typecheck.
+- [x] **Step 5: Commit:** `feat(api): personal colours resolved per viewer`.
 
 ### Task 5: Observances API
 
@@ -415,7 +415,7 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - Every signed-in role may call it. Unauthenticated callers get 401.
   - A bad date, or `to < from`, gets 400 `INVALID_REQUEST`, and so does a range over 400 days.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `from=2026-12-07&to=2026-12-13` returns Chanukah with `starts_on` 2026-12-05: the span starts before the range.
   - `from=2028-10-09&to=2028-10-21` returns `oct7_memorial` 2028-10-15 with `shift: 'later'`.
   - `shushan_purim` is never returned.
@@ -423,10 +423,10 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - A range of 401 days gets 400.
   - A range in 2031 gets `{ observances: [] }`.
   - **Review Focus 5:** with the test branch's regular hours, `GET /availability` for a trainer on 2026-09-21 returns the same slots as the same request with the observances table emptied inside the test transaction, or else as on a plain Monday with the same hours. Use whichever the existing availability test support allows, and note it in the ledger.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them and see them pass.** Run the whole API suite.
-- [ ] **Step 5: Commit:** `feat(api): observances route`.
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them and see them pass.** Run the whole API suite.
+- [x] **Step 5: Commit:** `feat(api): observances route`.
 
 ### Task 6: Phone — palette and drawing
 
@@ -448,15 +448,15 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - `tint(hex: string, alpha: number): string`.
   - The shared `ColourSwatch` (in `apps/mobile/src/ui/ColourSwatch.tsx`): a 44 dp round swatch with an optional check mark and a name label, `accessibilityRole="radio"`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `swatch(light, 'blue') === '#2B8FD0'` and `swatch(dark, 'blue') === '#8FD0F5'`.
   - An `AppointmentRow` with `colour.key = 'orange'` draws its bar `#D55E00` in light mode.
   - The cancelled row draws the neutral dashed bar, has a strikethrough title and the text "בוטל", and does not use the orange swatch.
   - `WeekGrid` and `DayTimeline` blocks use the swatch bar and the 16% tint. Grep: no source file under `apps/mobile/src` reads `type.color`.
-- [ ] **Step 2: Run them and see them fail** with `cd apps/mobile && npx jest test/appointments test/calendar`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them and see them pass.** Then run the mobile suite.
-- [ ] **Step 5: Commit:** `feat(mobile): six-colour palette replaces the type hex`.
+- [x] **Step 2: Run them and see them fail** with `cd apps/mobile && npx jest test/appointments test/calendar`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them and see them pass.** Then run the mobile suite.
+- [x] **Step 5: Commit:** `feat(mobile): six-colour palette replaces the type hex`.
 
 ### Task 7: Phone — colour sheet and Account colours screen
 
@@ -477,7 +477,7 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - The sheet's first choice is "ברירת מחדל", then a 3×2 grid of swatches with their names.
   - Every choice is at least 44 dp, and the current choice is checked.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - **Detail sheet:**
     - The detail shows "צבע" with the current colour name, "פטל" for a counselling meeting.
     - Tapping opens the sheet.
@@ -488,10 +488,10 @@ The observance keys and names (he / en) are listed in the table below. Spans are
     - Account shows "צבעי תורים".
     - The screen lists the types from `myColours()` with the hint "הצבעים נראים רק לך.".
     - Picking "סגול" for personal training calls `setTypeColour(typeId, 'violet')` and refetches.
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.** Use `Sheet`, `ListRow` and `Text` from `apps/mobile/src/ui`.
-- [ ] **Step 4: Run them and see them pass.** Then run the mobile suite.
-- [ ] **Step 5: Commit:** `feat(mobile): colour sheet and Account appointment colours`.
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Implement.** Use `Sheet`, `ListRow` and `Text` from `apps/mobile/src/ui`.
+- [x] **Step 4: Run them and see them pass.** Then run the mobile suite.
+- [x] **Step 5: Commit:** `feat(mobile): colour sheet and Account appointment colours`.
 
 ### Task 8: Phone — observances on calendars
 
@@ -513,7 +513,7 @@ The observance keys and names (he / en) are listed in the table below. Spans are
 - **Consumes:** Task 5's `observances(from, to)` and Task 1's strings.
 - **Produces:** `useObservances(from: string, to: string): { byDay: Map<'YYYY-MM-DD', Observance[]>; spans: Observance[] }`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - **Day heading:**
     - On 2026-07-23 it shows "תשעה באב" and "ט׳ באב".
     - On 2029-07-22 it shows "תשעה באב (נדחה)" and no "ט׳ באב".
@@ -525,10 +525,10 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - **Neutral style:** the observance text never uses the yellow token or any palette hex. Assert on its style colour.
   - **No greying:** a day with an observance has the same day-cell background as a plain day.
   - **English:** shows "Tisha B'Av" and "9 Av".
-- [ ] **Step 2: Run them and see them fail.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them and see them pass.** Then run the mobile suite.
-- [ ] **Step 5: Commit:** `feat(mobile): Israeli observances on calendars`.
+- [x] **Step 2: Run them and see them fail.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them and see them pass.** Then run the mobile suite.
+- [x] **Step 5: Commit:** `feat(mobile): Israeli observances on calendars`.
 
 ### Task 9: Walkthrough, docs, PR
 
@@ -541,11 +541,11 @@ The observance keys and names (he / en) are listed in the table below. Spans are
   - this plan's checkboxes
   - `FILE_MANIFEST.json`
 
-- [ ] **Step 1: Walk through on the Android emulator** (API + Metro), in light and dark mode and in Hebrew and English.
+- [x] **Step 1: Walk through on the Android emulator** (API + Metro), in light and dark mode and in Hebrew and English.
   - **Trainer:** recolour personal training to violet in Account. Recolour one appointment to orange from its details. Check the day timeline, week grid and month grid. Cancel an appointment and see it drawn neutral.
   - **Member:** the same appointment still shows the default (privacy).
   - **Calendar:** week of 2026-12-06 (Chanukah bar), 2026-09-21 (Yom Kippur), 2026-10-22 (Rabin "(הוקדם)").
   - Note each finding and fix it before continuing.
-- [ ] **Step 2: Run the full gate** with Metro, the API and the emulator stopped. Quote the counts.
-- [ ] **Step 3: Update the docs and commit:** `docs: plan 22 built, walkthrough, D210/D212/D214/D246 notes`.
+- [x] **Step 2: Run the full gate** with Metro, the API and the emulator stopped. Quote the counts.
+- [x] **Step 3: Update the docs and commit:** `docs: plan 22 built, walkthrough, D210/D212/D214/D246 notes`.
 - [ ] **Step 4: Push and open the PR** with base `feat/packages-links`, no auto-merge. List the rulings in the body.
