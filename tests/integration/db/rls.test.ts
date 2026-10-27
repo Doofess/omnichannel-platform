@@ -81,6 +81,9 @@ const CONFIG_DELETABLE = [
   'branch_special_hour_windows',
   'availability_override_windows',
   'availability_template_windows',
+  // plan 22: a user deletes their own colour overrides
+  'user_type_colours',
+  'user_appointment_colours',
 ] as const;
 
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */
@@ -96,6 +99,9 @@ const SCOPE_ACCOUNT = [
   'push_attempts',
   'api_operations',
   'phone_challenges',
+  // plan 22: private per account, no organisation or branch column
+  'user_type_colours',
+  'user_appointment_colours',
 ] as const;
 const SCOPE_BRANCH = [
   'admission_events',

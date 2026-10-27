@@ -83,7 +83,7 @@ async function meeting(w: World, typeId: string): Promise<string> {
 }
 
 describe('config deletes as app_api', () => {
-  it('delete_privilege_on_exactly_the_five_config_tables', async () => {
+  it('delete_privilege_on_exactly_the_config_and_colour_tables', async () => {
     const rows = await asApiRaw(
       (tx) => tx`
         select c.relname::text as t
@@ -97,6 +97,8 @@ describe('config deletes as app_api', () => {
       'branch_opening_hours',
       'branch_special_hour_windows',
       'branch_special_hours',
+      'user_appointment_colours', // plan 22: a user deletes their own colour overrides
+      'user_type_colours',
     ]);
   });
 

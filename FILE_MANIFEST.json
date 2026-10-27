@@ -1340,8 +1340,8 @@
     },
     {
       "path": "tests/integration/db/review-fixes.test.ts",
-      "bytes": 9134,
-      "sha256": "4afc4204dcb049c7da14b592a0e3ff5da96986db5e7b3d569240f1dac8069ccf"
+      "bytes": 9255,
+      "sha256": "f10345436c52c3d9baadfdb2e42f0ef35600eac86239c6ebfce1eae17be38ed4"
     },
     {
       "path": "tests/integration/db/review-pass.test.ts",
@@ -1350,8 +1350,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 57999,
-      "sha256": "ea952108ac58ec1e9c6445ceece43060c9154e580423689dbf34f0035bbea079"
+      "bytes": 58229,
+      "sha256": "61276614df36f615a4bbb12150d34a52433898d8a8f2c0346904c274f2435172"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
