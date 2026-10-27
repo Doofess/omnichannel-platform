@@ -1580,8 +1580,8 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/account.tsx",
-      "bytes": 6880,
-      "sha256": "54e9549dc2b59652b4d0a8ef70dffcd6b127377872dddc5e99a991853bd329cb"
+      "bytes": 6988,
+      "sha256": "51417c0c936d1a433c7a58bf931ca348594ebb33114bbdbf948f15c3a0d6f33b"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/home.tsx",
@@ -1605,8 +1605,8 @@
     },
     {
       "path": "apps/mobile/src/app/_layout.tsx",
-      "bytes": 3818,
-      "sha256": "cd04c1164bc20e1b99658117767201cefbb3c1b044cf480f79b0f18cb75abb17"
+      "bytes": 3906,
+      "sha256": "dd24ffadcd5a80f57183988e1b7dce30a69c88f919e54687c01a4f28e9dd484e"
     },
     {
       "path": "apps/mobile/src/app/index.tsx",
@@ -1800,8 +1800,8 @@
     },
     {
       "path": "apps/mobile/test/screens/mocks.ts",
-      "bytes": 3515,
-      "sha256": "0c253d179495c998cd57b4e12b11066faccf5ae5dfa7b74111f15d0aacb57206"
+      "bytes": 3602,
+      "sha256": "bbdd9af3c71fd0978c992231d8782f71a3d210fa9dc20081e86119c99cc53f47"
     },
     {
       "path": "apps/mobile/test/screens/pending.test.tsx",

@@ -59,6 +59,7 @@ function AppStack() {
           title: t('branch.title'),
         }}
       />
+      <Stack.Screen name="colours" options={{ ...glass, title: t('colours.title') }} />
       <Stack.Screen
         name="certificate/[staffId]/[certificateId]"
         options={{

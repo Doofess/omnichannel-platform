@@ -181,6 +181,8 @@ export default function Account() {
         />
       ) : null}
 
+      <ListRow title={t('colours.title')} onPress={() => router.push('/colours')} testID="colours-link" />
+
       <Button
         title={t('account.signOut')}
         variant="danger"

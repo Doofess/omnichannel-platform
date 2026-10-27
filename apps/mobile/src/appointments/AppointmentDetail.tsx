@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import type { ColourKey } from '@omni/booking-domain';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -16,15 +17,17 @@ import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
 import { CancelSheet } from './CancelSheet';
 import { ColourBar } from './ColourBar';
-import { look } from './colour';
+import { ColourSheet } from './ColourSheet';
+import { look, swatch } from './colour';
 import { DurationSheet } from './DurationSheet';
-import { apptKeys, useAppointment } from './queries';
+import { apptKeys, invalidateBooking, useAppointment } from './queries';
 import { formatRange, localDate } from './time';
 
 /** One appointment, with only the actions the server allows for this viewer (ruling 11). */
 export function AppointmentDetail({ id }: { id: string }) {
   const api = useApi();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { t, lang } = useLocale();
   const { colors } = useTheme();
   const dates = useDateText();
@@ -35,6 +38,7 @@ export function AppointmentDetail({ id }: { id: string }) {
   const appt = query.data;
   const [cancelOpen, setCancelOpen] = useState(false);
   const [durationOpen, setDurationOpen] = useState(false);
+  const [colourOpen, setColourOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [opened, setOpened] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -66,6 +70,18 @@ export function AppointmentDetail({ id }: { id: string }) {
     } catch (e) {
       setActionError(e);
     }
+  };
+
+  // Personal colour (D246): applies on tap, no feedback window; lists and Home re-read it too.
+  const pickColour = async (key: ColourKey | null) => {
+    setColourOpen(false);
+    setActionError(null);
+    try {
+      await api.setAppointmentColour(id, key);
+    } catch (e) {
+      setActionError(e);
+    }
+    await invalidateBooking(queryClient);
   };
 
   const gone = query.isError && isApiProblem(query.error) && query.error.code === 'NOT_FOUND';
@@ -111,6 +127,23 @@ export function AppointmentDetail({ id }: { id: string }) {
           </Text>
         </View>
       </View>
+      <Pressable
+        testID="colour-open"
+        accessibilityRole="button"
+        accessibilityLabel={`${t('colour.row')}: ${t(`colour.name.${appt.colour.key}`)}`}
+        onPress={() => setColourOpen(true)}
+        style={styles.colourRow}
+      >
+        <View style={[styles.colourDot, { backgroundColor: swatch(colors, appt.colour.key) }]} />
+        <Text>{t('colour.row')}</Text>
+        <Text variant="muted">{t(`colour.name.${appt.colour.key}`)}</Text>
+      </Pressable>
+      <ColourSheet
+        visible={colourOpen}
+        current={appt.colour}
+        onPick={(k) => void pickColour(k)}
+        onClose={() => setColourOpen(false)}
+      />
       {cancelled ? <Text testID="appt-cancelled">{t('appointments.cancelled')}</Text> : null}
       {appt.history ? <Text>{t('appointments.historyTag')}</Text> : null}
       {appt.provider.display_name ? <Text>{t('appointments.with', { name: appt.provider.display_name })}</Text> : null}
@@ -246,6 +279,8 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
   headText: { flex: 1, gap: 2 },
   choose: { gap: 8 },
+  colourRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  colourDot: { width: 20, height: 20, borderRadius: 10 },
   names: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   link: { textDecorationLine: 'underline' },
 });
