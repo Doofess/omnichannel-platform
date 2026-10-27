@@ -119,9 +119,11 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const actor = c.get('actor');
     const id = idParam(c);
     if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
-    // Authority first: a receptionist or trainer is refused whatever the body says (D101).
-    if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    // Authority first: a trainer is refused whatever the body says (D101). A receptionist may enter a counselling package
+    // only (plan 21, ruling 5): createPackage refuses any other kind for them before it reads the member.
+    if (actor.role !== 'receptionist' && actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), CreatePackageBody);
+    if (actor.role === 'receptionist' && body.kind !== 'counselling') throw new DomainError('FORBIDDEN');
     return runIdempotent(c, 'package.create', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 201, data: await createPackage(tx, actor, id, body, operationId, today) };

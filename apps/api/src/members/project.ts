@@ -3,7 +3,7 @@ import { DomainError, creditSummary, memberActiveOn, type FundingPackage } from 
 import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
-import { loadViewer, memberDirectory, type Viewer } from '../booking/load.js';
+import { loadViewer, memberDirectory, packageKindOf, type Viewer } from '../booking/load.js';
 
 // The Member card (plan 14, section 5.5). Every query runs inside withActor, so RLS decides which members and which
 // packages the actor sees; this file only decides what part of a visible member is shown (credit, D133).
@@ -20,6 +20,9 @@ export type MemberCardRow = {
   version: number;
   trainer_id: string | null;
   trainer_name: string | null;
+  /** The current consultant (plan 21); null when none, or when the actor cannot read the assignment. */
+  consultant_id: string | null;
+  consultant_name: string | null;
   couple_id: string | null;
 };
 
@@ -27,6 +30,8 @@ export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_
   m.phone_e164, m.active, m.membership_expires_on::text as membership_expires_on, m.admission_state,
   m.version::int as version, ta.trainer_staff_id::text as trainer_id,
   (select s.display_name from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_name,
+  ca.consultant_staff_id::text as consultant_id,
+  (select s.display_name from app.staff_members s where s.id = ca.consultant_staff_id) as consultant_name,
   m.couple_id::text as couple_id`;
 
 /** The member's customer and current trainer assignment (database clock), the base of every member query. */
@@ -35,10 +40,17 @@ export const MEMBER_FROM = sql`app.member_records m
   left join lateral (
     select a.trainer_staff_id from app.trainer_assignments a
     where a.member_id = m.id and a.valid_from <= now() and (a.valid_until is null or a.valid_until > now())
-    order by a.valid_from desc limit 1) ta on true`;
+    order by a.valid_from desc limit 1) ta on true
+  left join lateral (
+    select c2.consultant_staff_id from app.consultant_assignments c2
+    where c2.member_id = m.id and c2.valid_from <= now() and (c2.valid_until is null or c2.valid_until > now())
+    order by c2.valid_from desc limit 1) ca on true`;
 
-/** Credit over the member's personal packages and over their couples packages (plan 15). */
-export type CreditPair = { credit: Member['credit']; couplesCredit: Member['credit'] };
+/**
+ * Credit over the member's personal, couples (plan 15) and counselling (plan 21) packages; each is null where the actor
+ * may not see it.
+ */
+export type CreditPair = { credit: Member['credit']; couplesCredit: Member['credit']; counsellingCredit: Member['credit'] };
 
 /**
  * The wire body of a member; the credits are null where the actor may not see them. `partner` is the live partner's name,
@@ -66,19 +78,36 @@ export function projectMember(
       row.trainer_id === null ? null : { staff_id: row.trainer_id, display_name: row.trainer_name ?? '' },
     credit: credits.credit,
     couples_credit: credits.couplesCredit,
+    counselling_credit: credits.counsellingCredit,
+    assigned_consultant:
+      row.consultant_id === null ? null : { staff_id: row.consultant_id, display_name: row.consultant_name ?? '' },
     couple_id: row.couple_id,
     partner,
     version: row.version,
   };
 }
 
-/** Whether the viewer may see this member's package credit: not a receptionist; a trainer only for their own trainee. */
+/** Whether the viewer may see this member's personal and couples credit: not a receptionist; a trainer only for their own trainee. */
 function seesCredit(viewer: Viewer, row: MemberCardRow): boolean {
   switch (viewer.role) {
     case 'member':
       return viewer.memberId === row.id;
     case 'trainer':
       return viewer.staffId !== null && viewer.staffId === row.trainer_id;
+    case 'consultant':
+    case 'manager':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Whether the viewer may see this member's counselling credit (ruling 4): receptionists, consultants, managers and the member; not trainers. */
+function seesCounselling(viewer: Viewer, row: MemberCardRow): boolean {
+  switch (viewer.role) {
+    case 'member':
+      return viewer.memberId === row.id;
+    case 'receptionist':
     case 'consultant':
     case 'manager':
       return true;
@@ -107,12 +136,21 @@ export async function loadMemberViews(
     const names = new Map((await memberDirectory(tx)).map((d) => [d.staff_id, d.display_name]));
     for (const r of visible) if (r.trainer_id !== null && r.trainer_name === null) r.trainer_name = names.get(r.trainer_id) ?? null;
   }
-  const withCredit = visible.filter((r) => seesCredit(viewer, r));
+  const withCredit = visible.filter((r) => seesCredit(viewer, r) || seesCounselling(viewer, r));
   const credit = await creditOf(tx, withCredit.map((r) => r.id), today);
   const partners = await partnersOf(tx, viewer, visible);
-  return visible.map((r) =>
-    projectMember(r, today, credit.get(r.id) ?? { credit: null, couplesCredit: null }, partners.get(r.id) ?? null),
-  );
+  return visible.map((r) => {
+    const all = credit.get(r.id);
+    const pair: CreditPair =
+      all === undefined
+        ? { credit: null, couplesCredit: null, counsellingCredit: null }
+        : {
+            credit: seesCredit(viewer, r) ? all.credit : null,
+            couplesCredit: seesCredit(viewer, r) ? all.couplesCredit : null,
+            counsellingCredit: seesCounselling(viewer, r) ? all.counsellingCredit : null,
+          };
+    return projectMember(r, today, pair, partners.get(r.id) ?? null);
+  });
 }
 
 /**
@@ -158,20 +196,22 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
     select p.member_id::text as member_id, p.id::text as id, p.kind, p.count::int as count, p.used::int as used,
            p.expires_on::text as expires_on
     from app.workout_packages p where p.member_id in (${list})`);
-  // An override is a couples one when its appointment is a couples session; a hidden or missing appointment counts as personal.
-  const overrides = await tx.execute<{ member_id: string; couples: boolean; n: number }>(sql`
-    select l.member_id::text as member_id, coalesce(a.kind = 'couples_session', false) as couples,
+  // An override belongs to the kind of its appointment (a couples session, or a consultant meeting for counselling); a
+  // hidden or missing appointment counts as personal.
+  const overrides = await tx.execute<{ member_id: string; kind: string; n: number }>(sql`
+    select l.member_id::text as member_id,
+           case a.kind when 'couples_session' then 'couples' when 'consultant_meeting' then 'counselling' else 'personal' end as kind,
            (count(*) filter (where l.entry_kind = 'override_consume')
             - count(*) filter (where l.entry_kind = 'override_return'))::int as n
     from app.credit_ledger l
     left join app.appointments a on a.id = l.appointment_id
     where l.member_id in (${list}) and l.entry_kind in ('override_consume', 'override_return')
-    group by l.member_id, coalesce(a.kind = 'couples_session', false)`);
+    group by l.member_id, case a.kind when 'couples_session' then 'couples' when 'consultant_meeting' then 'counselling' else 'personal' end`);
   const byMember = new Map<string, FundingPackage[]>();
   for (const p of packages) {
     const entry: FundingPackage = {
       id: p.id,
-      kind: p.kind === 'couples' ? 'couples' : 'personal',
+      kind: packageKindOf(p.kind),
       count: p.count,
       used: p.used,
       expiresOn: p.expires_on === null ? null : Temporal.PlainDate.from(p.expires_on),
@@ -179,18 +219,22 @@ async function creditOf(tx: Tx, ids: readonly string[], today: Temporal.PlainDat
     };
     byMember.set(p.member_id, [...(byMember.get(p.member_id) ?? []), entry]);
   }
-  const overrideCount = new Map(overrides.map((o) => [`${o.member_id}:${o.couples}`, o.n]));
+  const overrideCount = new Map(overrides.map((o) => [`${o.member_id}:${o.kind}`, o.n]));
   for (const id of ids) {
     const owned = byMember.get(id) ?? [];
-    const figures = (kind: 'personal' | 'couples'): NonNullable<Member['credit']> => {
+    const figures = (kind: 'personal' | 'couples' | 'counselling'): NonNullable<Member['credit']> => {
       const s = creditSummary(owned, today, kind);
       return {
         available: s.available,
         expired_unused: s.expiredUnused,
-        override_consumptions: overrideCount.get(`${id}:${kind === 'couples'}`) ?? 0,
+        override_consumptions: overrideCount.get(`${id}:${kind}`) ?? 0,
       };
     };
-    out.set(id, { credit: figures('personal'), couplesCredit: figures('couples') });
+    out.set(id, {
+      credit: figures('personal'),
+      couplesCredit: figures('couples'),
+      counsellingCredit: figures('counselling'),
+    });
   }
   return out;
 }

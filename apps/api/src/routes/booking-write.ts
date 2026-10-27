@@ -45,6 +45,7 @@ const CreateAppointment = z.strictObject({
   duration_minutes: durationMinutes.optional(),
   credit_override: z.strictObject({ reason: z.string().trim().min(1).max(500) }).optional(),
   overlap_confirmation: z.string().min(1).max(256).optional(),
+  other_consultant_confirmed: z.literal(true).optional(),
 });
 
 const CancelAppointment = z.strictObject({

@@ -58,7 +58,7 @@ export type TemplateArgs = {
     starts_at: Temporal.Instant;
     duration_minutes: number;
   };
-  /** Member-facing. A consultant meeting has no credit, so `credit_outcome` must be 'none' for it. */
+  /** Member-facing. `credit_outcome` is 'none' for a meeting booked before counselling packages (legacy); a funded meeting has the real outcome. */
   appointment_cancelled: {
     appointment_kind: AppointmentKind;
     provider_name: string;
@@ -226,6 +226,22 @@ const CREDIT_EN: Record<CreditOutcome, string> = {
     ' It had been booked as an exception; the exception was reversed and no workout was returned to your package.',
   none: '',
 };
+// A counselling meeting spends a counselling session (plan 21): the same three outcomes, in the meeting's words.
+const MEETING_CREDIT_HE: Record<CreditOutcome, string> = {
+  returned: ' הפגישה הוחזרה לחבילה שלך.',
+  kept: ' הפגישה לא הוחזרה לחבילה.',
+  override_reversed: ' הפגישה נרשמה כחריגה והחריגה בוטלה, ולא הוחזרה פגישה לחבילה שלך.',
+  none: '',
+};
+const MEETING_CREDIT_EN: Record<CreditOutcome, string> = {
+  returned: ' The meeting was returned to your package.',
+  kept: ' The meeting was not returned to your package.',
+  override_reversed:
+    ' It had been booked as an exception; the exception was reversed and no meeting was returned to your package.',
+  none: '',
+};
+const creditHe = (a: Kind & { credit_outcome: CreditOutcome }): string => (meeting(a) ? MEETING_CREDIT_HE : CREDIT_HE)[a.credit_outcome];
+const creditEn = (a: Kind & { credit_outcome: CreditOutcome }): string => (meeting(a) ? MEETING_CREDIT_EN : CREDIT_EN)[a.credit_outcome];
 
 // --- argument validation --------------------------------------------------------------------
 
@@ -362,15 +378,13 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
       credit_outcome: 'credit_outcome',
     },
     agreement: 'reader',
-    refine: (a) =>
-      meeting(a) && a.credit_outcome !== 'none' ? "a consultant meeting has credit_outcome 'none'" : null,
     he: allForms((a) => ({
       title: `${the(a)} בוטל${fem(a, 'ה')}`,
-      body: `${the(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)} בוטל${fem(a, 'ה')}.${CREDIT_HE[a.credit_outcome]}`,
+      body: `${the(a)} עם ${a.provider_name} ב-${dtHe(a.starts_at)} בוטל${fem(a, 'ה')}.${creditHe(a)}`,
     })),
     en: (a) => ({
       title: `${capEn(a)} cancelled`,
-      body: `Your ${nounEn(a)} with ${a.provider_name} on ${dtEn(a.starts_at)} was cancelled.${CREDIT_EN[a.credit_outcome]}`,
+      body: `Your ${nounEn(a)} with ${a.provider_name} on ${dtEn(a.starts_at)} was cancelled.${creditEn(a)}`,
     }),
   },
 

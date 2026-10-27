@@ -1,4 +1,4 @@
-import { allowedActions, isWorkoutKind, type Actor, type ApptFacts } from '@omni/booking-domain';
+import { allowedActions, isFundedKind, isWorkoutKind, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { Temporal } from 'temporal-polyfill';
 import type { AppointmentRow, Viewer } from './load.js';
 
@@ -48,11 +48,13 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
     duration_minutes: row.duration_minutes,
     status: row.status,
     version: row.version,
+    unfunded_legacy: row.unfunded_legacy,
     history,
     allowed_actions: allowedActions(actorOf(viewer, row), factsOf(row), now),
   };
 
-  if (isWorkoutKind(row.kind)) {
+  if (isFundedKind(row.kind)) {
+    // A counselling meeting (plan 21) reads like a trainer session here; a legacy meeting has no entry, so no credit.
     // Where the credit came from and whether it came back; never the reason of an override.
     // D133: after a reassignment the package details belong to the new trainer; a retained (history) read keeps
     // only where the credit came from and whether it came back.

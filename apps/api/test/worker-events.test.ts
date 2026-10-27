@@ -5,6 +5,7 @@ import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
+  assignConsultant,
   seedMemberActor,
   seedPackage,
   seedStaffActor,
@@ -296,9 +297,10 @@ describe('appointment.created', () => {
     await trainerCancel(w, id, 1, false); // frees the draft slot for the next test
   });
 
-  // plan 21 Task 5 re-enables: counselling funding
-  it.skip('a consultant meeting is staff-booked: payload funded_by null, member notice names the meeting kind', async () => {
+  it('a consultant meeting is staff-booked: payload funded_by package, member notice names the meeting kind', async () => {
     const m = await newMember(w, null);
+    await seedPackage(w.b, m.memberId, { count: 3, kind: 'counselling' });
+    await assignConsultant(w.b, m.memberId, w.consultant.staffId);
     const res = await http(w, 'POST', '/appointments', w.receptionist, 'receptionist', {
       member_id: m.memberId,
       provider_staff_id: w.consultant.staffId,
@@ -307,7 +309,7 @@ describe('appointment.created', () => {
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const id = res.body['data']['id'] as string;
-    expect((await eventsOf(id))[0]!['payload']).toMatchObject({ funded_by: null, usable_after: null });
+    expect((await eventsOf(id))[0]!['payload']).toMatchObject({ funded_by: 'package', usable_after: 2 });
     await run(w);
     const inbox = await inboxOf(id);
     expect(inbox).toHaveLength(1);
@@ -315,15 +317,15 @@ describe('appointment.created', () => {
       template_key: 'appointment_booked_by_staff',
       template_args: { appointment_kind: 'consultant_meeting', provider_name: staffName(w.consultant) },
     });
-    // the cancel of a meeting carries no credit
+    // the cancel of a funded meeting carries the credit outcome, like a trainer session
     const cancel = await http(w, 'POST', `/appointments/${id}/cancel`, w.receptionist, 'receptionist', {
-      expected_version: 1, confirmed: true, reason: 'moved to another day',
+      expected_version: 1, confirmed: true, reason: 'moved to another day', return_credit: true,
     });
     expect(cancel.status, JSON.stringify(cancel.body)).toBe(200);
     await run(w);
     const rows = (await inboxOf(id)).filter((r) => r['template_key'] === 'appointment_cancelled');
     expect(rows).toHaveLength(1);
-    expect(rows[0]!['template_args']).toMatchObject({ appointment_kind: 'consultant_meeting', credit_outcome: 'none' });
+    expect(rows[0]!['template_args']).toMatchObject({ appointment_kind: 'consultant_meeting', credit_outcome: 'returned' });
   });
 });
 

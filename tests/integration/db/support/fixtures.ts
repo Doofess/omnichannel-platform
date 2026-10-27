@@ -253,7 +253,7 @@ export async function seedManager(b: Branch): Promise<string> {
 export async function seedPackage(
   b: Branch,
   memberId: string,
-  opts: { count: number; expiresOn?: string; purchasedAt?: string },
+  opts: { count: number; expiresOn?: string; purchasedAt?: string; kind?: 'personal' | 'counselling' },
 ): Promise<string> {
   const id = randomUUID();
   const staffId = await seedStaff(b.orgId);
@@ -262,9 +262,10 @@ export async function seedPackage(
     await tx`
       insert into app.workout_packages
         (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at,
-         source, entered_by_staff_id)
+         source, entered_by_staff_id, kind)
       values (${id}, ${b.orgId}, ${b.branchId}, ${memberId}, ${opts.count}, 0,
-              ${opts.expiresOn ?? null}, ${opts.purchasedAt ?? null}, 'consultant_entry', ${staffId})`;
+              ${opts.expiresOn ?? null}, ${opts.purchasedAt ?? null}, 'consultant_entry', ${staffId},
+              ${opts.kind ?? 'personal'})`;
     await tx`
       insert into app.credit_ledger
         (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason,
@@ -273,6 +274,20 @@ export async function seedPackage(
               'opening balance', ${staffId}, 'consultant', ${operationId})`;
   });
   return id;
+}
+
+/** A current (open-ended) consultant assignment (plan 21) that started `startedSecondsAgo` seconds ago. */
+export async function assignConsultant(
+  b: Branch,
+  memberId: string,
+  consultantStaffId: string,
+  startedSecondsAgo = 172_800,
+): Promise<void> {
+  await owner`
+    insert into app.consultant_assignments
+      (organization_id, branch_id, member_id, consultant_staff_id, valid_from, valid_until, reason, actor_role)
+    values (${b.orgId}, ${b.branchId}, ${memberId}, ${consultantStaffId},
+            now() - make_interval(secs => ${startedSecondsAgo}), null, 'test assignment', 'manager')`;
 }
 
 /** A current (open-ended) trainer assignment that started `startedSecondsAgo` seconds ago. */

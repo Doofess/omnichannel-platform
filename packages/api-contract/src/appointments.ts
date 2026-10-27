@@ -32,6 +32,8 @@ export const Appointment = z.object({
   status: open(['confirmed', 'cancelled'] as const),
   version: z.number().int(),
   history: z.boolean(),
+  /** A consultant meeting booked before counselling packages: it uses no session and cancels without a return choice. */
+  unfunded_legacy: z.boolean(),
   allowed_actions: z.array(open(ALLOWED_ACTIONS)),
   credit: Credit.optional(),
   partner_credit: Credit.optional(),
@@ -130,6 +132,8 @@ export const BookBody = z.strictObject({
   duration_minutes: duration.optional(),
   credit_override: z.strictObject({ reason }).optional(),
   overlap_confirmation: z.string().min(1).max(256).optional(),
+  /** A counselling meeting with a consultant other than the member's assigned one (CONSULTANT_CONFIRMATION_REQUIRED). */
+  other_consultant_confirmed: z.literal(true).optional(),
 });
 export type BookBody = z.output<typeof BookBody>;
 

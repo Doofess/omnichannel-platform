@@ -3,7 +3,7 @@ import type { CreatePackageBody, CreatePackageResult, CreditEntry, ExtendExpiryB
 import { DomainError, isExpiryExtension } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
-import { currentTrainer, loadMember, loadProfile, loadViewer, paginate } from '../booking/load.js';
+import { currentTrainer, loadMember, loadProfile, loadViewer, packageKindOf, paginate } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
 import { loadMemberView } from './project.js';
@@ -49,7 +49,7 @@ function toPackage(row: PackageRow, today: Temporal.PlainDate): Package {
     // inclusive: the expiry date itself still counts (D135)
     expired_now: row.expires_on !== null && Temporal.PlainDate.compare(today, Temporal.PlainDate.from(row.expires_on)) > 0,
     price_per_workout_minor: row.price_per_workout_minor,
-    kind: row.kind === 'couples' ? 'couples' : 'personal',
+    kind: packageKindOf(row.kind),
     couple_purchase_id: row.couple_purchase_id,
     purchased_at: row.purchased_at,
     version: row.version,
@@ -145,7 +145,10 @@ async function audit(
 
 // ------------------------------------------------------------------------------------------------------ writes
 
-/** Enters a purchased package for a member (D101). Only a consultant or a manager may. */
+/**
+ * Enters a purchased package for a member (D101). Only a consultant or a manager may enter a personal or couples package;
+ * a counselling package (plan 21, ruling 5) may also be entered by a receptionist.
+ */
 export async function createPackage(
   tx: Tx,
   actor: ActorContext,
@@ -157,7 +160,8 @@ export async function createPackage(
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  const mayEnter = body.kind === 'counselling' ? ['receptionist', 'consultant', 'manager'] : ['consultant', 'manager'];
+  if (!mayEnter.includes(actor.role)) throw new DomainError('FORBIDDEN');
   // the expiry date itself still counts, so only an earlier date is refused
   if (body.expires_on !== undefined && Temporal.PlainDate.compare(Temporal.PlainDate.from(body.expires_on), today) < 0) {
     throw new DomainError('PACKAGE_INVALID');
@@ -166,6 +170,7 @@ export async function createPackage(
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   const staffId = viewer.staffId;
   if (body.kind === 'couples') return createCouplesPackage(tx, actor, { org, branch, staffId }, memberId, body, operationId, today);
+  if (body.kind === 'counselling') return createCounsellingPackage(tx, actor, { org, branch, staffId }, memberId, body, operationId, today);
 
   const version = await lockMember(tx, memberId);
   if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
@@ -219,6 +224,61 @@ export async function createPackage(
       expires_on: body.expires_on ?? null,
       price_per_workout_minor: body.price_per_workout_minor ?? null,
       first_trainer_staff_id: trainer === null ? (body.first_trainer_staff_id ?? null) : null,
+    },
+    reason: body.reason ?? null,
+    operationId,
+  });
+
+  const row = await selectPackage(tx, packageId);
+  if (row === undefined) throw new DomainError('NOT_FOUND');
+  return { package: toPackage(row, today), member: await loadMemberView(tx, actor, memberId, today) };
+}
+
+/**
+ * A counselling purchase (plan 21): fitness counselling sessions for the member alone. It has no trainer to name and does
+ * not touch the workout history, so only the package, its opening entry and its audit row are written.
+ */
+async function createCounsellingPackage(
+  tx: Tx,
+  actor: ActorContext,
+  who: { org: string; branch: string; staffId: string },
+  memberId: string,
+  body: CreatePackageBody,
+  operationId: string,
+  today: Temporal.PlainDate,
+): Promise<CreatePackageResult> {
+  if (body.first_trainer_staff_id !== undefined) {
+    throw new InvalidRequestError([{ field: 'first_trainer_staff_id', message: 'A counselling entry takes no trainer.' }]);
+  }
+  const version = await lockMember(tx, memberId);
+  if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
+  await lockPackages(tx, memberId);
+
+  const packageId = randomUUID();
+  await tx.execute(sql`
+    insert into app.workout_packages
+      (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source, entered_by_staff_id,
+       price_per_workout_minor, kind)
+    values (${packageId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${memberId}::uuid, ${body.count}, 0,
+            ${body.expires_on ?? null}::date, now(), 'consultant_entry', ${who.staffId}::uuid,
+            ${body.price_per_workout_minor ?? null}::int, 'counselling')`);
+  await tx.execute(sql`
+    insert into app.credit_ledger
+      (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
+       actor_role, actor_session_id, operation_id)
+    values (${who.org}::uuid, ${who.branch}::uuid, ${memberId}::uuid, ${packageId}::uuid, 'opening', ${body.count},
+            ${body.reason ?? 'package entry'}, app.ctx_account(), ${who.staffId}::uuid, app.ctx_role(), app.ctx_session(),
+            ${operationId}::uuid)`);
+  await audit(tx, actor, {
+    subjectId: packageId,
+    action: 'package.create',
+    before: null,
+    after: {
+      member_id: memberId,
+      kind: 'counselling',
+      count: body.count,
+      expires_on: body.expires_on ?? null,
+      price_per_workout_minor: body.price_per_workout_minor ?? null,
     },
     reason: body.reason ?? null,
     operationId,
@@ -371,22 +431,30 @@ export async function extendExpiry(
 
 /**
  * Who reads a member's packages and credits (D133): the member themself, the member's current trainer, consultants
- * and managers. A member the actor's row policies hide is NOT_FOUND; a visible one the actor may not read about
- * (a former trainer, a receptionist) is FORBIDDEN.
+ * and managers, and (plan 21, ruling 4) receptionists, who read counselling entries only (the row policies narrow them).
+ * A trainer reads no counselling entries. A member the actor's row policies hide is NOT_FOUND; a visible one the actor
+ * may not read about (a former trainer) is FORBIDDEN.
  */
-async function assertMayRead(tx: Tx, actor: ActorContext, memberId: string): Promise<'staff' | 'member'> {
+async function assertMayRead(
+  tx: Tx,
+  actor: ActorContext,
+  memberId: string,
+): Promise<{ reader: 'staff' | 'member'; hideCounselling: boolean }> {
   const viewer = await loadViewer(tx, actor);
   if (viewer.role === 'member') {
     if (viewer.memberId !== memberId) throw new DomainError('NOT_FOUND');
-    return 'member';
+    return { reader: 'member', hideCounselling: false };
   }
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
   switch (viewer.role) {
+    case 'receptionist':
     case 'consultant':
     case 'manager':
-      return 'staff';
+      return { reader: 'staff', hideCounselling: false };
     case 'trainer':
-      if (viewer.staffId !== null && (await currentTrainer(tx, memberId)) === viewer.staffId) return 'staff';
+      if (viewer.staffId !== null && (await currentTrainer(tx, memberId)) === viewer.staffId) {
+        return { reader: 'staff', hideCounselling: true };
+      }
       throw new DomainError('FORBIDDEN');
     default:
       throw new DomainError('FORBIDDEN');
@@ -402,10 +470,11 @@ export async function listPackages(
   after: string[] | null,
   limit: number,
 ) {
-  await assertMayRead(tx, actor, memberId);
+  const { hideCounselling } = await assertMayRead(tx, actor, memberId);
   const rows = await tx.execute<PackageRow>(sql`
     select ${PACKAGE_COLUMNS} from app.workout_packages p
     where p.member_id = ${memberId}::uuid
+      ${hideCounselling ? sql`and p.kind <> 'counselling'` : sql``}
       ${after === null ? sql`` : sql`and (p.created_at, p.id) < (${after[0]!}::timestamptz, ${after[1]!}::uuid)`}
     order by p.created_at desc, p.id desc limit ${limit + 1}`);
   const page = paginate([...rows], limit, (r) => [r.created_at, r.id]);
@@ -428,7 +497,7 @@ type CreditRow = {
 
 /** A page of the member's credit ledger, newest first. A member sees neither the reason nor the actor. */
 export async function listCredits(tx: Tx, actor: ActorContext, memberId: string, after: string[] | null, limit: number) {
-  const reader = await assertMayRead(tx, actor, memberId);
+  const { reader, hideCounselling } = await assertMayRead(tx, actor, memberId);
   const rows = await tx.execute<CreditRow>(sql`
     select l.id::text as id, l.package_id::text as package_id, l.appointment_id::text as appointment_id,
            l.entry_kind, l.delta::int as delta, l.reason, l.actor_staff_id::text as actor_staff_id, l.actor_role,
@@ -437,6 +506,13 @@ export async function listCredits(tx: Tx, actor: ActorContext, memberId: string,
     from app.credit_ledger l
     left join app.workout_packages pk on pk.id = l.package_id
     where l.member_id = ${memberId}::uuid
+      ${
+        hideCounselling
+          ? sql`and not (coalesce(pk.kind = 'counselling', false)
+                       or (l.package_id is null and exists (
+                             select 1 from app.appointments a where a.id = l.appointment_id and a.kind = 'consultant_meeting')))`
+          : sql``
+      }
       ${after === null ? sql`` : sql`and (l.created_at, l.id) < (${after[0]!}::timestamptz, ${after[1]!}::uuid)`}
     order by l.created_at desc, l.id desc limit ${limit + 1}`);
   const page = paginate([...rows], limit, (r) => [r.created_at, r.id]);
@@ -447,7 +523,7 @@ export async function listCredits(tx: Tx, actor: ActorContext, memberId: string,
       appointment_id: r.appointment_id,
       kind: r.entry_kind,
       delta: r.delta,
-      package_kind: r.package_kind === null ? null : r.package_kind === 'couples' ? 'couples' : 'personal',
+      package_kind: r.package_kind === null ? null : packageKindOf(r.package_kind),
       couple_purchase_id: r.couple_purchase_id,
       created_at: r.created_at,
       ...(reader === 'member'

@@ -45,5 +45,7 @@ export const Problem = z.looseObject({
   field_errors: z.array(FieldError).optional(),
   conflicts: z.array(z.looseObject({})).optional(),
   overlap_confirmation: z.string().optional(),
+  /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant. */
+  assigned_consultant: z.object({ staff_id: z.string(), display_name: z.string() }).optional(),
 });
 export type Problem = z.output<typeof Problem>;

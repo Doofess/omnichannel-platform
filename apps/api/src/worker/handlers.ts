@@ -228,23 +228,39 @@ const created: Handler = async (ctx) => {
   // D175: a package-funded booking that leaves 1 or 0 usable workouts; payload version 2 carries the facts.
   if (event.payloadVersion >= 2) {
     if (appt.partner_member_id === null) {
-      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['funded_by'] === 'package', false);
+      // a counselling meeting counts the member's counselling sessions and has its own wording (plan 21)
+      const own = appt.kind === 'consultant_meeting' ? 'counselling' : 'personal';
+      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['funded_by'] === 'package', own);
     } else {
       // a couples session: each partner's own couples count and own funding (an override for one side tells the other's
       // package nothing wrong), and a separate event per partner
-      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['member_funded_by'] === 'package', true);
-      await creditThresholdEvent(ctx, appt.partner_member_id, event.payload['partner_usable_after'], event.payload['partner_funded_by'] === 'package', true);
+      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['member_funded_by'] === 'package', 'couples');
+      await creditThresholdEvent(ctx, appt.partner_member_id, event.payload['partner_usable_after'], event.payload['partner_funded_by'] === 'package', 'couples');
     }
   }
 };
 
 /** Writes the derived credit.threshold event when a package-funded booking left `memberId` with 1 or 0 usable workouts. */
-async function creditThresholdEvent(ctx: HandlerCtx, memberId: string, usable: unknown, byPackage: boolean, couples: boolean): Promise<void> {
+async function creditThresholdEvent(
+  ctx: HandlerCtx,
+  memberId: string,
+  usable: unknown,
+  byPackage: boolean,
+  kind: 'personal' | 'couples' | 'counselling',
+): Promise<void> {
   const { tx, event } = ctx;
   if (typeof usable !== 'number') return;
   const threshold = thresholdCrossed(usable, byPackage);
   if (threshold === null) return;
-  const payload = { appointment_id: event.aggregateId, member_id: memberId, threshold, usable, ...(couples ? { couples: true } : {}) };
+  const couples = kind === 'couples';
+  const payload = {
+    appointment_id: event.aggregateId,
+    member_id: memberId,
+    threshold,
+    usable,
+    ...(couples ? { couples: true } : {}),
+    ...(kind === 'counselling' ? { counselling: true } : {}),
+  };
   await tx.execute(sql`
     insert into app.outbox_events
       (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
@@ -351,6 +367,8 @@ const creditThreshold: Handler = async (ctx) => {
   const target: Target = { kind: 'appointment', id: str(event.payload['appointment_id'], 'appointment_id') };
   // a couples count has its own wording (and its own two thresholds), computed from the member's couples packages
   if (event.payload['couples'] === true) return put(ctx, { memberId }, 'couples_workouts_low', { usable }, 'credit', target);
+  // fitness counselling sessions have their own wording too (plan 21)
+  if (event.payload['counselling'] === true) return put(ctx, { memberId }, 'counselling_low', { usable }, 'credit', target);
   await put(ctx, { memberId }, event.payload['threshold'] === 0 ? 'credit_low_0' : 'credit_low_1', { usable }, 'credit', target);
 };
 

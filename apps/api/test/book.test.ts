@@ -3,6 +3,7 @@ import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
+  assignConsultant,
   bookConsultantMeeting,
   bookTrainerSession,
   seedMemberActor,
@@ -87,16 +88,24 @@ function meetingSlot(world: BookingWorld): string {
 
 // ----------------------------------------------------------------------------------------------------- members
 
-type Seeded = MemberPerson & { pkgs: string[] };
+type Seeded = MemberPerson & { pkgs: string[]; counselling: string[] };
+/** `counselling` seeds counselling packages and makes the world's consultant the member's assigned one (plan 21). */
 async function newMember(
   world: BookingWorld,
-  opts: { trainer?: Person | null; packages?: { count: number; expiresOn?: string; purchasedAt?: string }[] } = {},
+  opts: {
+    trainer?: Person | null;
+    packages?: { count: number; expiresOn?: string; purchasedAt?: string }[];
+    counselling?: { count: number; expiresOn?: string; purchasedAt?: string }[];
+  } = {},
 ): Promise<Seeded> {
   const m = (await seedMemberActor(world.b)) as MemberPerson;
   if (opts.trainer !== null) await assignTrainer(world.b, m.memberId, (opts.trainer ?? world.trainerA).staffId);
   const pkgs: string[] = [];
   for (const p of opts.packages ?? [{ count: 3 }]) pkgs.push(await seedPackage(world.b, m.memberId, p));
-  return Object.assign(m, { pkgs });
+  const counselling: string[] = [];
+  for (const p of opts.counselling ?? []) counselling.push(await seedPackage(world.b, m.memberId, { ...p, kind: 'counselling' }));
+  if (opts.counselling !== undefined) await assignConsultant(world.b, m.memberId, world.consultant.staffId);
+  return Object.assign(m, { pkgs, counselling });
 }
 
 // -------------------------------------------------------------------------------------------------------- http
@@ -464,33 +473,42 @@ describe('POST /appointments: staff book', () => {
     expect((await leftovers(trainee.memberId)).appointments).toBe(0);
   });
 
-  it('a consultant books a trainer session; a consultant meeting is FORBIDDEN for a consultant', async () => {
-    const m = await newMember(w);
+  it('a consultant books a trainer session and a counselling meeting (D240); a trainer cannot book the meeting', async () => {
+    const m = await newMember(w, { counselling: [{ count: 3 }] });
     const res = await post(w, w.consultant, 'consultant', staffBody(w, m, draftSlot(w), { duration_minutes: 30 }));
     expect(res.status).toBe(201);
     expect((await trail(res.body['data']['id'])).ledger[0]).toMatchObject({ entry_kind: 'consume', actor_role: 'consultant' });
-    expectProblem(await post(w, w.consultant, 'consultant', meetingBody(w, m, meetingSlot(w))), 403, 'FORBIDDEN');
+    const start = meetingSlot(w);
+    const meeting = await post(w, w.consultant, 'consultant', meetingBody(w, m, start));
+    expect(meeting.status, JSON.stringify(meeting.body)).toBe(201);
+    expect((await trail(meeting.body['data']['id'])).ledger[0]).toMatchObject({ entry_kind: 'consume', actor_role: 'consultant', package_id: m.counselling[0] });
+    expectProblem(await post(w, w.trainerA, 'trainer', meetingBody(w, m, start)), 403, 'FORBIDDEN');
   });
 
-  // plan 21 Task 5 re-enables: counselling funding
-  it.skip('a receptionist books a consultant meeting: 201 with no ledger row; a trainer session is FORBIDDEN', async () => {
-    const m = await newMember(w);
+  it('a receptionist books a consultant meeting: 201 with one counselling consume row; a trainer session is FORBIDDEN', async () => {
+    const m = await newMember(w, { counselling: [{ count: 3 }] });
     const res = await post(w, w.receptionist, 'receptionist', meetingBody(w, m, meetingSlot(w)));
     expect(res.status).toBe(201);
     const a = res.body['data'];
-    expect(a).toMatchObject({ duration_minutes: 30, provider: { kind: 'consultant' }, created_by: { role: 'receptionist' } });
-    expect(a).not.toHaveProperty('credit');
+    expect(a).toMatchObject({
+      duration_minutes: 30,
+      provider: { kind: 'consultant' },
+      created_by: { role: 'receptionist' },
+      unfunded_legacy: false,
+      credit: { source: 'package', package_id: m.counselling[0], returned: false },
+    });
     const t = await trail(a['id']);
-    expect(t.ledger).toHaveLength(0);
+    expect(t.ledger).toHaveLength(1);
+    expect(t.ledger[0]).toMatchObject({ entry_kind: 'consume', package_id: m.counselling[0], actor_role: 'receptionist' });
     expect(t.events).toHaveLength(1);
     expect(t.outbox).toHaveLength(1);
-    expect(await used(m.pkgs[0]!)).toBe(0);
+    expect(await used(m.counselling[0]!)).toBe(1);
+    expect(await used(m.pkgs[0]!)).toBe(0); // the personal package is not touched
     expectProblem(await post(w, w.receptionist, 'receptionist', staffBody(w, m, draftSlot(w), { duration_minutes: 30 })), 403, 'FORBIDDEN');
   });
 
-  // plan 21 Task 5 re-enables: counselling funding
-  it.skip('a manager books either kind; a provider without a matching enabled profile is PROVIDER_UNAVAILABLE', async () => {
-    const m = await newMember(w);
+  it('a manager books either kind; a provider without a matching enabled profile is PROVIDER_UNAVAILABLE', async () => {
+    const m = await newMember(w, { counselling: [{ count: 3 }] });
     const t = await post(w, w.manager, 'manager', staffBody(w, m, draftSlot(w), { duration_minutes: 30 }));
     expect(t.status).toBe(201);
     expect(t.body['data']).toMatchObject({ created_by: { role: 'manager' } });
@@ -755,9 +773,8 @@ describe('POST /appointments: overlap acknowledgment', () => {
     });
   }
 
-  // plan 21 Task 5 re-enables: counselling funding
-  it.skip('a receptionist booking a meeting over a trainer session it cannot read: 409 with times and no id; with the token 201 (C1)', async () => {
-    const m = await newMember(w, { trainer: w.trainerB });
+  it('a receptionist booking a meeting over a trainer session it cannot read: 409 with times and no id; with the token 201 (C1)', async () => {
+    const m = await newMember(w, { trainer: w.trainerB, counselling: [{ count: 3 }] });
     const start = meetingSlot(w);
     meetingSlot(w); // the hidden session is an hour long: skip the next half hour so the windows never overlap
     const hidden = await hiddenTrainerSession(m, start);
@@ -781,7 +798,7 @@ describe('POST /appointments: overlap acknowledgment', () => {
   });
 
   it('a manager sees the same conflict with its id (C1)', async () => {
-    const m = await newMember(w, { trainer: w.trainerB });
+    const m = await newMember(w, { trainer: w.trainerB, counselling: [{ count: 3 }] });
     const start = meetingSlot(w);
     meetingSlot(w); // the hidden session is an hour long: skip the next half hour so the windows never overlap
     const hidden = await hiddenTrainerSession(m, start);

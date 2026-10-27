@@ -298,14 +298,25 @@ describe('render', () => {
       expect(call('reminder_2h', he, meetingArgs('reminder_2h')).title).toBe('הפגישה מתקרבת');
     });
 
-    it('consultant_meeting_with_a_credit_outcome_other_than_none_throws', () => {
+    it('a_funded_meeting_cancel_names_the_meeting_not_the_workout_for_every_credit_outcome', () => {
       for (const credit_outcome of ['returned', 'kept', 'override_reversed']) {
         for (const locale of locales) {
-          expect(() =>
-            call('appointment_cancelled', locale, { ...meetingArgs('appointment_cancelled'), credit_outcome }),
-          ).toThrowError(expect.objectContaining({ code: 'INVALID_REQUEST' }));
+          const r = call('appointment_cancelled', locale, { ...meetingArgs('appointment_cancelled'), credit_outcome });
+          const text = r.title + ' ' + r.body;
+          if (locale.language === 'he') {
+            expect(text).toContain('פגישה');
+            expect(text).not.toContain('אימון');
+          } else {
+            expect(text.toLowerCase()).toContain('meeting');
+            expect(text.toLowerCase()).not.toContain('workout');
+          }
         }
+        // the three outcomes read differently
       }
+      const bodies = ['returned', 'kept', 'override_reversed', 'none'].map(
+        (credit_outcome) => call('appointment_cancelled', EN, { ...meetingArgs('appointment_cancelled'), credit_outcome }).body,
+      );
+      expect(new Set(bodies).size).toBe(4);
     });
 
     it('missing_or_bad_appointment_kind_throws', () => {

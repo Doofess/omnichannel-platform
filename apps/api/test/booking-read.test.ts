@@ -665,6 +665,7 @@ describe('GET /appointments', () => {
       status: 'confirmed',
       version: expect.any(Number),
       history: false,
+      unfunded_legacy: false,
       credit: { source: 'package', package_id: expect.any(String), package_expired_now: false, returned: false },
       allowed_actions: ['contact'],
       couple_id: null,

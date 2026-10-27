@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
+  assignConsultant,
   bookConsultantMeeting,
   insertAppointment,
   seedBranch,
   seedMemberActor,
+  seedPackage,
   seedPeriod,
   seedProviderProfile,
   seedRegularHours,
@@ -111,6 +113,9 @@ async function auditRows(subjectId: string) {
 async function bookedConsultant() {
   const { person, prof } = await newProvider('consultant');
   const booker = await seedMemberActor(b); // a member books one meeting at a time
+  // a meeting is funded by a counselling package and booked with the member's assigned consultant (plan 21)
+  await seedPackage(b, booker.memberId, { count: 3, kind: 'counselling' });
+  await assignConsultant(b, booker.memberId, person.staffId);
   await addTemplate(b, prof, 'weekly_ahead', [[1, '10:00', '12:00']]);
   const periodId = await seedPeriod(b, prof, DRAFT);
   const booked = await send('POST', receptionist, 'receptionist', 'appointments', {
@@ -204,8 +209,7 @@ describe('PUT availability-template', () => {
     expect(draft['effective_windows']).toEqual([{ starts_at: '2027-01-11T08:00:00Z', ends_at: '2027-01-11T10:00:00Z' }]);
   });
 
-  // plan 21 Task 5 re-enables: counselling funding
-  it.skip('template_edit_removing_a_booked_draft_slot_is_rejected', async () => {
+  it('template_edit_removing_a_booked_draft_slot_is_rejected', async () => {
     const { person, prof } = await bookedConsultant();
     const before = await templateRow(prof);
     const res = await putTemplate(person, 'consultant', prof, { windows: [w(1, '11:00', '12:00')], expected_version: 1 });
@@ -390,8 +394,7 @@ describe('PUT availability-periods/:period_id', () => {
     expect(closed.body['data']).toMatchObject({ override_mode: 'replace', windows: [], effective_windows: [] });
   });
 
-  // plan 21 Task 5 re-enables: counselling funding
-  it.skip('period_edit_removing_a_booking_is_rejected', async () => {
+  it('period_edit_removing_a_booking_is_rejected', async () => {
     const { person, prof, periodId } = await bookedConsultant();
     const v = await periodVersion(periodId);
     const res = await putPeriod(person, 'consultant', prof, periodId, {
