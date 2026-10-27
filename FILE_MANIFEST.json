@@ -295,8 +295,8 @@
     },
     {
       "path": "apps/api/test/book.test.ts",
-      "bytes": 52152,
-      "sha256": "c2382ed8667ae0115dc5cab7b6b6c2967eef81e40cf57f5f6ee173052fdfa591"
+      "bytes": 52220,
+      "sha256": "eea4a84be973affdba5a2938f20657aef9525329bb38386e7f9a38f795992fa3"
     },
     {
       "path": "apps/api/test/booking-contact.test.ts",
@@ -370,8 +370,8 @@
     },
     {
       "path": "apps/api/test/provider-availability-write.test.ts",
-      "bytes": 30170,
-      "sha256": "43180ded7ae4d4188f8a86a0dd1aef2e4789f526c9048a72b5f0f886917800a1"
+      "bytes": 29630,
+      "sha256": "6b47fc4405c6464c3ba5f3aa6d5807227b9f70842b645c5f2169bffd6258a06d"
     },
     {
       "path": "apps/api/test/provider-settings-write.test.ts",
@@ -405,13 +405,13 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 41903,
-      "sha256": "95272d1e7271ee0d7223221634dfbc9b7d74d36117045624690dde21887f611d"
+      "bytes": 41960,
+      "sha256": "0012ea7e11a18461a9c4d990a568586cf3ead06195f63bb79d179cb5ddda0a02"
     },
     {
       "path": "apps/api/test/worker-periods.test.ts",
-      "bytes": 40813,
-      "sha256": "68023d7ed7a19087b94cb6282b1c66c1f7ebfea86b502ed8c8481f7a0cdc4dd3"
+      "bytes": 40255,
+      "sha256": "f33aaef8d923e236de496edbbe15f38183287f1d81e82247ef573e2175877ee7"
     },
     {
       "path": "apps/api/test/worker-push.test.ts",
@@ -1260,8 +1260,8 @@
     },
     {
       "path": "tests/integration/db/booking-rls.test.ts",
-      "bytes": 71995,
-      "sha256": "eb72ceb22fce29a89bc463d8918cc1b5de0b188763cd8a82998a841bac7dee72"
+      "bytes": 72656,
+      "sha256": "cd78892194327266462a912229be01a859327884d2cb683a15dd31ba123ebcc1"
     },
     {
       "path": "tests/integration/db/cancelled-terminal.test.ts",
@@ -1375,8 +1375,8 @@
     },
     {
       "path": "tests/integration/db/support/fixtures.ts",
-      "bytes": 26338,
-      "sha256": "f9e3b6a400633ca46d40dbab114ac73806cd35f780e4fd80196665a4fa04ff58"
+      "bytes": 29935,
+      "sha256": "714bb7ed8e45d082ae857fb99914d482742361a7a42a030b5be889e8127aab26"
     },
     {
       "path": "tests/integration/db/support/global-setup.ts",

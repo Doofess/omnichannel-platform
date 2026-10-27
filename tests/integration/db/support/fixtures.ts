@@ -385,17 +385,22 @@ export async function insertAppointment(
 ): Promise<string> {
   const id = randomUUID();
   const creator = await actorColumns(sql, { account: a.accountId, staff: a.staffId, role: a.role });
+  // plan 21: a consultant meeting seeded outside an API context is a legacy row (no funding, as the owner); inside an
+  // API context the column is false and the test funds the meeting or expects the refusal.
+  const [ctx] = await sql`select app.ctx_role() as role`;
+  const legacy = !ctx || ctx['role'] === null;
   await sql`
     insert into app.appointments
       (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id,
        appointment_type_id, kind, starts_at, ends_at, availability_period_id, availability_window_id,
        type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
-       created_by_account_id, created_by_staff_id, created_by_role)
+       created_by_account_id, created_by_staff_id, created_by_role, unfunded_legacy)
     select ${id}, ${b.orgId}, ${b.branchId}, ${a.memberId}, ${a.staffId}, ${a.profileId},
            t.id, t.kind, ${a.startsAt}::timestamptz,
            ${a.startsAt}::timestamptz + ${a.minutes}::int * interval '1 minute',
            ${a.periodId}, ${a.windowId ?? null}, t.name_he, t.name_en, t.color, ${a.minutes}::int,
-           ${creator.account}, ${creator.staff}, ${creator.role}
+           ${creator.account}, ${creator.staff}, ${creator.role},
+           (t.kind = 'consultant_meeting' and ${legacy})
     from app.appointment_types t
     where t.organization_id = ${b.orgId} and t.branch_id = ${b.branchId} and t.id = ${a.typeId}`;
   return id;
@@ -426,6 +431,30 @@ export async function bookTrainerSession(
               'booking', ${actor.account}, ${actor.staff}, ${actor.role}, ${operationId})`;
     return id;
   })) as string;
+}
+
+/**
+ * Funds an appointment by a manager override (plan 21: a consultant meeting that is not legacy needs one debit): the
+ * override and its override_consume entry, in the caller's transaction. `manager` is the acting manager's actor.
+ */
+export async function fundByOverride(
+  sql: postgres.Sql | postgres.TransactionSql,
+  b: Branch,
+  memberId: string,
+  appointmentId: string,
+  manager: Actor,
+): Promise<void> {
+  const operationId = await seedOperation(b);
+  const overrideId = randomUUID();
+  await sql`
+    insert into app.credit_overrides (id, organization_id, branch_id, member_id, appointment_id, manager_staff_id, reason)
+    values (${overrideId}, ${b.orgId}, ${b.branchId}, ${memberId}, ${appointmentId}, ${manager.staffId!}, 'test override')`;
+  await sql`
+    insert into app.credit_ledger
+      (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta, reason,
+       actor_user_id, actor_staff_id, actor_role, operation_id)
+    values (${b.orgId}, ${b.branchId}, ${memberId}, ${overrideId}, ${appointmentId}, 'override_consume', -1,
+            'override', ${manager.accountId}, ${manager.staffId!}, 'manager', ${operationId})`;
 }
 
 /** A consultant meeting: one transaction, no funding. */

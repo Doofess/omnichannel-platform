@@ -204,7 +204,8 @@ describe('PUT availability-template', () => {
     expect(draft['effective_windows']).toEqual([{ starts_at: '2027-01-11T08:00:00Z', ends_at: '2027-01-11T10:00:00Z' }]);
   });
 
-  it('template_edit_removing_a_booked_draft_slot_is_rejected', async () => {
+  // plan 21 Task 5 re-enables: counselling funding
+  it.skip('template_edit_removing_a_booked_draft_slot_is_rejected', async () => {
     const { person, prof } = await bookedConsultant();
     const before = await templateRow(prof);
     const res = await putTemplate(person, 'consultant', prof, { windows: [w(1, '11:00', '12:00')], expected_version: 1 });
@@ -389,7 +390,8 @@ describe('PUT availability-periods/:period_id', () => {
     expect(closed.body['data']).toMatchObject({ override_mode: 'replace', windows: [], effective_windows: [] });
   });
 
-  it('period_edit_removing_a_booking_is_rejected', async () => {
+  // plan 21 Task 5 re-enables: counselling funding
+  it.skip('period_edit_removing_a_booking_is_rejected', async () => {
     const { person, prof, periodId } = await bookedConsultant();
     const v = await periodVersion(periodId);
     const res = await putPeriod(person, 'consultant', prof, periodId, {

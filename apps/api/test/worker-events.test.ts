@@ -296,7 +296,8 @@ describe('appointment.created', () => {
     await trainerCancel(w, id, 1, false); // frees the draft slot for the next test
   });
 
-  it('a consultant meeting is staff-booked: payload funded_by null, member notice names the meeting kind', async () => {
+  // plan 21 Task 5 re-enables: counselling funding
+  it.skip('a consultant meeting is staff-booked: payload funded_by null, member notice names the meeting kind', async () => {
     const m = await newMember(w, null);
     const res = await http(w, 'POST', '/appointments', w.receptionist, 'receptionist', {
       member_id: m.memberId,

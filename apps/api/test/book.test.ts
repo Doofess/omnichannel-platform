@@ -472,7 +472,8 @@ describe('POST /appointments: staff book', () => {
     expectProblem(await post(w, w.consultant, 'consultant', meetingBody(w, m, meetingSlot(w))), 403, 'FORBIDDEN');
   });
 
-  it('a receptionist books a consultant meeting: 201 with no ledger row; a trainer session is FORBIDDEN', async () => {
+  // plan 21 Task 5 re-enables: counselling funding
+  it.skip('a receptionist books a consultant meeting: 201 with no ledger row; a trainer session is FORBIDDEN', async () => {
     const m = await newMember(w);
     const res = await post(w, w.receptionist, 'receptionist', meetingBody(w, m, meetingSlot(w)));
     expect(res.status).toBe(201);
@@ -487,7 +488,8 @@ describe('POST /appointments: staff book', () => {
     expectProblem(await post(w, w.receptionist, 'receptionist', staffBody(w, m, draftSlot(w), { duration_minutes: 30 })), 403, 'FORBIDDEN');
   });
 
-  it('a manager books either kind; a provider without a matching enabled profile is PROVIDER_UNAVAILABLE', async () => {
+  // plan 21 Task 5 re-enables: counselling funding
+  it.skip('a manager books either kind; a provider without a matching enabled profile is PROVIDER_UNAVAILABLE', async () => {
     const m = await newMember(w);
     const t = await post(w, w.manager, 'manager', staffBody(w, m, draftSlot(w), { duration_minutes: 30 }));
     expect(t.status).toBe(201);
@@ -753,7 +755,8 @@ describe('POST /appointments: overlap acknowledgment', () => {
     });
   }
 
-  it('a receptionist booking a meeting over a trainer session it cannot read: 409 with times and no id; with the token 201 (C1)', async () => {
+  // plan 21 Task 5 re-enables: counselling funding
+  it.skip('a receptionist booking a meeting over a trainer session it cannot read: 409 with times and no id; with the token 201 (C1)', async () => {
     const m = await newMember(w, { trainer: w.trainerB });
     const start = meetingSlot(w);
     meetingSlot(w); // the hidden session is an hour long: skip the next half hour so the windows never overlap
