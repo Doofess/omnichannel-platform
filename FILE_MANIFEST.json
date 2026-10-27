@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 105870,
-      "sha256": "fa56d465894eed9e84fc063586618cf87f8b5cfa501129036cde90a6651e2b8d"
+      "bytes": 108211,
+      "sha256": "7ca09a222ead317d1560077d785770a82d7aed29f8e6724cfc9451bfe182e83e"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -2167,6 +2167,11 @@
       "path": "docs/superpowers/plans/2026-10-26-ux-pass-calendar-views.md",
       "bytes": 37082,
       "sha256": "a00aa1bf1df173e14d01d61631c6edbd637059c00f01df43976b75b32b00fa15"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-27-packages-and-links.md",
+      "bytes": 34720,
+      "sha256": "9b0f6c34c7353362cb5aca491ed38906b326f9f3d659c11471156f73250ca048"
     }
   ]
 }
