@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1123,
-      "sha256": "818e131df4c448cf2b1a7677379f380301efc6a34a51ae702efc4973c94a1cfe"
+      "bytes": 1168,
+      "sha256": "ff5076dbdeaf70bfc13d70c256167c45300e9b72d1718ea1a8c8ace5ac07880e"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 493035,
-      "sha256": "1bf51aeea74ead673c58fcffc733327499369eb5d97dd954220dc38379bf2fe2"
+      "bytes": 493550,
+      "sha256": "09d2abbfdb153f383c0ea10b41a8c9e5920da7cc64b51e6ccd827c7c80dfc6e5"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 2155,
-      "sha256": "3b239cf705468140574e63e8611c4a5d4a15ddabfdb7ba2fb555580187556c76"
+      "bytes": 2195,
+      "sha256": "64abcc2d5c339ef152c956caa6847b7890fe3fea4b39caa67959559f6cc97c11"
     },
     {
       "path": "apps/mobile/README.md",
@@ -1655,8 +1655,8 @@
     },
     {
       "path": "apps/mobile/src/gate.ts",
-      "bytes": 2663,
-      "sha256": "d7a114aa3d5854041e94979366775433d61f1ae344e7d476ef42abd8392ee9cb"
+      "bytes": 1609,
+      "sha256": "0ea2f433105c3b72cd2b6e91e1bbec6010764ed6f7635663c2acb835baed6503"
     },
     {
       "path": "apps/mobile/src/i18n/LocaleProvider.tsx",
@@ -1705,8 +1705,8 @@
     },
     {
       "path": "apps/mobile/src/theme/tokens.ts",
-      "bytes": 1778,
-      "sha256": "c3d8c1764bbfc57d5ec1dde98c957ddfbf3b59c2324b57f5423756f2c554b951"
+      "bytes": 41,
+      "sha256": "6500a63d26ec7480ab16d82d8c23c011a32eaa396c8911f5c25d00f1b9913407"
     },
     {
       "path": "apps/mobile/src/ui/Banner.tsx",

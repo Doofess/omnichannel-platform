@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Temporal } from 'temporal-polyfill';
@@ -11,7 +12,7 @@ import {
   rangeOf,
   todayLocal,
   weekOf,
-} from '../../src/appointments/time';
+} from '../src/time.js';
 
 const d = (s: string) => Temporal.PlainDate.from(s);
 
@@ -59,8 +60,8 @@ describe('appointment time helpers (Asia/Jerusalem)', () => {
 
 
 
-  it('the appointments sources never use device-zone date APIs', () => {
-    const dir = join(__dirname, '..', '..', 'src', 'appointments');
+  it('the client-core sources never use device-zone date APIs', () => {
+    const dir = join(import.meta.dirname, '..', 'src');
     for (const f of readdirSync(dir)) {
       const text = readFileSync(join(dir, f), 'utf8');
       expect(text).not.toMatch(/toLocaleTimeString|getHours|getDate/);

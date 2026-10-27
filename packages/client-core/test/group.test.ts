@@ -1,10 +1,8 @@
-import { groupByDay } from '../../src/calendar/group';
-import { appt } from '../appointments/fixtures';
+import { expect, it } from 'vitest';
+import { groupByDay } from '../src/group.js';
 
-jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
-jest.mock('../../src/env', () => require('../screens/mocks').envMock);
 
-const a = (id: string, at: string) => appt(id, at) as never;
+const a = (id: string, at: string) => ({ id, starts_at: at }) as never;
 
 it('groups by the local start date in the order given, across midnight Asia/Jerusalem', () => {
   const out = groupByDay([

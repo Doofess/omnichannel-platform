@@ -239,6 +239,9 @@ importers:
       '@omni/booking-domain':
         specifier: workspace:*
         version: link:../../packages/booking-domain
+      '@omni/client-core':
+        specifier: workspace:*
+        version: link:../../packages/client-core
       '@omni/strings':
         specifier: workspace:*
         version: link:../../packages/strings
@@ -405,6 +408,21 @@ importers:
 
   packages/booking-domain:
     dependencies:
+      temporal-polyfill:
+        specifier: ^1.0.6
+        version: 1.0.6
+
+  packages/client-core:
+    dependencies:
+      '@omni/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@omni/api-contract':
+        specifier: workspace:*
+        version: link:../api-contract
+      '@omni/booking-domain':
+        specifier: workspace:*
+        version: link:../booking-domain
       temporal-polyfill:
         specifier: ^1.0.6
         version: 1.0.6

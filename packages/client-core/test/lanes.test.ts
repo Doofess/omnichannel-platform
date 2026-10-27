@@ -1,5 +1,6 @@
-import type { LayoutItem } from '../../src/appointments/layout';
-import { lanesOf } from '../../src/calendar/lanes';
+import { it, expect } from 'vitest';
+import type { LayoutItem } from '../src/layout.js';
+import { lanesOf } from '../src/lanes.js';
 
 const item = (id: string, top: number, height: number): LayoutItem => ({
   kind: 'appt',
