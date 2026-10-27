@@ -142,15 +142,15 @@
   - `isWorkoutKind` is unchanged (still false for consultant meetings);
   - the five error codes, the seven notice keys and their params (Fixed values).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `kinds.test.ts`:
     - `packageKindFor('consultant_meeting')` is `'counselling'`;
     - `isFundedKind` is true for all three kinds;
     - `isWorkoutKind('consultant_meeting')` is false.
   - `messages.test.ts`: each new key renders he/en with its params, with no `{` left. `counselling_low` gives different text for usable 1 and 0.
   - `funding.test.ts`: `selectFundingPackage(pkgs, date, 'counselling')` ignores personal packages.
-- [ ] **Step 2: Run** `npx -y pnpm@12.4.1 --filter @omni/booking-domain test`. Expected: the new cases FAIL.
-- [ ] **Step 3: Implement the domain and strings changes.**
+- [x] **Step 2: Run** `npx -y pnpm@12.4.1 --filter @omni/booking-domain test`. Expected: the new cases FAIL.
+- [x] **Step 3: Implement the domain and strings changes.**
   - Add the domain types, functions, codes and messages listed above.
   - Copy for the error codes:
     - `CONSULTANT_REQUIRED`: "צריך לבחור יועץ קבוע לפני קביעת ייעוץ כושר."
@@ -159,8 +159,8 @@
     - `COUPLE_REQUEST_CLOSED`: "הבקשה כבר לא פתוחה."
     - `COUPLE_REQUEST_ANSWERED`: "כבר נשלחה תשובה לבקשה הזו."
   - English: plain equivalents.
-- [ ] **Step 4: Run** the domain tests and `--filter @omni/strings test`. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(domain): counselling package kind, couple-request and consultant codes and notices`.
+- [x] **Step 4: Run** the domain tests and `--filter @omni/strings test`. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(domain): counselling package kind, couple-request and consultant codes and notices`.
 
 ### Task 2: Counselling funding in the database
 
@@ -177,14 +177,14 @@
   - insert policies letting a consultant insert `consultant_meeting` rows;
   - package insert and ledger read policies letting a receptionist insert/read `counselling` packages and their ledger rows only.
 
-- [ ] **Step 1: Write the failing DB tests:**
+- [x] **Step 1: Write the failing DB tests:**
   - `consultant meeting needs one counselling debit` (zero debits → `FUNDING_MISMATCH`; a personal-package debit → `FUNDING_MISMATCH`; one counselling debit → ok; one override → ok);
   - `legacy meeting moves and cancels without funding` (a row inserted with `unfunded_legacy = true` and no debit moves, then cancels with `cancel_return_credit` null; a non-legacy cancel without a return value fails the check);
   - `receptionist inserts counselling package, not personal`;
   - `receptionist reads counselling ledger only`;
   - `consultant may insert a consultant meeting`.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Write the migration.**
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Write the migration.**
   - Drop and re-add the kind check and the `couple_purchase_check` (`(kind = 'couples') = (couple_purchase_id IS NOT NULL)` still holds).
   - Add the column. Backfill `UPDATE app.appointments SET unfunded_legacy = true WHERE kind = 'consultant_meeting'`.
   - Then `CREATE OR REPLACE app.check_appointment_funding()`:
@@ -193,8 +193,8 @@
   - Re-add `appointments_cancel_fields_check` so that a return value is required for every funded kind except legacy rows.
   - A trigger keeps `unfunded_legacy` immutable after insert, and only `false` can be inserted.
   - Extend the RLS policies named above. Copy each existing policy's shape and change only the role/kind predicate.
-- [ ] **Step 4: Run** the DB tests. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(db): counselling packages fund consultant meetings`.
+- [x] **Step 4: Run** the DB tests. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(db): counselling packages fund consultant meetings`.
 
 ### Task 3: Consultant assignments in the database
 
@@ -209,16 +209,16 @@
   - insert is allowed to receptionist, consultant and manager;
   - select is allowed to the same roles, to the consultant named, and to the member for their own rows.
 
-- [ ] **Step 1: Write the failing DB tests:**
+- [x] **Step 1: Write the failing DB tests:**
   - `one open assignment per member`;
   - `closed rows immutable`;
   - `trainer cannot insert`;
   - `receptionist inserts`;
   - `non-consultant staff refused` (a trainer's staff id as consultant → error).
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Write the migration.**
-- [ ] **Step 4: Run** them. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(db): consultant assignments`.
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Write the migration.**
+- [x] **Step 4: Run** them. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(db): consultant assignments`.
 
 ### Task 4: Couple link requests in the database
 
@@ -248,7 +248,7 @@
       - The second confirmation re-checks ruling 7. It then performs the link exactly as `linkCouple` does (`apps/api/src/couples/link.ts:100-145`): the couples row with `linked_by_staff_id` = the requester, both `member_records.couple_id`, the audit row and outbox `couple.linked`. Finally it sets `state = 'linked'`, `couple_id`.
   - REVOKE from PUBLIC; GRANT EXECUTE to the API role used by `withActor` (copy from `20261025000150_couples_member_booking.sql`).
 
-- [ ] **Step 1: Write the failing DB tests:**
+- [x] **Step 1: Write the failing DB tests:**
   - `member confirms own side only`;
   - `second confirmation links`;
   - `decline closes`;
@@ -259,10 +259,10 @@
   - `trainer mismatch at completion writes nothing`;
   - `second open request for a member refused`;
   - `simultaneous confirmations link once`: park the first confirmation's transaction on the member lock with the existing helpers, run the second, then release. Assert one `app.couples` row and `state = 'linked'`.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Write the migration.**
-- [ ] **Step 4: Run** them. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(db): couple link requests confirmed by both members`.
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Write the migration.**
+- [x] **Step 4: Run** them. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(db): couple link requests confirmed by both members`.
 
 ### Task 5: Counselling in booking, cancelling, packages and notices (API)
 
@@ -286,7 +286,7 @@
     - `createPackage(branchId, memberId, body)`;
     - `extendPackageExpiry(branchId, memberId, packageId, body)`.
 
-- [ ] **Step 1: Write the failing API tests** (`counselling.test.ts`):
+- [x] **Step 1: Write the failing API tests** (`counselling.test.ts`):
   - `receptionist books counselling and one session is used`;
   - `consultant books counselling for another consultant`;
   - `member cannot book counselling`;
@@ -301,14 +301,14 @@
   - `counselling_low at 1 and 0` (worker run as in `couples-notices.test.ts`);
   - `receptionist creates counselling package, gets FORBIDDEN for personal`;
   - `member projection shows counselling_credit to receptionist and null to trainer`.
-- [ ] **Step 2: Run** `--filter @omni/api test -- counselling`. Expected: FAIL.
-- [ ] **Step 3: Implement the API changes.**
+- [x] **Step 2: Run** `--filter @omni/api test -- counselling`. Expected: FAIL.
+- [x] **Step 3: Implement the API changes.**
   - In `book.ts`, the single-member funding branch uses `packageKindFor(type.kind)` and runs for every `isFundedKind` kind except couples. It passes the kind to `memberPackages` and `selectFundingPackage`.
   - The consultant checks (ruling 6) run under the member lock, before funding.
   - `cancel.ts` treats a non-legacy consultant meeting like a trainer session for `return_credit`.
   - The worker's threshold path sends `counselling_low` for a counselling package.
-- [ ] **Step 4: Run** the API tests. Expected: PASS. Then run the api-client tests.
-- [ ] **Step 5: Run the full gate and commit** `feat(api): counselling sessions funded by packages`.
+- [x] **Step 4: Run** the API tests. Expected: PASS. Then run the api-client tests.
+- [x] **Step 5: Run the full gate and commit** `feat(api): counselling sessions funded by packages`.
 
 ### Task 6: Consultant assignment API
 
@@ -322,17 +322,17 @@
   - Routes `GET` and `POST /branches/:branch_id/members/:id/consultant-assignments` (receptionist, consultant, manager).
   - Event `member.consultant_reassigned` {member_id, from_staff_id, to_staff_id}, handled like `trainerReassigned` with the two `counselling_member_*` keys.
   - Client methods `consultantAssignments(branchId, memberId)` and `reassignConsultant(branchId, memberId, body)`.
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `receptionist assigns the first consultant`;
   - `reassign notifies old and new consultant`;
   - `trainer gets FORBIDDEN`;
   - `non-consultant staff id gets INVALID_REQUEST`;
   - `booked sessions stay with the old consultant`;
   - `version conflict`.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement the routes, handler, contract and client.**
-- [ ] **Step 4: Run** them. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(api): assigned consultant`.
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Implement the routes, handler, contract and client.**
+- [x] **Step 4: Run** them. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(api): assigned consultant`.
 
 ### Task 7: Couple request API
 
@@ -360,7 +360,7 @@
   - `myCoupleRequests`, `confirmCoupleRequest`, `declineCoupleRequest`;
   - `linkCouple` is removed.
 - All writes go through `runIdempotent`.
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `consultant creates request, both members notified`;
   - `second open request refused`;
   - `trainer mismatch at request time`;
@@ -372,10 +372,10 @@
   - `trainer reassigned while open: final confirm COUPLE_TRAINER_MISMATCH, request still open`;
   - `member sees only own requests`;
   - `POST /couples is gone (404)`.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement the routes, worker handlers, contract, client and test helper.** Then update the existing couples tests to use `linkViaRequest`.
-- [ ] **Step 4: Run** the whole API suite. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(api): couples link requests confirmed by both members`.
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Implement the routes, worker handlers, contract, client and test helper.** Then update the existing couples tests to use `linkViaRequest`.
+- [x] **Step 4: Run** the whole API suite. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(api): couples link requests confirmed by both members`.
 
 ### Task 8: Phone — packages section and assigned consultant on the member page
 
@@ -401,17 +401,17 @@
   - price per session in ₪ (optional; sent as agorot).
   - Couples are offered only when the member has a live partner, and the sheet says both partners get the package.
 - **ConsultantSheet:** opened from a "יועץ קבוע" row under the trainer row. A consultant picker and a required reason, using the ReassignSheet pattern and D238 rule 3.
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `receptionist sees counselling block only, with add button`;
   - `trainer sees no counselling block`;
   - `add package sends agorot and default expiry`;
   - `missing count shows red line, no request`;
   - `manager sees extend expiry`;
   - `consultant sheet requires a reason and sends reassign`.
-- [ ] **Step 2: Run** `npx jest test/members` from `apps/mobile`. Expected: FAIL.
-- [ ] **Step 3: Implement the four components and the member page changes.**
-- [ ] **Step 4: Run** the mobile suite. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(mobile): packages section and assigned consultant`.
+- [x] **Step 2: Run** `npx jest test/members` from `apps/mobile`. Expected: FAIL.
+- [x] **Step 3: Implement the four components and the member page changes.**
+- [x] **Step 4: Run** the mobile suite. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(mobile): packages section and assigned consultant`.
 
 ### Task 9: Phone — counselling booking and cancelling, and member counts
 
@@ -427,11 +427,11 @@
 - **Session counts:** the form shows the member's sessions left for the chosen kind. At zero, managers get the existing override-reason field; others see the `NO_CREDIT` copy before sending.
 - **CancelSheet:** offers the return switch for a consultant meeting unless `unfunded_legacy`.
 - **Member Home:** shows "ייעוץ כושר: נשארו X" next to the workout counts when X > 0 or a counselling package exists.
-- [ ] **Step 1: Write the failing tests**, one per behaviour line above.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the mobile suite. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(mobile): counselling booking and cancelling`.
+- [x] **Step 1: Write the failing tests**, one per behaviour line above.
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the mobile suite. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(mobile): counselling booking and cancelling`.
 
 ### Task 10: Phone — couples link requests
 
@@ -455,11 +455,11 @@
   - after an answer, the D238 window and a refetch;
   - an error answer shows its catalog text in the card and leaves the card in place.
 - **Inbox:** tapping `couple_link_request` opens Home.
-- [ ] **Step 1: Write the failing tests**, one per behaviour line above, including `closed request error leaves card with text`.
-- [ ] **Step 2: Run** them. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** the mobile suite. Expected: PASS.
-- [ ] **Step 5: Run the full gate and commit** `feat(mobile): couples link requests and member confirmation`.
+- [x] **Step 1: Write the failing tests**, one per behaviour line above, including `closed request error leaves card with text`.
+- [x] **Step 2: Run** them. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** the mobile suite. Expected: PASS.
+- [x] **Step 5: Run the full gate and commit** `feat(mobile): couples link requests and member confirmation`.
 
 ### Task 11: Walkthrough, docs, PR
 
@@ -474,13 +474,13 @@
   - this plan's checkboxes.
 - Modify: seed/walkthrough scripts that name the consultant type.
 
-- [ ] **Step 1: Seed and walk through on the Android emulator** (API + Metro).
+- [x] **Step 1: Seed and walk through on the Android emulator** (API + Metro).
   - **Receptionist:** assign a consultant, add a counselling package, book counselling (assigned, then another consultant with the warning), cancel with return.
   - **Manager:** zero-credit override.
   - **Consultant:** create a couple request.
   - **Members:** member A confirms on Home; member B declines → a new request → both confirm → the couples booking works.
   - **Desk:** a receptionist records a desk answer.
   - Note each finding and fix it before continuing.
-- [ ] **Step 2: Run the full gate** with Metro/API/emulator stopped. Quote the counts.
-- [ ] **Step 3: Update the docs and commit** `docs: plan 21 built, walkthrough, D240-D245 notes`.
+- [x] **Step 2: Run the full gate** with Metro/API/emulator stopped. Quote the counts.
+- [x] **Step 3: Update the docs and commit** `docs: plan 21 built, walkthrough, D240-D245 notes`.
 - [ ] **Step 4: Push and open the PR** with base `feat/ux-pass`, no auto-merge. List the rulings in the body.

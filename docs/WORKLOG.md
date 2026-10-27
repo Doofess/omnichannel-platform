@@ -853,3 +853,30 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next action:** push `feat/ux-pass` and open the PR with base `feat/appointment-actions`, no auto-merge. After 2026-11-01, merge #29 → #30 → #31 → #32 → plan 20 in order once CI runs. Plan 21 builds D240/D241.
 
 **Branch/commit state:** `feat/ux-pass` at this docs commit, pushed with the PR.
+
+## 2026-10-27 — Claude: plan 21 counselling packages, assigned consultant and couples link confirmation built
+
+**Date/time and timezone:** 2026-10-26 to 2026-10-27, Asia/Jerusalem.
+
+**Agent / task / branch / starting commit:** Claude, plan 21 ([plan](superpowers/plans/2026-10-27-packages-and-links.md)), `feat/packages-links` (worktree C:\dev\omni-wt-pkg), stacked on plan 20 (`feat/ux-pass`, PR #33), from `3cbeaa4`.
+
+**Purpose:** D240/D242 fitness counselling as the consultant meeting funded by a third package kind, D245 assigned consultant, D241/D243 couples links that both members confirm, and D244 one packages section on the phone.
+
+**Changed files:** `supabase/migrations/20261027000100` to `...000600` (counselling funding and `appointments.unfunded_legacy`, `consultant_assignments`, `couple_link_requests` and the answer function, the consultant-reassigned outbox policy, the member request definer, override returns by receptionist and consultant); `apps/api` (booking, cancel, packages, members, consultants, couple requests, worker handlers, routes `couple-requests.ts` and `members.ts`); `packages/booking-domain`, `api-contract`, `api-client` and `strings` (kind, codes, notice keys, copy); `apps/mobile` (packages section, add and extend sheets, consultant sheet, counselling booking form and other-consultant sheet, cancel and override sheets, Home link-request card, desk answer row, inbox refetch, whole-row switches); this plan's checkboxes; `docs/DECISIONS.md` (implementation notes), `docs/pilot/DATA_MODEL_AND_API.md`, `docs/STATUS.md`, this entry and `FILE_MANIFEST.json`. `docs/API.md` and `README.md` list no couples or package routes or plan list, so they are unchanged. Commits `92fa2b7` to `55164c6` (14 plan and code commits) plus this docs commit.
+
+**Decisions and their source/status:** D240-D245 are explicit user requirements and answers (2026-10-26 and 2026-10-27, recorded in DECISIONS.md before the build, recommended options chosen for the follow-ups). The plan rulings and the review rulings are Claude rulings, not user-confirmed; they are in `.superpowers/sdd/2026-10-27-packages-and-links/progress.md` (git-ignored) and will be listed in the PR body. DECISIONS.md carries the implementation notes.
+
+**Verification:** final fix-pass run on 2026-10-27: typecheck ok; db 897; api 1208 passed + 3 skipped; domain 381; mobile 629 (74 suites); hooks 191, 0 fail. Two earlier full-gate stalls in the API suite (member-packages, standing-series-routes) were environmental: a stale `wslrelay` PID in front of the Postgres port gave CONNECT_TIMEOUT; stopped by PID, the next run was clean. Opus whole-branch review: no Critical; Important I1 (receptionist or provider consultant could not cancel an override-funded counselling meeting), I2 (`GET /availability` ignored counselling funding), I3 (no test for moving a legacy meeting; a gap, not a bug) and the Home card member errors, all fixed test-first. Android emulator walkthrough (local stack, synthetic users): 5 flows pass, no blockers (receptionist assigns a consultant, adds a counselling package, books and cancels with return; manager override at zero; consultant creates a link request; members confirm and decline, a new request, couples booking works; desk answer). Its findings F1-F4 were fixed in the fix pass (counselling copy said "אימון", couple request other side always in the slash form, switches 27 dp, inbox stale until restart); cosmetics are deferred below. Not walked: withdraw, the expiry path, light mode and English, iOS (no Mac), real push.
+
+**Manual and deploy steps:**
+- On staging and production rename the consultant-meeting appointment type to "ייעוץ כושר" by hand (branch data; no repository seed names the type).
+- Deploy order: apply migration `20261027000100` together with the API deploy; the old API's consultant inserts fail `FUNDING_MISMATCH` against the new guard.
+- Counselling counts and the assigned consultant join the D227 later-importer list (with the couples columns and the plan 14 columns).
+
+**Deferred minors:** the decline notice to the other member and the member page partner label use the slash form; `inbox.openMember` copy is masculine only and `feedback.linked` is unused; Home card buttons stay live after CLOSED or ANSWERED until refocus; desk decline and withdraw have no confirm window; `reassignConsultant` does not lowercase the consultant id (mirrors `reassignTrainer`); counselling rows are visible to trainers at the database level (as personal packages today); unused `app_worker` grant and policy on `couple_link_requests`; first assignment is worded "שינוי"/"הוחלף" and the Hebrew "ל" runs into Latin names; write feedback omits what changed; no waiting state on Home after a member confirms; the cancel sheet offers the return switch for an override booking; unlabeled chip row, the calendar lands on another consultant after booking, the link list includes the member herself, "מתוך חבילה" unnamed, no hint on the couples card when unlinked.
+
+**Unresolved questions:** none new for the user. Whether availability should report other-consultant confirmation (ruling: no) and whether an assignment to a revoked consultant should be cleared (ruling: it stays, bookings warn) are Claude rulings the user may overturn.
+
+**Next action:** push `feat/packages-links` and open the PR with base `feat/ux-pass`, no auto-merge (the user does this). After 2026-11-01 merge #29 -> #30 -> #31 -> #32 -> #33 -> plan 21 in order once CI runs. Then plan 22 (D210/D214 colours, D212 holidays).
+
+**Branch/commit state:** `feat/packages-links` at this docs commit, not pushed.
