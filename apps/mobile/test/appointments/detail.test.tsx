@@ -111,11 +111,23 @@ it('cancel sends reason, confirmed true and return_credit true by default for a 
   );
 });
 
-it('cancel of a consultant meeting sends no return_credit and shows no switch', async () => {
+it('cancel of a funded consultant meeting offers the return switch, on by default', async () => {
   mockApi.cancelAppointment.mockResolvedValue(appt('a1', START, { status: 'cancelled', version: 2 }));
   await openCancel({ provider: { staff_id: 's1', display_name: 'Noa', kind: 'consultant' } });
+  expect(await screen.findByTestId('cancel-return-credit')).toBeTruthy();
+  expect(screen.getByText(he('appointments.returnCounselling'))).toBeTruthy();
+  await fireEvent.changeText(screen.getByTestId('cancel-reason'), 'sick');
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  await waitFor(() => expect(mockApi.cancelAppointment).toHaveBeenCalled());
+  expect(mockApi.cancelAppointment.mock.calls[0][2]).toEqual({ expected_version: 1, confirmed: true, reason: 'sick', return_credit: true });
+});
+
+it('cancel of a legacy consultant meeting sends no return_credit and shows no switch', async () => {
+  mockApi.cancelAppointment.mockResolvedValue(appt('a1', START, { status: 'cancelled', version: 2 }));
+  await openCancel({ provider: { staff_id: 's1', display_name: 'Noa', kind: 'consultant' }, unfunded_legacy: true });
+  await screen.findByTestId('cancel-reason');
   expect(screen.queryByTestId('cancel-return-credit')).toBeNull();
-  await fireEvent.changeText(await screen.findByTestId('cancel-reason'), 'sick');
+  await fireEvent.changeText(screen.getByTestId('cancel-reason'), 'sick');
   await fireEvent.press(screen.getByTestId('cancel-confirm'));
   await waitFor(() => expect(mockApi.cancelAppointment).toHaveBeenCalled());
   expect(mockApi.cancelAppointment.mock.calls[0][2]).toEqual({ expected_version: 1, confirmed: true, reason: 'sick' });

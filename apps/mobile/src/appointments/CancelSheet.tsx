@@ -19,7 +19,7 @@ import { useSubmit } from './useSubmit';
 
 /**
  * Cancel with a required reason (ruling 10). Workout kinds can return the workout, on by default (D105/D131);
- * consultant meetings send no `return_credit`. A VERSION_CONFLICT refetches the appointment, so the next press sends the
+ * funded consultant meetings (counselling) can too; a legacy one sends no `return_credit`. A VERSION_CONFLICT refetches the appointment, so the next press sends the
  * new version; the typed reason stays.
  */
 export function CancelSheet({
@@ -45,7 +45,10 @@ export function CancelSheet({
   const [reasonError, setReasonError] = useState(false);
   const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [returnCredit, setReturnCredit] = useState(true);
+  // A workout, or a funded counselling meeting (plan 21): a legacy meeting took nothing, so it has nothing to return.
   const workout = appt.provider.kind === 'trainer';
+  const counselling = appt.provider.kind === 'consultant' && !appt.unfunded_legacy;
+  const returnable = workout || counselling;
 
   const { submit, pending, error, reset } = useSubmit<CancelBody, Appointment>(async (body, m) => {
     try {
@@ -76,7 +79,7 @@ export function CancelSheet({
       expected_version: appt.version,
       confirmed: true,
       reason: trimmed,
-      ...(workout ? { return_credit: returnCredit } : {}),
+      ...(returnable ? { return_credit: returnCredit } : {}),
     };
     const done = await submit(body);
     if (!done) return;
@@ -106,14 +109,14 @@ export function CancelSheet({
         multiline
         testID="cancel-reason"
       />
-      {workout ? (
+      {returnable ? (
         <View style={styles.row}>
-          <Text style={styles.grow}>{t('appointments.returnCredit')}</Text>
+          <Text style={styles.grow}>{t(counselling ? 'appointments.returnCounselling' : 'appointments.returnCredit')}</Text>
           <Switch
             testID="cancel-return-credit"
             value={returnCredit}
             onValueChange={setReturnCredit}
-            accessibilityLabel={t('appointments.returnCredit')}
+            accessibilityLabel={t(counselling ? 'appointments.returnCounselling' : 'appointments.returnCredit')}
           />
         </View>
       ) : null}

@@ -22,9 +22,11 @@ import { PeriodHeader } from '../ui/PeriodHeader';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
+import { ConsultantSheet } from '../members/ConsultantSheet';
 import { useMember } from '../members/queries';
 import { MemberSearch } from './MemberSearch';
 import { OverlapSheet } from './OverlapSheet';
+import { OtherConsultantSheet } from './OtherConsultantSheet';
 import { OverrideSheet } from './OverrideSheet';
 import { ProviderPicker, useProviderChoice } from './ProviderPicker';
 import { apptKeys, invalidateBooking, keepOtherWeek, useAppointmentTypes } from './queries';
@@ -41,23 +43,26 @@ const SLOT_GONE = new Set(['SLOT_UNAVAILABLE', 'OUTSIDE_AVAILABILITY', 'PROVIDER
 // credit_override for these two only: an expired package blocks new bookings for everyone (D115, D138).
 const FUNDING = new Set(['NO_CREDIT', 'PARTNER_NO_CREDIT']);
 const OVERLAP = 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED';
+const OTHER_CONSULTANT = 'CONSULTANT_CONFIRMATION_REQUIRED';
 
-/** The types a role may book (rulings 6 and 8). A receptionist books consultant meetings only, never couples. */
+/** The types a role may book (rulings 6 and 8; plan 21 ruling 3). A receptionist books consultant meetings only, never couples. */
 export function typesForRole(types: readonly AppointmentType[], role: ActingRole): AppointmentType[] {
   const kinds: string[] =
-    role === 'trainer' || role === 'consultant'
+    role === 'trainer'
       ? ['trainer_session', 'couples_session']
-      : role === 'receptionist'
-        ? ['consultant_meeting']
-        : role === 'manager'
-          ? ['trainer_session', 'couples_session', 'consultant_meeting']
-          : [];
+      : role === 'consultant'
+        ? ['trainer_session', 'couples_session', 'consultant_meeting']
+        : role === 'receptionist'
+          ? ['consultant_meeting']
+          : role === 'manager'
+            ? ['trainer_session', 'couples_session', 'consultant_meeting']
+            : [];
   return types.filter((x) => x.enabled && kinds.includes(x.kind));
 }
 
-type Step = 'none' | 'confirm' | 'overlap' | 'override';
+type Step = 'none' | 'confirm' | 'overlap' | 'override' | 'other';
 // What was added to the body after a first answer. It belongs to one body only, so it carries that body's key.
-type Extras = { key: string; overlap?: string | undefined; reason?: string | undefined };
+type Extras = { key: string; overlap?: string | undefined; reason?: string | undefined; other?: true | undefined };
 
 const safeDate = (iso: string | undefined): PlainDate | null => {
   if (!iso) return null;
@@ -128,7 +133,7 @@ function Loaded({
   const typeName = (x: AppointmentType) => (lang === 'he' ? x.name_he : (x.name_en ?? x.name_he));
 
   // ---- provider: the ones that can take this kind of type; a trainer is locked to themselves
-  const choice = useProviderChoice(role, ownStaffId);
+  const choice = useProviderChoice(role, ownStaffId, true);
   const wantedKind = type?.kind === 'consultant_meeting' ? 'consultant' : 'trainer';
   const candidates = useMemo(
     () =>
@@ -142,22 +147,27 @@ function Loaded({
   // From the member page a workout is booked with that member's assigned trainer, unless a provider was named.
   const preset = useMember(memberId ?? '', memberId !== undefined);
   const memberTrainer = wantedKind === 'trainer' ? (preset.data?.assigned_trainer?.staff_id ?? null) : null;
+  // A counselling meeting goes to the member's assigned consultant, unless a provider was named (plan 21, ruling 6).
+  const [picked, setPicked] = useState<{ member: Member; scope: string } | null>(null);
+  const memberConsultant =
+    wantedKind === 'consultant' ? ((picked?.member ?? preset.data)?.assigned_consultant?.staff_id ?? null) : null;
   const providerId = choice.locked
     ? ownStaffId
     : listed(pickedProvider)
       ? pickedProvider
       : listed(memberTrainer)
         ? memberTrainer
-        : listed(choice.providerId)
-          ? choice.providerId
-          : (candidates[0]?.id ?? null);
+        : listed(memberConsultant)
+          ? memberConsultant
+          : listed(choice.providerId)
+            ? choice.providerId
+            : (candidates[0]?.id ?? null);
   const providerName = candidates.find((p) => p.id === providerId)?.display_name ?? (choice.locked ? ownName : null) ?? '';
 
   // ---- member: a trainer session lists that trainer's trainees only, so a pick belongs to the list it came from
   const couples = type?.kind === 'couples_session';
   const trainerFilter = type?.kind === 'trainer_session' || couples ? providerId : null;
   const scope = `${trainerFilter ?? ''}${couples ? '|couples' : ''}`;
-  const [picked, setPicked] = useState<{ member: Member; scope: string } | null>(null);
   // Ruling 5: a pick survives a type or provider change when the member still fits it; otherwise it is dropped and
   // the line says why until the next pick. A consultant meeting takes any member.
   const fits = (m: Member): boolean =>
@@ -276,8 +286,30 @@ function Loaded({
     onJump: goWeek,
   });
 
+  // ---- the member's sessions left for the chosen kind (plan 21): null where the viewer may not see that figure
+  const kindCredit = member
+    ? type?.kind === 'consultant_meeting'
+      ? member.counselling_credit
+      : couples
+        ? member.couples_credit
+        : type?.kind === 'trainer_session'
+          ? member.credit
+          : null
+    : null;
+  const leftText = kindCredit
+    ? type?.kind === 'consultant_meeting'
+      ? t('member.counsellingLeft', { n: kindCredit.available })
+      : couples
+        ? t('member.couplesLeft', { n: kindCredit.available })
+        : t('appointments.workoutsLeft', { n: kindCredit.available })
+    : null;
+  const atZero = kindCredit !== null && kindCredit.available === 0;
+  const needsConsultant = type?.kind === 'consultant_meeting' && member !== null && member.assigned_consultant === null;
+  const [consultantOpen, setConsultantOpen] = useState(false);
+
   // ---- submit
   const [view, setView] = useState<Step>('none');
+  const [otherAssigned, setOtherAssigned] = useState<string | null>(null);
   const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string } | null>(null);
   const [extras, setExtras] = useState<Extras | null>(null);
   const [offerOverride, setOfferOverride] = useState(false);
@@ -292,6 +324,7 @@ function Loaded({
     ...base!,
     ...(ex?.overlap ? { overlap_confirmation: ex.overlap } : {}),
     ...(ex?.reason ? { credit_override: { reason: ex.reason } } : {}),
+    ...(ex?.other ? { other_consultant_confirmed: true as const } : {}),
   });
 
   const { submit, pending, error, reset } = useSubmit<BookBody, Appointment>(async (body, m) => {
@@ -308,6 +341,9 @@ function Loaded({
         } else if (e.code === OVERLAP && e.overlapConfirmation) {
           setOverlap({ conflicts: e.conflicts, token: e.overlapConfirmation });
           setView('overlap');
+        } else if (e.code === OTHER_CONSULTANT) {
+          setOtherAssigned(e.assignedConsultant?.display_name ?? null);
+          setView('other');
         } else if (FUNDING.has(e.code) && role === 'manager') {
           setOfferOverride(true);
           setView((v) => (v === 'overlap' ? 'confirm' : v));
@@ -327,7 +363,7 @@ function Loaded({
     success(t('feedback.booked'), whenLines(done, { provider: true }));
   };
 
-  const shownError = error && !(isApiProblem(error) && error.code === OVERLAP) ? error : null;
+  const shownError = error && !(isApiProblem(error) && (error.code === OVERLAP || error.code === OTHER_CONSULTANT)) ? error : null;
   const banner = shownError ? <Banner kind="error" message={errorText(shownError)} testID="book-error" /> : null;
 
   const closeAll = () => {
@@ -336,6 +372,7 @@ function Loaded({
     setOverlap(null);
     setExtras(null);
     setOfferOverride(false);
+    setOtherAssigned(null);
   };
 
   const summary =
@@ -405,6 +442,21 @@ function Loaded({
         )
       ) : null}
 
+      {leftText ? <Text testID="book-sessions-left">{leftText}</Text> : null}
+      {needsConsultant ? (
+        <View style={styles.gap}>
+          <Banner kind="info" message={errorText('CONSULTANT_REQUIRED')} testID="book-consultant-required" />
+          <Button
+            title={t('booking.chooseConsultant')}
+            variant="secondary"
+            onPress={() => setConsultantOpen(true)}
+            testID="book-choose-consultant"
+          />
+        </View>
+      ) : null}
+      {member && atZero && role !== 'manager' && !reasons.includes('NO_CREDIT') ? (
+        <Banner kind="info" message={errorText('NO_CREDIT')} testID="book-no-credit" />
+      ) : null}
       {member
         ? reasons.map((code) => <Banner key={code} kind="info" message={errorText(code)} testID="book-ineligible" />)
         : null}
@@ -470,7 +522,7 @@ function Loaded({
             loading={pending}
             testID="book-confirm"
           />
-          {role === 'manager' && offerOverride ? (
+          {role === 'manager' && (offerOverride || atZero) ? (
             <Button
               title={t('appointments.overrideOffer')}
               variant="secondary"
@@ -490,9 +542,39 @@ function Loaded({
           banner={banner}
           onClose={closeAll}
           onConfirm={() => {
-            const ex: Extras = { key: baseKey, overlap: overlap.token, reason: active?.reason };
+            const ex: Extras = { key: baseKey, overlap: overlap.token, reason: active?.reason, other: active?.other };
             setExtras(ex);
             void run(ex);
+          }}
+        />
+      ) : null}
+      {view === 'other' && member ? (
+        <OtherConsultantSheet
+          member={member.display_name}
+          assigned={otherAssigned || member.assigned_consultant?.display_name || ''}
+          chosen={providerName}
+          pending={pending}
+          banner={banner}
+          onClose={closeAll}
+          onConfirm={() => {
+            const ex: Extras = { key: baseKey, overlap: active?.overlap, reason: active?.reason, other: true };
+            setExtras(ex);
+            void run(ex);
+          }}
+        />
+      ) : null}
+      {member && needsConsultant ? (
+        <ConsultantSheet
+          member={member}
+          visible={consultantOpen}
+          onClose={() => setConsultantOpen(false)}
+          onDone={() => {
+            setConsultantOpen(false);
+            // The picked member is a copy: read the assignment (and version) the sheet just wrote.
+            void api
+              .member(branchId, member.id, role)
+              .then((m) => setPicked({ member: m, scope }))
+              .catch(() => undefined);
           }}
         />
       ) : null}
@@ -507,7 +589,7 @@ function Loaded({
             setView('confirm');
           }}
           onConfirm={(reason) => {
-            const ex: Extras = { key: baseKey, overlap: active?.overlap, reason };
+            const ex: Extras = { key: baseKey, overlap: active?.overlap, reason, other: active?.other };
             setExtras(ex);
             void run(ex);
           }}

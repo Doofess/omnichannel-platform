@@ -30,6 +30,9 @@ function WorkoutsLeft() {
       {member?.couple_id != null && member.couples_credit ? (
         <Text>{t('member.couplesLeft', { n: member.couples_credit.available })}</Text>
       ) : null}
+      {member?.counselling_credit && (member.counselling_credit.available > 0 || member.counselling_credit.expired_unused > 0) ? (
+        <Text testID="home-counselling-left">{t('member.counsellingLeft', { n: member.counselling_credit.available })}</Text>
+      ) : null}
     </>
   );
 }

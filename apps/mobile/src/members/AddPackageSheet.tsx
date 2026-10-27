@@ -112,7 +112,7 @@ export function AddPackageSheet({
 }) {
   const api = useApi();
   const qc = useQueryClient();
-  const { t } = useLocale();
+  const { t, tAbout } = useLocale();
   const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
@@ -197,7 +197,7 @@ export function AddPackageSheet({
       ) : null}
       {needsTrainer ? (
         <View style={styles.gap}>
-          <Text>{t('packages.firstTrainer')}</Text>
+          <Text>{tAbout(member.form_of_address, 'packages.firstTrainer')}</Text>
           <View style={styles.row}>
             {trainers.map((p) => (
               <Chip

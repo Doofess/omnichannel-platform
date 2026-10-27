@@ -207,8 +207,8 @@ it("role switch resets the picker to that role's stored choice", async () => {
   expect(calendarCallsFor('member')).toHaveLength(0);
 });
 
-it('a consultant on their own calendar sees free time but gets no booking from it; a trainer they pick does', async () => {
-  // Consultants book trainer sessions only (D103); consultant meetings are booked by reception and managers.
+it('a consultant books from their own calendar (counselling) and from a trainer they pick', async () => {
+  // Consultants book trainer sessions (D103) and, since plan 21 (ruling 3), counselling meetings.
   await AsyncStorage.setItem('acting-role', 'consultant');
   mockApi.providers.mockResolvedValue([prov(OWN, 'Me', 'consultant'), prov('t1', 'Noa', 'trainer')]);
   const tomorrow = addDays(today, 1);
@@ -217,9 +217,8 @@ it('a consultant on their own calendar sees free time but gets no booking from i
   await screen.findByTestId('provider-t1');
   await openTomorrow();
   await waitFor(() => expect(screen.getByText(he('appointments.free'))).toBeTruthy());
-  expect(screen.queryByTestId('add-booking')).toBeNull();
-  expect(screen.getByTestId('free-p1:0').props.onClick).toBeUndefined();
-  expect(screen.getByTestId('free-p1:0').props.accessibilityRole).not.toBe('button');
+  expect(await screen.findByTestId('add-booking')).toBeTruthy();
+  expect(screen.getByTestId('free-p1:0').props.accessibilityRole).toBe('button');
   await fireEvent.press(screen.getByTestId('provider-t1'));
   expect(await screen.findByTestId('add-booking')).toBeTruthy();
 });

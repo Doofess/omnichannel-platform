@@ -40,6 +40,8 @@ export function providerKindFor(role: ActingRole, provider: Provider | undefined
 export function useProviderChoice(
   role: ActingRole | null,
   ownStaffId: string | null,
+  // The booking form chooses among every consultant (plan 21, ruling 3); the calendar keeps a consultant to themselves and the trainers.
+  allConsultants = false,
 ): { providers: Provider[]; providerId: string | null; setProviderId: (id: string) => void; locked: boolean } {
   const api = useApi();
   const branchId = pilotBranchId();
@@ -68,8 +70,8 @@ export function useProviderChoice(
 
   const providers = useMemo(() => {
     const all = list.data ?? [];
-    return role === 'consultant' ? all.filter((p) => p.id === ownStaffId || hasProfile(p, 'trainer')) : all;
-  }, [list.data, role, ownStaffId]);
+    return role === 'consultant' && !allConsultants ? all.filter((p) => p.id === ownStaffId || hasProfile(p, 'trainer')) : all;
+  }, [list.data, role, ownStaffId, allConsultants]);
 
   const setProviderId = useCallback(
     (id: string) => {
