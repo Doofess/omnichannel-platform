@@ -74,6 +74,9 @@ const WORKER_WRITTEN = [
 // (desk-verification.test.ts asserts it).
 const FUNCTION_ONLY = ['desk_verification_requests'] as const;
 
+// plan 22: shared reference data, readable by every app_api session, written by nobody (observances.test.ts covers it).
+const GLOBAL_READ_ONLY = ['observances'] as const;
+
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [
   'branch_opening_hours',
@@ -299,6 +302,7 @@ describe('rls structure: every app table', () => {
       ...SCOPE_ACCOUNT,
       ...SCOPE_BRANCH,
       ...FUNCTION_ONLY,
+      ...GLOBAL_READ_ONLY,
     ].sort();
     expect(classified).toEqual(await appTables());
 
@@ -323,6 +327,10 @@ describe('rls structure: every app table', () => {
       return [['ctx_org', 'ctx_branch'], ['ctx_account']];
     };
     for (const t of await appTables()) {
+      if ((GLOBAL_READ_ONLY as readonly string[]).includes(t)) {
+        expect(forTable(t).map((p) => p['cmd']), `${t} policies`).toEqual(['SELECT']);
+        continue;
+      }
       if ((FUNCTION_ONLY as readonly string[]).includes(t)) {
         expect(forTable(t), `${t} has a policy`).toHaveLength(0);
         continue;
@@ -395,7 +403,7 @@ describe('no context', () => {
 
     expect(await asApiRaw((tx) => count(tx, 'select count(*)::int as n from app.appointments'))).toBe(0);
     // every table, with and without the (empty) context settings
-    for (const t of (await appTables()).filter((x) => !(FUNCTION_ONLY as readonly string[]).includes(x))) {
+    for (const t of (await appTables()).filter((x) => !(FUNCTION_ONLY as readonly string[]).includes(x) && !(GLOBAL_READ_ONLY as readonly string[]).includes(x))) {
       expect(await asApiRaw((tx) => count(tx, `select count(*)::int as n from app.${t}`)), t).toBe(0);
       expect(
         await asApi({ orgId: '', branchId: '', actor: ghost() }, (tx) => count(tx, `select count(*)::int as n from app.${t}`)),
@@ -624,6 +632,10 @@ describe('roles and grants', () => {
       const t = r['t'] as string;
       if ((FUNCTION_ONLY as readonly string[]).includes(t)) {
         expect(r, t).toMatchObject({ sel: false, ins: false, upd: false, del: false, trunc: false, refs: false, trg: false });
+        continue;
+      }
+      if ((GLOBAL_READ_ONLY as readonly string[]).includes(t)) {
+        expect(r, t).toMatchObject({ sel: true, ins: false, upd: false, del: false, trunc: false, refs: false, trg: false });
         continue;
       }
       const appendOnly = (APPEND_ONLY as readonly string[]).includes(t);
