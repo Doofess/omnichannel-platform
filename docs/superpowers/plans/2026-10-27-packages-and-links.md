@@ -483,4 +483,4 @@
   - Note each finding and fix it before continuing.
 - [x] **Step 2: Run the full gate** with Metro/API/emulator stopped. Quote the counts.
 - [x] **Step 3: Update the docs and commit** `docs: plan 21 built, walkthrough, D240-D245 notes`.
-- [ ] **Step 4: Push and open the PR** with base `feat/ux-pass`, no auto-merge. List the rulings in the body.
+- [x] **Step 4: Push and open the PR** with base `feat/ux-pass`, no auto-merge. List the rulings in the body.
