@@ -1350,8 +1350,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 57806,
-      "sha256": "3ca86158de661c06413e9c1d603d14cb0301c54a6572d10528d8666f8518dbb8"
+      "bytes": 57973,
+      "sha256": "0af38e3086030069df6ac4ca24f2a39ac659a4c426af31c4bf160e0971712ce6"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
