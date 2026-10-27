@@ -1705,8 +1705,8 @@
     },
     {
       "path": "apps/mobile/src/theme/tokens.ts",
-      "bytes": 1352,
-      "sha256": "0ab8d5f97544a357a5591449fbacbca0ebe1a875c3dda2b79898b5b2e579d4e1"
+      "bytes": 1778,
+      "sha256": "c3d8c1764bbfc57d5ec1dde98c957ddfbf3b59c2324b57f5423756f2c554b951"
     },
     {
       "path": "apps/mobile/src/ui/Banner.tsx",

@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from
 import { Temporal } from 'temporal-polyfill';
 import { PILOT_TIME_ZONE } from '@omni/booking-domain';
 import { END_HOUR, START_HOUR } from '../appointments/DayTimeline';
+import { look } from '../appointments/colour';
 import { layoutDay } from '../appointments/layout';
 import { formatRange, formatTime, todayLocal, type PlainDate } from '../appointments/time';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -25,7 +26,6 @@ const MIN_BLOCK = 32; // the shortest a block is drawn, so a half-hour session i
 const TOUCH_TARGET = 44;
 
 /** The type colour as a 16% tint; anything that is not #RRGGBB falls back to the surface. */
-const tint16 = (color: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(color) ? `${color}29` : fallback);
 
 function currentTop(): number {
   const now = Temporal.Now.instant().toZonedDateTimeISO(PILOT_TIME_ZONE);
@@ -156,6 +156,7 @@ export function WeekGrid({
                   viewer === 'member'
                     ? (a.provider.display_name ?? '')
                     : [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ');
+                const { cancelled, fill, bar } = look(colors, a);
                 const height = Math.max(item.height, MIN_BLOCK);
                 // The block grows down from its start time; the touch area reaches 44 px for a short one.
                 const slop = Math.max(0, Math.ceil((TOUCH_TARGET - height) / 2));
@@ -164,7 +165,9 @@ export function WeekGrid({
                     key={item.id}
                     testID={`week-appt-${item.id}`}
                     accessibilityRole="button"
-                    accessibilityLabel={[typeName, formatRange(a.starts_at, a.ends_at), who].filter(Boolean).join(', ')}
+                    accessibilityLabel={[typeName, formatRange(a.starts_at, a.ends_at), who, cancelled ? t('appointments.cancelled') : null]
+                      .filter(Boolean)
+                      .join(', ')}
                     onPress={() => onAppt(item.id)}
                     hitSlop={{ top: slop, bottom: slop }}
                     style={[
@@ -174,13 +177,14 @@ export function WeekGrid({
                         height,
                         start: `${(lane / lanes) * 100}%`,
                         width: `${100 / lanes}%`,
-                        backgroundColor: tint16(a.type.color, colors.surface),
-                        borderStartColor: a.type.color,
+                        backgroundColor: fill,
+                        borderStartColor: bar,
+                        borderStyle: cancelled ? 'dashed' : 'solid',
                       },
                     ]}
                   >
                     {item.height >= TIME_MIN_HEIGHT ? (
-                      <Text style={styles.time} numberOfLines={1}>
+                      <Text style={[styles.time, cancelled && styles.struck]} numberOfLines={1}>
                         <Ltr>{formatTime(a.starts_at)}</Ltr>
                       </Text>
                     ) : null}
@@ -220,10 +224,11 @@ const styles = StyleSheet.create({
   block: {
     position: 'absolute',
     borderRadius: radius.s,
-    borderStartWidth: 3,
+    borderStartWidth: 4,
     paddingHorizontal: 2,
     overflow: 'hidden',
   },
   time: { fontWeight: '700', fontSize: 11, lineHeight: 14 },
+  struck: { textDecorationLine: 'line-through' },
   who: { fontSize: 10, lineHeight: 13 },
 });

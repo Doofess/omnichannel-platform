@@ -8,12 +8,15 @@ import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
+import { useTheme } from '../theme/ThemeProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Ltr } from '../ui/Ltr';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
 import { CancelSheet } from './CancelSheet';
+import { ColourBar } from './ColourBar';
+import { look } from './colour';
 import { DurationSheet } from './DurationSheet';
 import { apptKeys, useAppointment } from './queries';
 import { formatRange, localDate } from './time';
@@ -23,6 +26,7 @@ export function AppointmentDetail({ id }: { id: string }) {
   const api = useApi();
   const router = useRouter();
   const { t, lang } = useLocale();
+  const { colors } = useTheme();
   const dates = useDateText();
   const errorText = useErrorText();
   const { role } = useActingRole();
@@ -91,19 +95,23 @@ export function AppointmentDetail({ id }: { id: string }) {
         : t('appointments.credit.package')
     : null;
 
+  const { cancelled, bar } = look(colors, appt);
+
   return (
     <Screen>
       <View style={styles.head}>
-        <View style={[styles.bar, { backgroundColor: appt.type.color }]} />
+        <ColourBar color={bar} cancelled={cancelled} />
         <View style={styles.headText}>
-          <Text variant="title">{typeName}</Text>
+          <Text variant="title" style={cancelled ? styles.struck : undefined}>
+            {typeName}
+          </Text>
           <Text>{dates.day(localDate(appt.starts_at))}</Text>
           <Text>
             <Ltr>{formatRange(appt.starts_at, appt.ends_at)}</Ltr>
           </Text>
         </View>
       </View>
-      {appt.status === 'cancelled' ? <Text testID="appt-cancelled">{t('appointments.cancelled')}</Text> : null}
+      {cancelled ? <Text testID="appt-cancelled">{t('appointments.cancelled')}</Text> : null}
       {appt.history ? <Text>{t('appointments.historyTag')}</Text> : null}
       {appt.provider.display_name ? <Text>{t('appointments.with', { name: appt.provider.display_name })}</Text> : null}
       {staff ? (
@@ -235,7 +243,7 @@ export function AppointmentDetail({ id }: { id: string }) {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: 12 },
-  bar: { width: 6, borderRadius: 3 },
+  struck: { textDecorationLine: 'line-through' },
   headText: { flex: 1, gap: 2 },
   choose: { gap: 8 },
   names: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },

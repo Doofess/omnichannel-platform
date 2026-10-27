@@ -2,6 +2,7 @@ import type { Appointment } from '@omni/api-contract';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
+import { look } from '../appointments/colour';
 import { localDate, todayLocal, type PlainDate } from '../appointments/time';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useTheme } from '../theme/ThemeProvider';
@@ -98,7 +99,7 @@ export function MonthGrid({
                       <View
                         key={a.id + i}
                         testID={`month-dot-${key}`}
-                        style={[styles.dot, { backgroundColor: a.type.color }]}
+                        style={[styles.dot, { backgroundColor: look(colors, a).bar }]}
                       />
                     ))}
                     {count > MAX_DOTS ? (

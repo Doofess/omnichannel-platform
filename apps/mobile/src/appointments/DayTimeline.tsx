@@ -8,6 +8,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { radius } from '../theme/tokens';
 import { Ltr } from '../ui/Ltr';
 import { Text } from '../ui/Text';
+import { ColourBar } from './ColourBar';
+import { look } from './colour';
 import type { LayoutItem } from './layout';
 import { formatRange, todayLocal, type PlainDate } from './time';
 
@@ -19,7 +21,6 @@ const LABEL_WIDTH = 48;
 const HEIGHT = (END_HOUR - START_HOUR) * PX_PER_HOUR;
 
 /** The type colour as a 16% tint; anything that is not #RRGGBB falls back to the surface. */
-const tint16 = (color: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(color) ? `${color}29` : fallback);
 
 function currentTop(day: PlainDate): number | null {
   const now = Temporal.Now.instant().toZonedDateTimeISO(PILOT_TIME_ZONE);
@@ -136,6 +137,7 @@ export function DayTimeline({
               a.status === 'cancelled' ? t('appointments.cancelled') : null,
               a.history ? t('appointments.historyTag') : null,
             ].filter(Boolean);
+            const { cancelled, fill, bar } = look(colors, a);
             return (
               <Pressable
                 key={`appt-${item.id}`}
@@ -143,15 +145,17 @@ export function DayTimeline({
                 accessibilityRole="button"
                 accessibilityLabel={[range, who, typeName, ...tags].join(', ')}
                 onPress={() => onAppt(item.id)}
-                style={[styles.block, styles.appt, pos, { backgroundColor: tint16(a.type.color, colors.surface) }]}
+                style={[styles.block, styles.appt, pos, { backgroundColor: fill }]}
               >
-                <View style={[styles.bar, { backgroundColor: a.type.color }]} />
+                <ColourBar testID={`appt-block-bar-${item.id}`} color={bar} cancelled={cancelled} />
                 <View style={styles.body}>
                   <Text style={styles.time} numberOfLines={1}>
                     <Ltr>{range}</Ltr>
                     {who ? `  ${who}` : ''}
                   </Text>
-                  <Text numberOfLines={1}>{[typeName, ...tags].join(' · ')}</Text>
+                  <Text numberOfLines={1} style={cancelled ? styles.struck : undefined}>
+                    {[typeName, ...tags].join(' · ')}
+                  </Text>
                 </View>
               </Pressable>
             );
@@ -173,7 +177,7 @@ const styles = StyleSheet.create({
   track: { position: 'absolute', top: 0, bottom: 0, start: LABEL_WIDTH, end: 0 },
   block: { position: 'absolute', start: 0, end: 0, borderRadius: radius.s, overflow: 'hidden' },
   appt: { flexDirection: 'row' },
-  bar: { width: 4 },
+  struck: { textDecorationLine: 'line-through' },
   body: { flex: 1, paddingHorizontal: 8, paddingVertical: 2, justifyContent: 'center' },
   time: { fontWeight: '700', fontSize: 13, lineHeight: 18 },
   free: {
