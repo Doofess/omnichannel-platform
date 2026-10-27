@@ -191,7 +191,7 @@ The observance keys and names (he / en) are listed in the table below. Spans are
    - Cost if wrong: a tenant column added later.
 5. **Picking a colour:**
    - It applies on tap, closes the sheet and shows no D238 feedback window. The new colour is visible at once, and the change is a personal view setting, not an action on anyone.
-   - Cost if wrong: one window added. **The user should confirm this.**
+   - User confirmed on 2026-10-27 ("No window"; recorded in D246).
 6. **No idempotency or version:** colour writes take no `Idempotency-Key` and no `expected_version`. They are last-write-wins on a private row, and `PUT` with the same value is naturally idempotent. Cost if wrong: one header.
 7. **Observance names live in the strings catalog** by key, not in the DB, so they follow the app language. The DB holds only the key, the dates, the shift and the Hebrew-date flag. Cost if wrong: none.
 8. **The committed generator uses only `Intl`:**
