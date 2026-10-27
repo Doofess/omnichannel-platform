@@ -1735,8 +1735,8 @@
     },
     {
       "path": "apps/mobile/src/ui/ListRow.tsx",
-      "bytes": 975,
-      "sha256": "9638a6848f9f7a8e200c956eb59e94081b74db1fd903e80aaa3444cbc01730a2"
+      "bytes": 1266,
+      "sha256": "8f4487549876d91005e7a431ffd9e9f443eef6d4ee820cd88de230343f7de31a"
     },
     {
       "path": "apps/mobile/src/ui/Ltr.tsx",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 25925,
-      "sha256": "a2128e3c0a8095619c3d740c52a442c935853d934ba77c3f26b655de66aa5e4d"
+      "bytes": 26033,
+      "sha256": "807047e916a91920e862b2d27f87f3031c187730b7cada59dffaea96cc576344"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 34457,
-      "sha256": "3c40eda2b885f93f0b6bad36ec021c7c0825743b3ee47113506a234e426fcd33"
+      "bytes": 34569,
+      "sha256": "5e4a0ac7271e108a2b9e841cf1868700e896909371a615bff5674a315c60e6f3"
     },
     {
       "path": "packages/strings/src/errors.ts",

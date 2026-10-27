@@ -2,11 +2,14 @@ import type { ColourKey } from '@omni/booking-domain';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { resolveColour } from '@omni/booking-domain';
 import { useErrorText } from '../auth/errors';
+import { swatch } from '../appointments/colour';
 import { ColourSheet } from '../appointments/ColourSheet';
 import { invalidateBooking } from '../appointments/queries';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useApi } from '../session/api';
+import { useTheme } from '../theme/ThemeProvider';
 import { Banner } from '../ui/Banner';
 import { ListRow } from '../ui/ListRow';
 import { Screen } from '../ui/Screen';
@@ -20,6 +23,7 @@ export function AppointmentColours() {
   const queryClient = useQueryClient();
   const { t, lang } = useLocale();
   const errorText = useErrorText();
+  const { colors } = useTheme();
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const list = useQuery({ queryKey: KEY, queryFn: () => api.myColours() });
@@ -52,15 +56,26 @@ export function AppointmentColours() {
             testID={`type-colour-${x.appointment_type_id}`}
             title={lang === 'en' ? (x.name_en ?? x.name_he) : x.name_he}
             subtitle={t(`colour.name.${x.colour.key}`)}
+            leading={<View testID={`type-colour-dot-${x.appointment_type_id}`} style={[styles.dot, { backgroundColor: swatch(colors, x.colour.key) }]} />}
             onPress={() => setOpen(x.appointment_type_id)}
           />
         ))}
       </View>
-      {chosen ? <ColourSheet visible level="type" current={chosen.colour} onPick={(k) => void pick(k)} onClose={() => setOpen(null)} /> : null}
+      {chosen ? (
+        <ColourSheet
+          visible
+          level="type"
+          current={chosen.colour}
+          inherited={resolveColour({ appointmentKey: null, typeKey: null, kind: chosen.kind }).key}
+          onPick={(k) => void pick(k)}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: 8 },
+  dot: { width: 20, height: 20, borderRadius: 10 },
 });

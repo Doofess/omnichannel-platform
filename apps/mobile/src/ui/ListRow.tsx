@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
@@ -7,11 +8,14 @@ export function ListRow({
   subtitle,
   onPress,
   testID,
+  leading,
 }: {
   title: string;
   subtitle?: string;
   onPress?: () => void;
   testID?: string;
+  /** Something drawn before the text, such as a colour dot. */
+  leading?: ReactNode;
 }) {
   const { colors } = useTheme();
   return (
@@ -22,9 +26,12 @@ export function ListRow({
       onPress={onPress}
       style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}
     >
-      <View style={styles.texts}>
-        <Text>{title}</Text>
-        {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
+      <View style={styles.content}>
+        {leading}
+        <View style={styles.texts}>
+          <Text>{title}</Text>
+          {subtitle ? <Text variant="muted">{subtitle}</Text> : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -39,5 +46,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     justifyContent: 'center',
   },
-  texts: { gap: 2 },
+  content: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  texts: { flex: 1, gap: 2 },
 });

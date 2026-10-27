@@ -50,6 +50,20 @@ export function AppointmentDetail({ id }: { id: string }) {
     queryFn: () => api.appointmentContact(branchId, id, role!),
   });
 
+  // What "default" gives in the colour sheet: the colour shown now unless the viewer's own pick is on this appointment, in
+  // which case the type colour (or kind default) comes from the cached list of the viewer's type colours.
+  const ownPick = appt?.colour.source === 'appointment';
+  const typeColours = useQuery({
+    queryKey: ['my-colours'],
+    enabled: colourOpen && ownPick,
+    queryFn: () => api.myColours(),
+  });
+  const inherited: ColourKey | undefined = !appt
+    ? undefined
+    : ownPick
+      ? typeColours.data?.types.find((x) => x.appointment_type_id === appt.type.id)?.colour.key
+      : appt.colour.key;
+
   const openUrl = async (url: string) => {
     try {
       await Linking.openURL(url);
@@ -127,23 +141,28 @@ export function AppointmentDetail({ id }: { id: string }) {
           </Text>
         </View>
       </View>
-      <Pressable
-        testID="colour-open"
-        accessibilityRole="button"
-        accessibilityLabel={`${t('colour.row')}: ${t(`colour.name.${appt.colour.key}`)}`}
-        onPress={() => setColourOpen(true)}
-        style={styles.colourRow}
-      >
-        <View style={[styles.colourDot, { backgroundColor: swatch(colors, appt.colour.key) }]} />
-        <Text>{t('colour.row')}</Text>
-        <Text variant="muted">{t(`colour.name.${appt.colour.key}`)}</Text>
-      </Pressable>
-      <ColourSheet
-        visible={colourOpen}
-        current={appt.colour}
-        onPick={(k) => void pickColour(k)}
-        onClose={() => setColourOpen(false)}
-      />
+      {cancelled ? null : (
+        <>
+          <Pressable
+            testID="colour-open"
+            accessibilityRole="button"
+            accessibilityLabel={`${t('colour.row')}: ${t(`colour.name.${appt.colour.key}`)}`}
+            onPress={() => setColourOpen(true)}
+            style={styles.colourRow}
+          >
+            <View style={[styles.colourDot, { backgroundColor: swatch(colors, appt.colour.key) }]} />
+            <Text>{t('colour.row')}</Text>
+            <Text variant="muted">{t(`colour.name.${appt.colour.key}`)}</Text>
+          </Pressable>
+          <ColourSheet
+            visible={colourOpen}
+            current={appt.colour}
+            inherited={inherited}
+            onPick={(k) => void pickColour(k)}
+            onClose={() => setColourOpen(false)}
+          />
+        </>
+      )}
       {cancelled ? <Text testID="appt-cancelled">{t('appointments.cancelled')}</Text> : null}
       {appt.history ? <Text>{t('appointments.historyTag')}</Text> : null}
       {appt.provider.display_name ? <Text>{t('appointments.with', { name: appt.provider.display_name })}</Text> : null}

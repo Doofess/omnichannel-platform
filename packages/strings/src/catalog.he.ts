@@ -554,6 +554,8 @@ export const he: Record<StringKey, HeEntry> = {
   'colour.row': 'צבע',
   'colour.sheetTitle': 'צבע התור',
   'colour.default': 'ברירת מחדל',
+  'colour.defaultNamed': 'ברירת מחדל ({name})',
+  'colour.typeSheetTitle': 'צבע לסוג התור',
   'colours.title': 'צבעי תורים',
   'colours.hint': 'הצבעים נראים רק לך.',
   'observance.rosh_hashana_eve': 'ערב ראש השנה',

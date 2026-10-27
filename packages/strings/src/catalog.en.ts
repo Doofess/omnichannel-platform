@@ -498,6 +498,8 @@ export const en = {
   'colour.row': 'Colour',
   'colour.sheetTitle': 'Appointment colour',
   'colour.default': 'Default',
+  'colour.defaultNamed': 'Default ({name})',
+  'colour.typeSheetTitle': 'Colour for this appointment type',
   'colours.title': 'Appointment colours',
   'colours.hint': 'Only you see these colours.',
   'observance.rosh_hashana_eve': 'Erev Rosh Hashana',
