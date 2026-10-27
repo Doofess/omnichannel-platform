@@ -185,7 +185,7 @@ describe('confirmation windows', () => {
     await renderScreen(<LinkPartner memberId={MEMBER_ID} />, asStaff('consultant'));
     await fireEvent.press(await screen.findByTestId(`member-${OTHER}`));
     await fireEvent.press(await screen.findByTestId('link-confirm'));
-    await expectSuccess(he('feedback.linked', { a: 'Dana', b: 'Eli' }));
+    await expectSuccess(he('feedback.linkRequested'));
   });
 
   it('unlinking closes the sheet, then opens the window', async () => {

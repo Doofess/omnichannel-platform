@@ -19,6 +19,7 @@ import { pilotBranchId } from '../env';
 import { useMember, useMemberUpcoming } from './queries';
 import { ReassignSheet } from './ReassignSheet';
 import { ConsultantSheet } from './ConsultantSheet';
+import { CoupleRequestRow } from './CoupleRequestRow';
 import { PackagesSection } from './PackagesSection';
 import { StandingSection } from './StandingSection';
 import { UnlinkSheet } from './UnlinkSheet';
@@ -50,6 +51,7 @@ export function MemberPage({ id }: { id: string }) {
   const canSeeConsultant = role === 'receptionist' || canReassign;
   const consultant = member.assigned_consultant;
   const trainer = member.assigned_trainer;
+  const request = member.open_couple_request;
   const rows = upcoming.data?.data ?? [];
   return (
     <Screen>
@@ -112,10 +114,12 @@ export function MemberPage({ id }: { id: string }) {
             title={t('member.partner', { name: member.partner.display_name })}
             onPress={() => router.push(`${APPOINTMENTS}/member/${member.partner!.member_id}`)}
           />
+        ) : request ? (
+          <CoupleRequestRow member={member} request={request} />
         ) : (
           <Text variant="muted">{t('member.noPartner')}</Text>
         )}
-        {canReassign && !member.partner && trainer ? (
+        {canReassign && !member.partner && !request && trainer ? (
           <Button
             title={t('partner.link')}
             variant="secondary"
@@ -123,7 +127,7 @@ export function MemberPage({ id }: { id: string }) {
             testID="partner-link"
           />
         ) : null}
-        {canReassign && !member.partner && !trainer ? <Text variant="muted">{t('partner.needTrainer')}</Text> : null}
+        {canReassign && !member.partner && !request && !trainer ? <Text variant="muted">{t('partner.needTrainer')}</Text> : null}
         {canReassign && member.partner ? (
           <>
             <Button

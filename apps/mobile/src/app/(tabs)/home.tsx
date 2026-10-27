@@ -3,6 +3,7 @@ import { DeskToday } from '../../appointments/DeskToday';
 import { NextAppointmentCard } from '../../appointments/NextAppointmentCard';
 import { useNextAppointment, useOwnMember } from '../../appointments/queries';
 import { useErrorText } from '../../auth/errors';
+import { CoupleRequestCards } from '../../home/CoupleRequestCard';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { useActingRole } from '../../session/SessionProvider';
 import { Banner } from '../../ui/Banner';
@@ -46,6 +47,7 @@ export default function Home() {
   return (
     <Screen>
       <Text variant="title">{t('tabs.home')}</Text>
+      {role === 'member' ? <CoupleRequestCards /> : null}
       {role === 'member' || role === 'trainer' || role === 'consultant' ? <Next /> : null}
       {role === 'member' ? <WorkoutsLeft /> : null}
       {desk ? <DeskToday /> : null}

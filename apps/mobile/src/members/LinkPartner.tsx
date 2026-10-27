@@ -36,7 +36,7 @@ export function LinkPartner({ memberId }: { memberId: string }) {
   const [picked, setPicked] = useState<Member | null>(null);
   const [open, setOpen] = useState(false);
 
-  // Plan 21: linking is a request both members confirm; the screen only asks (Task 10 redoes the wording and the states).
+  // Plan 21: linking is a request both members confirm; this screen only asks.
   const { submit, pending, error, reset } = useSubmit<CreateCoupleRequestBody, unknown>((body, m) =>
     api.createCoupleRequest(branchId, body, role!, m),
   );
@@ -64,7 +64,7 @@ export function LinkPartner({ memberId }: { memberId: string }) {
     await invalidateMembers(qc);
     setOpen(false);
     router.back();
-    success(t('feedback.linked', { a: member.display_name, b: picked.display_name }));
+    success(t('feedback.linkRequested'), [t('partner.window')]);
   };
   const close = () => {
     reset();
@@ -88,6 +88,7 @@ export function LinkPartner({ memberId }: { memberId: string }) {
       <Sheet visible={open && picked !== null} onClose={close} title={t('partner.link')} testID="link-sheet">
         {error ? <Banner kind="error" message={errorText(error)} testID="link-error" /> : null}
         {picked ? <Text style={styles.bold}>{t('partner.summary', { a: member.display_name, b: picked.display_name })}</Text> : null}
+        <Text>{t('partner.window')}</Text>
         <Button title={t('partner.confirm')} onPress={() => void confirm()} loading={pending} testID="link-confirm" />
       </Sheet>
     </Screen>

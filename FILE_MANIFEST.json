@@ -1585,13 +1585,13 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/home.tsx",
-      "bytes": 2561,
-      "sha256": "6e065b2c0df5e3674b7e1812943fae41eaab8119353e3f86cc2ec7bdf6e7a036"
+      "bytes": 2686,
+      "sha256": "1332435cdd5bf6abd0347c2c53d3aaef8ba259fdcf8f531347b36256236f5b5f"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/inbox/[id].tsx",
-      "bytes": 2980,
-      "sha256": "f733077e98710ad8a828a13ecb277e74c85e9e0250451f4ebdf010f8de15a182"
+      "bytes": 3940,
+      "sha256": "d10f563657112cc8c7d9f35681f4c0082ab61bea17a745bd80803b37df506ac9"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/inbox/_layout.tsx",
@@ -1800,8 +1800,8 @@
     },
     {
       "path": "apps/mobile/test/screens/mocks.ts",
-      "bytes": 3290,
-      "sha256": "e373993a140120a4f7d5b92fd575474ba180b99bcb7463bf064ad83205175aa3"
+      "bytes": 3515,
+      "sha256": "0c253d179495c998cd57b4e12b11066faccf5ae5dfa7b74111f15d0aacb57206"
     },
     {
       "path": "apps/mobile/test/screens/pending.test.tsx",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 21820,
-      "sha256": "10911ab7d66c84b1c610f23388d8afa8514a9222e1aeb13d333e6c11791fb3cd"
+      "bytes": 23208,
+      "sha256": "0684607042b7e5a39e95fc0ca652d552823defa09f7e244ac8f11c5c37fe5f3a"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 29621,
-      "sha256": "6b199ff5c13190403c494bef3fb1417052b33f933e4429024fdd7baac977536f"
+      "bytes": 31399,
+      "sha256": "ab4b36485d1736c240180c660a93a38242807b3c33f2d575619e5e8fc3c81c53"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1990,8 +1990,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 6972,
-      "sha256": "2785bce31451551dbd890d57fd3406039a4cf5612b63bf76b5ee95a2ce6e26a6"
+      "bytes": 6984,
+      "sha256": "3433041f4891620f7a14f11da9b6122ac9d1cf00c4683d8e56c7880967de933e"
     },
     {
       "path": "packages/strings/tsconfig.json",
