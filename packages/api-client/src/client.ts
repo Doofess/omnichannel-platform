@@ -29,6 +29,7 @@ import {
   Preferences,
   Provider,
   Problem,
+  ConsultantAssignment,
   ReassignResult,
   SeriesList,
   SeriesWriteResult,
@@ -47,6 +48,7 @@ import {
   type LinkCoupleBody,
   type MoveBody,
   type ReassignBody,
+  type ReassignConsultantBody,
   type StandingSeries,
   type StopSeriesBody,
   type UnlinkCoupleBody,
@@ -450,6 +452,16 @@ export function createApiClient(o: ApiClientOptions) {
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/packages/${e(packageId)}/extend-expiry`, Package, b, role, m),
     reassignTrainer: (branchId: string, memberId: string, b: ReassignBody, role: ActingRole, m?: Mutation): Promise<ReassignResult> =>
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/trainer-assignments`, ReassignResult, b, role, m),
+    consultantAssignments: (branchId: string, memberId: string, role: ActingRole): Promise<ConsultantAssignment[]> =>
+      allPages(`/branches/${e(branchId)}/members/${e(memberId)}/consultant-assignments`, ConsultantAssignment, role, {}),
+    reassignConsultant: (
+      branchId: string,
+      memberId: string,
+      b: ReassignConsultantBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<Member> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/consultant-assignments`, Member, b, role, m),
     standingSeries: async (branchId: string, profileId: string, role: ActingRole): Promise<StandingSeries[]> =>
       (await one('GET', seriesPath(branchId, profileId), SeriesList, { role })).series,
     createSeries: (branchId: string, profileId: string, b: CreateSeriesBody, role: ActingRole, m?: Mutation): Promise<SeriesWriteResult> =>

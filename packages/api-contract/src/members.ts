@@ -192,6 +192,30 @@ export type ReassignBody = z.output<typeof ReassignBody>;
 export const ReassignResult = z.object({ assignment: Assignment, member: Member });
 export type ReassignResult = z.output<typeof ReassignResult>;
 
+// Assigned consultant (plan 21, Task 6; ruling 6). Same shape as the trainer assignment, with the consultant's id and name.
+
+/** One consultant assignment of a member; `valid_until` is null on the current one. */
+export const ConsultantAssignment = z.object({
+  id: z.string(),
+  member_id: z.string(),
+  consultant_staff_id: z.string(),
+  consultant_display_name: z.string(),
+  valid_from: z.string(),
+  valid_until: z.string().nullable(),
+  reason: z.string(),
+});
+export type ConsultantAssignment = z.output<typeof ConsultantAssignment>;
+
+export const ConsultantAssignmentList = OkList(ConsultantAssignment);
+
+/** A receptionist, consultant or manager (re)assigns the member's consultant; the reason is always required. */
+export const ReassignConsultantBody = z.strictObject({
+  consultant_staff_id: z.guid(),
+  expected_member_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ReassignConsultantBody = z.output<typeof ReassignConsultantBody>;
+
 // Activity, membership expiry and admission revocation (plan 14, Task 7). Manager only; the reason is always required.
 
 /** A manager switches a member on or off (D098, D220). The same value again changes nothing. */

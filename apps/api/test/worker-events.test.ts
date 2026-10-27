@@ -808,6 +808,37 @@ describe('member.trainer_reassigned (D124)', () => {
     expect(inbox[0]).toMatchObject({ staff: w.trainerB.staffId, template_args: { member_name: memberName(m) } });
   });
 
+  it('member.consultant_reassigned: counselling_member_assigned_to_you for the new consultant, reassigned_from_you for the old', async () => {
+    const m = await newMember(w, null);
+    const other = (await seedStaffActor(w.b, 'consultant', { write: true })) as Person;
+    for (const [to, role, actor] of [
+      [w.consultant, 'receptionist', w.receptionist],
+      [other, 'manager', w.manager],
+    ] as const) {
+      const [v] = await owner`select version::int as v from app.member_records where id = ${m.memberId}`;
+      const res = await http(w, 'POST', `/members/${m.memberId}/consultant-assignments`, actor, role, {
+        consultant_staff_id: to.staffId,
+        expected_member_version: v!['v'],
+        reason: 'regular counselling slot',
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    }
+    expect(await run(w)).toMatchObject({ failed: 0 });
+    const inbox = await inboxOf(m.memberId);
+    const mine = inbox.filter((r) => String(r['template_key']).startsWith('counselling_member_'));
+    expect(mine).toHaveLength(3);
+    expect(
+      mine.map((r) => `${r['template_key']}:${r['staff']}`).sort(),
+    ).toEqual(
+      [
+        `counselling_member_assigned_to_you:${w.consultant.staffId}`,
+        `counselling_member_assigned_to_you:${other.staffId}`,
+        `counselling_member_reassigned_from_you:${w.consultant.staffId}`,
+      ].sort(),
+    );
+    expect(mine[0]).toMatchObject({ member: null, kind: 'assignment', target_kind: 'member', template_args: { member_name: memberName(m) } });
+  });
+
   it('a former trainer whose grant is revoked gets no notice (put skips recipients who may not receive)', async () => {
     const m = await newMember(w2);
     const res = await http(w2, 'POST', `/members/${m.memberId}/trainer-assignments`, w2.consultant, 'consultant', {

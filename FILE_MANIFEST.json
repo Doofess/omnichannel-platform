@@ -245,8 +245,8 @@
     },
     {
       "path": "apps/api/src/worker/handlers.ts",
-      "bytes": 32882,
-      "sha256": "b18aac76d6934029d74417db1b5182f55b5ed5c78eed8c080d0c17227e12c13a"
+      "bytes": 34018,
+      "sha256": "60446e1f8332d09a58e0a56a04404d5d0c910e83c07c32f2572d4893584fe82d"
     },
     {
       "path": "apps/api/src/worker/main.ts",
@@ -405,8 +405,8 @@
     },
     {
       "path": "apps/api/test/worker-events.test.ts",
-      "bytes": 42135,
-      "sha256": "3840c2488f2b45e8a28ac28cb4870f153a0b064eb6f994e96cf669ae3d2fa723"
+      "bytes": 43684,
+      "sha256": "85dad9820dc85f35f42ecff07a1b1e714e01d82210857abab9c121a63407361f"
     },
     {
       "path": "apps/api/test/worker-periods.test.ts",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 22844,
-      "sha256": "676fb459c20597a35e1d5dba3f66f7c11101a72221281ad582b9a255482fc072"
+      "bytes": 23431,
+      "sha256": "5d3d22aa931f4c6bff5ce017ec94523a79b99da04fece7d39eb2d722517a970d"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 33931,
-      "sha256": "1bba9b4a2896859205576a0817800c345a99253066668cc1cd38c91ddfb3b89d"
+      "bytes": 35166,
+      "sha256": "aeb52736a40022206e14e7406261fec60049ae0e93ae08b07ebd255d47f2e579"
     },
     {
       "path": "packages/api-client/tsconfig.json",

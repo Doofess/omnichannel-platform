@@ -719,6 +719,24 @@ describe('appointment action client (plan 19)', () => {
     expect(headers(calls2[0]!).get('x-acting-role')).toBe('manager');
   });
 
+  it('consultantAssignments GETs the list and reassignConsultant POSTs consultant-assignments', async () => {
+    const row = {
+      id: ID, member_id: ID, consultant_staff_id: ID, consultant_display_name: 'C', valid_from: '2027-01-03', valid_until: null, reason: 'r',
+    };
+    const { client, calls } = setup(() => json({ data: [row], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
+    const list = await client.consultantAssignments('b1', 'm1', 'receptionist');
+    expect(list[0]!.consultant_staff_id).toBe(ID);
+    expect(new URL(calls[0]!.url).pathname).toBe('/api/v1/branches/b1/members/m1/consultant-assignments');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('receptionist');
+
+    const { client: c2, calls: calls2 } = setup(() => wrap(memberCard));
+    const out = await c2.reassignConsultant('b1', 'm1', { consultant_staff_id: ID, expected_member_version: 1, reason: 'r' }, 'receptionist', { idempotencyKey: 'k' });
+    expect(out.id).toBe(memberCard.id);
+    expect(calls2[0]!.init.method).toBe('POST');
+    expect(calls2[0]!.url).toBe('http://x:1/api/v1/branches/b1/members/m1/consultant-assignments');
+    expect(headers(calls2[0]!).get('idempotency-key')).toBe('k');
+  });
+
   it('reassignTrainer POSTs trainer-assignments', async () => {
     const assignment = {
       id: ID, member_id: ID, trainer_staff_id: ID, trainer_display_name: 'T', valid_from: '2027-01-03', valid_until: null, reason: 'r',

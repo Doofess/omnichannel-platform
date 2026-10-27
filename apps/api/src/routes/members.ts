@@ -7,6 +7,7 @@ import {
   MembershipExpiryBody,
   PHONE_E164,
   ReassignBody,
+  ReassignConsultantBody,
   RegisterMemberBody,
   RevokeBody,
 } from '@omni/api-contract';
@@ -20,6 +21,7 @@ import { UUID, idParam, jsonObject, parseBody, parseQuery, stringField } from '.
 import { ok, okList } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { listAssignments, reassignTrainer } from '../members/assignments.js';
+import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
@@ -164,6 +166,29 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'member.reassign_trainer', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 200, data: await reassignTrainer(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  routes.get('/branches/:branch_id/members/:id/consultant-assignments', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    const query = parseQuery(c.req.query(), MemberPageQuery);
+    const limit = parseLimit(query.limit);
+    const after = decodeCursor(query.cursor, CURSOR_TS_ID);
+    const now = nowOf(deps);
+    const result = await withActor(deps.db, actor, (tx) => listConsultantAssignments(tx, actor, id, after, limit));
+    return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  routes.post('/branches/:branch_id/members/:id/consultant-assignments', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    // Authority first: receptionists, consultants and managers assign consultants, whatever the body says (plan 21).
+    if (actor.role !== 'receptionist' && actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    const body = parseBody(await jsonObject(c), ReassignConsultantBody);
+    return runIdempotent(c, 'member.reassign_consultant', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await reassignConsultant(tx, actor, id, body, operationId, today) };
     });
   });
 

@@ -591,6 +591,25 @@ const trainerReassigned: Handler = async (ctx) => {
 };
 
 /**
+ * member.consultant_reassigned (plan 21, ruling 6): the new consultant hears about the member, the old one that the member
+ * moved on. Like trainerReassigned, the member is told nothing; booked meetings stay with the old consultant.
+ */
+const consultantReassigned: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const memberId = str(event.payload['member_id'], 'member_id');
+  const toId = str(event.payload['to_staff_id'], 'to_staff_id');
+  const fromRaw = event.payload['from_staff_id'];
+  const fromId = fromRaw === null || fromRaw === undefined ? null : str(fromRaw, 'from_staff_id');
+  const member = await resolveRecipient(tx, { memberId }, event.branchId);
+  if (member === null) return;
+  const target: Target = { kind: 'member', id: memberId };
+  await put(ctx, { staffId: toId }, 'counselling_member_assigned_to_you', { member_name: member.displayName }, 'assignment', target);
+  if (fromId !== null) {
+    await put(ctx, { staffId: fromId }, 'counselling_member_reassigned_from_you', { member_name: member.displayName }, 'assignment', target);
+  }
+};
+
+/**
  * couple.linked / couple.unlinked (plan 15): recorded for the audit trail and later consumers; nothing is sent. Without a
  * handler the worker would fail the event as UNKNOWN_EVENT_KIND and retry it.
  */
@@ -607,6 +626,7 @@ export const HANDLERS: Handlers = {
   'standing.occurrence_skipped': standingSkipped,
   'standing.occurrence_outside_hours': standingOutsideHours,
   'member.trainer_reassigned': trainerReassigned,
+  'member.consultant_reassigned': consultantReassigned,
   'couple.linked': coupleRecorded,
   'couple.unlinked': coupleRecorded,
 };
