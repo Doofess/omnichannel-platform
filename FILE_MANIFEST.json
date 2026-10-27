@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 124309,
-      "sha256": "0f17fb91bb839439bf50cfd5cb0caac73be8a9bad571c399d458de9a77b61bbc"
+      "bytes": 125056,
+      "sha256": "7688eb70790137e36a52e10dbc24078521522032e0d9ffd7661efd18e9ebc3ee"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -2177,6 +2177,11 @@
       "path": "docs/superpowers/plans/2026-10-27-colours-and-holidays.md",
       "bytes": 37433,
       "sha256": "e5e0a0591f219cbc4b5d537ceb519f5069b5ef10e4180a7f5d2c41a678224aa7"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-28-desktop-shell.md",
+      "bytes": 49595,
+      "sha256": "929f8df8874b5c36835e36a8dd440d7977a4d7f1456b49b7f11ae0ffedb3d98a"
     }
   ]
 }
