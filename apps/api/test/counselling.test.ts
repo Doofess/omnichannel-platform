@@ -268,6 +268,23 @@ describe('cancelling a counselling meeting', () => {
     ]);
   });
 
+  it.each([
+    ['receptionist', () => w.receptionist],
+    ['consultant', () => w.consultant],
+  ] as const)('a %s cancels a manager override-funded meeting and nothing returns to a package', async (role, who) => {
+    const m = await newMember({ count: 1 });
+    await bookOk(w.receptionist, 'receptionist', meetingBody(m));
+    const a = await bookOk(w.manager, 'manager', meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } }));
+    const res = await cancel(a['id'], who(), role, { return_credit: false });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ status: 'cancelled', credit: { source: 'manager_override', returned: true } });
+    expect(await used(m.pkg!)).toBe(1); // D148: the override is reversed, no session is added
+    expect((await ledgerOf(a['id'])).map((l) => [l['entry_kind'], l['package_id'], l['actor_role']])).toEqual([
+      ['override_consume', null, 'manager'],
+      ['override_return', null, role],
+    ]);
+  });
+
   it('legacy meeting cancels without a return choice', async () => {
     const m = (await seedMemberActor(w.b)) as MemberPerson;
     const id = await bookConsultantMeeting(owner, w.b, {
@@ -283,6 +300,57 @@ describe('cancelling a counselling meeting', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']).toMatchObject({ status: 'cancelled', unfunded_legacy: true });
     expect(await ledgerOf(id)).toHaveLength(0);
+  });
+});
+
+// =============================================================================================================
+describe('GET /availability for a counselling type', () => {
+  const availability = (who: Actor, role: string, memberId: string): Promise<Res> =>
+    http(
+      'GET',
+      `/availability?${new URLSearchParams({
+        provider_staff_id: w.consultant.staffId,
+        appointment_type_id: w.typeC,
+        member_id: memberId,
+        from: '2027-01-06T00:00:00Z',
+        to: '2027-01-07T00:00:00Z',
+      }).toString()}`,
+      who,
+      role,
+    );
+
+  it('offers the windows and is bookable for a member with sessions left', async () => {
+    const m = await newMember();
+    const res = await availability(w.receptionist, 'receptionist', m.memberId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['eligibility']).toMatchObject({ bookable: true, reason_codes: [] });
+    expect(res.body['data']['free_windows'].length).toBeGreaterThan(0);
+  });
+
+  it('reports NO_CREDIT when the counselling package is used up, as booking does', async () => {
+    const m = await newMember({ count: 1 });
+    await bookOk(w.receptionist, 'receptionist', meetingBody(m));
+    const res = await availability(w.receptionist, 'receptionist', m.memberId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['NO_CREDIT'] });
+  });
+
+  it('reports NO_CREDIT for a member whose only package is personal', async () => {
+    const m = await newMember({ count: null });
+    const res = await availability(w.receptionist, 'receptionist', m.memberId);
+    expect(res.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['NO_CREDIT'] });
+  });
+
+  it('reports PACKAGE_EXPIRED for an expired counselling package, as booking does', async () => {
+    const m = await newMember({ expiresOn: '2027-01-01' });
+    const res = await availability(w.receptionist, 'receptionist', m.memberId);
+    expect(res.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['PACKAGE_EXPIRED'] });
+  });
+
+  it('reports CONSULTANT_REQUIRED for a member without an assigned consultant, as booking does', async () => {
+    const m = await newMember({ consultant: null });
+    const res = await availability(w.receptionist, 'receptionist', m.memberId);
+    expect(res.body['data']['eligibility']).toMatchObject({ bookable: false, reason_codes: ['CONSULTANT_REQUIRED'] });
   });
 });
 

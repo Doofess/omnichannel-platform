@@ -495,6 +495,25 @@ describe('consultant meetings and the receptionist', () => {
     expect(reception.status, JSON.stringify(reception.body)).toBe(200);
     expect((await row(id)).version).toBe(3);
   });
+
+  it.each([
+    ['receptionist', () => w.receptionist],
+    ['consultant', () => w.consultant],
+  ] as const)('a %s moves a legacy consultant meeting and it stays unfunded, with no ledger entry', async (role, who) => {
+    const m = await newMember(null);
+    const id = await meeting(m.memberId, meetingSlot());
+    const legacy = async () =>
+      (await owner`select unfunded_legacy as l from app.appointments where id = ${id}`)[0]!['l'] as boolean;
+    const entries = async () =>
+      (await owner`select count(*)::int as n from app.credit_ledger where appointment_id = ${id}`)[0]!['n'] as number;
+    expect(await legacy()).toBe(true);
+    const res = await move(who(), role, id, mv(1, meetingSlot()));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ id, version: 2, unfunded_legacy: true });
+    expect(res.body['data']).not.toHaveProperty('credit');
+    expect(await legacy()).toBe(true);
+    expect(await entries()).toBe(0);
+  });
 });
 
 // =============================================================================================================

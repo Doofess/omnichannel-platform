@@ -420,3 +420,64 @@ describe('counselling roles', () => {
     );
   });
 });
+
+describe('counselling override return', () => {
+  /** An override-funded meeting for the world's member, written by the owner; returns its ids. */
+  async function overrideFundedMeeting(w: World, startsAt: string) {
+    return owner.begin(async (tx) => {
+      const id = await insertMeeting(tx, w, startsAt);
+      await overrideDebit(tx, w, id);
+      const [debit] = await tx`
+        select id::text as id, override_id::text as override_id from app.credit_ledger
+        where appointment_id = ${id} and entry_kind = 'override_consume'`;
+      return { id, debitId: debit?.['id'] as string, overrideId: debit?.['override_id'] as string };
+    });
+  }
+
+  async function cancelWithOverrideReturn(
+    w: World,
+    by: StaffActor,
+    m: { id: string; debitId: string; overrideId: string },
+  ): Promise<void> {
+    const operationId = await seedOperation(w.b);
+    await asApi(ctxOf(w.b, by), async (tx) => {
+      await tx`
+        update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
+          cancel_return_credit = true where id = ${m.id}`;
+      await tx`
+        insert into app.credit_ledger
+          (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta, reverses_entry_id,
+           reason, actor_user_id, actor_staff_id, actor_role, operation_id)
+        values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${m.overrideId}, ${m.id}, 'override_return', 1,
+                ${m.debitId}, 'test', ${by.accountId}, ${by.staffId}, ${by.role}, ${operationId})`;
+    });
+  }
+
+  const returns = async (id: string): Promise<number> =>
+    Number(
+      (await owner`select count(*)::int as n from app.credit_ledger where appointment_id = ${id} and entry_kind = 'override_return'`)[0]?.['n'],
+    );
+
+  it('a receptionist cancels a manager override-funded counselling meeting', async () => {
+    const w = await world();
+    const m = await overrideFundedMeeting(w, at('09:00'));
+    await cancelWithOverrideReturn(w, w.receptionist, m);
+    expect(await returns(m.id)).toBe(1);
+  });
+
+  it('the provider consultant cancels a manager override-funded counselling meeting', async () => {
+    const w = await world();
+    const m = await overrideFundedMeeting(w, at('10:00'));
+    await cancelWithOverrideReturn(w, w.consultant, m);
+    expect(await returns(m.id)).toBe(1);
+  });
+
+  it('a consultant who is neither provider nor creator cannot write the return', async () => {
+    const w = await world();
+    const m = await overrideFundedMeeting(w, at('11:00'));
+    const stranger = (await seedStaffActor(w.b, 'consultant', { write: true })) as StaffActor;
+    // the meeting's creator is the world consultant; the stranger is not the provider
+    await expectSqlState(cancelWithOverrideReturn(w, stranger, m), '42501');
+    expect(await returns(m.id)).toBe(0);
+  });
+});
