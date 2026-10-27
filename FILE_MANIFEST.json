@@ -45,8 +45,8 @@
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 6306,
-      "sha256": "b1edd31be0415850435fa5d665c8da8362a68fd61700a2352bcfad5865037b79"
+      "bytes": 6414,
+      "sha256": "67ef037be959e729ef12601eb2dbb90fec0258a7a33419a04c89517ca00100af"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 25603,
-      "sha256": "6a5f81c32abef1762969b762ffb9a4deaaf360f530d8d4f17d0bc091763191fd"
+      "bytes": 25881,
+      "sha256": "d4d675a537a85479a7793577eb0dd31ae808cacc8e0fe8bda610ec020fbdce76"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
