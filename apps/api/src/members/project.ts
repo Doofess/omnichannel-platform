@@ -204,12 +204,13 @@ async function openRequestsOf(
     member_id: string;
     other_id: string;
     other_name: string;
+    other_form: string | null;
     this_answer: string | null;
     other_answer: string | null;
   }>(sql`
     select r.id::text as id, r.version::int as version,
            to_char(r.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as expires_at,
-           m.id::text as member_id, o.id::text as other_id, oc.display_name as other_name,
+           m.id::text as member_id, o.id::text as other_id, oc.display_name as other_name, oc.form_of_address as other_form,
            case when r.member_a = m.id then r.a_answer else r.b_answer end as this_answer,
            case when r.member_a = m.id then r.b_answer else r.a_answer end as other_answer
     from app.couple_link_requests r
@@ -222,6 +223,7 @@ async function openRequestsOf(
       id: f.id,
       other_member_id: f.other_id,
       other_display_name: f.other_name,
+      other_form_of_address: f.other_form,
       this_answer: f.this_answer,
       other_answer: f.other_answer,
       expires_at: f.expires_at,

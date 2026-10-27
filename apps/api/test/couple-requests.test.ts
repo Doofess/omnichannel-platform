@@ -70,6 +70,22 @@ const noticesOf = (requestId: string) =>
     where e.payload ->> 'request_id' = ${requestId} order by n.template_key, n.recipient_member_id, n.recipient_staff_id`;
 
 describe('couple requests', () => {
+  it('the staff card carries the other member form of address, null when unset', async () => {
+    const a = await newMember();
+    const b = await newMember();
+    const setForm = (m: MemberPerson, form: string | null) =>
+      owner`
+        update app.customers set form_of_address = ${form}
+        where id = (select customer_id from app.member_records where id = ${m.memberId})`;
+    await setForm(a, null);
+    await setForm(b, 'feminine');
+    expect((await ask(a, b)).status).toBe(201);
+    const card = await send(w.consultant, 'consultant', 'GET', `members/${a.memberId}`);
+    expect(card.body['data']['open_couple_request']).toMatchObject({ other_member_id: b.memberId, other_form_of_address: 'feminine' });
+    const back = await send(w.consultant, 'consultant', 'GET', `members/${b.memberId}`);
+    expect(back.body['data']['open_couple_request']).toMatchObject({ other_member_id: a.memberId, other_form_of_address: null });
+  });
+
   it('consultant creates request, both members notified', async () => {
     const a = await newMember();
     const b = await newMember();

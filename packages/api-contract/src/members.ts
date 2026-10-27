@@ -58,6 +58,8 @@ export const Member = z.object({
       id: z.string(),
       other_member_id: z.string(),
       other_display_name: z.string(),
+      /** The other member's form of address, for Hebrew copy about them; null when none is recorded. */
+      other_form_of_address: z.string().nullable(),
       this_answer: z.string().nullable(),
       other_answer: z.string().nullable(),
       expires_at: z.string(),

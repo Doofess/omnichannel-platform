@@ -33,6 +33,7 @@ let profC2: string;
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Res = { status: number; body: Json };
 const WED = '2027-01-06';
+const THU = '2027-01-07';
 
 beforeAll(async () => {
   w = await seedBookingWorld();
@@ -53,7 +54,8 @@ let slotCounter = 0;
 /** A fresh half-hour start on Wednesday: 08:00, 08:30, ... (neither consultant is ever booked twice at one time). */
 function slot(): string {
   const i = slotCounter++;
-  return at(WED, hhmm(8 + Math.floor(i / 2), (i % 2) * 30));
+  const j = i % 30; // 08:00 to 22:30; the next thirty starts move to Thursday
+  return at(i < 30 ? WED : THU, hhmm(8 + Math.floor(j / 2), (j % 2) * 30));
 }
 
 type Seeded = MemberPerson & { pkg: string | null; personalPkg: string };
