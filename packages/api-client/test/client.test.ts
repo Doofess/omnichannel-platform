@@ -45,6 +45,27 @@ describe('api client', () => {
     expect(headers(calls[1]!).get('idempotency-key')).toBe('k'.repeat(20));
   });
 
+  it('reads the personal colours and writes them without an idempotency key', async () => {
+    const types = [{ appointment_type_id: '11111111-1111-4111-8111-111111111111', kind: 'trainer_session', name_he: 'אימון', name_en: null, colour: { key: 'blue', source: 'default' } }];
+    const read = setup(() => json({ data: { types }, request_id: 'r' }));
+    expect(await read.client.myColours()).toEqual({ types });
+    expect(read.calls[0]!.url).toBe('http://x:1/api/v1/me/colours');
+    const write = setup(() => new Response(null, { status: 204 }));
+    await write.client.setTypeColour('t/1', 'violet');
+    await write.client.setAppointmentColour('a1', null);
+    expect(write.calls.map((c) => [c.init.method, c.url])).toEqual([
+      ['PUT', 'http://x:1/api/v1/me/colours/types/t%2F1'],
+      ['PUT', 'http://x:1/api/v1/appointments/a1/my-colour'],
+    ]);
+    expect(write.calls.map((c) => JSON.parse(String(c.init.body)))).toEqual([{ colour_key: 'violet' }, { colour_key: null }]);
+    for (const c of write.calls) expect(headers(c).get('idempotency-key')).toBeNull();
+  });
+
+  it('a colour write on a row the caller cannot read is an ApiProblem', async () => {
+    const { client } = setup(() => json({ type: 't', title: 'Not found', status: 404, code: 'NOT_FOUND', detail: 'x', request_id: 'r' }, 404));
+    await expect(client.setAppointmentColour('a1', 'orange')).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+
   it('newIdempotencyKey is 32 lowercase hex chars', () => {
     expect(newIdempotencyKey()).toMatch(/^[0-9a-f]{32}$/);
   });

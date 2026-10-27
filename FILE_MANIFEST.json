@@ -45,8 +45,8 @@
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 6210,
-      "sha256": "9a4925709e19c94ccdafa16fca4a4aeac3ee2cb0df53a1a08234bc447de7d402"
+      "bytes": 6306,
+      "sha256": "b1edd31be0415850435fa5d665c8da8362a68fd61700a2352bcfad5865037b79"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -95,8 +95,8 @@
     },
     {
       "path": "apps/api/src/booking/load.ts",
-      "bytes": 32662,
-      "sha256": "98d99589e0733c558ab915c0f2e317f4da2f7caf1f2542a4c7525215d68bc693"
+      "bytes": 33207,
+      "sha256": "cd507a319947dbcdbd60a184a5b65c6d9be3427f47fa9bf9c4ece28b4d6242b3"
     },
     {
       "path": "apps/api/src/booking/move.ts",
@@ -110,8 +110,8 @@
     },
     {
       "path": "apps/api/src/booking/project.ts",
-      "bytes": 5693,
-      "sha256": "35a5ad42419f37bf7add41ef1c686b7b1aff631ecaabca6126999f34f6348b15"
+      "bytes": 5717,
+      "sha256": "a7db0239ae26e01f5baf0b7c24c1cdd098adf0ec96d5b5c03b452c69eee0e88a"
     },
     {
       "path": "apps/api/src/booking/whatsapp.ts",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 24904,
-      "sha256": "102788ea754fd8e62a94085c9ed8653a5ea458f1eb586a29a52e4bbab0f2866c"
+      "bytes": 25603,
+      "sha256": "6a5f81c32abef1762969b762ffb9a4deaaf360f530d8d4f17d0bc091763191fd"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 37118,
-      "sha256": "9e84d852b8be27167a5ba3e0776a10207eb8751e57657044195ae8f816391067"
+      "bytes": 38564,
+      "sha256": "156e74020857730e170ce82de366082e19afa9510dac8ec0ff34933e27c8e24c"
     },
     {
       "path": "packages/api-client/tsconfig.json",

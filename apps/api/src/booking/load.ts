@@ -1,6 +1,7 @@
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  type ColourKey,
   memberActiveOn,
   type FundingPackage,
   type PackageKind,
@@ -566,6 +567,9 @@ export type AppointmentRow = {
   credit_partner_returned: boolean;
   outside_branch_hours: boolean | null;
   hours_revision: number | null;
+  /** The viewer's own colour overrides (plan 22): on this appointment, and on its type. Never another viewer's. */
+  my_appointment_colour: ColourKey | null;
+  my_type_colour: ColourKey | null;
 };
 
 export type AppointmentQuery = {
@@ -621,8 +625,12 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
            then app.appointment_outside_branch_hours(a) end as outside_branch_hours,
       case when app.ctx_role() <> 'member' and (app.ctx_role() = 'manager' or a.provider_staff_id = app.actor_staff_id())
            then (select s.hours_revision::int from app.branch_pilot_settings s
-                  where s.organization_id = a.organization_id and s.branch_id = a.branch_id) end as hours_revision
+                  where s.organization_id = a.organization_id and s.branch_id = a.branch_id) end as hours_revision,
+      uac.colour_key as my_appointment_colour, utc.colour_key as my_type_colour
     from app.appointments a
+    left join app.user_appointment_colours uac on uac.account_id = app.ctx_account() and uac.appointment_id = a.id
+    left join app.user_type_colours utc
+      on utc.account_id = app.ctx_account() and utc.appointment_type_id = a.appointment_type_id
     left join lateral (
       select l.id, l.package_id from app.credit_ledger l
       where l.appointment_id = a.id and l.member_id = a.member_id and l.entry_kind in ('consume', 'override_consume')

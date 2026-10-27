@@ -43,8 +43,8 @@ export function toAppointment(row: AppointmentRow, viewer: Viewer, now: Temporal
       kind: providerKind,
     },
     type: { id: row.appointment_type_id, name_he: row.type_name_he, name_en: row.type_name_en, color: row.color },
-    // Plan 22: the viewer's colour. Task 4 joins the viewer's overrides; until then every viewer reads the kind default.
-    colour: resolveColour({ appointmentKey: null, typeKey: null, kind: row.kind }),
+    // Plan 22: the viewer's own colour (the row carries only this viewer's overrides), else the kind default.
+    colour: resolveColour({ appointmentKey: row.my_appointment_colour, typeKey: row.my_type_colour, kind: row.kind }),
     starts_at: Temporal.Instant.from(row.starts_at).toString(),
     ends_at: Temporal.Instant.from(row.ends_at).toString(),
     duration_minutes: row.duration_minutes,

@@ -19,6 +19,7 @@ import {
   DeskRequestWithdrawn,
   Me,
   Member,
+  MyColoursResponseSchema,
   MemberCoupleRequest,
   Notification,
   NotificationRead,
@@ -44,6 +45,7 @@ import {
   type BookBody,
   type CancelBody,
   type ChangeSeriesBody,
+  type ColourKeyWire,
   type CreatePackageBody,
   type CreateSeriesBody,
   type DurationBody,
@@ -287,6 +289,14 @@ export function createApiClient(o: ApiClientOptions) {
   return {
     authConfiguration: () => one('GET', '/auth/configuration', AuthConfiguration),
     me: () => one('GET', '/me', Me),
+    // Personal appointment colours (plan 22): the caller's own, last-write-wins, so no idempotency key. null clears.
+    myColours: () => one('GET', '/me/colours', MyColoursResponseSchema),
+    setTypeColour: async (typeId: string, key: ColourKeyWire | null): Promise<void> => {
+      await call('PUT', `/me/colours/types/${encodeURIComponent(typeId)}`, z.unknown(), { body: { colour_key: key } });
+    },
+    setAppointmentColour: async (appointmentId: string, key: ColourKeyWire | null): Promise<void> => {
+      await call('PUT', `/appointments/${encodeURIComponent(appointmentId)}/my-colour`, z.unknown(), { body: { colour_key: key } });
+    },
     putSignupProfile: (b: SignupProfileBody, m?: Mutation) =>
       one('PUT', '/me/signup-profile', Preferences, { body: b, mutation: m, mutating: true }),
     patchPreferences: (b: PreferencesBody, m?: Mutation) =>
