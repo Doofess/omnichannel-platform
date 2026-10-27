@@ -94,6 +94,20 @@ export type TemplateArgs = {
   couples_booked_by_partner: { partner_name: string; starts_at: Temporal.Instant };
   /** Member-facing: 1 or 0 couples workouts left on the couples package. */
   couples_workouts_low: { usable: number };
+  /** Member-facing: 1 or 0 fitness counselling sessions left on the counselling package. */
+  counselling_low: { usable: number };
+  /** Receiving-consultant-facing: a member is now assigned to the reader. Words about the member follow `subjectForm`. */
+  counselling_member_assigned_to_you: { member_name: string };
+  /** Former-consultant-facing: the member has another regular consultant now. Words about the member follow `subjectForm`. */
+  counselling_member_reassigned_from_you: { member_name: string };
+  /** Member-facing: staff asked to link the reader with `partner_name` for couples workouts. */
+  couple_link_request: { partner_name: string };
+  /** Other-member- and requesting-staff-facing: `member_name` declined the link request. Words about the member follow `subjectForm`. */
+  couple_link_declined: { member_name: string };
+  /** Member-facing: the link with `partner_name` is confirmed. */
+  couple_linked: { partner_name: string };
+  /** Requesting-staff-facing: both members confirmed and are now linked. */
+  couple_link_done: { member_a_name: string; member_b_name: string };
 };
 
 export type TemplateKey = keyof TemplateArgs;
@@ -119,6 +133,13 @@ export const TEMPLATE_KEYS = [
   'trainee_reassigned_from_you',
   'couples_booked_by_partner',
   'couples_workouts_low',
+  'counselling_low',
+  'counselling_member_assigned_to_you',
+  'counselling_member_reassigned_from_you',
+  'couple_link_request',
+  'couple_link_declined',
+  'couple_linked',
+  'couple_link_done',
 ] as const satisfies readonly TemplateKey[];
 
 // --- formatting -----------------------------------------------------------------------------
@@ -249,6 +270,7 @@ function allForms<A>(f: (a: A) => Copy): Record<Form, (a: A) => Copy> {
 
 /** Closing sentence of trainee_reassigned_from_you (D124). */
 const STAY_HE = 'אימונים שכבר נקבעו איתך נשארים עד שישונו.';
+const STAY_MEETINGS_HE = 'פגישות שכבר נקבעו איתך נשארות עד שישונו.';
 
 const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   appointment_booked_by_staff: {
@@ -557,6 +579,115 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
             title: 'One couples workout left',
             body: `You have ${workoutsEn(a.usable)} left in your couples package. Consider renewing it soon.`,
           },
+  },
+  counselling_low: {
+    args: { usable: 'number' },
+    agreement: 'reader',
+    he: {
+      masculine: (a) =>
+        a.usable === 0
+          ? { title: 'פגישות הייעוץ בחבילה נגמרו', body: 'לא נשארו פגישות ייעוץ כושר בחבילה. כדי להמשיך להיפגש, פנה לקבלה.' }
+          : { title: 'נשארה פגישת ייעוץ אחת', body: 'נשארה פגישת ייעוץ כושר אחת בחבילה. כדאי שתחדש אותה בקרוב.' },
+      feminine: (a) =>
+        a.usable === 0
+          ? { title: 'פגישות הייעוץ בחבילה נגמרו', body: 'לא נשארו פגישות ייעוץ כושר בחבילה. כדי להמשיך להיפגש, פני לקבלה.' }
+          : { title: 'נשארה פגישת ייעוץ אחת', body: 'נשארה פגישת ייעוץ כושר אחת בחבילה. כדאי שתחדשי אותה בקרוב.' },
+      slash: (a) =>
+        a.usable === 0
+          ? { title: 'פגישות הייעוץ בחבילה נגמרו', body: 'לא נשארו פגישות ייעוץ כושר בחבילה. כדי להמשיך להיפגש, פנה/י לקבלה.' }
+          : { title: 'נשארה פגישת ייעוץ אחת', body: 'נשארה פגישת ייעוץ כושר אחת בחבילה. כדאי שתחדש/י אותה בקרוב.' },
+    },
+    en: (a) =>
+      a.usable === 0
+        ? {
+            title: 'No counselling sessions left',
+            body: 'You have no fitness counselling sessions left in your counselling package. Contact reception to renew it.',
+          }
+        : {
+            title: 'One counselling session left',
+            body: 'You have 1 fitness counselling session left in your counselling package. Consider renewing it soon.',
+          },
+  },
+
+  counselling_member_assigned_to_you: {
+    args: { member_name: 'string' },
+    agreement: 'subject',
+    he: {
+      masculine: (a) => ({ title: 'שיוך חדש לייעוץ כושר', body: `${a.member_name} שובץ אליך לייעוץ כושר.` }),
+      feminine: (a) => ({ title: 'שיוך חדש לייעוץ כושר', body: `${a.member_name} שובצה אליך לייעוץ כושר.` }),
+      slash: (a) => ({ title: 'שיוך חדש לייעוץ כושר', body: `${a.member_name} שובץ/ה אליך לייעוץ כושר.` }),
+    },
+    en: (a) => ({
+      title: 'New counselling member',
+      body: `${a.member_name} is now assigned to you for fitness counselling.`,
+    }),
+  },
+
+  counselling_member_reassigned_from_you: {
+    args: { member_name: 'string' },
+    agreement: 'subject',
+    he: {
+      masculine: (a) => ({ title: 'שינוי יועץ', body: `${a.member_name} עבר ליועץ קבוע אחר. ${STAY_MEETINGS_HE}` }),
+      feminine: (a) => ({ title: 'שינוי יועץ', body: `${a.member_name} עברה ליועץ קבוע אחר. ${STAY_MEETINGS_HE}` }),
+      slash: (a) => ({ title: 'שינוי יועץ', body: `${a.member_name} עבר/ה ליועץ קבוע אחר. ${STAY_MEETINGS_HE}` }),
+    },
+    en: (a) => ({
+      title: 'Consultant changed',
+      body: `${a.member_name} now has another regular consultant. Meetings already booked with you stay until changed.`,
+    }),
+  },
+
+  couple_link_request: {
+    args: { partner_name: 'string' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'בקשת קישור לאימוני זוגות',
+      body: `הצוות ביקש לקשר אותך עם ${a.partner_name} לאימוני זוגות.`,
+    })),
+    en: (a) => ({
+      title: 'Couples link request',
+      body: `The staff asked to link you with ${a.partner_name} for couples workouts.`,
+    }),
+  },
+
+  couple_link_declined: {
+    args: { member_name: 'string' },
+    agreement: 'subject',
+    he: {
+      masculine: (a) => ({ title: 'בקשת הקישור נדחתה', body: `${a.member_name} דחה את בקשת הקישור לאימוני זוגות.` }),
+      feminine: (a) => ({ title: 'בקשת הקישור נדחתה', body: `${a.member_name} דחתה את בקשת הקישור לאימוני זוגות.` }),
+      slash: (a) => ({ title: 'בקשת הקישור נדחתה', body: `${a.member_name} דחה/תה את בקשת הקישור לאימוני זוגות.` }),
+    },
+    en: (a) => ({
+      title: 'Link request declined',
+      body: `${a.member_name} declined the request to link for couples workouts.`,
+    }),
+  },
+
+  couple_linked: {
+    args: { partner_name: 'string' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'הקישור אושר',
+      body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. אפשר לקבוע אימוני זוגות.`,
+    })),
+    en: (a) => ({
+      title: 'Link confirmed',
+      body: `Your link with ${a.partner_name} for couples workouts is confirmed. Couples workouts can be booked now.`,
+    }),
+  },
+
+  couple_link_done: {
+    args: { member_a_name: 'string', member_b_name: 'string' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'הקישור הושלם',
+      body: `שני הצדדים אישרו, והקישור בין ${a.member_a_name} ל-${a.member_b_name} לאימוני זוגות הושלם.`,
+    })),
+    en: (a) => ({
+      title: 'Link completed',
+      body: `Both members confirmed. ${a.member_a_name} and ${a.member_b_name} are now linked for couples workouts.`,
+    }),
   },
 };
 

@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 2675,
-      "sha256": "e502a8228abf92b94d52b716e9545f05de6ad06838c8ebd79fb3f33424fce81b"
+      "bytes": 2958,
+      "sha256": "f0b7e2001261f9bb14032d7e9da063cda948ca1fa0403d6a6921bdb33445fe66"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -865,8 +865,8 @@
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
-      "bytes": 27784,
-      "sha256": "913da45382b2c557517cdfefbb97cab7e26c8b226b90569b848ddf176741c4f8"
+      "bytes": 34615,
+      "sha256": "e645e7e61f51424c9b5b7e8854f14fc83b814c3b9aaffb9164c542d397450d61"
     },
     {
       "path": "packages/booking-domain/src/notice.ts",
@@ -930,18 +930,18 @@
     },
     {
       "path": "packages/booking-domain/test/errors.test.ts",
-      "bytes": 1689,
-      "sha256": "beffe5f7079be58f03fcb179e11abb7cc942a6835c0eed5b57194b6924c3c575"
+      "bytes": 2012,
+      "sha256": "f6501fdc2062db796a3b76c4d5527068a1cba4e90aae2691b04ed23ede8d74bc"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
-      "bytes": 5147,
-      "sha256": "4c1e6b24002d0951b28960722983a4e7640bce6e1f0e12ef84bf897f45bc8e7e"
+      "bytes": 5618,
+      "sha256": "99352bfdc7cc62bfc6ad4cc17eff8de57b7198c3fef51d28dca7d3b15cccbf72"
     },
     {
       "path": "packages/booking-domain/test/messages.test.ts",
-      "bytes": 18628,
-      "sha256": "08688ab5933661d4652d5a2e513c786885592b12fc3a027f53b338832a2266ee"
+      "bytes": 21255,
+      "sha256": "89c459642c2b2bdf4f21012e5981aba29b3325197d17a46d3ebbef36b99e5851"
     },
     {
       "path": "packages/booking-domain/test/notice.test.ts",
@@ -1970,18 +1970,18 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 19515,
-      "sha256": "0f8926f8156859fd81f5bb1775e41152036d9a2ab707b9a6bbc9f688bb8ef49f"
+      "bytes": 19662,
+      "sha256": "29f27604926241c91472c9c5bd86c1c611381ecbd1b17ecba94ae7f2f4f4f444"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 26780,
-      "sha256": "01586c349dc58ad66a34aadd2bdeff5b5f2293f646f95d7cdb5daf1be9ed0507"
+      "bytes": 26944,
+      "sha256": "489fb1970f8fee208850449ef8921b52482e1f765e40c9b9e73e23089f2a5e32"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 17157,
-      "sha256": "f0c81e8e576d37da81ea3c39e5c81469a6615f8b8cc5874f71c29e7fb729f9f9"
+      "bytes": 19001,
+      "sha256": "03ccce07d225861a2408e648632f7302be3251d1aef2b398f5cca12ddb647582"
     },
     {
       "path": "packages/strings/src/index.ts",
