@@ -910,3 +910,11 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next action:** push `feat/colours-holidays` and open the PR with base `feat/packages-links`, no auto-merge (the user does this). After 2026-11-01 merge the stack in order once CI runs, with plan 22 last.
 
 **Branch/commit state:** `feat/colours-holidays` at this docs commit, not pushed.
+
+## 2026-10-27 — Claude — October 7 memorial label (D247)
+
+**Changed:** `packages/strings/src/catalog.he.ts` (`observance.oct7_memorial` → "יום הזיכרון ל-7 באוקטובר"), `docs/DECISIONS.md` (D247; plan 22 rulings line).
+**Decisions:** D247, explicit user answer (recommended option) after the user called the previous label too long. Web check: the 2026 law sets 24 Tishrei with a move to the first weekday after a holiday, rest day or the day before one; the generated observance dates already match it and Hebcal for 2026-2029 (2028-10-15 moved). Codex researched the names independently; the law text and Hebcal were checked directly.
+**Verification:** `vitest run packages/strings` 21/21.
+**Unresolved:** Hebrew colour names (כחול, טורקיז, סגול, כתום, פטל, אפור פחם) still await the user's review.
+**Next:** merge the stack after 2026-11-01. **Branch:** `feat/colours-holidays` (PR #35).

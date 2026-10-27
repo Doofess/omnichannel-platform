@@ -589,7 +589,7 @@ export const he: Record<StringKey, HeEntry> = {
   'observance.tisha_bav': 'תשעה באב',
   'observance.tu_bav': 'ט״ו באב',
   'observance.rabin_day': 'יום הזיכרון ליצחק רבין',
-  'observance.oct7_memorial': 'יום הזיכרון לטבח ולגבורה – 7 באוקטובר',
+  'observance.oct7_memorial': 'יום הזיכרון ל-7 באוקטובר',
   'observance.shift.later': ' (נדחה)',
   'observance.shift.earlier': ' (הוקדם)',
   'observance.hebrewDate.tisha_bav': 'ט׳ באב',
