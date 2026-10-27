@@ -113,6 +113,7 @@ const SCOPE_BRANCH = [
   'branch_special_hour_windows',
   'branch_special_hours',
   'consultant_assignments',
+  'couple_link_requests',
   'couples',
   'credit_ledger',
   'credit_overrides',
