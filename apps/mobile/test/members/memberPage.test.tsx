@@ -76,8 +76,10 @@ it('manager sees the sections in order', async () => {
     limit: 20,
   });
   expect(screen.getByText('Dana')).toBeTruthy();
-  expect(screen.getByText(he('appointments.workoutsLeft', { n: 3 }))).toBeTruthy();
-  expect(screen.getByText(he('member.couplesLeft', { n: 2 }))).toBeTruthy();
+  expect(await screen.findByTestId('package-block-personal')).toBeTruthy();
+  expect(screen.getByText(he('packages.left', { n: 3 }))).toBeTruthy();
+  expect(screen.getByText(he('packages.left', { n: 2 }))).toBeTruthy();
+  expect(screen.getByTestId('package-block-couples')).toBeTruthy();
 });
 
 it('shows לא פעיל for an inactive member, and the couples count only when set', async () => {

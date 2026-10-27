@@ -18,6 +18,8 @@ import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
 import { useMember, useMemberUpcoming } from './queries';
 import { ReassignSheet } from './ReassignSheet';
+import { ConsultantSheet } from './ConsultantSheet';
+import { PackagesSection } from './PackagesSection';
 import { StandingSection } from './StandingSection';
 import { UnlinkSheet } from './UnlinkSheet';
 
@@ -34,6 +36,7 @@ export function MemberPage({ id }: { id: string }) {
   const upcoming = useMemberUpcoming(id);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [consultantOpen, setConsultantOpen] = useState(false);
   const member = query.data;
   const ownStaffId = useMyCard(pilotBranchId(), role === 'trainer' ? role : null).data?.staff_id ?? null;
 
@@ -44,6 +47,8 @@ export function MemberPage({ id }: { id: string }) {
   }
 
   const canReassign = role === 'consultant' || role === 'manager';
+  const canSeeConsultant = role === 'receptionist' || canReassign;
+  const consultant = member.assigned_consultant;
   const trainer = member.assigned_trainer;
   const rows = upcoming.data?.data ?? [];
   return (
@@ -59,12 +64,7 @@ export function MemberPage({ id }: { id: string }) {
         ) : null}
       </View>
 
-      {member.credit || member.couples_credit ? (
-        <View testID="section-credit" style={styles.gap}>
-          {member.credit ? <Text>{t('appointments.workoutsLeft', { n: member.credit.available })}</Text> : null}
-          {member.couples_credit ? <Text>{t('member.couplesLeft', { n: member.couples_credit.available })}</Text> : null}
-        </View>
-      ) : null}
+      <PackagesSection member={member} />
 
       <View testID="section-trainer" style={styles.gap}>
         <Text>{trainer ? t('member.trainer', { name: trainer.display_name }) : t('member.noTrainer')}</Text>
@@ -81,6 +81,25 @@ export function MemberPage({ id }: { id: string }) {
               visible={reassignOpen}
               onClose={() => setReassignOpen(false)}
               onDone={() => setReassignOpen(false)}
+            />
+          </>
+        ) : null}
+        {canSeeConsultant ? (
+          <>
+            <Text testID="member-consultant">
+              {consultant ? t('member.consultant', { name: consultant.display_name }) : t('member.noConsultant')}
+            </Text>
+            <Button
+              title={t('consultant.action')}
+              variant="secondary"
+              onPress={() => setConsultantOpen(true)}
+              testID="consultant-open"
+            />
+            <ConsultantSheet
+              member={member}
+              visible={consultantOpen}
+              onClose={() => setConsultantOpen(false)}
+              onDone={() => setConsultantOpen(false)}
             />
           </>
         ) : null}
