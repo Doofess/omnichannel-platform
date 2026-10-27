@@ -66,7 +66,7 @@ export function WeekStrip({
             {names.length ? (
               <View
                 testID={`week-obs-${key}`}
-                style={[styles.obs, { backgroundColor: isSelected ? colors.onAccent : colors.muted }]}
+                style={[styles.obs, { borderColor: isSelected ? colors.onAccent : colors.muted }]}
               />
             ) : null}
           </Pressable>
@@ -87,5 +87,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.m,
   },
   none: { opacity: 0.5 },
-  obs: { width: 5, height: 5, borderRadius: radius.pill, marginTop: 2 },
+  // The same hollow ring the month grid uses, so a holiday never reads as an appointment.
+  obs: { width: 6, height: 6, borderRadius: radius.pill, borderWidth: 1.5, marginTop: 2 },
 });

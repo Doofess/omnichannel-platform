@@ -180,3 +180,76 @@ describe('member list', () => {
     expect(mockApi.observances).toHaveBeenCalledWith('2026-10-27', '2026-10-27');
   });
 });
+
+describe('robustness and accessibility (fix pass A)', () => {
+  it('a key this build has no name for is left out everywhere and never throws', async () => {
+    serve([obs('future_day', '2026-12-06'), obs('chanukah', '2026-12-08')]);
+    const days = weekOf(day('2026-12-06'));
+    await renderScreen(<WeekGrid days={days} appts={[]} onAppt={jest.fn()} onDay={jest.fn()} />);
+    expect(await screen.findByTestId('week-obs-chanukah-2026-12-08')).toBeTruthy();
+    expect(screen.queryByTestId(/^week-obs-future_day/)).toBeNull();
+    expect(screen.getByTestId('week-col-2026-12-06').props.accessibilityLabel).not.toContain('future');
+  });
+
+  it('the week strip and the month grid skip an unknown key', async () => {
+    serve([obs('future_day', '2026-12-06'), obs('chanukah', '2026-12-08')]);
+    const days = weekOf(day('2026-12-06'));
+    await renderScreen(<WeekStrip days={days} selected={days[0]!} onSelect={jest.fn()} />);
+    await screen.findByTestId('week-obs-2026-12-08');
+    expect(screen.queryByTestId('week-obs-2026-12-06')).toBeNull();
+  });
+
+  it('a month with an unknown key still draws', async () => {
+    serve([obs('future_day', '2026-12-06'), obs('chanukah', '2026-12-08')]);
+    await renderScreen(<MonthGrid year={2026} month={12} appts={[]} onDay={jest.fn()} />);
+    await screen.findByTestId('month-obs-2026-12-08');
+    expect(screen.queryByTestId('month-obs-2026-12-06')).toBeNull();
+  });
+
+  it('the day heading of the member list skips an unknown key', async () => {
+    mockApi.publicBranch.mockResolvedValue({ whatsapp_url: 'https://wa.me/972500000000' });
+    mockApi.member.mockResolvedValue(memberRecord());
+    mockApi.appointments.mockResolvedValue(apptPage([appt('a1', '2026-10-27T07:00:00Z')]));
+    serve([obs('future_day', '2026-10-27'), obs('rabin_day', '2026-10-27')]);
+    await renderScreen(<CalendarScreen />, memberWithId);
+    expect(await screen.findByText('יום הזיכרון ליצחק רבין')).toBeTruthy();
+    expect(screen.getByTestId('day-observances-2026-10-27').children).toHaveLength(1);
+  });
+
+  it('the week grid column header names the day observances for a screen reader', async () => {
+    serve([obs('chanukah', '2026-12-05', '2026-12-12')]);
+    const days = weekOf(day('2026-12-06'));
+    await renderScreen(<WeekGrid days={days} appts={[]} onAppt={jest.fn()} onDay={jest.fn()} />);
+    await screen.findAllByTestId(/^week-obs-chanukah/);
+    expect(screen.getByTestId('week-col-2026-12-06').props.accessibilityLabel).toMatch(/בדצמבר, חנוכה$/);
+    expect(screen.getByTestId('week-col-2026-12-08').props.accessibilityLabel).toContain('חנוכה');
+  });
+
+  it('a bar is one accessible element, and a one-day bar may wrap to two lines', async () => {
+    serve([obs('yom_kippur_eve', '2026-09-20'), obs('sukkot_chol_hamoed', '2026-09-27', '2026-10-02')]);
+    const days = weekOf(day('2026-09-20'));
+    await renderScreen(<WeekGrid days={days} appts={[]} onAppt={jest.fn()} onDay={jest.fn()} />);
+    const bar = await screen.findByTestId('week-obs-yom_kippur_eve-2026-09-20');
+    expect(bar.props.accessible).toBe(true);
+    expect(screen.getByText('ערב יום כיפור').props.numberOfLines).toBe(2);
+  });
+
+  it('a multi-day bar stays on one line', async () => {
+    serve([obs('chanukah', '2026-12-05', '2026-12-12')]);
+    const days = weekOf(day('2026-12-06'));
+    await renderScreen(<WeekGrid days={days} appts={[]} onAppt={jest.fn()} onDay={jest.fn()} />);
+    await screen.findAllByTestId(/^week-obs-chanukah/);
+    expect(screen.getByText('חנוכה').props.numberOfLines).toBe(1);
+  });
+
+  it('the week strip marks an observance with the same hollow muted ring as the month grid, not a solid dot', async () => {
+    serve([obs('chanukah', '2026-12-06', '2026-12-06')]);
+    const days = weekOf(day('2026-12-06'));
+    await renderScreen(<WeekStrip days={days} selected={days[3]!} onSelect={jest.fn()} />);
+    await screen.findByTestId('week-obs-2026-12-06');
+    const ring = style('week-obs-2026-12-06');
+    expect(ring.borderWidth).toBeGreaterThan(0);
+    expect(ring.borderColor).toBe(tokens.light.muted);
+    expect(ring.backgroundColor).toBeUndefined();
+  });
+});

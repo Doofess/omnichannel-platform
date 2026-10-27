@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import { useApi } from '../session/api';
+import { isKnownObservance } from './observanceText';
 
 const STALE = 24 * 60 * 60 * 1000;
 const NONE: Observance[] = [];
@@ -21,7 +22,8 @@ export function useObservances(from: string, to: string, enabled = true) {
     enabled,
     staleTime: STALE,
   });
-  const list = q.data ?? NONE;
+  const data = q.data ?? NONE;
+  const list = useMemo(() => data.filter(isKnownObservance), [data]);
   return useMemo(() => {
     const byDay = new Map<string, Observance[]>();
     const spans: Observance[] = [];

@@ -26,8 +26,9 @@ const TIME_MIN_HEIGHT = 24;
 const NAME_MIN_HEIGHT = 40;
 const MIN_BLOCK = 32; // the shortest a block is drawn, so a half-hour session is a target a finger can find (D237)
 const TOUCH_TARGET = 44;
-const BAR = 18; // one all-day observance bar
-const BAR_ROW = 20;
+// One all-day observance bar: one line for a span, two for a single day ("ערב יום כיפור" is wider than a column).
+const BAR_ROW_ONE = 20;
+const BAR_ROW_TWO = 32;
 
 /** The type colour as a 16% tint; anything that is not #RRGGBB falls back to the surface. */
 
@@ -95,6 +96,7 @@ export function WeekGrid({
       });
   }, [days, byDay]);
   const bandRows = bars.reduce((n, b) => Math.max(n, b.row + 1), 0);
+  const barRow = bars.some((b) => b.from === b.to) ? BAR_ROW_TWO : BAR_ROW_ONE;
 
   const hiddenBefore = columns.reduce((n, c) => n + c.before, 0);
   const hiddenAfter = columns.reduce((n, c) => n + c.after, 0);
@@ -125,12 +127,13 @@ export function WeekGrid({
           const key = d.toString();
           const isToday = d.equals(today);
           const letter = t(`appointments.weekdayLetter.${d.dayOfWeek % 7}` as 'appointments.weekdayLetter.0');
+          const names = (byDay.get(key) ?? []).map((o) => observanceLabel(o, lang));
           return (
             <Pressable
               key={key}
               testID={`week-col-${key}`}
               accessibilityRole="button"
-              accessibilityLabel={`${dateText.day(d)}${isToday ? `, ${t('appointments.today')}` : ''}`}
+              accessibilityLabel={`${dateText.day(d)}${names.length ? `, ${names.join(', ')}` : ''}${isToday ? `, ${t('appointments.today')}` : ''}`}
               onPress={() => onDay(d)}
               style={styles.head}
             >
@@ -147,16 +150,18 @@ export function WeekGrid({
       {bars.length > 0 ? (
         <View testID="week-allday" style={styles.bandRow}>
           <View style={styles.hourCol} />
-          <View style={[styles.band, { height: bandRows * BAR_ROW }]}>
+          <View style={[styles.band, { height: bandRows * barRow }]}>
             {bars.map((b) => (
               <View
                 key={b.id}
                 testID={`week-obs-${b.id}`}
+                accessible
                 accessibilityLabel={observanceLabel(b.o, lang)}
                 style={[
                   styles.bar,
                   {
-                    top: b.row * BAR_ROW,
+                    top: b.row * barRow,
+                    height: barRow - 2,
                     start: `${(b.from / days.length) * 100}%`,
                     width: `${((b.to - b.from + 1) / days.length) * 100}%`,
                     backgroundColor: colors.surface,
@@ -164,7 +169,7 @@ export function WeekGrid({
                   },
                 ]}
               >
-                <Text numberOfLines={1} style={[styles.barText, { color: colors.muted }]}>
+                <Text numberOfLines={b.from === b.to ? 2 : 1} style={[styles.barText, { color: colors.muted }]}>
                   {observanceLabel(b.o, lang)}
                 </Text>
               </View>
@@ -275,7 +280,6 @@ const styles = StyleSheet.create({
   band: { flex: 1, position: 'relative' },
   bar: {
     position: 'absolute',
-    height: BAR,
     borderRadius: radius.s,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 4,
