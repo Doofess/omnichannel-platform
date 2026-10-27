@@ -1,11 +1,11 @@
-import type { LinkCoupleBody, Member } from '@omni/api-contract';
+import type { CreateCoupleRequestBody, Member } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { MemberSearch } from '../appointments/MemberSearch';
 import { useSubmit } from '../appointments/useSubmit';
-import { isApiProblem, useErrorText } from '../auth/errors';
+import { useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useFeedback } from '../ui/Feedback';
@@ -16,12 +16,12 @@ import { Button } from '../ui/Button';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
-import { invalidateMembers, memberKeys, useMember } from './queries';
+import { invalidateMembers, useMember } from './queries';
 
 /**
  * Link this member with a partner (ruling 4, D224): the search is narrowed to the member's own trainer, and the member
  * themself, members already in a couple and inactive members are listed but cannot be picked. The confirm sheet names
- * both. A VERSION_CONFLICT refetches both members and keeps the pick; the next press sends the new versions.
+ * both. Confirming sends a link request; the two members must confirm it (plan 21).
  */
 export function LinkPartner({ memberId }: { memberId: string }) {
   const api = useApi();
@@ -36,25 +36,10 @@ export function LinkPartner({ memberId }: { memberId: string }) {
   const [picked, setPicked] = useState<Member | null>(null);
   const [open, setOpen] = useState(false);
 
-  const { submit, pending, error, reset } = useSubmit<LinkCoupleBody, unknown>(async (body, m) => {
-    try {
-      return await api.linkCouple(branchId, body, role!, m);
-    } catch (e) {
-      if (isApiProblem(e) && e.code === 'VERSION_CONFLICT') {
-        const fetchOne = (id: string) =>
-          qc
-            .fetchQuery({
-              queryKey: memberKeys.one(branchId, id, role),
-              queryFn: () => api.member(branchId, id, role!),
-              staleTime: 0,
-            })
-            .catch(() => undefined);
-        const [, fresh] = await Promise.all([fetchOne(memberId), fetchOne(body.member_ids[1])]);
-        if (fresh) setPicked(fresh);
-      }
-      throw e;
-    }
-  });
+  // Plan 21: linking is a request both members confirm; the screen only asks (Task 10 redoes the wording and the states).
+  const { submit, pending, error, reset } = useSubmit<CreateCoupleRequestBody, unknown>((body, m) =>
+    api.createCoupleRequest(branchId, body, role!, m),
+  );
 
   const trainerId = member?.assigned_trainer?.staff_id ?? null;
   if (!member) return <Screen>{null}</Screen>;
@@ -74,10 +59,7 @@ export function LinkPartner({ memberId }: { memberId: string }) {
   };
   const confirm = async () => {
     if (!picked || !role) return;
-    const done = await submit({
-      member_ids: [member.id, picked.id],
-      expected_member_versions: [member.version, picked.version],
-    });
+    const done = await submit({ member_ids: [member.id, picked.id] });
     if (!done) return;
     await invalidateMembers(qc);
     setOpen(false);

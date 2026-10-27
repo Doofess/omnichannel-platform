@@ -103,15 +103,15 @@ describe('linking', () => {
     expect(screen.getAllByText(he('partner.linked')).length).toBeGreaterThan(0);
   });
 
-  it('confirm sends both ids and versions in that order', async () => {
-    mockApi.linkCouple.mockResolvedValue({});
+  it('confirm sends a link request naming both members', async () => {
+    mockApi.createCoupleRequest.mockResolvedValue({});
     await open();
     await fireEvent.press(screen.getByTestId(`member-${OTHER}`));
     await fireEvent.press(await screen.findByTestId('link-confirm'));
     await waitFor(() =>
-      expect(mockApi.linkCouple).toHaveBeenCalledWith(
+      expect(mockApi.createCoupleRequest).toHaveBeenCalledWith(
         PILOT_BRANCH,
-        { member_ids: [MEMBER_ID, OTHER], expected_member_versions: [1, 4] },
+        { member_ids: [MEMBER_ID, OTHER] },
         'consultant',
         { idempotencyKey: expect.any(String) },
       ),
@@ -119,27 +119,18 @@ describe('linking', () => {
     await waitFor(() => expect(mockBack).toHaveBeenCalled());
   });
 
-  it('VERSION_CONFLICT refetches both members and keeps the pick', async () => {
-    mockApi.linkCouple.mockRejectedValueOnce(
-      new ApiProblem({ status: 409, code: 'VERSION_CONFLICT', message: 'x', currentVersion: 2 }),
+  it('a refused request shows the error and keeps the sheet open for another press', async () => {
+    mockApi.createCoupleRequest.mockRejectedValueOnce(
+      new ApiProblem({ status: 409, code: 'COUPLE_REQUEST_OPEN', message: 'x' }),
     );
     await open();
     await fireEvent.press(screen.getByTestId(`member-${OTHER}`));
-    mockApi.member.mockImplementation(async (_b: string, id: string) =>
-      id === OTHER ? other(OTHER, 'Eli', { version: 5 }) : memberRecord({ version: 2 }),
-    );
     await fireEvent.press(await screen.findByTestId('link-confirm'));
-    await screen.findByText(errorMessage('VERSION_CONFLICT', { lang: 'he', form: 'slash' }));
-    expect(mockApi.member).toHaveBeenCalledWith(PILOT_BRANCH, MEMBER_ID, 'consultant');
-    expect(mockApi.member).toHaveBeenCalledWith(PILOT_BRANCH, OTHER, 'consultant');
-    expect(mockApi.linkCouple).toHaveBeenCalledTimes(1);
-    mockApi.linkCouple.mockResolvedValue({});
+    await screen.findByText(errorMessage('COUPLE_REQUEST_OPEN', { lang: 'he', form: 'slash' }));
+    expect(mockApi.createCoupleRequest).toHaveBeenCalledTimes(1);
+    mockApi.createCoupleRequest.mockResolvedValue({});
     await fireEvent.press(screen.getByTestId('link-confirm'));
-    await waitFor(() => expect(mockApi.linkCouple).toHaveBeenCalledTimes(2));
-    expect(mockApi.linkCouple.mock.calls[1]![1]).toEqual({
-      member_ids: [MEMBER_ID, OTHER],
-      expected_member_versions: [2, 5],
-    });
+    await waitFor(() => expect(mockApi.createCoupleRequest).toHaveBeenCalledTimes(2));
   });
 });
 
@@ -190,7 +181,7 @@ describe('unlinking', () => {
 
 describe('confirmation windows', () => {
   it('linking opens the window with both names', async () => {
-    mockApi.linkCouple.mockResolvedValue({});
+    mockApi.createCoupleRequest.mockResolvedValue({});
     await renderScreen(<LinkPartner memberId={MEMBER_ID} />, asStaff('consultant'));
     await fireEvent.press(await screen.findByTestId(`member-${OTHER}`));
     await fireEvent.press(await screen.findByTestId('link-confirm'));

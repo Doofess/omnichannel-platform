@@ -57,6 +57,7 @@ export const memberRecord = (over: Record<string, unknown> = {}) => ({
   assigned_consultant: null,
   couple_id: null,
   partner: null,
+  open_couple_request: null,
   version: 1,
   ...over,
 });

@@ -63,7 +63,7 @@ export const mockApi = {
   cancelAppointment: jest.fn(),
   changeDuration: jest.fn(),
   couple: jest.fn(),
-  linkCouple: jest.fn(),
+  createCoupleRequest: jest.fn(),
   unlinkCouple: jest.fn(),
   reassignTrainer: jest.fn(),
   standingSeries: jest.fn(),

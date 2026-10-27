@@ -49,6 +49,21 @@ export const Member = z.object({
   couple_id: z.string().nullable(),
   /** The live partner; null when the member has none. */
   partner: CouplePartner.nullable(),
+  /**
+   * The open, unexpired link request naming this member (plan 21), as staff see it; null when there is none and always
+   * null for a member reader (their requests come from `GET /me/couple-requests`).
+   */
+  open_couple_request: z
+    .object({
+      id: z.string(),
+      other_member_id: z.string(),
+      other_display_name: z.string(),
+      this_answer: z.string().nullable(),
+      other_answer: z.string().nullable(),
+      expires_at: z.string(),
+      version: z.number().int(),
+    })
+    .nullable(),
   version: z.number().int(),
 });
 export type Member = z.output<typeof Member>;
