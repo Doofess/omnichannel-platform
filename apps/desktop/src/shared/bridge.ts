@@ -4,6 +4,7 @@
 // Nothing in this file may carry a credential: no access token, refresh token or device token crosses the bridge,
 // in a result, an error or an event.
 import type { createApiClient } from '@omni/api-client';
+import type { MediaContentType } from '@omni/booking-domain/profile';
 
 /** Every IPC channel name, `desktop:<area>:<op>`. Main handles each one and validates the sender. */
 export const CHANNELS = Object.freeze({
@@ -27,6 +28,8 @@ export const CHANNELS = Object.freeze({
   activityPing: 'desktop:activity:ping',
   inboxOpen: 'desktop:inbox:open',
   inboxUnreadCount: 'desktop:inbox:unreadCount',
+  mediaImage: 'desktop:media:image',
+  mediaFile: 'desktop:media:file',
 } as const);
 
 export type TitleBarTheme = 'light' | 'dark';
@@ -191,6 +194,19 @@ export interface DesktopBridge {
     /** Unread items for the signed-in staff member, at most 100. */
     unreadCount(): Promise<BridgeResult<number>>;
   };
+  /**
+   * Everything that touches remote bytes or files goes through main, so the renderer stays without network access
+   * (D258, D265). The area grows with the upload and file-window methods (plan 25, task 3).
+   */
+  media: {
+    /**
+     * A signed Storage link (a `MediaRef.url`) as a `data:image/jpeg|png;base64,…` URL. Main refuses any other link,
+     * answers `MEDIA_EXPIRED` (410) when Storage no longer honours it, and `network` after 15 s or a transport error.
+     */
+    image(url: string): Promise<BridgeResult<string>>;
+    /** The same for a JPEG, PNG or PDF; the type comes from the bytes. */
+    file(url: string): Promise<BridgeResult<{ contentType: MediaContentType; bytes: Uint8Array }>>;
+  };
   /** The renderer calls this on keyboard or mouse input; the preload sends at most one ping per 5 s. */
   activity(): void;
 }
@@ -205,6 +221,7 @@ export const BRIDGE_KEYS = [
   'settings',
   'idle',
   'inbox',
+  'media',
   'activity',
 ] as const satisfies readonly (keyof DesktopBridge)[];
 

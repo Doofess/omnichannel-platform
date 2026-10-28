@@ -61,6 +61,10 @@ const bridge: DesktopBridge = {
     onOpen: (cb) => subscribe(CHANNELS.inboxOpen, (p): p is string | null => p === null || typeof p === 'string', cb),
     unreadCount: () => invoke(CHANNELS.inboxUnreadCount),
   },
+  media: {
+    image: (url) => invoke(CHANNELS.mediaImage, url),
+    file: (url) => invoke(CHANNELS.mediaFile, url),
+  },
   activity: () => {
     const now = Date.now();
     if (now - lastActivityPing < ACTIVITY_THROTTLE_MS) return;

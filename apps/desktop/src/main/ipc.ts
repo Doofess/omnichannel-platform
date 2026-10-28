@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { CHANNELS, type BridgeResult } from '../shared/bridge';
 import { invalidRequest, type ApiBridge } from './api-bridge';
 import type { AuthService } from './auth';
+import type { MediaFetch } from './media-fetch';
 import type { InboxService } from './notify';
 import type { Settings } from './settings';
 import { isTrustedSender } from './window';
@@ -11,10 +12,14 @@ export interface BridgeServices {
   api: ApiBridge;
   settings: Settings;
   inbox: Pick<InboxService, 'unreadCount'>;
+  media: Pick<MediaFetch, 'image' | 'file'>;
 }
 
 const MAX_TEXT = 1024;
 const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_TEXT;
+/** A signed Storage link: a token makes it long, but never this long. Main checks the rest. */
+const MAX_LINK = 4096;
+const link = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_LINK;
 const locale = (v: unknown): v is 'he' | 'en' => v === 'he' || v === 'en';
 
 /**
@@ -23,7 +28,7 @@ const locale = (v: unknown): v is 'he' | 'en' => v === 'he' || v === 'en';
  * 2. validates the type of each argument, answering INVALID_REQUEST when one is wrong,
  * 3. calls the module without the event, so a module can never reach the renderer through it.
  */
-export function registerBridgeIpc({ auth, api, settings, inbox }: BridgeServices): void {
+export function registerBridgeIpc({ auth, api, settings, inbox, media }: BridgeServices): void {
   const handle = (channel: string, run: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       if (!isTrustedSender(event)) throw new Error('Untrusted sender');
@@ -61,6 +66,9 @@ export function registerBridgeIpc({ auth, api, settings, inbox }: BridgeServices
   );
 
   handle(CHANNELS.inboxUnreadCount, () => inbox.unreadCount());
+
+  handle(CHANNELS.mediaImage, (url) => (link(url) ? media.image(url) : invalidRequest()));
+  handle(CHANNELS.mediaFile, (url) => (link(url) ? media.file(url) : invalidRequest()));
 
   handle(CHANNELS.idleStay, () => {
     auth.stay();

@@ -6,6 +6,7 @@ import { CHANNELS, type BridgeResult } from '../shared/bridge';
 import { createApiBridge } from './api-bridge';
 import { createAuthService, type AuthService } from './auth';
 import { loadConfig } from './config';
+import { createMediaFetch } from './media-fetch';
 import { registerBridgeIpc } from './ipc';
 import { createInboxService, createToaster, summaryTitle } from './notify';
 import { registerAppProtocol } from './protocol';
@@ -116,7 +117,12 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     registerWindowIpc();
-    registerBridgeIpc({ auth: service, api, settings, inbox });
+    const media = createMediaFetch({
+      storageOrigin: new URL(config.supabaseUrl).origin,
+      fetch: (...a) => globalThis.fetch(...a),
+      signedIn: () => service.client() !== null,
+    });
+    registerBridgeIpc({ auth: service, api, settings, inbox, media });
     main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId, whatsAppUrl: config.branchWhatsAppUrl });
     main.on('closed', () => {
       main = null;

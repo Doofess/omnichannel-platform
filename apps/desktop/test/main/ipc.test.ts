@@ -34,11 +34,13 @@ function services() {
   const api = { call: vi.fn(async () => ok) };
   const settings = { idleMinutes: vi.fn(() => 15), setIdleMinutes: vi.fn(async () => ({ ok: true, data: 30 })) };
   const inbox = { unreadCount: vi.fn(async () => ({ ok: true, data: 3 })) };
-  return { auth, api, settings, inbox } as unknown as BridgeServices & {
+  const media = { image: vi.fn(async () => ({ ok: true, data: 'data:image/png;base64,AA' })), file: vi.fn(async () => ok) };
+  return { auth, api, settings, inbox, media } as unknown as BridgeServices & {
     auth: typeof auth;
     api: typeof api;
     settings: typeof settings;
     inbox: typeof inbox;
+    media: typeof media;
   };
 }
 
@@ -72,6 +74,8 @@ describe('bridge ipc', () => {
     expect(s.api.call).not.toHaveBeenCalled();
     expect(s.settings.setIdleMinutes).not.toHaveBeenCalled();
     expect(s.inbox.unreadCount).not.toHaveBeenCalled();
+    expect(s.media.image).not.toHaveBeenCalled();
+    expect(s.media.file).not.toHaveBeenCalled();
   });
 
   it('strips the event: modules only get the arguments', async () => {
@@ -95,6 +99,11 @@ describe('bridge ipc', () => {
       [CHANNELS.authQuickVerify, 'a', 'b', ['1']],
       [CHANNELS.authForget, undefined],
       [CHANNELS.settingsSetIdleMinutes, '30'],
+      [CHANNELS.mediaImage, 5],
+      [CHANNELS.mediaImage, ''],
+      [CHANNELS.mediaImage, 'x'.repeat(5000)],
+      [CHANNELS.mediaFile, { href: 'https://s/' }],
+      [CHANNELS.mediaFile],
       [CHANNELS.authSignIn, 'x'.repeat(5000), 'pw'],
     ] as const;
     for (const [channel, ...args] of bad) {
@@ -103,6 +112,8 @@ describe('bridge ipc', () => {
     expect(s.auth.signIn).not.toHaveBeenCalled();
     expect(s.auth.forget).not.toHaveBeenCalled();
     expect(s.settings.setIdleMinutes).not.toHaveBeenCalled();
+    expect(s.media.image).not.toHaveBeenCalled();
+    expect(s.media.file).not.toHaveBeenCalled();
   });
 
   it('idle channels', async () => {
@@ -111,6 +122,14 @@ describe('bridge ipc', () => {
     expect(s.auth.stay).toHaveBeenCalledTimes(1);
     await invoke(CHANNELS.activityPing, trusted);
     expect(s.auth.touch).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a link on to the media service, and nothing but the link', async () => {
+    const url = 'https://abc.supabase.co/storage/v1/object/sign/a/b.jpg?token=' + 't'.repeat(1500);
+    expect(await invoke(CHANNELS.mediaImage, trusted, url)).toEqual({ ok: true, data: 'data:image/png;base64,AA' });
+    expect(s.media.image).toHaveBeenCalledWith(url);
+    await invoke(CHANNELS.mediaFile, trusted, url, 'extra');
+    expect(s.media.file).toHaveBeenCalledWith(url);
   });
 
   it('answers the unread count from the inbox service', async () => {
