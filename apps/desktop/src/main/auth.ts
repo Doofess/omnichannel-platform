@@ -453,6 +453,8 @@ export function createAuthService(deps: AuthDeps): AuthService {
           return false;
         }
         s.accessToken = data.session.access_token;
+        // The phone step done in this session counts as its desktop code (plan ruling 2), so it is a sign-in too.
+        deps.onSignedIn?.();
         return true;
       } catch (error) {
         logFailure('adopt session', error);

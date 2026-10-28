@@ -152,7 +152,7 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number } = {}) {
+function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number; onSignedIn?: () => void } = {}) {
   const net = fakeNetwork(routes);
   const supa = fakeSupabase();
   const ended: SessionEndReason[] = [];
@@ -167,6 +167,7 @@ function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number }
     emitIdleWarning: (s) => warnings.push(s),
     idleMinutes: () => opts.idleMinutes ?? 15,
     power: new EventEmitter(),
+    ...(opts.onSignedIn ? { onSignedIn: opts.onSignedIn } : {}),
   });
   const api = createApiBridge(() => auth.client(), { adoptSession: (t) => auth.adoptSession(t) });
   return { auth, api, net, supa, ended, warnings };
@@ -583,6 +584,26 @@ describe('phone step session', () => {
     expect(r).toMatchObject({ ok: false, problem: { status: 503, code: 'TEMPORARILY_UNAVAILABLE' } });
     await vi.waitFor(() => expect(h.ended).toContain('revoked'));
     expect(h.auth.client()).toBeNull();
+  });
+
+  it('a first-time phone step counts as signed in and starts the toast poller', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: withSession };
+    const onSignedIn = vi.fn();
+    const h = harness(routes, { onSignedIn });
+    await h.auth.signIn('a@b.c', 'pw');
+    expect(onSignedIn).not.toHaveBeenCalled();
+    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed adoption does not start the toast poller', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: withSession };
+    const onSignedIn = vi.fn();
+    const h = harness(routes, { onSignedIn });
+    await h.auth.signIn('a@b.c', 'pw');
+    h.supa.state.sessionUserId = 'someone-else';
+    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(onSignedIn).not.toHaveBeenCalled();
   });
 
   it('with nobody signed in there is nothing to adopt', async () => {
