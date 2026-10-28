@@ -1975,8 +1975,8 @@
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 36831,
-      "sha256": "10e7a4798d03e117327fe730d767858cd39c6f790d19c972f3f3cc8014098ff1"
+      "bytes": 36820,
+      "sha256": "29fe114c63bcd034eb2e535c1a794c2699f29b6d3717c8b0c36bec051fc3cf14"
     },
     {
       "path": "packages/strings/src/errors.ts",

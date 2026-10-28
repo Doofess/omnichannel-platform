@@ -607,7 +607,7 @@ export const he: Record<StringKey, HeEntry> = {
   'auth.remembered.forgetTitle': 'להסיר את {name} מהמחשב הזה?',
   'auth.remembered.forgetBody': 'התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך באימייל, בסיסמה ובקוד.',
   'auth.remembered.forgetConfirm': 'הסרה',
-  'auth.sessionEnded.idle': 'התנתקנו מהחשבון כי לא הייתה פעילות.',
+  'auth.sessionEnded.idle': 'החשבון התנתק כי לא הייתה פעילות.',
   'auth.sessionEnded.revoked': 'החיבור לחשבון הסתיים. אפשר להיכנס שוב.',
   'auth.code.title': 'אימות בוואטסאפ',
   'auth.code.sent': 'שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון.',
@@ -618,7 +618,7 @@ export const he: Record<StringKey, HeEntry> = {
   'auth.staffOnly.title': 'האפליקציה הזו מיועדת לצוות',
   'auth.staffOnly.body': 'את האימונים והתורים אפשר לראות באפליקציה בנייד.',
   'idle.title': 'עדיין כאן?',
-  'idle.body': 'אם לא תהיה פעילות, נתנתק את החשבון בעוד {seconds} שנ׳.',
+  'idle.body': 'אם לא תהיה פעילות, החשבון יתנתק בעוד {seconds} שנ׳.',
   'idle.stay': g('להישאר מחובר', 'להישאר מחוברת', 'להישאר מחובר/ת'),
 
   // Staff desktop calendar (plan 23).
