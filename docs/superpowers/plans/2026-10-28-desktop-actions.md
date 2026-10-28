@@ -311,7 +311,38 @@ Rules (D259):
 - [ ] **Step 3: Implement**, porting `DeskToday.tsx` and `app/desk-approvals.tsx`. Opening a today row opens the calendar on that appointment.
 - [ ] **Step 4: Run `npx -y pnpm@12.4.1 test:desktop`.** All should pass. Then commit: `feat(desktop): desk view and desk approvals`.
 
-### Task 10: Gate, walkthrough, review and docs
+### Task 10: Appointment-type filter (D260)
+
+Added 2026-10-28 from the user's answer during the walkthrough: anyone who can see several appointment types can filter the calendar by type. The phone gets the same filter in the next phone plan.
+
+**Files:**
+- Create: `calendar/TypeFilter.tsx`, `calendar/typeFilterPref.ts`
+- Modify: `calendar/CalendarPage.tsx` (the chip row beside the provider filter; the filter applied before day, week, month and list render), `calendar/calendar.css`
+- Test: `test/renderer/calendar/typeFilter.test.tsx`
+
+**Interfaces:**
+- Consumes: `fetchAppointmentTypes` (`appointments/api.ts`), the colour resolution `AppointmentBlock` and the month chips use, the acting role and `accountId`.
+- Produces: `<TypeFilter types hidden onChange />` and `useTypeFilter(accountId, types): { hidden: ReadonlySet<string>; toggle(typeId: string): void }`.
+
+Rules (D260 and Claude rulings in this plan):
+- The chips show only when the acting role can see two or more of the branch's enabled appointment types. Which kinds a role sees comes from the server's calendar scope for that role (read it in `apps/api`), not from a new client rule. For example, a receptionist sees only consultation meetings, so no chips.
+- One chip per type, in the type's colour (the personal colour when set) as a swatch, with the type name as normal text (D143). All are on by default. `aria-pressed` gives each chip's state.
+- The last visible type cannot be turned off (Claude ruling, so the calendar is never empty by filter).
+- The choice is remembered per account on this PC under `localStorage['omni.typeFilter.' + accountId]` as the hidden type ids, with reads and writes in try/catch. Unknown ids are ignored, and a new type starts visible.
+- The filter applies to the day, week, month and list views and to the month's "+N more" count. It does not change the booking dialog, slot clicks or free times.
+
+- [ ] **Step 1: Write the failing tests.**
+  - "a manager sees one chip per enabled type; a receptionist sees none".
+  - "hiding personal training removes those blocks in week view and those chips in month view, and the +N more count follows".
+  - "the list view follows the filter".
+  - "the last visible chip cannot be turned off".
+  - "the choice survives a remount; storage throwing shows all types; an unknown stored id is ignored".
+  - "a slot click still opens booking with every type available".
+- [ ] **Step 2: Run them.** They should fail.
+- [ ] **Step 3: Implement.** Load `frontend-design` before the CSS; logical properties.
+- [ ] **Step 4: Run `npx -y pnpm@12.4.1 test:desktop`.** All should pass. Then commit: `feat(desktop): filter the calendar by appointment type`.
+
+### Task 11: Gate, walkthrough, review and docs
 
 **Files:**
 - Modify: `docs/STATUS.md`, `docs/WORKLOG.md`, `docs/FRONTEND_PLAN.md` (desktop section), `docs/DECISIONS.md` (implementation notes for D257 and D258), `FILE_MANIFEST.json`
