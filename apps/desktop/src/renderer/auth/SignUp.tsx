@@ -37,10 +37,8 @@ export function SignUp({
         setCheckEmail(address);
         return;
       }
-      // No confirmation needed: the account can sign in at once.
-      const s = await bridge.auth.signIn(address, password);
-      if (isFailure(s)) setError(failureText(s));
-      else onSignedIn(s.data.accountId);
+      // No confirmation needed: sign-up already signed the account in.
+      onSignedIn(r.data.accountId);
     });
   };
 

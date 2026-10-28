@@ -92,6 +92,8 @@ export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';
 /** A WhatsApp code challenge. `resendAfter` is an ISO 8601 instant. */
 export type DesktopChallenge = { challengeId: string; resendAfter: string };
 
+export type SignUpResult = { checkEmail: true } | { checkEmail: false; accountId: string };
+
 export interface DesktopBridge {
   appVersion: string;
   /** Build-time branch settings. Neither value is a secret; both are fixed for the life of the window. */
@@ -103,8 +105,8 @@ export interface DesktopBridge {
   auth: {
     /** Password sign-in. The session then waits for the WhatsApp code (startDesktopCode / verifyDesktopCode). */
     signIn(email: string, password: string): Promise<BridgeResult<{ accountId: string }>>;
-    /** `checkEmail` is true when the account must confirm its address before it can sign in. */
-    signUp(email: string, password: string): Promise<BridgeResult<{ checkEmail: boolean }>>;
+    /** `checkEmail` is true when the account must confirm its address before it can sign in; otherwise it is already signed in. */
+    signUp(email: string, password: string): Promise<BridgeResult<SignUpResult>>;
     resetPassword(email: string): Promise<BridgeResult<null>>;
     startDesktopCode(locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
     /** On success main also remembers this user on this PC; `remembered` is false when that was not possible. */

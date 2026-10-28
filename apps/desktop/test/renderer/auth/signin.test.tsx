@@ -66,6 +66,17 @@ describe('sign-in', () => {
     expect(host.textContent).toContain('verification');
   });
 
+  it('sign-up that is already signed in goes on without a second sign-in', async () => {
+    const { host, auth, done } = await mount([]);
+    auth.signUp.mockResolvedValue(okResult({ checkEmail: false, accountId: 'acc-new' }));
+    await click(host.querySelector('[data-testid="to-sign-up"]'));
+    await typeInto(host.querySelector('input[type="email"]'), 'new@b.co');
+    await typeInto(host.querySelector('input[type="password"]'), 'secret12');
+    await click(host.querySelector('button[type="submit"]'));
+    expect(auth.signIn).not.toHaveBeenCalled();
+    expect(done).toEqual([['acc-new', { codeDone: false }]]);
+  });
+
   it('an unknown device removes the user and returns to the form', async () => {
     const calls: number[] = [];
     const { host, auth } = await mount([dana], {

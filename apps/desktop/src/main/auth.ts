@@ -1,6 +1,6 @@
 import { createApiClient, type ApiClientOptions } from '@omni/api-client';
 import { defaultRole, rolesAt } from '@omni/client-core/roles';
-import type { BridgeResult, DesktopChallenge, RememberedUser, SessionEndReason } from '../shared/bridge';
+import type { BridgeResult, DesktopChallenge, RememberedUser, SessionEndReason, SignUpResult } from '../shared/bridge';
 import { problemResult, toBridgeResult, type ApiClientLike, type SessionTokenPair } from './api-bridge';
 import { createIdleMonitor, type IdleMonitor, type PowerLike } from './idle';
 import type { RememberedStore } from './remembered';
@@ -68,7 +68,7 @@ export interface AuthDeps {
 
 export interface AuthService {
   signIn(email: string, password: string): Promise<BridgeResult<{ accountId: string }>>;
-  signUp(email: string, password: string): Promise<BridgeResult<{ checkEmail: boolean }>>;
+  signUp(email: string, password: string): Promise<BridgeResult<SignUpResult>>;
   resetPassword(email: string): Promise<BridgeResult<null>>;
   startDesktopCode(locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
   verifyDesktopCode(challengeId: string, code: string): Promise<BridgeResult<{ remembered: boolean }>>;
@@ -331,8 +331,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
         }
         if (data.session) {
           // The project does not ask for e-mail confirmation: the new account is already signed in.
-          establish(supabase, data.session);
-          return { ok: true, data: { checkEmail: false } };
+          // The renderer goes on with this session; a second sign-in would revoke it while replacing it.
+          const s = establish(supabase, data.session);
+          return { ok: true, data: { checkEmail: false, accountId: s.accountId } };
         }
         abandon();
         return { ok: true, data: { checkEmail: true } };

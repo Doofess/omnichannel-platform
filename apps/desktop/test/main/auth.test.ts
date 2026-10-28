@@ -220,6 +220,14 @@ describe('password sign-in', () => {
     expect(h.auth.client()).toBeNull();
   });
 
+  it('signUp with a session answers the account id and opens the API session (no second sign-in)', async () => {
+    const h = harness(baseRoutes());
+    h.supa.state.signUpSession = { access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, user: { id: ACCOUNT, email: 'dana@example.com' } };
+    expect(await h.auth.signUp('a@b.c', 'pw')).toEqual({ ok: true, data: { checkEmail: false, accountId: ACCOUNT } });
+    expect(h.auth.client()).not.toBeNull();
+    expect((await h.api.call('me', [])).ok).toBe(true);
+  });
+
   it('resetPassword answers ok', async () => {
     const h = harness(baseRoutes());
     expect(await h.auth.resetPassword('a@b.c')).toEqual({ ok: true, data: null });
