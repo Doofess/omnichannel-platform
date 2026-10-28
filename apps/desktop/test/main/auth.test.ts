@@ -624,6 +624,40 @@ describe('phone step session', () => {
     expect(onSignedIn).toHaveBeenCalledTimes(1);
   });
 
+  it('the phone step remembers a staff user on this PC, as the desktop code does', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: withSession };
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
+    expect(h.net.count('POST /auth/desktop/devices')).toBe(1);
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, displayName: 'Dana Levi' }]);
+    // The new session's token signs the device request, not the first session's.
+    expect(h.net.calls.find((c) => c.key === 'POST /auth/desktop/devices')?.headers.get('authorization')).toBe(`Bearer ${NEW_ACCESS}`);
+  });
+
+  it('a failed remember still answers the phone step as ok (no staff grant yet, or the server is down)', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: withSession, 'POST /auth/desktop/devices': () => problem(403, 'STAFF_GRANT_REQUIRED') };
+    const onSignedIn = vi.fn();
+    const h = harness(routes, { onSignedIn });
+    await h.auth.signIn('a@b.c', 'pw');
+    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
+    expect(onSignedIn).toHaveBeenCalledTimes(1);
+    expect(await remembered.list()).toEqual([]);
+    expect(h.auth.client()).not.toBeNull();
+  });
+
+  it('a failed adoption does not remember anyone', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: withSession };
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    h.supa.state.sessionUserId = 'someone-else';
+    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(h.net.count('POST /auth/desktop/devices')).toBe(0);
+  });
+
   it('a failed adoption does not start the toast poller', async () => {
     const routes = { ...baseRoutes(), [verifyKey]: withSession };
     const onSignedIn = vi.fn();

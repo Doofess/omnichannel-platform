@@ -457,6 +457,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
         s.accessToken = data.session.access_token;
         // The phone step done in this session counts as its desktop code (plan ruling 2), so it is a sign-in too.
         deps.onSignedIn?.();
+        // So is remembering this PC. Best effort and never part of the phone result: an account without a staff grant
+        // is refused by the server, and rememberSignedInUser swallows that, as it does after the desktop code.
+        await rememberSignedInUser(s);
         return true;
       } catch (error) {
         logFailure('adopt session', error);
