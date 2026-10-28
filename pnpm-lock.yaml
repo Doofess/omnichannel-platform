@@ -233,12 +233,21 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@omni/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@omni/api-contract':
+        specifier: workspace:*
+        version: link:../../packages/api-contract
       '@omni/client-core':
         specifier: workspace:*
         version: link:../../packages/client-core
       '@omni/strings':
         specifier: workspace:*
         version: link:../../packages/strings
+      '@supabase/supabase-js':
+        specifier: 2.118.0
+        version: 2.118.0
       react:
         specifier: 19.3.1
         version: 19.3.1

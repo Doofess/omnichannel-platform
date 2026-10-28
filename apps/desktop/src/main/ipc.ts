@@ -1,0 +1,68 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { CHANNELS, type BridgeResult } from '../shared/bridge';
+import { invalidRequest, type ApiBridge } from './api-bridge';
+import type { AuthService } from './auth';
+import type { Settings } from './settings';
+import { isTrustedSender } from './window';
+
+export interface BridgeServices {
+  auth: AuthService;
+  api: ApiBridge;
+  settings: Settings;
+}
+
+const MAX_TEXT = 1024;
+const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_TEXT;
+const locale = (v: unknown): v is 'he' | 'en' => v === 'he' || v === 'en';
+
+/**
+ * Registers the handlers for everything except `window` (see window.ts). Every handler:
+ * 1. refuses a sender that is not a frame of our own renderer (`isTrustedSender`),
+ * 2. validates the type of each argument, answering INVALID_REQUEST when one is wrong,
+ * 3. calls the module without the event, so a module can never reach the renderer through it.
+ */
+export function registerBridgeIpc({ auth, api, settings }: BridgeServices): void {
+  const handle = (channel: string, run: (...args: unknown[]) => unknown): void => {
+    ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+      if (!isTrustedSender(event)) throw new Error('Untrusted sender');
+      return run(...args);
+    });
+  };
+  const ok = (): BridgeResult<null> => ({ ok: true, data: null });
+
+  handle(CHANNELS.authSignIn, (email, password) =>
+    text(email) && text(password) ? auth.signIn(email, password) : invalidRequest(),
+  );
+  handle(CHANNELS.authSignUp, (email, password) =>
+    text(email) && text(password) ? auth.signUp(email, password) : invalidRequest(),
+  );
+  handle(CHANNELS.authResetPassword, (email) => (text(email) ? auth.resetPassword(email) : invalidRequest()));
+  handle(CHANNELS.authStartDesktopCode, (l) => (locale(l) ? auth.startDesktopCode(l) : invalidRequest()));
+  handle(CHANNELS.authVerifyDesktopCode, (challengeId, code) =>
+    text(challengeId) && text(code) ? auth.verifyDesktopCode(challengeId, code) : invalidRequest(),
+  );
+  handle(CHANNELS.authRemembered, () => auth.remembered());
+  handle(CHANNELS.authQuickStart, (accountId, l) =>
+    text(accountId) && locale(l) ? auth.quickStart(accountId, l) : invalidRequest(),
+  );
+  handle(CHANNELS.authQuickVerify, (accountId, challengeId, code) =>
+    text(accountId) && text(challengeId) && text(code) ? auth.quickVerify(accountId, challengeId, code) : invalidRequest(),
+  );
+  handle(CHANNELS.authForget, (accountId) => (text(accountId) ? auth.forget(accountId) : invalidRequest()));
+  handle(CHANNELS.authSignOut, () => auth.signOut());
+
+  handle(CHANNELS.apiCall, (method, args) => api.call(method, args));
+
+  handle(CHANNELS.settingsIdleMinutes, (): BridgeResult<number> => ({ ok: true, data: settings.idleMinutes() }));
+  handle(CHANNELS.settingsSetIdleMinutes, (minutes) =>
+    typeof minutes === 'number' ? settings.setIdleMinutes(minutes) : invalidRequest(),
+  );
+
+  handle(CHANNELS.idleStay, () => {
+    auth.stay();
+    return ok();
+  });
+  handle(CHANNELS.activityPing, () => {
+    auth.touch();
+  });
+}

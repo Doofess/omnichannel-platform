@@ -1,0 +1,132 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createRememberedStore } from '../../src/main/remembered';
+
+// A reversible fake of safeStorage: every byte is XORed, so the file never holds the JSON in plain form.
+const xor = (b: Buffer) => Buffer.from(b.map((x) => x ^ 0x5a));
+const fakeCrypto = {
+  encrypt: async (s: string) => xor(Buffer.from(s, 'utf8')),
+  decrypt: async (b: Buffer) => xor(b).toString('utf8'),
+};
+
+const DAY = 86_400_000;
+const NOW = Date.parse('2026-10-28T10:00:00Z');
+const iso = (ms: number) => new Date(ms).toISOString();
+const user = (n: number) => ({ accountId: `acct-${n}`, displayName: `User ${n}`, photoDataUrl: null });
+const inDays = (d: number) => iso(NOW + d * DAY);
+
+let dir: string;
+let clock: number;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'omni-remembered-'));
+  clock = NOW;
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+const open = (c = fakeCrypto) => createRememberedStore(dir, c, { now: () => clock });
+
+describe('remembered store', () => {
+  it('keeps four, most recent first', async () => {
+    const store = open();
+    for (let n = 1; n <= 5; n++) {
+      clock = NOW + n * 1000;
+      await store.upsert(user(n), `token-${n}`, inDays(30));
+    }
+    expect((await store.list()).map((u) => u.accountId)).toEqual(['acct-5', 'acct-4', 'acct-3', 'acct-2']);
+    expect(await store.token('acct-1')).toBeNull();
+    expect(await store.token('acct-5')).toBe('token-5');
+  });
+
+  it('upserting an existing user moves it to the front and keeps one entry', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    clock += 1000;
+    await store.upsert(user(2), 'token-2', inDays(30));
+    clock += 1000;
+    await store.upsert(user(1), 'token-1b', inDays(30));
+    expect((await store.list()).map((u) => u.accountId)).toEqual(['acct-1', 'acct-2']);
+    expect(await store.token('acct-1')).toBe('token-1b');
+  });
+
+  it('expired entry is dropped on read', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    await store.upsert(user(2), 'token-2', inDays(10));
+    clock = NOW + 11 * DAY;
+    expect((await store.list()).map((u) => u.accountId)).toEqual(['acct-1']);
+    expect(await store.token('acct-2')).toBeNull();
+  });
+
+  it('file holds no plain token', async () => {
+    const store = open();
+    await store.upsert(user(1), 'secret-device-token-123', inDays(30));
+    const raw = readFileSync(join(dir, 'remembered.bin'));
+    expect(raw.includes('secret-device-token-123')).toBe(false);
+    expect(raw.includes('User 1')).toBe(false);
+  });
+
+  it('list never carries a token', async () => {
+    const store = open();
+    await store.upsert(user(1), 'secret-device-token-123', inDays(30));
+    expect(JSON.stringify(await store.list())).not.toContain('secret-device-token-123');
+  });
+
+  it('installId is stable across instances', async () => {
+    const first = await open().installId();
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await open().installId()).toBe(first);
+    await open().upsert(user(1), 'token-1', inDays(30));
+    expect(await open().installId()).toBe(first);
+  });
+
+  it('replaceToken swaps the token, the expiry and the order', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(5));
+    clock += 1000;
+    await store.upsert(user(2), 'token-2', inDays(30));
+    clock += 1000;
+    await store.replaceToken('acct-1', 'token-1b', inDays(30));
+    expect(await store.token('acct-1')).toBe('token-1b');
+    expect((await store.list()).map((u) => u.accountId)).toEqual(['acct-1', 'acct-2']);
+    clock = NOW + 20 * DAY;
+    expect(await store.token('acct-1')).toBe('token-1b');
+  });
+
+  it('remove forgets one user', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    await store.upsert(user(2), 'token-2', inDays(30));
+    await store.remove('acct-1');
+    expect((await store.list()).map((u) => u.accountId)).toEqual(['acct-2']);
+  });
+
+  it('a file that cannot be decrypted reads as empty and never throws', async () => {
+    const store = open();
+    await store.upsert(user(1), 'token-1', inDays(30));
+    const broken = { ...fakeCrypto, decrypt: async () => Promise.reject(new Error('key changed')) };
+    const after = open(broken);
+    expect(await after.list()).toEqual([]);
+    expect(await after.token('acct-1')).toBeNull();
+    expect(await after.installId()).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('a corrupt file reads as empty and is replaced by the next write', async () => {
+    writeFileSync(join(dir, 'remembered.bin'), Buffer.from('not encrypted at all'));
+    const store = open();
+    expect(await store.list()).toEqual([]);
+    await store.upsert(user(1), 'token-1', inDays(30));
+    expect((await open().list()).map((u) => u.accountId)).toEqual(['acct-1']);
+  });
+
+  it('decrypted text that is not the expected JSON reads as empty', async () => {
+    writeFileSync(join(dir, 'remembered.bin'), await fakeCrypto.encrypt('{"users":"nope"}'));
+    expect(await open().list()).toEqual([]);
+  });
+
+  it('concurrent upserts do not lose a user', async () => {
+    const store = open();
+    await Promise.all([1, 2, 3].map((n) => store.upsert(user(n), `token-${n}`, inDays(30))));
+    expect((await store.list()).length).toBe(3);
+  });
+});

@@ -1,0 +1,531 @@
+import { EventEmitter } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createApiBridge } from '../../src/main/api-bridge';
+import { createAuthService, type AuthService, type SupabaseLike } from '../../src/main/auth';
+import { createRememberedStore, type RememberedStore } from '../../src/main/remembered';
+import type { SessionEndReason } from '../../src/shared/bridge';
+
+const BRANCH = '00000000-0000-4000-8000-000000000001';
+const API = 'http://api.test';
+const ACCESS = 'ACCESS-TOKEN-aaa';
+const REFRESH = 'REFRESH-TOKEN-bbb';
+const DEVICE_1 = 'DEVICE-TOKEN-one';
+const DEVICE_2 = 'DEVICE-TOKEN-two';
+const DEVICE_3 = 'DEVICE-TOKEN-three';
+const SECRETS = [ACCESS, REFRESH, DEVICE_1, DEVICE_2, DEVICE_3];
+const ACCOUNT = 'acct-1';
+const CHALLENGE = '5b0d7b0e-0f3b-4d07-9f6a-111111111111';
+const FUTURE_ISO = new Date(Date.now() + 30 * 86_400_000).toISOString();
+
+// ---- fakes ----------------------------------------------------------------------------------------------------
+
+const xor = (b: Buffer) => Buffer.from(b.map((x) => x ^ 0x5a));
+const fakeCrypto = {
+  encrypt: async (s: string) => xor(Buffer.from(s, 'utf8')),
+  decrypt: async (b: Buffer) => xor(b).toString('utf8'),
+};
+
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
+const ok = (status: number, data: unknown) => json(status, { data, request_id: 'req-1' });
+const problem = (status: number, code: string, extra: Record<string, unknown> = {}) =>
+  json(status, { type: 'about:blank', title: code, status, code, detail: code, request_id: 'req-1', ...extra });
+
+const me = (staffRoles: string[] = ['trainer']) => ({
+  account_id: ACCOUNT,
+  account_version: 1,
+  language: 'he',
+  profile_completion_required: false,
+  phone_verification_required: false,
+  branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: staffRoles }],
+  capabilities: [],
+  passkey_enrollment_available: false,
+});
+const card = (photoUrl: string | null = null) => ({
+  card: {
+    staff_id: 's1',
+    display_name: 'Dana Levi',
+    roles: ['trainer'],
+    bio: null,
+    photo: photoUrl && { media_id: 'm1', url: photoUrl, expires_at: FUTURE_ISO, content_type: 'image/jpeg', byte_size: 3 },
+    background: null,
+    certificates: [],
+    social_links: [],
+    phone: null,
+    version: 1,
+  },
+});
+
+type Handler = (req: { url: string; method: string; headers: Headers; body: unknown }) => Response | Promise<Response>;
+function fakeNetwork(routes: Record<string, Handler>) {
+  const calls: { key: string; headers: Headers; body: unknown }[] = [];
+  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    const path = url.replace(API, '').replace('/api/v1', '').split('?')[0];
+    const key = `${method} ${url.startsWith(API) ? path : url}`;
+    const headers = new Headers(init?.headers);
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+    calls.push({ key, headers, body });
+    const handler = routes[key];
+    if (!handler) return problem(404, 'NOT_FOUND');
+    return handler({ url, method, headers, body });
+  }) as typeof fetch;
+  return { fetchFn, calls, count: (key: string) => calls.filter((c) => c.key === key).length, routes };
+}
+
+function fakeSupabase() {
+  const state = {
+    signOutCalls: 0,
+    setSessionCalls: [] as { access_token: string; refresh_token: string }[],
+    created: 0,
+    handlers: [] as ((event: string, session: unknown) => void)[],
+    signInResult: null as null | { error: { code?: string; name?: string; message: string } },
+    signUpSession: null as null | object,
+    signOutHangs: false,
+    setSessionError: null as null | { code: string },
+  };
+  const session = () => ({ access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, user: { id: ACCOUNT, email: 'dana@example.com' } });
+  const create = (): SupabaseLike => {
+    state.created += 1;
+    let current: ReturnType<typeof session> | null = null;
+    return {
+      auth: {
+        signInWithPassword: async () => {
+          if (state.signInResult) return { data: { user: null, session: null }, error: state.signInResult.error };
+          current = session();
+          return { data: { user: current.user, session: current }, error: null };
+        },
+        signUp: async () => {
+          const s = state.signUpSession as ReturnType<typeof session> | null;
+          current = s;
+          return { data: { user: { id: ACCOUNT }, session: s }, error: null };
+        },
+        resetPasswordForEmail: async () => ({ error: null }),
+        setSession: async (tokens) => {
+          state.setSessionCalls.push(tokens);
+          if (state.setSessionError) return { data: { user: null, session: null }, error: state.setSessionError };
+          current = { ...session(), access_token: tokens.access_token, refresh_token: tokens.refresh_token };
+          return { data: { user: current.user, session: current }, error: null };
+        },
+        signOut: async () => {
+          state.signOutCalls += 1;
+          if (state.signOutHangs) return new Promise<never>(() => {});
+          current = null;
+          return { error: null };
+        },
+        getSession: async () => ({ data: { session: current }, error: null }),
+        onAuthStateChange: (cb) => {
+          state.handlers.push(cb as never);
+          return { data: { subscription: { unsubscribe: () => {} } } };
+        },
+        stopAutoRefresh: async () => {},
+      },
+    };
+  };
+  return { state, create };
+}
+
+// ---- harness --------------------------------------------------------------------------------------------------
+
+let dir: string;
+let remembered: RememberedStore;
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'omni-auth-'));
+  remembered = createRememberedStore(dir, fakeCrypto);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number } = {}) {
+  const net = fakeNetwork(routes);
+  const supa = fakeSupabase();
+  const ended: SessionEndReason[] = [];
+  const warnings: number[] = [];
+  const auth: AuthService = createAuthService({
+    config: { apiUrl: API, supabaseUrl: 'http://supa.test', supabasePublishableKey: 'pub', pilotBranchId: BRANCH },
+    remembered,
+    createSupabase: supa.create,
+    fetch: net.fetchFn,
+    photoToDataUrl: () => 'data:image/jpeg;base64,PHOTO',
+    emitSessionEnded: (r) => ended.push(r),
+    emitIdleWarning: (s) => warnings.push(s),
+    idleMinutes: () => opts.idleMinutes ?? 15,
+    power: new EventEmitter(),
+  });
+  const api = createApiBridge(() => auth.client());
+  return { auth, api, net, supa, ended, warnings };
+}
+
+const baseRoutes = (): Record<string, Handler> => ({
+  'GET /me': () => ok(200, me()),
+  [`GET /branches/${BRANCH}/me/card`]: () => ok(200, card()),
+  'POST /auth/desktop/sign-in-challenges': () => ok(201, { challenge_id: CHALLENGE, resend_after: FUTURE_ISO }),
+  ['POST /auth/desktop/sign-in-challenges/' + CHALLENGE + '/verify']: () => ok(200, { verified: true }),
+  'POST /auth/desktop/devices': () => ok(201, { device_token: DEVICE_1, expires_at: FUTURE_ISO }),
+  'POST /auth/desktop/quick-challenges': () => ok(201, { challenge_id: CHALLENGE, resend_after: FUTURE_ISO }),
+  'POST /auth/desktop/quick-sessions': () =>
+    ok(200, { access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, device_token: DEVICE_2, device_expires_at: FUTURE_ISO }),
+  'POST /auth/desktop/devices/revoke': () => ok(200, { revoked: true }),
+  'POST /auth/signout': () => ok(200, {}),
+});
+
+async function seedRemembered(token = DEVICE_1) {
+  await remembered.upsert({ accountId: ACCOUNT, displayName: 'Dana Levi', photoDataUrl: null }, token, FUTURE_ISO);
+}
+
+// ---- tests ----------------------------------------------------------------------------------------------------
+
+describe('password sign-in', () => {
+  it('maps a Supabase auth failure to its code', async () => {
+    const h = harness(baseRoutes());
+    h.supa.state.signInResult = { error: { code: 'invalid_credentials', name: 'AuthApiError', message: 'Invalid login credentials' } };
+    expect(await h.auth.signIn('a@b.c', 'pw')).toEqual({ ok: false, auth: 'invalid_credentials' });
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('a fetch failure inside Supabase is a network failure', async () => {
+    const h = harness(baseRoutes());
+    h.supa.state.signInResult = { error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch' } };
+    expect(await h.auth.signIn('a@b.c', 'pw')).toEqual({ ok: false, network: true });
+  });
+
+  it('succeeds with the account id and opens an API session', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.signIn('a@b.c', 'pw')).toEqual({ ok: true, data: { accountId: ACCOUNT } });
+    const r = await h.api.call('me', []);
+    expect(r.ok).toBe(true);
+    expect(h.net.calls.find((c) => c.key === 'GET /me')?.headers.get('authorization')).toBe(`Bearer ${ACCESS}`);
+  });
+
+  it('signUp reports checkEmail when no session came back', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.signUp('a@b.c', 'pw')).toEqual({ ok: true, data: { checkEmail: true } });
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('resetPassword answers ok', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.resetPassword('a@b.c')).toEqual({ ok: true, data: null });
+  });
+});
+
+describe('full sign-in and remembering', () => {
+  it('verifyDesktopCode issues a device for this install and remembers the user with name and photo', async () => {
+    const routes = baseRoutes();
+    routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card('https://storage.test/photo.jpg'));
+    routes['GET https://storage.test/photo.jpg'] = () => new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    const started = await h.auth.startDesktopCode('he');
+    expect(started).toEqual({ ok: true, data: { challengeId: CHALLENGE, resendAfter: FUTURE_ISO } });
+    expect(await h.auth.verifyDesktopCode(CHALLENGE, '123456')).toEqual({ ok: true, data: { remembered: true } });
+    expect(h.net.calls.find((c) => c.key === 'POST /auth/desktop/devices')?.body).toEqual({ install_id: await remembered.installId() });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect(await h.auth.remembered()).toEqual({
+      ok: true,
+      data: [
+        {
+          accountId: ACCOUNT,
+          displayName: 'Dana Levi',
+          photoDataUrl: 'data:image/jpeg;base64,PHOTO',
+          lastUsedAt: expect.any(String),
+        },
+      ],
+    });
+  });
+
+  it('a photo that cannot be fetched leaves the entry without one', async () => {
+    const routes = baseRoutes();
+    routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card('https://storage.test/photo.jpg'));
+    routes['GET https://storage.test/photo.jpg'] = () => new Response('no', { status: 403 });
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    await h.auth.verifyDesktopCode(CHALLENGE, '123456');
+    const list = await h.auth.remembered();
+    expect(list.ok && list.data[0]?.photoDataUrl).toBeNull();
+    expect(list.ok && list.data[0]?.displayName).toBe('Dana Levi');
+  });
+
+  it('an account without a staff grant is signed in but not remembered', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/devices'] = () => problem(403, 'FORBIDDEN');
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    expect(await h.auth.verifyDesktopCode(CHALLENGE, '123456')).toEqual({ ok: true, data: { remembered: false } });
+    expect(await remembered.list()).toEqual([]);
+    expect((await h.api.call('me', [])).ok).toBe(true);
+  });
+
+  it('a wrong code is passed on as a problem and nothing is issued', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/sign-in-challenges/' + CHALLENGE + '/verify'] = () =>
+      problem(400, 'INVALID_CODE', { field_errors: [{ field: 'code', message: 'Wrong code.' }] });
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    const r = await h.auth.verifyDesktopCode(CHALLENGE, '000000');
+    expect(r).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_CODE', fieldErrors: [{ field: 'code', message: 'Wrong code.' }] } });
+    expect(h.net.count('POST /auth/desktop/devices')).toBe(0);
+  });
+
+  it('a rate limit carries retryAfterSeconds', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/sign-in-challenges'] = () => problem(429, 'RATE_LIMITED', { retry_after_seconds: 30 }, );
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    expect(await h.auth.startDesktopCode('he')).toMatchObject({ ok: false, problem: { status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 30 } });
+  });
+});
+
+describe('quick sign-in', () => {
+  it('unknown device removes the remembered user', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/quick-challenges'] = () => problem(401, 'DESKTOP_DEVICE_UNKNOWN');
+    const h = harness(routes);
+    await seedRemembered();
+    const r = await h.auth.quickStart(ACCOUNT, 'he');
+    expect(r).toMatchObject({ ok: false, problem: { status: 401, code: 'DESKTOP_DEVICE_UNKNOWN' } });
+    expect(await remembered.list()).toEqual([]);
+    expect(h.net.calls.length).toBe(1);
+    // Nothing is sent for it any more.
+    const again = await h.auth.quickStart(ACCOUNT, 'he');
+    expect(again).toMatchObject({ ok: false, problem: { status: 401, code: 'DESKTOP_DEVICE_UNKNOWN' } });
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toMatchObject({ ok: false, problem: { code: 'DESKTOP_DEVICE_UNKNOWN' } });
+    expect(h.net.calls.length).toBe(1);
+  });
+
+  it('unknown device at the session step also removes the remembered user', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/quick-sessions'] = () => problem(401, 'DESKTOP_DEVICE_UNKNOWN');
+    const h = harness(routes);
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toMatchObject({ ok: false, problem: { code: 'DESKTOP_DEVICE_UNKNOWN' } });
+    expect(await remembered.list()).toEqual([]);
+  });
+
+  it('sends the stored device token in the body and no authorization header', async () => {
+    const h = harness(baseRoutes());
+    await seedRemembered();
+    await h.auth.quickStart(ACCOUNT, 'en');
+    const call = h.net.calls[0]!;
+    expect(call.body).toEqual({ device_token: DEVICE_1, locale: 'en' });
+    expect(call.headers.get('authorization')).toBeNull();
+  });
+
+  it('quick verify replaces the stored token', async () => {
+    const h = harness(baseRoutes());
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    expect(h.supa.state.setSessionCalls).toEqual([{ access_token: ACCESS, refresh_token: REFRESH }]);
+    expect(h.net.calls[0]?.body).toEqual({ device_token: DEVICE_1, challenge_id: CHALLENGE, code: '123456' });
+    expect((await h.api.call('me', [])).ok).toBe(true);
+  });
+
+  it('the new device token is stored before the session is set', async () => {
+    const h = harness(baseRoutes());
+    h.supa.state.setSessionError = { code: 'bad_jwt' };
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: false, auth: 'bad_jwt' });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('a 503 keeps the old token so the same challenge can be retried', async () => {
+    let first = true;
+    const routes = baseRoutes();
+    const good = routes['POST /auth/desktop/quick-sessions']!;
+    routes['POST /auth/desktop/quick-sessions'] = (req) => {
+      if (first) {
+        first = false;
+        return problem(503, 'TEMPORARILY_UNAVAILABLE');
+      }
+      return good(req);
+    };
+    const h = harness(routes);
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toMatchObject({ ok: false, problem: { status: 503, code: 'TEMPORARILY_UNAVAILABLE' } });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_1);
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toEqual({ ok: true, data: null });
+    expect(await remembered.token(ACCOUNT)).toBe(DEVICE_2);
+  });
+
+  it('an expired challenge and a rate limit are plain problems; the remembered user stays', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/quick-sessions'] = () => problem(401, 'CHALLENGE_EXPIRED');
+    routes['POST /auth/desktop/quick-challenges'] = () => problem(429, 'RATE_LIMITED', { retry_after_seconds: 9 });
+    const h = harness(routes);
+    await seedRemembered();
+    expect(await h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456')).toMatchObject({ ok: false, problem: { code: 'CHALLENGE_EXPIRED' } });
+    expect(await h.auth.quickStart(ACCOUNT, 'he')).toMatchObject({ ok: false, problem: { code: 'RATE_LIMITED', retryAfterSeconds: 9 } });
+    expect((await remembered.list()).length).toBe(1);
+  });
+});
+
+describe('forget', () => {
+  it('deletes locally, then revokes the device', async () => {
+    const h = harness(baseRoutes());
+    await seedRemembered();
+    expect(await h.auth.forget(ACCOUNT)).toEqual({ ok: true, data: null });
+    expect(await remembered.list()).toEqual([]);
+    expect(h.net.calls[0]).toMatchObject({ key: 'POST /auth/desktop/devices/revoke', body: { device_token: DEVICE_1 } });
+  });
+
+  it('still succeeds when the revoke fails', async () => {
+    const routes = baseRoutes();
+    routes['POST /auth/desktop/devices/revoke'] = () => {
+      throw new Error('offline');
+    };
+    const h = harness(routes);
+    await seedRemembered();
+    expect(await h.auth.forget(ACCOUNT)).toEqual({ ok: true, data: null });
+    expect(await remembered.list()).toEqual([]);
+  });
+
+  it('an unknown account sends nothing', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.forget('nobody')).toEqual({ ok: true, data: null });
+    expect(h.net.calls.length).toBe(0);
+  });
+});
+
+describe('ending the session', () => {
+  it('signOut signs out of the API and of Supabase, drops the client and reports signed_out', async () => {
+    const h = harness(baseRoutes());
+    await h.auth.signIn('a@b.c', 'pw');
+    expect(await h.auth.signOut()).toEqual({ ok: true, data: null });
+    expect(h.net.calls.find((c) => c.key === 'POST /auth/signout')?.headers.get('authorization')).toBe(`Bearer ${ACCESS}`);
+    expect(h.supa.state.signOutCalls).toBe(1);
+    expect(h.ended).toEqual(['signed_out']);
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { code: 'UNAUTHENTICATED' } });
+  });
+
+  it('signOut with nobody signed in is fine', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.signOut()).toEqual({ ok: true, data: null });
+    expect(h.ended).toEqual([]);
+  });
+
+  it('a 401 SESSION_REVOKED from any API call ends the session as revoked', async () => {
+    const routes = baseRoutes();
+    routes['GET /me'] = () => problem(401, 'SESSION_REVOKED');
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { status: 401, code: 'SESSION_REVOKED' } });
+    await vi.waitFor(() => expect(h.ended).toEqual(['revoked']));
+    expect(await h.api.call('me', [])).toMatchObject({ ok: false, problem: { code: 'UNAUTHENTICATED' } });
+    // The server session is already gone: no sign-out request goes out for it.
+    expect(h.net.count('POST /auth/signout')).toBe(0);
+  });
+
+  it('Supabase dropping the session on its own ends it as revoked', async () => {
+    const h = harness(baseRoutes());
+    await h.auth.signIn('a@b.c', 'pw');
+    for (const handler of h.supa.state.handlers) handler('SIGNED_OUT', null);
+    await vi.waitFor(() => expect(h.ended).toEqual(['revoked']));
+  });
+
+  it('quit with network down finishes within 3 seconds', async () => {
+    const routes = baseRoutes();
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    vi.useFakeTimers();
+    // From here the network is dead: requests never answer, and neither does Supabase.
+    routes['POST /auth/signout'] = () => new Promise<Response>(() => {});
+    h.supa.state.signOutHangs = true;
+    let done = false;
+    const pending = h.auth.signOut().then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(done).toBe(true);
+    expect(await pending).toEqual({ ok: true, data: null });
+    expect(h.ended).toEqual(['signed_out']);
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('idle expiry warns, then ends the session as idle', async () => {
+    vi.useFakeTimers();
+    const h = harness(baseRoutes(), { idleMinutes: 5 });
+    await h.auth.signIn('a@b.c', 'pw');
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(h.warnings).toEqual([60]);
+    h.auth.stay();
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(h.ended).toEqual([]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(h.ended).toEqual(['idle']);
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('activity keeps the session alive', async () => {
+    vi.useFakeTimers();
+    const h = harness(baseRoutes(), { idleMinutes: 5 });
+    await h.auth.signIn('a@b.c', 'pw');
+    for (let i = 0; i < 4; i++) {
+      await vi.advanceTimersByTimeAsync(3 * 60_000);
+      h.auth.touch();
+    }
+    expect(h.ended).toEqual([]);
+    expect(h.warnings).toEqual([]);
+  });
+
+  it('a new sign-in replaces the previous session quietly', async () => {
+    const h = harness(baseRoutes());
+    await h.auth.signIn('a@b.c', 'pw');
+    await h.auth.signIn('a@b.c', 'pw');
+    expect(h.supa.state.created).toBe(2);
+    expect(h.ended).toEqual([]);
+    await vi.waitFor(() => expect(h.supa.state.signOutCalls).toBe(1));
+  });
+});
+
+describe('the renderer never sees a credential', () => {
+  it('access token never crosses the bridge', async () => {
+    const routes = baseRoutes();
+    routes[`GET /branches/${BRANCH}/me/card`] = () => ok(200, card('https://storage.test/photo.jpg'));
+    routes['GET https://storage.test/photo.jpg'] = () => new Response(new Uint8Array([1]), { status: 200 });
+    const h = harness(routes);
+    const seen: unknown[] = [];
+    const record = async <T>(p: Promise<T>): Promise<T> => {
+      const r = await p;
+      seen.push(r);
+      return r;
+    };
+
+    await record(h.auth.signUp('a@b.c', 'pw'));
+    await record(h.auth.resetPassword('a@b.c'));
+    await record(h.auth.signIn('a@b.c', 'pw'));
+    await record(h.auth.startDesktopCode('he'));
+    await record(h.auth.verifyDesktopCode(CHALLENGE, '123456'));
+    await record(h.auth.remembered());
+    await record(h.api.call('me', []));
+    await record(h.api.call('myCard', [BRANCH, 'trainer']));
+    await record(h.auth.signOut());
+    // Second visit: quick sign-in with the stored token.
+    await record(h.auth.remembered());
+    await record(h.auth.quickStart(ACCOUNT, 'he'));
+    await record(h.auth.quickVerify(ACCOUNT, CHALLENGE, '123456'));
+    await record(h.api.call('me', []));
+    await record(h.auth.forget(ACCOUNT));
+    // Failures too.
+    routes['GET /me'] = () => problem(401, 'SESSION_REVOKED');
+    await record(h.auth.signIn('a@b.c', 'pw'));
+    await record(h.api.call('me', []));
+    await vi.waitFor(() => expect(h.ended).toContain('revoked'));
+
+    seen.push(h.ended, h.warnings);
+    const text = JSON.stringify(seen);
+    for (const secret of SECRETS) expect(text).not.toContain(secret);
+    expect(text).not.toMatch(/access_token|refresh_token|device_token/);
+    expect(seen.length).toBeGreaterThan(14);
+  });
+});
