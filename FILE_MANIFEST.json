@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 134580,
-      "sha256": "fff2e49d003c1787ebbb55868350973a3fbeb78c6215418a0398792508944a11"
+      "bytes": 137309,
+      "sha256": "0208e76b53f0da618da700ecaad1205d4aa1290a068829174c2ae9db188cd423"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -2192,6 +2192,11 @@
       "path": "docs/superpowers/plans/2026-10-28-desktop-actions.md",
       "bytes": 37944,
       "sha256": "2ab38e4908e2eaa9d7be619de25e9527e027129bc9f205965b024b6fd7339412"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-28-desktop-members-branch.md",
+      "bytes": 36717,
+      "sha256": "7e0b0f8bd8d194fe20b8fe03ff5b84a669ffbdb72bd9c2a72c4dddb072c623c4"
     }
   ]
 }
