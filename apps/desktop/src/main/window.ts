@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
 import { tokens, type ThemeName } from '@omni/client-core/theme';
 import { CHANNELS } from '../shared/bridge';
+import { isWhatsAppChatUrl } from './links';
 import { isAppUrl, rendererUrl } from './protocol';
 
 const TITLE_BAR_HEIGHT = 40;
@@ -66,9 +67,10 @@ export function createMainWindow(appVersion: string, branch: { pilotBranchId: st
   contents.on('will-navigate', blockForeignNavigation);
   contents.on('will-redirect', blockForeignNavigation);
   contents.on('will-frame-navigate', (details) => blockForeignNavigation(details, details.url));
-  // The only link that leaves the app is the branch's own WhatsApp chat (the pending screen); it opens in the browser.
+  // The only links that leave the app are the branch's own WhatsApp chat (the pending screen) and wa.me chat links
+  // (the trainer reminder); they open in the browser. The window itself is never opened.
   contents.setWindowOpenHandler(({ url }) => {
-    if (url === branch.whatsAppUrl && url.startsWith('https://')) void shell.openExternal(url);
+    if ((url === branch.whatsAppUrl && url.startsWith('https://')) || isWhatsAppChatUrl(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
 

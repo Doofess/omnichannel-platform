@@ -131,4 +131,63 @@ describe('api bridge: phone verification session', () => {
     expect(r).toMatchObject({ ok: false, problem: { code: 'CHALLENGE_INVALID' } });
     expect(adoptSession).not.toHaveBeenCalled();
   });
+
+  describe('full problems', () => {
+    const failWith = (init: ConstructorParameters<typeof ApiProblem>[0]) =>
+      createApiBridge(() => ({
+        book: async () => {
+          throw new ApiProblem(init);
+        },
+      }));
+
+    it('a MEMBER_OVERLAP problem keeps overlapConfirmation and conflicts', async () => {
+      const bridge = failWith({
+        status: 409,
+        code: 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED',
+        message: 'm',
+        overlapConfirmation: 'tok-1',
+        conflicts: [{ appointment_id: 'a1' } as never],
+      });
+      const r = await bridge.call('book', ['b1', {}, 'trainer']);
+      expect(structuredClone(r)).toEqual(r);
+      expect(r).toMatchObject({
+        ok: false,
+        problem: { overlapConfirmation: 'tok-1', conflicts: [{ appointment_id: 'a1' }] },
+      });
+    });
+
+    it('VERSION_CONFLICT keeps currentVersion', async () => {
+      const r = await failWith({ status: 409, code: 'VERSION_CONFLICT', message: 'm', currentVersion: 7 }).call('book', []);
+      expect(structuredClone(r)).toEqual(r);
+      expect(r).toMatchObject({ ok: false, problem: { code: 'VERSION_CONFLICT', currentVersion: 7 } });
+    });
+
+    it('CONSULTANT_CONFIRMATION_REQUIRED keeps assignedConsultant', async () => {
+      const assignedConsultant = { staff_id: 's1', display_name: 'Dana' };
+      const r = await failWith({ status: 409, code: 'CONSULTANT_CONFIRMATION_REQUIRED', message: 'm', assignedConsultant }).call(
+        'book',
+        [],
+      );
+      expect(structuredClone(r)).toEqual(r);
+      expect(r).toMatchObject({ ok: false, problem: { assignedConsultant } });
+    });
+
+    it('an undefined field is not a key', async () => {
+      const r = await failWith({ status: 404, code: 'NOT_FOUND', message: 'm' }).call('book', []);
+      if (r.ok || !('problem' in r)) throw new Error('expected a problem');
+      for (const key of ['overlapConfirmation', 'currentVersion', 'assignedConsultant', 'conflicts', 'retryAfterSeconds', 'requestId']) {
+        expect(Object.keys(r.problem)).not.toContain(key);
+      }
+      expect(structuredClone(r)).toEqual(r);
+    });
+  });
+
+  it('book is allowed; desktopIssueDevice is still refused', async () => {
+    const book = vi.fn(async () => ({ id: 'a1' }));
+    const desktopIssueDevice = vi.fn();
+    const bridge = createApiBridge(() => ({ book, desktopIssueDevice }));
+    expect(await bridge.call('book', ['b1', {}, 'trainer'])).toEqual({ ok: true, data: { id: 'a1' } });
+    expect(await bridge.call('desktopIssueDevice', [])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(desktopIssueDevice).not.toHaveBeenCalled();
+  });
 });

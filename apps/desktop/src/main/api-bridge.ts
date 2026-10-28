@@ -17,6 +17,11 @@ function toBridgeProblem(p: ApiProblem): BridgeProblem {
     fieldErrors: p.fieldErrors.map((f) => ({ field: f.field, message: f.message })),
     ...(p.requestId !== undefined && { requestId: p.requestId }),
     ...(p.conflicts.length > 0 && { conflicts: structuredClone(p.conflicts) }),
+    ...(p.overlapConfirmation !== undefined && { overlapConfirmation: p.overlapConfirmation }),
+    ...(p.currentVersion !== undefined && { currentVersion: p.currentVersion }),
+    ...(p.assignedConsultant !== undefined && {
+      assignedConsultant: { staff_id: p.assignedConsultant.staff_id, display_name: p.assignedConsultant.display_name },
+    }),
   };
 }
 
