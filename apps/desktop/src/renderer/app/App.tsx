@@ -267,6 +267,7 @@ function Root() {
     <Providers
       me={me ? { language: me.language, form_of_address: me.form_of_address ?? null } : null}
       themePreference={themePreference}
+      sessionKey={accountId}
     >
       <Gate
         g={{

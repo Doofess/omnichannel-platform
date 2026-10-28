@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../app/Providers';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -41,9 +41,14 @@ export function FeedbackDialog({ title, lines, onClose }: { title: string; lines
 
 const FeedbackContext = createContext<Feedback | null>(null);
 
-/** One summary window for the whole app, so it outlives the dialog that finished the action. */
-export function FeedbackProvider({ children }: { children?: ReactNode }) {
+/**
+ * One summary window for the whole app, so it outlives the dialog that finished the action. It belongs to the
+ * signed-in session: a new `sessionKey` (sign-out, idle sign-out, another account) closes it, so the next person at a
+ * shared desk never sees the last member's appointment.
+ */
+export function FeedbackProvider({ sessionKey, children }: { sessionKey?: string | null | undefined; children?: ReactNode }) {
   const [message, setMessage] = useState<Message | null>(null);
+  useEffect(() => setMessage(null), [sessionKey]);
   const success = useCallback((title: string, lines: string[] = []) => setMessage({ title, lines }), []);
   const value = useMemo(() => ({ success }), [success]);
   return (

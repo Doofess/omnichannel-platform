@@ -98,16 +98,19 @@ export function ThemeProvider({
 export function Providers({
   me,
   themePreference,
+  sessionKey,
   children,
 }: {
   me?: LocaleSource | null | undefined;
   themePreference?: ThemePreference | undefined;
+  /** The signed-in account id, or null: a change closes the summary window. */
+  sessionKey?: string | null | undefined;
   children: ReactNode;
 }) {
   return (
     <ThemeProvider preference={themePreference}>
       <LocaleProvider me={me}>
-        <FeedbackProvider>{children}</FeedbackProvider>
+        <FeedbackProvider sessionKey={sessionKey}>{children}</FeedbackProvider>
       </LocaleProvider>
     </ThemeProvider>
   );
