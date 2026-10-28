@@ -625,6 +625,7 @@ export const he: Record<StringKey, HeEntry> = {
   // Staff desktop calendar (plan 23).
   'calendar.view.label': 'תצוגת יומן',
   'calendar.moreCount': '+{n} נוספים',
+  'calendar.typeFilter': 'סוגי פגישות',
   'calendar.provider': 'נותן שירות',
   'calendar.allProviders': 'כל נותני השירות',
   'calendar.detail.member': 'מתאמן/ת',

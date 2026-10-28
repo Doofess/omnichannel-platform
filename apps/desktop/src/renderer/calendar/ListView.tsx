@@ -24,6 +24,7 @@ export function ListView({
   branchId,
   role,
   providerId,
+  hiddenTypes,
   refresh,
   selectedId,
   onOpen,
@@ -31,6 +32,8 @@ export function ListView({
   branchId: string;
   role: ActingRole;
   providerId: string | null;
+  /** Type ids the type filter hides (D260); the rows of those types are left out of the list. */
+  hiddenTypes?: ReadonlySet<string> | undefined;
   refresh: number;
   selectedId: string | null;
   onOpen: (id: string, appt: Appointment) => void;
@@ -63,7 +66,8 @@ export function ListView({
   }, [key, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = loaded?.key === key ? loaded : null;
-  const sections = useMemo(() => groupByDay(shown?.rows ?? []), [shown]);
+  const visibleRows = useMemo(() => (shown?.rows ?? []).filter((a) => !hiddenTypes?.has(a.type.id)), [shown, hiddenTypes]);
+  const sections = useMemo(() => groupByDay(visibleRows), [visibleRows]);
   const span = groupSpan(sections);
   const from = span?.from;
   const to = span?.to;
@@ -93,7 +97,7 @@ export function ListView({
     <div className="lv" data-testid="list-view">
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       {shown === null && !failure ? <Spinner /> : null}
-      {shown && shown.rows.length === 0 ? <p className="lv-empty">{t('appointments.empty.upcoming')}</p> : null}
+      {shown && visibleRows.length === 0 ? <p className="lv-empty">{t('appointments.empty.upcoming')}</p> : null}
       {sections.map((s) => {
         const dayKey = s.day.toString();
         const names = observancesOn(dayKey, observances).map((o) => observanceLabel(o, lang));

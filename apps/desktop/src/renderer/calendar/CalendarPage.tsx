@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Appointment } from '@omni/api-contract';
 import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
@@ -16,6 +16,8 @@ import { DetailPane } from './DetailPane';
 import { ListView } from './ListView';
 import { MonthView } from './MonthView';
 import { ProviderFilter } from './ProviderFilter';
+import { TypeFilter, useTypeChips } from './TypeFilter';
+import { useTypeFilter } from './typeFilterPref';
 import { useCalendar, useFailureText } from './useCalendar';
 import { useCalendarView, type View } from './viewPref';
 import { WeekView } from './WeekView';
@@ -98,6 +100,13 @@ export function CalendarPage({
   const span = view === 'month' ? 'month' : view === 'list' ? 'list' : 'week';
   const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, refresh, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId, span });
   const today = localDate(nowIso);
+  // The type filter (D260): the chips show when the role sees two or more types. It narrows what the views draw, not
+  // the booking dialog, slot clicks or free times, and not the details pane's lookup.
+  const typeChips = useTypeChips(branchId, staffRole);
+  const typeList = useMemo(() => typeChips.map((c) => c.type), [typeChips]);
+  const typeFilter = useTypeFilter(accountId, typeList);
+  const filtering = typeChips.length >= 2 && typeFilter.hidden.size > 0;
+  const shownAppts = useMemo(() => (appts && filtering ? appts.filter((a) => !typeFilter.hidden.has(a.type.id)) : appts), [appts, filtering, typeFilter.hidden]);
 
   // One step back or forward: a day, a week or a month (the list has no period).
   const shift = (d: PlainDate, n: 1 | -1) => (view === 'month' ? d.add({ months: n }) : addDays(d, n * (view === 'day' ? 1 : 7)));
@@ -141,7 +150,7 @@ export function CalendarPage({
   // The list reads its own pages: a trainer or consultant waits for their staff id so it never shows other people's rows.
   const listProvider = scoped ? ownId : providerId;
   const gridProps = {
-    appts: appts ?? [],
+    appts: shownAppts ?? [],
     observances,
     today,
     nowIso,
@@ -211,6 +220,7 @@ export function CalendarPage({
           <Button variant="primary" onClick={() => setBooking({})}>
             {t('calendar.newAppointment')}
           </Button>
+          {typeChips.length >= 2 ? <TypeFilter types={typeChips} hidden={typeFilter.hidden} onChange={typeFilter.toggle} /> : null}
           {!scoped ? <ProviderFilter providers={providers} value={providerId} onChange={(id) => { setProviderId(id); setOpenId(null); }} /> : null}
           <div className="cal-seg" role="group" aria-label={t('calendar.view.label')}>
             {(['day', 'week', 'month', 'list'] as const).map((v) => (
@@ -235,7 +245,7 @@ export function CalendarPage({
           ) : view === 'month' ? (
             <MonthView
               month={day.toPlainYearMonth()}
-              appts={appts ?? []}
+              appts={shownAppts ?? []}
               observances={observances}
               today={today}
               selectedId={open?.id ?? null}
@@ -243,7 +253,7 @@ export function CalendarPage({
               onDay={drill}
             />
           ) : listProvider !== null || !scoped ? (
-            <ListView branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
+            <ListView hiddenTypes={filtering ? typeFilter.hidden : undefined} branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
           ) : null}
         </div>
         {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
