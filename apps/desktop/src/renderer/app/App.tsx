@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Me } from '@omni/api-contract';
-import { rolesAt } from '@omni/client-core/roles';
+import { defaultRole, rolesAt } from '@omni/client-core/roles';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
 import { CodeEntry } from '../auth/CodeEntry';
@@ -14,13 +14,16 @@ import { PhoneStep } from '../auth/PhoneStep';
 import { SignIn } from '../auth/SignIn';
 import { StaffOnly } from '../auth/StaffOnly';
 import { isFailure } from '../auth/support';
+import { AccountPage } from '../account/AccountPage';
+import { readThemePreference } from '../account/themePreference';
 import { CalendarPage } from '../calendar/CalendarPage';
+import { InboxPage } from '../inbox/InboxPage';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
-import { Providers, useBridge, useLocale } from './Providers';
+import { Providers, useBridge, useLocale, type ThemePreference } from './Providers';
 import { Shell } from './Shell';
-import { SECTION_LABEL, type Section } from './routes';
+import type { Section } from './routes';
 
 /** The signed-in account, read through the bridge and kept per account id. Refetches when the window regains focus. */
 function useMe(accountId: string | null) {
@@ -38,19 +41,59 @@ function useMe(accountId: string | null) {
   });
 }
 
-/** The signed-in window, once the gate says `app`. Task 9 replaces the inbox and account placeholders. */
-function AppSections({ me }: { me: Me }) {
-  const { t } = useLocale();
+/** How often the sidebar's unread badge is re-read while the inbox is not open (main polls for toasts itself). */
+const UNREAD_REFRESH_MS = 60_000;
+
+type ThemeChoice = { preference: ThemePreference; change: (p: ThemePreference) => void };
+
+/** The signed-in window, once the gate says `app`: calendar, inbox and account in the Slack-style shell. */
+function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; onMeChanged: () => Promise<Me | null> }) {
   const bridge = useBridge();
   const [section, setSection] = useState<Section>('calendar');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [unread, setUnread] = useState(0);
   const branchId = bridge.branch.pilotBranchId;
+  const roles = rolesAt(me, branchId);
+  const role = defaultRole(roles);
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = () =>
+      void bridge.inbox.unreadCount().then((r) => {
+        if (alive && r.ok) setUnread(r.data);
+      });
+    refresh();
+    const timer = setInterval(refresh, UNREAD_REFRESH_MS);
+    // A click on a Windows notification: open the inbox on that item (or the list, for the summary).
+    const off = bridge.inbox.onOpen((id) => {
+      setSection('inbox');
+      setOpenId(id);
+      refresh();
+    });
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      off();
+    };
+  }, [bridge]);
+
+  let page: ReactNode = null;
+  if (section === 'calendar') page = <CalendarPage branchId={branchId} roles={roles} />;
+  else if (section === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
+  else if (section === 'account')
+    page = (
+      <AccountPage
+        me={me}
+        branchId={branchId}
+        themePreference={theme.preference}
+        onThemePreferenceChange={theme.change}
+        onMeChanged={onMeChanged}
+      />
+    );
+
   return (
-    <Shell section={section} onSection={setSection}>
-      {section === 'calendar' ? (
-        <CalendarPage branchId={branchId} roles={rolesAt(me, branchId)} />
-      ) : (
-        <h1>{t(SECTION_LABEL[section])}</h1>
-      )}
+    <Shell section={section} onSection={setSection} unread={unread}>
+      {page}
     </Shell>
   );
 }
@@ -64,6 +107,8 @@ type GateState = {
   me: Me | undefined;
   meFailed: boolean;
   retryMe: () => void;
+  refetchMe: () => Promise<Me | null>;
+  theme: ThemeChoice;
 };
 
 /** Picks the screen. The order in `desktopRoute` is the whole rule: no data screen before the desktop code. */
@@ -144,7 +189,7 @@ function Gate({ g }: { g: GateState }) {
       screen = <StaffOnly />;
       break;
     case 'app':
-      screen = me ? <AppSections me={me} /> : null;
+      screen = me ? <AppSections me={me} theme={g.theme} onMeChanged={g.refetchMe} /> : null;
       break;
   }
 
@@ -163,6 +208,7 @@ function Root() {
   const [accountId, setAccountId] = useState<string | null>(null);
   const [codeDone, setCodeDone] = useState(false);
   const [ended, setEnded] = useState<SessionEndReason | null>(null);
+  const [themePreference, setThemePreference] = useState<ThemePreference>(readThemePreference);
   const meQuery = useMe(accountId);
 
   useEffect(
@@ -180,7 +226,7 @@ function Root() {
   return (
     <Providers
       me={me ? { language: me.language, form_of_address: me.form_of_address ?? null } : null}
-      themePreference="system"
+      themePreference={themePreference}
     >
       <Gate
         g={{
@@ -196,6 +242,8 @@ function Root() {
           me,
           meFailed: meQuery.isError,
           retryMe: () => void meQuery.refetch(),
+          refetchMe: async () => (await meQuery.refetch()).data ?? null,
+          theme: { preference: themePreference, change: setThemePreference },
         }}
       />
     </Providers>
