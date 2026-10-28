@@ -90,3 +90,45 @@ describe('api bridge', () => {
     expect(r).toEqual({ ok: false, problem: { status: 500, code: 'INTERNAL_ERROR', fieldErrors: [] } });
   });
 });
+
+describe('api bridge: phone verification session', () => {
+  const tokens = { access_token: 'AT-secret', refresh_token: 'RT-secret', expires_at: 1, expires_in: 3600, token_type: 'bearer' };
+
+  it('phone verify session is adopted in main and never reaches the renderer', async () => {
+    const verifyPhoneChallenge = vi.fn(async () => ({ verified: true, next: 'admission', session: tokens }));
+    const adoptSession = vi.fn(async () => true);
+    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession });
+    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '123456' }, { idempotencyKey: 'k' }]);
+    expect(adoptSession).toHaveBeenCalledWith({ access_token: 'AT-secret', refresh_token: 'RT-secret' });
+    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
+    expect(JSON.stringify(r)).not.toMatch(/AT-secret|RT-secret|session/);
+  });
+
+  it('a replay without tokens refreshes the current session', async () => {
+    const verifyPhoneChallenge = vi.fn(async () => ({ verified: true, next: 'admission' }));
+    const adoptSession = vi.fn(async () => true);
+    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession });
+    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '123456' }, { idempotencyKey: 'k' }]);
+    expect(adoptSession).toHaveBeenCalledWith(undefined);
+    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
+  });
+
+  it('a failed adoption is a retryable problem, not a success', async () => {
+    const verifyPhoneChallenge = vi.fn(async () => ({ verified: true, next: 'admission', session: tokens }));
+    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession: async () => false });
+    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '123456' }, { idempotencyKey: 'k' }]);
+    expect(r).toEqual({ ok: false, problem: { status: 503, code: 'TEMPORARILY_UNAVAILABLE', fieldErrors: [] } });
+    expect(JSON.stringify(r)).not.toMatch(/AT-secret|RT-secret/);
+  });
+
+  it('a failed verify does not adopt anything', async () => {
+    const verifyPhoneChallenge = vi.fn(async () => {
+      throw new ApiProblem({ status: 422, code: 'CHALLENGE_INVALID', message: 'm' });
+    });
+    const adoptSession = vi.fn(async () => true);
+    const bridge = createApiBridge(() => ({ verifyPhoneChallenge }), { adoptSession });
+    const r = await bridge.call('verifyPhoneChallenge', ['c1', { code: '000000' }, { idempotencyKey: 'k' }]);
+    expect(r).toMatchObject({ ok: false, problem: { code: 'CHALLENGE_INVALID' } });
+    expect(adoptSession).not.toHaveBeenCalled();
+  });
+});

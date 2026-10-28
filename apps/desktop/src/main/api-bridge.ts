@@ -42,8 +42,31 @@ export interface ApiBridge {
   call(method: unknown, args: unknown): Promise<BridgeResult<unknown>>;
 }
 
+export type SessionTokenPair = { access_token: string; refresh_token: string };
+
+export interface ApiBridgeHooks {
+  /**
+   * Makes the signed-in session the one a phone verification just bound its proof to: the new tokens when the
+   * answer carries them, a refresh of the current session on an idempotent replay. False when that failed.
+   */
+  adoptSession(tokens: SessionTokenPair | undefined): Promise<boolean>;
+}
+
+/**
+ * The phone step's answer carries fresh session tokens. They stay in main: the session adopts them and the
+ * renderer gets the answer without them. A failed adoption is retryable (the same idempotency key replays).
+ */
+async function afterPhoneVerify(result: BridgeResult<unknown>, hooks: ApiBridgeHooks | undefined): Promise<BridgeResult<unknown>> {
+  if (!result.ok) return result;
+  const { session, ...rest } = (result.data ?? {}) as { session?: SessionTokenPair } & Record<string, unknown>;
+  const tokens = session ? { access_token: session.access_token, refresh_token: session.refresh_token } : undefined;
+  const adopted = hooks ? await hooks.adoptSession(tokens).catch(() => false) : false;
+  if (!adopted) return problemResult(503, 'TEMPORARILY_UNAVAILABLE');
+  return { ok: true, data: rest };
+}
+
 /** The renderer's door to the API: an allowlist of method names, called on the signed-in session's client. */
-export function createApiBridge(getClient: () => ApiClientLike | null): ApiBridge {
+export function createApiBridge(getClient: () => ApiClientLike | null, hooks?: ApiBridgeHooks): ApiBridge {
   return {
     async call(method, args) {
       if (typeof method !== 'string' || !ALLOWED.has(method) || !Array.isArray(args)) return invalidRequest();
@@ -51,7 +74,8 @@ export function createApiBridge(getClient: () => ApiClientLike | null): ApiBridg
       if (!client) return problemResult(401, 'UNAUTHENTICATED');
       const fn = client[method];
       if (typeof fn !== 'function') return invalidRequest();
-      return toBridgeResult(() => (fn as (...a: unknown[]) => Promise<unknown>).apply(client, args));
+      const result = await toBridgeResult(() => (fn as (...a: unknown[]) => Promise<unknown>).apply(client, args));
+      return method === 'verifyPhoneChallenge' ? afterPhoneVerify(result, hooks) : result;
     },
   };
 }

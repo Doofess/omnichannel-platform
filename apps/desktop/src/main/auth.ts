@@ -1,7 +1,7 @@
 import { createApiClient, type ApiClientOptions } from '@omni/api-client';
 import { defaultRole, rolesAt } from '@omni/client-core/roles';
 import type { BridgeResult, DesktopChallenge, RememberedUser, SessionEndReason } from '../shared/bridge';
-import { problemResult, toBridgeResult, type ApiClientLike } from './api-bridge';
+import { problemResult, toBridgeResult, type ApiClientLike, type SessionTokenPair } from './api-bridge';
 import { createIdleMonitor, type IdleMonitor, type PowerLike } from './idle';
 import type { RememberedStore } from './remembered';
 
@@ -33,6 +33,7 @@ export interface SupabaseLike {
     signUp(credentials: { email: string; password: string }): Promise<SessionResponse>;
     resetPasswordForEmail(email: string): Promise<{ error: AuthErrorLike | null }>;
     setSession(tokens: { access_token: string; refresh_token: string }): Promise<SessionResponse>;
+    refreshSession(): Promise<SessionResponse>;
     signOut(options?: { scope?: 'global' | 'local' | 'others' }): Promise<{ error: AuthErrorLike | null }>;
     getSession(): Promise<{ data: { session: SessionLike | null }; error: AuthErrorLike | null }>;
     onAuthStateChange(callback: (event: string, session: SessionLike | null) => void): {
@@ -75,6 +76,11 @@ export interface AuthService {
   signOut(): Promise<BridgeResult<null>>;
   /** The API client of the signed-in session, for the API bridge. Null when nobody is signed in. */
   client(): ApiClientLike | null;
+  /**
+   * Moves the signed-in session to the tokens a phone verification returned (or refreshes it on a replay).
+   * False when nobody is signed in or Supabase refused; a session for another account ends this one.
+   */
+  adoptSession(tokens: SessionTokenPair | undefined): Promise<boolean>;
   touch(): void;
   stay(): void;
   setIdleMinutes(minutes: number): void;
@@ -426,6 +432,23 @@ export function createAuthService(deps: AuthDeps): AuthService {
     },
 
     client: () => (current ? (current.api as unknown as ApiClientLike) : null),
+    async adoptSession(tokens) {
+      const s = current;
+      if (!s || s.ending) return false;
+      try {
+        const { data, error } = tokens ? await s.supabase.auth.setSession(tokens) : await s.supabase.auth.refreshSession();
+        if (error || !data.session) return false;
+        if (data.session.user.id !== s.accountId) {
+          void endSession(s, 'revoked');
+          return false;
+        }
+        s.accessToken = data.session.access_token;
+        return true;
+      } catch (error) {
+        logFailure('adopt session', error);
+        return false;
+      }
+    },
     touch: () => current?.idle.touch(),
     stay: () => current?.idle.stay(),
     setIdleMinutes: (minutes) => current?.idle.setMinutes(minutes),

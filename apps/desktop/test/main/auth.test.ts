@@ -87,6 +87,9 @@ function fakeSupabase() {
     signUpSession: null as null | object,
     signOutHangs: false,
     setSessionError: null as null | { code: string },
+    refreshCalls: 0,
+    /** When set, setSession and refreshSession answer with this user instead of the signed-in one. */
+    sessionUserId: null as null | string,
   };
   const session = () => ({ access_token: ACCESS, refresh_token: REFRESH, expires_at: 9_999_999_999, user: { id: ACCOUNT, email: 'dana@example.com' } });
   const create = (): SupabaseLike => {
@@ -108,7 +111,14 @@ function fakeSupabase() {
         setSession: async (tokens) => {
           state.setSessionCalls.push(tokens);
           if (state.setSessionError) return { data: { user: null, session: null }, error: state.setSessionError };
-          current = { ...session(), access_token: tokens.access_token, refresh_token: tokens.refresh_token };
+          const base = session();
+          const user = state.sessionUserId ? { ...base.user, id: state.sessionUserId } : base.user;
+          current = { ...base, user, access_token: tokens.access_token, refresh_token: tokens.refresh_token };
+          return { data: { user: current.user, session: current }, error: null };
+        },
+        refreshSession: async () => {
+          state.refreshCalls += 1;
+          if (!current) return { data: { user: null, session: null }, error: { code: 'session_not_found' } };
           return { data: { user: current.user, session: current }, error: null };
         },
         signOut: async () => {
@@ -158,7 +168,7 @@ function harness(routes: Record<string, Handler>, opts: { idleMinutes?: number }
     idleMinutes: () => opts.idleMinutes ?? 15,
     power: new EventEmitter(),
   });
-  const api = createApiBridge(() => auth.client());
+  const api = createApiBridge(() => auth.client(), { adoptSession: (t) => auth.adoptSession(t) });
   return { auth, api, net, supa, ended, warnings };
 }
 
@@ -527,5 +537,57 @@ describe('the renderer never sees a credential', () => {
     for (const secret of SECRETS) expect(text).not.toContain(secret);
     expect(text).not.toMatch(/access_token|refresh_token|device_token/);
     expect(seen.length).toBeGreaterThan(14);
+  });
+});
+
+describe('phone step session', () => {
+  const PHONE_CHALLENGE = '5b0d7b0e-0f3b-4d07-9f6a-222222222222';
+  const NEW_ACCESS = 'NEW-ACCESS-ccc';
+  const NEW_REFRESH = 'NEW-REFRESH-ddd';
+  const verifyKey = `POST /auth/phone-challenges/${PHONE_CHALLENGE}/verify`;
+  const withSession = () =>
+    ok(200, {
+      verified: true,
+      next: 'admission',
+      session: { access_token: NEW_ACCESS, refresh_token: NEW_REFRESH, expires_at: 9_999_999_999, expires_in: 3600, token_type: 'bearer' },
+    });
+
+  it('the phone step tokens become the main session and stay out of the renderer', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: withSession };
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
+    expect(JSON.stringify(r)).not.toMatch(/NEW-ACCESS|NEW-REFRESH/);
+    expect(h.supa.state.setSessionCalls).toContainEqual({ access_token: NEW_ACCESS, refresh_token: NEW_REFRESH });
+    await h.api.call('me', []);
+    const meCall = h.net.calls.filter((c) => c.key === 'GET /me').at(-1);
+    expect(meCall?.headers.get('authorization')).toBe(`Bearer ${NEW_ACCESS}`);
+  });
+
+  it('an idempotent replay without tokens refreshes the session', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: () => ok(200, { verified: true, next: 'admission' }) };
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(r).toEqual({ ok: true, data: { verified: true, next: 'admission' } });
+    expect(h.supa.state.refreshCalls).toBe(1);
+  });
+
+  it('tokens for another account end the session instead of switching to it', async () => {
+    const routes = { ...baseRoutes(), [verifyKey]: withSession };
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    h.supa.state.sessionUserId = 'someone-else';
+    const r = await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(r).toMatchObject({ ok: false, problem: { status: 503, code: 'TEMPORARILY_UNAVAILABLE' } });
+    await vi.waitFor(() => expect(h.ended).toContain('revoked'));
+    expect(h.auth.client()).toBeNull();
+  });
+
+  it('with nobody signed in there is nothing to adopt', async () => {
+    const h = harness(baseRoutes());
+    expect(await h.auth.adoptSession({ access_token: NEW_ACCESS, refresh_token: NEW_REFRESH })).toBe(false);
+    expect(h.supa.state.setSessionCalls).toEqual([]);
   });
 });

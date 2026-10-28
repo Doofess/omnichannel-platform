@@ -83,7 +83,7 @@ if (!app.requestSingleInstanceLock()) {
       emitIdleWarning: (secondsLeft) => send(CHANNELS.idleWarning, secondsLeft),
       idleMinutes: () => settings?.idleMinutes() ?? 15,
     });
-    const api = createApiBridge(() => service.client());
+    const api = createApiBridge(() => service.client(), { adoptSession: (tokens) => service.adoptSession(tokens) });
     settings = createSettings(
       userData,
       async () => (await api.call('me', [])) as BridgeResult<Me>,
