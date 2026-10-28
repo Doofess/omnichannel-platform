@@ -253,7 +253,44 @@ Rules (D257 and Claude rulings in this plan):
 - [ ] **Step 3: Implement** with Pointer Events and `setPointerCapture`; no drag-and-drop library. Write the CSS with `frontend-design`: grab cursor only on draggable blocks and a ghost outline in the accent colour.
 - [ ] **Step 4: Run `npx -y pnpm@12.4.1 test:desktop`.** All should pass. Then commit: `feat(desktop): drag an appointment to move it`.
 
-### Task 8: Desk section: today at the desk and desk approvals
+### Task 8: Month and list views (D259)
+
+Added 2026-10-28 after the user found the desktop had no month view. D239 (day, week, month and list for everyone) was built on the phone only; D257 parity makes it desktop scope.
+
+**Files:**
+- Create: `calendar/MonthView.tsx`, `calendar/ListView.tsx`, `calendar/viewPref.ts`
+- Move to `packages/client-core` (as `slots.ts` in Task 3, mobile re-exports): the framework-free month and grouping helpers in `apps/mobile/src/calendar/dates.ts` and `group.ts`, and `capRange` from `apps/mobile/src/appointments/time.ts` if month fetching needs it
+- Modify: `calendar/CalendarPage.tsx` (`View = 'day' | 'week' | 'month' | 'list'`, a four-way view switch, prev/next by month in month view, month title), `calendar/useCalendar.ts` (fetch the visible month range the way `apps/mobile/src/calendar/useRangeAppointments.ts` does, within the server's range cap), `calendar/calendar.css`
+- Test: `test/renderer/calendar/views.test.tsx`, `test/renderer/calendar/views.tz.test.tsx`
+
+**Interfaces:**
+- Consumes: `useCalendar` (with `reload`, `ownStaffId`), `DetailPane`, the colour resolution `AppointmentBlock` uses, the acting role (Task 3).
+- Produces: `<MonthView month: PlainYearMonth appts providers onOpen(id) onDay(day: PlainDate) />` and `<ListView branchId role providerId onOpen(id) />`; `useCalendarView(accountId): [View, (v: View) => void]` in `viewPref.ts`.
+
+Rules (D259):
+- Month view is a Google Calendar-style grid: weeks Sunday to Saturday, every day of the month in its cell, leading and trailing days of the neighbouring months shown muted. Each cell lists its appointments as chips, `HH:MM` (`dir="ltr"`) plus the member's name, with a start edge in the type or personal colour (D143: never yellow text on white). When the chips don't fit, the cell shows "+N more". Clicking a chip opens its details pane. Clicking the day number or "+N more" opens that day in day view, without changing the remembered view (phone `drill`).
+- Month view has no drag and no slot click (user answer). Moving is by drag in day and week view or the Move button.
+- List view ports the phone staff `AppointmentList view="upcoming" viewer="staff"`: upcoming appointments grouped by date, with the provider filter. Clicking a row opens details.
+- The chosen view is remembered per account on this PC under `localStorage['omni.calendarView.' + accountId]`, with every read and write in try/catch. The first time, and when storage fails, the view is week (the plan 23 desktop default, Claude ruling: the phone starts staff on day, but the desktop grid was built week-first).
+- A scoped role (trainer, consultant) sees only their own appointments in month and list, as in week view.
+- Holidays and special dates show in the month cells as they do in the week header.
+
+- [ ] **Step 1: Write the failing tests.**
+  - "month view of October 2026 is a Sunday-first grid starting 27 Sep and ending 7 Nov, with September and November days muted".
+  - "each day lists its appointments as chips with time and member name in start order".
+  - "a day with more appointments than fit shows '+N more'; clicking it opens that day in day view and the remembered view stays month".
+  - "clicking a chip opens its details pane".
+  - "month chips can't be dragged and a click on an empty cell opens no booking dialog".
+  - "prev and next step one month; the title shows the month and year".
+  - "a trainer's month shows only their own appointments".
+  - "list view groups upcoming appointments by date and follows the provider filter".
+  - "the chosen view survives a remount; storage throwing gives week".
+  - In `views.tz.test.tsx`, with the PC in America/New_York: "an appointment at 00:30 on 25 Oct 2026 (the clock-change day) and one at 23:30 on 31 Oct are in the 25 and 31 Oct cells". The phone's month view had a Critical bug on exactly this month (WORKLOG plan 20 review).
+- [ ] **Step 2: Run them.** They should fail.
+- [ ] **Step 3: Implement**, porting `apps/mobile/src/calendar/MonthGrid.tsx`, `ViewSwitch.tsx`, `viewPref.ts` and `CalendarScreen.tsx`'s month and list behaviour, but with chips (D259) instead of the phone's marks. Load `frontend-design` before the CSS. Reuse the phone's string keys for the views; any new key goes in both catalogs.
+- [ ] **Step 4: Run `npx -y pnpm@12.4.1 test:desktop` and `npx -y pnpm@12.4.1 test:app`.** All should pass. Then commit: `feat(desktop): month and list calendar views`.
+
+### Task 9: Desk section: today at the desk and desk approvals
 
 **Files:**
 - Create: `desk/DeskPage.tsx`, `desk/DeskToday.tsx`, `desk/DeskApprovals.tsx`, `desk/api.ts`, `desk/desk.css`
@@ -274,7 +311,7 @@ Rules (D257 and Claude rulings in this plan):
 - [ ] **Step 3: Implement**, porting `DeskToday.tsx` and `app/desk-approvals.tsx`. Opening a today row opens the calendar on that appointment.
 - [ ] **Step 4: Run `npx -y pnpm@12.4.1 test:desktop`.** All should pass. Then commit: `feat(desktop): desk view and desk approvals`.
 
-### Task 9: Gate, walkthrough, review and docs
+### Task 10: Gate, walkthrough, review and docs
 
 **Files:**
 - Modify: `docs/STATUS.md`, `docs/WORKLOG.md`, `docs/FRONTEND_PLAN.md` (desktop section), `docs/DECISIONS.md` (implementation notes for D257 and D258), `FILE_MANIFEST.json`
