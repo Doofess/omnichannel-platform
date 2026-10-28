@@ -66,7 +66,7 @@ The earlier customer-channels draft is marked superseded. The original history a
 
 ## Next step
 
-Merge plan 12 (PR). Then, with the user: the Meta setup in [WHATSAPP_SETUP.md](pilot/WHATSAPP_SETUP.md) (business portfolio, WhatsApp Business Account and Cloud API app, dedicated number, system-user token, he+en authentication template), filling the `GymBro - WhatsApp` 1Password item, and a first live send to the user's own phone only on their go-ahead; review of the draft Hebrew desk copy; owner answers on limits Q02/Q17; the user's choice of next plan. The worker home-host setup per [WORKER_HOME_HOST.md](pilot/WORKER_HOME_HOST.md) remains pending. Cloud provisioning/purchasing remain unauthorized.
+Desktop plan 2 (D256): book, move and cancel, and member administration in the Windows staff app, stacked on plan 23 (`feat/desktop-shell`, PR #36); then native Android (D253). After 2026-11-01, merge the stacked PRs #29 to #36 in order once CI runs. With the user: review of the Hebrew strings listed in WORKLOG, `SUPABASE_SECRET_KEY` in 1Password and Vercel before staging gets plan 23 (LAUNCH_READINESS O25), the Meta setup in [WHATSAPP_SETUP.md](pilot/WHATSAPP_SETUP.md) and a first live send only on their go-ahead, owner answers on limits Q02/Q17, and the worker home-host setup per [WORKER_HOME_HOST.md](pilot/WORKER_HOME_HOST.md). Cloud provisioning/purchasing remain unauthorized.
 
 ## Remaining planning choices
 
