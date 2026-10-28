@@ -31,6 +31,11 @@ describe('sign-in', () => {
     expect(host.querySelectorAll('input[inputmode="numeric"]')).toHaveLength(6);
   });
 
+  it('the remembered name picks its own direction, so a Latin name in the RTL layout does not truncate at its start', async () => {
+    const { host } = await mount();
+    expect(host.querySelector('.remembered-name')?.getAttribute('dir')).toBe('auto');
+  });
+
   it('x asks for confirmation before forgetting', async () => {
     const { host, auth } = await mount();
     await click(host.querySelector('[data-testid="remembered-forget"]'));

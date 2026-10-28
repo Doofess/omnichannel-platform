@@ -55,7 +55,7 @@ export function Remembered({
               ) : (
                 <Avatar name={u.displayName} size={72} />
               )}
-              <span className="remembered-name">{u.displayName}</span>
+              <span className="remembered-name" dir="auto">{u.displayName}</span>
             </button>
             <button
               type="button"

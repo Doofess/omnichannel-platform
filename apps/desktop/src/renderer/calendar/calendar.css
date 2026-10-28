@@ -307,6 +307,8 @@
 }
 .ab-name {
   font-weight: 600;
+  /* The name has dir="auto": keep the block's own alignment when a Latin name flips its direction. */
+  text-align: match-parent;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

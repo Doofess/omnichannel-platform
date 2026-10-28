@@ -83,6 +83,17 @@ describe('staff calendar', () => {
     expect([...host.querySelectorAll<HTMLElement>('[data-hour]')]).toHaveLength(17);
   });
 
+  it('a block name picks its own direction (a Latin name in the RTL layout keeps its start visible)', async () => {
+    installApi({
+      calendar: () => [appt('2026-10-26T07:00:00Z', '2026-10-26T08:00:00Z')],
+      providers: () => [],
+      observances: NO_OBS,
+    });
+    const host = mount({}, he);
+    await flush();
+    expect(host.querySelector('.ab-name')?.getAttribute('dir')).toBe('auto');
+  });
+
   it('overlapping blocks share the width in lanes', async () => {
     installApi({
       calendar: () => [

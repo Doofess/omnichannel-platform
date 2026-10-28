@@ -40,7 +40,7 @@ export function AppointmentBlock({
       data-lanes={lanes}
       onClick={() => onOpen(a.id)}
     >
-      <span className="ab-name">{name}</span>
+      <span className="ab-name" dir="auto">{name}</span>
       {item.height >= TIME_MIN_HEIGHT ? (
         <bdi className="ab-time" dir="ltr">
           {range}
