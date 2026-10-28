@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { Appointment, Observance } from '@omni/api-contract';
 import { lanesOf, layoutDay, minutesFromDayStart, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
@@ -36,6 +36,7 @@ export function TimeGrid({
   onDay,
   onSlot,
   onMove,
+  canDrag,
 }: {
   days: readonly PlainDate[];
   appts: readonly Appointment[];
@@ -49,6 +50,8 @@ export function TimeGrid({
   onSlot?: ((day: PlainDate, minutes: number) => void) | undefined;
   /** A block was dropped on another start: the appointment and the new start (an instant). Drag is pointer only. */
   onMove?: ((a: Appointment, startsAt: string) => void) | undefined;
+  /** Whether this block may be dragged now (the owner knows the role, the clock and the open details). All when absent. */
+  canDrag?: ((a: Appointment) => boolean) | undefined;
 }) {
   const { t, lang } = useLocale();
   const dateText = useDateText();
@@ -72,15 +75,23 @@ export function TimeGrid({
         return el ? [{ day, rect: el.getBoundingClientRect() }] : [];
       }),
     grid: { startHour: START_HOUR, endHour: END_HOUR, pxPerHour: PX_PER_HOUR },
-    canDrag: (a) => Boolean(onMove) && a.status !== 'cancelled' && a.allowed_actions.includes('move'),
+    canDrag: (a) => Boolean(onMove) && a.status !== 'cancelled' && a.allowed_actions.includes('move') && (canDrag?.(a) ?? true),
     onDrop: (a, startsAt) => onMove?.(a, startsAt),
   });
   const ghost = drag.ghost;
 
   // The keyboard cursor of the empty-slot layer that has focus: Up and Down move it by 30 minutes, Enter chooses it.
   const [cursor, setCursor] = useState(CURSOR_START);
+  // A new appointment opens only for a click whose press AND release were on the empty column: a press that began on a
+  // block (a drag that did not start, a slip) or with another button never counts, and one press counts once.
+  const pressedEmpty = useRef(false);
+  const onColumnDown = (e: PointerEvent<HTMLElement>) => {
+    pressedEmpty.current = e.button === 0 && e.isPrimary !== false && !(e.target instanceof Element && e.target.closest('[data-appt]'));
+  };
   const onColumnClick = (day: PlainDate) => (e: MouseEvent<HTMLElement>) => {
-    if (!onSlot || e.button !== 0 || e.defaultPrevented || drag.busy()) return; // a drag's release is not a click
+    const pressed = pressedEmpty.current;
+    pressedEmpty.current = false;
+    if (!onSlot || !pressed || e.button !== 0 || e.defaultPrevented || drag.busy()) return; // a drag's release is not a click
     if (e.target instanceof Element && e.target.closest('[data-appt]')) return; // a block opens its own details
     const minutes = minutesAtY(e.clientY - e.currentTarget.getBoundingClientRect().top, START_HOUR, END_HOUR, PX_PER_HOUR);
     if (minutes !== null) onSlot(day, minutes);
@@ -163,6 +174,8 @@ export function TimeGrid({
                 if (el) colEls.current.set(day.toString(), el);
                 else colEls.current.delete(day.toString());
               }}
+              onPointerDown={onSlot ? onColumnDown : undefined}
+              onPointerCancel={() => (pressedEmpty.current = false)}
               onClick={onSlot ? onColumnClick(day) : undefined}>
               {onSlot ? (
                 <div

@@ -45,6 +45,7 @@ function CancelForm({ branchId, role, appt, onDone, onConflict, onClose }: Omit<
     };
   }, []);
 
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState('');
   const [attempted, setAttempted] = useState(false);
   const [returnCredit, setReturnCredit] = useState(true);
@@ -68,6 +69,7 @@ function CancelForm({ branchId, role, appt, onDone, onConflict, onClose }: Omit<
     if (!ready || !alive.current) return;
     if (!trimmed) {
       setAttempted(true);
+      reasonRef.current?.focus();
       return;
     }
     const body: CancelBody = {
@@ -98,6 +100,7 @@ function CancelForm({ branchId, role, appt, onDone, onConflict, onClose }: Omit<
         {ready ? (
           <>
             <TextArea
+              ref={reasonRef}
               label={t('appointments.reason')}
               value={reason}
               required

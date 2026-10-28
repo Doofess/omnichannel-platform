@@ -186,6 +186,30 @@ describe('desk approvals', () => {
     expect(must(dialog(), 'dialog').textContent).toContain('This request is no longer open.');
   });
 
+  it.each(['DESK_REQUEST_CLOSED', 'VERSION_CONFLICT'])('after %s Continue stays off, and a new pick turns it on again', async (code) => {
+    let items = [item()];
+    const { host, call } = mount({
+      listDeskRequests: () => ({ items }),
+      approveDeskRequest: () => {
+        items = [item({ version: 4 })];
+        return { ok: false, problem: { status: 409, code, fieldErrors: [] } };
+      },
+    });
+    await flush();
+    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    await flush();
+    const again = must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'Continue');
+    expect(again.disabled).toBe(true);
+    await click(again);
+    expect(callsOf(call, 'approveDeskRequest')).toHaveLength(1);
+    // Close it and pick again: the next question starts fresh.
+    await click(buttonByText(must(dialog(), 'dialog'), 'Cancel'));
+    await flush();
+    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    expect(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'Continue').disabled).toBe(false);
+  });
+
   it('speaks Hebrew', async () => {
     const { host } = mount({}, 'receptionist', he);
     await flush();

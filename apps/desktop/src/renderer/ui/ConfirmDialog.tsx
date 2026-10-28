@@ -11,6 +11,7 @@ export function ConfirmDialog({
   title,
   body,
   confirmLabel,
+  confirmDisabled = false,
   tone,
   onConfirm,
   pending,
@@ -21,6 +22,8 @@ export function ConfirmDialog({
   title: string;
   body: ReactNode;
   confirmLabel: string;
+  /** The question can no longer be answered (it went stale): Confirm stays off. */
+  confirmDisabled?: boolean;
   tone?: 'danger';
   onConfirm: () => void;
   pending: boolean;
@@ -40,7 +43,7 @@ export function ConfirmDialog({
           <Button variant="quiet" onClick={onClose} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} busy={pending} onClick={onConfirm}>
+          <Button variant={tone === 'danger' ? 'danger' : 'primary'} busy={pending} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>

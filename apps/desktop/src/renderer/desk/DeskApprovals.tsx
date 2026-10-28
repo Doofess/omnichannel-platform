@@ -122,6 +122,8 @@ function DecisionDialog({
 }) {
   const { t } = useLocale();
   const { item, kind } = choice;
+  // The request was answered or changed under us: the list is read again, and this question is over. A new pick opens a new one.
+  const [stale, setStale] = useState(false);
   const { submit, pending, failure } = useSubmit<null, unknown>((_b, m) =>
     kind === 'approve'
       ? approveDeskRequest(branchId, item.id, { member_id: item.member?.id ?? null, staff_id: item.staff?.id ?? null }, role, m)
@@ -130,9 +132,10 @@ function DecisionDialog({
   const confirm = async () => {
     const r = await submit(null);
     if (!r) return;
-    const stale = !r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'DESK_REQUEST_CLOSED');
+    const closed = !r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'DESK_REQUEST_CLOSED');
     // Another desk got there first, or the request was withdrawn: the list is stale, so read it again.
-    if (r.ok || stale) await reload();
+    if (closed) setStale(true);
+    if (r.ok || closed) await reload();
     if (r.ok) onClose();
   };
   return (
@@ -141,6 +144,7 @@ function DecisionDialog({
       title={kind === 'approve' ? t('desk.approve') : t('desk.decline')}
       body={kind === 'approve' ? t('desk.confirmApprove', { name, reference: `${LRI}${item.reference}${PDI}` }) : t('desk.confirmDecline')}
       confirmLabel={t('common.continue')}
+      confirmDisabled={stale}
       onConfirm={() => void confirm()}
       pending={pending}
       failure={failure}

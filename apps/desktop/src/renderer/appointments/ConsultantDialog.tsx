@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Member, Provider, ReassignConsultantBody } from '@omni/api-contract';
 import { useFailureText } from '../app/failure';
 import { useT } from '../app/Providers';
@@ -36,6 +36,7 @@ export function ConsultantDialog({
   const t = useT();
   const failureText = useFailureText();
   const [picked, setPicked] = useState<string | null>(null);
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
   const [pickMissing, setPickMissing] = useState(false);
@@ -58,7 +59,10 @@ export function ConsultantDialog({
   const confirm = async () => {
     if (!picked) setPickMissing(true);
     if (!trimmed) setReasonMissing(true);
-    if (!picked || !trimmed) return;
+    if (!picked || !trimmed) {
+      if (!trimmed) reasonRef.current?.focus();
+      return;
+    }
     const r = await submit({ consultant_staff_id: picked, expected_member_version: version, reason: trimmed });
     if (r?.ok) onDone(r.data);
   };
@@ -106,6 +110,7 @@ export function ConsultantDialog({
       {pickMissing ? <p className="field-error">{t('consultant.pickRequired')}</p> : null}
       {consultants.length === 0 ? <p className="appt-note">{t('consultant.none')}</p> : null}
       <TextArea
+        ref={reasonRef}
         label={t('appointments.reason')}
         value={reason}
         required

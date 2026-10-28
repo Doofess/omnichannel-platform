@@ -11,8 +11,10 @@ import { HandoffDialog } from '../appointments/HandoffDialog';
 import { MoveDialog } from '../appointments/MoveDialog';
 import { fetchMyColours, preparedReminder, setAppointmentColour } from '../appointments/api';
 import { useFreshAppointment } from '../appointments/useFreshAppointment';
+import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { useFeedback } from '../ui/FeedbackDialog';
 import type { ActingRole } from './api';
 import { useDateText } from './dates';
 
@@ -30,21 +32,28 @@ export function DetailPane({
   role,
   onClose,
   onChanged,
+  onFresh,
 }: {
   appt: Appointment;
   branchId: string;
   role: ActingRole;
   onClose: () => void;
   onChanged?: (changed?: Appointment) => void;
+  /** The pane's latest re-read (null while there is none, and once it closes): the calendar drags only what it allows. */
+  onFresh?: ((fresh: Appointment | null) => void) | undefined;
 }) {
   const { t, lang } = useLocale();
   const dateText = useDateText();
   const failureText = useFailureText();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const { fresh, failure, reread } = useFreshAppointment(branchId, appt.id, role);
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [actionFailure, setActionFailure] = useState<Failure | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [opened, setOpened] = useState(false);
+  // The reminder is being prepared: its buttons wait, so one press cannot open WhatsApp twice.
+  const [reminding, setReminding] = useState(false);
   const [typeColour, setTypeColour] = useState<ColourKey | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const alive = useRef(true);
@@ -55,11 +64,23 @@ export function DetailPane({
     };
   }, []);
   useEffect(() => heading.current?.focus(), [appt.id]);
+  useEffect(() => {
+    onFresh?.(fresh);
+  }, [fresh, onFresh]);
+  useEffect(() => () => onFresh?.(null), [onFresh]);
 
   const changed = (a?: Appointment) => {
     setDialog(null);
     void reread();
     onChanged?.(a);
+  };
+  // A finished write ends with the summary window (D238): what was done and when, from the appointment it returned.
+  // A personal colour (D246) has none.
+  const finished = (kind: 'moved' | 'handedOff' | 'duration' | 'cancelled') => (a: Appointment) => {
+    changed(a);
+    const to = a.provider.display_name ?? '';
+    if (kind === 'handedOff') success(t('feedback.handedOff', { name: to }), whenLines(a, { providerName: to }));
+    else success(t(`feedback.${kind}`), whenLines(a, kind === 'cancelled' ? {} : { provider: true }));
   };
   // Someone else changed it first: the dialog re-reads for itself; the pane and the calendar read again too.
   const conflict = () => {
@@ -90,10 +111,13 @@ export function DetailPane({
   const inherited: ColourKey | undefined = !fresh ? undefined : ownPick ? typeColour : fresh.colour.key;
 
   const remind = async (memberId?: string) => {
+    if (reminding) return;
     setActionFailure(null);
     setChoosing(false);
+    setReminding(true);
     const r = await preparedReminder(branchId, appt.id, role, { language: lang, ...(memberId ? { member_id: memberId } : {}) });
     if (!alive.current) return;
+    setReminding(false);
     if (!r.ok) {
       setActionFailure(failureOf(r));
       return;
@@ -112,6 +136,18 @@ export function DetailPane({
     setActionFailure(failureOf(r));
     changed();
   };
+
+  // What the phone's detail shows staff (D128, D151/D154): where the workout came from, an expired package, hours the
+  // appointment now falls outside of, the cancel reason and the history tag.
+  const credit = a.credit;
+  const counselling = a.provider.kind === 'consultant';
+  const creditLine = credit
+    ? credit.returned
+      ? t(counselling ? 'appointments.credit.returnedCounselling' : 'appointments.credit.returned')
+      : credit.source === 'manager_override'
+        ? t(counselling ? 'appointments.credit.overrideCounselling' : 'appointments.credit.override')
+        : t('appointments.credit.package')
+    : null;
 
   const typeName = lang === 'en' ? (a.type.name_en ?? a.type.name_he) : a.type.name_he;
   const status = cancelled ? t('appointments.cancelled') : t('calendar.status.confirmed');
@@ -150,6 +186,13 @@ export function DetailPane({
         <dt>{t('calendar.detail.status')}</dt>
         <dd>{status}</dd>
       </dl>
+      <ul className="detail-notes">
+        {creditLine ? <li data-testid="detail-credit">{creditLine}</li> : null}
+        {credit?.package_expired_now ? <li className="detail-note-warn">{t('appointments.credit.expired')}</li> : null}
+        {a.outside_branch_hours ? <li className="detail-note-warn">{t('appointments.outsideHours')}</li> : null}
+        {a.cancel_reason ? <li>{t('appointments.reasonLine', { reason: a.cancel_reason })}</li> : null}
+        {a.history ? <li>{t('appointments.historyTag')}</li> : null}
+      </ul>
       {actionFailure ? <Banner tone="danger">{failureText(actionFailure)}</Banner> : null}
       {fresh && !cancelled ? (
         <button type="button" className="detail-colour" data-testid="colour-open" onClick={() => setDialog('colour')}>
@@ -161,7 +204,9 @@ export function DetailPane({
       {fresh ? (
         <div className="detail-actions" data-testid="detail-actions">
           {allowed.includes('prepared_reminder') ? (
-            <Button onClick={() => (fresh.partner_member_id ? setChoosing(true) : void remind())}>{t('appointments.reminder')}</Button>
+            <Button disabled={reminding} onClick={() => (fresh.partner_member_id ? setChoosing(true) : void remind())}>
+              {t('appointments.reminder')}
+            </Button>
           ) : null}
           {allowed.includes('move') ? <Button onClick={() => setDialog('move')}>{t('appointments.moveAction')}</Button> : null}
           {handoff ? <Button onClick={() => setDialog('handoff')}>{t('handoff.action')}</Button> : null}
@@ -176,8 +221,12 @@ export function DetailPane({
       {choosing && fresh?.partner_member_id ? (
         <div className="detail-choose">
           <p className="appt-note">{t('appointments.reminderWho')}</p>
-          <Button onClick={() => void remind(fresh.member.id)}>{fresh.member.display_name ?? ''}</Button>
-          <Button onClick={() => void remind(fresh.partner_member_id!)}>{fresh.partner_display_name ?? ''}</Button>
+          <Button disabled={reminding} onClick={() => void remind(fresh.member.id)}>
+            {fresh.member.display_name ?? ''}
+          </Button>
+          <Button disabled={reminding} onClick={() => void remind(fresh.partner_member_id!)}>
+            {fresh.partner_display_name ?? ''}
+          </Button>
         </div>
       ) : null}
       {opened ? (
@@ -186,10 +235,10 @@ export function DetailPane({
         </p>
       ) : null}
 
-      {fresh && dialog === 'move' ? <MoveDialog open branchId={branchId} role={role} appt={fresh} onMoved={changed} onConflict={conflict} onClose={close} /> : null}
-      {fresh && dialog === 'handoff' ? <HandoffDialog open branchId={branchId} role={role} appt={fresh} onDone={changed} onConflict={conflict} onClose={close} /> : null}
-      {fresh && dialog === 'duration' ? <DurationDialog open branchId={branchId} role={role} appt={fresh} onDone={changed} onConflict={conflict} onClose={close} /> : null}
-      {fresh && dialog === 'cancel' ? <CancelDialog open branchId={branchId} role={role} appt={fresh} onDone={changed} onConflict={conflict} onClose={close} /> : null}
+      {fresh && dialog === 'move' ? <MoveDialog open branchId={branchId} role={role} appt={fresh} onMoved={finished('moved')} onConflict={conflict} onClose={close} /> : null}
+      {fresh && dialog === 'handoff' ? <HandoffDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('handedOff')} onConflict={conflict} onClose={close} /> : null}
+      {fresh && dialog === 'duration' ? <DurationDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('duration')} onConflict={conflict} onClose={close} /> : null}
+      {fresh && dialog === 'cancel' ? <CancelDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('cancelled')} onConflict={conflict} onClose={close} /> : null}
       {fresh && dialog === 'colour' ? <ColourDialog open current={fresh.colour} inherited={inherited} onPick={(k) => void pickColour(k)} onClose={close} /> : null}
     </aside>
   );

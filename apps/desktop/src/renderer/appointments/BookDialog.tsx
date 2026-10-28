@@ -4,6 +4,7 @@ import { formatTime, localDate, type PlainDate } from '@omni/client-core';
 import type { StaffRole } from '../app/actingRole';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
+import { useFeedback } from '../ui/FeedbackDialog';
 import { useSubmit } from '../app/useSubmit';
 import { fetchMyCard, fetchProviders } from '../calendar/api';
 import { useDateText } from '../calendar/dates';
@@ -82,6 +83,7 @@ function BookForm({
   onClose: () => void;
 }) {
   const { t, tAbout, lang } = useLocale();
+  const { success } = useFeedback();
   const dates = useDateText();
   const failureText = useFailureText();
   const locked = role === 'trainer';
@@ -444,6 +446,7 @@ function BookForm({
           onClose={() => setConsultantOpen(false)}
           onDone={(updated) => {
             setConsultantOpen(false);
+            success(t('feedback.consultantChanged', { name: updated.assigned_consultant?.display_name ?? '' }));
             // The picked member is a copy: take the assignment (and version) the dialog just wrote.
             setPickedMember(updated);
           }}

@@ -107,6 +107,9 @@ export const dialogOf = (host: ParentNode, title = 'Book an appointment') =>
 export async function clickColumn(host: ParentNode, day: string, y: number) {
   const col = must(host.querySelector<HTMLElement>(`.tg-col[data-day="${day}"]`), `column ${day}`);
   await act(async () => {
+    // A click is the end of a press: the column only opens a new appointment for one that began on it.
+    const press = { bubbles: true, cancelable: true, button: 0, buttons: 1, clientY: y, pointerId: 1, isPrimary: true };
+    col.dispatchEvent(typeof PointerEvent === 'function' ? new PointerEvent('pointerdown', press) : Object.assign(new MouseEvent('pointerdown', press), { pointerId: 1, isPrimary: true }));
     col.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, clientY: y }));
   });
   await flush();

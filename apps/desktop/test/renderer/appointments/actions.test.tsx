@@ -138,7 +138,9 @@ describe('details pane actions', () => {
       const reloadsBefore = callsOf(call, 'calendar').length;
       await press(c, 'Confirm the move');
       await flush();
-      expect(c.textContent).toContain('This was updated in the meantime');
+      // Back on the form (the confirmation is gone), which carries the text; a new confirm is needed.
+      expect(c.isConnected).toBe(false);
+      expect(d.textContent).toContain('This was updated in the meantime');
       expect(callsOf(call, 'appointment').length).toBeGreaterThan(readsBefore);
       expect(callsOf(call, 'calendar').length).toBeGreaterThan(reloadsBefore);
       expect(writesOf(call)).toHaveLength(1);

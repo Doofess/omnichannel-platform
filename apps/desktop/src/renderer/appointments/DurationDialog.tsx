@@ -56,6 +56,7 @@ function DurationForm({ branchId, role, appt, onDone, onConflict, onClose }: Omi
   const shownAppt = fresh ?? appt;
   const [picked, setPicked] = useState<number | null>(null);
   const minutes = picked ?? shownAppt.duration_minutes;
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState('');
   const [attempted, setAttempted] = useState(false);
   const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string; key: string } | null>(null);
@@ -84,6 +85,7 @@ function DurationForm({ branchId, role, appt, onDone, onConflict, onClose }: Omi
     if (!alive.current) return;
     if (!base || !trimmed) {
       setAttempted(true);
+      if (!trimmed) reasonRef.current?.focus();
       return;
     }
     const r = await submit(token ? { ...base, overlap_confirmation: token } : base);
@@ -133,6 +135,7 @@ function DurationForm({ branchId, role, appt, onDone, onConflict, onClose }: Omi
               </div>
               <p className="book-meta">{t('duration.newEnd', { time: `⁦${formatTime(endsAt)}⁩` })}</p>
               <TextArea
+                ref={reasonRef}
                 label={t('appointments.reason')}
                 value={reason}
                 required

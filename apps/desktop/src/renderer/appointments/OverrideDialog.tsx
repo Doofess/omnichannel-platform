@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useT } from '../app/Providers';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -23,12 +23,14 @@ export function OverrideDialog({
   counselling?: boolean;
 }) {
   const t = useT();
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
   const trimmed = reason.trim();
   const confirm = () => {
     if (!trimmed) {
       setMissing(true);
+      reasonRef.current?.focus();
       return;
     }
     onConfirm(trimmed);
@@ -53,6 +55,7 @@ export function OverrideDialog({
       {banner}
       <p className="appt-lead">{t(counselling ? 'appointments.overrideHelpCounselling' : 'appointments.overrideHelp')}</p>
       <TextArea
+        ref={reasonRef}
         label={t('appointments.reason')}
         value={reason}
         required

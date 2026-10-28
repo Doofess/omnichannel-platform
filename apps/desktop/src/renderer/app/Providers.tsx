@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useStat
 import type { ThemeName } from '@omni/client-core/theme';
 import { formFor, t, type FormOfAddress, type Lang, type StringContext, type StringKey } from '@omni/strings';
 import type { DesktopBridge } from '../../shared/bridge';
+import { FeedbackProvider } from '../ui/FeedbackDialog';
 import { applyThemeVars } from '../ui/tokens.css';
 import '../ui/base.css';
 
@@ -105,7 +106,9 @@ export function Providers({
 }) {
   return (
     <ThemeProvider preference={themePreference}>
-      <LocaleProvider me={me}>{children}</LocaleProvider>
+      <LocaleProvider me={me}>
+        <FeedbackProvider>{children}</FeedbackProvider>
+      </LocaleProvider>
     </ThemeProvider>
   );
 }

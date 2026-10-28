@@ -8,7 +8,11 @@ const MAX_URL_LENGTH = 4096;
  */
 export function isWhatsAppChatUrl(url: string): boolean {
   if (typeof url !== 'string' || url.length === 0 || url.length > MAX_URL_LENGTH) return false;
-  // `new URL` drops an empty fragment or query, so refuse those on the raw text.
+  // `new URL` trims leading and trailing control characters and spaces, strips tabs and newlines inside, and reads a
+  // backslash as a slash: refuse all of those on the raw text, so what is checked is what was sent.
+  for (let i = 0; i < url.length; i += 1) if (url.charCodeAt(i) <= 0x20) return false;
+  if (url.includes('\\')) return false;
+  // `new URL` drops an empty fragment or query, so refuse those on the raw text too.
   if (url.includes('#')) return false;
   let parsed: URL;
   try {
@@ -23,4 +27,9 @@ export function isWhatsAppChatUrl(url: string): boolean {
   if (parsed.search === '') return true;
   const keys = [...parsed.searchParams.keys()];
   return keys.length === 1 && keys[0] === 'text';
+}
+
+/** The address to hand the browser: the parsed, re-serialised URL of a valid chat link, else null. */
+export function whatsAppChatHref(url: string): string | null {
+  return isWhatsAppChatUrl(url) ? new URL(url).href : null;
 }

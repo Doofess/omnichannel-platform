@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
 import { tokens, type ThemeName } from '@omni/client-core/theme';
 import { CHANNELS } from '../shared/bridge';
-import { isWhatsAppChatUrl } from './links';
+import { whatsAppChatHref } from './links';
 import { isAppUrl, rendererUrl } from './protocol';
 
 const TITLE_BAR_HEIGHT = 40;
@@ -70,7 +70,10 @@ export function createMainWindow(appVersion: string, branch: { pilotBranchId: st
   // The only links that leave the app are the branch's own WhatsApp chat (the pending screen) and wa.me chat links
   // (the trainer reminder); they open in the browser. The window itself is never opened.
   contents.setWindowOpenHandler(({ url }) => {
-    if ((url === branch.whatsAppUrl && url.startsWith('https://')) || isWhatsAppChatUrl(url)) void shell.openExternal(url);
+    // The browser gets the parsed address of a chat link, never the raw text that was checked.
+    const chat = whatsAppChatHref(url);
+    if (url === branch.whatsAppUrl && url.startsWith('https://')) void shell.openExternal(url);
+    else if (chat) void shell.openExternal(chat);
     return { action: 'deny' };
   });
 

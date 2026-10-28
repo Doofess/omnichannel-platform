@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWhatsAppChatUrl } from '../../src/main/links';
+import { isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
 
 describe('isWhatsAppChatUrl', () => {
   it('accepts a wa.me chat link, with or without a text parameter', () => {
@@ -35,8 +35,20 @@ describe('isWhatsAppChatUrl', () => {
       'https://wa.me/972501234567?text=' + 'a'.repeat(4096),
       'not a url',
       '',
+      ' https://wa.me/972501234567', // leading space: new URL() trims it, so the raw text is refused
+      'https://wa.me/972501234567\n',
+      'https://wa.me/97250\t1234567',
+      'https://wa.me/972501234567?text=a b',
+      'https:\\\\wa.me\\972501234567',
     ];
     for (const url of bad) expect(isWhatsAppChatUrl(url), url).toBe(false);
+  });
+
+  it('hands back the parsed, re-serialised address for the browser, never the raw text', () => {
+    expect(whatsAppChatHref('https://wa.me/972501234567')).toBe('https://wa.me/972501234567');
+    expect(whatsAppChatHref('https://wa.me/972501234567?text=שלום')).toBe('https://wa.me/972501234567?text=%D7%A9%D7%9C%D7%95%D7%9D');
+    expect(whatsAppChatHref('https://evil.com/972501234567')).toBeNull();
+    expect(whatsAppChatHref(' https://wa.me/972501234567')).toBeNull();
   });
 
   it('rejects non-strings', () => {

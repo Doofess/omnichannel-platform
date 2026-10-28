@@ -1,4 +1,4 @@
-import { useId, type TextareaHTMLAttributes } from 'react';
+import { useId, type Ref, type TextareaHTMLAttributes } from 'react';
 import './ui.css';
 
 /** A labelled multi-line field for a reason: the contract trims it to 1-500 characters. */
@@ -9,6 +9,7 @@ export function TextArea({
   required = false,
   maxLength = 500,
   error,
+  ref,
   ...rest
 }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'id' | 'value' | 'onChange' | 'maxLength'> & {
   label: string;
@@ -17,6 +18,8 @@ export function TextArea({
   required?: boolean;
   maxLength?: number;
   error?: string;
+  /** The textarea itself, so a dialog can put the cursor in an empty reason. */
+  ref?: Ref<HTMLTextAreaElement>;
 }) {
   const id = useId();
   const errorId = `${id}-error`;
@@ -27,6 +30,7 @@ export function TextArea({
       </label>
       <textarea
         {...rest}
+        ref={ref}
         id={id}
         className="textarea"
         value={value}

@@ -3,7 +3,9 @@ import type { Appointment } from '@omni/api-contract';
 import type { StaffRole } from '../app/actingRole';
 import { useLocale } from '../app/Providers';
 import { BookDialog } from '../appointments/BookDialog';
+import { useWhenLines } from '../appointments/useWhen';
 import { Button } from '../ui/Button';
+import { useFeedback } from '../ui/FeedbackDialog';
 import { DeskApprovals } from './DeskApprovals';
 import { DeskToday } from './DeskToday';
 import './desk.css';
@@ -21,6 +23,8 @@ export function DeskPage({
   onOpenAppointment: (a: Appointment) => void;
 }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const [booking, setBooking] = useState(false);
   const [refresh, setRefresh] = useState(0);
   return (
@@ -40,8 +44,9 @@ export function DeskPage({
           branchId={branchId}
           role={role}
           ownStaffId={ownStaffId}
-          onBooked={() => {
+          onBooked={(a) => {
             setBooking(false);
+            success(t('feedback.booked'), whenLines(a, { provider: true }));
             setRefresh((n) => n + 1);
           }}
           onClose={() => setBooking(false)}

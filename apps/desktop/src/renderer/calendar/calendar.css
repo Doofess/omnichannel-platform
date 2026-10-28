@@ -396,6 +396,23 @@
   margin: 0;
   font-weight: 600;
 }
+.detail-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.detail-notes:empty {
+  display: none;
+}
+/* A state that needs a decision (an expired package, hours the appointment no longer fits) keeps a mark beside it. */
+.detail-note-warn {
+  padding-inline-start: var(--space-s);
+  border-inline-start: 3px solid var(--danger);
+  font-weight: 600;
+}
 .detail-range {
   display: block;
   font-variant-numeric: tabular-nums;

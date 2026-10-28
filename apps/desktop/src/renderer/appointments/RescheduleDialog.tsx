@@ -40,8 +40,9 @@ type Step = 'form' | 'confirm' | 'overlap';
 /**
  * Move or hand off one appointment (the phone's MoveForm and HandoffForm). It re-reads the appointment on open and
  * uses that answer's version and allowed actions. The reason is required; a confirmation then sends the body with
- * `confirmed: true`. A VERSION_CONFLICT shows its text, re-reads the appointment and tells the owner to reload the
- * calendar; nothing is resent until the next press, which carries the new version. Mount it while open.
+ * `confirmed: true`. A VERSION_CONFLICT goes back to the form with its text, re-reads the appointment and tells the
+ * owner to reload the calendar; nothing is resent until a new press and a new confirmation, which carry the new
+ * version. Mount it while open.
  */
 export function RescheduleDialog(props: RescheduleProps) {
   const { open, ...rest } = props;
@@ -96,6 +97,7 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
   const [pickerKey, setPickerKey] = useState(0);
 
   // ---- why
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [reason, setReason] = useState('');
   const trimmed = reason.trim();
   // A press with something missing explains it instead of the button being grey; the lines clear as it is filled in.
@@ -122,8 +124,14 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
     if (!alive.current || r.ok || !('problem' in r)) return r;
     const p = r.problem;
     if (p.code === 'VERSION_CONFLICT') {
+      // The confirmation was for a version that is gone: back to the form, which shows the conflict beside the
+      // appointment as it is now (or the not-allowed state if the re-read lost move). A new press asks again.
       await reread();
-      if (alive.current) onConflict?.();
+      if (alive.current) {
+        setStep('form');
+        setOverlap(null);
+        onConflict?.();
+      }
     } else if (SLOT_GONE.has(p.code)) {
       if (time) setAnchor(localDate(time));
       setTime(null);
@@ -165,6 +173,7 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
   const press = () => {
     if (!base) {
       setAttempted(true);
+      if (!trimmed) reasonRef.current?.focus();
       return;
     }
     reset();
@@ -241,6 +250,7 @@ function RescheduleForm({ mode, branchId, role, appt, initialStartsAt, onDone, o
                 </div>
               ) : null}
               <TextArea
+                ref={reasonRef}
                 label={t('appointments.reason')}
                 value={reason}
                 required

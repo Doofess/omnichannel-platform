@@ -4,8 +4,10 @@ import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@om
 import { useLocale } from '../app/Providers';
 import { BookDialog, type BookInitial } from '../appointments/BookDialog';
 import { MoveDialog } from '../appointments/MoveDialog';
+import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { useFeedback } from '../ui/FeedbackDialog';
 import { Spinner } from '../ui/Spinner';
 import type { ActingRole } from './api';
 import { DayView } from './DayView';
@@ -69,6 +71,8 @@ export function CalendarPage({
   const { t, dir } = useLocale();
   const dateText = useDateText();
   const failureText = useFailureText();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const nowIso = useNowIso();
   const role = actingRole === undefined ? defaultRole(roles) : actingRole;
   const staffRole = role === 'member' ? null : role;
@@ -88,6 +92,8 @@ export function CalendarPage({
   const [booking, setBooking] = useState<{ initial?: BookInitial } | null>(null);
   const [booked, setBooked] = useState<Appointment | null>(openAppointment ?? null);
   // A block dropped on another start: the MoveDialog opens on it and re-reads the appointment before anything is sent.
+  // The details pane's latest re-read: it overrides the row's claim of what the open block may do.
+  const [paneFresh, setPaneFresh] = useState<Appointment | null>(null);
   const [moving, setMoving] = useState<{ appt: Appointment; startsAt: string } | null>(null);
   const span = view === 'month' ? 'month' : view === 'list' ? 'list' : 'week';
   const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, refresh, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId, span });
@@ -142,6 +148,12 @@ export function CalendarPage({
     selectedId: open?.id ?? null,
     onOpen: setOpenId,
     onMove: (a: Appointment, startsAt: string) => setMoving({ appt: a, startsAt }),
+    // A drag starts only for a block that can move now (Review Focus 3), so a drop never opens a dialog that cannot
+    // send. After the start only a manager moves (D141). The pane's fresh read, when it is this block's, wins.
+    canDrag: (a: Appointment) => {
+      const now = paneFresh?.id === a.id ? paneFresh : a;
+      return now.allowed_actions.includes('move') && (staffRole === 'manager' || Date.parse(now.starts_at) > Date.parse(nowIso));
+    },
     onSlot: (d: PlainDate, minutes: number) => setBooking({ initial: { date: d, minutes, ...(providerId ? { providerId } : {}) } }),
   };
   // The appointment just booked: show its day, keep it in the details, and read the calendar again.
@@ -152,6 +164,7 @@ export function CalendarPage({
   };
   const onBooked = (a: Appointment) => {
     setBooking(null);
+    success(t('feedback.booked'), whenLines(a, { provider: true }));
     setBooked(a);
     setDay(localDate(a.starts_at));
     setOpenId(a.id);
@@ -170,6 +183,7 @@ export function CalendarPage({
   };
   const onMoved = (a: Appointment) => {
     setMoving(null);
+    success(t('feedback.moved'), whenLines(a, { provider: true }));
     onChanged(a);
   };
 
@@ -232,7 +246,7 @@ export function CalendarPage({
             <ListView branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
           ) : null}
         </div>
-        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} /> : null}
+        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
       </div>
       {moving ? (
         <MoveDialog
