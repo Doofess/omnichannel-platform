@@ -323,6 +323,8 @@ export const en = {
   'packages.confirm': 'Add the package',
   'extend.newDate': 'New expiry',
   'extend.confirm': 'Confirm the extension',
+  'packages.expiryPast': 'The expiry cannot be before today',
+  'extend.dateInvalid': 'Choose a date after the current expiry',
   'feedback.packageAdded': 'Package added',
   'feedback.expiryExtended': 'Expiry updated',
   'member.consultant': 'Assigned consultant: {name}',

@@ -371,6 +371,8 @@ export const he: Record<StringKey, HeEntry> = {
   'packages.confirm': 'הוספת החבילה',
   'extend.newDate': 'תוקף חדש',
   'extend.confirm': 'אישור ההארכה',
+  'packages.expiryPast': 'התוקף לא יכול להיות לפני היום',
+  'extend.dateInvalid': 'יש לבחור תאריך אחרי התוקף הנוכחי',
   'feedback.packageAdded': 'החבילה נוספה',
   'feedback.expiryExtended': 'התוקף עודכן',
   'member.consultant': 'יועץ קבוע: {name}',
