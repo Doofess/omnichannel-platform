@@ -11,12 +11,13 @@ import type { ActingRole } from './api';
 import { DayView } from './DayView';
 import { useDateText } from './dates';
 import { DetailPane } from './DetailPane';
+import { ListView } from './ListView';
+import { MonthView } from './MonthView';
 import { ProviderFilter } from './ProviderFilter';
 import { useCalendar, useFailureText } from './useCalendar';
+import { useCalendarView, type View } from './viewPref';
 import { WeekView } from './WeekView';
 import './calendar.css';
-
-type View = 'day' | 'week';
 
 /** `YYYY-MM-DD` to a civil date. Noon UTC is the same date in Asia/Jerusalem all year, so no zone maths is needed. */
 const parseDay = (iso: string): PlainDate => localDate(`${iso}T12:00:00Z`);
@@ -40,7 +41,7 @@ function useNowIso(): string {
 }
 
 /**
- * The staff calendar (day and week). Mount it inside `Shell` once a staff member is signed in:
+ * The staff calendar (day, week, month and list). Mount it inside `Shell` once a staff member is signed in:
  * `<CalendarPage branchId={pilotBranchId} roles={rolesAt(me, branchId)} />`. `initialDay` (YYYY-MM-DD) is for tests.
  * The acting role is `role` when given, else `defaultRole(roles)`; a member-only account gets nothing here.
  */
@@ -50,6 +51,7 @@ export function CalendarPage({
   role: actingRole,
   initialDay,
   ownStaffId,
+  accountId,
 }: {
   branchId: string;
   roles: readonly ActingRole[];
@@ -58,6 +60,8 @@ export function CalendarPage({
   initialDay?: string;
   /** The caller's staff id at this branch, from `me`; the calendar reads the card for it only when absent. */
   ownStaffId?: string | undefined;
+  /** The signed-in account: the chosen view is remembered per account on this PC. Nothing is stored without it. */
+  accountId?: string | undefined;
 }) {
   const { t, dir } = useLocale();
   const dateText = useDateText();
@@ -66,7 +70,15 @@ export function CalendarPage({
   const role = actingRole === undefined ? defaultRole(roles) : actingRole;
   const staffRole = role === 'member' ? null : role;
 
-  const [view, setView] = useState<View>('week');
+  // The view the person chose is remembered; opening a day from the week or the month shows the day view without
+  // replacing that choice (as on the phone).
+  const [remembered, remember] = useCalendarView(accountId);
+  const [drilled, setDrilled] = useState(false);
+  const view: View = drilled ? 'day' : remembered;
+  const choose = (v: View) => {
+    setDrilled(false);
+    remember(v);
+  };
   const [day, setDay] = useState<PlainDate>(() => (initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -74,12 +86,19 @@ export function CalendarPage({
   const [booked, setBooked] = useState<Appointment | null>(null);
   // A block dropped on another start: the MoveDialog opens on it and re-reads the appointment before anything is sent.
   const [moving, setMoving] = useState<{ appt: Appointment; startsAt: string } | null>(null);
-  const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId });
+  const span = view === 'month' ? 'month' : view === 'list' ? 'list' : 'week';
+  const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, refresh, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId, span });
   const today = localDate(nowIso);
 
-  const step = view === 'day' ? 1 : 7;
+  // One step back or forward: a day, a week or a month (the list has no period).
+  const shift = (d: PlainDate, n: 1 | -1) => (view === 'month' ? d.add({ months: n }) : addDays(d, n * (view === 'day' ? 1 : 7)));
   const go = (d: PlainDate) => {
     setDay(d);
+    setOpenId(null);
+  };
+  const drill = (d: PlainDate) => {
+    setDay(d);
+    setDrilled(true);
     setOpenId(null);
   };
 
@@ -93,9 +112,9 @@ export function CalendarPage({
       const el = e.target;
       if (el instanceof HTMLElement && el.closest('dialog')) return; // a dialog of the details pane owns its keys
       if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
-      if (e.key === forward) go(addDays(day, step));
-      else if (e.key === back) go(addDays(day, -step));
-      else if (e.key === 't' || e.key === 'T' || e.code === 'KeyT') go(todayLocal());
+      if (view !== 'list' && e.key === forward) go(shift(day, 1));
+      else if (view !== 'list' && e.key === back) go(shift(day, -1));
+      else if (view !== 'list' && (e.key === 't' || e.key === 'T' || e.code === 'KeyT')) go(todayLocal());
       else if (e.key === 'Escape' && openId) setOpenId(null);
       else return;
       e.preventDefault();
@@ -106,9 +125,12 @@ export function CalendarPage({
 
   if (!staffRole) return null;
   const open = appts?.find((a) => a.id === openId) ?? (booked?.id === openId ? booked : null);
-  const title = view === 'day' ? dateText.day(day) : dateText.week(days);
-  const prevLabel = view === 'day' ? t('calendar.prevDay') : t('appointments.prevWeek');
-  const nextLabel = view === 'day' ? t('calendar.nextDay') : t('appointments.nextWeek');
+  const title = { day: dateText.day(day), week: dateText.week(days), month: dateText.month(day.year, day.month), list: t('appointments.upcoming') }[view];
+  const prevLabel = { day: t('calendar.prevDay'), week: t('appointments.prevWeek'), month: t('calendar.prevMonth'), list: '' }[view];
+  const nextLabel = { day: t('calendar.nextDay'), week: t('appointments.nextWeek'), month: t('calendar.nextMonth'), list: '' }[view];
+  const loading = view === 'list' ? false : appts === null;
+  // The list reads its own pages: a trainer or consultant waits for their staff id so it never shows other people's rows.
+  const listProvider = scoped ? ownId : providerId;
   const gridProps = {
     appts: appts ?? [],
     observances,
@@ -120,6 +142,11 @@ export function CalendarPage({
     onSlot: (d: PlainDate, minutes: number) => setBooking({ initial: { date: d, minutes, ...(providerId ? { providerId } : {}) } }),
   };
   // The appointment just booked: show its day, keep it in the details, and read the calendar again.
+  // A row of the list opens its details; the list's own row stands in until the pane's fresh read answers.
+  const onOpenRow = (id: string, a: Appointment) => {
+    setBooked(a);
+    setOpenId(id);
+  };
   const onBooked = (a: Appointment) => {
     setBooking(null);
     setBooked(a);
@@ -134,7 +161,7 @@ export function CalendarPage({
     if (a) {
       setBooked(a);
       const d = localDate(a.starts_at);
-      if (!days.some((x) => x.equals(d))) setDay(d);
+      if (view !== 'list' && !days.some((x) => x.equals(d))) setDay(d);
     }
     reload();
   };
@@ -144,31 +171,33 @@ export function CalendarPage({
   };
 
   return (
-    <section className="cal" data-selected-day={day.toString()} data-cal-view={view} aria-busy={appts === null}>
+    <section className="cal" data-selected-day={day.toString()} data-cal-view={view} aria-busy={loading}>
       <header className="cal-bar">
-        <div className="cal-nav">
-          <button type="button" className="cal-iconbtn" aria-label={prevLabel} onClick={() => go(addDays(day, -step))}>
-            <Chevron />
-          </button>
-          <button type="button" className="cal-iconbtn cal-iconbtn-next" aria-label={nextLabel} onClick={() => go(addDays(day, step))}>
-            <Chevron />
-          </button>
-          <button type="button" className="cal-today" onClick={() => go(todayLocal())}>
-            {t('appointments.today')}
-          </button>
-        </div>
+        {view !== 'list' ? (
+          <div className="cal-nav">
+            <button type="button" className="cal-iconbtn" aria-label={prevLabel} onClick={() => go(shift(day, -1))}>
+              <Chevron />
+            </button>
+            <button type="button" className="cal-iconbtn cal-iconbtn-next" aria-label={nextLabel} onClick={() => go(shift(day, 1))}>
+              <Chevron />
+            </button>
+            <button type="button" className="cal-today" onClick={() => go(todayLocal())}>
+              {t('appointments.today')}
+            </button>
+          </div>
+        ) : null}
         <h2 className="cal-title" aria-live="polite">
           {title}
         </h2>
-        {appts === null && failures.length === 0 ? <Spinner /> : null}
+        {loading && failures.length === 0 ? <Spinner /> : null}
         <div className="cal-tools">
           <Button variant="primary" onClick={() => setBooking({})}>
             {t('calendar.newAppointment')}
           </Button>
           {!scoped ? <ProviderFilter providers={providers} value={providerId} onChange={(id) => { setProviderId(id); setOpenId(null); }} /> : null}
           <div className="cal-seg" role="group" aria-label={t('calendar.view.label')}>
-            {(['day', 'week'] as const).map((v) => (
-              <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => setView(v)}>
+            {(['day', 'week', 'month', 'list'] as const).map((v) => (
+              <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => choose(v)}>
                 {t(`calendar.view.${v}`)}
               </button>
             ))}
@@ -184,9 +213,21 @@ export function CalendarPage({
         <div className="cal-grid">
           {view === 'day' ? (
             <DayView day={day} {...gridProps} />
-          ) : (
-            <WeekView days={days} {...gridProps} onDay={(d) => { setDay(d); setView('day'); setOpenId(null); }} />
-          )}
+          ) : view === 'week' ? (
+            <WeekView days={days} {...gridProps} onDay={drill} />
+          ) : view === 'month' ? (
+            <MonthView
+              month={day.toPlainYearMonth()}
+              appts={appts ?? []}
+              observances={observances}
+              today={today}
+              selectedId={open?.id ?? null}
+              onOpen={setOpenId}
+              onDay={drill}
+            />
+          ) : listProvider !== null || !scoped ? (
+            <ListView branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
+          ) : null}
         </div>
         {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} /> : null}
       </div>

@@ -17,6 +17,7 @@ export function useDateText() {
       dayNumber: (d: PlainDate) => ltr(d.day),
       day: (d: PlainDate) => t('calendar.dayHeading', { weekday: weekday(d), day: ltr(d.day), month: month(d.month) }),
       long: (d: PlainDate) => t('calendar.longDate', { day: ltr(d.day), month: month(d.month), year: ltr(d.year) }),
+      month: (year: number, m: number) => t('calendar.monthYear', { month: month(m), year: ltr(year) }),
       week: (days: readonly PlainDate[]) => {
         const first = days[0]!;
         const last = days[days.length - 1]!;

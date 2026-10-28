@@ -1,10 +1,14 @@
 import type { CSSProperties, MouseEvent } from 'react';
+import type { Appointment } from '@omni/api-contract';
 import { formatRange, type Laned } from '@omni/client-core';
 import type { DragHandlers } from './useDragMove';
 
 /** The shortest a block is drawn, so a half-hour session stays a target the pointer can hit. Lanes follow it. */
 export const MIN_BLOCK = 24;
 const TIME_MIN_HEIGHT = 40;
+
+/** The colour of an appointment's start edge: its type or personal colour, grey once cancelled. */
+export const appointmentHue = (a: Appointment): string => (a.status === 'cancelled' ? 'var(--muted)' : `var(--palette-${a.colour.key})`);
 
 export function AppointmentBlock({
   laned,
@@ -35,7 +39,7 @@ export function AppointmentBlock({
     '--h': `${Math.max(item.height, MIN_BLOCK)}px`,
     '--lane': lane,
     '--lanes': lanes,
-    '--hue': cancelled ? 'var(--muted)' : `var(--palette-${a.colour.key})`,
+    '--hue': appointmentHue(a),
   } as CSSProperties;
   return (
     <button

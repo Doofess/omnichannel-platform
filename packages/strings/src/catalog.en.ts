@@ -568,6 +568,7 @@ export const en = {
 
   // Staff desktop calendar (plan 23).
   'calendar.view.label': 'Calendar view',
+  'calendar.moreCount': '+{n} more',
   'calendar.provider': 'Provider',
   'calendar.allProviders': 'All providers',
   'calendar.detail.member': 'Member',

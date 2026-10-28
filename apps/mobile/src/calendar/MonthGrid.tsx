@@ -2,6 +2,7 @@ import type { Appointment } from '@omni/api-contract';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
+import { weeksOfMonth } from '@omni/client-core/month';
 import { look } from '../appointments/colour';
 import { localDate, todayLocal, type PlainDate } from '../appointments/time';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -14,17 +15,6 @@ import { observanceLabel } from './observanceText';
 import { useObservances } from './useObservances';
 
 const MAX_DOTS = 3;
-
-/** The weeks (Sunday to Saturday) that cover a month, as lists of seven dates. */
-function weeksOf(year: number, month: number): PlainDate[][] {
-  const first = Temporal.PlainDate.from({ year, month, day: 1 });
-  const last = first.add({ months: 1 }).subtract({ days: 1 });
-  const start = first.subtract({ days: first.dayOfWeek % 7 });
-  const end = last.add({ days: 6 - (last.dayOfWeek % 7) });
-  const count = start.until(end, { largestUnit: 'days' }).days + 1;
-  const days = Array.from({ length: count }, (_, i) => start.add({ days: i }));
-  return Array.from({ length: count / 7 }, (_, w) => days.slice(w * 7, w * 7 + 7));
-}
 
 /**
  * A month as weeks of seven day cells, Sunday first (rows are plain `row`s, so they flip with RTL). A cell shows the
@@ -46,7 +36,7 @@ export function MonthGrid({
   const { colors } = useTheme();
   const dateText = useDateText();
   const today = todayLocal();
-  const weeks = useMemo(() => weeksOf(year, month), [year, month]);
+  const weeks = useMemo(() => weeksOfMonth(year, month), [year, month]);
   // The month's own days only (at most 31): the neighbours' days carry no marks.
   const monthStart = Temporal.PlainDate.from({ year, month, day: 1 });
   const { byDay: observed } = useObservances(

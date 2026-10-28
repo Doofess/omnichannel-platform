@@ -512,3 +512,207 @@
   line-height: 1.4;
   white-space: nowrap;
 }
+
+/* Month view: weeks of seven cells, Sunday first. Chips lead with a start edge in the appointment's colour and keep
+   normal text colour (yellow is never text). The neighbouring months' days recede by tint, not by fading their text. */
+.mv {
+  display: grid;
+  grid-template-rows: auto repeat(var(--weeks), minmax(104px, 1fr));
+  block-size: 100%;
+  min-inline-size: 760px;
+}
+.mv-head,
+.mv-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.mv-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--bg);
+  border-block-end: 1px solid var(--border);
+}
+.mv-weekday {
+  padding: var(--space-s) var(--space-m);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.mv-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: var(--space-xs);
+  border-inline-start: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+}
+.mv-cell:first-child {
+  border-inline-start: 0;
+}
+.mv-cell[data-outside] {
+  background: var(--surface);
+}
+.mv-cell[data-outside] .mv-daybtn {
+  color: var(--muted);
+}
+.mv-cell[data-outside] .mv-chip {
+  opacity: 0.7;
+}
+.mv-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+.mv-daybtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 28px;
+  block-size: 28px;
+  padding-inline: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+/* Today is a yellow fill under dark text, as in the week header. */
+.mv-cell[data-today] .mv-daybtn {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.mv-obs {
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 1px var(--space-s);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-chip,
+.lv-row {
+  border: 0;
+  border-inline-start: 3px solid var(--hue);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--hue) 14%, var(--bg));
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.mv-chip {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+  padding: 1px var(--space-s);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.mv-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.mv-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-chip[aria-pressed='true'],
+.lv-row[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.mv-chip-cancelled .mv-name,
+.lv-row.mv-chip-cancelled .lv-name {
+  text-decoration: line-through;
+}
+.mv-more {
+  align-self: flex-start;
+  padding: 1px var(--space-s);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.mv-daybtn:focus-visible,
+.mv-chip:focus-visible,
+.mv-more:focus-visible,
+.lv-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mv-daybtn:hover,
+  .mv-more:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+  .mv-chip:hover,
+  .lv-row:hover {
+    background: color-mix(in oklch, var(--hue) 24%, var(--bg));
+  }
+}
+
+/* List view: upcoming appointments under a heading per day. */
+.lv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  max-inline-size: 720px;
+  padding: var(--space-l);
+}
+.lv-empty {
+  margin: 0;
+  color: var(--muted);
+}
+.lv-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.lv-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin: 0;
+  font-size: var(--step-0);
+  font-weight: 600;
+}
+.lv-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  font-size: 0.875rem;
+}
+.lv-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.lv-name,
+.lv-meta {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-meta {
+  color: var(--muted);
+}
