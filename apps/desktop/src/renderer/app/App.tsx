@@ -113,7 +113,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         openAppointment={toOpen}
       />
     );
-  else if (shown === 'members') page = <MembersPage selectedId={memberId} />;
+  else if (shown === 'members') page = <MembersPage branchId={branchId} role={role} ownStaffId={ownStaffId} selectedId={memberId} />;
   else if (shown === 'branch') page = <BranchPage />;
   else if (shown === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
   else if (shown === 'account')

@@ -3,6 +3,7 @@ import type { Appointment } from '@omni/api-contract';
 import type { ColourKey } from '@omni/booking-domain';
 import { formatRange, localDate } from '@omni/client-core';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
+import { useOpenMember } from '../app/openMember';
 import { useLocale } from '../app/Providers';
 import { CancelDialog } from '../appointments/CancelDialog';
 import { ColourDialog } from '../appointments/ColourDialog';
@@ -17,6 +18,15 @@ import { Button } from '../ui/Button';
 import { useFeedback } from '../ui/FeedbackDialog';
 import type { ActingRole } from './api';
 import { useDateText } from './dates';
+
+/** A member's name that opens their page on the Members section (D261). */
+function MemberLink({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <button type="button" className="detail-member" onClick={onOpen}>
+      {name}
+    </button>
+  );
+}
 
 type DialogName = 'move' | 'handoff' | 'duration' | 'cancel' | 'colour';
 
@@ -47,6 +57,7 @@ export function DetailPane({
   const failureText = useFailureText();
   const { success } = useFeedback();
   const whenLines = useWhenLines();
+  const openMember = useOpenMember();
   const { fresh, failure, reread } = useFreshAppointment(branchId, appt.id, role);
   const [dialog, setDialog] = useState<DialogName | null>(null);
   const [actionFailure, setActionFailure] = useState<Failure | null>(null);
@@ -165,11 +176,13 @@ export function DetailPane({
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
       <dl className="detail-list">
         <dt>{t('calendar.detail.member')}</dt>
-        <dd>{a.member.display_name ?? '—'}</dd>
+        <dd>{a.member.display_name ? <MemberLink name={a.member.display_name} onOpen={() => openMember(a.member.id)} /> : '—'}</dd>
         {a.partner_display_name ? (
           <>
             <dt>{t('calendar.detail.partner')}</dt>
-            <dd>{a.partner_display_name}</dd>
+            <dd>
+              {a.partner_member_id ? <MemberLink name={a.partner_display_name} onOpen={() => openMember(a.partner_member_id!)} /> : a.partner_display_name}
+            </dd>
           </>
         ) : null}
         <dt>{t('calendar.detail.type')}</dt>

@@ -1,0 +1,170 @@
+/* Members: the list scrolls on its own beside the member page, whose header stays put. Logical properties only (the
+   sidebar, and so the list, flips with the language). Yellow is a fill under --on-accent text, never text (D143). */
+.members {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  block-size: calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl));
+  min-block-size: 360px;
+}
+.members-title {
+  flex: none;
+  margin: 0;
+  font-size: var(--step-1);
+}
+.members-body {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  gap: var(--space-l);
+}
+
+.ml {
+  flex: none;
+  inline-size: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  min-block-size: 0;
+}
+.ml-tools {
+  flex: none;
+  display: grid;
+  gap: var(--space-s);
+}
+.ml-all {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  cursor: pointer;
+}
+.ml-list {
+  flex: 1;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.ml-list:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.ml-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  cursor: pointer;
+}
+.ml-option + .ml-option {
+  border-block-start: 1px solid var(--border);
+}
+.ml-option:hover,
+.ml-option[data-active] {
+  background: color-mix(in oklch, var(--text) 6%, transparent);
+}
+/* The open member keeps a bar on the list's inner edge. */
+.ml-option[aria-selected='true'] {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+.ml-option[aria-selected='true']:dir(rtl) {
+  box-shadow: inset -4px 0 0 var(--accent);
+}
+.ml-option[data-inactive] .ml-name {
+  color: var(--muted);
+}
+.ml-name {
+  font-weight: 600;
+}
+.ml-phone,
+.ml-meta {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.ml-tag {
+  justify-self: end;
+  padding-inline: var(--space-s);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.ml-meta {
+  grid-column: 2;
+  justify-self: end;
+}
+
+.mp {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  padding: 0 var(--space-l) var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m, var(--radius-s));
+  background: var(--surface);
+  overflow: auto;
+}
+.mp-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding-block: var(--space-m);
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+.mp-name {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.mp-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-s);
+}
+.mp-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  inline-size: 100%;
+  padding-block-end: var(--space-m);
+}
+.mp-title {
+  margin: 0;
+  font-size: var(--step-0, 1rem);
+}
+.mp-line {
+  margin: 0;
+}
+.mp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+/* An expired package keeps a mark beside it, as the detail pane's warnings do. */
+.mp-expired,
+.mp-stopped {
+  padding-inline-start: var(--space-s);
+  border-inline-start: 3px solid var(--danger);
+  font-weight: 600;
+}
+.mp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

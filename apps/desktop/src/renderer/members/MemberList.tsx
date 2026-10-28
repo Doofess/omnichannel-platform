@@ -1,0 +1,136 @@
+import type { Member } from '@omni/api-contract';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { failureOf, useFailureText, type Failure } from '../app/failure';
+import { useT } from '../app/Providers';
+import { Banner } from '../ui/Banner';
+import { Spinner } from '../ui/Spinner';
+import { fetchMembers } from '../appointments/api';
+import type { ActingRole } from './api';
+
+const DEBOUNCE_MS = 250;
+
+/**
+ * The members list (phone `MembersScreen`). A trainer's list opens narrowed to their own trainees with a switch for
+ * everyone; every other role lists everyone. The typed text is sent 250 ms after the last key. Arrow keys move,
+ * Enter opens; an inactive member is listed and marked (D098) and can still be opened.
+ */
+export function MemberList({
+  branchId,
+  role,
+  ownStaffId,
+  selectedId,
+  onPick,
+}: {
+  branchId: string;
+  role: ActingRole;
+  ownStaffId: string | null | undefined;
+  selectedId: string | null;
+  onPick: (member: Member) => void;
+}) {
+  const t = useT();
+  const failureText = useFailureText();
+  const listId = useId();
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  const [all, setAll] = useState(false);
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [active, setActive] = useState(-1);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(text.trim()), DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [text]);
+
+  // A trainer sees their trainees until All is on; with no own staff id yet there is nothing to ask for.
+  const narrowed = role === 'trainer' && !all;
+  const trainerId = narrowed ? (ownStaffId ?? null) : null;
+  const waiting = narrowed && trainerId === null;
+
+  useEffect(() => {
+    if (waiting) return;
+    const mine = ++seq.current;
+    setFailure(null);
+    void fetchMembers(branchId, role, { ...(trainerId ? { assigned_trainer_id: trainerId } : {}), ...(search ? { search } : {}) }).then((r) => {
+      if (mine !== seq.current) return;
+      setFailure(failureOf(r));
+      setMembers(r.ok ? r.data.data : []);
+      setActive(-1);
+    });
+    return () => {
+      seq.current += 1;
+    };
+  }, [branchId, role, trainerId, search, waiting]);
+
+  const list = waiting ? [] : (members ?? []);
+  const optionId = (i: number) => `${listId}-${i}`;
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (list.length === 0) return;
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((a) => (a < 0 ? (step === 1 ? 0 : list.length - 1) : (a + step + list.length) % list.length));
+    } else if (e.key === 'Enter') {
+      const m = list[active];
+      if (m) {
+        e.preventDefault();
+        onPick(m);
+      }
+    }
+  };
+
+  return (
+    <div className="ml">
+      <div className="ml-tools">
+        <input
+          type="search"
+          className="field-input"
+          aria-label={t('appointments.memberSearch')}
+          placeholder={t('appointments.memberSearch')}
+          autoComplete="off"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKey}
+        />
+        {role === 'trainer' ? (
+          <label className="ml-all">
+            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
+            <span>{t('members.allMembers')}</span>
+          </label>
+        ) : null}
+      </div>
+      {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      {members === null && !waiting && !failure ? <Spinner /> : null}
+      {members !== null && list.length === 0 && !failure ? <p className="appt-note">{t('appointments.noMembers')}</p> : null}
+      <ul
+        role="listbox"
+        className="ml-list"
+        tabIndex={0}
+        aria-label={t('members.title')}
+        aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+        onKeyDown={onKey}
+      >
+        {list.map((m, i) => (
+          <li
+            key={m.id}
+            id={optionId(i)}
+            role="option"
+            aria-selected={m.id === selectedId}
+            data-active={i === active || undefined}
+            data-inactive={!m.active || undefined}
+            className="ml-option"
+            onClick={() => onPick(m)}
+          >
+            <span className="ml-name">{m.display_name}</span>
+            <bdi dir="ltr" className="ml-phone">
+              {m.phone_e164}
+            </bdi>
+            {!m.active ? <span className="ml-tag">{t('appointments.memberInactive')}</span> : null}
+            {m.credit ? <span className="ml-meta">{t('appointments.workoutsLeft', { n: m.credit.available })}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
