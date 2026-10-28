@@ -918,3 +918,44 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Verification:** `vitest run packages/strings` 21/21.
 **Unresolved:** Hebrew colour names (כחול, טורקיז, סגול, כתום, פטל, אפור פחם) still await the user's review.
 **Next:** merge the stack after 2026-11-01. **Branch:** `feat/colours-holidays` (PR #35).
+
+## 2026-10-28 — Claude: plan 23 desktop plan 1 (Windows staff app) built
+
+**Changed:** `apps/desktop` (new: Electron 45 main process, preload bridge, React DOM renderer, unit tests and the Playwright launch smoke test), `packages/client-core` (new: shared pure helpers for time and dates), `apps/api` (`routes/desktop-auth.ts`, `auth/session-minter.ts`, `desktop/devices.ts`, tests), `packages/booking-domain` (desktop error codes), `packages/api-contract` and `packages/api-client` (desktop routes), `packages/strings` (38 Hebrew and English keys), `supabase/migrations/20261028000100_desktop_devices.sql`, `docs/DECISIONS.md` (implementation notes under D250-D252 and D255, plan 23 rulings), `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, `docs/pilot/LAUNCH_READINESS.md` (O25, W1-W3 wait for desktop plan 3), `FILE_MANIFEST.json`.
+
+**Decisions:** D248-D255 were recorded before building (D250, D252, D255 explicit user answers; D251 a Claude security ruling; D254 an assistant proposal). The 8 plan rulings, the task rulings and the fix-pass rulings are Claude rulings, not user-confirmed; they are in the PR body and in `.superpowers/sdd/2026-10-28-desktop-shell/progress.md` (git-ignored).
+
+**Verification (2026-10-28, `C:\dev\omni-wt-desktop`, after the fix pass):** domain 417/417; db 952/952 (no SQL change in the fix pass); api 1267 passed + 3 skipped, 1 failed: `phone-challenge.test.ts` "a replay of an unregistered issue..." (not touched by this branch; passes 68/68 alone twice; its random "unregistered" phone can hit one of about 28,600 leftover synthetic phones in the local DB, about 0.3% per pick). An earlier full api run had `media-store.test.ts` fail at file level and pass 6/6 alone. test:app (mobile) 657/657; test:desktop 161/161; Playwright smoke 5/5; typecheck exit 0; test:hooks 207 pass, 0 fail. `desktop-auth.test.ts` 31/31 with the real Supabase minter (local secret key).
+
+**Walkthrough:** Windows 11, local stack, API in `VERIFY_MODE=dev`, synthetic org and users, Playwright `_electron` driving the built app. Passed: form of address, phone step with `123456`, pending screen then the shell after the phone was linked, first-poll Windows notification after a first-time phone step, sign out, photo sign-in, forget a photo (gone after restart), idle 5 minutes with the warning at 241 s, day and week calendar on 25 October 2026 (DST end), inbox badge and list after a quick sign-in, Hebrew/English, light/dark/system. It found the sign-up bug fixed below. Not exercised: the email confirmation (off locally), the repeated 01:00-02:00 hour on 25 October (nothing seeded there), the OS drawing the toast (a spy proved `Notification.show`), hand-off and member self-booking notices.
+
+**Review and fixes:** the Opus whole-branch review passed the 5 Review Focus items. Fixed after it:
+- **Blocker:** the desktop sign-out used auth-js's default `global` scope, so idle sign-out or quitting also signed the user out of the phone app. It now uses `local`.
+- **Important:**
+  - The code screen sent paid WhatsApp codes to member-only and unadmitted accounts. Pending and staff-only now come before the code, and the API refuses a desktop code without a staff grant.
+  - The phone step did not remember a first-time staff user.
+- **Minor:**
+  - A signed-out user's toasts are now closed.
+  - Spring-forward (27 March 2026) tests were added.
+  - A minted quick session is revoked if completion fails.
+  - Latin names in RTL truncated at the start.
+- **Walkthrough bug:** sign-up then signed in a second time and revoked its own session.
+
+**Manual and deploy steps:**
+- Create `SUPABASE_SECRET_KEY` in 1Password and Vercel before staging runs plan 23, and enable its `op://` line in `apps/api/.env.op`.
+- Deploy migration `20261028000100_desktop_devices.sql` with the API.
+- After a fresh `pnpm install`, run `node install.js` once in `node_modules/.pnpm/electron@45.1.0*/node_modules/electron`, because pnpm skips Electron's postinstall.
+
+**Open items:**
+- (a) The Hebrew strings added in this plan need the user's review: 'shell.nav.label' 'ניווט ראשי'; 'shell.nav.calendar' 'יומן'; 'shell.unread' '{n} שלא נקראו'; 'shell.dismiss' 'סגירה'; 'auth.remembered.heading' 'כניסה מהירה'; 'auth.remembered.pick' 'כניסה כ-{name}'; 'auth.remembered.forget' 'הסרת {name} מהמחשב הזה'; 'auth.remembered.forgetTitle' 'להסיר את {name} מהמחשב הזה?'; 'auth.remembered.forgetBody' 'התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך באימייל, בסיסמה ובקוד.'; 'auth.remembered.forgetConfirm' 'הסרה'; 'auth.sessionEnded.idle' 'החשבון התנתק כי לא הייתה פעילות.'; 'auth.sessionEnded.revoked' 'החיבור לחשבון הסתיים. אפשר להיכנס שוב.'; 'auth.code.title' 'אימות בוואטסאפ'; 'auth.code.sent' 'שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון.'; 'auth.code.box' 'ספרה {n}'; 'auth.code.resendIn' 'אפשר לבקש קוד חדש בעוד {seconds} שנ׳'; 'auth.code.rateLimited' 'בוצעו יותר מדי ניסיונות. אפשר לנסות שוב בעוד {count} דק׳.'; 'auth.loadFailed' 'לא הצלחנו לטעון את החשבון.'; 'auth.staffOnly.title' 'האפליקציה הזו מיועדת לצוות'; 'auth.staffOnly.body' 'את האימונים והתורים אפשר לראות באפליקציה בנייד.'; 'idle.title' 'עדיין כאן?'; 'idle.body' 'אם לא תהיה פעילות, החשבון יתנתק בעוד {seconds} שנ׳.'; 'idle.stay' g('להישאר מחובר', 'להישאר מחוברת', 'להישאר מחובר/ת'); 'calendar.view.label' 'תצוגת יומן'; 'calendar.provider' 'נותן שירות'; 'calendar.allProviders' 'כל נותני השירות'; 'calendar.detail.member' 'מתאמן/ת'; 'calendar.detail.partner' 'בן/בת זוג'; 'calendar.detail.type' 'סוג'; 'calendar.detail.time' 'מועד'; 'calendar.detail.status' 'סטטוס'; 'calendar.status.confirmed' 'מאושר'; 'inbox.newSummary' '{count} הודעות חדשות'; 'inbox.select' 'אפשר לבחור הודעה כדי לקרוא אותה.'; 'account.idle.label' 'התנתקות אוטומטית לאחר חוסר פעילות'; 'account.idle.minutes' '{minutes} דקות'; 'account.idle.managersOnly' 'רק מנהלים יכולים לשנות את ההגדרה הזאת.'; 'account.idle.saved' 'נשמר'.
+- (b) Real-minter API tests are skipped in CI until `ci.yml` runs a full `supabase start` and exports the secret key (November).
+- (c) The idle warning is cancelled only by its button. Any input cancelling it is a one-line change in `idle.ts`.
+- (d) A manager without a staff card row is remembered by email. Plan 2 adds `staff_id` and a display name to `MeBranch`.
+- (e) `randomPhone()` collisions with leftover local data make D181 tests flaky. A reserved unregistered range or a DB reset would fix it.
+- (f) The side branches `feat/desktop-shell-t4/-t6/-t8/-t9` are cherry-picked and can be deleted with the user's OK (`branch -D`).
+
+**Unresolved questions:** none that block. The rulings may be overturned by the user.
+
+**Next action:** after 2026-11-01, merge the stack in order once CI runs, with plan 23 after plan 22. Then desktop plan 2 (book, move, cancel, member administration).
+
+**Branch/commit state:** `feat/desktop-shell` at this docs commit, pushed, PR against `feat/colours-holidays`.

@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 125056,
-      "sha256": "7688eb70790137e36a52e10dbc24078521522032e0d9ffd7661efd18e9ebc3ee"
+      "bytes": 128931,
+      "sha256": "f9d26a0def1c407f7f3ae8663e0c9f2783e6bb48f6045f3472ee4afd85bf1440"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 36035,
-      "sha256": "2321b662ace6a8b2da138410f0f7980512a7c0652f7e294fee2f258727551ab6"
+      "bytes": 37924,
+      "sha256": "701e64fa5e3b977d449392095a171174e2f7ce6b14de60a0e8746f21603f5050"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 62632,
-      "sha256": "8901083db4d8dbf26c61b65c84de7e309ebe00d244d81f72c6c43b48d315e54c"
+      "bytes": 63368,
+      "sha256": "47a153516f86d16ba0895e5e6d203b88fb4bd02963d7ebd7502f98451dea9cd8"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 42262,
-      "sha256": "b31006b971787022a9495309d0718720e976d7631834d3412868efc89365dc66"
+      "bytes": 43018,
+      "sha256": "98b9531d594f674de6aad3bbd5ef7348eec3c20329bac70ce20a15191f97b65d"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 149638,
-      "sha256": "aca9e591c22be7ee64604e5215118ea1f24a1dd8b51ad0d60ced6cf43e42e7ff"
+      "bytes": 157121,
+      "sha256": "614fcd14eaf6f2c0120a412685a9a8b7181a7588100c7ebb8fd965abfe1ab854"
     },
     {
       "path": "FILE_MANIFEST.json",

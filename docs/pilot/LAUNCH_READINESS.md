@@ -76,6 +76,8 @@ These are separate legal tests. **Small-business status is not a blanket exempti
 
 These are proposed operational launch gates for the staff-only Windows client, not claims of a completed setup or a selected Windows distribution vendor.
 
+Desktop plan 1 (plan 23, D254) built the staff app without an installer, signing or updates; W1–W3 are desktop plan 3.
+
 - [ ] **W1 — Windows code signing certificate.** Plan a business-controlled Windows code signing certificate/signing identity, secure signing custody, renewal/rotation and signed installer/binary verification. Certificate provider/type, signing service and costs remain open. Close with a verified signed release artifact after building is authorized; no certificate bought here.
 - [ ] **W2 — Installer and distribution.** Choose installer format and authorized staff download/distribution path, supported Windows versions/architectures and install permissions. Validate clean install, upgrade, uninstall and account/session handling on actual branch Windows machines. No member desktop client and no public member web UI (D146); staff distribution details remain open.
 - [ ] **W3 — Auto-update channel.** Choose a controlled, business-owned update feed/channel, release promotion, signature/integrity verification and API compatibility policy. Verify interrupted/failed updates, safe recovery/rollback and retained supported-client behavior; assign release/support ownership. Tooling, hosting and cadence remain open. Electron shares booking domain, API client and Hebrew strings in its pilot-only monorepo folder, such as `apps/desktop`; this does not select the future POS/CRM platform.
@@ -129,6 +131,8 @@ These are proposed operational launch gates for the staff-only Windows client, n
 - [ ] **O23 — LinkedIn mark (plan 17, Ruling 9).** The official mark from LinkedIn's brand kit was not obtained. The app shows a generic link icon for LinkedIn until it is added.
 
 - [ ] **O24 — Fresh native build (plan 17).** `react-native-svg` and `react-native-maps` were added, so the release build must be a fresh native build, not an over-the-air update or a cached prebuild.
+
+- [ ] **O25 — Desktop quick sign-in secret (plan 23).** The API mints photo sign-in sessions with the Supabase secret key. Before staging or production runs plan 23, create `SUPABASE_SECRET_KEY` in 1Password (Projects vault), enable its `op://` reference in `apps/api/.env.op` and add it to the Vercel project. The real-minter API tests run only locally until CI runs a full `supabase start` and exports the key. Deploy migration `20261028000100_desktop_devices.sql` with the matching API build. Email confirmation on desktop sign-up has not been exercised (confirmations are off locally); check it on staging.
 
 ## Primary-source ledger
 
