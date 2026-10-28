@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ThemeName } from '@omni/client-core/theme';
-import { formFor, t, type FormOfAddress, type Lang, type StringKey } from '@omni/strings';
+import { formFor, t, type FormOfAddress, type Lang, type StringContext, type StringKey } from '@omni/strings';
 import type { DesktopBridge } from '../../shared/bridge';
 import { applyThemeVars } from '../ui/tokens.css';
 import '../ui/base.css';
@@ -16,6 +16,7 @@ export function useBridge(): DesktopBridge {
 type LocaleValue = {
   lang: Lang;
   dir: 'rtl' | 'ltr';
+  form: StringContext['form'];
   t: (key: StringKey, args?: Record<string, string | number>) => string;
 };
 const LocaleContext = createContext<LocaleValue | null>(null);
@@ -43,7 +44,7 @@ export function LocaleProvider({ me, children }: { me?: LocaleSource | null | un
     document.documentElement.dir = dir;
   }, [lang, dir]);
   const value = useMemo<LocaleValue>(
-    () => ({ lang, dir, t: (key, args) => t(key, { lang, form }, args) }),
+    () => ({ lang, dir, form, t: (key, args) => t(key, { lang, form }, args) }),
     [lang, dir, form],
   );
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

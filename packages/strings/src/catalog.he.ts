@@ -600,6 +600,27 @@ export const he: Record<StringKey, HeEntry> = {
   'shell.unread': '{n} שלא נקראו',
   'shell.dismiss': 'סגירה',
 
+  // Staff desktop sign-in and gate screens (plan 23, task 7).
+  'auth.remembered.heading': 'כניסה מהירה',
+  'auth.remembered.pick': 'כניסה כ-{name}',
+  'auth.remembered.forget': 'הסרת {name} מהמחשב הזה',
+  'auth.remembered.forgetTitle': 'להסיר את {name} מהמחשב הזה?',
+  'auth.remembered.forgetBody': 'התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך באימייל, בסיסמה ובקוד.',
+  'auth.remembered.forgetConfirm': 'הסרה',
+  'auth.sessionEnded.idle': 'התנתקנו מהחשבון כי לא הייתה פעילות.',
+  'auth.sessionEnded.revoked': 'החיבור לחשבון הסתיים. אפשר להיכנס שוב.',
+  'auth.code.title': 'אימות בוואטסאפ',
+  'auth.code.sent': 'שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון.',
+  'auth.code.box': 'ספרה {n}',
+  'auth.code.resendIn': 'אפשר לבקש קוד חדש בעוד {seconds} שנ׳',
+  'auth.code.rateLimited': 'בוצעו יותר מדי ניסיונות. אפשר לנסות שוב בעוד {count} דק׳.',
+  'auth.loadFailed': 'לא הצלחנו לטעון את החשבון.',
+  'auth.staffOnly.title': 'האפליקציה הזו מיועדת לצוות',
+  'auth.staffOnly.body': 'את האימונים והתורים אפשר לראות באפליקציה בנייד.',
+  'idle.title': 'עדיין כאן?',
+  'idle.body': 'אם לא תהיה פעילות, נתנתק את החשבון בעוד {seconds} שנ׳.',
+  'idle.stay': g('להישאר מחובר', 'להישאר מחוברת', 'להישאר מחובר/ת'),
+
   // Staff desktop calendar (plan 23).
   'calendar.view.label': 'תצוגת יומן',
   'calendar.provider': 'נותן שירות',

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { BrowserWindow, ipcMain, nativeTheme, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
 import { tokens, type ThemeName } from '@omni/client-core/theme';
 import { CHANNELS } from '../shared/bridge';
 import { isAppUrl, rendererUrl } from './protocol';
@@ -34,7 +34,7 @@ export function registerWindowIpc(): void {
   });
 }
 
-export function createMainWindow(appVersion: string): BrowserWindow {
+export function createMainWindow(appVersion: string, branch: { pilotBranchId: string; whatsAppUrl: string }): BrowserWindow {
   const theme = deviceTheme();
   const win = new BrowserWindow({
     width: 1280,
@@ -51,7 +51,11 @@ export function createMainWindow(appVersion: string): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
-      additionalArguments: [`--desktop-app-version=${appVersion}`],
+      additionalArguments: [
+        `--desktop-app-version=${appVersion}`,
+        `--desktop-pilot-branch-id=${branch.pilotBranchId}`,
+        `--desktop-branch-whatsapp-url=${branch.whatsAppUrl}`,
+      ],
     },
   });
 
@@ -62,7 +66,11 @@ export function createMainWindow(appVersion: string): BrowserWindow {
   contents.on('will-navigate', blockForeignNavigation);
   contents.on('will-redirect', blockForeignNavigation);
   contents.on('will-frame-navigate', (details) => blockForeignNavigation(details, details.url));
-  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // The only link that leaves the app is the branch's own WhatsApp chat (the pending screen); it opens in the browser.
+  contents.setWindowOpenHandler(({ url }) => {
+    if (url === branch.whatsAppUrl && url.startsWith('https://')) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
 
   // Everything except desktop notifications is refused.
   contents.session.setPermissionRequestHandler((_wc, permission, callback) => callback(permission === 'notifications'));

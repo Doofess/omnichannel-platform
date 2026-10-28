@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { BridgeResult, DesktopChallenge } from '../../shared/bridge';
+import { useLocale } from '../app/Providers';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
+import { AuthCard } from './AuthCard';
+import { CodeBoxes } from './CodeBoxes';
+import { isFailure, problemCode, retryAfter, secondsUntil, useFailureText } from './support';
+
+const LENGTH = 6;
+
+/**
+ * The six-digit WhatsApp code, shared by the desktop code and the quick sign-in. A paste fills every box and submits.
+ * The code itself is never stored or logged: it lives in this component's state until the answer comes back.
+ */
+export function CodeEntry({
+  initial,
+  start,
+  verify,
+  onVerified,
+  onUnknownDevice,
+  onBack,
+  backLabel,
+}: {
+  /** A challenge that was already started (quick sign-in). Without it the screen starts one on mount. */
+  initial?: DesktopChallenge | undefined;
+  start: () => Promise<BridgeResult<DesktopChallenge>>;
+  verify: (challengeId: string, code: string) => Promise<BridgeResult<unknown>>;
+  onVerified: () => void;
+  /** 401 DESKTOP_DEVICE_UNKNOWN: main already dropped the remembered user. */
+  onUnknownDevice?: (() => void) | undefined;
+  onBack?: (() => void) | undefined;
+  backLabel?: string | undefined;
+}) {
+  const { t } = useLocale();
+  const failureText = useFailureText();
+  const [challenge, setChallenge] = useState<DesktopChallenge | null>(initial ?? null);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [resendLeft, setResendLeft] = useState(() => (initial ? secondsUntil(initial.resendAfter) : 0));
+  const started = useRef(Boolean(initial));
+  const working = useRef(false);
+
+  const begin = useCallback(async () => {
+    setError(null);
+    setBusy(true);
+    const r = await start();
+    setBusy(false);
+    if (isFailure(r)) {
+      if (problemCode(r) === 'RATE_LIMITED') {
+        setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
+      } else if (problemCode(r) === 'DESKTOP_DEVICE_UNKNOWN' && onUnknownDevice) {
+        onUnknownDevice();
+      } else {
+        setError(failureText(r));
+      }
+      return;
+    }
+    setChallenge(r.data);
+    setValue('');
+    setResendLeft(secondsUntil(r.data.resendAfter));
+  }, [start, t, failureText, onUnknownDevice]);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true; // a second effect run (React StrictMode) must not send a second code
+    void begin();
+  }, [begin]);
+
+  useEffect(() => {
+    if (resendLeft <= 0) return;
+    const id = setInterval(() => setResendLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearInterval(id);
+  }, [resendLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const submit = async (code: string) => {
+    if (!challenge || working.current) return;
+    working.current = true;
+    setBusy(true);
+    setError(null);
+    const r = await verify(challenge.challengeId, code);
+    working.current = false;
+    setBusy(false);
+    if (!isFailure(r)) {
+      onVerified();
+      return;
+    }
+    const c = problemCode(r);
+    if (c === 'DESKTOP_DEVICE_UNKNOWN' && onUnknownDevice) {
+      onUnknownDevice();
+      return;
+    }
+    if (c === 'TEMPORARILY_UNAVAILABLE') {
+      // Same challenge, same digits: the verify button tries again.
+      setError(failureText(r));
+      return;
+    }
+    setValue('');
+    if (c === 'RATE_LIMITED') {
+      setError(t('auth.code.rateLimited', { count: Math.max(1, Math.ceil(retryAfter(r) / 60)) }));
+    } else if (c === 'CHALLENGE_EXPIRED') {
+      setResendLeft(0);
+      setError(failureText(r));
+    } else if (c === 'CODE_UNAVAILABLE') {
+      setResendLeft(0);
+      setError(t('phone.checkFailed'));
+    } else {
+      setError(failureText(r));
+    }
+  };
+
+  return (
+    <AuthCard title={t('auth.code.title')} lead={t('auth.code.sent')}>
+      <div className="auth-form">
+        <CodeBoxes length={LENGTH} value={value} disabled={busy || !challenge} onChange={setValue} onComplete={(v) => void submit(v)} />
+        {error ? <Banner tone="danger">{error}</Banner> : null}
+        {resendLeft > 0 ? <p className="auth-text">{t('auth.code.resendIn', { seconds: resendLeft })}</p> : null}
+        <div className="auth-actions">
+          <Button variant="primary" busy={busy} disabled={value.length < LENGTH} onClick={() => void submit(value)}>
+            {t('phone.verify')}
+          </Button>
+          <Button disabled={busy || resendLeft > 0} onClick={() => void begin()}>
+            {t('phone.resend')}
+          </Button>
+          {onBack ? (
+            <Button variant="quiet" disabled={busy} onClick={onBack}>
+              {backLabel ?? t('common.back')}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </AuthCard>
+  );
+}

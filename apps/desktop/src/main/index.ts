@@ -93,7 +93,7 @@ if (!app.requestSingleInstanceLock()) {
 
     registerWindowIpc();
     registerBridgeIpc({ auth: service, api, settings });
-    main = createMainWindow(app.getVersion());
+    main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId, whatsAppUrl: config.branchWhatsAppUrl });
     main.on('closed', () => {
       main = null;
     });

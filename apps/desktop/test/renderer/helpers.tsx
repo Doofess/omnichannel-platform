@@ -47,3 +47,39 @@ export function cleanup() {
   mounted.host.remove();
   mounted = null;
 }
+
+/** Lets pending promises and the state updates they cause settle. */
+export async function flush(times = 3): Promise<void> {
+  for (let i = 0; i < times; i += 1) await act(async () => { await Promise.resolve(); });
+}
+
+export async function click(el: Element | null | undefined): Promise<void> {
+  if (!el) throw new Error('click: element not found');
+  await act(async () => {
+    (el as HTMLElement).click();
+  });
+  await flush();
+}
+
+/** Sets a React-controlled input's value the way typing does. */
+export async function typeInto(el: Element | null | undefined, value: string): Promise<void> {
+  if (!(el instanceof HTMLInputElement)) throw new Error('typeInto: input not found');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+export async function pasteInto(el: Element | null | undefined, text: string): Promise<void> {
+  if (!el) throw new Error('pasteInto: element not found');
+  await act(async () => {
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    (event as unknown as { clipboardData: unknown }).clipboardData = { getData: () => text };
+    el.dispatchEvent(event);
+  });
+  await flush();
+}
+
+export function buttonByText(host: ParentNode, text: string): HTMLButtonElement | null {
+  return [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text) ?? null;
+}

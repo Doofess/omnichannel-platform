@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 512223,
-      "sha256": "6dc9f63d5bcdcc34f0ffe0b9fa91adee6a1af1cd41daf61217448884e0f33702"
+      "bytes": 512543,
+      "sha256": "e07cc2513ea85a6fe8258ce8affa41d404d50e548717bc2e78cb4d3cf42651c7"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 26605,
-      "sha256": "32e0ce7086a544e4155980b369ae467566cf09e5b68effff927ba7a41c1b9f32"
+      "bytes": 27914,
+      "sha256": "d50db06cd6eeebd9f882155e310875dcc10e436d3e2c0c386251ebb7bdf2f3ea"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 35185,
-      "sha256": "712784ee10d28debd2bd90131396359db7984a1acc93f80e4e62e0af124ed23e"
+      "bytes": 36831,
+      "sha256": "10e7a4798d03e117327fe730d767858cd39c6f790d19c972f3f3cc8014098ff1"
     },
     {
       "path": "packages/strings/src/errors.ts",

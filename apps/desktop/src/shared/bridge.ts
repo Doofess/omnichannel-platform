@@ -92,6 +92,8 @@ export type DesktopChallenge = { challengeId: string; resendAfter: string };
 
 export interface DesktopBridge {
   appVersion: string;
+  /** Build-time branch settings. Neither value is a secret; both are fixed for the life of the window. */
+  branch: { pilotBranchId: string; whatsAppUrl: string };
   window: {
     platform: 'win32';
     setTitleBarTheme(theme: TitleBarTheme): Promise<void>;
@@ -137,6 +139,7 @@ export interface DesktopBridge {
 /** Top-level keys of DesktopBridge. The type check below fails when a key of DesktopBridge is missing here. */
 export const BRIDGE_KEYS = [
   'appVersion',
+  'branch',
   'window',
   'auth',
   'api',

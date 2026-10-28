@@ -1,0 +1,191 @@
+/* Pre-app screens. The card is a solid surface (--bg / --text), so no text ever sits on the yellow backdrop. */
+.auth-screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 100%;
+  padding: var(--space-xxl, 32px) var(--space-xl);
+}
+.auth-drag {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  block-size: var(--titlebar-height);
+  -webkit-app-region: drag;
+}
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  inline-size: min(440px, 100%);
+  padding: var(--space-xxl, 32px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 24px 64px var(--shadow);
+}
+.auth-card-wide {
+  inline-size: min(560px, 100%);
+}
+.auth-title {
+  font-size: var(--step-2);
+}
+.auth-lead {
+  margin: 0;
+  color: var(--muted);
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
+.auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-m);
+}
+.auth-actions > .btn-primary {
+  flex: 1 1 auto;
+}
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.auth-text {
+  margin: 0;
+}
+.auth-ref {
+  font-size: var(--step-2);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  unicode-bidi: isolate;
+  direction: ltr;
+  text-align: start;
+}
+.auth-ltr {
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+
+/* Remembered users: round 72 px photos with the name under, and a small × that asks before it removes. */
+.remembered {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+.remembered-heading {
+  margin: 0;
+  font-weight: 600;
+}
+.remembered-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-l);
+}
+.remembered-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: 96px;
+}
+.remembered-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  cursor: pointer;
+  inline-size: 100%;
+}
+.remembered-pick:active {
+  transform: scale(0.97);
+}
+.remembered-photo {
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--border);
+}
+.remembered-name {
+  inline-size: 100%;
+  text-align: center;
+  font-size: 0.875rem;
+  overflow: clip;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.remembered-forget {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: 4px;
+  inline-size: 28px;
+  block-size: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1;
+  cursor: pointer;
+}
+.remembered-forget:active {
+  transform: scale(0.94);
+}
+@media (hover: hover) and (pointer: fine) {
+  .remembered-pick:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+  .remembered-forget:hover {
+    background: color-mix(in oklch, var(--text) 12%, var(--bg));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .remembered-pick,
+  .remembered-forget {
+    transition:
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}
+.auth-divider {
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  inline-size: 100%;
+}
+
+/* Six digit boxes. Always left to right, whatever the page direction. */
+.code-boxes {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-s);
+  direction: ltr;
+}
+.code-box {
+  inline-size: 3.25rem;
+  block-size: 3.75rem;
+  padding: 0;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  text-align: center;
+  font-size: var(--step-2);
+  font-weight: 600;
+}
+.code-box:focus-visible {
+  outline-offset: 0;
+}
+
+.idle-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
