@@ -25,6 +25,8 @@ export const CHANNELS = Object.freeze({
   idleWarning: 'desktop:idle:warning',
   idleStay: 'desktop:idle:stay',
   activityPing: 'desktop:activity:ping',
+  inboxOpen: 'desktop:inbox:open',
+  inboxUnreadCount: 'desktop:inbox:unreadCount',
 } as const);
 
 export type TitleBarTheme = 'light' | 'dark';
@@ -132,6 +134,15 @@ export interface DesktopBridge {
     onWarning(cb: (secondsLeft: number) => void): () => void;
     stay(): Promise<BridgeResult<null>>;
   };
+  inbox: {
+    /**
+     * Fires when the user clicks a Windows notification (the window is already focused). `id` is the item to open,
+     * or null for the summary notification (show the inbox list).
+     */
+    onOpen(cb: (id: string | null) => void): () => void;
+    /** Unread items for the signed-in staff member, at most 100. */
+    unreadCount(): Promise<BridgeResult<number>>;
+  };
   /** The renderer calls this on keyboard or mouse input; the preload sends at most one ping per 5 s. */
   activity(): void;
 }
@@ -145,6 +156,7 @@ export const BRIDGE_KEYS = [
   'api',
   'settings',
   'idle',
+  'inbox',
   'activity',
 ] as const satisfies readonly (keyof DesktopBridge)[];
 

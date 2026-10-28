@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { CHANNELS, type BridgeResult } from '../shared/bridge';
 import { invalidRequest, type ApiBridge } from './api-bridge';
 import type { AuthService } from './auth';
+import type { InboxService } from './notify';
 import type { Settings } from './settings';
 import { isTrustedSender } from './window';
 
@@ -9,6 +10,7 @@ export interface BridgeServices {
   auth: AuthService;
   api: ApiBridge;
   settings: Settings;
+  inbox: Pick<InboxService, 'unreadCount'>;
 }
 
 const MAX_TEXT = 1024;
@@ -21,7 +23,7 @@ const locale = (v: unknown): v is 'he' | 'en' => v === 'he' || v === 'en';
  * 2. validates the type of each argument, answering INVALID_REQUEST when one is wrong,
  * 3. calls the module without the event, so a module can never reach the renderer through it.
  */
-export function registerBridgeIpc({ auth, api, settings }: BridgeServices): void {
+export function registerBridgeIpc({ auth, api, settings, inbox }: BridgeServices): void {
   const handle = (channel: string, run: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       if (!isTrustedSender(event)) throw new Error('Untrusted sender');
@@ -57,6 +59,8 @@ export function registerBridgeIpc({ auth, api, settings }: BridgeServices): void
   handle(CHANNELS.settingsSetIdleMinutes, (minutes) =>
     typeof minutes === 'number' ? settings.setIdleMinutes(minutes) : invalidRequest(),
   );
+
+  handle(CHANNELS.inboxUnreadCount, () => inbox.unreadCount());
 
   handle(CHANNELS.idleStay, () => {
     auth.stay();

@@ -57,6 +57,10 @@ const bridge: DesktopBridge = {
     onWarning: (cb) => subscribe(CHANNELS.idleWarning, (p): p is number => typeof p === 'number', cb),
     stay: () => invoke(CHANNELS.idleStay),
   },
+  inbox: {
+    onOpen: (cb) => subscribe(CHANNELS.inboxOpen, (p): p is string | null => p === null || typeof p === 'string', cb),
+    unreadCount: () => invoke(CHANNELS.inboxUnreadCount),
+  },
   activity: () => {
     const now = Date.now();
     if (now - lastActivityPing < ACTIVITY_THROTTLE_MS) return;

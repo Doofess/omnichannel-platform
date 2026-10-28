@@ -56,6 +56,10 @@ export interface AuthDeps {
   /** Turns image bytes into a small data URL, or null when they are not an image. */
   photoToDataUrl?: (bytes: Uint8Array) => string | null;
   emitSessionEnded(reason: SessionEndReason): void;
+  /** The session is fully signed in (WhatsApp code verified, or a quick sign-in finished). */
+  onSignedIn?(): void;
+  /** Any signed-in session ended or was replaced. */
+  onSignedOut?(): void;
   emitIdleWarning(secondsLeft: number): void;
   idleMinutes(): number;
   now?: () => number;
@@ -184,7 +188,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
     });
     current = s;
     // A second sign-in replaces the first one: its server session is closed without telling the renderer.
-    if (previous) void teardown(previous, true);
+    if (previous) {
+      void teardown(previous, true);
+      deps.onSignedOut?.();
+    }
     return s;
   }
 
@@ -217,6 +224,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
   function endSession(s: Session, reason: SessionEndReason): Promise<void> {
     if (s.ending) return Promise.resolve();
     const work = teardown(s, reason !== 'revoked');
+    deps.onSignedOut?.();
     deps.emitSessionEnded(reason);
     return work;
   }
@@ -360,6 +368,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
       if (!s) return unauthenticated();
       const r = await toBridgeResult(() => s.api.desktopVerifyCode(challengeId, code));
       if (!r.ok) return r;
+      deps.onSignedIn?.();
       return { ok: true, data: { remembered: await rememberSignedInUser(s) } };
     },
 
@@ -404,6 +413,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
           return { ok: false, auth: 'no_session' };
         }
         establish(supabase, data.session);
+        deps.onSignedIn?.();
         return { ok: true, data: null };
       } catch (error) {
         abandon();

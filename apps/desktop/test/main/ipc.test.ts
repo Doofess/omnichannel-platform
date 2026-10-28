@@ -33,7 +33,13 @@ function services() {
   };
   const api = { call: vi.fn(async () => ok) };
   const settings = { idleMinutes: vi.fn(() => 15), setIdleMinutes: vi.fn(async () => ({ ok: true, data: 30 })) };
-  return { auth, api, settings } as unknown as BridgeServices & { auth: typeof auth; api: typeof api; settings: typeof settings };
+  const inbox = { unreadCount: vi.fn(async () => ({ ok: true, data: 3 })) };
+  return { auth, api, settings, inbox } as unknown as BridgeServices & {
+    auth: typeof auth;
+    api: typeof api;
+    settings: typeof settings;
+    inbox: typeof inbox;
+  };
 }
 
 const trusted = { senderFrame: { url: 'app://staff/index.html' } };
@@ -51,7 +57,7 @@ describe('bridge ipc', () => {
   it('registers a handler for every channel except the window and event ones', () => {
     const registered = [...handlers.keys()].sort();
     const expected = Object.values(CHANNELS)
-      .filter((c) => !c.startsWith('desktop:window:') && c !== CHANNELS.authSessionEnded && c !== CHANNELS.idleWarning)
+      .filter((c) => !c.startsWith('desktop:window:') && c !== CHANNELS.authSessionEnded && c !== CHANNELS.idleWarning && c !== CHANNELS.inboxOpen)
       .sort();
     expect(registered).toEqual(expected);
   });
@@ -65,6 +71,7 @@ describe('bridge ipc', () => {
     for (const fn of Object.values(s.auth)) expect(fn).not.toHaveBeenCalled();
     expect(s.api.call).not.toHaveBeenCalled();
     expect(s.settings.setIdleMinutes).not.toHaveBeenCalled();
+    expect(s.inbox.unreadCount).not.toHaveBeenCalled();
   });
 
   it('strips the event: modules only get the arguments', async () => {
@@ -104,5 +111,9 @@ describe('bridge ipc', () => {
     expect(s.auth.stay).toHaveBeenCalledTimes(1);
     await invoke(CHANNELS.activityPing, trusted);
     expect(s.auth.touch).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers the unread count from the inbox service', async () => {
+    expect(await invoke(CHANNELS.inboxUnreadCount, trusted)).toEqual({ ok: true, data: 3 });
   });
 });

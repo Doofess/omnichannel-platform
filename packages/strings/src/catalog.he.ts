@@ -631,4 +631,12 @@ export const he: Record<StringKey, HeEntry> = {
   'calendar.detail.time': 'מועד',
   'calendar.detail.status': 'סטטוס',
   'calendar.status.confirmed': 'מאושר',
+
+  // Staff desktop inbox, Windows notifications and Account (plan 23).
+  'inbox.newSummary': '{count} הודעות חדשות',
+  'inbox.select': 'אפשר לבחור הודעה כדי לקרוא אותה.',
+  'account.idle.label': 'התנתקות אוטומטית לאחר חוסר פעילות',
+  'account.idle.minutes': '{minutes} דקות',
+  'account.idle.managersOnly': 'רק מנהל יכול לשנות את ההגדרה הזאת.',
+  'account.idle.saved': 'נשמר',
 };

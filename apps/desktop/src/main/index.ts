@@ -1,12 +1,13 @@
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import type { Me } from '@omni/api-contract';
-import { app, nativeImage, safeStorage, type BrowserWindow } from 'electron';
+import { app, nativeImage, Notification, safeStorage, type BrowserWindow } from 'electron';
 import { CHANNELS, type BridgeResult } from '../shared/bridge';
 import { createApiBridge } from './api-bridge';
 import { createAuthService, type AuthService } from './auth';
 import { loadConfig } from './config';
 import { registerBridgeIpc } from './ipc';
+import { createInboxService, createToaster, summaryTitle } from './notify';
 import { registerAppProtocol } from './protocol';
 import { createRememberedStore, type RememberedCrypto } from './remembered';
 import { createSettings, type Settings } from './settings';
@@ -74,12 +75,15 @@ if (!app.requestSingleInstanceLock()) {
   void app.whenReady().then(() => {
     const userData = app.getPath('userData');
     let settings: Settings | null = null;
+    let inbox: ReturnType<typeof createInboxService> | null = null;
     const service = createAuthService({
       config,
       remembered: createRememberedStore(userData, deviceCrypto),
       createSupabase: (url, key, options) => createClient(url, key, options),
       photoToDataUrl: shrinkPhoto,
       emitSessionEnded: (reason) => send(CHANNELS.authSessionEnded, reason),
+      onSignedIn: () => inbox?.signedIn(),
+      onSignedOut: () => inbox?.signedOut(),
       emitIdleWarning: (secondsLeft) => send(CHANNELS.idleWarning, secondsLeft),
       idleMinutes: () => settings?.idleMinutes() ?? 15,
     });
@@ -91,8 +95,26 @@ if (!app.requestSingleInstanceLock()) {
     );
     auth = service;
 
+    // A click on a Windows notification brings the window forward, then tells the renderer which item to open.
+    inbox = createInboxService({
+      getClient: () => service.client(),
+      branchId: config.pilotBranchId,
+      show: createToaster({
+        Notification,
+        summaryTitle,
+        onOpen: (id) => {
+          if (main && !main.isDestroyed()) {
+            if (main.isMinimized()) main.restore();
+            main.show();
+            main.focus();
+          }
+          send(CHANNELS.inboxOpen, id);
+        },
+      }),
+    });
+
     registerWindowIpc();
-    registerBridgeIpc({ auth: service, api, settings });
+    registerBridgeIpc({ auth: service, api, settings, inbox });
     main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId, whatsAppUrl: config.branchWhatsAppUrl });
     main.on('closed', () => {
       main = null;

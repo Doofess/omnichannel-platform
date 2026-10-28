@@ -13,7 +13,7 @@ const TEST_MAIN_ENV: Record<string, string> = {
 
 // The workspace packages ship TypeScript sources, so main and preload bundle them instead of requiring them at run time.
 // Supabase's client is bundled too, so the unpackaged app needs no node_modules beside out/ (plan 3 decides packaging).
-const BUNDLED_WORKSPACE_PACKAGES = ['@omni/client-core', '@omni/api-client', '@omni/api-contract', '@supabase/supabase-js'];
+const BUNDLED_WORKSPACE_PACKAGES = ['@omni/client-core', '@omni/api-client', '@omni/api-contract', '@omni/strings', '@supabase/supabase-js'];
 
 export default defineConfig(({ mode }) => ({
   main: {

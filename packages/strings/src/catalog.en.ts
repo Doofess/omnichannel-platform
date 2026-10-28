@@ -575,4 +575,12 @@ export const en = {
   'calendar.detail.time': 'Time',
   'calendar.detail.status': 'Status',
   'calendar.status.confirmed': 'Confirmed',
+
+  // Staff desktop inbox, Windows notifications and Account (plan 23).
+  'inbox.newSummary': '{count} new notifications',
+  'inbox.select': 'Select a notification to read it.',
+  'account.idle.label': 'Automatic sign-out after inactivity',
+  'account.idle.minutes': '{minutes} minutes',
+  'account.idle.managersOnly': 'Only a manager can change this setting.',
+  'account.idle.saved': 'Saved',
 } as const satisfies Record<string, string>;
