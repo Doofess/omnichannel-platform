@@ -162,6 +162,17 @@ Draft: layout and wording are proposals. Built in `apps/desktop` (Electron 45, R
 - **Calendar:** staff day and week views (Sunday to Saturday) on Asia/Jerusalem wall-clock time, correct on the 23- and 25-hour DST days, with appointment details in a side pane. Trainers and consultants see their own appointments; receptionists and managers see everyone's and can filter by provider.
 - **Inbox:** the D177 inbox list and reading pane; new items raise Windows notifications by 60-second polling while signed in, and are closed at sign-out.
 
+## Windows staff desktop app, plan 2a (plan 24) — D257–D260
+
+Draft: layout and wording are proposals. Built to the [desktop plan 2a](superpowers/plans/2026-10-28-desktop-actions.md); the phone's staff actions with the same rules and strings.
+
+- **Booking:** a "New appointment" button and a click on an empty calendar time (provider and time filled in; arrows and Enter on the time layer do the same from the keyboard). Member search, the overlap confirmation, the manager's override and booking with another consultant work as on the phone.
+- **Changes:** drag a block to move it (managers also after it started; Esc cancels the drag), or use the move form; hand-off, length, cancel with the required reason, personal colours, and the trainer's WhatsApp reminder, which opens `wa.me` in the browser and sends nothing. Every change ends with the D238 summary window, closed by its button; it also closes when the session ends.
+- **Roles and desk:** staff with several roles switch the acting role in Account; receptionists and managers get the desk (Home) with today's meetings and the desk approvals.
+- **Views (D259):** day, week, month (Google-style chips, three a day then "+N more", click only, no drag) and list (upcoming by day, Load more), remembered per account on the PC.
+- **Type filter (D260):** roles that see two or more appointment types get one chip per type in its colour; the last one stays on; the choice is remembered per account on the PC. The phone gets it in the next phone plan.
+- **Later (plan 25):** members section with standing times; Branch section with uploads and remote images.
+
 ## Responsive, RTL and accessibility design requirements proposed for review
 
 - Use desktop space for multi-column calendars/tables and split detail views. On phones, default to single-column lists/day views, full-screen forms and explicit week/day controls. Large roster grids may offer scrolling as an alternate view, but basic editing must not require it.

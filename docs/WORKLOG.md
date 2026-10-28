@@ -967,3 +967,30 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Decisions:** explicit user answers (recommended options): the idle warning keeps button-only cancel (closes plan 23 open item c), and the side branches `feat/desktop-shell-t4/-t6/-t8/-t9` were deleted (closes item f) after checking that each of their commits is in `feat/desktop-shell`.
 **Verification:** `git cherry` plus subject matching found all side-branch commits in `feat/desktop-shell`; none of the side branches existed on the remote.
 **Next:** merge the stack after 2026-11-01. **Branch:** `feat/desktop-shell` (PR #36).
+
+## 2026-10-28 — Claude: plan 24 desktop plan 2a (appointment actions) built
+
+**Changed:** `apps/desktop` (booking, move, drag, hand-off, length, cancel, colour and reminder dialogs; desk section; month and list views; type filter; summary window; tests), `packages/client-core` (`slots`, `month`), `packages/strings` (5 new keys), `apps/api` (`/me` branch `staff_id` and `staff_display_name`, tests), migration `20261028000200_me_branch_staff.sql`, docs (STATUS, FRONTEND_PLAN, DECISIONS notes for D257-D260, plan file).
+
+**Decisions:** D257, D259 and D260 are explicit user answers (2026-10-28); D258 is a Claude ruling. The plan rulings, the fix-pass rulings and the type-filter rulings are Claude rulings, not user-confirmed; they are listed in PR #37 and in `.superpowers/sdd/2026-10-28-desktop-actions/progress.md` (git-ignored).
+
+**Verification (2026-10-28, `C:\dev\omni-wt-desktop2`, HEAD `af9b377`):** domain 417/417; db 955/955; api 1268 passed + 3 skipped with the local secret key sourced; mobile 657/657 (76 suites); desktop 319/319 (36 files); desktop Playwright smoke 5/5; typecheck 0; hooks 207/0. The first db/api run of the day failed on a stale `wslrelay` PID holding 127.0.0.1:54321/54322; it was stopped by PID and the re-runs passed.
+
+**Walkthrough (before the fix pass, 13/13 passed):** Windows 11, local stack, API in `VERIFY_MODE=dev`, synthetic manager, receptionist, trainer, consultant and trainer+receptionist accounts. Booking from the button and an empty time, drag in Hebrew and English, the move form with a version conflict from two windows, hand-off, length, cancel, the wa.me reminder (browser only, nothing sent), colours, role switching, the desk and an approval, the month and list views. The fix-pass changes and the type filter have unit tests only, not re-walked.
+
+**Review and fixes:** Opus whole-branch review: 0 Critical, 2 Important, 9 Minor. One fix pass (commit `8629b7e`), each fix with a test seen failing first: the D238 summary window after every change; the detail pane's expired-package override, outside-hours, credit, cancel reason and history notes; drag guards for started and no-longer-movable blocks; a slot click only from a press on the empty column; the parsed wa.me address; focus on the reason; a version conflict back to the form; the dialog held open while a write is pending; pending guards on the reminder and desk Continue. A Codex second opinion on the fix pass and the type filter found that the summary window survived sign-out on a shared desk PC; fixed in `af9b377` with a test.
+
+**Open items:**
+- (a) New Hebrew strings for the user's review: 'appointments.notFreeNote' 'השעה הזו כבר לא פנויה. אפשר לבחור שעה אחרת.'; 'calendar.newAppointment' 'תור חדש'; 'calendar.slotLayer' '{day}. החצים למעלה ולמטה בוחרים שעה, Enter פותח תור חדש.'; 'calendar.moreCount' '+{n} נוספים'; 'calendar.typeFilter' 'סוגי פגישות'. The move and length overlap dialogs reuse "Book anyway" (`appointments.overlapConfirm`), which may want its own wording.
+- (b) Deferred minors: neutral form of address in member error text; phone-step session not remembered while the account is still pending (plan 23 B2); a "could not read the staff card" log for a manager without a card; the 60 s resend wait on a quick relaunch; the list view's empty text above Load more when a page holds only hidden types; drag start uses the minute-old display clock (the move dialog refuses a started block); one feedback test waits only 400 ms.
+- (c) The type filter's role-to-kind rule mirrors `appointments_select` on the client; a change to that policy needs `seenKinds` in `TypeFilter.tsx` updated.
+- (d) Phone type filter (D260) goes into the next phone plan.
+- (e) The suspected `phone-challenge.test.ts` random-phone flake (plan 23 item e) did not recur in this gate.
+
+**Manual and deploy steps:** deploy migration `20261028000200_me_branch_staff.sql` with the API.
+
+**Unresolved questions:** none that block. The rulings may be overturned by the user.
+
+**Next action:** plan 25 (desktop plan 2b: members section with standing times, Branch section with uploads and remote images), after design questions. Merge the stack #29-#37 in order after 2026-11-01.
+
+**Branch/commit state:** `feat/desktop-actions` at this docs commit, pushed, PR #37 against `feat/desktop-shell`.
