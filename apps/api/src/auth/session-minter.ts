@@ -11,6 +11,8 @@ export interface MintedSession {
 /** Makes a Supabase Auth session for an account without a password (desktop quick sign-in, D251). */
 export interface SessionMinter {
   mint(accountId: string): Promise<MintedSession>;
+  /** Ends the session of this access token (and only that session: local scope). Called when a minted session is never handed out. */
+  revoke(accessToken: string): Promise<void>;
 }
 
 const OPTIONS = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } } as const;
@@ -46,6 +48,11 @@ export function supabaseSessionMinter(input: { url: string; secretKey: string })
         console.error(JSON.stringify({ level: 'error', event: 'session_mint_failed' }));
         throw err instanceof DomainError ? err : new DomainError('TEMPORARILY_UNAVAILABLE');
       }
+    },
+    async revoke(accessToken) {
+      // Local scope: only the session minted for this sign-in, never the account's other sessions (the phone app).
+      const { error } = await admin.auth.admin.signOut(accessToken, 'local');
+      if (error !== null) throw new Error('session revoke failed');
     },
   };
 }

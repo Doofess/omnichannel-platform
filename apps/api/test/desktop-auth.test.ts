@@ -20,16 +20,29 @@ import { SUPABASE_URL, signToken, testApp, tokenFor } from './support/harness.js
 /** A minter that makes a real, signed token for a real Auth session row, so the minted access token works on /me. */
 class FakeMinter implements SessionMinter {
   readonly minted: string[] = [];
+  /** Access tokens handed to revoke(). */
+  readonly revoked: string[] = [];
   failWith: DomainError | undefined;
+  revokeFails = false;
+  /** Runs after a session was made, before mint returns: lets a test break the step that follows. */
+  afterMint: ((accountId: string) => Promise<void>) | undefined;
+  lastAccessToken: string | undefined;
   async mint(accountId: string): Promise<MintedSession> {
     if (this.failWith !== undefined) throw this.failWith;
     this.minted.push(accountId);
     const sessionId = await seedAuthSession(accountId);
+    const access = await signToken({ sub: accountId, session_id: sessionId });
+    this.lastAccessToken = access;
+    await this.afterMint?.(accountId);
     return {
-      access_token: await signToken({ sub: accountId, session_id: sessionId }),
+      access_token: access,
       refresh_token: `refresh-${randomUUID()}`,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
     };
+  }
+  async revoke(accessToken: string): Promise<void> {
+    this.revoked.push(accessToken);
+    if (this.revokeFails) throw new Error('auth server down');
   }
 }
 
@@ -42,6 +55,10 @@ beforeEach(() => {
   fake.reset();
   minter.minted.length = 0;
   minter.failWith = undefined;
+  minter.revoked.length = 0;
+  minter.revokeFails = false;
+  minter.afterMint = undefined;
+  minter.lastAccessToken = undefined;
 });
 
 const BASE = '/api/v1/auth/desktop';
@@ -208,9 +225,8 @@ describe('full sign-in: WhatsApp code, then a device token', () => {
     const b = await seedBranch();
     const member = await seedMemberActor(b);
     const token = await tokenFor(member);
-    const started = await post('/sign-in-challenges', { locale: 'he' }, withKey(token));
-    const id = (await json(started)).data?.['challenge_id'] as string;
-    expect((await post(`/sign-in-challenges/${id}/verify`, { code: '123456' }, withKey(token))).status).toBe(200);
+    // The code route refuses a member now, so the assurance is set directly: the device route still checks the grant.
+    await owner`update app.session_access set assured_at = now() where id = ${member.sessionId}`;
     await expectProblem(await post('/devices', { install_id: randomUUID() }, { token }), 403, 'STAFF_GRANT_REQUIRED');
     const [row] = await owner<{ n: string }[]>`select count(*)::text as n from app.desktop_devices where account_id = ${member.accountId}`;
     expect(row?.n).toBe('0');
@@ -223,6 +239,18 @@ describe('full sign-in: WhatsApp code, then a device token', () => {
     await post(`/sign-in-challenges/${id}/verify`, { code: '123456' }, withKey(s.token));
     await owner`update app.session_access set assured_at = now() - interval '11 minutes' where id = ${s.actor.sessionId}`;
     await expectProblem(await post('/devices', { install_id: randomUUID() }, { token: s.token }), 403, 'DESKTOP_CODE_REQUIRED');
+  });
+});
+
+describe('a member-only account cannot start a desktop code', () => {
+  it('answers STAFF_GRANT_REQUIRED and sends nothing', async () => {
+    const b = await seedBranch();
+    const member = await seedMemberActor(b);
+    const token = await tokenFor(member);
+    await expectProblem(await post('/sign-in-challenges', { locale: 'he' }, withKey(token)), 403, 'STAFF_GRANT_REQUIRED');
+    expect(fake.sent).toHaveLength(0);
+    const rows = await owner`select 1 from app.phone_challenges where account_id = ${member.accountId} and purpose = 'desktop_sign_in'`;
+    expect(rows).toHaveLength(0);
   });
 });
 
@@ -324,6 +352,36 @@ describe('quick sign-in with a remembered device', () => {
     expect((await quickStart(t1)).status).toBe(201);
     const retry = await quickSession(t1, id);
     expect(retry.status, JSON.stringify(await retry.clone().json())).toBe(200);
+  });
+
+  it('a completion that fails after minting revokes the minted session, and still answers the completion error', async () => {
+    const s = await staff();
+    const t1 = await rememberPc(s);
+    const id = await quickChallenge(t1);
+    // The device dies after the session was minted but before the device moves to its new token.
+    minter.afterMint = async (accountId) => {
+      await owner`update app.app_accounts set security_epoch = security_epoch + 1 where id = ${accountId}`;
+    };
+    await expectProblem(await quickSession(t1, id), 401, 'DESKTOP_DEVICE_UNKNOWN');
+    expect(minter.minted).toEqual([s.actor.accountId]);
+    expect(minter.revoked).toEqual([minter.lastAccessToken]);
+  });
+
+  it('a failing revoke does not change the answer and is logged without the token', async () => {
+    const s = await staff();
+    const t1 = await rememberPc(s);
+    const id = await quickChallenge(t1);
+    minter.revokeFails = true;
+    minter.afterMint = async (accountId) => {
+      await owner`update app.app_accounts set security_epoch = security_epoch + 1 where id = ${accountId}`;
+    };
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await quickSession(t1, id);
+    const logged = JSON.stringify(spy.mock.calls);
+    spy.mockRestore();
+    await expectProblem(failed, 401, 'DESKTOP_DEVICE_UNKNOWN');
+    expect(minter.revoked).toHaveLength(1);
+    expect(logged).not.toContain(minter.lastAccessToken ?? 'unreachable-marker');
   });
 
   it('without a session minter the route answers TEMPORARILY_UNAVAILABLE and keeps the token', async () => {
@@ -507,6 +565,29 @@ describe.skipIf(SECRET_KEY === undefined)('the real session minter against local
         exp: claims.exp ?? 0,
       });
       expect(info).toMatchObject({ accountId: userId, accessState: 'enabled' });
+    } finally {
+      await owner`delete from app.session_access where account_id = ${userId}::uuid`;
+      await admin.auth.admin.deleteUser(userId);
+    }
+  });
+
+  it('revoke ends the minted session, and only that one', async () => {
+    const admin = createClient(SUPABASE_URL, SECRET_KEY ?? '', { auth: { persistSession: false, autoRefreshToken: false } });
+    const created = await admin.auth.admin.createUser({
+      email: `revoke+${randomUUID()}@example.invalid`,
+      email_confirm: true,
+    });
+    expect(created.error).toBeNull();
+    const userId = created.data.user?.id ?? '';
+    try {
+      const real = supabaseSessionMinter({ url: SUPABASE_URL, secretKey: SECRET_KEY ?? '' });
+      const first = await real.mint(userId);
+      const second = await real.mint(userId);
+      expect((await admin.auth.getUser(first.access_token)).error).toBeNull();
+      await real.revoke(first.access_token);
+      expect((await admin.auth.getUser(first.access_token)).error).not.toBeNull();
+      // Local scope: the account's other session is still alive.
+      expect((await admin.auth.getUser(second.access_token)).error).toBeNull();
     } finally {
       await owner`delete from app.session_access where account_id = ${userId}::uuid`;
       await admin.auth.admin.deleteUser(userId);

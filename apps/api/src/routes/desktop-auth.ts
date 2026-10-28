@@ -88,6 +88,11 @@ export function desktopAuthRoutes(deps: DesktopDeps): Hono<AppEnv> {
         },
         {
           prepare: async (tx) => {
+            // A desktop code is for staff only (it is paid for): no challenge and no send for a member-only account.
+            const granted = await tx.execute<{ granted: boolean | null }>(
+              sql`select app.account_has_staff_grant(app.ctx_account()) as granted`,
+            );
+            if (granted[0]?.granted !== true) throw new DomainError('STAFF_GRANT_REQUIRED');
             const held = await tx.execute<{ phone: string | null }>(
               sql`select verified_phone_e164 as phone from app.app_accounts where id = app.ctx_account()`,
             );
@@ -201,16 +206,26 @@ export function desktopAuthRoutes(deps: DesktopDeps): Hono<AppEnv> {
     const session = await deps.sessionMinter.mint(attempt.accountId);
 
     // 4. Complete: the challenge becomes verified and the device moves to a new token. If this fails the minted
-    // session is simply never returned.
+    // session is never returned, so it is revoked here (best effort) instead of being left on the server.
     const next = newDeviceToken();
-    const done = await withPublicWrite(deps.db, (tx) =>
-      tx.execute<{ expires_at: string }>(sql`
-        select expires_at::text as expires_at
-          from app.desktop_quick_complete(${challengeId}::uuid, ${digest}::bytea, ${deviceDigest(next)}::bytea,
-                                          make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`),
-    );
-    const deviceExpires = done[0]?.expires_at;
-    if (deviceExpires === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+    let deviceExpires: string | undefined;
+    try {
+      const done = await withPublicWrite(deps.db, (tx) =>
+        tx.execute<{ expires_at: string }>(sql`
+          select expires_at::text as expires_at
+            from app.desktop_quick_complete(${challengeId}::uuid, ${digest}::bytea, ${deviceDigest(next)}::bytea,
+                                            make_interval(secs => ${DESKTOP_DEVICE_TTL_SECONDS}))`),
+      );
+      deviceExpires = done[0]?.expires_at;
+      if (deviceExpires === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+    } catch (err) {
+      try {
+        await deps.sessionMinter.revoke(session.access_token);
+      } catch {
+        console.error(JSON.stringify({ level: 'error', event: 'session_revoke_failed' }));
+      }
+      throw err;
+    }
     return ok(c, {
       access_token: session.access_token,
       refresh_token: session.refresh_token,
