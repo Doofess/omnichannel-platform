@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Appointment, Observance } from '@omni/api-contract';
 import { lanesOf, layoutDay, minutesFromDayStart, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
@@ -6,6 +6,7 @@ import { AppointmentBlock, MIN_BLOCK } from './AppointmentBlock';
 import { useDateText } from './dates';
 import { observanceLabel, observancesOn } from './observances';
 import { minutesAtY, SLOT_MINUTES } from './slot';
+import { useDragMove, type DragGhost } from './useDragMove';
 
 /** 06:00 to 23:00: the widest regular branch hours (D153). Later and earlier appointments are counted, not drawn. */
 export const START_HOUR = 6;
@@ -34,6 +35,7 @@ export function TimeGrid({
   onOpen,
   onDay,
   onSlot,
+  onMove,
 }: {
   days: readonly PlainDate[];
   appts: readonly Appointment[];
@@ -45,6 +47,8 @@ export function TimeGrid({
   onDay?: ((d: PlainDate) => void) | undefined;
   /** An empty time was chosen: the day and the minutes from local midnight, floored to 30. */
   onSlot?: ((day: PlainDate, minutes: number) => void) | undefined;
+  /** A block was dropped on another start: the appointment and the new start (an instant). Drag is pointer only. */
+  onMove?: ((a: Appointment, startsAt: string) => void) | undefined;
 }) {
   const { t, lang } = useLocale();
   const dateText = useDateText();
@@ -58,10 +62,25 @@ export function TimeGrid({
     [days, appts],
   );
 
+  // Drag a block to move it. The columns' rects are read at the moment of each pointer event; the target day is the
+  // column whose rect holds the pointer, never the column's index (right-to-left reverses the order).
+  const colEls = useRef(new Map<string, HTMLElement>());
+  const drag = useDragMove({
+    columns: () =>
+      days.flatMap((day) => {
+        const el = colEls.current.get(day.toString());
+        return el ? [{ day, rect: el.getBoundingClientRect() }] : [];
+      }),
+    grid: { startHour: START_HOUR, endHour: END_HOUR, pxPerHour: PX_PER_HOUR },
+    canDrag: (a) => Boolean(onMove) && a.status !== 'cancelled' && a.allowed_actions.includes('move'),
+    onDrop: (a, startsAt) => onMove?.(a, startsAt),
+  });
+  const ghost = drag.ghost;
+
   // The keyboard cursor of the empty-slot layer that has focus: Up and Down move it by 30 minutes, Enter chooses it.
   const [cursor, setCursor] = useState(CURSOR_START);
   const onColumnClick = (day: PlainDate) => (e: MouseEvent<HTMLElement>) => {
-    if (!onSlot || e.button !== 0 || e.defaultPrevented) return;
+    if (!onSlot || e.button !== 0 || e.defaultPrevented || drag.busy()) return; // a drag's release is not a click
     if (e.target instanceof Element && e.target.closest('[data-appt]')) return; // a block opens its own details
     const minutes = minutesAtY(e.clientY - e.currentTarget.getBoundingClientRect().top, START_HOUR, END_HOUR, PX_PER_HOUR);
     if (minutes !== null) onSlot(day, minutes);
@@ -77,7 +96,7 @@ export function TimeGrid({
 
   const style = { '--cols': days.length, '--px-hour': `${PX_PER_HOUR}px`, '--hours': END_HOUR - START_HOUR } as CSSProperties;
   return (
-    <div className="tg" style={style} data-testid="time-grid">
+    <div className={`tg${ghost ? ' tg-dragging' : ''}`} style={style} data-testid="time-grid">
       <div className="tg-head">
         <div className="tg-corner" />
         {columns.map(({ day, before, after }) => {
@@ -136,7 +155,15 @@ export function TimeGrid({
             ? ((minutesFromDayStart(nowIso, day) - START_HOUR * 60) * PX_PER_HOUR) / 60
             : null;
           return (
-            <div key={day.toString()} className="tg-col" data-day={day.toString()} onClick={onSlot ? onColumnClick(day) : undefined}>
+            <div
+              key={day.toString()}
+              className="tg-col"
+              data-day={day.toString()}
+              ref={(el) => {
+                if (el) colEls.current.set(day.toString(), el);
+                else colEls.current.delete(day.toString());
+              }}
+              onClick={onSlot ? onColumnClick(day) : undefined}>
               {onSlot ? (
                 <div
                   className="tg-slots"
@@ -163,8 +190,14 @@ export function TimeGrid({
                   name={l.item.appt!.member.display_name ?? '—'}
                   selected={l.item.id === selectedId}
                   onOpen={onOpen}
+                  drag={drag.bind(l.item.appt!)}
+                  dragging={ghost?.apptId === l.item.id}
+                  consumeClick={drag.consumeClick}
                 />
               ))}
+              {ghost && ghost.day.equals(day) ? (
+                <DragGhostBox ghost={ghost} appt={appts.find((a) => a.id === ghost.apptId)} label={`${dateText.weekday(day)} ${dateText.dayNumber(day)}`} />
+              ) : null}
               {nowTop !== null && nowTop >= 0 && nowTop <= (END_HOUR - START_HOUR) * PX_PER_HOUR ? (
                 <div className="tg-now" style={{ '--top': `${nowTop}px` } as CSSProperties} data-testid="now-line" />
               ) : null}
@@ -172,6 +205,25 @@ export function TimeGrid({
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** The outline of where the dragged block would land, with the target day and its start time. */
+function DragGhostBox({ ghost, appt, label }: { ghost: DragGhost; appt: Appointment | undefined; label: string }) {
+  const minutes = appt ? Math.round((Date.parse(appt.ends_at) - Date.parse(appt.starts_at)) / 60_000) : SLOT_MINUTES;
+  const style = {
+    '--top': `${((ghost.minutes - FIRST_SLOT) * PX_PER_HOUR) / 60}px`,
+    '--h': `${Math.max((minutes * PX_PER_HOUR) / 60, MIN_BLOCK)}px`,
+  } as CSSProperties;
+  return (
+    <div className="tg-ghost" style={style} data-testid="drag-ghost" aria-hidden="true">
+      <span className="tg-ghost-chip">
+        <span className="tg-ghost-day">{label}</span>
+        <bdi className="tg-ghost-time" dir="ltr">
+          {clockText(ghost.minutes)}
+        </bdi>
+      </span>
     </div>
   );
 }

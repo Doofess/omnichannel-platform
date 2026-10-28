@@ -467,3 +467,48 @@
     background: color-mix(in oklch, var(--text) 8%, transparent);
   }
 }
+
+/* Drag to move. Only a block the row allows to move (data-draggable) shows the grab cursor. While a drag runs the
+   block stays put, faded, and the ghost outlines the target in the accent colour: a fill and an outline, with the
+   day and time in --on-accent on a yellow chip (yellow is never text on a light surface, D143). */
+.ab[data-draggable] {
+  cursor: grab;
+  touch-action: none;
+}
+.tg-dragging,
+.tg-dragging .ab {
+  cursor: grabbing;
+  user-select: none;
+}
+.ab-dragging {
+  opacity: 0.45;
+}
+.tg-ghost {
+  position: absolute;
+  inset-inline: 2px;
+  inset-block-start: var(--top);
+  block-size: var(--h);
+  z-index: 3;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--accent) 22%, transparent);
+  pointer-events: none;
+  overflow: visible;
+}
+.tg-ghost-chip {
+  position: absolute;
+  inset-inline-start: -2px;
+  inset-block-start: -2px;
+  display: flex;
+  gap: var(--space-s);
+  padding: 1px var(--space-s);
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}

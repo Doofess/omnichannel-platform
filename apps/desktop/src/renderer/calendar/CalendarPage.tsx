@@ -3,6 +3,7 @@ import type { Appointment } from '@omni/api-contract';
 import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
 import { BookDialog, type BookInitial } from '../appointments/BookDialog';
+import { MoveDialog } from '../appointments/MoveDialog';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
@@ -71,6 +72,8 @@ export function CalendarPage({
   const [openId, setOpenId] = useState<string | null>(null);
   const [booking, setBooking] = useState<{ initial?: BookInitial } | null>(null);
   const [booked, setBooked] = useState<Appointment | null>(null);
+  // A block dropped on another start: the MoveDialog opens on it and re-reads the appointment before anything is sent.
+  const [moving, setMoving] = useState<{ appt: Appointment; startsAt: string } | null>(null);
   const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId });
   const today = localDate(nowIso);
 
@@ -86,7 +89,7 @@ export function CalendarPage({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (booking) return; // a dialog is open: the keys belong to it
+      if (booking || moving) return; // a dialog is open: the keys belong to it
       const el = e.target;
       if (el instanceof HTMLElement && el.closest('dialog')) return; // a dialog of the details pane owns its keys
       if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
@@ -113,6 +116,7 @@ export function CalendarPage({
     nowIso,
     selectedId: open?.id ?? null,
     onOpen: setOpenId,
+    onMove: (a: Appointment, startsAt: string) => setMoving({ appt: a, startsAt }),
     onSlot: (d: PlainDate, minutes: number) => setBooking({ initial: { date: d, minutes, ...(providerId ? { providerId } : {}) } }),
   };
   // The appointment just booked: show its day, keep it in the details, and read the calendar again.
@@ -133,6 +137,10 @@ export function CalendarPage({
       if (!days.some((x) => x.equals(d))) setDay(d);
     }
     reload();
+  };
+  const onMoved = (a: Appointment) => {
+    setMoving(null);
+    onChanged(a);
   };
 
   return (
@@ -182,6 +190,18 @@ export function CalendarPage({
         </div>
         {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} /> : null}
       </div>
+      {moving ? (
+        <MoveDialog
+          open
+          branchId={branchId}
+          role={staffRole}
+          appt={moving.appt}
+          initialStartsAt={moving.startsAt}
+          onMoved={onMoved}
+          onConflict={reload}
+          onClose={() => setMoving(null)}
+        />
+      ) : null}
       {booking ? (
         <BookDialog
           open

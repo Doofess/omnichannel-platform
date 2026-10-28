@@ -13,6 +13,7 @@ export function WeekView(props: {
   onOpen: (id: string) => void;
   onDay: (d: PlainDate) => void;
   onSlot?: ((day: PlainDate, minutes: number) => void) | undefined;
+  onMove?: ((a: Appointment, startsAt: string) => void) | undefined;
 }) {
   return <TimeGrid {...props} />;
 }
