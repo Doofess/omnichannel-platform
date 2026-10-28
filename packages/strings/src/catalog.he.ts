@@ -637,6 +637,6 @@ export const he: Record<StringKey, HeEntry> = {
   'inbox.select': 'אפשר לבחור הודעה כדי לקרוא אותה.',
   'account.idle.label': 'התנתקות אוטומטית לאחר חוסר פעילות',
   'account.idle.minutes': '{minutes} דקות',
-  'account.idle.managersOnly': 'רק מנהל יכול לשנות את ההגדרה הזאת.',
+  'account.idle.managersOnly': 'רק מנהלים יכולים לשנות את ההגדרה הזאת.',
   'account.idle.saved': 'נשמר',
 };
