@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
 import { tokens, type ThemeName } from '@omni/client-core/theme';
 import { CHANNELS } from '../shared/bridge';
-import { isExternalHref, whatsAppChatHref } from './links';
+import { externalTarget } from './links';
 import { isAppUrl, rendererUrl } from './protocol';
 
 const TITLE_BAR_HEIGHT = 40;
@@ -67,13 +67,13 @@ export function createMainWindow(appVersion: string, branch: { pilotBranchId: st
   contents.on('will-navigate', blockForeignNavigation);
   contents.on('will-redirect', blockForeignNavigation);
   contents.on('will-frame-navigate', (details) => blockForeignNavigation(details, details.url));
-  // The only links that leave the app are the branch's own WhatsApp chat (the pending screen) and wa.me chat links
-  // (the trainer reminder); they open in the browser. The window itself is never opened.
+  // The links that leave the app are the branch's own WhatsApp chat (the pending screen), wa.me chat links (the trainer
+  // reminder) and what `isExternalHref` allows (staff social profiles, the branch's map links, the OpenStreetMap
+  // credit); `externalTarget` decides. They open in the browser. The window itself is never opened.
   contents.setWindowOpenHandler(({ url }) => {
-    // The browser gets the parsed address of a chat link, never the raw text that was checked.
-    const chat = whatsAppChatHref(url);
-    if (url === branch.whatsAppUrl && url.startsWith('https://')) void shell.openExternal(url);
-    else if (chat) void shell.openExternal(chat);
+    // The browser gets the parsed address of a link, never the raw text that was checked.
+    const target = externalTarget(url, branch.whatsAppUrl);
+    if (target) void shell.openExternal(target);
     return { action: 'deny' };
   });
 

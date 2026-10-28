@@ -81,3 +81,12 @@ export function isExternalHref(url: string): string | null {
   }
   return null;
 }
+
+/**
+ * What the window open handler gives the browser for a link the renderer asked to open, else null. The branch's own
+ * WhatsApp address is opened as it is; everything else as the parsed href of what passes its check.
+ */
+export function externalTarget(url: string, branchWhatsAppUrl: string): string | null {
+  if (url === branchWhatsAppUrl && url.startsWith('https://')) return url;
+  return whatsAppChatHref(url) ?? isExternalHref(url);
+}

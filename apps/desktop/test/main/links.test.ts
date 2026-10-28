@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isExternalHref, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
+import { externalTarget, isExternalHref, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
 
 describe('isWhatsAppChatUrl', () => {
   it('accepts a wa.me chat link, with or without a text parameter', () => {
@@ -90,5 +90,28 @@ describe('isExternalHref', () => {
 
   it('hands the browser the parsed address, not the raw text', () => {
     expect(isExternalHref('HTTPS://WAZE.COM/ul?ll=1,2')).toBe('https://waze.com/ul?ll=1,2');
+  });
+});
+
+describe('externalTarget (what the window open handler opens)', () => {
+  const branchChat = 'https://wa.me/97235550101';
+
+  it('opens the branch chat and wa.me chats', () => {
+    expect(externalTarget(branchChat, branchChat)).toBe(branchChat);
+    expect(externalTarget('https://wa.me/972501234567?text=hi', branchChat)).toBe('https://wa.me/972501234567?text=hi');
+  });
+
+  it('a Waze link from the renderer opens in the browser with the parsed href', () => {
+    expect(externalTarget('HTTPS://WAZE.COM/ul?ll=32.07,34.78&navigate=yes', branchChat)).toBe('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
+  });
+
+  it('an instagram profile opens', () => {
+    expect(externalTarget('https://www.instagram.com/dana', branchChat)).toBe('https://www.instagram.com/dana');
+  });
+
+  it('https://instagram.com.evil/x and javascript: are not opened', () => {
+    expect(externalTarget('https://instagram.com.evil/x', branchChat)).toBeNull();
+    expect(externalTarget('javascript:alert(1)', branchChat)).toBeNull();
+    expect(externalTarget('tel:+972501234567', branchChat)).toBeNull();
   });
 });
