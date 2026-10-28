@@ -28,6 +28,12 @@ describe('appointment time helpers (Asia/Jerusalem)', () => {
     expect(dayRange(d('2027-03-26'))).toEqual({ from: '2027-03-25T22:00:00Z', to: '2027-03-26T21:00:00Z' });
   });
 
+  it('dayRange of Friday 27 March 2026 spans 23 hours (the clock moves forward at 02:00)', () => {
+    const range = dayRange(d('2026-03-27'));
+    expect(range).toEqual({ from: '2026-03-26T22:00:00Z', to: '2026-03-27T21:00:00Z' });
+    expect((Date.parse(range.to) - Date.parse(range.from)) / 3_600_000).toBe(23);
+  });
+
   it('dayRange of the 25-hour autumn day', () => {
     expect(dayRange(d('2026-10-25'))).toEqual({ from: '2026-10-24T21:00:00Z', to: '2026-10-25T22:00:00Z' });
   });

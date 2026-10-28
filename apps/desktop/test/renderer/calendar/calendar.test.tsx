@@ -59,6 +59,30 @@ describe('staff calendar', () => {
     expect(lastWeek[0]!.dataset.top).toBe(want);
   });
 
+  it('week of 27 March 2026 places the 09:00 block on the 23-hour spring day at 09:00', async () => {
+    // The clock moves forward at 02:00 on Friday 27 March: 09:00 that day is 06:00Z (UTC+3), 09:00 on Thursday is 07:00Z.
+    const all = [
+      appt('2026-03-26T07:00:00Z', '2026-03-26T08:00:00Z'),
+      appt('2026-03-27T06:00:00Z', '2026-03-27T07:00:00Z'),
+    ];
+    installApi({
+      calendar: (_b, _r, q) => {
+        const { from, to } = q as { from: string; to: string };
+        return all.filter((a) => a.starts_at >= from && a.starts_at < to);
+      },
+      providers: () => [],
+      observances: NO_OBS,
+    });
+    const host = mount({ initialDay: '2026-03-27' });
+    await flush();
+    const want = String((9 - START_HOUR) * PX_PER_HOUR);
+    const placed = blocks(host);
+    expect(placed.map((b) => b.closest<HTMLElement>('[data-day]')!.dataset.day)).toEqual(['2026-03-26', '2026-03-27']);
+    expect(placed.map((b) => b.dataset.top)).toEqual([want, want]);
+    // The 23-hour day keeps the same 17 hour rows in the grid.
+    expect([...host.querySelectorAll<HTMLElement>('[data-hour]')]).toHaveLength(17);
+  });
+
   it('overlapping blocks share the width in lanes', async () => {
     installApi({
       calendar: () => [
