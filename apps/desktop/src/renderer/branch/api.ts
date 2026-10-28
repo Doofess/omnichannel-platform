@@ -19,3 +19,5 @@ export const setVisibility = (...a: Args<'setVisibility'>) => api().call('setVis
 export const saveBranchInfo = (...a: Args<'saveBranchInfo'>) => api().call('saveBranchInfo', ...a);
 export const saveBranchLocation = (...a: Args<'saveBranchLocation'>) => api().call('saveBranchLocation', ...a);
 export const saveBranchGallery = (...a: Args<'saveBranchGallery'>) => api().call('saveBranchGallery', ...a);
+export const publicBranch = (...a: Args<'publicBranch'>) => api().call('publicBranch', ...a);
+export const myCard = (...a: Args<'myCard'>) => api().call('myCard', ...a);

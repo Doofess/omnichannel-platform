@@ -1,0 +1,371 @@
+/* Branch: the team list scrolls on its own beside the pane (the branch page, or one card), as Members does. Logical
+   properties only (the sidebar, and so the list, flips with the language). Yellow is a fill under --on-accent text,
+   never text (D143); the only yellow here is the selected row's bar and the primary buttons. */
+.branch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  block-size: calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl));
+  min-block-size: 360px;
+}
+.branch-title {
+  flex: none;
+  margin: 0;
+  font-size: var(--step-1);
+}
+.branch-body {
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  gap: var(--space-l);
+}
+.branch-side {
+  flex: none;
+  inline-size: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  min-block-size: 0;
+  overflow: auto;
+}
+.branch-pane {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+}
+.br-subtitle {
+  margin: 0;
+  font-size: var(--step-0, 1rem);
+}
+
+/* Team list. */
+.tl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.tl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  overflow: hidden;
+}
+.tl-list:empty {
+  display: none;
+}
+.tl-list li + li {
+  border-block-start: 1px solid var(--border);
+}
+.tl-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: 'photo name' 'photo role';
+  align-items: center;
+  column-gap: var(--space-m);
+  inline-size: 100%;
+  padding: var(--space-s) var(--space-m);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.tl-row:hover {
+  background: color-mix(in oklch, var(--text) 6%, transparent);
+}
+.tl-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+/* The open person keeps a bar on the list's inner edge. */
+.tl-row[aria-current='true'] {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+.tl-row[aria-current='true']:dir(rtl) {
+  box-shadow: inset -4px 0 0 var(--accent);
+}
+.tl-photo {
+  grid-area: photo;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.tl-photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.tl-name {
+  grid-area: name;
+  font-weight: 600;
+}
+.tl-role {
+  grid-area: role;
+  color: var(--muted);
+}
+
+/* The branch page and a card fill the pane and scroll inside it. */
+.bp,
+.sc {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-l);
+  padding: 0 var(--space-l) var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m, var(--radius-s));
+  background: var(--surface);
+  overflow: auto;
+}
+.bp {
+  padding-block-start: var(--space-l);
+}
+.bp-hero,
+.sc-hero {
+  inline-size: 100%;
+  aspect-ratio: 16 / 5;
+  flex: none;
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  overflow: hidden;
+}
+.bp-hero img,
+.sc-hero img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.bp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-m);
+  inline-size: 100%;
+}
+.bp-name {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.bp-address {
+  margin: var(--space-xs) 0 0;
+  color: var(--muted);
+}
+.bp-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+
+.ca {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-m);
+}
+.ca-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.ca-phone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+}
+.ca-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-s);
+  inline-size: 100%;
+}
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: var(--space-s);
+  inline-size: 100%;
+}
+.gallery-tile {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+}
+.gallery-tile:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.gallery-tile img,
+.gallery-view img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.gallery-view {
+  display: grid;
+  place-items: center;
+}
+.gallery-view img {
+  max-block-size: 70dvh;
+  object-fit: contain;
+}
+
+/* A card: its header stays put while the rest scrolls; the photo overlaps the background's lower edge. */
+.sc-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  inline-size: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding-block: var(--space-m);
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+.sc-actions {
+  display: flex;
+  gap: var(--space-s);
+}
+.sc-identity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin-block-start: calc(-1 * var(--space-l) - 48px);
+  padding-inline: var(--space-l);
+}
+.sc-photo {
+  display: grid;
+  place-items: center;
+  inline-size: 96px;
+  block-size: 96px;
+  border: 4px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface);
+  overflow: hidden;
+}
+.sc-photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.sc-name {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.sc-roles {
+  margin: 0;
+  color: var(--muted);
+}
+.sc-bio {
+  margin: 0;
+  max-inline-size: 70ch;
+  white-space: pre-wrap;
+}
+.sc-phone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+}
+.sc-section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-s);
+  inline-size: 100%;
+}
+.sc-links,
+.sc-certs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sc-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+.sc-links li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.sc-url {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.sc-certs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-m);
+  inline-size: 100%;
+}
+.sc-certs li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+.sc-cert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sc-cert:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.sc-cert-preview {
+  display: block;
+  aspect-ratio: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  overflow: hidden;
+}
+.sc-cert-preview img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.sc-hidden {
+  padding-inline: var(--space-s);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: 0.85em;
+}

@@ -126,7 +126,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         }}
       />
     );
-  else if (shown === 'branch') page = <BranchPage />;
+  else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} />;
   else if (shown === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
   else if (shown === 'account')
     page = (

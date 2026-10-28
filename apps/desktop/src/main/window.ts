@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { BrowserWindow, ipcMain, nativeTheme, shell, type IpcMainInvokeEvent } from 'electron';
 import { tokens, type ThemeName } from '@omni/client-core/theme';
 import { CHANNELS } from '../shared/bridge';
-import { whatsAppChatHref } from './links';
+import { isExternalHref, whatsAppChatHref } from './links';
 import { isAppUrl, rendererUrl } from './protocol';
 
 const TITLE_BAR_HEIGHT = 40;

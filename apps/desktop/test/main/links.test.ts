@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
+import { isExternalHref, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
 
 describe('isWhatsAppChatUrl', () => {
   it('accepts a wa.me chat link, with or without a text parameter', () => {
@@ -54,5 +54,41 @@ describe('isWhatsAppChatUrl', () => {
   it('rejects non-strings', () => {
     expect(isWhatsAppChatUrl(undefined as never)).toBe(false);
     expect(isWhatsAppChatUrl(42 as never)).toBe(false);
+  });
+});
+
+describe('isExternalHref', () => {
+  it('accepts a social profile, the map apps and the OpenStreetMap copyright page', () => {
+    expect(isExternalHref('https://instagram.com/dana')).toBe('https://instagram.com/dana');
+    expect(isExternalHref('https://www.instagram.com/dana')).toBe('https://www.instagram.com/dana');
+    expect(isExternalHref('https://waze.com/ul?ll=32.07,34.78&navigate=yes')).toBe('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
+    expect(isExternalHref('https://www.google.com/maps/search/?api=1&query=32.07,34.78')).not.toBeNull();
+    expect(isExternalHref('https://maps.apple.com/?ll=32.07,34.78&q=x')).not.toBeNull();
+    expect(isExternalHref('https://www.openstreetmap.org/copyright')).toBe('https://www.openstreetmap.org/copyright');
+  });
+
+  it('refuses everything else', () => {
+    const bad = [
+      'javascript:alert(1)',
+      'http://instagram.com/x',
+      'https://instagram.com.evil/x',
+      'file:///C:/x',
+      'tel:+972501234567',
+      'https://evil.com/?https://instagram.com/x',
+      'https://user:pw@www.google.com/maps',
+      'https://www.google.com:444/maps',
+      'https://google.com/maps',
+      'https://www.openstreetmap.org/',
+      'https://www.openstreetmap.org/copyright/x',
+      'https://waze.com.evil.com/ul',
+      ' https://waze.com/ul',
+      '',
+      'x'.repeat(5000),
+    ];
+    for (const url of bad) expect(isExternalHref(url), url).toBeNull();
+  });
+
+  it('hands the browser the parsed address, not the raw text', () => {
+    expect(isExternalHref('HTTPS://WAZE.COM/ul?ll=1,2')).toBe('https://waze.com/ul?ll=1,2');
   });
 });
