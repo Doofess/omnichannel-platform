@@ -191,3 +191,32 @@
   grid-column: 1 / -1;
   color: var(--muted);
 }
+
+/* Standing times: the next booked dates sit under the weekly times as a plain list; the dialog's time rows reuse the
+   book dialog's chips, the length stepper and the check row. */
+.mp-next-list {
+  margin: 0;
+  padding-inline-start: var(--space-l);
+}
+.series-slot {
+  padding: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+.series-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-l);
+}
+.series-length {
+  gap: var(--space-m);
+}
+.series-choice {
+  align-items: flex-start;
+  padding-block: var(--space-xs);
+}
+.series-explain {
+  display: block;
+  color: var(--muted);
+}

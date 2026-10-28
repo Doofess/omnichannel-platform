@@ -474,6 +474,7 @@ export const he: Record<StringKey, HeEntry> = {
   'standing.summaryBookedOne': 'תור אחד נקבע.',
   'standing.summaryCancelledOne': 'תור אחד בוטל.',
   'standing.done': 'סיום',
+  'standing.next': 'התורים הקרובים',
   'home.nextTitle': 'התור הבא',
   'certificate.pdfUnreadable':'לא הצלחנו לקרוא את קובץ ה-PDF. ייתכן שהוא פגום או מוגן בסיסמה. אפשר לבחור קובץ אחר.',
   'card.edit': 'עריכת הכרטיס',

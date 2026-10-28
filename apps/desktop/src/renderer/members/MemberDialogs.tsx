@@ -4,6 +4,7 @@ import { useFeedback } from '../ui/FeedbackDialog';
 import { ConsultantDialog } from '../appointments/ConsultantDialog';
 import { AddPackageDialog } from './AddPackageDialog';
 import { RequestDialog } from './CoupleRequestRow';
+import { SeriesDialog, StopSeriesDialog } from './SeriesDialog';
 import { ExtendExpiryDialog } from './ExtendExpiryDialog';
 import { LinkPartnerDialog } from './LinkPartnerDialog';
 import { ReassignDialog } from './ReassignDialog';
@@ -34,6 +35,9 @@ export type MemberDialogsProps = {
   member: Member;
   /** The standing series' trainer profile, when the viewer may manage standing times. */
   profileId: string | null;
+  /** The trainer profile's series as the page last read them, and whether that read is the current one. */
+  standingSeries: StandingSeries[] | null;
+  standingFresh: boolean;
   /** Re-reads the member and the page's lists: call it after a write and after a VERSION_CONFLICT. */
   reload: () => void;
   close: () => void;
@@ -44,7 +48,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, member, reload, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, member, profileId, standingSeries, standingFresh, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   const finish = (title: string, lines?: string[]) => {
@@ -58,6 +62,21 @@ export function MemberDialogs({ action, branchId, role, member, reload, close }:
   const mayAdd =
     action?.kind === 'addPackage' &&
     (action.packageKind === 'counselling' ? role !== 'trainer' : role === 'consultant' || role === 'manager');
+  // Standing times are for a manager and the member's own trainer (D188); `profileId` is only set for them.
+  const mayStand = profileId !== null && (role === 'manager' || role === 'trainer');
+  // The series as the page has it now, so a press after a VERSION_CONFLICT sends the new version. One that is no longer
+  // in the list (or no longer active) is gone: the dialog closes itself.
+  const current = (s: StandingSeries): StandingSeries => (standingSeries ? (standingSeries.find((x) => x.id === s.id) ?? { ...s, state: 'stopped' }) : s);
+  const standingProps = {
+    branchId,
+    role,
+    member,
+    profileId: profileId ?? '',
+    fresh: standingFresh,
+    onConflict: reload,
+    onDone: (lines: string[]) => finish(t('standing.summary'), lines),
+    onClose: close,
+  };
   return (
     <>
       <AddPackageDialog
@@ -142,6 +161,9 @@ export function MemberDialogs({ action, branchId, role, member, reload, close }:
           onClose={close}
         />
       ) : null}
+      {action?.kind === 'addStanding' && mayStand && member.bookable ? <SeriesDialog mode="create" {...standingProps} /> : null}
+      {action?.kind === 'editSeries' && mayStand ? <SeriesDialog mode="change" series={current(action.series)} {...standingProps} /> : null}
+      {action?.kind === 'stopSeries' && mayStand ? <StopSeriesDialog series={current(action.series)} {...standingProps} /> : null}
     </>
   );
 }

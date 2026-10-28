@@ -1,9 +1,7 @@
 import type { StringKey } from '@omni/strings';
+import { ownSkipKey } from '@omni/client-core/standing';
 import { useErrorText } from '../auth/errors';
 import { useLocale } from '../i18n/LocaleProvider';
-
-// Two skip reasons are standing-time-only codes with no entry in the API error table.
-const OWN_COPY = ['MEMBER_OVERLAP', 'TYPE_DISABLED'];
 
 /**
  * Words for the reason code of a skipped occurrence: its own copy, otherwise the shared error text. The skip copy
@@ -13,7 +11,8 @@ export function useSkipText(): (code: string | undefined, memberForm?: string | 
   const { tAbout } = useLocale();
   const errorText = useErrorText();
   return (code, memberForm) => {
-    if (code && OWN_COPY.includes(code)) return tAbout(memberForm, `standing.skip.${code}` as StringKey);
+    const own = ownSkipKey(code);
+    if (own) return tAbout(memberForm, own as StringKey);
     return errorText(code ?? 'UNKNOWN');
   };
 }

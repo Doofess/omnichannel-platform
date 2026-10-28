@@ -64,11 +64,21 @@ export function useStanding(branchId: string, role: ActingRole, ownStaffId: stri
   const [series, setSeries] = useState<StandingSeries[] | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
+  // False from each read's start until its answer: a dialog open on a series waits for it before it sends a version.
+  const [fresh, setFresh] = useState(false);
+  const shown = useRef('');
 
   useEffect(() => {
-    setSeries(null);
-    setProfileId(null);
+    // Another trainer, role or branch: the old list is not this member's. A reload of the same member keeps showing the
+    // last list (and the open dialog its input) until the new one arrives.
+    const scope = `${branchId}|${role}|${trainerId}|${allowed}`;
+    if (shown.current !== scope) {
+      shown.current = scope;
+      setSeries(null);
+      setProfileId(null);
+    }
     setFailure(null);
+    setFresh(false);
     if (!allowed || !trainerId) return;
     let live = true;
     void (async () => {
@@ -77,18 +87,23 @@ export function useStanding(branchId: string, role: ActingRole, ownStaffId: stri
       if (!pr.ok) return setFailure(failureOf(pr));
       const id = pr.data.find((p) => p.id === trainerId)?.provider_profiles.find((x) => x.kind === 'trainer' && x.enabled)?.id ?? null;
       setProfileId(id);
-      if (!id) return setSeries([]);
+      if (!id) {
+        setSeries([]);
+        return setFresh(true);
+      }
       const r = await standingSeries(branchId, id, role);
       if (!live) return;
-      if (r.ok) setSeries(r.data);
-      else setFailure(failureOf(r));
+      if (r.ok) {
+        setSeries(r.data);
+        setFresh(true);
+      } else setFailure(failureOf(r));
     })();
     return () => {
       live = false;
     };
   }, [branchId, role, allowed, trainerId, member]);
 
-  return { allowed, profileId, series, failure };
+  return { allowed, profileId, series, fresh, failure };
 }
 
 /** The member's next appointments, as the phone's `useMemberUpcoming` reads them; read again when the member is. */

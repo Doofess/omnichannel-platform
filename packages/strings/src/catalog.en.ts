@@ -418,6 +418,7 @@ export const en = {
   'standing.summaryBookedOne': '1 session booked.',
   'standing.summaryCancelledOne': '1 session cancelled.',
   'standing.done': 'Done',
+  'standing.next': 'Next dates',
   'home.nextTitle': 'Next appointment',
   'certificate.pdfUnreadable':'We could not read this PDF. It may be damaged or password-protected. Choose another file.',
   'card.edit': 'Edit card',

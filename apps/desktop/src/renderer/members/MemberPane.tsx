@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Member, StandingSeries } from '@omni/api-contract';
 import type { Appointment } from '@omni/api-contract';
 import { formatRange, localDate } from '@omni/client-core';
-import { errorMessage, formFor, type StringKey } from '@omni/strings';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { BookDialog } from '../appointments/BookDialog';
@@ -15,16 +13,12 @@ import { Spinner } from '../ui/Spinner';
 import type { StaffRole } from '../app/actingRole';
 import { CoupleRequestRow } from './CoupleRequestRow';
 import { MemberDialogs, type MemberAction } from './MemberDialogs';
+import { StandingSection } from './StandingSection';
+import { parseDay } from './standingText';
 import { useMember, useStanding, useUpcoming } from './useMember';
 
 type Kind = 'personal' | 'couples' | 'counselling';
 const KINDS: readonly Kind[] = ['personal', 'couples', 'counselling'];
-const SKIPS_SHOWN = 5;
-// Two skip reasons are standing-time-only codes with no entry in the API error table.
-const OWN_SKIP_COPY = ['MEMBER_OVERLAP', 'TYPE_DISABLED'];
-
-/** `YYYY-MM-DD` to a civil date; noon UTC is the same date in Asia/Jerusalem all year. */
-const parseDay = (iso: string) => localDate(`${iso}T12:00:00Z`);
 
 /**
  * A member's page (phone `MemberPage`), in the phone's order: profile, packages, trainer and consultant, partner, and
@@ -85,24 +79,8 @@ export function MemberPane({
   const canAdd = (k: Kind) => (k === 'counselling' ? role !== 'trainer' : k === 'personal' && canReassign);
   const ask = (a: MemberAction) => () => setAction(a);
 
-  const skipText = (code: string | undefined) => {
-    if (code && OWN_SKIP_COPY.includes(code)) return tAbout(member.form_of_address, `standing.skip.${code}` as StringKey);
-    try {
-      const text = errorMessage((code ?? 'UNKNOWN') as Parameters<typeof errorMessage>[0], { lang, form: formFor(null) });
-      if (typeof text === 'string' && text.length > 0) return text;
-    } catch {
-      // A code this build has no copy for falls through to the generic message.
-    }
-    return t('common.unexpectedError');
-  };
   const formKey = { masculine: 'account.form.masculine', feminine: 'account.form.feminine', prefer_not_to_say: 'account.form.preferNotToSay' } as const;
   const form = member.form_of_address ? formKey[member.form_of_address as keyof typeof formKey] : undefined;
-
-  const slotText = (sl: StandingSeries['slots'][number]) =>
-    `${t(`appointments.weekdayShort.${sl.weekday}` as StringKey)} ${sl.local_time} · ${t('standing.slotMinutes', { n: sl.duration_minutes })}`;
-
-  const mine = (standing.series ?? []).filter((s) => s.member_id === member.id || s.partner_member_id === member.id);
-  const ordered = [...mine.filter((s) => s.state === 'active'), ...mine.filter((s) => s.state !== 'active')];
 
   return (
     <article className="mp" data-testid="member-pane">
@@ -191,41 +169,7 @@ export function MemberPane({
         {canReassign && member.partner ? <Button onClick={ask({ kind: 'unlink' })}>{t('unlink.action')}</Button> : null}
       </section>
 
-      {standing.allowed ? (
-        <section className="mp-section" data-testid="section-standing">
-          <h3 className="mp-title">{t('standing.title')}</h3>
-          {standing.failure ? <Banner tone="danger">{failureText(standing.failure)}</Banner> : null}
-          {standing.series && ordered.length === 0 ? <p className="appt-note">{t('standing.none')}</p> : null}
-          {ordered.map((s) => {
-            const active = s.state === 'active';
-            const skipped = (s.occurrences ?? []).filter((o) => o.outcome === 'skipped').slice(0, SKIPS_SHOWN);
-            return (
-              <div key={s.id} className="mp-block" data-testid={`series-${s.id}`}>
-                {!active ? <p className="mp-line mp-stopped">{t('standing.stopped')}</p> : null}
-                {s.slots.map((sl) => (
-                  <p key={sl.id} className="mp-line">
-                    <bdi>{slotText(sl)}</bdi>
-                  </p>
-                ))}
-                {skipped.map((o) => (
-                  <p key={`${o.local_date}-${o.local_time}`} className="appt-note">
-                    {t('standing.skipped', { date: dates.long(parseDay(o.local_date)), reason: skipText(o.reason) })}
-                  </p>
-                ))}
-                {active ? (
-                  <div className="mp-row">
-                    <Button onClick={ask({ kind: 'editSeries', series: s })}>{t('standing.edit')}</Button>
-                    <Button variant="danger" onClick={ask({ kind: 'stopSeries', series: s })}>
-                      {t('standing.stop')}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-          {member.bookable ? <Button onClick={ask({ kind: 'addStanding' })}>{t('standing.add')}</Button> : null}
-        </section>
-      ) : null}
+      <StandingSection member={member} standing={standing} onAsk={setAction} />
 
       <section className="mp-section" data-testid="section-upcoming">
         <h3 className="mp-title">{t('member.upcoming')}</h3>
@@ -271,6 +215,8 @@ export function MemberPane({
         role={role}
         member={member}
         profileId={standing.profileId}
+        standingSeries={standing.series}
+        standingFresh={standing.fresh}
         reload={reload}
         close={() => setAction(null)}
       />
