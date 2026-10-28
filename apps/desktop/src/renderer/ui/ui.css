@@ -33,6 +33,9 @@
   background: transparent;
 }
 @media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in oklch, var(--danger), var(--text) 12%);
+  }
   .btn-primary:hover:not(:disabled) {
     background: color-mix(in oklch, var(--accent), black 10%);
   }
@@ -128,6 +131,48 @@
 }
 html:has(dialog:modal) {
   overflow: hidden;
+}
+
+.dialog-wide {
+  inline-size: min(720px, 94vw);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-m);
+  padding: var(--space-l) var(--space-xl);
+  border-block-start: 1px solid var(--border);
+}
+.banner-dismiss:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.textarea {
+  min-block-size: 96px;
+  padding: var(--space-m);
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  resize: vertical;
+  font: inherit;
+}
+.textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.field-count {
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.btn-danger {
+  background: var(--danger);
+  color: var(--bg);
+}
+.btn-danger:focus-visible {
+  outline-color: var(--text);
+}
+.confirm-body {
+  margin: 0 0 var(--space-l);
 }
 
 .avatar {

@@ -280,6 +280,7 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.chooseTime': 'אפשר לבחור שעה.',
   'appointments.timeRequired': 'צריך לבחור שעה',
   'appointments.noTimes': 'אין זמנים',
+  'appointments.notFreeNote': 'השעה הזו כבר לא פנויה. אפשר לבחור שעה אחרת.',
   'appointments.noTimesAny': 'אין זמנים פנויים בשבועיים הקרובים.',
   'appointments.today': 'היום',
   'appointments.draftTag': 'טיוטה',

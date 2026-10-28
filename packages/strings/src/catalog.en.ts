@@ -236,6 +236,7 @@ export const en = {
   'appointments.chooseTime': 'Choose a time.',
   'appointments.timeRequired': 'Please choose a time',
   'appointments.noTimes': 'No times',
+  'appointments.notFreeNote': 'This time is no longer free. Pick another time.',
   'appointments.noTimesAny': 'No free times in the next two weeks.',
   'appointments.today': 'Today',
   'appointments.draftTag': 'Draft',

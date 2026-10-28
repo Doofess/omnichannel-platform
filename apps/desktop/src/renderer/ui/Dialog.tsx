@@ -8,11 +8,19 @@ export function Dialog({
   title,
   onClose,
   children,
+  actions,
+  size = 'normal',
+  closeDisabled = false,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Buttons in the footer, at the inline end. */
+  actions?: ReactNode;
+  size?: 'normal' | 'wide';
+  /** While a write is pending: Esc and the Close button do nothing. */
+  closeDisabled?: boolean;
 }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
@@ -23,14 +31,21 @@ export function Dialog({
     if (!open && el.open) el.close?.();
   }, [open]);
   return (
-    <dialog ref={ref} className="dialog" aria-label={title} onClose={onClose}>
+    <dialog ref={ref} className={size === 'wide' ? 'dialog dialog-wide' : 'dialog'}
+      aria-label={title}
+      onCancel={(e) => {
+        if (closeDisabled) e.preventDefault();
+      }}
+      onClose={onClose}
+    >
       <header className="dialog-head">
         <h2>{title}</h2>
-        <button type="button" className="banner-dismiss" onClick={onClose}>
+        <button type="button" className="banner-dismiss" onClick={onClose} disabled={closeDisabled}>
           {t('common.close')}
         </button>
       </header>
       <div className="dialog-body">{open ? children : null}</div>
+      {open && actions ? <footer className="dialog-actions">{actions}</footer> : null}
     </dialog>
   );
 }
