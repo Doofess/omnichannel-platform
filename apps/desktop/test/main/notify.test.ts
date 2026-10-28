@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createInboxPoller, createToaster, type InboxItem, type Toast } from '../../src/main/notify';
+import { createInboxPoller, createInboxService, createToaster, type InboxItem, type Toast } from '../../src/main/notify';
 
 const item = (n: number): InboxItem => ({
   id: `n${n}`,
@@ -88,23 +88,49 @@ describe('inbox poller', () => {
   });
 });
 
+describe('inbox service', () => {
+  it('signing out dismisses the toasts of the signed-out user', () => {
+    const closeToasts = vi.fn();
+    const inbox = createInboxService({ getClient: () => null, branchId: 'b1', show: () => {}, closeToasts });
+    inbox.signedIn();
+    expect(closeToasts).not.toHaveBeenCalled();
+    inbox.signedOut();
+    expect(closeToasts).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('toaster', () => {
   function fakeNotification() {
-    const made: { options: { title: string; body: string }; shown: boolean; click: () => void }[] = [];
+    const made: {
+      options: { title: string; body: string };
+      shown: boolean;
+      closed: boolean;
+      click: () => void;
+      dismiss: () => void;
+    }[] = [];
     class Fake {
       static isSupported = () => true;
-      private handler: () => void = () => {};
+      private handlers: Record<string, () => void> = {};
       private rec: (typeof made)[number];
       constructor(options: { title: string; body: string }) {
-        this.rec = { options, shown: false, click: () => this.handler() };
+        this.rec = {
+          options,
+          shown: false,
+          closed: false,
+          click: () => this.handlers['click']?.(),
+          dismiss: () => this.handlers['close']?.(),
+        };
         made.push(this.rec);
       }
-      on(_event: 'click', cb: () => void) {
-        this.handler = cb;
+      on(event: 'click' | 'close', cb: () => void) {
+        this.handlers[event] = cb;
         return this;
       }
       show() {
         this.rec.shown = true;
+      }
+      close() {
+        this.rec.closed = true;
       }
     }
     return { Fake, made };
@@ -128,6 +154,35 @@ describe('toaster', () => {
     expect(made[0]!.options.title).toBe('7 new');
     made[0]!.click();
     expect(opened).toEqual([null]);
+  });
+
+  it('closeAll closes every toast still on screen and forgets them', () => {
+    const { Fake, made } = fakeNotification();
+    const show = createToaster({ Notification: Fake, summaryTitle: (n) => `${n} new`, onOpen: () => {} });
+    show({ kind: 'item', item: item(1) });
+    show({ kind: 'item', item: item(2) });
+    show({ kind: 'summary', count: 5 });
+    show.closeAll();
+    expect(made.map((m) => m.closed)).toEqual([true, true, true]);
+    show({ kind: 'item', item: item(3) });
+    show.closeAll();
+    expect(made.map((m) => m.closed)).toEqual([true, true, true, true]);
+    // Nothing is left to close a second time.
+    made.forEach((m) => (m.closed = false));
+    show.closeAll();
+    expect(made.map((m) => m.closed)).toEqual([false, false, false, false]);
+  });
+
+  it('a toast the user clicked or dismissed is no longer held', () => {
+    const { Fake, made } = fakeNotification();
+    const show = createToaster({ Notification: Fake, summaryTitle: (n) => `${n} new`, onOpen: () => {} });
+    show({ kind: 'item', item: item(1) });
+    show({ kind: 'item', item: item(2) });
+    show({ kind: 'item', item: item(3) });
+    made[0]!.click();
+    made[1]!.dismiss();
+    show.closeAll();
+    expect(made.map((m) => m.closed)).toEqual([false, false, true]);
   });
 
   it('shows nothing where notifications are not supported', () => {

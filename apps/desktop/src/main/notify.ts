@@ -78,8 +78,9 @@ export function createInboxPoller({ list, show, intervalMs = POLL_INTERVAL_MS }:
 
 /** The part of Electron's Notification class the toaster uses (a fake in the tests). */
 export interface NotificationLike {
-  on(event: 'click', cb: () => void): unknown;
+  on(event: 'click' | 'close', cb: () => void): unknown;
   show(): void;
+  close(): void;
 }
 export interface NotificationCtor {
   new (options: { title: string; body: string }): NotificationLike;
@@ -93,16 +94,38 @@ export interface ToasterDeps {
   onOpen(id: string | null): void;
 }
 
-export function createToaster({ Notification, summaryTitle, onOpen }: ToasterDeps): (toast: Toast, lang?: Lang) => void {
-  return (toast, lang = 'en') => {
-    if (!Notification.isSupported()) return;
-    const n =
-      toast.kind === 'item'
-        ? new Notification({ title: toast.item.title, body: toast.item.body })
-        : new Notification({ title: summaryTitle(toast.count, lang), body: '' });
-    n.on('click', () => onOpen(toast.kind === 'item' ? toast.item.id : null));
-    n.show();
-  };
+export type Toaster = ((toast: Toast, lang?: Lang) => void) & {
+  /** Closes the toasts still on screen (a sign-out must not leave them in the Action Center of a shared PC). */
+  closeAll(): void;
+};
+
+export function createToaster({ Notification, summaryTitle, onOpen }: ToasterDeps): Toaster {
+  // Held so they can be closed; a toast leaves the set when it is clicked or closed.
+  const shown = new Set<NotificationLike>();
+  const toaster: Toaster = Object.assign(
+    (toast: Toast, lang: Lang = 'en') => {
+      if (!Notification.isSupported()) return;
+      const n =
+        toast.kind === 'item'
+          ? new Notification({ title: toast.item.title, body: toast.item.body })
+          : new Notification({ title: summaryTitle(toast.count, lang), body: '' });
+      n.on('click', () => {
+        shown.delete(n);
+        onOpen(toast.kind === 'item' ? toast.item.id : null);
+      });
+      n.on('close', () => shown.delete(n));
+      shown.add(n);
+      n.show();
+    },
+    {
+      closeAll() {
+        const open = [...shown];
+        shown.clear();
+        for (const n of open) n.close();
+      },
+    },
+  );
+  return toaster;
 }
 
 type Api = {
@@ -119,6 +142,8 @@ export interface InboxServiceDeps {
   branchId: string;
   /** Receives the toasts with the signed-in user's language; main builds it from createToaster and the window. */
   show(toast: Toast, lang: Lang): void;
+  /** Dismisses the toasts already shown; called on every sign-out. */
+  closeToasts?(): void;
   intervalMs?: number;
   now?: () => Date;
 }
@@ -160,7 +185,10 @@ export function createInboxService(deps: InboxServiceDeps): InboxService {
 
   return {
     signedIn: () => poller.start((deps.now?.() ?? new Date()).toISOString()),
-    signedOut: () => poller.stop(),
+    signedOut: () => {
+      poller.stop();
+      deps.closeToasts?.();
+    },
     async unreadCount() {
       const client = api();
       if (!client) return problemResult(401, 'UNAUTHENTICATED');

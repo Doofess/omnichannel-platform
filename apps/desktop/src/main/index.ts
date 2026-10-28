@@ -96,21 +96,23 @@ if (!app.requestSingleInstanceLock()) {
     auth = service;
 
     // A click on a Windows notification brings the window forward, then tells the renderer which item to open.
+    const toaster = createToaster({
+      Notification,
+      summaryTitle,
+      onOpen: (id) => {
+        if (main && !main.isDestroyed()) {
+          if (main.isMinimized()) main.restore();
+          main.show();
+          main.focus();
+        }
+        send(CHANNELS.inboxOpen, id);
+      },
+    });
     inbox = createInboxService({
       getClient: () => service.client(),
       branchId: config.pilotBranchId,
-      show: createToaster({
-        Notification,
-        summaryTitle,
-        onOpen: (id) => {
-          if (main && !main.isDestroyed()) {
-            if (main.isMinimized()) main.restore();
-            main.show();
-            main.focus();
-          }
-          send(CHANNELS.inboxOpen, id);
-        },
-      }),
+      show: toaster,
+      closeToasts: () => toaster.closeAll(),
     });
 
     registerWindowIpc();
