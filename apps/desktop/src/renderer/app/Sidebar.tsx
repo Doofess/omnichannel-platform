@@ -1,5 +1,5 @@
 import { useT } from './Providers';
-import { SECTIONS, SECTION_LABEL, type Section } from './routes';
+import { SECTION_LABEL, sectionsFor, type Section } from './routes';
 
 const MAX_BADGE = 99;
 
@@ -7,10 +7,13 @@ export function Sidebar({
   section,
   onSection,
   unread = 0,
+  role,
 }: {
   section: Section;
   onSection: (s: Section) => void;
   unread?: number | undefined;
+  /** The acting role: it decides which sections show. */
+  role?: string | null | undefined;
 }) {
   const t = useT();
   return (
@@ -18,7 +21,7 @@ export function Sidebar({
       {/* Windows draws the caption buttons on the right; in Hebrew that is this column, so shell.css reserves room. */}
       <div className="sidebar-head" />
       <nav className="nav" aria-label={t('shell.nav.label')}>
-        {SECTIONS.map((s) => (
+        {sectionsFor(role).map((s) => (
           <button
             key={s}
             type="button"

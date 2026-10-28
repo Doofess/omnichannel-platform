@@ -72,6 +72,29 @@ describe('shell layout', () => {
   });
 });
 
+describe('desk section', () => {
+  const navLabels = (role: 'receptionist' | 'manager' | 'trainer' | 'consultant' | null | undefined) => {
+    const host = render(
+      <Providers me={en}>
+        <Shell section="calendar" onSection={() => {}} role={role}>
+          <p>content</p>
+        </Shell>
+      </Providers>,
+    );
+    const labels = [...host.querySelectorAll('nav button')].map((b) => b.textContent);
+    cleanup();
+    return labels;
+  };
+
+  it('shows for a receptionist and a manager, not for a trainer, a consultant or no role', () => {
+    expect(navLabels('receptionist')).toContain('Home');
+    expect(navLabels('manager')).toContain('Home');
+    expect(navLabels('trainer')).not.toContain('Home');
+    expect(navLabels('consultant')).not.toContain('Home');
+    expect(navLabels(undefined)).not.toContain('Home');
+  });
+});
+
 describe('theme', () => {
   it('follows the OS and tells the title bar', () => {
     const { setTitleBarTheme } = installBridge();

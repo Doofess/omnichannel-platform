@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
-import { installApi } from './calendar/fakeApi';
+import { appt, installApi } from './calendar/fakeApi';
 import { cleanup, click, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from './helpers';
 
 beforeEach(() => {
@@ -91,5 +91,47 @@ describe('signed-in window', () => {
     await click(host.querySelector('[data-acting-role="trainer"]'));
     await navTo('Calendar');
     await vi.waitFor(() => expect(calendarRoles().at(-1)).toBe('trainer'));
+  });
+
+  it('the desk follows the acting role and leaves for the calendar when the role no longer has it', async () => {
+    localStorage.clear(); // the previous test chose trainer for this account
+    const roles = ['trainer', 'receptionist'];
+    const { host, call } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.settings = {
+      idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
+      setIdleMinutes: vi.fn(),
+    };
+    const navTo = async (label: string) => {
+      const item = [...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes(label));
+      await click(item);
+    };
+    await navTo('Home');
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Home');
+    expect(host.querySelector('.desk')).not.toBeNull();
+    await navTo('Account');
+    await click(host.querySelector('[data-acting-role="trainer"]'));
+    expect([...host.querySelectorAll('nav button')].map((b) => b.textContent)).not.toContain('Home');
+    await navTo('Calendar');
+    expect(host.querySelector('.desk')).toBeNull();
+    expect(call.mock.calls.some(([m]) => m === 'listDeskRequests')).toBe(true);
+  });
+
+  it('a row of the desk list opens the calendar on that appointment', async () => {
+    localStorage.clear();
+    const { host } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['receptionist'], staff_id: 's1' }] });
+    const a = appt(new Date().toISOString(), new Date(Date.now() + 3_600_000).toISOString());
+    const w = (window as unknown as { desktop: { api: { call: (...x: unknown[]) => unknown } } }).desktop.api;
+    const base = w.call;
+    w.call = async (m: unknown, ...rest: unknown[]) => (m === 'calendar' ? { ok: true, data: [a] } : base(m, ...rest));
+    const navTo = async (label: string) => click([...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes(label)));
+    await navTo('Home');
+    await vi.waitFor(async () => {
+      await flush(1);
+      if (!host.querySelector(`[data-testid="desk-appt-${a.id}"]`)) throw new Error('row not shown');
+    });
+    await click(host.querySelector(`[data-testid="desk-appt-${a.id}"]`));
+    expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Calendar');
+    expect(host.querySelector('.desk')).toBeNull();
+    expect(host.querySelector('.detail, [data-detail-pane], aside.cal-detail, .cal-body > :last-child')?.textContent).toContain(a.member.display_name);
   });
 });

@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DeskRequestItem } from '@omni/api-contract';
+import { dayRange, todayLocal } from '@omni/client-core';
+import { Providers } from '../../src/renderer/app/Providers';
+import { DeskPage } from '../../src/renderer/desk/DeskPage';
+import { buttonByText, cleanup, click, render, stubMatchMedia } from './helpers';
+import { appt, flush, installApi, type Handler } from './calendar/fakeApi';
+
+const en = { language: 'en', form_of_address: null } as const;
+const he = { language: 'he', form_of_address: null } as const;
+
+const item = (over: Partial<DeskRequestItem> = {}): DeskRequestItem => ({
+  id: 'R1',
+  phone_e164: '+972501234567',
+  requested_at: '2026-10-28T07:00:00Z',
+  reference: '4821',
+  member: { id: 'M1', display_name: 'Dana Levi' },
+  staff: null,
+  version: 3,
+  ...over,
+});
+
+function mount(handlers: Record<string, Handler>, role: 'receptionist' | 'manager' = 'receptionist', me: typeof en | typeof he = en) {
+  const call = installApi({ calendar: () => [], listDeskRequests: () => ({ items: [] }), ...handlers });
+  const onOpen = vi.fn();
+  const host = render(
+    <Providers me={me}>
+      <DeskPage branchId="b1" role={role} onOpenAppointment={onOpen} />
+    </Providers>,
+  );
+  return { host, call, onOpen };
+}
+const callsOf = (call: ReturnType<typeof installApi>, name: string) => call.mock.calls.filter((c) => c[0] === name);
+const must = <T,>(v: T | null | undefined, what: string): T => {
+  if (v === null || v === undefined) throw new Error(`${what} not found`);
+  return v;
+};
+const dialog = () => document.querySelector('dialog');
+
+beforeEach(() => {
+  stubMatchMedia(() => false);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-28T08:00:00Z'));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("today's list", () => {
+  it("lists the branch's appointments of today like the phone's DeskToday", async () => {
+    const a = appt('2026-10-28T07:00:00Z', '2026-10-28T08:00:00Z', { partner_display_name: 'Sam Partner' });
+    const b = appt('2026-10-28T09:00:00Z', '2026-10-28T10:00:00Z', { status: 'cancelled', provider: { staff_id: 'S2', display_name: 'Eli', kind: 'trainer' } });
+    const { host, call } = mount({ calendar: () => [a, b] });
+    await flush();
+    expect(callsOf(call, 'calendar')[0]).toEqual(['calendar', 'b1', 'receptionist', dayRange(todayLocal())]);
+    expect(host.textContent).toContain('Today at the branch');
+    const rows = [...host.querySelectorAll('[data-testid^="desk-appt-"]')].map((r) => r.textContent ?? '');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('09:00–10:00');
+    expect(rows[0]).toContain('Personal session');
+    expect(rows[0]).toContain(`${a.member.display_name} + Sam Partner`);
+    expect(rows[0]).toContain('Dana');
+    expect(rows[1]).toContain('Eli');
+    expect(rows[1]).toContain('Cancelled');
+  });
+
+  it('an empty day shows the phone copy', async () => {
+    const { host } = mount({});
+    await flush();
+    expect(host.textContent).toContain('No appointments at the branch today');
+  });
+
+  it('opening a row hands that appointment to the calendar', async () => {
+    const a = appt('2026-10-28T07:00:00Z', '2026-10-28T08:00:00Z');
+    const { host, onOpen } = mount({ calendar: () => [a] });
+    await flush();
+    await click(host.querySelector(`[data-testid="desk-appt-${a.id}"]`));
+    expect(onOpen).toHaveBeenCalledWith(a);
+  });
+
+  it('"Book an appointment" opens the book dialog', async () => {
+    const { host } = mount({ appointmentTypes: () => [], providers: () => [] });
+    await flush();
+    expect(dialog()).toBeNull();
+    await click(buttonByText(host, 'Book an appointment'));
+    expect(dialog()).not.toBeNull();
+  });
+});
+
+describe('desk approvals', () => {
+  it('shows the phone copy when nobody waits', async () => {
+    const { host } = mount({});
+    await flush();
+    expect(host.textContent).toContain('No one is waiting for approval.');
+  });
+
+  it('lists a request with name, reference and phone, and a Staff badge for staff', async () => {
+    const { host } = mount({ listDeskRequests: () => ({ items: [item(), item({ id: 'R2', member: null, staff: { id: 'S9', display_name: 'Ron Staff' } })] }) });
+    await flush();
+    expect(host.textContent).toContain('Dana Levi');
+    expect(host.textContent).toContain('4821');
+    expect(host.textContent).toContain('+972501234567');
+    expect(host.querySelector('[data-testid="desk-staff-badge-R2"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="desk-staff-badge-R1"]')).toBeNull();
+  });
+
+  it('approve asks for the in-person check first and sends approveDeskRequest once', async () => {
+    let items = [item()];
+    const approve = vi.fn(() => ({ state: 'approved' }));
+    const { host, call } = mount({ listDeskRequests: () => ({ items }), approveDeskRequest: approve });
+    await flush();
+    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    expect(approve).not.toHaveBeenCalled();
+    const d = must(dialog(), 'confirm dialog');
+    expect(d.textContent).toContain('Check their ID and that their screen shows');
+    expect(d.textContent).toContain('4821');
+    items = [];
+    const ok = must(buttonByText(d, 'Continue'), 'confirm button');
+    await click(ok);
+    await click(ok);
+    expect(callsOf(call, 'approveDeskRequest')).toHaveLength(1);
+    const args = callsOf(call, 'approveDeskRequest')[0]!;
+    expect(args.slice(1, 5)).toEqual(['b1', 'R1', { member_id: 'M1', staff_id: null }, 'receptionist']);
+    expect(args[5]).toEqual({ idempotencyKey: expect.any(String) });
+  });
+
+  it('a manager acts as manager', async () => {
+    const approve = vi.fn(() => ({ state: 'approved' }));
+    const { host, call } = mount({ listDeskRequests: () => ({ items: [item()] }), approveDeskRequest: approve }, 'manager');
+    await flush();
+    expect(callsOf(call, 'listDeskRequests')[0]).toEqual(['listDeskRequests', 'b1', 'manager']);
+    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    expect(callsOf(call, 'approveDeskRequest')[0]![4]).toBe('manager');
+  });
+
+  it('decline sends declineDeskRequest after a confirmation', async () => {
+    const decline = vi.fn(() => ({ state: 'declined' }));
+    const { host, call } = mount({ listDeskRequests: () => ({ items: [item()] }), declineDeskRequest: decline });
+    await flush();
+    await click(host.querySelector('[data-testid="desk-decline-R1"]'));
+    expect(decline).not.toHaveBeenCalled();
+    expect(must(dialog(), 'dialog').textContent).toContain('Decline this request?');
+    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    const args = callsOf(call, 'declineDeskRequest')[0]!;
+    expect(args.slice(1, 4)).toEqual(['b1', 'R1', 'receptionist']);
+    expect(callsOf(call, 'declineDeskRequest')).toHaveLength(1);
+  });
+
+  it('an answered request leaves the list', async () => {
+    let items = [item(), item({ id: 'R2', reference: '9999', member: { id: 'M2', display_name: 'Noa Cohen' } })];
+    const { host } = mount({
+      listDeskRequests: () => ({ items }),
+      approveDeskRequest: () => {
+        items = items.filter((i) => i.id !== 'R1');
+        return { state: 'approved' };
+      },
+    });
+    await flush();
+    expect(host.textContent).toContain('Dana Levi');
+    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    await flush();
+    expect(host.textContent).not.toContain('Dana Levi');
+    expect(host.textContent).toContain('Noa Cohen');
+    expect(dialog()).toBeNull();
+  });
+
+  it('a request someone else answered shows the failure and re-reads the list', async () => {
+    let items = [item()];
+    const { host, call } = mount({
+      listDeskRequests: () => ({ items }),
+      approveDeskRequest: () => {
+        items = [];
+        return { ok: false, problem: { status: 409, code: 'DESK_REQUEST_CLOSED', fieldErrors: [] } };
+      },
+    });
+    await flush();
+    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    await click(buttonByText(must(dialog(), 'dialog'), 'Continue'));
+    await flush();
+    expect(callsOf(call, 'listDeskRequests')).toHaveLength(2);
+    expect(host.querySelectorAll('.desk-request')).toHaveLength(0);
+    expect(must(dialog(), 'dialog').textContent).toContain('This request is no longer open.');
+  });
+
+  it('speaks Hebrew', async () => {
+    const { host } = mount({}, 'receptionist', he);
+    await flush();
+    expect(host.textContent).toContain('היום בסניף');
+    expect(host.textContent).toContain('אין כרגע בקשות שממתינות לאישור.');
+  });
+});

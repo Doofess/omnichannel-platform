@@ -52,6 +52,7 @@ export function CalendarPage({
   initialDay,
   ownStaffId,
   accountId,
+  openAppointment,
 }: {
   branchId: string;
   roles: readonly ActingRole[];
@@ -62,6 +63,8 @@ export function CalendarPage({
   ownStaffId?: string | undefined;
   /** The signed-in account: the chosen view is remembered per account on this PC. Nothing is stored without it. */
   accountId?: string | undefined;
+  /** An appointment to open on first show (from the desk's today list): its day, in the day view, with its details. */
+  openAppointment?: Appointment | null | undefined;
 }) {
   const { t, dir } = useLocale();
   const dateText = useDateText();
@@ -73,17 +76,17 @@ export function CalendarPage({
   // The view the person chose is remembered; opening a day from the week or the month shows the day view without
   // replacing that choice (as on the phone).
   const [remembered, remember] = useCalendarView(accountId);
-  const [drilled, setDrilled] = useState(false);
+  const [drilled, setDrilled] = useState(openAppointment != null);
   const view: View = drilled ? 'day' : remembered;
   const choose = (v: View) => {
     setDrilled(false);
     remember(v);
   };
-  const [day, setDay] = useState<PlainDate>(() => (initialDay ? parseDay(initialDay) : todayLocal()));
+  const [day, setDay] = useState<PlainDate>(() => (openAppointment ? localDate(openAppointment.starts_at) : initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(openAppointment?.id ?? null);
   const [booking, setBooking] = useState<{ initial?: BookInitial } | null>(null);
-  const [booked, setBooked] = useState<Appointment | null>(null);
+  const [booked, setBooked] = useState<Appointment | null>(openAppointment ?? null);
   // A block dropped on another start: the MoveDialog opens on it and re-reads the appointment before anything is sent.
   const [moving, setMoving] = useState<{ appt: Appointment; startsAt: string } | null>(null);
   const span = view === 'month' ? 'month' : view === 'list' ? 'list' : 'week';
