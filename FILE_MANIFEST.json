@@ -40,13 +40,13 @@
     },
     {
       "path": "apps/api/package.json",
-      "bytes": 616,
-      "sha256": "2752bb893db83c2dbe8a9f720a717d1ffe4e47a53370d1e3d2991e692c282dac"
+      "bytes": 656,
+      "sha256": "e1edca61ae26a2759465a0562708d0a4f200c58739f26f02ab7cff5857bbff26"
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 6414,
-      "sha256": "67ef037be959e729ef12601eb2dbb90fec0258a7a33419a04c89517ca00100af"
+      "bytes": 7172,
+      "sha256": "ec1a1ea4116ca2251c867f1e21d03094828d5c522df3ded238d4db37b3cfd24b"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -120,18 +120,18 @@
     },
     {
       "path": "apps/api/src/db/client.ts",
-      "bytes": 2403,
-      "sha256": "ad047259e82e15ed44167e0a76fd4321893b0e0914f4bb9e9d90b42d4b80462c"
+      "bytes": 3376,
+      "sha256": "e14f83e0729e18f8a38f8c47e3445e233077d1e3e955b02fe809b1410339304c"
     },
     {
       "path": "apps/api/src/dev.ts",
-      "bytes": 297,
-      "sha256": "55083479285e0248bc7d163e4e9a419f4b22acd34a015b3bef281994e7b7ad2b"
+      "bytes": 715,
+      "sha256": "4432dcae57da839b57b0dd44f7b10131f1bed0d8173d3e0f8f63cba5fae68cee"
     },
     {
       "path": "apps/api/src/env.ts",
-      "bytes": 3947,
-      "sha256": "17174ca4cf0881ebcb69d18a4705eaeda06c28650e3b957629e6646e7a86c88e"
+      "bytes": 4452,
+      "sha256": "2cfe1899dc600609c156eed69b7cff6c819327d22b7ef72fb34c935e23225582"
     },
     {
       "path": "apps/api/src/http/body.ts",
@@ -150,8 +150,8 @@
     },
     {
       "path": "apps/api/src/index.ts",
-      "bytes": 2842,
-      "sha256": "e7026cb201c54a86b6d093af8d48d0b19175e377081e7eb4470dc6caf1c15251"
+      "bytes": 3219,
+      "sha256": "8552556d4c483bcede5207789c1ddb57ec68cc07aa74016eb64c14ad051add5f"
     },
     {
       "path": "apps/api/src/notify/expo.ts",
@@ -220,8 +220,8 @@
     },
     {
       "path": "apps/api/src/routes/phone.ts",
-      "bytes": 7939,
-      "sha256": "b0adaaf315cc4a60600cc6e071ef1aae59d94dfc9f4267541c2efc27dc1c7afa"
+      "bytes": 6518,
+      "sha256": "01e7eacab67f6f7ba19ab2ae7b8f608cb7598e5fe0c664db24f5a48876b9a948"
     },
     {
       "path": "apps/api/src/routes/provider-availability.ts",
@@ -380,8 +380,8 @@
     },
     {
       "path": "apps/api/test/route-guard.test.ts",
-      "bytes": 2840,
-      "sha256": "98084d24c295e5771aa5f8b77817ef7f33ae5c7e867a6e82c9954b3c6946c815"
+      "bytes": 3184,
+      "sha256": "e5492eaaa094258aefda2c0166f1b54c14160e33144fad36f9996ee42a963d89"
     },
     {
       "path": "apps/api/test/session-registration.test.ts",
@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 7481,
-      "sha256": "e9e866e7d37bf9543f4da7f06bd8160bf4673ccb3da2c3854d5b44624b067e33"
+      "bytes": 10263,
+      "sha256": "0a8683f00ce097839de9d21ea3303aa60f98cabb6c175f88b4197d164b774580"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 202615,
-      "sha256": "713b31e87b0deaf0d2e1f1032ba3d9fa652b49c4130d5127734fc024891e63ff"
+      "bytes": 203057,
+      "sha256": "4af1c6d146cd251ae0e36857b1a565f262a2636e03cda18f7e36c401f0d4ecd4"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 2958,
-      "sha256": "f0b7e2001261f9bb14032d7e9da063cda948ca1fa0403d6a6921bdb33445fe66"
+      "bytes": 3019,
+      "sha256": "a172c3c154dbee7468b475863c59baab96fd6c08f06f2e28a9f3bbe055e7b84d"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -931,7 +931,7 @@
     {
       "path": "packages/booking-domain/test/errors.test.ts",
       "bytes": 2012,
-      "sha256": "f6501fdc2062db796a3b76c4d5527068a1cba4e90aae2691b04ed23ede8d74bc"
+      "sha256": "3e31981944431ab72cc065828f24a60be3c40132af322892ae7dc2e73eaeca22"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 511744,
-      "sha256": "1cb52ff54c8af6ecbe4f4bea1d70b621bda664990102d2c814edfd3ba249beda"
+      "bytes": 511827,
+      "sha256": "cec0343d5ed18060bec6fb2bf4c77c29c0fd2901cd6cb55f0619e999fe8263f8"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "apps/api/test/env.test.ts",
-      "bytes": 4199,
-      "sha256": "6acbedaccd00a3a67da646d9cd20bf5f0aa3b1fbb881e18e21a71d3e5542c02b"
+      "bytes": 5067,
+      "sha256": "f5de40ee3f132ef0c5d86a55011e10631cbc966e06f526ee7617f24f1c5f261b"
     },
     {
       "path": "apps/api/test/standing-occurrence.test.ts",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 25881,
-      "sha256": "d4d675a537a85479a7793577eb0dd31ae808cacc8e0fe8bda610ec020fbdce76"
+      "bytes": 27548,
+      "sha256": "51da8504e35bd3e813856051e5be51caee04e551ddec737b04da31fa993cf46e"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1930,8 +1930,8 @@
     },
     {
       "path": "packages/api-contract/src/index.ts",
-      "bytes": 315,
-      "sha256": "d955c32a4a5c211167612bbfd42bd74be45faea8ebb884d9e2566ef00725d6fe"
+      "bytes": 345,
+      "sha256": "2998c12e543259bf64372a239ab46192726224740c102b74e4c71e91b2cb9167"
     },
     {
       "path": "packages/api-contract/src/requests.ts",
@@ -1980,8 +1980,8 @@
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 19001,
-      "sha256": "03ccce07d225861a2408e648632f7302be3251d1aef2b398f5cca12ddb647582"
+      "bytes": 19878,
+      "sha256": "4fabb4915a1937346067408ddb506144b69aa1627a0fcbf475cd25fc6fb182f0"
     },
     {
       "path": "packages/strings/src/index.ts",
@@ -2025,8 +2025,8 @@
     },
     {
       "path": "apps/api/.env.op",
-      "bytes": 739,
-      "sha256": "086138e126d758e8a6bb72a7200d522357d0e8174a0e9439419b7044dbf4e921"
+      "bytes": 1009,
+      "sha256": "f0cc6ff0a1660bd2ff1f24b749e660268c58d9a0ce75123d99e2efeb23497cbf"
     },
     {
       "path": "apps/api/src/routes/desk-verification.ts",
@@ -2060,8 +2060,8 @@
     },
     {
       "path": "apps/api/test/whatsapp-sender.test.ts",
-      "bytes": 6379,
-      "sha256": "f5e869925f248d3eea72822e15c26d0939393530fa8abe87422328f5486a2070"
+      "bytes": 6460,
+      "sha256": "00434ebfc62663a0f3b470776c9e86dfff7e281675d31d507142ef26cfe27045"
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/desk-pending.tsx",

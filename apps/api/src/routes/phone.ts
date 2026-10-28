@@ -16,44 +16,8 @@ import {
 } from '../verification/challenges.js';
 import type { CodeLocale } from '../verification/code-sender.js';
 import { codeDigest, codeMatches, unguessable } from '../verification/codes.js';
+import { atLeast, sendQuietly } from '../verification/send.js';
 import { ISSUE_COMMIT_MARGIN_MS, ISSUE_RESPONSE_FLOOR_MS, ISSUE_SEND_DEADLINE_MS } from '../verification/limits.js';
-
-/**
- * Waits for a code send for at most `deadlineMs`. A failure or a timeout is logged, never answered (D181): an error
- * only a registered number can produce would tell the caller that the number is registered. The user resends.
- */
-async function sendQuietly(send: Promise<void>, deadlineMs: number): Promise<void> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<'late'>((resolve) => {
-    timer = setTimeout(() => resolve('late'), Math.max(0, deadlineMs));
-  });
-  const outcome = send.then(
-    () => 'sent' as const,
-    (err: unknown) => {
-      const code = err instanceof DomainError ? err.code : 'UNEXPECTED';
-      console.error(JSON.stringify({ level: 'error', event: 'code_send_failed', code }));
-      return 'failed' as const;
-    },
-  );
-  try {
-    if ((await Promise.race([outcome, late])) === 'late') {
-      console.error(JSON.stringify({ level: 'error', event: 'code_send_slow', deadline_ms: deadlineMs }));
-    }
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Runs `fn`, then waits until `ms` have passed since `started`, whether it returned or threw. The wait comes after the
- * transaction has finished, so no connection is held while waiting. */
-async function atLeast<T>(started: number, ms: number, fn: () => Promise<T>): Promise<T> {
-  try {
-    return await fn();
-  } finally {
-    const rest = ms - (performance.now() - started);
-    if (rest > 0) await new Promise((resolve) => setTimeout(resolve, rest));
-  }
-}
 
 /**
  * Attaching a phone number to the account. The API generates the code, stores only its keyed digest on the challenge

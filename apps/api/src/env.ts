@@ -35,6 +35,9 @@ const EnvSchema = z
     STORAGE_MODE: z.enum(['supabase', 'memory', 'disabled']).default('disabled'),
     // Server-only Supabase secret key (never sent to a client). Required when STORAGE_MODE=supabase.
     STORAGE_SECRET_KEY: z.string().optional(),
+    // Server-only Supabase secret key (never sent to a client): mints desktop quick sign-in sessions (plan 23). Required
+    // unless VERIFY_MODE=disabled.
+    SUPABASE_SECRET_KEY: z.string().optional(),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
@@ -51,6 +54,13 @@ const EnvSchema = z
           message: `VERIFY_CODE_KEY (base64 of at least 32 bytes) is required when VERIFY_MODE=${e.VERIFY_MODE}`,
         });
       }
+    }
+    if (e.VERIFY_MODE !== 'disabled' && (e.SUPABASE_SECRET_KEY === undefined || e.SUPABASE_SECRET_KEY === '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SUPABASE_SECRET_KEY'],
+        message: `SUPABASE_SECRET_KEY is required when VERIFY_MODE=${e.VERIFY_MODE}`,
+      });
     }
     if (e.VERIFY_MODE === 'whatsapp') {
       for (const name of ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_TEMPLATE_NAME'] as const) {

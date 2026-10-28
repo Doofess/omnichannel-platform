@@ -16,6 +16,11 @@ import {
   DeskDecision,
   DeskRequestList,
   DeskRequestOpened,
+  DesktopChallengeIssued,
+  DesktopCodeVerified,
+  DesktopDeviceIssued,
+  DesktopQuickSession,
+  DesktopRevoked,
   DeskRequestWithdrawn,
   Me,
   Member,
@@ -165,6 +170,8 @@ interface CallOpts {
   role?: ActingRole;
   mutating?: boolean;
   query?: string;
+  /** Sends no authorization header, even when getAccessToken has a token (the desktop device-token routes). */
+  public?: boolean;
 }
 
 export function createApiClient(o: ApiClientOptions) {
@@ -186,7 +193,7 @@ export function createApiClient(o: ApiClientOptions) {
   async function call(method: string, path: string, schema: z.ZodType, opts: CallOpts = {}): Promise<unknown> {
     const route = `${method} /api/v1${path}`;
     const headers: Record<string, string> = { accept: 'application/json' };
-    const token = await o.getAccessToken();
+    const token = opts.public === true ? null : await o.getAccessToken();
     if (token) headers.authorization = `Bearer ${token}`;
     if (opts.role) headers['x-acting-role'] = opts.role;
     if (opts.mutating) headers['idempotency-key'] = opts.mutation?.idempotencyKey ?? makeKey();
@@ -311,6 +318,26 @@ export function createApiClient(o: ApiClientOptions) {
       post('/auth/phone-challenges', PhoneChallengeIssued, b, m),
     verifyPhoneChallenge: (id: string, b: PhoneVerifyBody, m?: Mutation) =>
       post(`/auth/phone-challenges/${encodeURIComponent(id)}/verify`, PhoneVerified, b, m),
+    // Desktop sign-in (plan 23). The first three act on the signed-in session; the last three are public and send no
+    // authorization header: the device token in the body is the credential, and none of them is recorded for idempotency.
+    desktopStartCode: (locale: 'he' | 'en', m?: Mutation) =>
+      post('/auth/desktop/sign-in-challenges', DesktopChallengeIssued, { locale }, m),
+    desktopVerifyCode: (id: string, code: string, m?: Mutation) =>
+      post(`/auth/desktop/sign-in-challenges/${encodeURIComponent(id)}/verify`, DesktopCodeVerified, { code }, m),
+    desktopIssueDevice: (installId: string) =>
+      one('POST', '/auth/desktop/devices', DesktopDeviceIssued, { body: { install_id: installId } }),
+    desktopQuickStart: (deviceToken: string, locale: 'he' | 'en') =>
+      one('POST', '/auth/desktop/quick-challenges', DesktopChallengeIssued, {
+        body: { device_token: deviceToken, locale },
+        public: true,
+      }),
+    desktopQuickSession: (deviceToken: string, challengeId: string, code: string) =>
+      one('POST', '/auth/desktop/quick-sessions', DesktopQuickSession, {
+        body: { device_token: deviceToken, challenge_id: challengeId, code },
+        public: true,
+      }),
+    desktopRevokeDevice: (deviceToken: string) =>
+      one('POST', '/auth/desktop/devices/revoke', DesktopRevoked, { body: { device_token: deviceToken }, public: true }),
     checkAdmission: (b: AdmissionCheckBody, m?: Mutation) => post('/me/admission-checks', AdmissionResult, b, m),
     openDeskRequest: (b: DeskRequestBody, m?: Mutation) => post('/auth/desk-verification', DeskRequestOpened, b, m),
     withdrawDeskRequest: (m?: Mutation) => post('/auth/desk-verification/withdraw', DeskRequestWithdrawn, {}, m),

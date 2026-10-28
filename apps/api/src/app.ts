@@ -14,6 +14,7 @@ import { bookingContactRoutes } from './routes/booking-contact.js';
 import { bookingReadRoutes } from './routes/booking-read.js';
 import { bookingWriteRoutes } from './routes/booking-write.js';
 import { deskRequestRoutes, deskStaffRoutes } from './routes/desk-verification.js';
+import { desktopAuthRoutes } from './routes/desktop-auth.js';
 import { deviceRoutes } from './routes/devices.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
@@ -28,6 +29,7 @@ import { providerAvailabilityRoutes } from './routes/provider-availability.js';
 import { standingSeriesRoutes } from './routes/standing-series.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
+import type { SessionMinter } from './auth/session-minter.js';
 import type { SessionInfo } from './auth/session.js';
 import type { ObjectStore } from './media/store.js';
 import type { CodeSender } from './verification/code-sender.js';
@@ -53,6 +55,8 @@ export interface AppDeps {
   codeIssueFloorMs?: number;
   /** Overrides ISSUE_SEND_DEADLINE_MS. */
   codeSendDeadlineMs?: number;
+  /** Mints a Supabase session for desktop quick sign-in (plan 23); without one that route answers TEMPORARILY_UNAVAILABLE. */
+  sessionMinter?: SessionMinter;
   /** The passkey boundary; without one every passkey route answers AUTH_METHOD_UNAVAILABLE. */
   passkey?: PasskeyProvider;
 }
@@ -62,7 +66,8 @@ export type AppEnv = { Variables: { requestId: string; session: SessionInfo; act
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * The public surface: GET /auth/configuration reads no token and returns only what a sign-in screen needs; the branch page
+ * The public surface: GET /auth/configuration reads no token and returns only what a sign-in screen needs; the three desktop
+ * quick sign-in routes take a device token in the body instead of a session; the branch page
  * (plan 16, D208) is the list of branches and one branch by id. A `:name` segment matches exactly one non-empty path
  * segment (the handler checks it is a uuid); nothing else under /public/ is open.
  */
@@ -70,6 +75,10 @@ export const PUBLIC_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'GET', path: '/api/v1/auth/configuration' },
   { method: 'GET', path: '/api/v1/public/branches' },
   { method: 'GET', path: '/api/v1/public/branches/:branch_id' },
+  // Desktop quick sign-in (plan 23): the remembered-device token in the body is the credential, not a session.
+  { method: 'POST', path: '/api/v1/auth/desktop/quick-challenges' },
+  { method: 'POST', path: '/api/v1/auth/desktop/quick-sessions' },
+  { method: 'POST', path: '/api/v1/auth/desktop/devices/revoke' },
 ];
 
 function matchesPattern(pattern: string, path: string): boolean {
@@ -111,6 +120,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1/operations', operationsRoutes(deps));
   app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
   app.route('/api/v1/auth/desk-verification', deskRequestRoutes(deps));
+  app.route('/api/v1/auth/desktop', desktopAuthRoutes(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
   app.route('/api/v1', configurationRoutes(deps));
   app.route('/api/v1', accountRoutes(deps));
