@@ -1,4 +1,4 @@
-import type { Availability } from '@omni/api-contract';
+import type { Availability, FreeWindow } from '@omni/api-contract';
 import { addDays, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from '@omni/client-core';
 import { startsByDay, type DaySlot } from '@omni/client-core/slots';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -20,6 +20,10 @@ type Props = {
   onChange: (startsAt: string) => void;
   initialDate?: PlainDate;
   excludeAppointmentId?: string;
+  /** Asks for the week at `durationMinutes` (moving or handing off a session whose length is not the type's default). */
+  sendDuration?: boolean;
+  /** Offers only published time (a hand-off needs it); draft periods are left out. */
+  publishedOnly?: boolean;
   /**
    * Tells whether `value` is among the free starts of the shown week: null while that is not known (loading, no value,
    * or the value is on another week). A parent can hold its confirm button back on `false`.
@@ -35,7 +39,7 @@ const sundayOf = (d: PlainDate) => weekOf(d)[0]!;
  * otherwise on the first week with a free start in the next 30 days (phone `useFirstFreeWeek`); pressing a week, day
  * or time button ends that search. A `value` that is not among the free starts is not selected and gets a note.
  */
-export function TimePicker({ branchId, role, providerId, typeId, durationMinutes, value, onChange, initialDate, excludeAppointmentId, onValueFree }: Props) {
+export function TimePicker({ branchId, role, providerId, typeId, durationMinutes, value, onChange, initialDate, excludeAppointmentId, sendDuration, publishedOnly, onValueFree }: Props) {
   const t = useT();
   const dates = useDateText();
   const failureText = useFailureText();
@@ -47,7 +51,8 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
   const armed = useRef(initialDate === undefined && value === null);
 
   const days = useMemo(() => weekOf(weekStart), [weekStart]);
-  const inputs = `${branchId}|${role}|${providerId}|${typeId}|${excludeAppointmentId ?? ''}`;
+  const inputs = `${branchId}|${role}|${providerId}|${typeId}|${excludeAppointmentId ?? ''}|${sendDuration ? durationMinutes : ''}`;
+  const offered = (windows: FreeWindow[]) => (publishedOnly ? windows.filter((w) => w.state === 'published_locked') : windows);
   const key = `${inputs}|${weekStart.toString()}`;
 
   const query = (from: string, to: string) => ({
@@ -56,6 +61,7 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
     from,
     to,
     ...(excludeAppointmentId ? { exclude_appointment_id: excludeAppointmentId } : {}),
+    ...(sendDuration ? { duration_minutes: durationMinutes } : {}),
   });
 
   // The shown week.
@@ -82,7 +88,7 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
       if (!live || !armed.current) return;
       armed.current = false;
       if (!r.ok) return;
-      const first = [...startsByDay(r.data.free_windows, durationMinutes, Temporal.Now.instant()).keys()].sort()[0];
+      const first = [...startsByDay(offered(r.data.free_windows), durationMinutes, Temporal.Now.instant()).keys()].sort()[0];
       if (first === undefined) {
         setNoneSoon(true);
         return;
@@ -98,8 +104,8 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
 
   const loaded = data !== null && data.key === key;
   const byDay = useMemo(
-    () => (loaded ? startsByDay(data.availability.free_windows, durationMinutes, Temporal.Now.instant()) : new Map<string, DaySlot[]>()),
-    [data, loaded, durationMinutes],
+    () => (loaded ? startsByDay(offered(data.availability.free_windows), durationMinutes, Temporal.Now.instant()) : new Map<string, DaySlot[]>()),
+    [data, loaded, durationMinutes, publishedOnly], // eslint-disable-line react-hooks/exhaustive-deps -- `offered` only reads `publishedOnly`
   );
   const selectedDay = picked && days.some((d) => d.equals(picked)) ? picked : (days.find((d) => byDay.has(d.toString())) ?? null);
   const starts = selectedDay ? (byDay.get(selectedDay.toString()) ?? []) : [];

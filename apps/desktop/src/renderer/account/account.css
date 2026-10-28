@@ -72,3 +72,42 @@
       transform 140ms var(--ease-out);
   }
 }
+
+/* Appointment colours: one row per type, the colour it has now on the inline end. */
+.account-colours {
+  align-self: stretch;
+}
+.colour-list {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-s);
+}
+.colour-type {
+  inline-size: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-block-size: 44px;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+}
+.colour-type-name {
+  flex: 1;
+  font-weight: 600;
+}
+.colour-type-value {
+  color: var(--muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .colour-type:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}

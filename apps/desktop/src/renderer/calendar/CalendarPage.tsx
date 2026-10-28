@@ -88,6 +88,7 @@ export function CalendarPage({
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (booking) return; // a dialog is open: the keys belong to it
       const el = e.target;
+      if (el instanceof HTMLElement && el.closest('dialog')) return; // a dialog of the details pane owns its keys
       if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       if (e.key === forward) go(addDays(day, step));
       else if (e.key === back) go(addDays(day, -step));
@@ -120,6 +121,17 @@ export function CalendarPage({
     setBooked(a);
     setDay(localDate(a.starts_at));
     setOpenId(a.id);
+    reload();
+  };
+
+  // An action in the details pane changed the appointment (moved, handed off, cancelled, recoloured): read the calendar
+  // again, and follow the appointment to its week when it left this one.
+  const onChanged = (a?: Appointment) => {
+    if (a) {
+      setBooked(a);
+      const d = localDate(a.starts_at);
+      if (!days.some((x) => x.equals(d))) setDay(d);
+    }
     reload();
   };
 
@@ -168,7 +180,7 @@ export function CalendarPage({
             <WeekView days={days} {...gridProps} onDay={(d) => { setDay(d); setView('day'); setOpenId(null); }} />
           )}
         </div>
-        {open ? <DetailPane appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} /> : null}
+        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} /> : null}
       </div>
       {booking ? (
         <BookDialog

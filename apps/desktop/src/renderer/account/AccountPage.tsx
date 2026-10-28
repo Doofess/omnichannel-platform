@@ -7,6 +7,7 @@ import type { StaffRole } from '../app/actingRole';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { AppointmentColours } from './AppointmentColours';
 import { saveThemePreference } from './themePreference';
 import './account.css';
 
@@ -219,6 +220,8 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
           ))}
         </div>
       </div>
+
+      <AppointmentColours />
 
       <div className="account-group">
         {isManager ? (

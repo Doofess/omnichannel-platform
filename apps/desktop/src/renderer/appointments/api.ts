@@ -28,3 +28,4 @@ export const setAppointmentColour = (...a: Args<'setAppointmentColour'>) => api(
 export const listDeskRequests = (...a: Args<'listDeskRequests'>) => api().call('listDeskRequests', ...a);
 export const approveDeskRequest = (...a: Args<'approveDeskRequest'>) => api().call('approveDeskRequest', ...a);
 export const declineDeskRequest = (...a: Args<'declineDeskRequest'>) => api().call('declineDeskRequest', ...a);
+export const fetchMyColours = (...a: Args<'myColours'>) => api().call('myColours', ...a);

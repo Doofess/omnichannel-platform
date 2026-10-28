@@ -4,6 +4,7 @@ import type { Me } from '@omni/api-contract';
 import { Providers } from '../../src/renderer/app/Providers';
 import { AccountPage } from '../../src/renderer/account/AccountPage';
 import { cleanup, render, stubMatchMedia } from './helpers';
+import { installApi } from './calendar/fakeApi';
 
 const me = (role: string): Me =>
   ({
@@ -122,5 +123,46 @@ describe('account page', () => {
     expect(chips[0]!.textContent).toBe('Receptionist');
     act(() => chips[1]!.click());
     expect(setRole).toHaveBeenCalledWith('trainer');
+  });
+});
+
+describe('appointment colours', () => {
+  it('type colours list and save', async () => {
+    install();
+    let violet = false;
+    const call = installApi({
+      myColours: () => ({
+        types: [
+          {
+            appointment_type_id: 'T1',
+            kind: 'trainer_session',
+            name_he: 'אימון אישי',
+            name_en: 'Personal session',
+            colour: violet ? { key: 'violet', source: 'type' } : { key: 'blue', source: 'default' },
+          },
+        ],
+      }),
+      setTypeColour: () => {
+        violet = true;
+        return null;
+      },
+    });
+    const host = mount('trainer');
+    await flush();
+    const rowOf = () => host.querySelector<HTMLElement>('[data-type-colour="T1"]');
+    expect(host.textContent).toContain('Appointment colours');
+    expect(rowOf()!.textContent).toContain('Personal session');
+    expect(rowOf()!.textContent).toContain('Blue');
+    act(() => rowOf()!.click());
+    await flush();
+    const dialog = document.querySelector<HTMLDialogElement>('dialog[aria-label="Colour for this appointment type"]')!;
+    expect(dialog).not.toBeNull();
+    act(() => dialog.querySelector<HTMLElement>('[data-colour="violet"]')!.click());
+    await flush();
+    await flush();
+    expect(call.mock.calls.filter((c) => c[0] === 'setTypeColour').map((c) => c.slice(1))).toEqual([['T1', 'violet']]);
+    expect(call.mock.calls.filter((c) => c[0] === 'myColours').length).toBeGreaterThan(1); // the list was read again
+    expect(rowOf()!.textContent).toContain('Violet');
+    expect(document.querySelector('dialog[aria-label="Colour for this appointment type"]')).toBeNull();
   });
 });

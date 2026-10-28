@@ -431,3 +431,39 @@
 .tg-slots:focus-visible .tg-cursor {
   display: flex;
 }
+
+/* Detail pane actions: the colour row (a personal choice, D246), then the actions the server allows, one per line. */
+.detail-colour {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: 40px;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+}
+.detail-colour-dot {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+}
+.detail-colour-name {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.detail-actions,
+.detail-choose {
+  display: grid;
+  gap: var(--space-s);
+}
+@media (hover: hover) and (pointer: fine) {
+  .detail-colour:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}

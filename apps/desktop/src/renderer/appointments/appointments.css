@@ -226,3 +226,91 @@
   margin: 0;
   color: var(--muted);
 }
+
+/* Length stepper (Change duration): the steps are the same pill as the chips; the figure sits between them. */
+.length-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-l);
+}
+.length-step {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.length-step:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.length-value {
+  font-size: var(--step-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cancel: the return-the-workout choice is a plain checkbox row with a 44 px target. */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.check-row input {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--text);
+}
+
+/* Colour choices (appointment and type level): "default" first, then the six colours in a grid. A choice is a radio;
+   the checked one has a heavier border and a tick, so the state is never only a colour. */
+.colour-group {
+  display: grid;
+  gap: var(--space-s);
+}
+.colour-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-s);
+}
+.colour-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: 44px;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+}
+.colour-choice:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.colour-choice[aria-checked='true'] {
+  border: 2px solid var(--text);
+  padding-inline: calc(var(--space-m) - 1px);
+  font-weight: 700;
+}
+.colour-choice[aria-checked='true']::after {
+  content: '✓';
+  margin-inline-start: auto;
+}
+.colour-dot {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+}
+@media (hover: hover) and (pointer: fine) {
+  .colour-choice:hover:not(:disabled):not([aria-checked='true']) {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}
