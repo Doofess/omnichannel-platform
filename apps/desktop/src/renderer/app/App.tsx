@@ -18,6 +18,8 @@ import { AccountPage } from '../account/AccountPage';
 import { readThemePreference } from '../account/themePreference';
 import { DeskPage } from '../desk/DeskPage';
 import { CalendarPage } from '../calendar/CalendarPage';
+import { BranchPage } from '../branch/BranchPage';
+import { MembersPage } from '../members/MembersPage';
 import { InboxPage } from '../inbox/InboxPage';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -52,6 +54,7 @@ type ThemeChoice = { preference: ThemePreference; change: (p: ThemePreference) =
 function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; onMeChanged: () => Promise<Me | null> }) {
   const bridge = useBridge();
   const [section, setSection] = useState<Section>('calendar');
+  const [memberId, setMemberId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   // An appointment picked on the desk: the calendar opens on it, and is remounted for each pick.
   const [toOpen, setToOpen] = useState<Appointment | null>(null);
@@ -110,6 +113,8 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         openAppointment={toOpen}
       />
     );
+  else if (shown === 'members') page = <MembersPage selectedId={memberId} />;
+  else if (shown === 'branch') page = <BranchPage />;
   else if (shown === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
   else if (shown === 'account')
     page = (
@@ -130,6 +135,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         if (s === 'calendar') setToOpen(null);
         setSection(s);
       }}
+      onOpenMember={setMemberId}
       unread={unread}
       role={role}
     >

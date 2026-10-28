@@ -1,12 +1,14 @@
 import type { StringKey } from '@omni/strings';
 
 // Plan 2 adds more sections; each carries the catalog key of its label.
-export const SECTIONS = ['desk', 'calendar', 'inbox', 'account'] as const;
+export const SECTIONS = ['desk', 'calendar', 'members', 'branch', 'inbox', 'account'] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export const SECTION_LABEL: Record<Section, StringKey> = {
   desk: 'tabs.home',
   calendar: 'shell.nav.calendar',
+  members: 'members.title',
+  branch: 'tabs.branch',
   inbox: 'tabs.inbox',
   account: 'tabs.account',
 };
