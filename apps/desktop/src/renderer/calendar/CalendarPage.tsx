@@ -44,10 +44,13 @@ export function CalendarPage({
   branchId,
   roles,
   initialDay,
+  ownStaffId,
 }: {
   branchId: string;
   roles: readonly ActingRole[];
   initialDay?: string;
+  /** The caller's staff id at this branch, from `me`; the calendar reads the card for it only when absent. */
+  ownStaffId?: string | undefined;
 }) {
   const { t, dir } = useLocale();
   const dateText = useDateText();
@@ -60,7 +63,7 @@ export function CalendarPage({
   const [day, setDay] = useState<PlainDate>(() => (initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const { days, scoped, appts, providers, observances, failures } = useCalendar({ branchId, role: staffRole, day, providerId });
+  const { days, scoped, appts, providers, observances, failures } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId });
   const today = localDate(nowIso);
 
   const step = view === 'day' ? 1 : 7;

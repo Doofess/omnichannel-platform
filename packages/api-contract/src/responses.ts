@@ -25,6 +25,9 @@ export const MeBranch = z.object({
   member_id: z.string().optional(),
   member_active: z.boolean().optional(),
   staff_roles: z.array(open(STAFF_ROLES)),
+  // Present exactly when staff_roles is not empty; optional so an older server still parses.
+  staff_id: z.string().optional(),
+  staff_display_name: z.string().optional(),
 });
 export type MeBranch = z.output<typeof MeBranch>;
 

@@ -78,7 +78,8 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   }, [bridge]);
 
   let page: ReactNode = null;
-  if (section === 'calendar') page = <CalendarPage branchId={branchId} roles={roles} />;
+  const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
+  if (section === 'calendar') page = <CalendarPage branchId={branchId} roles={roles} ownStaffId={ownStaffId} />;
   else if (section === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
   else if (section === 'account')
     page = (

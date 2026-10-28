@@ -42,8 +42,8 @@ type Loaded<T> = { key: string; value: T } | null;
  * holidays. `providerId` null means all providers. A scoped role is held back until its own staff id is known, so it
  * never briefly shows other people's appointments.
  */
-export function useCalendar(opts: { branchId: string; role: ActingRole | null; day: PlainDate; providerId: string | null }) {
-  const { branchId, role, day, providerId } = opts;
+export function useCalendar(opts: { branchId: string; role: ActingRole | null; day: PlainDate; providerId: string | null; ownStaffId?: string | undefined }) {
+  const { branchId, role, day, providerId, ownStaffId } = opts;
   const scoped = isScoped(role);
   const days = useMemo(() => weekOf(day), [day.toString()]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = days[0]!.toString();
@@ -59,16 +59,16 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
 
   const cardKey = `${branchId}|${role}`;
   useEffect(() => {
-    if (!role || !scoped) return;
+    if (!role || !scoped || ownStaffId) return;
     const n = ++seq.current.card;
     void fetchMyCard(branchId, role).then((r) => {
       if (n !== seq.current.card) return;
       setFailure('card', failureOf(r));
       if (r.ok) setOwnId({ key: cardKey, value: r.data.staff_id });
     });
-  }, [cardKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cardKey, ownStaffId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const staffId = scoped ? (ownId?.key === cardKey ? ownId.value : null) : providerId;
+  const staffId = scoped ? (ownStaffId ?? (ownId?.key === cardKey ? ownId.value : null)) : providerId;
   const calendarKey = `${branchId}|${role}|${first}|${staffId ?? ''}`;
   const ready = role !== null && (!scoped || staffId !== null);
   useEffect(() => {

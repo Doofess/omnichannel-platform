@@ -251,10 +251,19 @@ export function createAuthService(deps: AuthDeps): AuthService {
 
   async function profileOf(s: Session): Promise<{ displayName: string; photoDataUrl: string | null }> {
     const fallback = { displayName: s.email ?? '', photoDataUrl: null };
+    let me: Awaited<ReturnType<Session['api']['me']>>;
     try {
-      const me = await s.api.me();
-      const role = defaultRole(rolesAt(me, config.pilotBranchId));
-      if (!role) return fallback;
+      me = await s.api.me();
+    } catch (error) {
+      logFailure('could not read me for the profile', error);
+      return fallback;
+    }
+    const role = defaultRole(rolesAt(me, config.pilotBranchId));
+    if (!role) return fallback;
+    // The branch entry names the staff member even when the card cannot be read.
+    const branchName = me.branches.find((b) => b.branch_id === config.pilotBranchId)?.staff_display_name;
+    const named = { displayName: branchName || fallback.displayName, photoDataUrl: null };
+    try {
       const card = await s.api.myCard(config.pilotBranchId, role);
       let photoDataUrl: string | null = null;
       if (card.photo && !card.photo_hidden) {
@@ -264,10 +273,10 @@ export function createAuthService(deps: AuthDeps): AuthService {
           logFailure('could not fetch the staff photo', error);
         }
       }
-      return { displayName: card.display_name, photoDataUrl };
+      return { displayName: branchName || card.display_name, photoDataUrl };
     } catch (error) {
       logFailure('could not read the staff card', error);
-      return fallback;
+      return named;
     }
   }
 
