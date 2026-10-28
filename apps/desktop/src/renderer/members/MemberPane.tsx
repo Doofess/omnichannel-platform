@@ -13,6 +13,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import type { StaffRole } from '../app/actingRole';
+import { CoupleRequestRow } from './CoupleRequestRow';
 import { MemberDialogs, type MemberAction } from './MemberDialogs';
 import { useMember, useStanding, useUpcoming } from './useMember';
 
@@ -103,9 +104,6 @@ export function MemberPane({
   const mine = (standing.series ?? []).filter((s) => s.member_id === member.id || s.partner_member_id === member.id);
   const ordered = [...mine.filter((s) => s.state === 'active'), ...mine.filter((s) => s.state !== 'active')];
 
-  const side = (name: string, answered: boolean, formOf: string | null) =>
-    t('partner.sideState', { name, state: tAbout(formOf, answered ? 'partner.answered' : 'partner.waiting') });
-
   return (
     <article className="mp" data-testid="member-pane">
       <header className="mp-head">
@@ -184,29 +182,7 @@ export function MemberPane({
             </button>
           </p>
         ) : request ? (
-          <div className="mp-block" data-testid="partner-request">
-            <h3 className="mp-title">{t('partner.pending')}</h3>
-            <p className="mp-line">{side(member.display_name, Boolean(request.this_answer), member.form_of_address)}</p>
-            <p className="mp-line">{side(request.other_display_name, Boolean(request.other_answer), request.other_form_of_address)}</p>
-            <p className="appt-note">{t('partner.expiresOn', { date: dates.long(localDate(request.expires_at)) })}</p>
-            {(role === 'receptionist' || role === 'manager') &&
-              [
-                { id: member.id, name: member.display_name, answered: Boolean(request.this_answer) },
-                { id: request.other_member_id, name: request.other_display_name, answered: Boolean(request.other_answer) },
-              ]
-                .filter((s) => !s.answered)
-                .map((s) => (
-                  <div key={s.id} className="mp-row">
-                    <Button onClick={ask({ kind: 'deskAnswer', request, memberId: s.id, answer: 'confirm' })}>{t('partner.deskConfirm', { name: s.name })}</Button>
-                    <Button onClick={ask({ kind: 'deskAnswer', request, memberId: s.id, answer: 'decline' })}>{t('partner.deskDecline', { name: s.name })}</Button>
-                  </div>
-                ))}
-            {canReassign ? (
-              <Button variant="danger" onClick={ask({ kind: 'withdrawRequest', request })}>
-                {t('partner.withdraw')}
-              </Button>
-            ) : null}
-          </div>
+          <CoupleRequestRow member={member} request={request} role={role} onAsk={setAction} />
         ) : (
           <p className="appt-note">{t('member.noPartner')}</p>
         )}

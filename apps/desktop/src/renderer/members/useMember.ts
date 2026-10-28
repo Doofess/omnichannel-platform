@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Appointment, Member, Package, StandingSeries } from '@omni/api-contract';
+import type { Appointment, Member, Package, Provider, StandingSeries } from '@omni/api-contract';
 import { failureOf, type Failure } from '../app/failure';
 import { fetchAppointments, fetchMember } from '../appointments/api';
 import { fetchProviders } from '../calendar/api';
@@ -107,4 +107,22 @@ export function useUpcoming(branchId: string, memberId: string, role: ActingRole
     };
   }, [branchId, memberId, role, member]);
   return { rows, failure };
+}
+
+/** The branch's providers, for the trainer and consultant pickers. Read once when the dialog opens. */
+export function useProviders(branchId: string, role: ActingRole) {
+  const [providers, setProviders] = useState<Provider[]>([]);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetchProviders(branchId, role).then((r) => {
+      if (!live) return;
+      setFailure(failureOf(r));
+      if (r.ok) setProviders(r.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [branchId, role]);
+  return { providers, failure };
 }

@@ -1,9 +1,15 @@
 import type { Member, Package, StandingSeries } from '@omni/api-contract';
 import { useLocale } from '../app/Providers';
 import { useFeedback } from '../ui/FeedbackDialog';
+import { ConsultantDialog } from '../appointments/ConsultantDialog';
 import { AddPackageDialog } from './AddPackageDialog';
+import { RequestDialog } from './CoupleRequestRow';
 import { ExtendExpiryDialog } from './ExtendExpiryDialog';
+import { LinkPartnerDialog } from './LinkPartnerDialog';
+import { ReassignDialog } from './ReassignDialog';
+import { UnlinkDialog } from './UnlinkDialog';
 import type { ActingRole } from './api';
+import { useProviders } from './useMember';
 
 type Request = NonNullable<Member['open_couple_request']>;
 
@@ -41,6 +47,13 @@ export type MemberDialogsProps = {
 export function MemberDialogs({ action, branchId, role, member, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
+  const finish = (title: string, lines?: string[]) => {
+    close();
+    reload();
+    success(title, lines);
+  };
+  // The role checks repeat the page's: trainer reassignment and couple changes are for consultants and managers.
+  const mayReassign = role === 'consultant' || role === 'manager';
   // Defence in depth: the page offers a personal package to consultants and managers only (a receptionist adds counselling).
   const mayAdd =
     action?.kind === 'addPackage' &&
@@ -77,6 +90,78 @@ export function MemberDialogs({ action, branchId, role, member, reload, close }:
           onClose={close}
         />
       ) : null}
+      {action?.kind === 'reassign' && mayReassign ? (
+        <ReassignDialog
+          branchId={branchId}
+          role={role}
+          member={member}
+          onConflict={reload}
+          onDone={(name) => finish(t('feedback.reassigned', { name }))}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === 'consultant' && role !== 'trainer' ? (
+        <ConsultantAction
+          branchId={branchId}
+          role={role}
+          member={member}
+          onConflict={reload}
+          onDone={(m) => finish(t('feedback.consultantChanged', { name: m.assigned_consultant?.display_name ?? '' }))}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === 'linkPartner' && mayReassign ? (
+        <LinkPartnerDialog
+          branchId={branchId}
+          role={role}
+          member={member}
+          onDone={() => finish(t('feedback.linkRequested'), [t('partner.window')])}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === 'unlink' && mayReassign ? (
+        <UnlinkDialog
+          branchId={branchId}
+          role={role}
+          member={member}
+          onConflict={reload}
+          onDone={() => finish(t('feedback.unlinked'))}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === 'withdrawRequest' || action?.kind === 'deskAnswer' ? (
+        <RequestDialog
+          branchId={branchId}
+          role={role}
+          member={member}
+          // The request as the page has it now, so a press after a VERSION_CONFLICT sends the new version.
+          request={member.open_couple_request?.id === action.request.id ? member.open_couple_request : action.request}
+          desk={action.kind === 'deskAnswer' ? { memberId: action.memberId, answer: action.answer } : undefined}
+          onConflict={reload}
+          onDone={() => finish(t(action.kind === 'deskAnswer' ? 'feedback.deskAnswered' : 'feedback.linkWithdrawn'))}
+          onClose={close}
+        />
+      ) : null}
     </>
   );
+}
+
+/** The consultant change reuses the calendar's dialog; it needs the branch's providers first. */
+function ConsultantAction({
+  branchId,
+  role,
+  member,
+  onConflict,
+  onDone,
+  onClose,
+}: {
+  branchId: string;
+  role: ActingRole;
+  member: Member;
+  onConflict: () => void;
+  onDone: (member: Member) => void;
+  onClose: () => void;
+}) {
+  const { providers } = useProviders(branchId, role);
+  return <ConsultantDialog open branchId={branchId} role={role} member={member} providers={providers} onConflict={onConflict} onDone={onDone} onClose={onClose} />;
 }

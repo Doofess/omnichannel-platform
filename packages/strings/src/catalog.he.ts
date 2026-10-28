@@ -392,6 +392,7 @@ export const he: Record<StringKey, HeEntry> = {
   'reassign.noteStanding': 'תורים קבועים עם המאמן הקודם ייעצרו.',
   'reassign.noteCouple': 'ההעברה תחול גם על בן/בת הזוג.',
   'reassign.confirm': 'אישור ההחלפה',
+  'reassign.summary': 'המאמן יוחלף מ{from} ל{to}. שני המאמנים יקבלו הודעה.',
   'partner.link': 'קישור כזוג',
   'partner.needTrainer': 'צריך קודם לשייך מאמן.',
   'partner.choose': 'אפשר לבחור בן/בת זוג.',

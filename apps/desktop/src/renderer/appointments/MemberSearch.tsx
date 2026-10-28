@@ -8,25 +8,30 @@ import './appointments.css';
 
 const DEBOUNCE_MS = 250;
 
-/** D098: an inactive member is listed, marked and cannot be picked. */
-const blocked = (m: Member) => !m.active || !m.bookable;
 
 /**
  * Finds the member to book for. An ARIA combobox over `members({ search })`: the typed text is sent 250 ms after the
- * last key (nothing is sent for empty text); Arrow keys move, Enter picks, Esc closes the list.
+ * last key (nothing is sent for empty text); Arrow keys move, Enter picks, Esc closes the list. `trainerId` narrows the
+ * list to that trainer's members. A member with a `disabledReason` is listed with that word and cannot be picked; by
+ * default that is an inactive member (D098).
  */
 export function MemberSearch({
   branchId,
   role,
   value,
   onChange,
+  trainerId,
+  disabledReason,
 }: {
   branchId: string;
   role: ActingRole;
   value: Member | null;
   onChange: (member: Member) => void;
+  trainerId?: string | null | undefined;
+  disabledReason?: ((m: Member) => string | null) | undefined;
 }) {
   const t = useT();
+  const reasonOf = disabledReason ?? ((m: Member) => (!m.active || !m.bookable ? t('appointments.memberInactive') : null));
   const failureText = useFailureText();
   const listId = useId();
   const [text, setText] = useState(value?.display_name ?? '');
@@ -52,7 +57,7 @@ export function MemberSearch({
       setFailure(null);
       return;
     }
-    void fetchMembers(branchId, role, { search }).then((r) => {
+    void fetchMembers(branchId, role, { search, ...(trainerId ? { assigned_trainer_id: trainerId } : {}) }).then((r) => {
       if (mine !== seq.current) return;
       setFailure(failureOf(r));
       setMembers(r.ok ? r.data.data : []);
@@ -62,10 +67,10 @@ export function MemberSearch({
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, search]);
+  }, [branchId, role, search, trainerId]);
 
   const pick = (m: Member) => {
-    if (blocked(m)) return;
+    if (reasonOf(m) !== null) return;
     echo.current = m.display_name.trim();
     setText(m.display_name);
     setOpen(false);
@@ -118,7 +123,8 @@ export function MemberSearch({
       <ul id={listId} role="listbox" className="member-list" hidden={!open || members === null}>
         {members !== null && list.length === 0 && !failure ? <li className="member-empty">{t('appointments.noMembers')}</li> : null}
         {list.map((m, i) => {
-          const off = blocked(m);
+          const reason = reasonOf(m);
+          const off = reason !== null;
           return (
             <li
               key={m.id}
@@ -135,7 +141,7 @@ export function MemberSearch({
               <bdi dir="ltr" className="member-phone">
                 {m.phone_e164}
               </bdi>
-              {off ? <span className="member-tag">{t('appointments.memberInactive')}</span> : null}
+              {off ? <span className="member-tag">{reason}</span> : null}
               {!off && m.credit ? <span className="member-tag">{t('appointments.workoutsLeft', { n: m.credit.available })}</span> : null}
             </li>
           );
