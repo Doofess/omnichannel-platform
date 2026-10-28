@@ -34,7 +34,14 @@ function services() {
   const api = { call: vi.fn(async () => ok) };
   const settings = { idleMinutes: vi.fn(() => 15), setIdleMinutes: vi.fn(async () => ({ ok: true, data: 30 })) };
   const inbox = { unreadCount: vi.fn(async () => ({ ok: true, data: 3 })) };
-  const media = { image: vi.fn(async () => ({ ok: true, data: 'data:image/png;base64,AA' })), file: vi.fn(async () => ok) };
+  const media = {
+    image: vi.fn(async () => ({ ok: true, data: 'data:image/png;base64,AA' })),
+    file: vi.fn(async () => ok),
+    choose: vi.fn(async () => ok),
+    fromBytes: vi.fn(async () => ok),
+    upload: vi.fn(async () => ({ ok: true, data: { media_id: 'm1' } })),
+    discard: vi.fn(),
+  };
   return { auth, api, settings, inbox, media } as unknown as BridgeServices & {
     auth: typeof auth;
     api: typeof api;
@@ -76,6 +83,10 @@ describe('bridge ipc', () => {
     expect(s.inbox.unreadCount).not.toHaveBeenCalled();
     expect(s.media.image).not.toHaveBeenCalled();
     expect(s.media.file).not.toHaveBeenCalled();
+    expect(s.media.choose).not.toHaveBeenCalled();
+    expect(s.media.fromBytes).not.toHaveBeenCalled();
+    expect(s.media.upload).not.toHaveBeenCalled();
+    expect(s.media.discard).not.toHaveBeenCalled();
   });
 
   it('strips the event: modules only get the arguments', async () => {
@@ -105,6 +116,15 @@ describe('bridge ipc', () => {
       [CHANNELS.mediaFile, { href: 'https://s/' }],
       [CHANNELS.mediaFile],
       [CHANNELS.authSignIn, 'x'.repeat(5000), 'pw'],
+      [CHANNELS.mediaChoose, 'preview'],
+      [CHANNELS.mediaChoose, '/etc/passwd'],
+      [CHANNELS.mediaFromBytes, 'photo', 'JFIF'],
+      [CHANNELS.mediaFromBytes, 'photo', [1, 2]],
+      [CHANNELS.mediaFromBytes, 'avatar', new Uint8Array(2)],
+      [CHANNELS.mediaUpload, 'tok', 'staff_photo'],
+      [CHANNELS.mediaUpload, 'tok', 'sneaky', 'manager'],
+      [CHANNELS.mediaUpload, 'tok', 'staff_photo', 'admin'],
+      [CHANNELS.mediaUpload, 5, 'staff_photo', 'manager'],
     ] as const;
     for (const [channel, ...args] of bad) {
       expect(await invoke(channel, trusted, ...args)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
@@ -130,6 +150,20 @@ describe('bridge ipc', () => {
     expect(s.media.image).toHaveBeenCalledWith(url);
     await invoke(CHANNELS.mediaFile, trusted, url, 'extra');
     expect(s.media.file).toHaveBeenCalledWith(url);
+  });
+
+  it('passes the file calls on with their arguments only', async () => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    await invoke(CHANNELS.mediaChoose, trusted, 'certificate', 'extra');
+    expect(s.media.choose).toHaveBeenCalledWith('certificate');
+    await invoke(CHANNELS.mediaFromBytes, trusted, 'preview', bytes);
+    expect(s.media.fromBytes).toHaveBeenCalledWith('preview', bytes);
+    expect(await invoke(CHANNELS.mediaUpload, trusted, 'tok', 'branch_gallery', 'manager')).toEqual({ ok: true, data: { media_id: 'm1' } });
+    expect(s.media.upload).toHaveBeenCalledWith('tok', 'branch_gallery', 'manager');
+    expect(await invoke(CHANNELS.mediaDiscard, trusted, 'tok')).toEqual(ok);
+    expect(s.media.discard).toHaveBeenCalledWith('tok');
+    await invoke(CHANNELS.mediaDiscard, trusted, 7);
+    expect(s.media.discard).toHaveBeenCalledTimes(1);
   });
 
   it('answers the unread count from the inbox service', async () => {

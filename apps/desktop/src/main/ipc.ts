@@ -1,8 +1,10 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
-import { CHANNELS, type BridgeResult } from '../shared/bridge';
+import type { MediaPurpose } from '@omni/booking-domain/profile';
+import { CHANNELS, type BridgeResult, type FileKind } from '../shared/bridge';
 import { invalidRequest, type ApiBridge } from './api-bridge';
 import type { AuthService } from './auth';
 import type { MediaFetch } from './media-fetch';
+import type { MediaUpload } from './media-upload';
 import type { InboxService } from './notify';
 import type { Settings } from './settings';
 import { isTrustedSender } from './window';
@@ -12,7 +14,7 @@ export interface BridgeServices {
   api: ApiBridge;
   settings: Settings;
   inbox: Pick<InboxService, 'unreadCount'>;
-  media: Pick<MediaFetch, 'image' | 'file'>;
+  media: Pick<MediaFetch, 'image' | 'file'> & Pick<MediaUpload, 'choose' | 'fromBytes' | 'upload' | 'discard'>;
 }
 
 const MAX_TEXT = 1024;
@@ -21,6 +23,10 @@ const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0 
 const MAX_LINK = 4096;
 const link = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_LINK;
 const locale = (v: unknown): v is 'he' | 'en' => v === 'he' || v === 'en';
+const fileKind = (v: unknown): v is FileKind => v === 'photo' || v === 'certificate' || v === 'preview';
+const PURPOSES: readonly string[] = ['staff_photo', 'staff_background', 'certificate_file', 'certificate_preview', 'branch_background', 'branch_gallery'] satisfies MediaPurpose[];
+const ROLES = ['member', 'trainer', 'consultant', 'receptionist', 'manager'] as const;
+// Dropped bytes are checked for size (and everything else) in main; the IPC layer only checks the type.
 
 /**
  * Registers the handlers for everything except `window` (see window.ts). Every handler:
@@ -69,6 +75,20 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media }: BridgeS
 
   handle(CHANNELS.mediaImage, (url) => (link(url) ? media.image(url) : invalidRequest()));
   handle(CHANNELS.mediaFile, (url) => (link(url) ? media.file(url) : invalidRequest()));
+
+  handle(CHANNELS.mediaChoose, (kind) => (kind === 'photo' || kind === 'certificate' ? media.choose(kind) : invalidRequest()));
+  handle(CHANNELS.mediaFromBytes, (kind, bytes) =>
+    fileKind(kind) && bytes instanceof Uint8Array ? media.fromBytes(kind, bytes) : invalidRequest(),
+  );
+  handle(CHANNELS.mediaUpload, (token, purpose, role) =>
+    text(token) && typeof purpose === 'string' && PURPOSES.includes(purpose) && typeof role === 'string' && (ROLES as readonly string[]).includes(role)
+      ? media.upload(token, purpose as MediaPurpose, role as (typeof ROLES)[number])
+      : invalidRequest(),
+  );
+  handle(CHANNELS.mediaDiscard, (token) => {
+    if (text(token)) media.discard(token);
+    return ok();
+  });
 
   handle(CHANNELS.idleStay, () => {
     auth.stay();

@@ -64,6 +64,12 @@ const bridge: DesktopBridge = {
   media: {
     image: (url) => invoke(CHANNELS.mediaImage, url),
     file: (url) => invoke(CHANNELS.mediaFile, url),
+    choose: (kind) => invoke(CHANNELS.mediaChoose, kind),
+    fromBytes: (kind, bytes) => invoke(CHANNELS.mediaFromBytes, kind, bytes),
+    upload: (token, purpose, role) => invoke(CHANNELS.mediaUpload, token, purpose, role),
+    discard: async (token) => {
+      await invoke(CHANNELS.mediaDiscard, token).catch(() => {});
+    },
   },
   activity: () => {
     const now = Date.now();

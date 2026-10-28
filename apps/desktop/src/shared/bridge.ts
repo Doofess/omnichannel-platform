@@ -3,8 +3,8 @@
 //
 // Nothing in this file may carry a credential: no access token, refresh token or device token crosses the bridge,
 // in a result, an error or an event.
-import type { createApiClient } from '@omni/api-client';
-import type { MediaContentType } from '@omni/booking-domain/profile';
+import type { ActingRole, createApiClient } from '@omni/api-client';
+import type { MediaContentType, MediaPurpose } from '@omni/booking-domain/profile';
 
 /** Every IPC channel name, `desktop:<area>:<op>`. Main handles each one and validates the sender. */
 export const CHANNELS = Object.freeze({
@@ -30,9 +30,16 @@ export const CHANNELS = Object.freeze({
   inboxUnreadCount: 'desktop:inbox:unreadCount',
   mediaImage: 'desktop:media:image',
   mediaFile: 'desktop:media:file',
+  mediaChoose: 'desktop:media:choose',
+  mediaFromBytes: 'desktop:media:fromBytes',
+  mediaUpload: 'desktop:media:upload',
+  mediaDiscard: 'desktop:media:discard',
 } as const);
 
 export type TitleBarTheme = 'light' | 'dark';
+
+/** A chosen or dropped file over this many bytes (50 MiB) is refused before it is read in full or decoded. */
+export const MAX_INPUT_BYTES = 52_428_800;
 
 export type ApiClient = ReturnType<typeof createApiClient>;
 
@@ -143,6 +150,27 @@ export type DesktopChallenge = { challengeId: string; resendAfter: string };
 
 export type SignUpResult = { checkEmail: true } | { checkEmail: false; accountId: string };
 
+/**
+ * What a chosen file is for. `photo` serves staff_photo, staff_background, branch_background and branch_gallery;
+ * `certificate` serves certificate_file; `preview` serves certificate_preview.
+ */
+export type FileKind = 'photo' | 'certificate' | 'preview';
+
+/** A file main has checked and shrunk. The renderer holds the token only; the bytes stay in main. */
+export type PreparedRef = {
+  token: string;
+  contentType: MediaContentType;
+  byteSize: number;
+  /** A 400 px JPEG data URL; null for a PDF. */
+  thumbDataUrl: string | null;
+};
+
+/**
+ * A prepared file. An image certificate also has its 800 px `preview`; a PDF certificate has no preview and its
+ * bytes in `pdf`, so the renderer can draw page 1.
+ */
+export type Chosen = { file: PreparedRef; preview: PreparedRef | null; pdf: Uint8Array | null };
+
 export interface DesktopBridge {
   appVersion: string;
   /** Build-time branch settings. Neither value is a secret; both are fixed for the life of the window. */
@@ -196,7 +224,8 @@ export interface DesktopBridge {
   };
   /**
    * Everything that touches remote bytes or files goes through main, so the renderer stays without network access
-   * (D258, D265). The area grows with the upload and file-window methods (plan 25, task 3).
+   * (D258, D265). Problem codes of the file methods: MEDIA_TOO_LARGE (413), MEDIA_INVALID (400: not a JPEG, PNG or
+   * PDF, a PDF for a photo, empty, unreadable, or an unknown token) and UPLOAD_FAILED (502).
    */
   media: {
     /**
@@ -206,6 +235,14 @@ export interface DesktopBridge {
     image(url: string): Promise<BridgeResult<string>>;
     /** The same for a JPEG, PNG or PDF; the type comes from the bytes. */
     file(url: string): Promise<BridgeResult<{ contentType: MediaContentType; bytes: Uint8Array }>>;
+    /** Opens the Windows file window (JPEG/PNG for a photo, plus PDF for a certificate); `data: null` when cancelled. */
+    choose(kind: Exclude<FileKind, 'preview'>): Promise<BridgeResult<Chosen | null>>;
+    /** A dropped file's bytes (or a rendered PDF page for `preview`). The type comes from the bytes, never the name. */
+    fromBytes(kind: FileKind, bytes: Uint8Array): Promise<BridgeResult<Chosen>>;
+    /** Reserves a fresh upload and PUTs the prepared file. Resolves the `media_id`; the screen saves it on Save. */
+    upload(token: string, purpose: MediaPurpose, role: ActingRole): Promise<BridgeResult<{ media_id: string }>>;
+    /** Forgets a prepared file. Tokens also expire after 30 minutes and are dropped at every session end. */
+    discard(token: string): Promise<void>;
   };
   /** The renderer calls this on keyboard or mouse input; the preload sends at most one ping per 5 s. */
   activity(): void;

@@ -256,3 +256,36 @@ html:has(dialog:modal) {
     opacity: 0;
   }
 }
+
+/* A file control: the current file beside a choose button and a drop area. The dashed border says "drop here". */
+.filedrop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.filedrop-label {
+  font-weight: 600;
+}
+.filedrop-current:empty {
+  display: none;
+}
+.filedrop-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-l);
+  border: 1px dashed var(--muted);
+  border-radius: var(--radius-s);
+}
+.filedrop-zone[data-over='true'] {
+  border-style: solid;
+  border-color: var(--text);
+  background: color-mix(in oklch, var(--text) 6%, transparent);
+}
+.filedrop-zone[aria-disabled='true'] {
+  opacity: 0.55;
+}
+.filedrop-hint {
+  color: var(--muted);
+}

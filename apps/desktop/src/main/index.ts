@@ -1,13 +1,15 @@
+import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import type { Me } from '@omni/api-contract';
-import { app, nativeImage, Notification, safeStorage, type BrowserWindow } from 'electron';
+import { app, dialog, nativeImage, Notification, safeStorage, type BrowserWindow } from 'electron';
 import { CHANNELS, type BridgeResult } from '../shared/bridge';
 import { createApiBridge } from './api-bridge';
 import { createAuthService, type AuthService } from './auth';
 import { loadConfig } from './config';
 import { createMediaFetch } from './media-fetch';
 import { registerBridgeIpc } from './ipc';
+import { createMediaUpload, type MediaUpload } from './media-upload';
 import { createInboxService, createToaster, summaryTitle } from './notify';
 import { registerAppProtocol } from './protocol';
 import { createRememberedStore, type RememberedCrypto } from './remembered';
@@ -44,6 +46,18 @@ function shrinkPhoto(bytes: Uint8Array): string | null {
   return `data:image/jpeg;base64,${small.toJPEG(85).toString('base64')}`;
 }
 
+/** The image as a JPEG of at most `maxEdge` px on its longest side (never enlarged); null when it does not decode. */
+function toJpeg(bytes: Uint8Array, maxEdge: number, quality: number): Uint8Array | null {
+  const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+  if (image.isEmpty()) return null;
+  const { width, height } = image.getSize();
+  const fitted =
+    Math.max(width, height) > maxEdge
+      ? image.resize(width >= height ? { width: maxEdge, quality: 'best' } : { height: maxEdge, quality: 'best' })
+      : image;
+  return new Uint8Array(fitted.toJPEG(Math.round(quality * 100)));
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -77,6 +91,7 @@ if (!app.requestSingleInstanceLock()) {
     const userData = app.getPath('userData');
     let settings: Settings | null = null;
     let inbox: ReturnType<typeof createInboxService> | null = null;
+    let upload: MediaUpload | null = null;
     const service = createAuthService({
       config,
       remembered: createRememberedStore(userData, deviceCrypto),
@@ -84,7 +99,11 @@ if (!app.requestSingleInstanceLock()) {
       photoToDataUrl: shrinkPhoto,
       emitSessionEnded: (reason) => send(CHANNELS.authSessionEnded, reason),
       onSignedIn: () => inbox?.signedIn(),
-      onSignedOut: () => inbox?.signedOut(),
+      onSignedOut: () => {
+        inbox?.signedOut();
+        // Prepared files and uploads in flight belong to the session that ended.
+        upload?.clear();
+      },
       emitIdleWarning: (secondsLeft) => send(CHANNELS.idleWarning, secondsLeft),
       idleMinutes: () => settings?.idleMinutes() ?? 15,
     });
@@ -122,7 +141,24 @@ if (!app.requestSingleInstanceLock()) {
       fetch: (...a) => globalThis.fetch(...a),
       signedIn: () => service.client() !== null,
     });
-    registerBridgeIpc({ auth: service, api, settings, inbox, media });
+    upload = createMediaUpload({
+      storageOrigin: new URL(config.supabaseUrl).origin,
+      branchId: config.pilotBranchId,
+      fetch: (...a) => globalThis.fetch(...a),
+      getClient: () => service.client(),
+      pickFile: async (kind) => {
+        const options = {
+          properties: ['openFile' as const],
+          filters: [{ name: kind === 'certificate' ? 'JPEG, PNG, PDF' : 'JPEG, PNG', extensions: kind === 'certificate' ? ['jpg', 'jpeg', 'png', 'pdf'] : ['jpg', 'jpeg', 'png'] }],
+        };
+        const picked = main && !main.isDestroyed() ? await dialog.showOpenDialog(main, options) : await dialog.showOpenDialog(options);
+        return picked.canceled ? null : (picked.filePaths[0] ?? null);
+      },
+      files: { stat: async (path) => (await stat(path)).size, read: async (path) => new Uint8Array(await readFile(path)) },
+      images: { toJpeg },
+      now: () => Date.now(),
+    });
+    registerBridgeIpc({ auth: service, api, settings, inbox, media: { ...media, ...upload } });
     main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId, whatsAppUrl: config.branchWhatsAppUrl });
     main.on('closed', () => {
       main = null;

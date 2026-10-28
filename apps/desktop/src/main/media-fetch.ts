@@ -28,30 +28,38 @@ export interface MediaFetch {
 const CONTROL_OR_BACKSLASH = /[\u0000-\u001f\u007f\\]/;
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
+/**
+ * The one origin main talks to for Storage: the configured one when it is https, or http on loopback (the local
+ * Supabase stack). Null when the configured value is neither, so nothing is then trusted.
+ */
+export function trustedStorageOrigin(storageOrigin: string): string | null {
+  const configured = URL.canParse(storageOrigin) ? new URL(storageOrigin) : null;
+  return configured !== null &&
+    (configured.protocol === 'https:' || (configured.protocol === 'http:' && LOOPBACK_HOSTS.has(configured.hostname)))
+    ? configured.origin
+    : null;
+}
+
+/** The normalised link when it is on the trusted origin under `pathPrefix`, without userinfo, else null. */
+export function allowedStorageLink(trusted: string | null, raw: unknown, pathPrefix: string): string | null {
+  if (trusted === null || typeof raw !== 'string' || raw === '' || CONTROL_OR_BACKSLASH.test(raw) || !URL.canParse(raw)) return null;
+  const url = new URL(raw);
+  if (url.username !== '' || url.password !== '') return null;
+  if (url.origin !== trusted) return null;
+  if (!url.pathname.startsWith(pathPrefix)) return null;
+  return url.href;
+}
+
 const unreadable = () => problemResult(422, 'MEDIA_UNREADABLE');
 const expired = () => problemResult(410, 'MEDIA_EXPIRED');
 
 type Fetched = { ok: true; bytes: Uint8Array } | { ok: false; result: BridgeResult<never> };
 
 export function createMediaFetch(deps: MediaFetchDeps): MediaFetch {
-  const { storageOrigin } = deps;
-  const configured = URL.canParse(storageOrigin) ? new URL(storageOrigin) : null;
-  // http is for the local Supabase stack only: the configured origin itself must be http on loopback.
-  const trusted =
-    configured !== null &&
-    (configured.protocol === 'https:' || (configured.protocol === 'http:' && LOOPBACK_HOSTS.has(configured.hostname)))
-      ? configured.origin
-      : null;
+  const trusted = trustedStorageOrigin(deps.storageOrigin);
 
   /** The normalised link when it is a signed Storage link on the configured origin, else null. */
-  function allowed(raw: string): string | null {
-    if (trusted === null || typeof raw !== 'string' || raw === '' || CONTROL_OR_BACKSLASH.test(raw) || !URL.canParse(raw)) return null;
-    const url = new URL(raw);
-    if (url.username !== '' || url.password !== '') return null;
-    if (url.origin !== trusted) return null;
-    if (!url.pathname.startsWith(SIGNED_PATH)) return null;
-    return url.href;
-  }
+  const allowed = (raw: string): string | null => allowedStorageLink(trusted, raw, SIGNED_PATH);
 
   async function fetchBytes(raw: string): Promise<Fetched> {
     if (!deps.signedIn()) return { ok: false, result: problemResult(401, 'UNAUTHENTICATED') };
