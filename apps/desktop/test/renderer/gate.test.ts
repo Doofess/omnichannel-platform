@@ -54,6 +54,13 @@ describe('desktopRoute', () => {
   it('member-only account goes to staff-only', () => {
     expect(desktopRoute({ ...base, me: me({}, []) })).toBe('staff-only');
   });
+  it('a member-only account never reaches the code screen (it would send a paid code)', () => {
+    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({}, []) })).toBe('staff-only');
+  });
+  it('an unadmitted account never reaches the code screen', () => {
+    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({}, [], 'pending') })).toBe('pending');
+    expect(desktopRoute({ ...base, desktopCodeDone: false, me: me({ branches: [] }) })).toBe('pending');
+  });
   it('a staff role opens the app', () => {
     expect(desktopRoute({ ...base, me: me({}, ['receptionist']) })).toBe('app');
     expect(desktopRoute({ ...base, me: me({}, ['manager'], 'pending') })).toBe('app');

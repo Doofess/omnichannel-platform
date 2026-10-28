@@ -27,10 +27,12 @@ export function desktopRoute(s: {
   const me = s.me;
   if (!me) return 'loading';
   if (me.phone_verification_required) return me.desk_verification?.state === 'open' ? 'desk-pending' : 'phone';
-  if (!s.desktopCodeDone) return 'code';
-  if (me.profile_completion_required) return 'form-of-address';
+  // Pending and staff-only come before the code: the code screen sends a paid WhatsApp code on mount, and these
+  // two screens show no data, so ruling 1 still holds.
   const roles = rolesAt(me, s.pilotBranchId);
   if (roles.length === 0) return 'pending';
   if (!roles.some((r) => r !== 'member')) return 'staff-only';
+  if (!s.desktopCodeDone) return 'code';
+  if (me.profile_completion_required) return 'form-of-address';
   return 'app';
 }
