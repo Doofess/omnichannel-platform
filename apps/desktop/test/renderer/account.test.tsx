@@ -45,6 +45,7 @@ function mount(role: string, extra: Partial<Parameters<typeof AccountPage>[0]> =
         themePreference="system"
         onThemePreferenceChange={() => {}}
         onMeChanged={() => {}}
+        acting={{ role: role as 'trainer', staffRoles: [role as 'trainer'], setRole: () => {} }}
         {...extra}
       />
     </Providers>,
@@ -104,5 +105,22 @@ describe('account page', () => {
     act(() => host.querySelector<HTMLElement>('[data-sign-out]')!.click());
     await flush();
     expect(signOut).toHaveBeenCalled();
+  });
+
+  it('role chips show only with two or more staff roles', async () => {
+    install();
+    const one = mount('trainer');
+    await flush();
+    expect(one.querySelector('[data-acting-role]')).toBeNull();
+    cleanup();
+    const setRole = vi.fn();
+    const two = mount('trainer', { acting: { role: 'receptionist', staffRoles: ['receptionist', 'trainer'], setRole } });
+    await flush();
+    const chips = [...two.querySelectorAll<HTMLElement>('[data-acting-role]')];
+    expect(chips.map((c) => c.dataset.actingRole)).toEqual(['receptionist', 'trainer']);
+    expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    expect(chips[0]!.textContent).toBe('Receptionist');
+    act(() => chips[1]!.click());
+    expect(setRole).toHaveBeenCalledWith('trainer');
   });
 });

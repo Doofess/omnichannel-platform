@@ -1,36 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, Observance, Provider } from '@omni/api-contract';
 import { rangeOf, weekOf, type PlainDate } from '@omni/client-core';
-import { errorMessage, formFor } from '@omni/strings';
-import { useLocale } from '../app/Providers';
-import { fetchCalendar, fetchMyCard, fetchObservances, fetchProviders, type ActingRole, type BridgeResult } from './api';
+import { failureOf, type Failure } from '../app/failure';
+import { fetchCalendar, fetchMyCard, fetchObservances, fetchProviders, type ActingRole } from './api';
 
-export type Failure = { kind: 'network' } | { kind: 'problem'; code: string } | { kind: 'other' };
-
-/** What a non-ok bridge result means for the screen; null for an ok one. */
-export function failureOf(r: BridgeResult<unknown>): Failure | null {
-  if (r.ok) return null;
-  if ('network' in r) return { kind: 'network' };
-  if ('problem' in r) return { kind: 'problem', code: r.problem.code };
-  return { kind: 'other' };
-}
-
-/** The user-facing sentence for a failure, in the user's language. Never shows server text or codes. */
-export function useFailureText(): (f: Failure) => string {
-  const { lang, t } = useLocale();
-  return (f) => {
-    if (f.kind === 'network') return t('common.networkError');
-    if (f.kind === 'problem') {
-      try {
-        const text = errorMessage(f.code as Parameters<typeof errorMessage>[0], { lang, form: formFor(null) });
-        if (typeof text === 'string' && text.length > 0) return text;
-      } catch {
-        // A code this build has no copy for falls through to the generic message.
-      }
-    }
-    return t('common.unexpectedError');
-  };
-}
+export { failureOf, useFailureText, type Failure } from '../app/failure';
 
 /** Trainers and consultants see their own appointments; receptionists and managers see everyone's. */
 export const isScoped = (role: ActingRole | null): boolean => role === 'trainer' || role === 'consultant';
@@ -55,6 +29,8 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
   const [observances, setObservances] = useState<Loaded<Observance[]>>(null);
   const [failures, setFailures] = useState<Record<string, Failure | null>>({});
   const setFailure = (source: string, f: Failure | null) => setFailures((cur) => ({ ...cur, [source]: f }));
+  const [reloadTick, setReloadTick] = useState(0);
+  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
   const seq = useRef({ card: 0, calendar: 0, providers: 0, observances: 0 });
 
   const cardKey = `${branchId}|${role}`;
@@ -80,7 +56,7 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
       setFailure('calendar', failureOf(r));
       if (r.ok) setCalendar({ key: calendarKey, value: r.data });
     });
-  }, [calendarKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [calendarKey, ready, reloadTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const providersKey = `${branchId}|${role}`;
   const wantsProviders = role !== null && !scoped;
@@ -113,5 +89,7 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
     providers: providers?.key === providersKey ? providers.value : [],
     observances: observances?.key === observancesKey ? observances.value : [],
     failures: Object.values(failures).filter((f): f is Failure => f !== null),
+    /** Reads the visible week again (after a write). The old week stays on screen until the answer arrives. */
+    reload,
   };
 }

@@ -38,16 +38,19 @@ function useNowIso(): string {
 /**
  * The staff calendar (day and week). Mount it inside `Shell` once a staff member is signed in:
  * `<CalendarPage branchId={pilotBranchId} roles={rolesAt(me, branchId)} />`. `initialDay` (YYYY-MM-DD) is for tests.
- * The acting role is `defaultRole(roles)`; a member-only account gets nothing here.
+ * The acting role is `role` when given, else `defaultRole(roles)`; a member-only account gets nothing here.
  */
 export function CalendarPage({
   branchId,
   roles,
+  role: actingRole,
   initialDay,
   ownStaffId,
 }: {
   branchId: string;
   roles: readonly ActingRole[];
+  /** The role the user chose to act as (Account); the default of `roles` when absent. */
+  role?: ActingRole | null | undefined;
   initialDay?: string;
   /** The caller's staff id at this branch, from `me`; the calendar reads the card for it only when absent. */
   ownStaffId?: string | undefined;
@@ -56,7 +59,7 @@ export function CalendarPage({
   const dateText = useDateText();
   const failureText = useFailureText();
   const nowIso = useNowIso();
-  const role = defaultRole(roles);
+  const role = actingRole === undefined ? defaultRole(roles) : actingRole;
   const staffRole = role === 'member' ? null : role;
 
   const [view, setView] = useState<View>('week');

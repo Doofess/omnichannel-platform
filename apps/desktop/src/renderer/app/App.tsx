@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Me } from '@omni/api-contract';
-import { defaultRole, rolesAt } from '@omni/client-core/roles';
+import { rolesAt } from '@omni/client-core/roles';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
 import { CodeEntry } from '../auth/CodeEntry';
@@ -22,6 +22,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { Providers, useBridge, useLocale, type ThemePreference } from './Providers';
+import { useActingRole } from './actingRole';
 import { Shell } from './Shell';
 import type { Section } from './routes';
 
@@ -54,7 +55,8 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const [unread, setUnread] = useState(0);
   const branchId = bridge.branch.pilotBranchId;
   const roles = rolesAt(me, branchId);
-  const role = defaultRole(roles);
+  const acting = useActingRole(roles, me.account_id);
+  const role = acting.role;
 
   useEffect(() => {
     let alive = true;
@@ -79,13 +81,14 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
 
   let page: ReactNode = null;
   const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
-  if (section === 'calendar') page = <CalendarPage branchId={branchId} roles={roles} ownStaffId={ownStaffId} />;
+  if (section === 'calendar') page = <CalendarPage branchId={branchId} roles={roles} role={role} ownStaffId={ownStaffId} />;
   else if (section === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
   else if (section === 'account')
     page = (
       <AccountPage
         me={me}
         branchId={branchId}
+        acting={acting}
         themePreference={theme.preference}
         onThemePreferenceChange={theme.change}
         onMeChanged={onMeChanged}

@@ -3,7 +3,8 @@ import type { Me } from '@omni/api-contract';
 import { rolesAt } from '@omni/client-core/roles';
 import { useBridge, useLocale, type ThemePreference } from '../app/Providers';
 import type { BridgeResult } from '../../shared/bridge';
-import { failureOf, useFailureText, type Failure } from '../calendar/useCalendar';
+import type { StaffRole } from '../app/actingRole';
+import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { saveThemePreference } from './themePreference';
@@ -18,6 +19,8 @@ const IDLE_OPTIONS = Array.from({ length: 24 }, (_, i) => (i + 1) * 5); // 5..12
 export interface AccountPageProps {
   me: Me;
   branchId: string;
+  /** The staff roles held at this branch and the one acting now; the chips show with two or more. */
+  acting: { role: StaffRole | null; staffRoles: readonly StaffRole[]; setRole: (r: StaffRole) => void };
   themePreference: ThemePreference;
   /** The choice was made; the page has already stored it (see themePreference.ts). App applies it to Providers. */
   onThemePreferenceChange: (preference: ThemePreference) => void;
@@ -31,7 +34,7 @@ export interface AccountPageProps {
 const failureOfResult = (r: BridgeResult<unknown>): Failure => failureOf(r) ?? { kind: 'other' };
 
 /** Phone, appearance, language, form of address, the idle sign-out setting (managers only) and sign-out. */
-export function AccountPage({ me, branchId: _branchId, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
+export function AccountPage({ me, branchId: _branchId, acting, themePreference, onThemePreferenceChange, onMeChanged }: AccountPageProps) {
   const { t } = useLocale();
   const bridge = useBridge();
   const failureText = useFailureText();
@@ -155,6 +158,21 @@ export function AccountPage({ me, branchId: _branchId, themePreference, onThemeP
           ))}
         </div>
       </div>
+
+      {acting.staffRoles.length > 1 ? (
+        <div className="account-group" role="group" aria-labelledby="account-roles">
+          <span id="account-roles" className="account-label">
+            {t('account.roles.label')}
+          </span>
+          <div className="account-chips">
+            {acting.staffRoles.map((r) => (
+              <button key={r} type="button" className="account-chip" data-acting-role={r} aria-pressed={acting.role === r} onClick={() => acting.setRole(r)}>
+                {t(`account.role.${r}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="account-group" role="group" aria-labelledby="account-language">
         <span id="account-language" className="account-label">

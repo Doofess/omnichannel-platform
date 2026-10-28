@@ -4,3 +4,4 @@ export * from './layout.js';
 export * from './lanes.js';
 export * from './group.js';
 export * from './theme.js';
+export * from './slots.js';

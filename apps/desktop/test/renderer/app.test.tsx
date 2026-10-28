@@ -25,9 +25,9 @@ const staffMe = {
 };
 
 /** Signs in with the remembered photo and the code, which lands on the signed-in window. */
-async function signedInApp() {
+async function signedInApp(meOver: Record<string, unknown> = {}) {
   const call = installApi({
-    me: () => staffMe,
+    me: () => ({ ...staffMe, ...meOver }),
     calendar: () => [],
     providers: () => [],
     observances: () => ({ observances: [] }),
@@ -72,5 +72,24 @@ describe('signed-in window', () => {
       expect(call.mock.calls.some(([m]) => m === 'notifications')).toBe(true);
     });
     expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Notifications');
+  });
+
+  it('the calendar follows the acting role', async () => {
+    const roles = ['trainer', 'receptionist'];
+    const { host, call } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
+    const calendarRoles = () => call.mock.calls.filter(([m]) => m === 'calendar').map(([, , role]) => role);
+    await vi.waitFor(() => expect(calendarRoles()).toEqual(['receptionist']));
+    const navTo = async (label: string) => {
+      const item = [...host.querySelectorAll<HTMLElement>('nav button')].find((b) => b.textContent?.includes(label));
+      await click(item);
+    };
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.settings = {
+      idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
+      setIdleMinutes: vi.fn(),
+    };
+    await navTo('Account');
+    await click(host.querySelector('[data-acting-role="trainer"]'));
+    await navTo('Calendar');
+    await vi.waitFor(() => expect(calendarRoles().at(-1)).toBe('trainer'));
   });
 });
