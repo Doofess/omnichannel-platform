@@ -1,11 +1,11 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Member } from '@omni/api-contract';
+import type { Appointment, Member } from '@omni/api-contract';
 import { OpenMemberContext } from '../../../src/renderer/app/openMember';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { DetailPane } from '../../../src/renderer/calendar/DetailPane';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
-import { booked, en, member, must, PROVIDERS } from '../appointments/bookFixtures';
+import { booked, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { appt, flush, installApi, type Handler } from '../calendar/fakeApi';
 import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
 
@@ -15,13 +15,15 @@ afterEach(cleanup);
 const dana = member({ id: 'M1', display_name: 'Dana Levi' });
 const omer = member({ id: 'M2', display_name: 'Omer Bar', phone_e164: '+972501111111', active: false, bookable: false });
 
-function mount(role: 'trainer' | 'manager' | 'receptionist' | 'consultant', handlers: Record<string, Handler> = {}, props: { selectedId?: string } = {}) {
+function mount(role: 'trainer' | 'manager' | 'receptionist' | 'consultant', handlers: Record<string, Handler> = {}, props: { selectedId?: string; onOpenAppointment?: (a: Appointment) => void } = {}) {
   const call = installApi({
     members: () => ({ data: [dana, omer], next_cursor: null }),
     member: (_b, id) => [dana, omer].find((m) => m.id === id) as Member,
     listPackages: () => [],
     providers: () => PROVIDERS,
     standingSeries: () => [],
+    appointments: () => ({ data: [], next_cursor: null }),
+    appointmentTypes: () => TYPES,
     ...handlers,
   });
   const host = render(
@@ -135,6 +137,53 @@ describe('members section', () => {
     await flush();
     expect(calls(call, 'member').length).toBe(2);
     expect(host.querySelector('[data-testid="member-pane"] h2')?.textContent).toBe('Dana Levi');
+  });
+});
+
+describe('member page: upcoming and Book', () => {
+  const upcoming = booked('U1', { starts_at: '2026-10-26T07:00:00Z', ends_at: '2026-10-26T08:00:00Z' });
+
+  it('the member page lists their upcoming appointments', async () => {
+    const onOpen = vi.fn();
+    const { host, call } = mount('manager', { appointments: () => ({ data: [upcoming], next_cursor: null }) }, { selectedId: 'M1', onOpenAppointment: onOpen });
+    await flush();
+    expect(calls(call, 'appointments')[0]).toEqual(['appointments', 'b1', 'manager', { member_id: 'M1', view: 'upcoming', limit: 20 }]);
+    const section = must(host.querySelector<HTMLElement>('[data-testid="section-upcoming"]'), 'upcoming');
+    expect(section.textContent).toContain('Upcoming appointments');
+    await click(must(section.querySelector('button.mp-appt'), 'row'));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'U1' }));
+  });
+
+  it('says so when there are none', async () => {
+    const { host } = mount('manager', {}, { selectedId: 'M1' });
+    await flush();
+    expect(host.querySelector('[data-testid="section-upcoming"]')?.textContent).toContain('There are no upc');
+  });
+
+  it('Book opens the booking dialog with the member filled in', async () => {
+    const { host, call } = mount('manager', {}, { selectedId: 'M1' });
+    await flush();
+    await click(buttonByText(host, 'Book an appointment'));
+    await flush();
+    const dlg = must(host.querySelector<HTMLDialogElement>('dialog[aria-label="Book an appointment"]'), 'book dialog');
+    expect((dlg.querySelector('[role="combobox"]') as HTMLInputElement).value).toBe('Dana Levi');
+    expect(calls(call, 'book')).toHaveLength(0);
+  });
+
+  it('an inactive member has no Book button', async () => {
+    const { host } = mount('manager', {}, { selectedId: 'M2' });
+    await flush();
+    expect(buttonByText(host, 'Book an appointment')).toBeNull();
+  });
+
+  it('a trainer books only for their own trainee', async () => {
+    const mine = mount('trainer', {}, { selectedId: 'M1' }); // assigned trainer S1 = ownStaffId
+    await flush();
+    expect(buttonByText(mine.host, 'Book an appointment')).not.toBeNull();
+    cleanup();
+    const other = mount('trainer', { member: () => member({ assigned_trainer: { staff_id: 'S2', display_name: 'Eli' } }) }, { selectedId: 'M1' });
+    await flush();
+    expect(buttonByText(other.host, 'Book an appointment')).toBeNull();
   });
 });
 

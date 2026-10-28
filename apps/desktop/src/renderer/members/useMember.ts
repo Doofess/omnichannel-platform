@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Member, Package, StandingSeries } from '@omni/api-contract';
+import type { Appointment, Member, Package, StandingSeries } from '@omni/api-contract';
 import { failureOf, type Failure } from '../app/failure';
-import { fetchMember } from '../appointments/api';
+import { fetchAppointments, fetchMember } from '../appointments/api';
 import { fetchProviders } from '../calendar/api';
 import { listPackages, standingSeries, type ActingRole } from './api';
 
@@ -89,4 +89,22 @@ export function useStanding(branchId: string, role: ActingRole, ownStaffId: stri
   }, [branchId, role, allowed, trainerId, member]);
 
   return { allowed, profileId, series, failure };
+}
+
+/** The member's next appointments, as the phone's `useMemberUpcoming` reads them; read again when the member is. */
+export function useUpcoming(branchId: string, memberId: string, role: ActingRole, member: Member | null) {
+  const [rows, setRows] = useState<Appointment[] | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetchAppointments(branchId, role, { member_id: memberId, view: 'upcoming', limit: 20 }).then((r) => {
+      if (!live) return;
+      setFailure(failureOf(r));
+      if (r.ok) setRows(r.data.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [branchId, memberId, role, member]);
+  return { rows, failure };
 }

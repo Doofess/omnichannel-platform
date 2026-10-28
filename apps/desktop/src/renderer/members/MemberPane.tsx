@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Member, StandingSeries } from '@omni/api-contract';
-import { localDate } from '@omni/client-core';
+import type { Appointment } from '@omni/api-contract';
+import { formatRange, localDate } from '@omni/client-core';
 import { errorMessage, formFor, type StringKey } from '@omni/strings';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
+import { BookDialog } from '../appointments/BookDialog';
+import { useWhenLines } from '../appointments/useWhen';
 import { useDateText } from '../calendar/dates';
+import { useFeedback } from '../ui/FeedbackDialog';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
-import type { ActingRole } from './api';
+import type { StaffRole } from '../app/actingRole';
 import { MemberDialogs, type MemberAction } from './MemberDialogs';
-import { useMember, useStanding } from './useMember';
+import { useMember, useStanding, useUpcoming } from './useMember';
 
 type Kind = 'personal' | 'couples' | 'counselling';
 const KINDS: readonly Kind[] = ['personal', 'couples', 'counselling'];
@@ -32,18 +36,25 @@ export function MemberPane({
   ownStaffId,
   memberId,
   onOpenMember,
+  onOpenAppointment,
 }: {
   branchId: string;
-  role: ActingRole;
+  role: StaffRole;
   ownStaffId?: string | null | undefined;
   memberId: string;
   onOpenMember: (memberId: string) => void;
+  /** Opens an appointment in the calendar. */
+  onOpenAppointment?: ((appt: Appointment) => void) | undefined;
 }) {
   const { t, tAbout, lang } = useLocale();
   const dates = useDateText();
   const failureText = useFailureText();
   const { member, packages, failure, reload } = useMember(branchId, memberId, role);
   const standing = useStanding(branchId, role, ownStaffId, member);
+  const upcoming = useUpcoming(branchId, memberId, role, member);
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
+  const [booking, setBooking] = useState(false);
   const [action, setAction] = useState<MemberAction | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), [member?.id]);
@@ -238,6 +249,44 @@ export function MemberPane({
           })}
           {member.bookable ? <Button onClick={ask({ kind: 'addStanding' })}>{t('standing.add')}</Button> : null}
         </section>
+      ) : null}
+
+      <section className="mp-section" data-testid="section-upcoming">
+        <h3 className="mp-title">{t('member.upcoming')}</h3>
+        {upcoming.failure ? <Banner tone="danger">{failureText(upcoming.failure)}</Banner> : null}
+        {upcoming.rows && upcoming.rows.length === 0 ? <p className="appt-note">{t('appointments.empty.upcoming')}</p> : null}
+        {(upcoming.rows ?? []).map((a) => (
+          <button key={a.id} type="button" className="mp-appt" onClick={() => onOpenAppointment?.(a)}>
+            <span>{dates.day(localDate(a.starts_at))}</span>
+            <bdi dir="ltr">{formatRange(a.starts_at, a.ends_at)}</bdi>
+            <span className="mp-appt-meta">
+              {[lang === 'en' ? (a.type.name_en ?? a.type.name_he) : a.type.name_he, a.provider.display_name].filter(Boolean).join(' · ')}
+            </span>
+          </button>
+        ))}
+      </section>
+
+      {member.bookable && (role !== 'trainer' || ownStaffId === trainer?.staff_id) ? (
+        <div className="mp-section">
+          <Button variant="primary" onClick={() => setBooking(true)}>
+            {t('appointments.bookTitle')}
+          </Button>
+        </div>
+      ) : null}
+      {booking ? (
+        <BookDialog
+          open
+          branchId={branchId}
+          role={role}
+          ownStaffId={ownStaffId ?? undefined}
+          member={member}
+          onBooked={(a) => {
+            setBooking(false);
+            success(t('feedback.booked'), whenLines(a, { provider: true }));
+            reload();
+          }}
+          onClose={() => setBooking(false)}
+        />
       ) : null}
 
       <MemberDialogs

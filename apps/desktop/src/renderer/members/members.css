@@ -168,3 +168,26 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* An upcoming appointment: a row that opens it in the calendar. */
+.mp-appt {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--space-m);
+  inline-size: 100%;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.mp-appt:hover {
+  background: color-mix(in oklch, var(--text) 6%, transparent);
+}
+.mp-appt-meta {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}

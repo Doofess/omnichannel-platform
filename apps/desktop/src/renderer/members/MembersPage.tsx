@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { Appointment } from '@omni/api-contract';
 import { useT } from '../app/Providers';
-import type { ActingRole } from './api';
+import type { StaffRole } from '../app/actingRole';
 import { MemberList } from './MemberList';
 import { MemberPane } from './MemberPane';
 import './members.css';
@@ -14,11 +15,13 @@ export function MembersPage({
   role,
   ownStaffId,
   selectedId,
+  onOpenAppointment,
 }: {
   branchId: string;
-  role: ActingRole | null;
+  role: StaffRole | null;
   ownStaffId?: string | null | undefined;
   selectedId?: string | null | undefined;
+  onOpenAppointment?: ((appt: Appointment) => void) | undefined;
 }) {
   const t = useT();
   const [picked, setPicked] = useState<string | null>(selectedId ?? null);
@@ -35,7 +38,7 @@ export function MembersPage({
         <div className="members-body">
           <MemberList branchId={branchId} role={role} ownStaffId={ownStaffId} selectedId={picked} onPick={(m) => setPicked(m.id)} />
           {picked ? (
-            <MemberPane key={picked} branchId={branchId} role={role} ownStaffId={ownStaffId} memberId={picked} onOpenMember={setPicked} />
+            <MemberPane key={picked} branchId={branchId} role={role} ownStaffId={ownStaffId} memberId={picked} onOpenMember={setPicked} onOpenAppointment={onOpenAppointment} />
           ) : null}
         </div>
       ) : null}
