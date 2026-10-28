@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
+import type { Appointment } from '@omni/api-contract';
 import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
+import { BookDialog, type BookInitial } from '../appointments/BookDialog';
 import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import type { ActingRole } from './api';
 import { DayView } from './DayView';
@@ -66,7 +69,9 @@ export function CalendarPage({
   const [day, setDay] = useState<PlainDate>(() => (initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const { days, scoped, appts, providers, observances, failures } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId });
+  const [booking, setBooking] = useState<{ initial?: BookInitial } | null>(null);
+  const [booked, setBooked] = useState<Appointment | null>(null);
+  const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId });
   const today = localDate(nowIso);
 
   const step = view === 'day' ? 1 : 7;
@@ -81,6 +86,7 @@ export function CalendarPage({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (booking) return; // a dialog is open: the keys belong to it
       const el = e.target;
       if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
       if (e.key === forward) go(addDays(day, step));
@@ -95,11 +101,27 @@ export function CalendarPage({
   }); // re-bound each render: the handler closes over the current day, view and open appointment
 
   if (!staffRole) return null;
-  const open = appts?.find((a) => a.id === openId) ?? null;
+  const open = appts?.find((a) => a.id === openId) ?? (booked?.id === openId ? booked : null);
   const title = view === 'day' ? dateText.day(day) : dateText.week(days);
   const prevLabel = view === 'day' ? t('calendar.prevDay') : t('appointments.prevWeek');
   const nextLabel = view === 'day' ? t('calendar.nextDay') : t('appointments.nextWeek');
-  const gridProps = { appts: appts ?? [], observances, today, nowIso, selectedId: open?.id ?? null, onOpen: setOpenId };
+  const gridProps = {
+    appts: appts ?? [],
+    observances,
+    today,
+    nowIso,
+    selectedId: open?.id ?? null,
+    onOpen: setOpenId,
+    onSlot: (d: PlainDate, minutes: number) => setBooking({ initial: { date: d, minutes, ...(providerId ? { providerId } : {}) } }),
+  };
+  // The appointment just booked: show its day, keep it in the details, and read the calendar again.
+  const onBooked = (a: Appointment) => {
+    setBooking(null);
+    setBooked(a);
+    setDay(localDate(a.starts_at));
+    setOpenId(a.id);
+    reload();
+  };
 
   return (
     <section className="cal" data-selected-day={day.toString()} data-cal-view={view} aria-busy={appts === null}>
@@ -120,6 +142,9 @@ export function CalendarPage({
         </h2>
         {appts === null && failures.length === 0 ? <Spinner /> : null}
         <div className="cal-tools">
+          <Button variant="primary" onClick={() => setBooking({})}>
+            {t('calendar.newAppointment')}
+          </Button>
           {!scoped ? <ProviderFilter providers={providers} value={providerId} onChange={(id) => { setProviderId(id); setOpenId(null); }} /> : null}
           <div className="cal-seg" role="group" aria-label={t('calendar.view.label')}>
             {(['day', 'week'] as const).map((v) => (
@@ -145,6 +170,17 @@ export function CalendarPage({
         </div>
         {open ? <DetailPane appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} /> : null}
       </div>
+      {booking ? (
+        <BookDialog
+          open
+          branchId={branchId}
+          role={staffRole}
+          ownStaffId={ownId ?? undefined}
+          initial={booking.initial}
+          onBooked={onBooked}
+          onClose={() => setBooking(null)}
+        />
+      ) : null}
     </section>
   );
 }

@@ -20,6 +20,11 @@ type Props = {
   onChange: (startsAt: string) => void;
   initialDate?: PlainDate;
   excludeAppointmentId?: string;
+  /**
+   * Tells whether `value` is among the free starts of the shown week: null while that is not known (loading, no value,
+   * or the value is on another week). A parent can hold its confirm button back on `false`.
+   */
+  onValueFree?: (free: boolean | null) => void;
 };
 
 const sundayOf = (d: PlainDate) => weekOf(d)[0]!;
@@ -30,7 +35,7 @@ const sundayOf = (d: PlainDate) => weekOf(d)[0]!;
  * otherwise on the first week with a free start in the next 30 days (phone `useFirstFreeWeek`); pressing a week, day
  * or time button ends that search. A `value` that is not among the free starts is not selected and gets a note.
  */
-export function TimePicker({ branchId, role, providerId, typeId, durationMinutes, value, onChange, initialDate, excludeAppointmentId }: Props) {
+export function TimePicker({ branchId, role, providerId, typeId, durationMinutes, value, onChange, initialDate, excludeAppointmentId, onValueFree }: Props) {
   const t = useT();
   const dates = useDateText();
   const failureText = useFailureText();
@@ -99,12 +104,14 @@ export function TimePicker({ branchId, role, providerId, typeId, durationMinutes
   const selectedDay = picked && days.some((d) => d.equals(picked)) ? picked : (days.find((d) => byDay.has(d.toString())) ?? null);
   const starts = selectedDay ? (byDay.get(selectedDay.toString()) ?? []) : [];
   const valueDay = value ? localDate(value) : null;
-  const valueGone =
-    loaded &&
-    value !== null &&
-    valueDay !== null &&
-    days.some((d) => d.equals(valueDay)) &&
-    !(byDay.get(valueDay.toString()) ?? []).some((s) => s.startsAt === value);
+  const valueFree =
+    loaded && value !== null && valueDay !== null && days.some((d) => d.equals(valueDay))
+      ? (byDay.get(valueDay.toString()) ?? []).some((s) => s.startsAt === value)
+      : null;
+  const valueGone = valueFree === false;
+  const reportFree = useRef(onValueFree);
+  reportFree.current = onValueFree;
+  useEffect(() => reportFree.current?.(valueFree), [valueFree]);
   const today = todayLocal();
   const stop = () => {
     armed.current = false;

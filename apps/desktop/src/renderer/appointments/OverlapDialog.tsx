@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { OverlapConflict } from '@omni/api-contract';
 import { formatRange, localDate } from '@omni/client-core';
 import { useT } from '../app/Providers';
@@ -16,12 +17,15 @@ export function OverlapDialog({
   onConfirm,
   onClose,
   pending,
+  banner,
 }: {
   open: boolean;
   conflicts: readonly OverlapConflict[];
   onConfirm: () => void;
   onClose: () => void;
   pending: boolean;
+  /** A failure of the confirming write (a network error, a refusal), shown above the list. */
+  banner?: ReactNode;
 }) {
   const t = useT();
   const dates = useDateText();
@@ -42,6 +46,7 @@ export function OverlapDialog({
         </>
       }
     >
+      {banner}
       <p className="appt-lead">{t('appointments.overlapBody')}</p>
       <ul className="overlap-list">
         {conflicts.map((c) => (

@@ -18,6 +18,8 @@ type LocaleValue = {
   dir: 'rtl' | 'ltr';
   form: StringContext['form'];
   t: (key: StringKey, args?: Record<string, string | number>) => string;
+  /** Copy about another person in their own form of address (a member's `form_of_address`), as the phone's `tAbout`. */
+  tAbout: (form: string | null | undefined, key: StringKey, args?: Record<string, string | number>) => string;
 };
 const LocaleContext = createContext<LocaleValue | null>(null);
 
@@ -44,7 +46,13 @@ export function LocaleProvider({ me, children }: { me?: LocaleSource | null | un
     document.documentElement.dir = dir;
   }, [lang, dir]);
   const value = useMemo<LocaleValue>(
-    () => ({ lang, dir, form, t: (key, args) => t(key, { lang, form }, args) }),
+    () => ({
+      lang,
+      dir,
+      form,
+      t: (key, args) => t(key, { lang, form }, args),
+      tAbout: (about, key, args) => t(key, { lang, form: formFor(about as FormOfAddress | null | undefined) }, args),
+    }),
     [lang, dir, form],
   );
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;

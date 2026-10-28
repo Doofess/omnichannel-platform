@@ -84,6 +84,8 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
   return {
     days,
     scoped,
+    /** The caller's own staff id: from `me` or, when that is absent, read from the card; null until known. */
+    ownStaffId: ownStaffId ?? (ownId?.key === cardKey ? ownId.value : null),
     /** null while the week is loading (also when the filter or week changed and the new answer is not in yet). */
     appts: calendar?.key === calendarKey ? calendar.value : null,
     providers: providers?.key === providersKey ? providers.value : [],

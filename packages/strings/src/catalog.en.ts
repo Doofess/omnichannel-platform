@@ -584,4 +584,7 @@ export const en = {
   'account.idle.minutes': '{minutes} minutes',
   'account.idle.managersOnly': 'Only a manager can change this setting.',
   'account.idle.saved': 'Saved',
+  // Desktop booking from the calendar (plan 24).
+  'calendar.newAppointment': 'New appointment',
+  'calendar.slotLayer': '{day}. Up and Down arrows choose a time, Enter opens a new appointment.',
 } as const satisfies Record<string, string>;

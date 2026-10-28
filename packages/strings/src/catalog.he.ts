@@ -640,4 +640,7 @@ export const he: Record<StringKey, HeEntry> = {
   'account.idle.minutes': '{minutes} דקות',
   'account.idle.managersOnly': 'רק מנהלים יכולים לשנות את ההגדרה הזאת.',
   'account.idle.saved': 'נשמר',
+  // Desktop booking from the calendar (plan 24).
+  'calendar.newAppointment': 'תור חדש',
+  'calendar.slotLayer': '{day}. החצים למעלה ולמטה בוחרים שעה, Enter פותח תור חדש.',
 };

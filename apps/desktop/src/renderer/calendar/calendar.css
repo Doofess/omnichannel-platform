@@ -400,3 +400,34 @@
   display: block;
   font-variant-numeric: tabular-nums;
 }
+
+/* Empty-time layer (new appointment). Under the blocks (z-index 1). The pointer picks the half hour under it; the
+   keyboard cursor shows only while the layer has keyboard focus. Yellow is a fill under --on-accent text (D143). */
+.tg-slots {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  cursor: cell;
+  outline: none;
+}
+.tg-cursor {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: var(--top);
+  block-size: calc(var(--px-hour) / 2);
+  padding-inline: var(--space-s);
+  align-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.tg-slots:focus-visible .tg-cursor {
+  display: flex;
+}

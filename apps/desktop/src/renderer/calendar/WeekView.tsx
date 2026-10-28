@@ -12,6 +12,7 @@ export function WeekView(props: {
   selectedId: string | null;
   onOpen: (id: string) => void;
   onDay: (d: PlainDate) => void;
+  onSlot?: ((day: PlainDate, minutes: number) => void) | undefined;
 }) {
   return <TimeGrid {...props} />;
 }
