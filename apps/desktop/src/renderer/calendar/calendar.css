@@ -1,0 +1,400 @@
+/* Staff calendar. Logical properties only: the sidebar is on the right in Hebrew, so the detail pane (the last flex
+   child) lands on the opposite, left edge there, and on the right in English. Yellow is a fill (today, the now-dot),
+   never text on a light surface. Appointment colours come from --palette-* set by the theme provider. */
+.cal {
+  --gutter: 56px;
+  --line-hour: color-mix(in oklch, var(--text) 16%, transparent);
+  --line-quarter: color-mix(in oklch, var(--text) 6%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  block-size: calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl));
+  min-block-size: 360px;
+}
+
+.cal-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-l);
+}
+.cal-nav,
+.cal-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.cal-title {
+  margin: 0;
+  font-size: var(--step-1);
+  font-variant-numeric: tabular-nums;
+}
+.cal-tools {
+  margin-inline-start: auto;
+  gap: var(--space-l);
+}
+
+.cal-iconbtn,
+.cal-today,
+.cal-seg button,
+.cal-select {
+  min-block-size: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  cursor: pointer;
+}
+.cal-iconbtn {
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+}
+.cal-today {
+  padding-inline: var(--space-l);
+  font-weight: 600;
+}
+.cal-chevron {
+  display: block;
+}
+/* Previous points toward the start edge, next toward the end edge, in both directions. */
+.cal-chevron:dir(rtl) {
+  transform: scaleX(-1);
+}
+.cal-iconbtn-next .cal-chevron {
+  transform: scaleX(-1);
+}
+.cal-iconbtn-next .cal-chevron:dir(rtl) {
+  transform: none;
+}
+
+.cal-seg {
+  display: flex;
+}
+.cal-seg button {
+  padding-inline: var(--space-l);
+  border-radius: 0;
+}
+.cal-seg button:first-child {
+  border-start-start-radius: var(--radius-s);
+  border-end-start-radius: var(--radius-s);
+}
+.cal-seg button:last-child {
+  border-start-end-radius: var(--radius-s);
+  border-end-end-radius: var(--radius-s);
+}
+.cal-seg button + button {
+  border-inline-start-width: 0;
+}
+.cal-seg button[aria-pressed='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.cal-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.cal-select {
+  padding-inline: var(--space-m);
+  min-inline-size: 180px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cal-iconbtn:hover,
+  .cal-today:hover,
+  .cal-select:hover,
+  .cal-seg button[aria-pressed='false']:hover {
+    background: color-mix(in oklch, var(--text) 8%, var(--bg));
+  }
+}
+.cal-iconbtn:active,
+.cal-today:active,
+.cal-seg button:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cal-iconbtn,
+  .cal-today,
+  .cal-seg button {
+    transition:
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}
+
+.cal-body {
+  flex: 1;
+  display: flex;
+  gap: var(--space-l);
+  min-block-size: 0;
+}
+.cal-grid {
+  flex: 1;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m, var(--radius-s));
+  scrollbar-gutter: stable;
+}
+
+/* Time grid: the head and the body share one column template (hour gutter, then a column per day). */
+.tg {
+  min-inline-size: 640px;
+}
+.tg-head,
+.tg-body {
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--cols), minmax(0, 1fr));
+}
+.tg-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 3;
+  background: var(--bg);
+  border-block-end: 1px solid var(--border);
+}
+.tg-headcell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-block: var(--space-s);
+  padding-inline: var(--space-xs);
+  border-inline-start: 1px solid var(--border);
+}
+.tg-daybtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-xs) var(--space-m);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  cursor: pointer;
+}
+.tg-daybtn-static {
+  cursor: default;
+}
+.tg-weekday {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.tg-daynum {
+  display: grid;
+  place-items: center;
+  min-inline-size: 32px;
+  block-size: 32px;
+  padding-inline: 4px;
+  border-radius: var(--radius-pill);
+  font-size: var(--step-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Today is a yellow fill under dark text, not yellow text. */
+.tg-daynum-today {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.tg-obs {
+  max-inline-size: 100%;
+  padding: 1px var(--space-s);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.tg-hidden {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tg-daybtn:not(.tg-daybtn-static):hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}
+.tg-daybtn:not(.tg-daybtn-static):active {
+  transform: scale(0.97);
+}
+
+.tg-gutter {
+  position: relative;
+  block-size: calc(var(--hours) * var(--px-hour));
+}
+.tg-hour {
+  position: absolute;
+  inset-block-start: calc(var(--i) * var(--px-hour));
+  inset-inline-end: var(--space-s);
+  translate: 0 -50%;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.tg-hour[data-hour='06'] {
+  translate: 0 0;
+}
+.tg-hour-end {
+  translate: 0 -100%;
+}
+
+.tg-col {
+  position: relative;
+  block-size: calc(var(--hours) * var(--px-hour));
+  border-inline-start: 1px solid var(--border);
+  background-image:
+    linear-gradient(to bottom, var(--line-hour) 0 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line-quarter) 0 1px, transparent 1px);
+  background-size:
+    100% var(--px-hour),
+    100% calc(var(--px-hour) / 4);
+}
+.tg-headcell[data-today] {
+  background: color-mix(in oklch, var(--accent) 14%, transparent);
+}
+
+.tg-now {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: var(--top);
+  z-index: 2;
+  block-size: 2px;
+  background: var(--text);
+  pointer-events: none;
+}
+.tg-now::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -5px;
+  inset-block-start: -4px;
+  inline-size: 10px;
+  block-size: 10px;
+  border: 2px solid var(--text);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+/* An appointment block: the viewer's colour as a bar and a light tint; a cancelled one is neutral and dashed. */
+.ab {
+  position: absolute;
+  inset-block-start: var(--top);
+  block-size: var(--h);
+  inline-size: calc(100% / var(--lanes));
+  inset-inline-start: calc(100% / var(--lanes) * var(--lane));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 2px var(--space-s);
+  border: 0;
+  border-inline-start: 4px solid var(--hue);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--hue) 16%, var(--bg));
+  box-shadow: 0 0 0 1px var(--bg);
+  color: var(--text);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  text-align: start;
+  overflow: clip;
+  cursor: pointer;
+}
+.ab-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ab-time {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.ab-cancelled {
+  background: var(--surface);
+  border-inline-start-style: dashed;
+}
+.ab-cancelled .ab-name {
+  text-decoration: line-through;
+}
+.ab[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+  z-index: 2;
+}
+.ab:active {
+  transform: scale(0.98);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ab:hover {
+    background: color-mix(in oklch, var(--hue) 26%, var(--bg));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ab {
+    transition:
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}
+
+/* Detail pane: the last flex child, so it opens opposite the sidebar. */
+.detail {
+  flex: none;
+  inline-size: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m, var(--radius-s));
+  background: var(--surface);
+  overflow: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .detail {
+    animation: detail-in 180ms var(--ease-out);
+  }
+}
+@keyframes detail-in {
+  from {
+    opacity: 0;
+    translate: calc(var(--space-l) * -1) 0;
+  }
+}
+.detail:dir(rtl) {
+  --slide: 1;
+}
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+.detail-title {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.detail-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-s) var(--space-l);
+  margin: 0;
+}
+.detail-list dt {
+  color: var(--muted);
+}
+.detail-list dd {
+  margin: 0;
+  font-weight: 600;
+}
+.detail-range {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}

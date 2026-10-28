@@ -599,4 +599,15 @@ export const he: Record<StringKey, HeEntry> = {
   'shell.nav.calendar': 'יומן',
   'shell.unread': '{n} שלא נקראו',
   'shell.dismiss': 'סגירה',
+
+  // Staff desktop calendar (plan 23).
+  'calendar.view.label': 'תצוגת יומן',
+  'calendar.provider': 'נותן שירות',
+  'calendar.allProviders': 'כל נותני השירות',
+  'calendar.detail.member': 'מתאמן/ת',
+  'calendar.detail.partner': 'בן/בת זוג',
+  'calendar.detail.type': 'סוג',
+  'calendar.detail.time': 'מועד',
+  'calendar.detail.status': 'סטטוס',
+  'calendar.status.confirmed': 'מאושר',
 };

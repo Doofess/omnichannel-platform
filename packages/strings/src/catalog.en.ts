@@ -543,4 +543,15 @@ export const en = {
   'shell.nav.calendar': 'Calendar',
   'shell.unread': '{n} unread',
   'shell.dismiss': 'Dismiss',
+
+  // Staff desktop calendar (plan 23).
+  'calendar.view.label': 'Calendar view',
+  'calendar.provider': 'Provider',
+  'calendar.allProviders': 'All providers',
+  'calendar.detail.member': 'Member',
+  'calendar.detail.partner': 'Couples partner',
+  'calendar.detail.type': 'Type',
+  'calendar.detail.time': 'Time',
+  'calendar.detail.status': 'Status',
+  'calendar.status.confirmed': 'Confirmed',
 } as const satisfies Record<string, string>;
