@@ -204,7 +204,7 @@ export function createAuthService(deps: AuthDeps): AuthService {
     void s.supabase.auth.stopAutoRefresh().catch(() => {});
     const work = (async () => {
       if (!remote) {
-        // The server already ended this session: only forget it here (scope local sends no request).
+        // The server already ended this session: forget it here. Scope local still calls the logout endpoint, but for this one session only.
         await capped(() => s.supabase.auth.signOut({ scope: 'local' }), TEARDOWN_CAP_MS);
         return;
       }
@@ -213,8 +213,9 @@ export function createAuthService(deps: AuthDeps): AuthService {
       );
       await Promise.all([
         capped(() => signoutApi.signOut(), TEARDOWN_CAP_MS),
-        // Revokes the refresh token on the Supabase side.
-        capped(() => s.supabase.auth.signOut(), TEARDOWN_CAP_MS),
+        // Revokes this session's refresh token on the Supabase side. Scope local: auth-js defaults to global,
+        // which would also sign the account out of the phone app.
+        capped(() => s.supabase.auth.signOut({ scope: 'local' }), TEARDOWN_CAP_MS),
       ]);
     })();
     teardowns = Promise.all([teardowns, work]);

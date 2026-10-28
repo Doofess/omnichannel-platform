@@ -80,6 +80,8 @@ function fakeNetwork(routes: Record<string, Handler>) {
 function fakeSupabase() {
   const state = {
     signOutCalls: 0,
+    /** The scope each signOut call asked for (auth-js defaults to global when none is given). */
+    signOutScopes: [] as (string | undefined)[],
     setSessionCalls: [] as { access_token: string; refresh_token: string }[],
     created: 0,
     handlers: [] as ((event: string, session: unknown) => void)[],
@@ -121,8 +123,9 @@ function fakeSupabase() {
           if (!current) return { data: { user: null, session: null }, error: { code: 'session_not_found' } };
           return { data: { user: current.user, session: current }, error: null };
         },
-        signOut: async () => {
+        signOut: async (options) => {
           state.signOutCalls += 1;
+          state.signOutScopes.push(options?.scope);
           if (state.signOutHangs) return new Promise<never>(() => {});
           current = null;
           return { error: null };
@@ -504,6 +507,23 @@ describe('ending the session', () => {
     expect(h.supa.state.created).toBe(2);
     expect(h.ended).toEqual([]);
     await vi.waitFor(() => expect(h.supa.state.signOutCalls).toBe(1));
+  });
+
+  it('every teardown signs out with scope local, never global (the phone app stays signed in)', async () => {
+    const h = harness(baseRoutes());
+    await h.auth.signIn('a@b.c', 'pw');
+    await h.auth.signIn('a@b.c', 'pw');
+    await vi.waitFor(() => expect(h.supa.state.signOutCalls).toBe(1));
+    await h.auth.signOut();
+    expect(h.supa.state.signOutCalls).toBe(2);
+    expect(h.supa.state.signOutScopes).toEqual(['local', 'local']);
+  });
+
+  it('a session the server already ended is also forgotten with scope local', async () => {
+    const h = harness(baseRoutes());
+    await h.auth.signIn('a@b.c', 'pw');
+    h.supa.state.handlers.forEach((cb) => cb('SIGNED_OUT', null));
+    await vi.waitFor(() => expect(h.supa.state.signOutScopes).toEqual(['local']));
   });
 });
 
