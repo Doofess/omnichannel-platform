@@ -960,3 +960,10 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next action:** after 2026-11-01, merge the stack in order once CI runs, with plan 23 after plan 22. Then desktop plan 2 (book, move, cancel, member administration).
 
 **Branch/commit state:** `feat/desktop-shell` at this docs commit, pushed, PR #36 against `feat/colours-holidays`.
+
+## 2026-10-28 — Claude — plan 23 follow-up answers
+
+**Changed:** `docs/DECISIONS.md` (D252 implementation note).
+**Decisions:** explicit user answers (recommended options): the idle warning keeps button-only cancel (closes plan 23 open item c), and the side branches `feat/desktop-shell-t4/-t6/-t8/-t9` were deleted (closes item f) after checking that each of their commits is in `feat/desktop-shell`.
+**Verification:** `git cherry` plus subject matching found all side-branch commits in `feat/desktop-shell`; none of the side branches existed on the remote.
+**Next:** merge the stack after 2026-11-01. **Branch:** `feat/desktop-shell` (PR #36).
