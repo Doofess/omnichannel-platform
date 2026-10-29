@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useT } from '../app/Providers';
 import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { fetchMembers } from '../appointments/api';
 import type { ActingRole } from './api';
@@ -34,6 +35,8 @@ export function MemberList({
   const [search, setSearch] = useState('');
   const [all, setAll] = useState(false);
   const [members, setMembers] = useState<Member[] | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [paging, setPaging] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [active, setActive] = useState(-1);
   const seq = useRef(0);
@@ -48,20 +51,40 @@ export function MemberList({
   const trainerId = narrowed ? (ownStaffId ?? null) : null;
   const waiting = narrowed && trainerId === null;
 
+  const query = { ...(trainerId ? { assigned_trainer_id: trainerId } : {}), ...(search ? { search } : {}) };
+  const queryKey = JSON.stringify(query);
+
   useEffect(() => {
     if (waiting) return;
     const mine = ++seq.current;
     setFailure(null);
-    void fetchMembers(branchId, role, { ...(trainerId ? { assigned_trainer_id: trainerId } : {}), ...(search ? { search } : {}) }).then((r) => {
+    setPaging(false);
+    void fetchMembers(branchId, role, query).then((r) => {
       if (mine !== seq.current) return;
       setFailure(failureOf(r));
       setMembers(r.ok ? r.data.data : []);
+      setNext(r.ok && r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
       setActive(-1);
     });
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, trainerId, search, waiting]);
+  }, [branchId, role, queryKey, waiting]);
+
+  // The next page of the same query; a changed query bumps seq, so a late page is dropped.
+  const loadMore = async () => {
+    if (!next) return;
+    const mine = ++seq.current;
+    setPaging(true);
+    const r = await fetchMembers(branchId, role, { ...query, cursor: next });
+    if (mine !== seq.current) return;
+    setPaging(false);
+    setFailure(failureOf(r));
+    if (r.ok) {
+      setMembers((prev) => [...(prev ?? []), ...r.data.data]);
+      setNext(r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
+    }
+  };
 
   const list = waiting ? [] : (members ?? []);
   const optionId = (i: number) => `${listId}-${i}`;
@@ -131,6 +154,11 @@ export function MemberList({
           </li>
         ))}
       </ul>
+      {next ? (
+        <Button variant="secondary" busy={paging} onClick={() => void loadMore()}>
+          {t('appointments.loadMore')}
+        </Button>
+      ) : null}
     </div>
   );
 }

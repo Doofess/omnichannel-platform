@@ -71,6 +71,35 @@ describe('members section', () => {
     expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { search: 'da' }]);
   });
 
+  it('a list with a next cursor shows Load more and appends the next page', async () => {
+    const third = member({ id: 'M3', display_name: 'Noa Katz', phone_e164: '+972502222222' });
+    const members = (_b: unknown, _r: unknown, q?: unknown) =>
+      (q as { cursor?: string } | undefined)?.cursor === 'c1' ? { data: [third], page: { has_more: false, next_cursor: null } } : { data: [dana, omer], page: { has_more: true, next_cursor: 'c1' } };
+    const { host, call } = mount('manager', { members });
+    await flush();
+    expect(host.querySelectorAll('[role="option"]').length).toBe(2);
+    await click(must(buttonByText(host, 'Load more'), 'Load more'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { cursor: 'c1' }]);
+    expect(host.querySelectorAll('[role="option"]').length).toBe(3);
+    option(host, 'Dana Levi');
+    option(host, 'Noa Katz');
+    expect(buttonByText(host, 'Load more')).toBeNull();
+  });
+
+  it('a search resets the cursor', async () => {
+    const members = (_b: unknown, _r: unknown, q?: unknown) =>
+      (q as { search?: string } | undefined)?.search ? { data: [dana], page: { has_more: false, next_cursor: null } } : { data: [dana, omer], page: { has_more: true, next_cursor: 'c1' } };
+    const { host, call } = mount('manager', { members });
+    await flush();
+    await typeInto(host.querySelector('input[type="search"], input[role="searchbox"]'), 'da');
+    await wait(320);
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { search: 'da' }]);
+    expect(host.querySelectorAll('[role="option"]').length).toBe(1);
+    expect(buttonByText(host, 'Load more')).toBeNull();
+  });
+
   it('picking a member shows their page beside the list', async () => {
     const { host, call } = mount('manager');
     await flush();
