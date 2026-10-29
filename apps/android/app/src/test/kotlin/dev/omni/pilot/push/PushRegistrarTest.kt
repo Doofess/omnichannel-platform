@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -145,6 +146,75 @@ class PushRegistrarTest {
         assertEquals(2, puts().size)
         assertEquals(1, e.fake.requestsTo("GET", "/me/devices").size)
         assertEquals("7", puts()[1].expectedVersion())
+    }
+
+    private fun deviceRow(id: String, transport: String, state: String, version: Int) =
+        """{"id":"$id","installation_id":"$INSTALLATION","platform":"android","transport":"$transport","permission_state":"granted",""" +
+            """"state":"$state","last_seen_at":null,"created_at":"2026-10-29T10:00:00Z","revoked_at":null,"version":$version}"""
+
+    private fun devicesAnswer(vararg rows: String) = Answer.Reply(
+        200,
+        """{"data":[${rows.joinToString(",")}],"page":{"next_cursor":null,"has_more":false,"as_of":"2026-10-29T10:00:00Z"},"request_id":"r"}""",
+    )
+
+    @Test fun `a row the server marked invalid is registered again without a version`() {
+        val (registrar, _) = setUp(SessionStatus.Authenticated("u1")) {
+            it.fake.on("PUT", PUT, registered(4), Answer.problem(404, "NOT_FOUND"), registered(1), registered(2))
+        }
+        await("first PUT") { puts().size == 1 }
+        permission = PermissionState.denied
+        registrar.permissionChanged()
+        await("the retry") { puts().size == 3 }
+        settle()
+        assertEquals("one retry, no loop", 3, puts().size)
+        assertEquals("4", puts()[1].expectedVersion())
+        assertNull(puts()[2].expectedVersion())
+        assertNotEquals(
+            "a different body needs a fresh idempotency key",
+            puts()[1].headers["idempotency-key"],
+            puts()[2].headers["idempotency-key"],
+        )
+        // The new registration was stored: the next change sends its version.
+        permission = PermissionState.granted
+        registrar.permissionChanged()
+        await("fourth PUT") { puts().size == 4 }
+        assertEquals("1", puts()[3].expectedVersion())
+    }
+
+    @Test fun `NOT_FOUND on a PUT with no version does not loop`() {
+        setUp(SessionStatus.Authenticated("u1")) { it.fake.on("PUT", PUT, Answer.problem(404, "NOT_FOUND")) }
+        await("first PUT") { puts().size == 1 }
+        settle()
+        assertEquals(1, puts().size)
+    }
+
+    @Test fun `a conflict ignores revoked rows from an earlier sign-in`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        e.fake.on("PUT", PUT, Answer.problem(409, "VERSION_CONFLICT"), registered(5))
+        e.fake.on(
+            "GET", "/me/devices",
+            devicesAnswer(
+                deviceRow("d0", "fcm", "revoked", 1),
+                deviceRow("d00", "expo", "active", 2),
+                deviceRow("d000", "fcm", "invalid", 3),
+                deviceRow("d1", "fcm", "active", 4),
+            ),
+        )
+        PushRegistrar(e.fake.api, e.auth, { INSTALLATION }, FakeTokens("tok-1"), { permission }, e.scope, listOf(10)).start()
+        await("retry") { puts().size == 2 }
+        settle()
+        assertEquals(2, puts().size)
+        assertEquals("4", puts()[1].expectedVersion())
+    }
+
+    @Test fun `a conflict that carries the current version retries with it and reads no list`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        e.fake.on("PUT", PUT, Answer.problem(409, "VERSION_CONFLICT", """"current_version":9"""), registered(10))
+        PushRegistrar(e.fake.api, e.auth, { INSTALLATION }, FakeTokens("tok-1"), { permission }, e.scope, listOf(10)).start()
+        await("retry") { puts().size == 2 }
+        settle()
+        assertEquals("9", puts()[1].expectedVersion())
+        assertTrue(e.fake.requestsTo("GET", "/me/devices").isEmpty())
     }
 
     @Test fun `DEVICE_BINDING_CONFLICT stops until the token changes`() {

@@ -5,6 +5,8 @@ import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.devices
+import dev.omni.pilot.api.model.DeviceState
+import dev.omni.pilot.api.model.DeviceTransport
 import dev.omni.pilot.api.model.PermissionState
 import dev.omni.pilot.api.model.Platform
 import dev.omni.pilot.api.model.RegisterDeviceBody
@@ -101,7 +103,7 @@ class PushRegistrar(
         // `registered` only ever holds this session's registration, so its version is the account's own.
         var version = last?.version
         var attempt = 0
-        var conflictRetried = false
+        var recovered = false // one version recovery (conflict or not found) per sync
         while (true) {
             try {
                 val id = installationId()
@@ -115,16 +117,27 @@ class PushRegistrar(
                 delay(backoff(attempt++))
             } catch (e: ApiProblem) {
                 when {
-                    e.code == "VERSION_CONFLICT" && !conflictRetried -> {
-                        conflictRetried = true
-                        version = try {
+                    e.code == "VERSION_CONFLICT" && !recovered -> {
+                        recovered = true
+                        // The answer names the version the server holds; the list is only for an answer that does not.
+                        version = e.currentVersion ?: try {
                             val id = installationId()
-                            api.devices().firstOrNull { it.installation_id == id }?.version
+                            // The list holds every row this account ever had, revoked and invalid ones and the Expo
+                            // transport included, oldest first: only the live FCM row of this installation counts.
+                            api.devices().firstOrNull {
+                                it.installation_id == id && it.transport == DeviceTransport.FCM && it.state == DeviceState.ACTIVE
+                            }?.version
                         } catch (c: CancellationException) {
                             throw c
                         } catch (_: Exception) {
                             return
                         }
+                    }
+                    // The server found no live row to hold the expected version (it was marked invalid or revoked, or
+                    // never existed here): register afresh without one. The body differs, so the key does too.
+                    e.code == "NOT_FOUND" && version != null && !recovered -> {
+                        recovered = true
+                        version = null
                     }
                     e.code == "DEVICE_BINDING_CONFLICT" || e.code == "PUSH_TOKEN_INVALID" -> {
                         synchronized(lock) { if (generation == gen) refused = token }
