@@ -20,6 +20,11 @@ if [ -z "${OMNI_SUPABASE_PUBLISHABLE_KEY:-}" ]; then
   [ -n "$K" ] && export OMNI_SUPABASE_PUBLISHABLE_KEY="$K"
 fi
 
+# gradlew must be tracked executable, or ./gradlew fails with "Permission denied" on Linux/macOS.
+if ! git ls-files -s apps/android/gradlew | grep -q '^100755 '; then
+  echo "android: apps/android/gradlew is not tracked as 100755 (git update-index --chmod=+x)"; exit 2
+fi
+
 echo "logs: $L"
 if (cd apps/android && ./gradlew --no-daemon -q testDebugUnitTest lintDebug assembleDebug) >"$L/gate-android.log" 2>&1; then
   echo "android: tests ok"
