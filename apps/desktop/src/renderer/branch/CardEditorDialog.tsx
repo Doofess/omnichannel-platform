@@ -69,6 +69,9 @@ export function CardEditorDialog({
   const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const [removing, setRemoving] = useState<Certificate | null>(null);
   const busy = useRef(false);
+  // The media_id of each slot's picture once uploaded, so a Save retried after a network failure sends the same body
+  // (and the same Idempotency-Key) instead of uploading again. Cleared when the slot's choice changes.
+  const uploaded = useRef<Partial<Record<SlotName, string>>>({});
 
   const mediaLocked = !card.media_complete;
   const reasonText = reason.trim();
@@ -89,6 +92,7 @@ export function CardEditorDialog({
 
   const setSlot = (name: SlotName, slot: Slot) => {
     const old = slots[name];
+    delete uploaded.current[name];
     if (old.status === 'ready') void bridge.media.discard(old.ref.token);
     setSlots((s) => ({ ...s, [name]: slot }));
   };
@@ -113,10 +117,16 @@ export function CardEditorDialog({
       try {
         for (const name of ['photo', 'background'] as const) {
           const slot = slots[name];
-          if (slot.status === 'ready') ids[name] = await upload(slot.ref, PURPOSE[name]);
+          if (slot.status !== 'ready') continue;
+          let id = uploaded.current[name];
+          if (!id) {
+            id = await upload(slot.ref, PURPOSE[name]);
+            uploaded.current[name] = id;
+          }
+          ids[name] = id;
         }
       } catch (e) {
-        // The chosen pictures stay; the next Save reserves fresh uploads.
+        // The chosen pictures stay; the next Save uploads only the ones that did not finish.
         return setUploadFailure(e as Failure);
       }
       const body: CardBody = { expected_version: card.version };

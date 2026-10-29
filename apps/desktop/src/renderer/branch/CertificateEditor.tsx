@@ -17,7 +17,7 @@ type Picked = { file: PreparedRef; preview: PreparedRef; thumb: string | null };
 /**
  * Adds one certificate (the phone's `CertificateEditor`): choose a photo or a PDF, then a title. A PDF's page 1 is drawn
  * here and prepared as the preview. The file and its preview are uploaded only on Save, so a failed upload leaves the
- * choice in place and a retry reserves fresh uploads.
+ * choice in place and a retry uploads only what did not finish.
  */
 export function CertificateEditor({
   role,
@@ -41,6 +41,9 @@ export function CertificateEditor({
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pdfBad, setPdfBad] = useState(false);
   const busy = useRef(false);
+  // The media ids of the uploaded file and preview, so a Save retried after a network failure sends the same body (and the
+  // same Idempotency-Key). Cleared when the chosen file changes.
+  const uploaded = useRef<{ file?: string; preview?: string }>({});
 
   const forget = (...refs: (PreparedRef | null)[]) => {
     for (const r of refs) if (r) void bridge.media.discard(r.token);
@@ -52,6 +55,7 @@ export function CertificateEditor({
     if (!chosen.pdf) {
       if (!chosen.preview) return setFailure({ kind: 'other' });
       forget(picked?.file ?? null, picked?.preview ?? null);
+      uploaded.current = {};
       return setPicked({ file: chosen.file, preview: chosen.preview, thumb: chosen.file.thumbDataUrl });
     }
     setWorking(true);
@@ -64,6 +68,7 @@ export function CertificateEditor({
         return setFailure(f ?? { kind: 'other' });
       }
       forget(picked?.file ?? null, picked?.preview ?? null);
+      uploaded.current = {};
       setPicked({ file: chosen.file, preview: made.data.file, thumb: made.data.file.thumbDataUrl });
     } catch (e) {
       forget(chosen.file);
@@ -86,8 +91,8 @@ export function CertificateEditor({
       let fileId: string;
       let previewId: string;
       try {
-        fileId = await upload(picked.file, 'certificate_file');
-        previewId = await upload(picked.preview, 'certificate_preview');
+        fileId = uploaded.current.file ??= await upload(picked.file, 'certificate_file');
+        previewId = uploaded.current.preview ??= await upload(picked.preview, 'certificate_preview');
       } catch (e) {
         return setFailure(e as Failure);
       }

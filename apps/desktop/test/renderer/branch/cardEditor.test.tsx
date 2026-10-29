@@ -133,6 +133,57 @@ describe('card editor', () => {
     expect(calls('saveCard')).toHaveLength(1);
   });
 
+  it('a network retry reuses the uploaded photo id and the same idempotency key', async () => {
+    let n = 0;
+    install({ saveCard: () => (n++ === 0 ? { ok: false, network: true } : card({ version: 4 })) });
+    const host = mount(card());
+    await chooseFor(host, 'Photo');
+    await click(saveButton(host));
+    await flush(6);
+    expect(close).not.toHaveBeenCalled();
+    await click(saveButton(host));
+    await flush(6);
+    expect(media.upload).toHaveBeenCalledTimes(1);
+    const sent = calls('saveCard');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]![3]).toEqual(sent[0]![3]);
+    expect(sent[1]![5]).toEqual(sent[0]![5]);
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('replacing the chosen photo after an upload reserves a fresh id', async () => {
+    let n = 0;
+    install({ saveCard: () => (n++ === 0 ? { ok: false, network: true } : card({ version: 4 })) });
+    const host = mount(card());
+    await chooseFor(host, 'Photo');
+    await click(saveButton(host));
+    await flush(6);
+    await chooseFor(host, 'Photo');
+    await click(saveButton(host));
+    await flush(6);
+    expect(media.upload).toHaveBeenCalledTimes(2);
+  });
+
+  it('a network retry of a certificate add reuses both media ids', async () => {
+    let n = 0;
+    install({ addCertificate: () => (n++ === 0 ? { ok: false, network: true } : { card: card() }) });
+    media.choose.mockResolvedValue({ ok: true, data: { file: prepared('tok-cfile'), preview: prepared('tok-cprev'), pdf: null } });
+    const host = mount(card());
+    await click(buttonByText(host, 'Add certificate'));
+    await chooseFor(host, 'Certificate');
+    await flush(6);
+    await typeInto(host.querySelector('[data-testid="cert-title"]'), 'Level 2');
+    await click(host.querySelector('[data-testid="cert-save"]'));
+    await flush(6);
+    await click(host.querySelector('[data-testid="cert-save"]'));
+    await flush(6);
+    expect(media.upload).toHaveBeenCalledTimes(2);
+    const sent = calls('addCertificate');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]![3]).toEqual(sent[0]![3]);
+    expect(sent[1]![5]).toEqual(sent[0]![5]);
+  });
+
   it('a PDF certificate uploads the file and its rendered preview, then addCertificate with both ids', async () => {
     vi.mocked(renderPdfPage1).mockResolvedValue(new Uint8Array([255, 216, 255]));
     media.choose.mockResolvedValue({ ok: true, data: pdfChosen });
