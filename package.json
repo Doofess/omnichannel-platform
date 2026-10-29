@@ -15,6 +15,7 @@
     "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && tsc -p packages/client-core/tsconfig.json && npx tsc -p apps/mobile/tsconfig.json && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json",
     "openapi:generate": "tsx scripts/openapi/generate.ts",
     "openapi:check": "node scripts/openapi/check.mjs",
+    "openapi:kotlin": "node scripts/openapi/kotlin.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",

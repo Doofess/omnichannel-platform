@@ -45,4 +45,7 @@ echo "android: $((total - failed)) tests passed"
 if [ -f scripts/openapi/check.mjs ]; then
   if node scripts/openapi/check.mjs >"$L/gate-android-drift.log" 2>&1; then echo "android: drift ok"; else echo "android: drift FAILED"; tail -10 "$L/gate-android-drift.log"; fail=1; fi
 fi
+if [ -f scripts/openapi/kotlin.mjs ]; then
+  if node scripts/openapi/kotlin.mjs --check >"$L/gate-android-kotlin.log" 2>&1; then echo "android: kotlin models ok"; else echo "android: kotlin models FAILED"; tail -10 "$L/gate-android-kotlin.log"; fail=1; fi
+fi
 exit $fail
