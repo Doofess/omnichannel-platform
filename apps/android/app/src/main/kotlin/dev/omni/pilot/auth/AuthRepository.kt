@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -124,7 +125,10 @@ class AuthRepository(
     fun onProblem(p: ApiProblem) {
         if (!endsSession(p.code)) return
         scope.launch {
-            if (session.value == SessionStatus.NotAuthenticated) return@launch
+            // Read the gateway's own status: `session` is a stateIn copy that lags it. A session still loading from
+            // storage has nothing to end, and its stored copy may be valid.
+            val status = gateway.sessionStatus.first()
+            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@launch
             if (!signingOut.compareAndSet(false, true)) return@launch
             try {
                 endLocally()

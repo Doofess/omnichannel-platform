@@ -16,6 +16,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -136,4 +137,33 @@ class AuthRepositoryTest {
         assertEquals(1, signedOutCallbacks)
         assertEquals(0, server.requestCount)
     }
+
+    @Test fun `UNAUTHENTICATED while the session is still Initializing keeps the stored session`() = runBlocking {
+        store.saveSession(storedSession())
+        gateway.status.value = SessionStatus.Initializing
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(401, "UNAUTHENTICATED"))
+        assertNotNull(store.loadSessionOrNull())
+        assertTrue(gateway.calls.isEmpty())
+        assertEquals(0, signedOutCallbacks)
+    }
+
+    @Test fun `UNAUTHENTICATED on a signed-in session ends it and deletes the stored session`() = runBlocking {
+        store.saveSession(storedSession())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.onProblem(dev.omni.pilot.api.ApiProblem(401, "UNAUTHENTICATED"))
+        assertNull(store.loadSessionOrNull())
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+    }
+
+    private fun storedSession() = io.github.jan.supabase.auth.user.UserSession(
+        accessToken = "access-secret",
+        refreshToken = "refresh-secret",
+        providerRefreshToken = null,
+        providerToken = null,
+        expiresIn = 3600,
+        tokenType = "bearer",
+        user = null,
+        type = "",
+        expiresAt = kotlin.time.Instant.fromEpochSeconds(1_800_000_000),
+    )
 }

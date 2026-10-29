@@ -12,10 +12,16 @@ import io.github.jan.supabase.auth.status.SessionStatus as KitStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /** [AuthGateway] over supabase-kt 3.8.0. Links are parsed here (the kit serves one host only) and then exchanged or imported. */
 class SupabaseAuthGateway(private val client: SupabaseClient) : AuthGateway {
     private val auth get() = client.auth
+
+    private companion object {
+        val REFRESH_MARGIN = 45.seconds
+    }
 
     override val sessionStatus: Flow<SessionStatus> = auth.sessionStatus.map { status ->
         when (status) {
@@ -71,7 +77,24 @@ class SupabaseAuthGateway(private val client: SupabaseClient) : AuthGateway {
         auth.signOut(SignOutScope.LOCAL)
     }
 
-    override suspend fun currentAccessToken(): String? = auth.currentAccessTokenOrNull()
+    /**
+     * The token for the next call. Waits for the stored session to load, and refreshes one that is expired or about to
+     * be (the kit's own accessor does neither), so a call is not sent with a stale JWT and answered 401.
+     */
+    override suspend fun currentAccessToken(): String? {
+        auth.awaitInitialization()
+        val session = auth.currentSessionOrNull() ?: return null
+        if (session.expiresAt - Clock.System.now() < REFRESH_MARGIN) {
+            try {
+                auth.refreshCurrentSession()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Offline or a transient error: send what we have; the server decides, and a later call retries the refresh.
+            }
+        }
+        return auth.currentAccessTokenOrNull()
+    }
 
     override suspend fun handleDeepLink(uri: Uri): Boolean {
         val link = RecoveryLink.parse(uri) ?: return false
