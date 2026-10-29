@@ -1,5 +1,6 @@
 import type { BranchInfo, Certificate, StaffCard } from '@omni/api-contract';
 import type { ActingRole } from './api';
+import { CertificateDialog } from './CertificateDialog';
 
 /** What a button on the Branch section asks for. Each later task renders its kinds in `BranchDialogs`. */
 export type BranchAction =
@@ -27,6 +28,11 @@ export type BranchDialogsProps = {
  * action is open and renders this. Task 9 renders `certificate`; Task 10 `editCard` and `manageVisibility`; Task 11
  * `editInfo`, `editLocation` and `editGallery`. A write that finishes closes the dialog and reloads what it changed.
  */
-export function BranchDialogs(_props: BranchDialogsProps) {
+export function BranchDialogs({ action, card, reload, close }: BranchDialogsProps) {
+  if (action?.kind === 'certificate') {
+    // The open card is re-read when a link expires, so show the certificate as the card has it now.
+    const certificate = card?.certificates.find((c) => c.id === action.certificate.id) ?? action.certificate;
+    return <CertificateDialog certificate={certificate} onClose={close} onExpired={reload.card} />;
+  }
   return null;
 }
