@@ -149,9 +149,34 @@ describe('PUT /me/devices/:installation_id/push-token', () => {
 
   it('bad token -> PUSH_TOKEN_INVALID', async () => {
     const u = await newUser();
-    for (const bad of ['', 'not-a-token', 'ExponentPushToken[]', 'ExponentPushToken[a b]', 'ExponentPushToken[abc]x']) {
+    for (const bad of ['not-a-token', 'ExponentPushToken[]', 'ExponentPushToken[a b]', 'ExponentPushToken[abc]x']) {
       await expectProblem(await register(u.token, randomUUID(), bad), 400, 'PUSH_TOKEN_INVALID');
     }
+    // An empty token fails the contract's min(1) before the shape check.
+    await expectProblem(await register(u.token, randomUUID(), ''), 400, 'INVALID_REQUEST');
+  });
+
+  const fcmToken = (): string => `${'c'.repeat(40)}:APA91b${randomUUID().replaceAll('-', '')}`;
+
+  it('registers an fcm token under transport fcm and lists it with transport fcm', async () => {
+    const u = await newUser();
+    const installation = randomUUID();
+    const out = await registered(await register(u.token, installation, fcmToken(), { transport: 'fcm' }));
+    expect(out).toEqual({ device_id: expect.any(String), state: 'active', version: 1 });
+    const list = (await (await call('GET', '/me/devices', u.token)).json()) as Envelope<unknown[]>;
+    expect(list.data).toHaveLength(1);
+    expect(list.data![0]).toMatchObject({ id: out.device_id, installation_id: installation, platform: 'android', transport: 'fcm' });
+  });
+
+  it('rejects an expo-shaped token under transport fcm and an fcm-shaped token under transport expo with PUSH_TOKEN_INVALID', async () => {
+    const u = await newUser();
+    await expectProblem(await register(u.token, randomUUID(), tokenText(), { transport: 'fcm' }), 400, 'PUSH_TOKEN_INVALID');
+    await expectProblem(await register(u.token, randomUUID(), fcmToken(), { transport: 'expo' }), 400, 'PUSH_TOKEN_INVALID');
+  });
+
+  it('rejects transport apns with INVALID_REQUEST', async () => {
+    const u = await newUser();
+    await expectProblem(await register(u.token, randomUUID(), fcmToken(), { transport: 'apns' }), 400, 'INVALID_REQUEST');
   });
 
   it('refuses unknown fields, a bad installation id, a bad platform and a missing Idempotency-Key', async () => {
