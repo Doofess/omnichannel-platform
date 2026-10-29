@@ -82,6 +82,9 @@ const callsOf = (call: ReturnType<typeof installApi>, method: string) => call.mo
 
 const PLACE = 'https://www.google.com/maps/place/Gym/@32.0001,34.0001,17z/data=!4m2!3d32.0718!4d34.7867';
 
+const PLACE_WITH_CID =
+  "https://www.google.com/maps/place/Gold's+Gym+Landmark/@32.0707627,34.7749377,15z/data=!3m1!4b1!4m6!3m5!1s0x151d4b006353851b:0xa74ce7bc37f1352f!8m2!3d32.0707449!4d34.7852374!16s%2Fg%2F11xf_m5btf";
+
 describe('location dialog', () => {
   it('pasting a link moves the pin and enables Save', async () => {
     const { host } = mount({ kind: 'editLocation' }, baseInfo);
@@ -158,6 +161,52 @@ describe('location dialog', () => {
       resize.mockRestore();
       vi.unstubAllGlobals();
     }
+  });
+
+  it('a pasted place link sends google_place_id', async () => {
+    const saved = infoWith({ location: pinned } as Partial<BranchInfo>);
+    const { host, call } = mount({ kind: 'editLocation' }, baseInfo, { saveBranchLocation: () => saved });
+    await flush();
+    await typeInto(input(host, 'Paste a Google Maps link'), PLACE_WITH_CID);
+    await flush();
+    const check = host.querySelector<HTMLAnchorElement>('a.be-check')!;
+    expect(check.getAttribute('href')).toBe('https://maps.google.com/?cid=12055265098142397743');
+    await click(saveButton(host));
+    await flush();
+    expect(callsOf(call, 'saveBranchLocation')[0]![2]).toEqual({
+      location: { lat: 32.070745, lng: 34.785237, google_place_id: 'cid:12055265098142397743' },
+      expected_version: 7,
+    });
+  });
+
+  it('a map click after a place paste clears google_place_id', async () => {
+    const saved = infoWith({ location: pinned } as Partial<BranchInfo>);
+    const { host, call } = mount({ kind: 'editLocation' }, baseInfo, { saveBranchLocation: () => saved });
+    await flush();
+    await typeInto(input(host, 'Paste a Google Maps link'), PLACE_WITH_CID);
+    await flush();
+    const stage = host.querySelector<HTMLElement>('[data-testid="map-picker"]')!;
+    await act(async () => {
+      stage.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 40, clientY: 20 }));
+    });
+    await flush();
+    expect(host.querySelector<HTMLAnchorElement>('a.be-check')!.getAttribute('href')).toContain('/maps/search/');
+    await click(saveButton(host));
+    await flush();
+    const body = callsOf(call, 'saveBranchLocation')[0]![2] as { location: Record<string, unknown> };
+    expect(body.location).not.toHaveProperty('google_place_id');
+  });
+
+  it('typing coordinates or pasting a link without a place clears google_place_id', async () => {
+    const saved = infoWith({ location: pinned } as Partial<BranchInfo>);
+    const { host, call } = mount({ kind: 'editLocation' }, baseInfo, { saveBranchLocation: () => saved });
+    await flush();
+    await typeInto(input(host, 'Paste a Google Maps link'), PLACE_WITH_CID);
+    await typeInto(input(host, 'Latitude'), '32.0718');
+    await flush();
+    await click(saveButton(host));
+    await flush();
+    expect((callsOf(call, 'saveBranchLocation')[0]![2] as { location: object }).location).not.toHaveProperty('google_place_id');
   });
 
   it('Save sends lat, lng and expected_version', async () => {

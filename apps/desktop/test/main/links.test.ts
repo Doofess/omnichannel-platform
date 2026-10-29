@@ -64,6 +64,11 @@ describe('isExternalHref', () => {
     expect(isExternalHref(href)).toBe(href);
   });
 
+  it('accepts the Google place link by CID and refuses a look-alike host', () => {
+    expect(isExternalHref('https://maps.google.com/?cid=12055265098142397743')).toBe('https://maps.google.com/?cid=12055265098142397743');
+    expect(isExternalHref('https://maps.google.com.evil/?cid=12055265098142397743')).toBeNull();
+  });
+
   it('accepts a social profile, the map apps and the OpenStreetMap copyright page', () => {
     expect(isExternalHref('https://instagram.com/dana')).toBe('https://instagram.com/dana');
     expect(isExternalHref('https://www.instagram.com/dana')).toBe('https://www.instagram.com/dana');

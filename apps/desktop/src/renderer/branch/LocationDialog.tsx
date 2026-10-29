@@ -34,7 +34,7 @@ export type LocationDialogProps = {
 
 /**
  * Manager editor for the map pin (D264; the phone's edit-location): a pasted Google Maps link, the latitude and
- * longitude fields and a click on the map all set the same pin. Save sends the coordinates with the page's version;
+ * longitude fields and a click on the map all set the same pin. Save sends the coordinates (and the Google place a pasted link named) with the page's version;
  * Remove pin sends `null` after a confirmation.
  */
 export function LocationDialog({ branchId, role, info, onConflict, onDone, onClose }: LocationDialogProps) {
@@ -44,6 +44,8 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
   const [lng, setLng] = useState(info.location ? String(info.location.lng) : '');
   const [paste, setPaste] = useState('');
   const [pasteError, setPasteError] = useState<string | null>(null);
+  // The Google place a pasted link named; any other way of setting the pin drops it, since the pin is no longer that place.
+  const [placeRef, setPlaceRef] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
 
   const { submit, pending, failure, reset } = useSubmit<BranchLocationBody, BranchInfo>(async (body, m) => {
@@ -62,6 +64,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
   };
   const onPaste = (text: string) => {
     setPaste(text);
+    setPlaceRef(null);
     if (text.trim() === '') {
       setPasteError(null);
       return;
@@ -70,17 +73,19 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
     if (parsed.ok) {
       setPasteError(null);
       setPinText(parsed);
+      setPlaceRef(parsed.placeRef ?? null);
     } else {
       setPasteError(t(parsed.reason === 'short' ? 'branch.location.shortLink' : 'branch.location.unrecognised'));
     }
   };
   const onMapPick = (la: number, ln: number) => {
     setPinText({ lat: la, lng: ln });
+    setPlaceRef(null);
     setPaste('');
     setPasteError(null);
   };
 
-  const write = async (location: { lat: number; lng: number } | null) => {
+  const write = async (location: BranchLocationBody['location']) => {
     const r = await submit({ location, expected_version: info.version });
     if (r?.ok) onDone();
   };
@@ -107,7 +112,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
             <Button variant="quiet" onClick={close} disabled={pending}>
               {t('common.cancel')}
             </Button>
-            <Button variant="primary" busy={pending} disabled={pin === null} onClick={() => void write(pin)}>
+            <Button variant="primary" busy={pending} disabled={pin === null} onClick={() => void write(pin && { ...pin, ...(placeRef ? { google_place_id: placeRef } : {}) })}>
               {t('branchEdit.save')}
             </Button>
           </>
@@ -131,6 +136,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
               value={lat}
               onChange={(e) => {
                 setLat(e.target.value);
+                setPlaceRef(null);
                 setPasteError(null);
               }}
             />
@@ -141,12 +147,13 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
               value={lng}
               onChange={(e) => {
                 setLng(e.target.value);
+                setPlaceRef(null);
                 setPasteError(null);
               }}
             />
           </div>
           {pin ? (
-            <a className="btn btn-secondary be-check" href={googleMapsCheckHref(pin.lat, pin.lng)} target="_blank" rel="noreferrer">
+            <a className="btn btn-secondary be-check" href={googleMapsCheckHref(pin.lat, pin.lng, placeRef ?? undefined)} target="_blank" rel="noreferrer">
               {t('branch.location.check')}
             </a>
           ) : (

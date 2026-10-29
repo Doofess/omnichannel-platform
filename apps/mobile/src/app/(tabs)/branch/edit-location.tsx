@@ -1,4 +1,4 @@
-import type { BranchInfo } from '@omni/api-contract';
+import type { BranchInfo, BranchLocationBody } from '@omni/api-contract';
 import { useState } from 'react';
 import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 import { useErrorText } from '../../../auth/errors';
@@ -41,6 +41,8 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
   const [lng, setLng] = useState(info.location ? String(info.location.lng) : '');
   const [paste, setPaste] = useState('');
   const [pasteError, setPasteError] = useState<string | null>(null);
+  // The Google place a pasted link named; any other way of setting the pin drops it, since the pin is no longer that place.
+  const [placeRef, setPlaceRef] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,6 +59,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
 
   const onPaste = (text: string) => {
     setPaste(text);
+    setPlaceRef(null);
     if (text.trim() === '') {
       setPasteError(null);
       return;
@@ -65,6 +68,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
     if (parsed.ok) {
       setPasteError(null);
       setPinText(parsed);
+      setPlaceRef(parsed.placeRef ?? null);
     } else {
       setPasteError(t(parsed.reason === 'short' ? 'branch.location.shortLink' : 'branch.location.unrecognised'));
     }
@@ -72,11 +76,12 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
 
   const onDrag = (p: Pin) => {
     setPinText(p);
+    setPlaceRef(null);
     setPaste('');
     setPasteError(null);
   };
 
-  const write = async (location: Pin | null) => {
+  const write = async (location: BranchLocationBody['location']) => {
     if (saving || role === null) return;
     setSaving(true);
     setError(null);
@@ -126,6 +131,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
         value={lat}
         onChangeText={(v) => {
           setLat(v);
+          setPlaceRef(null);
           setPasteError(null);
         }}
         keyboardType="numeric"
@@ -136,6 +142,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
         value={lng}
         onChangeText={(v) => {
           setLng(v);
+          setPlaceRef(null);
           setPasteError(null);
         }}
         keyboardType="numeric"
@@ -153,7 +160,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
       />
       <Button
         title={t('branchEdit.save')}
-        onPress={() => void write(pin)}
+        onPress={() => void write(pin && { ...pin, ...(placeRef ? { google_place_id: placeRef } : {}) })}
         disabled={pin === null || saving || role === null}
         loading={saving}
         testID="loc-save"

@@ -107,6 +107,16 @@ describe('map and WhatsApp links', () => {
     );
     expect(mapLinks({ lat: 32.0719, lng: 34.7872, placeId: null, label: 'x' }).google).toBe('https://www.google.com/maps/search/?api=1&query=32.0719,34.7872');
   });
+  it('opens a place by CID when the place id is a cid: reference', () => {
+    expect(mapLinks({ lat: 32.0707449, lng: 34.7852374, placeId: 'cid:12055265098142397743', label: 'x' }).google).toBe(
+      'https://maps.google.com/?cid=12055265098142397743',
+    );
+  });
+  it('falls back to the coordinate search for a cid: reference that is not digits', () => {
+    for (const bad of ['cid:', 'cid:12x', 'cid:-1', 'cid:1&q=evil', 'cid: 5']) {
+      expect(mapLinks({ lat: 1, lng: 2, placeId: bad, label: 'x' }).google, bad).toBe('https://www.google.com/maps/search/?api=1&query=1,2');
+    }
+  });
   it('encodes the label in the Apple link', () => {
     expect(mapLinks({ lat: 32.0719, lng: 34.7872, placeId: null, label: 'Gym & Co' }).apple).toBe('https://maps.apple.com/?ll=32.0719,34.7872&q=Gym%20%26%20Co');
   });

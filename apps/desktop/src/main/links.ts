@@ -67,7 +67,8 @@ export function isExternalHref(url: string): string | null {
   const parsed = parseStrictHttps(url);
   if (!parsed) return null;
   if (MAP_HOSTS.has(parsed.host)) {
-    // Google also serves redirects outside /maps; only its map links are opened.
+    // Google also serves redirects outside /maps; only its map links are opened, and the place link by CID.
+    if (parsed.host === 'maps.google.com' && parsed.pathname === '/' && /^\?cid=\d{1,25}$/.test(parsed.search)) return parsed.href;
     return GOOGLE_HOSTS.has(parsed.host) && !parsed.pathname.startsWith('/maps') ? null : parsed.href;
   }
   if (parsed.host === 'www.openstreetmap.org') {

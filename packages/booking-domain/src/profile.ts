@@ -109,16 +109,20 @@ export function normalizeSocialLink(platform: SocialPlatform, url: string): { ok
   return { ok: true, url: parsed.href };
 }
 
-/** Google Maps, Waze and Apple Maps links for a verified pin (plan 16 ruling 7). */
+/** Google Maps, Waze and Apple Maps links for a verified pin (plan 16 ruling 7); `placeId` is a Google place id or `cid:<digits>`. */
 export function mapLinks(input: { lat: number; lng: number; placeId: string | null; label: string }): {
   google: string;
   waze: string;
   apple: string;
 } {
   const { lat, lng, placeId, label } = input;
-  const google =
-    `https://www.google.com/maps/search/?api=1&query=${lat},${lng}` +
-    (placeId ? `&query_place_id=${encodeURIComponent(placeId)}` : '');
+  const search = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  // A `cid:<digits>` reference opens the branch's own Google place; anything else after `cid:` is refused.
+  const google = placeId?.startsWith('cid:')
+    ? /^cid:\d+$/.test(placeId)
+      ? `https://maps.google.com/?cid=${placeId.slice(4)}`
+      : search
+    : search + (placeId ? `&query_place_id=${encodeURIComponent(placeId)}` : '');
   return {
     google,
     waze: `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`,

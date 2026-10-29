@@ -87,6 +87,41 @@ it('dragging updates lat/lng rounded to 6 decimals', async () => {
   expect(screen.queryByTestId('loc-saved')).toBeNull();
 });
 
+const PLACE_LINK =
+  "https://www.google.com/maps/place/Gold's+Gym+Landmark/@32.0707627,34.7749377,15z/data=!3m1!4b1!4m6!3m5!1s0x151d4b006353851b:0xa74ce7bc37f1352f!8m2!3d32.0707449!4d34.7852374!16s%2Fg%2F11xf_m5btf";
+
+it('a pasted place link sends google_place_id', async () => {
+  await renderScreen(<EditLocation />, managerMe);
+  await fireEvent.changeText(await screen.findByTestId('loc-paste'), PLACE_LINK);
+  await press('loc-save');
+  expect(mockApi.saveBranchLocation.mock.calls[0][1]).toEqual({
+    location: { lat: 32.070745, lng: 34.785237, google_place_id: 'cid:12055265098142397743' },
+    expected_version: 1,
+  });
+});
+
+it('a map drag after a place paste clears google_place_id', async () => {
+  await renderScreen(<EditLocation />, managerMe);
+  await fireEvent.changeText(await screen.findByTestId('loc-paste'), PLACE_LINK);
+  await act(async () => mockPin.props!.onChange({ lat: 32.0718, lng: 34.7867 }));
+  await press('loc-save');
+  expect(mockApi.saveBranchLocation.mock.calls[0][1]).toEqual({
+    location: { lat: 32.0718, lng: 34.7867 },
+    expected_version: 1,
+  });
+});
+
+it('typing coordinates after a place paste clears google_place_id', async () => {
+  await renderScreen(<EditLocation />, managerMe);
+  await fireEvent.changeText(await screen.findByTestId('loc-paste'), PLACE_LINK);
+  await fireEvent.changeText(screen.getByTestId('loc-lat'), '32.0718');
+  await press('loc-save');
+  expect(mockApi.saveBranchLocation.mock.calls[0][1]).toEqual({
+    location: { lat: 32.0718, lng: 34.785237 },
+    expected_version: 1,
+  });
+});
+
 it('Check in Maps opens the Google URL', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await renderScreen(<EditLocation />, managerMe);
