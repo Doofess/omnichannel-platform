@@ -86,7 +86,11 @@ export function MapPicker({ lat, lng, onPick }: { lat: number | null; lng: numbe
       pickRef.current(round6(at.lat), round6(at.lng));
     });
     map.current = m;
+    // The map is built while the dialog may still be closed (0x0); re-measure whenever the stage gets a size.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => m.invalidateSize());
+    observer?.observe(el);
     return () => {
+      observer?.disconnect();
       m.remove();
       map.current = null;
       marker.current = null;

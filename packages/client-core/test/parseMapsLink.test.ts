@@ -28,6 +28,9 @@ it('lat 95 gives range', () => {
 it('random text gives unrecognised', () => {
   expect(parseMapsLink('random text')).toEqual({ ok: false, reason: 'unrecognised' });
 });
+it('a lone number is refused (unrecognised)', () => {
+  expect(parseMapsLink('32.0718')).toEqual({ ok: false, reason: 'unrecognised' });
+});
 it('a place link with both !3d!4d and @ takes the place coordinates', () => {
   expect(parseMapsLink('https://www.google.com/maps/place/X/@32.0001,34.0001,17z/data=!4m2!3d32.0718!4d34.7867')).toEqual(ok);
 });

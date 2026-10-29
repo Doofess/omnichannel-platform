@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { BranchInfo, MediaRef } from '@omni/api-contract';
+import L from 'leaflet';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
@@ -125,6 +126,38 @@ describe('location dialog', () => {
     // The tiles come through the bridge, never from the network.
     expect(map.tile).toHaveBeenCalled();
     expect(host.textContent).toContain('© OpenStreetMap contributors');
+  });
+
+  it('the map is re-measured once the dialog has a size', async () => {
+    const observers: Array<{ cb: () => void; target: Element | null }> = [];
+    class FakeResizeObserver {
+      target: Element | null = null;
+      constructor(public cb: () => void) {
+        observers.push(this);
+      }
+      observe(el: Element) {
+        this.target = el;
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    const resize = vi.spyOn(L.Map.prototype, 'invalidateSize');
+    try {
+      const { host } = mount({ kind: 'editLocation' }, baseInfo);
+      await flush();
+      const stage = host.querySelector<HTMLElement>('[data-testid="map-picker"]')!;
+      const mine = observers.filter((o) => o.target === stage);
+      expect(mine.length).toBeGreaterThan(0);
+      resize.mockClear();
+      await act(async () => {
+        mine.forEach((o) => o.cb());
+      });
+      expect(resize).toHaveBeenCalled();
+    } finally {
+      resize.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('Save sends lat, lng and expected_version', async () => {
