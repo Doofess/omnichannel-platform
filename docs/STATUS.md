@@ -67,7 +67,7 @@ The earlier customer-channels draft is marked superseded. The original history a
 
 ## Next step
 
-Desktop plan 2 (D256): book, move and cancel, and member administration in the Windows staff app, stacked on plan 23 (`feat/desktop-shell`, PR #36); then native Android (D253). After 2026-11-01, merge the stacked PRs #29 to #36 in order once CI runs. With the user: review of the Hebrew strings listed in WORKLOG, `SUPABASE_SECRET_KEY` in 1Password and Vercel before staging gets plan 23 (LAUNCH_READINESS O25), the Meta setup in [WHATSAPP_SETUP.md](pilot/WHATSAPP_SETUP.md) and a first live send only on their go-ahead, owner answers on limits Q02/Q17, and the worker home-host setup per [WORKER_HOME_HOST.md](pilot/WORKER_HOME_HOST.md). Cloud provisioning/purchasing remain unauthorized.
+Desktop plan 2 is built: plan 24 (PR #37, appointment actions) and plan 25 (PR #38, members section and Branch section), stacked on plan 23 (`feat/desktop-shell`, PR #36); next per D256 is native Android (D253), and desktop plan 3 (installer, signing, updates) is not yet placed. After 2026-11-01, merge the stacked PRs #29 to #38 in order once CI runs. With the user: review of the Hebrew strings listed in WORKLOG (plans 22 to 25), `SUPABASE_SECRET_KEY` in 1Password and Vercel before staging gets plan 23 (LAUNCH_READINESS O25), the Meta setup in [WHATSAPP_SETUP.md](pilot/WHATSAPP_SETUP.md) and a first live send only on their go-ahead, owner answers on limits Q02/Q17, and the worker home-host setup per [WORKER_HOME_HOST.md](pilot/WORKER_HOME_HOST.md). Cloud provisioning/purchasing remain unauthorized.
 
 ## Remaining planning choices
 

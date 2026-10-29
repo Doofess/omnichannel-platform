@@ -173,6 +173,17 @@ Draft: layout and wording are proposals. Built to the [desktop plan 2a](superpow
 - **Type filter (D260):** roles that see two or more appointment types get one chip per type in its colour; the last one stays on; the choice is remembered per account on the PC. The phone gets it in the next phone plan.
 - **Later (plan 25):** members section with standing times; Branch section with uploads and remote images.
 
+## Windows staff desktop app, plan 2b (plan 25) — D261–D266
+
+Draft: layout and wording are proposals. Built to the [desktop plan 2b](superpowers/plans/2026-10-28-desktop-members-branch.md); the phone's member page and Branch section with the same rules and strings.
+
+- **Members (D261):** search and the member list (Load more for further pages) beside the selected member's page: profile, packages, trainer, consultant, partner and standing weekly times. Add package, extend expiry, reassign trainer or consultant, link, answer or unlink a partner and the standing-time forms open as modal windows with the phone's rules (one write per press, a version conflict re-reads and keeps the typed input). The calendar's details pane links the member's name to the page. Standing times are sent as Asia/Jerusalem wall time whatever the PC's zone.
+- **Files (D262):** "Choose file" (the Windows file window) or drag a file onto the area; the main process reads, sniffs and shrinks it (photos 2000 px, image certificates 3000 px, PDF previews 800 px) and keeps the bytes behind a token until Save. A retry after a lost answer reuses the uploaded file. Portrait phone photos keep their orientation.
+- **Branch section:** branch page with background, gallery, contact actions and the location; team list with staff cards (photo, bio, social links, certificates); the own card editor and the manager's editor with a reason; visibility of card, photo, background and certificates.
+- **Certificates (D263):** images zoom; PDFs open in an in-app pdf.js viewer (page back and forward, zoom, fit to width) and nothing is saved to the PC.
+- **Location (D264):** a manager pastes a Google Maps link or coordinates or clicks an OpenStreetMap map inside the app (tiles fetched by the main process, "© OpenStreetMap contributors" credit, "Check in Maps" link); short share links are refused with a hint. A pasted place link keeps its place reference, so the branch page's Google Maps button opens the gym's place rather than a bare pin (D266); a map click or typed coordinates clear it.
+- **Remote images (D265):** staff photos, backgrounds, gallery pictures and certificate files reach the renderer through the main process as data URLs or bytes; an expired signed link re-reads its card or branch once per minute, never in a loop.
+
 ## Responsive, RTL and accessibility design requirements proposed for review
 
 - Use desktop space for multi-column calendars/tables and split detail views. On phones, default to single-column lists/day views, full-screen forms and explicit week/day controls. Large roster grids may offer scrolling as an alternate view, but basic editing must not require it.
