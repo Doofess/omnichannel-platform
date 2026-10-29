@@ -99,12 +99,10 @@ class SupabaseAuthGateway(private val client: SupabaseClient) : AuthGateway {
     override suspend fun handleDeepLink(uri: Uri): Boolean {
         val link = RecoveryLink.parse(uri) ?: return false
         if (link.error != null) return false
+        // Only a PKCE code is exchanged (see RecoveryLink): it fails unless this device holds the matching verifier.
+        val code = link.code ?: return false
         return try {
-            when {
-                link.code != null -> auth.exchangeCodeForSession(link.code)
-                link.accessToken != null && link.refreshToken != null -> auth.importAuthToken(link.accessToken, link.refreshToken)
-                else -> return false
-            }
+            auth.exchangeCodeForSession(code)
             true
         } catch (e: CancellationException) {
             throw e

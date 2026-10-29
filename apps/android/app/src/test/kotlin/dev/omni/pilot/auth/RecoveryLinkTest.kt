@@ -12,21 +12,18 @@ import org.robolectric.RobolectricTestRunner
 class RecoveryLinkTest {
     private fun parse(s: String) = RecoveryLink.parse(Uri.parse(s))
 
-    @Test fun `parses the implicit fragment form`() {
+    // Any app or page can send an omnipilot:// link, so tokens carried in it are never read (session fixation): only a
+    // PKCE code is exchanged, and that only works with the code verifier this device stored when it asked for the email.
+    @Test fun `tokens in a link fragment are never read`() {
         val link = parse("omnipilot://reset-password#access_token=a&refresh_token=r&type=recovery")
         assertNotNull(link)
-        assertEquals(RecoveryLink.Kind.recovery, link!!.kind)
-        assertEquals("a", link.accessToken)
-        assertEquals("r", link.refreshToken)
-        assertNull(link.code)
-        assertNull(link.error)
+        assertEquals(RecoveryLink(RecoveryLink.Kind.recovery, code = null, error = null), link)
     }
 
     @Test fun `parses the pkce code form`() {
         val link = parse("omnipilot://reset-password?code=xyz")!!
         assertEquals(RecoveryLink.Kind.recovery, link.kind)
         assertEquals("xyz", link.code)
-        assertNull(link.accessToken)
     }
 
     @Test fun `the confirm host is a signup link`() {
@@ -38,7 +35,7 @@ class RecoveryLinkTest {
     @Test fun `an error fragment yields error`() {
         val link = parse("omnipilot://reset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid")!!
         assertEquals("otp_expired", link.error)
-        assertNull(link.accessToken)
+        assertNull(link.code)
     }
 
     @Test fun `an error without a code falls back to the error name`() {

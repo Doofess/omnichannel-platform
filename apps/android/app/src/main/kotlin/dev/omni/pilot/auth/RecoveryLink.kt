@@ -4,19 +4,21 @@ import android.net.Uri
 import java.net.URLDecoder
 
 /**
- * An `omnipilot://reset-password` or `omnipilot://confirm` link from the auth email. Supabase puts the result in the
- * fragment (implicit flow: tokens, or `error`/`error_code`) or in the query (PKCE: `code`).
+ * An `omnipilot://reset-password` or `omnipilot://confirm` link from the auth email. With the PKCE flow Supabase puts
+ * `code` in the query, or `error`/`error_code` in the query or fragment.
+ *
+ * Tokens in a link (`access_token`, `refresh_token`, the implicit flow) are deliberately never read: the scheme is open
+ * to every app and web page, so adopting them would let a crafted link sign the phone into someone else's account
+ * (session fixation). A code is only exchangeable with the verifier this device stored when it requested the email.
  */
 data class RecoveryLink(
     val kind: Kind,
-    val accessToken: String?,
-    val refreshToken: String?,
     val code: String?,
     val error: String?,
 ) {
     enum class Kind { recovery, signup }
 
-    // Tokens and the code are secrets: keep them out of logs.
+    // The code is a secret: keep it out of logs.
     override fun toString(): String = "RecoveryLink(kind=$kind, error=$error)"
 
     companion object {
@@ -49,8 +51,6 @@ data class RecoveryLink(
             }
             return RecoveryLink(
                 kind = kind,
-                accessToken = params["access_token"]?.ifEmpty { null },
-                refreshToken = params["refresh_token"]?.ifEmpty { null },
                 code = params["code"]?.ifEmpty { null },
                 error = (params["error_code"] ?: params["error"])?.ifEmpty { null },
             )
