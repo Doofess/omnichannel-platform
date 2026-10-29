@@ -84,6 +84,7 @@ class AuthRepository(
 
     suspend fun handleLinkNow(uri: Uri) {
         val link = RecoveryLink.parse(uri) ?: return
+        if (link.code != null) endCurrentSessionForLink()
         _lastLinkError.value = null
         if (link.kind == RecoveryLink.Kind.recovery) _recoveryPending.value = true
         val used = try {
@@ -99,6 +100,18 @@ class AuthRepository(
             _lastLinkError.value = link.error ?: "link_invalid"
         } else if (link.kind == RecoveryLink.Kind.signup) {
             _justConfirmed.value = true
+        }
+    }
+
+    /**
+     * A link with a code is about to sign in as whoever requested the email, which may be another account than the one
+     * signed in now. The session would go straight from one account to the other, so none of the sign-out clean-up
+     * (push registration, retained screens) would run: do it first. The server call is skipped: the exchange replaces
+     * the session, and a link with no code or an error never gets here, so it cannot sign anyone out.
+     */
+    private suspend fun endCurrentSessionForLink() {
+        endMutex.withLock {
+            if (gateway.sessionStatus.first() is SessionStatus.Authenticated) endLocally()
         }
     }
 
