@@ -39,6 +39,7 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.member.MemberAppointmentsScreen
 import dev.omni.pilot.appointments.member.SelfBookingScreen
+import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.inbox.InboxScreen
@@ -49,6 +50,7 @@ import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import java.time.LocalDate
 
 enum class Tab(val key: String, val titleKey: String) {
     Home("home", K.TABS_HOME),
@@ -99,13 +101,23 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
             onBookSelf = { nav.navigate(BOOK_SELF) },
         )
     } else {
-        StaffCalendarScreen(role)
+        val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+        val vm = services.retained("Home:staffCalendar:${role.wire}") { services.staffCalendar(acting) }
+        StaffCalendarScreen(
+            vm,
+            onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
+            onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
+        )
     }
 }
 
-// A stand-in until the staff calendar (plan 27 task 7) lands.
-@Composable
-private fun StaffCalendarScreen(@Suppress("UNUSED_PARAMETER") role: ActingRole) = PlaceholderScreen(K.TABS_APPOINTMENTS)
+/** The booking page for [day] with [provider] and, when one is chosen, its [start] (an ISO instant). */
+fun bookRoute(day: LocalDate, start: String?, provider: String): String =
+    buildString {
+        append("appointments/book?day=").append(day)
+        if (start != null) append("&start=").append(android.net.Uri.encode(start))
+        append("&provider=").append(android.net.Uri.encode(provider))
+    }
 
 /** The signed-in shell: five tabs, each keeping its own state while another is shown. */
 @Composable

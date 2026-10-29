@@ -47,6 +47,15 @@ class Prefs(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[calendarViewKey(role)] = view.name }
     }
 
+    private fun calendarProviderKey(role: ActingRole) = stringPreferencesKey("calendar-provider-${role.wire}")
+
+    /** Whose calendar this device last showed as [role] (a staff id), or null before a choice. */
+    fun calendarProvider(role: ActingRole): Flow<String?> = dataStore.data.map { p -> p[calendarProviderKey(role)] }
+
+    suspend fun setCalendarProvider(role: ActingRole, id: String) {
+        dataStore.edit { it[calendarProviderKey(role)] = id }
+    }
+
     /** Whether the notification permission was asked for already; it is asked once, on the device, whoever signs in. */
     val notificationPermissionAsked: Flow<Boolean> = dataStore.data.map { p -> p[permissionAskedKey] == true }
 

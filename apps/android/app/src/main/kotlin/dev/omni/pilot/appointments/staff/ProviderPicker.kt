@@ -1,0 +1,109 @@
+package dev.omni.pilot.appointments.staff
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.AppointmentType
+import dev.omni.pilot.api.model.AppointmentTypeKind
+import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.theme.LocalOmniColors
+
+private fun Provider.hasProfile(kind: String, branchId: String? = null): Boolean =
+    provider_profiles.any { it.enabled && it.kind.value == kind && (branchId == null || it.branch_id == branchId) }
+
+/**
+ * Whose calendar a role may show. A trainer only their own (locked); a consultant themselves and the trainers; a
+ * receptionist and a manager every provider with an enabled profile at [branchId]. The server's order is kept.
+ */
+fun providerChoices(role: ActingRole, providers: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> = when (role) {
+    ActingRole.trainer -> providers.filter { ownStaffId != null && it.id == ownStaffId }
+    ActingRole.consultant -> providers.filter { (ownStaffId != null && it.id == ownStaffId) || it.hasProfile("trainer", branchId) }
+    ActingRole.receptionist, ActingRole.manager ->
+        providers.filter { p -> p.provider_profiles.any { it.enabled && it.branch_id == branchId } }
+    ActingRole.member -> emptyList()
+}
+
+/**
+ * Which kind of provider [provider] is for [role]: `trainer` or `consultant`. It decides the appointment type that
+ * free time is read for. A consultant's own calendar is consultant time, every other provider's is trainer time.
+ */
+fun providerKindFor(role: ActingRole, provider: Provider?, ownStaffId: String?): String = when (role) {
+    ActingRole.trainer, ActingRole.member -> "trainer"
+    ActingRole.receptionist -> "consultant"
+    ActingRole.consultant -> if (provider != null && provider.id == ownStaffId) "consultant" else "trainer"
+    ActingRole.manager -> if (provider != null && !provider.hasProfile("trainer") && provider.hasProfile("consultant")) "consultant" else "trainer"
+}
+
+/**
+ * The enabled types [role] may book on a calendar of a [providerKind] provider: trainer sessions or consultant
+ * meetings (a trainer only sessions, a receptionist only meetings, a consultant and a manager the kind that matches
+ * the provider). Couples sessions are never offered here (plan 28).
+ */
+fun typesForRole(types: List<AppointmentType>, role: ActingRole, providerKind: String): List<AppointmentType> {
+    val kind = when (role) {
+        ActingRole.trainer -> AppointmentTypeKind.TRAINER_SESSION
+        ActingRole.receptionist -> AppointmentTypeKind.CONSULTANT_MEETING
+        ActingRole.consultant, ActingRole.manager ->
+            if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
+        ActingRole.member -> return emptyList()
+    }
+    return types.filter { it.enabled && it.kind == kind }
+}
+
+/** A row of provider chips, one per choice; nothing for a locked role or an empty list. Tags: `provider-picker`, `provider-<id>`. */
+@Composable
+fun ProviderPicker(
+    providers: List<Provider>,
+    providerId: String?,
+    onChange: (String) -> Unit,
+    locked: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (locked || providers.isEmpty()) return
+    val c = LocalOmniColors.current
+    val label = str(K.APPOINTMENTS_PROVIDER_PICKER)
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = label }.testTag("provider-picker"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (p in providers) {
+            val on = p.id == providerId
+            Surface(
+                modifier = Modifier.defaultMinSize(minWidth = 72.dp, minHeight = 48.dp)
+                    .selectable(selected = on, role = Role.Button, onClick = { onChange(p.id) })
+                    .testTag("provider-${p.id}"),
+                shape = RoundedCornerShape(24.dp),
+                color = if (on) c.accent else c.bg,
+                border = BorderStroke(2.dp, if (on) c.text else c.border),
+            ) {
+                Text(
+                    (if (on) "✓ " else "") + p.display_name,
+                    color = if (on) c.onAccent else c.text,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
+}
