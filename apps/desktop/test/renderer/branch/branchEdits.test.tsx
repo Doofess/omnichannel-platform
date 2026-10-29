@@ -276,9 +276,76 @@ describe('gallery dialog', () => {
     await flush();
     expect(callsOf(call, 'saveBranchGallery')[0]![2]).toEqual({ media_ids: ['g2'], expected_version: 7 });
   });
+
+  it('gallery: a network retry uploads nothing again and sends the same body and key', async () => {
+    let n = 0;
+    const { host, call, media, close } = mount({ kind: 'editGallery' }, infoWith({ gallery: [ref('g1')] }), {
+      saveBranchGallery: () => (n++ === 0 ? { ok: false, network: true } : baseInfo),
+    });
+    await flush();
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    await click(saveButton(host));
+    await flush();
+    expect(close).not.toHaveBeenCalled();
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledTimes(1);
+    const sent = callsOf(call, 'saveBranchGallery');
+    expect(sent).toHaveLength(2);
+    expect(sent[0]![2]).toEqual({ media_ids: ['g1', 'media-9'], expected_version: 7 });
+    expect(sent[1]![2]).toEqual(sent[0]![2]);
+    expect(sent[1]![4]).toEqual(sent[0]![4]);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('gallery: when the second of two new pictures fails to upload, the retry uploads only that one', async () => {
+    const { host, call, media, close } = mount({ kind: 'editGallery' }, infoWith({ gallery: [ref('g1')] }), { saveBranchGallery: () => baseInfo });
+    media.upload
+      .mockResolvedValueOnce({ ok: true, data: { media_id: 'media-A' } })
+      .mockResolvedValueOnce({ ok: false, problem: { status: 502, code: 'UPLOAD_FAILED', fieldErrors: [] } } as never)
+      .mockResolvedValueOnce({ ok: true, data: { media_id: 'media-B' } });
+    await flush();
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledTimes(2);
+    expect(callsOf(call, 'saveBranchGallery')).toHaveLength(0);
+    expect(host.textContent).toContain('We could not upload the file');
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledTimes(3);
+    expect(callsOf(call, 'saveBranchGallery')[0]![2]).toEqual({ media_ids: ['g1', 'media-A', 'media-B'], expected_version: 7 });
+    expect(close).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('branch info dialog', () => {
+  it('info: a network retry reuses the uploaded background id and the same idempotency key', async () => {
+    let n = 0;
+    const { host, call, media, close } = mount({ kind: 'editInfo' }, baseInfo, {
+      saveBranchInfo: () => (n++ === 0 ? { ok: false, network: true } : baseInfo),
+    });
+    await flush();
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    await click(saveButton(host));
+    await flush();
+    expect(close).not.toHaveBeenCalled();
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledTimes(1);
+    const sent = callsOf(call, 'saveBranchInfo');
+    expect(sent).toHaveLength(2);
+    expect((sent[0]![2] as Record<string, unknown>).background_media_id).toBe('media-9');
+    expect(sent[1]![2]).toEqual(sent[0]![2]);
+    expect(sent[1]![4]).toEqual(sent[0]![4]);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
   it('info Save uploads the background first', async () => {
     const { host, call, media, close, reload } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
     await flush();
