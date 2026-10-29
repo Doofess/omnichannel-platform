@@ -37,11 +37,14 @@ import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.appointments.member.MemberAppointmentsScreen
+import dev.omni.pilot.appointments.member.SelfBookingScreen
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.FeedbackHost
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
@@ -84,16 +87,23 @@ fun NavController.openAppointment(id: String) {
     navigate("appointments/${android.net.Uri.encode(id)}")
 }
 
-/** The Appointments tab: a member's list and self-booking, or the staff calendar. */
+/** The Appointments tab: a member's calendar and self-booking, or the staff calendar. */
 @Composable
-fun AppointmentsTab(role: ActingRole) {
-    if (role == ActingRole.member) MemberAppointmentsScreen(role) else StaffCalendarScreen(role)
+fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavController) {
+    if (role == ActingRole.member) {
+        val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+        val vm = services.retained("Home:memberAppointments:${role.wire}") { services.memberAppointments(acting) }
+        MemberAppointmentsScreen(
+            vm, services.prefs,
+            onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
+            onBookSelf = { nav.navigate(BOOK_SELF) },
+        )
+    } else {
+        StaffCalendarScreen(role)
+    }
 }
 
-// Stand-ins until the member screen (plan 27 task 6) and the staff calendar (task 7) land.
-@Composable
-private fun MemberAppointmentsScreen(@Suppress("UNUSED_PARAMETER") role: ActingRole) = PlaceholderScreen(K.TABS_APPOINTMENTS)
-
+// A stand-in until the staff calendar (plan 27 task 7) lands.
 @Composable
 private fun StaffCalendarScreen(@Suppress("UNUSED_PARAMETER") role: ActingRole) = PlaceholderScreen(K.TABS_APPOINTMENTS)
 
@@ -121,6 +131,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     Scaffold(
         modifier = modifier.testTag("tabs-root"),
         containerColor = c.bg,
+        snackbarHost = { FeedbackHost() },
         bottomBar = {
             GlassNavigationBar {
                 for (tab in Tab.entries) {
@@ -153,7 +164,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
                             InboxScreen(vm, onOpen = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") })
                         }
-                        tab == Tab.Appointments && role != null -> AppointmentsTab(role)
+                        tab == Tab.Appointments && role != null -> AppointmentsTab(role, me, services, nav)
                         else -> PlaceholderScreen(tab.titleKey)
                     }
                 }
@@ -166,7 +177,12 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
                 },
             ) { PlaceholderScreen(K.APPOINTMENTS_BOOK_TITLE) }
-            composable(BOOK_SELF) { PlaceholderScreen(K.APPOINTMENTS_BOOK_TITLE) }
+            composable(BOOK_SELF) { backStack ->
+                // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
+                val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }
+                val vm = services.retained("Home:selfBooking:${backStack.id}") { services.selfBooking(acting) }
+                SelfBookingScreen(vm, onDone = { nav.popBackStack() })
+            }
             composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { PlaceholderScreen(K.APPOINTMENTS_MOVE_ACTION) }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")

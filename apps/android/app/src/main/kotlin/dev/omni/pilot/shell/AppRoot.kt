@@ -18,6 +18,8 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.member.MemberAppointmentsViewModel
+import dev.omni.pilot.appointments.member.SelfBookingViewModel
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.gate.GateRoute
@@ -82,6 +84,8 @@ class AppServices(
     fun newPassword() = NewPasswordViewModel(auth)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
+    fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
+    fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
 

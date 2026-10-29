@@ -62,11 +62,17 @@ data class AppointmentQuery(
     val memberId: String? = null,
     val limit: Int? = null,
     val cursor: String? = null,
+    val from: String? = null,
+    val to: String? = null,
+    val status: String? = null,
 ) {
     internal fun toMap(): Map<String, String> = buildMap {
         view?.let { put("view", it) }
+        status?.let { put("status", it) }
         providerStaffId?.let { put("provider_staff_id", it) }
         memberId?.let { put("member_id", it) }
+        from?.let { put("from", it) }
+        to?.let { put("to", it) }
         limit?.let { put("limit", it.toString()) }
         cursor?.let { put("cursor", it) }
     }
@@ -170,6 +176,12 @@ private suspend fun <T> allPages(fetch: suspend (cursor: String?) -> Paged<T>): 
 
 suspend fun ApiClient.appointments(branchId: String, role: ActingRole, q: AppointmentQuery = AppointmentQuery()): Paged<Appointment> =
     list("GET", branchPath(branchId, "/appointments"), Appointment.serializer(), role = role, query = q.toMap())
+
+/** The confirmed appointments that start in [from, to), all pages: how a member reads a day, week or month. */
+suspend fun ApiClient.appointmentsInRange(branchId: String, role: ActingRole, from: String, to: String): List<Appointment> =
+    allPages { cursor ->
+        appointments(branchId, role, AppointmentQuery(view = "all", status = "confirmed", from = from, to = to, limit = ALL_PAGES_LIMIT.toInt(), cursor = cursor))
+    }
 
 suspend fun ApiClient.calendar(branchId: String, role: ActingRole, from: String, to: String, providerStaffId: String?): List<Appointment> =
     allPages { cursor ->
