@@ -45,6 +45,12 @@ class RecoveryLinkTest {
         assertEquals("access_denied", parse("omnipilot://confirm?error=access_denied")!!.error)
     }
 
+    @Test fun `a malformed escape is not a link`() {
+        assertNull(parse("omnipilot://confirm?code=%zz"))
+        assertNull(parse("omnipilot://reset-password#access_token=%"))
+        assertNull(parse("omnipilot://confirm?%zz=1"))
+    }
+
     @Test fun `a foreign host is not a link`() {
         assertNull(parse("omnipilot://other"))
         assertNull(parse("https://reset-password/?code=x"))

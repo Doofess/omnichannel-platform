@@ -32,15 +32,20 @@ data class RecoveryLink(
                 else -> return null
             }
             val params = HashMap<String, String>()
-            for (raw in listOf(uri.encodedQuery, uri.encodedFragment)) {
-                if (raw.isNullOrEmpty()) continue
-                for (pair in raw.split('&')) {
-                    if (pair.isEmpty()) continue
-                    val eq = pair.indexOf('=')
-                    val name = decode(if (eq < 0) pair else pair.substring(0, eq))
-                    val value = if (eq < 0) "" else decode(pair.substring(eq + 1))
-                    params.putIfAbsent(name, value)
+            try {
+                for (raw in listOf(uri.encodedQuery, uri.encodedFragment)) {
+                    if (raw.isNullOrEmpty()) continue
+                    for (pair in raw.split('&')) {
+                        if (pair.isEmpty()) continue
+                        val eq = pair.indexOf('=')
+                        val name = decode(if (eq < 0) pair else pair.substring(0, eq))
+                        val value = if (eq < 0) "" else decode(pair.substring(eq + 1))
+                        params.putIfAbsent(name, value)
+                    }
                 }
+            } catch (_: IllegalArgumentException) {
+                // A malformed percent escape: any app or page can send this link, so it is not a link rather than a crash.
+                return null
             }
             return RecoveryLink(
                 kind = kind,
