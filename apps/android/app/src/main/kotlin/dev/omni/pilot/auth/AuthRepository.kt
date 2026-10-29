@@ -1,0 +1,164 @@
+package dev.omni.pilot.auth
+
+import android.net.Uri
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.model.SessionTokens
+import dev.omni.pilot.api.model.SignoutBody
+import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.api.signOut
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** Sign-in state and the sign-in, sign-up, recovery and sign-out actions over an [AuthGateway]. */
+class AuthRepository(
+    private val gateway: AuthGateway,
+    private val api: ApiClient,
+    private val store: SessionStore,
+    private val installationId: suspend () -> String,
+    private val scope: CoroutineScope,
+) {
+    val session: StateFlow<SessionStatus> =
+        gateway.sessionStatus.stateIn(scope, SharingStarted.Eagerly, SessionStatus.Initializing)
+
+    private val _recoveryPending = MutableStateFlow(false)
+
+    /** True from a reset-password link until the new password is set (or the user signs out). */
+    val recoveryPending: StateFlow<Boolean> = _recoveryPending.asStateFlow()
+
+    private val _lastLinkError = MutableStateFlow<String?>(null)
+
+    /** The error code of the last link that could not be used (for example `otp_expired`), or null. */
+    val lastLinkError: StateFlow<String?> = _lastLinkError.asStateFlow()
+
+    private val _justConfirmed = MutableStateFlow(false)
+
+    /** True after a confirm link signed the user in; the sign-in screen shows its banner once and calls [consumeConfirmed]. */
+    val justConfirmed: StateFlow<Boolean> = _justConfirmed.asStateFlow()
+
+    private val signingOut = AtomicBoolean(false)
+    private val signedOutCallbacks = CopyOnWriteArrayList<suspend () -> Unit>()
+
+    /** Called after every local sign-out (clear the acting role, forget the push registration). */
+    fun addOnSignedOut(callback: suspend () -> Unit) {
+        signedOutCallbacks += callback
+    }
+
+    suspend fun accessToken(): String? = gateway.currentAccessToken()
+
+    suspend fun signIn(email: String, password: String): Result<Unit> = attempt { gateway.signInWithPassword(email, password) }
+
+    suspend fun signUp(email: String, password: String): Result<SignUpOutcome> =
+        attempt { gateway.signUp(email, password, "omnipilot://confirm") }
+
+    suspend fun resetPassword(email: String): Result<Unit> = attempt { gateway.resetPassword(email, "omnipilot://reset-password") }
+
+    suspend fun signInWithGoogle(idToken: String, nonce: String): Result<Unit> =
+        attempt { gateway.signInWithGoogleIdToken(idToken, nonce) }
+
+    /** After phone verification: take the session the server minted, or refresh the one we have. */
+    suspend fun adoptVerified(session: SessionTokens?) {
+        if (session != null) gateway.importSession(session.access_token, session.refresh_token) else gateway.refreshSession()
+    }
+
+    suspend fun setNewPassword(p: String): Result<Unit> = attempt {
+        gateway.updatePassword(p)
+        _recoveryPending.value = false
+    }
+
+    /** Hands a link from the intent to [handleLinkNow] without blocking the caller. */
+    fun handleLink(uri: Uri) {
+        scope.launch { handleLinkNow(uri) }
+    }
+
+    suspend fun handleLinkNow(uri: Uri) {
+        val link = RecoveryLink.parse(uri) ?: return
+        _lastLinkError.value = null
+        if (link.kind == RecoveryLink.Kind.recovery) _recoveryPending.value = true
+        val used = try {
+            gateway.handleDeepLink(uri)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+        if (!used) {
+            if (link.kind == RecoveryLink.Kind.recovery) _recoveryPending.value = false
+            _lastLinkError.value = link.error ?: "link_invalid"
+        } else if (link.kind == RecoveryLink.Kind.signup) {
+            _justConfirmed.value = true
+        }
+    }
+
+    fun consumeConfirmed() {
+        _justConfirmed.value = false
+    }
+
+    /** Tells the server this installation signed out (best effort), then ends the local session whatever the answer. */
+    suspend fun signOut() {
+        if (!signingOut.compareAndSet(false, true)) return
+        try {
+            try {
+                api.signOut(SignoutBody(installation_id = installationId()), Mutation(newIdempotencyKey()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The server call is best effort: a session that cannot reach it must still end here.
+            }
+            endLocally()
+        } finally {
+            signingOut.set(false)
+        }
+    }
+
+    /** The ApiClient hook: an answer that says the session is over ends it locally (the server already knows). */
+    fun onProblem(p: ApiProblem) {
+        if (!endsSession(p.code)) return
+        scope.launch {
+            if (session.value == SessionStatus.NotAuthenticated) return@launch
+            if (!signingOut.compareAndSet(false, true)) return@launch
+            try {
+                endLocally()
+            } finally {
+                signingOut.set(false)
+            }
+        }
+    }
+
+    private suspend fun endLocally() {
+        _recoveryPending.value = false
+        _justConfirmed.value = false
+        try {
+            gateway.signOutLocal()
+        } finally {
+            store.deleteSession()
+            for (callback in signedOutCallbacks) {
+                try {
+                    callback()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // One failing hook must not keep the others from running.
+                }
+            }
+        }
+    }
+
+    private inline fun <T> attempt(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+}
