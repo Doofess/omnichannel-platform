@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { BranchInfo, Certificate, MediaRef, StaffCard } from '@omni/api-contract';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { BranchDialogs, type BranchAction } from '../../../src/renderer/branch/BranchDialogs';
@@ -103,6 +103,44 @@ async function typeBio(host: HTMLElement, value: string) {
     bio.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
+
+describe('card editor expiry', () => {
+  it('pictures whose links stay bad re-read the card once, not again', async () => {
+    const withLinks = (n: number) =>
+      card({
+        photo: { ...ref('photo'), url: `https://x.test/photo-link${n}` },
+        certificates: [{ ...cert('c1', 0), preview: { ...ref('p-c1'), url: `https://x.test/p-c1-link${n}` } }],
+      });
+    let reads = 0;
+    function Harness() {
+      const [n, setN] = useState(0);
+      const again = () => {
+        reads += 1;
+        setN((v) => v + 1);
+      };
+      return (
+        <Providers me={en}>
+          <BranchDialogs
+            action={{ kind: 'editCard', staffId: 'S1' }}
+            branchId="b1"
+            role="trainer"
+            info={info}
+            card={withLinks(n)}
+            viewer="owner"
+            reload={{ branch: vi.fn(), team: vi.fn(), card: again }}
+            close={close}
+          />
+        </Providers>
+      );
+    }
+    media.image.mockImplementation(async () => ({ ok: false, problem: { status: 410, code: 'MEDIA_EXPIRED', fieldErrors: [] } }));
+    render(<Harness />);
+    await flush(12);
+    expect(reads).toBe(1);
+    await flush(12);
+    expect(reads).toBe(1);
+  });
+});
 
 describe('card editor', () => {
   it('Save uploads the new photo then sends saveCard with photo_media_id', async () => {

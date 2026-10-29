@@ -214,6 +214,38 @@ describe('certificate viewer', () => {
     expect(reload.card).toHaveBeenCalledTimes(1);
   });
 
+  it('an image certificate whose link stays bad re-reads the card once, not again', async () => {
+    let reads = 0;
+    installApi({
+      publicBranch: () => info,
+      team: () => [{ staff_id: 'S1', display_name: 'Dana', roles: ['trainer'], photo: null }],
+      card: () => {
+        reads += 1;
+        return card([cert('c5', 'image/jpeg', `https://x.test/c5-link${reads}`)]);
+      },
+    });
+    const w = window as unknown as { desktop: Record<string, unknown> };
+    // Every read hands out a new signed link and Storage refuses the certificate's link each time; the previews load.
+    w.desktop.media = {
+      image: vi.fn(async (url: string) => (url.endsWith('-preview') ? { ok: true, data: 'data:image/jpeg;base64,AAA' } : expired)),
+      file: vi.fn(),
+    };
+    const host = render(
+      <Providers me={en}>
+        <BranchPage branchId="b1" role="receptionist" />
+      </Providers>,
+    );
+    await flush();
+    await click(host.querySelector('[data-testid="team-row-S1"]'));
+    await flush();
+    expect(reads).toBe(1);
+    await click(host.querySelector('[data-testid="certificate-c5"]'));
+    await flush(10);
+    expect(reads).toBe(2);
+    await flush(10);
+    expect(reads).toBe(2);
+  });
+
   it('a certificate tile on the Branch section opens the dialog', async () => {
     const certs = [cert('c4', 'image/jpeg')];
     installApi({

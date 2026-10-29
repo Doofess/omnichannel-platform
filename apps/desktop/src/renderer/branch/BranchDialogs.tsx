@@ -43,6 +43,7 @@ export function BranchDialogs({ action, branchId, role, info, card, viewer = 'ot
   const { t } = useLocale();
   const { success } = useFeedback();
   const imageExpired = useExpiryReload(reload.branch);
+  const cardImageExpired = useExpiryReload(reload.card);
   // A branch write that finishes closes the dialog, reads the page again and says so (the phone's "saved" toast).
   const done = () => {
     close();
@@ -59,7 +60,7 @@ export function BranchDialogs({ action, branchId, role, info, card, viewer = 'ot
   if (action?.kind === 'certificate') {
     // The open card is re-read when a link expires, so show the certificate as the card has it now.
     const certificate = card?.certificates.find((c) => c.id === action.certificate.id) ?? action.certificate;
-    return <CertificateDialog certificate={certificate} onClose={close} onExpired={reload.card} />;
+    return <CertificateDialog certificate={certificate} onClose={close} onExpired={cardImageExpired} />;
   }
   // The editors work on the open card; they wait until it is the one that was asked for.
   if (action?.kind === 'editCard' && card?.staff_id === action.staffId) {

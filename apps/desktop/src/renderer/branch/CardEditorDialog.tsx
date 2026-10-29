@@ -16,6 +16,7 @@ import { TextField } from '../ui/TextField';
 import { useMediaFailureText, useUpload } from '../ui/useUpload';
 import { CertificateEditor } from './CertificateEditor';
 import { linkValid, SocialLinksField } from './SocialLinksField';
+import { useExpiryReload } from './useBranch';
 import { useCardSave } from './useCardSave';
 
 type SlotName = 'photo' | 'background';
@@ -53,6 +54,7 @@ export function CardEditorDialog({
   const failureText = useMediaFailureText();
   const { upload } = useUpload(role);
   const save = useCardSave(branchId, card.staff_id, role, reload.card);
+  const imageExpired = useExpiryReload(reload.card);
   const manager = mode === 'manager';
 
   const [bio, setBio] = useState(card.bio ?? '');
@@ -177,7 +179,7 @@ export function CardEditorDialog({
     } else if (slot.status === 'idle' && stored) {
       current = (
         <span className={`ce-pic ce-pic-${name}`}>
-          <RemoteImage media={stored} alt={label} fallback={null} onExpired={reload.card} />
+          <RemoteImage media={stored} alt={label} fallback={null} onExpired={imageExpired} />
         </span>
       );
     }
@@ -261,7 +263,7 @@ export function CardEditorDialog({
               {certificates.map((c, i) => (
                 <li key={c.id} className="ce-cert" data-testid={`cert-${c.id}`}>
                   <span className="ce-certthumb">
-                    <RemoteImage media={c.preview} alt="" fallback={null} onExpired={reload.card} />
+                    <RemoteImage media={c.preview} alt="" fallback={null} onExpired={imageExpired} />
                   </span>
                   {renaming?.id === c.id ? (
                     <div className="ce-rename">
