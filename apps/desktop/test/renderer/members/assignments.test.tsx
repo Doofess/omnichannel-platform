@@ -83,6 +83,15 @@ describe('trainer reassignment', () => {
     ]);
   });
 
+  it('a first assignment shows the first-assignment summary and no both-trainers text', async () => {
+    const { host } = mount('manager', { assigned_trainer: null });
+    const d = await openReassign(host);
+    await press(d, 'Dana Trainer');
+    expect(d.textContent).toContain('Dana Trainer becomes the trainer and is notified.');
+    expect(d.textContent).not.toContain('Both trainers');
+    expect(d.textContent).not.toContain('No trainer assigned');
+  });
+
   it('needs a trainer and a reason before it sends', async () => {
     const { host, call } = mount('consultant');
     const d = await openReassign(host);

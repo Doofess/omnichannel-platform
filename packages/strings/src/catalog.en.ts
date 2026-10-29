@@ -354,6 +354,7 @@ export const en = {
   'reassign.noteStanding': 'Standing weekly times with the previous trainer stop.',
   'reassign.noteCouple': 'The partner moves to this trainer too.',
   'reassign.confirm': 'Confirm the change',
+  'reassign.firstSummary': '{to} becomes the trainer and is notified.',
   'reassign.summary': 'The trainer changes from {from} to {to}. Both trainers are notified.',
   'partner.link': 'Link as a couple',
   'partner.needTrainer': 'A trainer must be assigned first.',

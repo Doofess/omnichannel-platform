@@ -102,7 +102,9 @@ export function ReassignDialog({ branchId, role, member, onConflict, onDone, onC
       {pickMissing ? <p className="field-error">{t('reassign.pickRequired')}</p> : null}
       {trainers.length === 0 && !listFailure ? <p className="appt-note">{t('reassign.none')}</p> : null}
       {pickedName ? (
-        <p className="appt-lead">{t('reassign.summary', { from: current?.display_name ?? t('member.noTrainer'), to: pickedName })}</p>
+        <p className="appt-lead">
+          {current ? t('reassign.summary', { from: current.display_name, to: pickedName }) : t('reassign.firstSummary', { to: pickedName })}
+        </p>
       ) : null}
       <TextArea
         ref={reasonRef}
