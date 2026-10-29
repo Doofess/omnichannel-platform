@@ -67,6 +67,8 @@ The earlier customer-channels draft is marked superseded. The original history a
 
 ## Next step
 
+Native Android plan 1 (plan 26, D253, D267-D272) is built on `feat/android-foundation`, stacked on `feat/desktop-members-branch`: `apps/android` with sign-in, phone step, gate screens, a five-tab shell with Account, FCM push and inbox, generated OpenAPI/Kotlin models and strings, and the FCM transport in the worker. Next: native Android plan 2, the appointments tab (calendar, booking, appointment detail) and the branch tab. With the user: Firebase values, Google client ids, Supabase redirect URLs `omnipilot://reset-password` and `omnipilot://confirm`, Hebrew review of the eight new keys (see FRONTEND_PLAN). Earlier state:
+
 Desktop plan 2 is built: plan 24 (PR #37, appointment actions) and plan 25 (PR #38, members section and Branch section), stacked on plan 23 (`feat/desktop-shell`, PR #36); next per D256 is native Android (D253), and desktop plan 3 (installer, signing, updates) is not yet placed. After 2026-11-01, merge the stacked PRs #29 to #38 in order once CI runs. With the user: review of the Hebrew strings listed in WORKLOG (plans 22 to 25), `SUPABASE_SECRET_KEY` in 1Password and Vercel before staging gets plan 23 (LAUNCH_READINESS O25), the Meta setup in [WHATSAPP_SETUP.md](pilot/WHATSAPP_SETUP.md) and a first live send only on their go-ahead, owner answers on limits Q02/Q17, and the worker home-host setup per [WORKER_HOME_HOST.md](pilot/WORKER_HOME_HOST.md). Cloud provisioning/purchasing remain unauthorized.
 
 ## Remaining planning choices

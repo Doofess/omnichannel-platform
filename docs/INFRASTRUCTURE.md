@@ -55,6 +55,10 @@ The user created the staging cloud resources and directed this setup on October 
 
 **Verified on October 21, 2026:** Local and Remote migration lists match; 44 `app` tables, all with forced RLS; both login roles connect through the Frankfurt pooler, including the exact `API_DATABASE_URL` string; `GET /api/v1/auth/configuration` returns 200 and `GET /api/v1/me` without a token returns the API's 401 problem response, both from `fra1`. Not yet verified: a signed-in request (no staging user exists, and code sending is disabled). The worker does not run against staging yet ([WORKER_HOME_HOST.md](pilot/WORKER_HOME_HOST.md)).
 
+## Firebase (messaging only) — plan 26, D268
+
+The user's Firebase project serves only FCM for the native Android app (Supabase has no push service). The service-account key is kept in 1Password and reaches the worker as `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON_B64` (see `deploy/worker/worker.env.example`); the Android build takes the project values from `OMNI_FIREBASE_*`, with no `google-services.json` in the repo. Not provisioned yet (LAUNCH_READINESS O15).
+
 ## Reliability and recovery
 
 - Production Supabase Pro + Vercel Pro with **seven-day PITR** is selected (D158); complete an isolated restore drill before pilot launch. PITR requires at least Small compute and replaces daily backups. Database backups do not restore uploaded Storage objects. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups).

@@ -29,13 +29,15 @@ omnichannel-platform/
   apps/
     api-host/            # proposed Next.js API host; member web UI revised by D146
     mobile/              # Expo iOS/Android app, every role
+    android/             # native Kotlin Android app (plan 26, D253, D267): Gradle project, no package.json; scripts/android-gate.sh
     desktop/             # pilot-only Windows Electron, all four staff roles
-    api/                 # future central backend, when needed
+    api/                 # the Hono /api/v1 API and push worker (D195); a NestJS backend stays a future option
   packages/
     booking-domain/      # framework-independent business rules
     api-contract/        # shared Zod request/response schemas (D195): responses forward-compatible with open enums, requests strict; used by apps/api routes and packages/api-client
     api-client/          # typed fetch client over api-contract, shared mobile/Electron
     strings/             # he/en message catalogs (Hebrew default, English secondary); used by apps/mobile
+    client-core/         # framework-free client logic shared by mobile and Electron
     shared-types/
   supabase/
     migrations/
