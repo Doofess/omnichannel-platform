@@ -2,12 +2,17 @@ package dev.omni.pilot
 
 import android.app.Application
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.KeystoreSecretBox
 import dev.omni.pilot.auth.SessionStore
 import dev.omni.pilot.auth.SupabaseAuthGateway
 import dev.omni.pilot.auth.createSupabase
+import dev.omni.pilot.gate.GateViewModel
+import dev.omni.pilot.shell.AppServices
+import dev.omni.pilot.shell.Prefs
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +54,23 @@ class AppGraph(val app: Application) {
             store = sessionStore,
             installationId = installationId,
             scope = scope,
+        ).also { repo ->
+            // The next account must not inherit the acting role.
+            repo.addOnSignedOut { prefs.clearActingRole() }
+        }
+    }
+
+    val prefs: Prefs by lazy {
+        Prefs(PreferenceDataStoreFactory.create(scope = scope) { app.preferencesDataStoreFile("omni_prefs") })
+    }
+
+    val gate: GateViewModel by lazy { GateViewModel(authRepository, api, BuildInfo.pilotBranchId, scope) }
+
+    val services: AppServices by lazy {
+        AppServices(
+            api = api, auth = authRepository, gate = gate, prefs = prefs,
+            pilotBranchId = BuildInfo.pilotBranchId, googleClientId = BuildInfo.googleWebClientId,
+            scope = scope, clock = System::currentTimeMillis,
         )
     }
 }
