@@ -1,0 +1,24 @@
+# apps/android
+
+Native Android app (Kotlin, Jetpack Compose) for the pilot: package `dev.omni.pilot` (debug: `dev.omni.pilot.dev`), minSdk 26, JDK 17.
+
+## Run
+
+1. Start the local stack (Supabase and the API) as in `apps/mobile/README.md` steps 2-3.
+2. Start the emulator `omni_pixel` (Android Studio Device Manager, or `emulator -avd omni_pixel`).
+3. Gate: `bash scripts/android-gate.sh` (unit tests, lint, debug APK; it writes `local.properties` and reads the publishable key from `supabase status`).
+4. Install: from `apps/android` run `./gradlew installDebug`.
+
+Build-time values are environment variables read by `app/build.gradle.kts` into `BuildConfig`:
+`OMNI_API_URL`, `OMNI_SUPABASE_URL`, `OMNI_SUPABASE_PUBLISHABLE_KEY`, `OMNI_PILOT_BRANCH_ID`, `OMNI_GOOGLE_WEB_CLIENT_ID`, `OMNI_FIREBASE_API_KEY`, `OMNI_FIREBASE_APP_ID`, `OMNI_FIREBASE_PROJECT_ID`, `OMNI_FIREBASE_SENDER_ID`.
+The debug build defaults the two URLs to the emulator host (`10.0.2.2`) and needs only the publishable key; release defaults them to empty.
+
+## Generated files
+
+Never edit by hand; regenerate and commit:
+
+- `pnpm openapi:generate` (openapi.json), `pnpm openapi:kotlin` (`api/model/*.kt`), `pnpm strings:kotlin` (`strings/Generated.kt`) - added by plan 26 tasks 2-4.
+
+## User actions
+
+Create the Firebase project, the Google OAuth client ids and the Supabase redirect URLs. The app runs without them: Firebase values empty means no push, an empty Google client id hides Google sign-in.

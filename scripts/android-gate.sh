@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Android gate: unit tests, lint, debug APK, then the generated-file drift checks.
+# Full logs go to $GATE_LOG_DIR (same convention as scripts/gate.sh); only results are printed.
+set -o pipefail
+cd "$(dirname "$0")/.." || exit 2
+L="${GATE_LOG_DIR:-${TMPDIR:-/tmp}/omni-gate-$(basename "$PWD")}"
+mkdir -p "$L" || exit 2
+fail=0
+
+SDK="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
+if command -v cygpath >/dev/null 2>&1; then export ANDROID_HOME="$(cygpath -u "$SDK")"; else export ANDROID_HOME="$SDK"; fi
+if ! java -version 2>&1 | head -1 | grep -q '"17\.'; then echo "android: java 17 required"; java -version 2>&1 | head -1; exit 2; fi
+if [ ! -f apps/android/local.properties ]; then
+  if command -v cygpath >/dev/null 2>&1; then SD="$(cygpath -m "$ANDROID_HOME")"; else SD="$ANDROID_HOME"; fi
+  SD="${SD//:/\\:}"   # properties files need the drive-letter colon escaped
+  printf 'sdk.dir=%s\n' "$SD" >apps/android/local.properties
+fi
+if [ -z "${OMNI_SUPABASE_PUBLISHABLE_KEY:-}" ]; then
+  K="$(npx supabase status -o env 2>/dev/null | grep PUBLISHABLE_KEY | head -1 | cut -d= -f2- | tr -d '"')"
+  [ -n "$K" ] && export OMNI_SUPABASE_PUBLISHABLE_KEY="$K"
+fi
+
+echo "logs: $L"
+if (cd apps/android && ./gradlew --no-daemon -q testDebugUnitTest lintDebug assembleDebug) >"$L/gate-android.log" 2>&1; then
+  echo "android: tests ok"
+else
+  echo "android: tests FAILED"; grep -E "FAILED|^e:|error:|What went wrong" -A2 "$L/gate-android.log" | head -30; fail=1
+fi
+total=0; failed=0
+for f in apps/android/app/build/test-results/testDebugUnitTest/*.xml; do
+  [ -f "$f" ] || continue
+  t="$(grep -o ' tests="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*')"
+  x="$(grep -o ' failures="[0-9]*"' "$f" | head -1 | grep -o '[0-9]*')"
+  total=$((total + ${t:-0})); failed=$((failed + ${x:-0}))
+done
+echo "android: $((total - failed)) tests passed"
+[ -f apps/android/app/build/outputs/apk/debug/app-debug.apk ] && echo "apk: apps/android/app/build/outputs/apk/debug/app-debug.apk" || { echo "apk missing"; fail=1; }
+
+# Drift checks added by plan 26 tasks 2-4.
+if [ -f scripts/openapi/check.mjs ]; then
+  if node scripts/openapi/check.mjs >"$L/gate-android-drift.log" 2>&1; then echo "android: drift ok"; else echo "android: drift FAILED"; tail -10 "$L/gate-android-drift.log"; fail=1; fi
+fi
+exit $fail
