@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -41,6 +42,7 @@ import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -63,11 +65,37 @@ private fun Tab.icon(): ImageVector = when (this) {
 
 private const val INBOX_DETAIL = "inbox/{id}"
 
-private fun NavHostController.openTab(tab: Tab) = navigate(tab.key) {
+// The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
+const val APPOINTMENTS = "appointments"
+const val APPOINTMENT = "appointments/{id}"
+const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}"
+const val BOOK_SELF = "appointments/book-self"
+const val MOVE = "appointments/{id}/move"
+
+private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
     restoreState = true
 }
+
+/** Switches to the Appointments tab and opens one appointment on top of it. */
+fun NavController.openAppointment(id: String) {
+    openTab(Tab.Appointments)
+    navigate("appointments/${android.net.Uri.encode(id)}")
+}
+
+/** The Appointments tab: a member's list and self-booking, or the staff calendar. */
+@Composable
+fun AppointmentsTab(role: ActingRole) {
+    if (role == ActingRole.member) MemberAppointmentsScreen(role) else StaffCalendarScreen(role)
+}
+
+// Stand-ins until the member screen (plan 27 task 6) and the staff calendar (task 7) land.
+@Composable
+private fun MemberAppointmentsScreen(@Suppress("UNUSED_PARAMETER") role: ActingRole) = PlaceholderScreen(K.TABS_APPOINTMENTS)
+
+@Composable
+private fun StaffCalendarScreen(@Suppress("UNUSED_PARAMETER") role: ActingRole) = PlaceholderScreen(K.TABS_APPOINTMENTS)
 
 /** The signed-in shell: five tabs, each keeping its own state while another is shown. */
 @Composable
@@ -114,7 +142,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(padding)) {
+        // The content runs under the glass bar so it blurs; screens pad their scrolling content by the bar's height.
+        CompositionLocalProvider(LocalBottomInset provides padding.calculateBottomPadding()) {
+        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(top = padding.calculateTopPadding())) {
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
@@ -123,10 +153,21 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
                             InboxScreen(vm, onOpen = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") })
                         }
+                        tab == Tab.Appointments && role != null -> AppointmentsTab(role)
                         else -> PlaceholderScreen(tab.titleKey)
                     }
                 }
             }
+            // Detail, booking and move belong to the Appointments tab; their screens arrive with tasks 6 to 9.
+            composable(APPOINTMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { PlaceholderScreen(K.APPOINTMENTS_DETAIL) }
+            composable(
+                BOOK,
+                arguments = listOf("day", "start", "provider").map { name ->
+                    navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
+                },
+            ) { PlaceholderScreen(K.APPOINTMENTS_BOOK_TITLE) }
+            composable(BOOK_SELF) { PlaceholderScreen(K.APPOINTMENTS_BOOK_TITLE) }
+            composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { PlaceholderScreen(K.APPOINTMENTS_MOVE_ACTION) }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
@@ -134,6 +175,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     InboxDetailScreen(vm, onBack = { nav.popBackStack() })
                 }
             }
+        }
         }
     }
     }

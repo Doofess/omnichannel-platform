@@ -10,6 +10,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -116,7 +119,12 @@ class AppRootTest {
         rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-account") }
         rule.onNodeWithTag("tab-account").performClick()
-        rule.onNodeWithTag("sign-out").performScrollTo().performClick()
+        // The tab content runs under the glass bar, so scroll to the end of the page (clear of the bar) before tapping.
+        rule.waitUntil(5_000) { rule.onAllTags("sign-out") }
+        rule.onNodeWithTag("sign-out").performScrollTo()
+        rule.onNode(hasScrollAction()).performTouchInput { swipeUp(startY = height / 2f, endY = 0f) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("sign-out").performClick()
         assertTrue(entered.await(5, TimeUnit.SECONDS))
         // A rotation or a dark-mode switch disposes the composition while the server call is still out.
         shown.value = false

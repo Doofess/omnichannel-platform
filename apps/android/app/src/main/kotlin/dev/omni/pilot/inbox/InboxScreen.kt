@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,8 +46,10 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.contentBottomPadding
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
@@ -60,16 +64,20 @@ fun InboxScreen(vm: InboxViewModel, onOpen: (String) -> Unit, modifier: Modifier
     // The list is current whenever the tab is shown again, and on a pull down.
     LaunchedEffect(vm) { vm.refresh() }
 
-    Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing).testTag("inbox")) {
+    // Under a bottom bar the list runs behind it: the bottom inset is content padding, so the last item scrolls clear.
+    val underBar = LocalBottomInset.current > 0.dp
+    val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+    val bottom = contentBottomPadding()
+    Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("inbox")) {
         PullToRefreshBox(
             isRefreshing = state.busy && state.loaded,
             onRefresh = { scope.launch { vm.refresh() } },
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                Modifier.fillMaxSize().padding(horizontal = 16.dp).testTag("inbox-list"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 24.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = bottom),
             ) {
                 item {
                     Text(

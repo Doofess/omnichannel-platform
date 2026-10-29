@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.CalendarView
 import dev.omni.pilot.ui.theme.ThemePreference
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -34,6 +35,16 @@ class Prefs(private val dataStore: DataStore<Preferences>) {
     /** Called after every sign-out: the next account must not inherit the role. */
     suspend fun clearActingRole() {
         dataStore.edit { it.remove(roleKey) }
+    }
+
+    private fun calendarViewKey(role: ActingRole) = stringPreferencesKey("calendar-view-${role.wire}")
+
+    /** The calendar view this device last used as [role], or null before a choice (or for a word this build does not know). */
+    fun calendarView(role: ActingRole): Flow<CalendarView?> =
+        dataStore.data.map { p -> CalendarView.entries.firstOrNull { it.name == p[calendarViewKey(role)] } }
+
+    suspend fun setCalendarView(role: ActingRole, view: CalendarView) {
+        dataStore.edit { it[calendarViewKey(role)] = view.name }
     }
 
     /** Whether the notification permission was asked for already; it is asked once, on the device, whoever signs in. */
