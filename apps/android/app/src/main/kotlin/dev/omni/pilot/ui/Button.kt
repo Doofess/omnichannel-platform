@@ -10,7 +10,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,7 +32,8 @@ fun OmniButton(
     enabled: Boolean = true,
 ) {
     val c = LocalOmniColors.current
-    val sized = modifier.fillMaxWidth().heightIn(min = 48.dp)
+    val source = remember { MutableInteractionSource() }
+    val sized = modifier.fillMaxWidth().heightIn(min = 48.dp).pressDepth(source)
     val active = enabled && !busy
     val content: @Composable () -> Unit = {
         if (busy) {
@@ -47,6 +51,9 @@ fun OmniButton(
             onClick = onClick,
             modifier = sized,
             enabled = active,
+            interactionSource = source,
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
+            border = if (active) BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)) else null,
             colors = ButtonDefaults.buttonColors(
                 containerColor = c.accent,
                 contentColor = c.onAccent,
@@ -59,6 +66,7 @@ fun OmniButton(
             onClick = onClick,
             modifier = sized,
             enabled = active,
+            interactionSource = source,
             border = BorderStroke(1.dp, if (active) c.text else c.border),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.text, disabledContentColor = c.muted),
         ) { content() }
@@ -67,6 +75,7 @@ fun OmniButton(
             onClick = onClick,
             modifier = sized,
             enabled = active,
+            interactionSource = source,
             colors = ButtonDefaults.textButtonColors(contentColor = c.text, disabledContentColor = c.muted),
         ) { content() }
     }

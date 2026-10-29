@@ -9,6 +9,8 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import dev.omni.pilot.ui.glass.LocalGlassMode
+import dev.omni.pilot.ui.glass.rememberGlassMode
 
 @Suppress("EnumEntryName")
 enum class ThemePreference { light, dark, system }
@@ -30,6 +32,7 @@ fun OmniTheme(
     CompositionLocalProvider(
         LocalLayoutDirection provides layoutDirection,
         LocalOmniColors provides colors,
+        LocalGlassMode provides rememberGlassMode(),
     ) {
         MaterialTheme(colorScheme = colors.toColorScheme(dark), typography = Typography(), content = content)
     }

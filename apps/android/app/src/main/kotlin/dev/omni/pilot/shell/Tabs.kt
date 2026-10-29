@@ -9,12 +9,12 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +30,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
@@ -39,6 +41,8 @@ import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.glass.GlassNavigationBar
+import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 enum class Tab(val key: String, val titleKey: String) {
@@ -84,11 +88,13 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
         nav.navigate("inbox/${android.net.Uri.encode(t.notificationId)}")
     }
     val c = LocalOmniColors.current
+    val haze = rememberHazeState()
+    CompositionLocalProvider(LocalHazeState provides haze) {
     Scaffold(
         modifier = modifier.testTag("tabs-root"),
         containerColor = c.bg,
         bottomBar = {
-            NavigationBar(containerColor = c.surface) {
+            GlassNavigationBar {
                 for (tab in Tab.entries) {
                     NavigationBarItem(
                         selected = current == tab.key,
@@ -108,7 +114,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.padding(padding)) {
+        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(padding)) {
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
@@ -129,5 +135,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 }
             }
         }
+    }
     }
 }
