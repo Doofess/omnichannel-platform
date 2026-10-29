@@ -41,6 +41,13 @@ function walk(node: unknown, io: 'input' | 'output'): unknown {
   if (out.maximum === MAX_SAFE) delete out.maximum;
   // A client must tolerate new keys in a response (D119); requests stay strict.
   if (io === 'output' && out.additionalProperties === false) delete out.additionalProperties;
+  // A response key with a default may be absent on the wire (an older server); a client parses that as the default.
+  if (io === 'output' && Array.isArray(out.required) && isRecord(out.properties)) {
+    const props = out.properties;
+    const required = (out.required as string[]).filter((k) => !(isRecord(props[k]) && 'default' in props[k]));
+    if (required.length > 0) out.required = required;
+    else delete out.required;
+  }
   // z.union([z.enum([...]), z.string()]) is an open enum.
   const any = out.anyOf;
   if (Array.isArray(any) && any.length === 2) {

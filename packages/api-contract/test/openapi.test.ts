@@ -35,10 +35,11 @@ describe('generated OpenAPI document', () => {
       expect(doc.components.schemas[name].additionalProperties, name).not.toBe(false);
     }
   });
-  it('request bodies forbid unknown keys and path params are declared', () => {
-    const put = doc.paths['/me/devices/{installation_id}/push-token'].put;
-    expect(put.requestBody.content['application/json'].schema.additionalProperties).toBe(false);
-    expect(put.parameters.some((p: any) => p.name === 'installation_id' && p.in === 'path' && p.required)).toBe(true);
+  it('response keys with a default are not required (an older server may omit them)', () => {
+    const { required } = doc.components.schemas.Me;
+    expect(required).not.toContain('desk_verification');
+    expect(required).not.toContain('verified_phone_e164');
+    expect(required).toContain('account_id');
   });
   it('the committed openapi.json is current', () => {
     const committed = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));

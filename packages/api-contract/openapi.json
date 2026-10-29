@@ -1527,8 +1527,6 @@
           "language",
           "profile_completion_required",
           "phone_verification_required",
-          "verified_phone_e164",
-          "desk_verification",
           "branches",
           "capabilities",
           "passkey_enrollment_available"
@@ -1634,7 +1632,6 @@
           }
         },
         "required": [
-          "state",
           "branch_id",
           "phone_e164",
           "requested_at",
