@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.appointments.detail.DetailFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.start
@@ -107,5 +108,58 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("provider-s1").assertIsSelected()
         rule.onNodeWithTag("strip-day-$today").assertIsSelected()
         rule.onNodeWithTag("time-${at(9, 0)}").assertIsSelected()
+    }
+
+    @Test fun `a member's row opens the appointment detail, not a placeholder`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        val fake = e.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
+        fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
+        fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(DetailFixtures.appt(actions = """["cancel"]""")))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
+        val s = AppServices(
+            api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
+            pilotBranchId = e.branchId, googleClientId = "", scope = e.scope, clock = { 0L },
+        )
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("appt-row-a1") }
+        rule.onNodeWithTag("appt-row-a1").performClick()
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+        assertTrue(!exists("placeholder"))
+        rule.waitUntil(5_000) { exists("appt-title") }
+        assertEquals(1, fake.requestsTo("GET", "/branches/b1/appointments/a1").size)
+    }
+
+    @Test fun `a staff block opens the detail and its move button opens the move page`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        val fake = e.fake
+        val today = JerusalemTime.today()
+        fun at(h: Int, m: Int) = ZonedDateTime.of(today, LocalTime.of(h, m), JerusalemTime.ZONE).toInstant().toString()
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"))))
+        fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
+        val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
+        fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
+        fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(appt))
+        fake.on("GET", "/branches/b1/members", page(emptyList()))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
+        val s = AppServices(
+            api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
+            pilotBranchId = e.branchId, googleClientId = "", scope = e.scope, clock = { 0L },
+        )
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("appt-block-a1") }
+        rule.onNodeWithTag("appt-block-a1").performClick()
+        rule.waitUntil(5_000) { exists("move-open") }
+        assertTrue(!exists("placeholder"))
+        rule.onNodeWithTag("move-open").performClick()
+        rule.waitUntil(5_000) { exists("move") }
+        assertTrue(!exists("placeholder"))
+        // The move page asked for times that leave the appointment itself out.
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/availability").any { "exclude_appointment_id=a1" in it.query } }
     }
 }

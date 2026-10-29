@@ -223,6 +223,7 @@ object K {
     const val APPOINTMENTS_MESSAGE_TRAINER = "appointments.messageTrainer"
     const val APPOINTMENTS_REMINDER = "appointments.reminder"
     const val APPOINTMENTS_REMINDER_OPENED = "appointments.reminderOpened"
+    const val APPOINTMENTS_WHATSAPP_MISSING = "appointments.whatsappMissing"
     const val APPOINTMENTS_REMINDER_WHO = "appointments.reminderWho"
     const val APPOINTMENTS_CANCEL_ACTION = "appointments.cancelAction"
     const val APPOINTMENTS_CANCEL_CONFIRM = "appointments.cancelConfirm"
@@ -828,6 +829,7 @@ internal object CatalogEn {
         "appointments.messageTrainer" to "Message the trainer",
         "appointments.reminder" to "WhatsApp reminder",
         "appointments.reminderOpened" to "WhatsApp opened. Whether the message was sent is not checked.",
+        "appointments.whatsappMissing" to "WhatsApp is not installed on this device. Install it and try again.",
         "appointments.reminderWho" to "Choose who gets the reminder.",
         "appointments.cancelAction" to "Cancel appointment",
         "appointments.cancelConfirm" to "Confirm cancellation",
@@ -851,10 +853,10 @@ internal object CatalogEn {
         "appointments.noTimes" to "No times",
         "appointments.notFreeNote" to "This time is no longer free. Pick another time.",
         "appointments.noTimesAny" to "No free times in the next two weeks.",
-        "appointments.today" to "Today",
     )
 
     private fun part3(): Map<String, String> = mapOf(
+        "appointments.today" to "Today",
         "appointments.draftTag" to "Draft",
         "appointments.prevWeek" to "Previous week",
         "appointments.nextWeek" to "Next week",
@@ -934,10 +936,10 @@ internal object CatalogEn {
         "packages.couplesNote" to "The package is added for both partners, including {name}.",
         "packages.firstTrainer" to "The member has no trainer yet, so choose one.",
         "packages.confirm" to "Add the package",
-        "extend.newDate" to "New expiry",
     )
 
     private fun part4(): Map<String, String> = mapOf(
+        "extend.newDate" to "New expiry",
         "extend.confirm" to "Confirm the extension",
         "packages.expiryPast" to "The expiry cannot be before today",
         "extend.dateInvalid" to "Choose a date after the current expiry",
@@ -1017,10 +1019,10 @@ internal object CatalogEn {
         "standing.addSlot" to "Add a time",
         "standing.removeSlot" to "Remove this time",
         "standing.minutes" to "Length in minutes",
-        "standing.minutesMore" to "Add 15 minutes",
     )
 
     private fun part5(): Map<String, String> = mapOf(
+        "standing.minutesMore" to "Add 15 minutes",
         "standing.minutesLess" to "Remove 15 minutes",
         "standing.managerReason" to "A manager must give a reason.",
         "standing.bookedFuture" to "Sessions already booked",
@@ -1100,10 +1102,10 @@ internal object CatalogEn {
         "branchEdit.phoneInvalid" to "Enter a valid phone number, for example 050-1234567.",
         "branchEdit.background" to "Background photo",
         "branchEdit.gallery" to "Gallery",
-        "branchEdit.location" to "Map location",
     )
 
     private fun part6(): Map<String, String> = mapOf(
+        "branchEdit.location" to "Map location",
         "branchEdit.save" to "Save",
         "branchEdit.saved" to "The branch page was saved",
         "gallery.add" to "Add photo",
@@ -1183,10 +1185,10 @@ internal object CatalogEn {
         "auth.sessionEnded.revoked" to "The connection to your account ended. You can sign in again.",
         "auth.code.title" to "WhatsApp verification",
         "auth.code.sent" to "We sent a verification code on WhatsApp to the number registered on the account.",
-        "auth.code.box" to "Digit {n}",
     )
 
     private fun part7(): Map<String, String> = mapOf(
+        "auth.code.box" to "Digit {n}",
         "auth.code.resendIn" to "You can ask for a new code in {seconds} s",
         "auth.code.rateLimited" to "Too many attempts. You can try again in {count} min.",
         "auth.loadFailed" to "We could not load the account.",
@@ -1451,6 +1453,7 @@ internal object CatalogHe {
         "appointments.messageTrainer" to HeEntry.Plain("שליחת הודעה למאמן"),
         "appointments.reminder" to HeEntry.Plain("תזכורת בוואטסאפ"),
         "appointments.reminderOpened" to HeEntry.Plain("וואטסאפ נפתח. השליחה עצמה לא נבדקת."),
+        "appointments.whatsappMissing" to HeEntry.Forms("לא נמצאה אפליקציית וואטסאפ במכשיר. התקן אותה ונסה שוב.", "לא נמצאה אפליקציית וואטסאפ במכשיר. התקני אותה ונסי שוב.", "לא נמצאה אפליקציית וואטסאפ במכשיר. התקן/י אותה ונסה/י שוב."),
         "appointments.reminderWho" to HeEntry.Plain("אפשר לבחור למי לשלוח את התזכורת."),
         "appointments.cancelAction" to HeEntry.Plain("ביטול התור"),
         "appointments.cancelConfirm" to HeEntry.Plain("אישור הביטול"),
@@ -1474,10 +1477,10 @@ internal object CatalogHe {
         "appointments.noTimes" to HeEntry.Plain("אין זמנים"),
         "appointments.notFreeNote" to HeEntry.Plain("השעה הזו כבר לא פנויה. אפשר לבחור שעה אחרת."),
         "appointments.noTimesAny" to HeEntry.Plain("אין זמנים פנויים בשבועיים הקרובים."),
-        "appointments.today" to HeEntry.Plain("היום"),
     )
 
     private fun part3(): Map<String, HeEntry> = mapOf(
+        "appointments.today" to HeEntry.Plain("היום"),
         "appointments.draftTag" to HeEntry.Plain("טיוטה"),
         "appointments.prevWeek" to HeEntry.Plain("שבוע קודם"),
         "appointments.nextWeek" to HeEntry.Plain("שבוע הבא"),
@@ -1557,10 +1560,10 @@ internal object CatalogHe {
         "packages.couplesNote" to HeEntry.Plain("החבילה נרשמת לשני בני הזוג, גם ל{name}."),
         "packages.firstTrainer" to HeEntry.Forms("למתאמן עדיין אין מאמן, וצריך לבחור לו מאמן.", "למתאמנת עדיין אין מאמן, וצריך לבחור לה מאמן.", "למתאמן/ת עדיין אין מאמן, וצריך לבחור לו/ה מאמן."),
         "packages.confirm" to HeEntry.Plain("הוספת החבילה"),
-        "extend.newDate" to HeEntry.Plain("תוקף חדש"),
     )
 
     private fun part4(): Map<String, HeEntry> = mapOf(
+        "extend.newDate" to HeEntry.Plain("תוקף חדש"),
         "extend.confirm" to HeEntry.Plain("אישור ההארכה"),
         "packages.expiryPast" to HeEntry.Plain("התוקף לא יכול להיות לפני היום"),
         "extend.dateInvalid" to HeEntry.Plain("יש לבחור תאריך אחרי התוקף הנוכחי"),
@@ -1640,10 +1643,10 @@ internal object CatalogHe {
         "standing.addSlot" to HeEntry.Plain("הוספת זמן"),
         "standing.removeSlot" to HeEntry.Plain("הסרת הזמן"),
         "standing.minutes" to HeEntry.Plain("משך בדקות"),
-        "standing.minutesMore" to HeEntry.Plain("הוספת 15 דקות"),
     )
 
     private fun part5(): Map<String, HeEntry> = mapOf(
+        "standing.minutesMore" to HeEntry.Plain("הוספת 15 דקות"),
         "standing.minutesLess" to HeEntry.Plain("הפחתת 15 דקות"),
         "standing.managerReason" to HeEntry.Forms("כמנהל צריך לציין סיבה.", "כמנהלת צריך לציין סיבה.", "כמנהל/ת צריך לציין סיבה."),
         "standing.bookedFuture" to HeEntry.Plain("תורים שכבר נקבעו"),
@@ -1723,10 +1726,10 @@ internal object CatalogHe {
         "branchEdit.phoneInvalid" to HeEntry.Plain("אפשר להזין מספר טלפון תקין, למשל 050-1234567."),
         "branchEdit.background" to HeEntry.Plain("תמונת רקע"),
         "branchEdit.gallery" to HeEntry.Plain("גלריה"),
-        "branchEdit.location" to HeEntry.Plain("מיקום במפה"),
     )
 
     private fun part6(): Map<String, HeEntry> = mapOf(
+        "branchEdit.location" to HeEntry.Plain("מיקום במפה"),
         "branchEdit.save" to HeEntry.Plain("שמירה"),
         "branchEdit.saved" to HeEntry.Plain("דף הסניף נשמר"),
         "gallery.add" to HeEntry.Plain("הוספת תמונה"),
@@ -1806,10 +1809,10 @@ internal object CatalogHe {
         "auth.sessionEnded.revoked" to HeEntry.Plain("החיבור לחשבון הסתיים. אפשר להיכנס שוב."),
         "auth.code.title" to HeEntry.Plain("אימות בוואטסאפ"),
         "auth.code.sent" to HeEntry.Plain("שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון."),
-        "auth.code.box" to HeEntry.Plain("ספרה {n}"),
     )
 
     private fun part7(): Map<String, HeEntry> = mapOf(
+        "auth.code.box" to HeEntry.Plain("ספרה {n}"),
         "auth.code.resendIn" to HeEntry.Plain("אפשר לבקש קוד חדש בעוד {seconds} שנ׳"),
         "auth.code.rateLimited" to HeEntry.Plain("בוצעו יותר מדי ניסיונות. אפשר לנסות שוב בעוד {count} דק׳."),
         "auth.loadFailed" to HeEntry.Plain("לא הצלחנו לטעון את החשבון."),

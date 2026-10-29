@@ -1,0 +1,147 @@
+package dev.omni.pilot.appointments.detail
+
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
+import dev.omni.pilot.appointments.detail.DetailFixtures.appt
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h800dp")
+class AppointmentDetailScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeApi()
+    private val opened = mutableListOf<String>()
+    private var moved: String? = null
+
+    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun show(role: ActingRole, canOpen: Boolean = true) {
+        val vm = AppointmentDetailViewModel(
+            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "a1",
+            external = { url -> opened += url; canOpen },
+        )
+        rule.setOmni { AppointmentDetailScreen(vm, onMove = { moved = it }, onBack = {}) }
+        rule.waitUntil(5_000) { exists("appt-title") || exists("appt-gone") }
+    }
+
+    @Test fun `a member sees contact but no move or cancel`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["contact"]""")))
+        fake.on("GET", "$PATH/contact", DetailFixtures.contact("trainer"))
+        show(ActingRole.member)
+        rule.waitUntil(5_000) { exists("contact-open") }
+        rule.onNodeWithTag("contact-open").assertTextContains(hebrew(K.APPOINTMENTS_MESSAGE_TRAINER))
+        assertFalse(exists("move-open"))
+        assertFalse(exists("cancel-open"))
+        assertFalse(exists("reminder-open"))
+        assertFalse("the member's own name is staff-only", exists("appt-member"))
+        assertFalse(exists("appt-credit"))
+        rule.onNodeWithTag("contact-open").performClick()
+        rule.waitUntil(5_000) { opened.isNotEmpty() }
+        assertEquals(listOf(DetailFixtures.WHATSAPP), opened)
+    }
+
+    @Test fun `the branch is messaged when the server says so`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["contact"]""")))
+        fake.on("GET", "$PATH/contact", DetailFixtures.contact("branch"))
+        show(ActingRole.member)
+        rule.waitUntil(5_000) { exists("contact-open") }
+        rule.onNodeWithTag("contact-open").assertTextContains(hebrew(K.APPOINTMENTS_MESSAGE_BRANCH))
+    }
+
+    @Test fun `the return switch is hidden for a manager-override session`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""", credit = """{"source":"manager_override","returned":false}""")))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("cancel-open").performClick()
+        rule.waitUntil(5_000) { exists("cancel-dialog") }
+        assertTrue(exists("cancel-reason"))
+        assertFalse(exists("cancel-return-credit"))
+    }
+
+    @Test fun `the return switch shows for a funded workout and a reason is required`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""")))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("cancel-open").performClick()
+        rule.waitUntil(5_000) { exists("cancel-dialog") }
+        assertTrue(exists("cancel-return-credit"))
+        rule.onNodeWithTag("cancel-confirm").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(hebrew(K.COMMON_REASON_REQUIRED)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(fake.requestsTo("POST", "$PATH/cancel").isEmpty())
+    }
+
+    @Test fun `staff see the member, the partner, the credit line and the hours note`() {
+        fake.on(
+            "GET", PATH,
+            Answer.ok(
+                appt(
+                    actions = "[]", partnerId = "m2", partner = "Gal", outsideHours = true,
+                    credit = """{"source":"manager_override","returned":false,"package_expired_now":true}""",
+                ),
+            ),
+        )
+        show(ActingRole.manager)
+        rule.onNodeWithTag("appt-member").assertTextContains("Dana")
+        rule.onNodeWithTag("appt-partner").assertTextContains("Gal")
+        rule.onNodeWithTag("appt-credit").assertTextContains(hebrew(K.APPOINTMENTS_CREDIT_OVERRIDE))
+        assertTrue(exists("appt-credit-expired"))
+        assertTrue(exists("appt-outside-hours"))
+    }
+
+    @Test fun `a couple's reminder asks which member in a window with both names`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["prepared_reminder"]""", partnerId = "m2", partner = "Gal")))
+        fake.on("GET", "$PATH/prepared-whatsapp-reminder", DetailFixtures.reminder())
+        show(ActingRole.trainer)
+        rule.onNodeWithTag("reminder-open").performClick()
+        rule.waitUntil(5_000) { exists("reminder-dialog") }
+        rule.onNodeWithTag("reminder-member").assertTextContains("Dana")
+        rule.onNodeWithTag("reminder-partner").assertTextContains("Gal")
+        rule.onNodeWithTag("reminder-partner").performClick()
+        rule.waitUntil(5_000) { exists("reminder-note") }
+        rule.onNodeWithTag("reminder-note").assertTextContains(hebrew(K.APPOINTMENTS_REMINDER_OPENED))
+        assertEquals("m2", query(fake.requestsTo("GET", "$PATH/prepared-whatsapp-reminder").single().query)["member_id"])
+        assertEquals(listOf(DetailFixtures.WHATSAPP), opened)
+    }
+
+    @Test fun `a phone without WhatsApp shows the missing note and never claims the reminder was opened`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["prepared_reminder"]""")))
+        fake.on("GET", "$PATH/prepared-whatsapp-reminder", DetailFixtures.reminder())
+        show(ActingRole.trainer, canOpen = false)
+        rule.onNodeWithTag("reminder-open").performClick()
+        rule.waitUntil(5_000) { exists("whatsapp-missing") }
+        rule.onNodeWithTag("whatsapp-missing").assertTextContains(hebrew(K.APPOINTMENTS_WHATSAPP_MISSING))
+        assertFalse(exists("reminder-note"))
+    }
+
+    @Test fun `move goes to the move page`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["move"]""")))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("move-open").performClick()
+        assertEquals("a1", moved)
+    }
+
+    @Test fun `a missing appointment says it no longer exists`() {
+        fake.on("GET", PATH, Answer.problem(404, "NOT_FOUND"))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("appt-gone").assertTextContains(hebrew(K.INBOX_GONE))
+    }
+}

@@ -38,6 +38,8 @@ import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.appointments.detail.AppointmentDetailScreen
+import dev.omni.pilot.appointments.detail.MoveScreen
 import dev.omni.pilot.appointments.member.MemberAppointmentsScreen
 import dev.omni.pilot.appointments.member.SelfBookingScreen
 import dev.omni.pilot.appointments.staff.BookArgs
@@ -185,8 +187,19 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     }
                 }
             }
-            // Detail and move belong to the Appointments tab; their screens arrive with tasks 9 and 10.
-            composable(APPOINTMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { PlaceholderScreen(K.APPOINTMENTS_DETAIL) }
+            // Detail and move belong to the Appointments tab.
+            composable(APPOINTMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                if (role != null && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val vm = services.retained("Home:appointmentDetail:${role.wire}:$id") { services.appointmentDetail(acting, id) }
+                    AppointmentDetailScreen(
+                        vm,
+                        onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+            }
             composable(
                 BOOK,
                 arguments = listOf("day", "start", "provider").map { name ->
@@ -218,7 +231,15 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 val vm = services.retained("Home:selfBooking:${backStack.id}") { services.selfBooking(acting) }
                 SelfBookingScreen(vm, onDone = { nav.popBackStack() })
             }
-            composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { PlaceholderScreen(K.APPOINTMENTS_MOVE_ACTION) }
+            composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                if (role != null && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
+                    val vm = services.retained("Home:move:${backStack.id}") { services.move(acting, id) }
+                    MoveScreen(vm, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
+                }
+            }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {

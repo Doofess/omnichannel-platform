@@ -1,0 +1,248 @@
+package dev.omni.pilot.appointments.detail
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
+import dev.omni.pilot.appointments.detail.DetailFixtures.WHATSAPP
+import dev.omni.pilot.appointments.detail.DetailFixtures.appt
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.ui.Feedback
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class AppointmentDetailViewModelTest {
+    private val fake = FakeApi()
+    private val cancel = "$PATH/cancel"
+    private val reminderPath = "$PATH/prepared-whatsapp-reminder"
+    private val opened = mutableListOf<String>()
+
+    @Before fun clean() = Feedback.clear()
+
+    private fun vm(
+        role: ActingRole = ActingRole.manager,
+        canOpen: Boolean = true,
+        keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator(),
+    ) = AppointmentDetailViewModel(
+        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "a1",
+        external = { url -> opened += url; canOpen },
+        newKey = { keys.next() },
+    )
+
+    private fun keys(path: String) = fake.requestsTo("POST", path).map { it.headers["idempotency-key"] }
+
+    private fun loaded(vm: AppointmentDetailViewModel) = vm.state.value as DetailState.Loaded
+
+    @Test fun `buttons follow allowed_actions only`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["move","teleport"]""")))
+        val vm = vm()
+        vm.load()
+        assertEquals(listOf(DetailAction.Move), loaded(vm).appt.detailActions())
+    }
+
+    @Test fun `duration is not a button yet`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["duration","cancel","contact","prepared_reminder","move"]""")))
+        val vm = vm()
+        vm.load()
+        assertEquals(
+            listOf(DetailAction.Contact, DetailAction.Reminder, DetailAction.Move, DetailAction.Cancel),
+            loaded(vm).appt.detailActions(),
+        )
+    }
+
+    @Test fun `cancel sends version, confirmed and reason`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)))
+        fake.on("POST", cancel, Answer.ok(appt(version = 4, status = "cancelled", actions = "[]", cancelReason = "sick")))
+        val vm = vm()
+        vm.load()
+        val event = async(start = CoroutineStart.UNDISPATCHED) { AppointmentChanges.events.first() }
+        vm.openCancel()
+        vm.cancel("  sick  ", true)
+        val body = fake.requestsTo("POST", cancel).single().body
+        assertTrue(body, """"expected_version":3""" in body)
+        assertTrue(body, """"confirmed":true""" in body)
+        assertTrue(body, """"reason":"sick"""" in body)
+        assertTrue(body, """"return_credit":true""" in body)
+        assertEquals("a1", event.await())
+        assertEquals(K.FEEDBACK_CANCELLED, Feedback.message.value)
+        assertEquals(4, loaded(vm).appt.version)
+        assertNull("the window closes", vm.extras.value.cancel)
+    }
+
+    @Test fun `a blank reason sends nothing`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("   ", true)
+        assertTrue(fake.requestsTo("POST", cancel).isEmpty())
+        assertTrue(vm.extras.value.cancel!!.reasonMissing)
+    }
+
+    @Test fun `a manager-override session sends no return_credit`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(credit = """{"source":"manager_override","returned":false}""")))
+        fake.on("POST", cancel, Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        assertFalse(loaded(vm).appt.canReturnCredit())
+        vm.openCancel()
+        vm.cancel("no show", true)
+        val body = fake.requestsTo("POST", cancel).single().body
+        assertFalse(body, "return_credit" in body)
+    }
+
+    @Test fun `a retried cancel reuses its key`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.NetworkFailure, Answer.NetworkFailure, Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        assertEquals("the window stays for the retry", K.COMMON_NETWORK_ERROR, vm.extras.value.cancel!!.error)
+        vm.cancel("sick", true)
+        vm.cancel("sick", true)
+        val sent = keys(cancel)
+        assertEquals(3, sent.size)
+        assertNotNull(sent[0])
+        assertEquals(sent[0], sent[1])
+        assertEquals(sent[0], sent[2])
+        assertNull(vm.extras.value.cancel)
+    }
+
+    @Test fun `another reason or choice is a new key`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.NetworkFailure)
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        vm.cancel("away", true)
+        vm.cancel("away", false)
+        assertEquals(3, keys(cancel).toSet().size)
+    }
+
+    @Test fun `version conflict reloads and keeps the reason`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4)))
+        fake.on(
+            "POST", cancel,
+            Answer.problem(409, "VERSION_CONFLICT"),
+            Answer.ok(appt(version = 5, status = "cancelled", actions = "[]")),
+        )
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", false)
+        assertEquals("the appointment was read again", 2, fake.requestsTo("GET", PATH).size)
+        assertEquals("nothing was resent with the stale version", 1, fake.requestsTo("POST", cancel).size)
+        assertEquals(4, loaded(vm).appt.version)
+        val form = vm.extras.value.cancel!!
+        assertEquals("sick", form.reason)
+        assertFalse(form.returnCredit)
+        assertEquals("VERSION_CONFLICT", form.error)
+        // The next press sends the new version, under a new key.
+        vm.confirmCancel()
+        val posts = fake.requestsTo("POST", cancel)
+        assertEquals(2, posts.size)
+        assertTrue(posts[0].body, """"expected_version":3""" in posts[0].body)
+        assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)
+        assertNotEquals(posts[0].headers["idempotency-key"], posts[1].headers["idempotency-key"])
+    }
+
+    @Test fun `a failed reload after a conflict does not send the stale version`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.NetworkFailure)
+        fake.on("POST", cancel, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        vm.confirmCancel()
+        assertEquals("the stale version is never resent", 1, fake.requestsTo("POST", cancel).size)
+        assertEquals("sick", vm.extras.value.cancel!!.reason)
+    }
+
+    @Test fun `reminder for a couple asks which member and sends member_id`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["prepared_reminder"]""", partnerId = "m2", partner = "Gal")))
+        fake.on("GET", reminderPath, DetailFixtures.reminder())
+        val vm = vm()
+        vm.load()
+        vm.remind("he")
+        assertTrue(vm.extras.value.choosing)
+        assertTrue("nothing is asked of the server until a member is chosen", fake.requestsTo("GET", reminderPath).isEmpty())
+        vm.reminder("m2", "he")
+        val q = query(fake.requestsTo("GET", reminderPath).single().query)
+        assertEquals("m2", q["member_id"])
+        assertEquals("he", q["language"])
+        assertEquals(listOf(WHATSAPP), opened)
+        assertFalse(vm.extras.value.choosing)
+    }
+
+    @Test fun `reminder opens the url and says it was opened`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["prepared_reminder"]""")))
+        fake.on("GET", reminderPath, DetailFixtures.reminder())
+        val vm = vm()
+        vm.load()
+        vm.remind("en")
+        val q = query(fake.requestsTo("GET", reminderPath).single().query)
+        assertEquals("en", q["language"])
+        assertFalse("a single member needs no member_id", q.containsKey("member_id"))
+        assertEquals(listOf(WHATSAPP), opened)
+        assertTrue(vm.extras.value.reminderOpened)
+        assertFalse(vm.extras.value.whatsappMissing)
+    }
+
+    @Test fun `no WhatsApp app shows the missing banner`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["prepared_reminder","contact"]""")))
+        fake.on("GET", reminderPath, DetailFixtures.reminder())
+        fake.on("GET", "$PATH/contact", DetailFixtures.contact())
+        val vm = vm(canOpen = false)
+        vm.load()
+        vm.remind("he")
+        assertTrue(vm.extras.value.whatsappMissing)
+        assertFalse("opening failed, so nothing is claimed", vm.extras.value.reminderOpened)
+        vm.dismissNotes()
+        assertFalse(vm.extras.value.whatsappMissing)
+        vm.contact()
+        assertTrue(vm.extras.value.whatsappMissing)
+    }
+
+    @Test fun `contact opens the branch or trainer link`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["contact"]""")))
+        fake.on("GET", "$PATH/contact", DetailFixtures.contact("branch"))
+        val vm = vm(ActingRole.member)
+        vm.load()
+        assertEquals("branch", vm.extras.value.contact?.destination?.value)
+        vm.contact()
+        assertEquals(listOf(WHATSAPP), opened)
+        assertFalse(vm.extras.value.whatsappMissing)
+    }
+
+    @Test fun `not found is gone`() = runBlocking {
+        fake.on("GET", PATH, Answer.problem(404, "NOT_FOUND"))
+        val vm = vm()
+        vm.load()
+        assertEquals(DetailState.Gone, vm.state.value)
+    }
+
+    @Test fun `another failure can be tried again`() = runBlocking {
+        fake.on("GET", PATH, Answer.NetworkFailure, Answer.ok(appt()))
+        val vm = vm()
+        vm.load()
+        assertTrue(vm.state.value is DetailState.Failed)
+        vm.load()
+        assertTrue(vm.state.value is DetailState.Loaded)
+    }
+}

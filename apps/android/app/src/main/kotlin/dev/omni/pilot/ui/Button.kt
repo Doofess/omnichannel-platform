@@ -19,9 +19,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
-enum class ButtonVariant { Primary, Secondary, Quiet }
+enum class ButtonVariant { Primary, Secondary, Quiet, Danger }
 
-/** A 48 dp button; primary is the accent fill with onAccent text (yellow is never text on white). */
+/** A 48 dp button; primary is the accent fill with onAccent text (yellow is never text on white); danger is the danger fill under the page colour. */
 @Composable
 fun OmniButton(
     text: String,
@@ -40,7 +40,11 @@ fun OmniButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
-                color = if (variant == ButtonVariant.Primary) c.onAccent else c.text,
+                color = when (variant) {
+                    ButtonVariant.Primary -> c.onAccent
+                    ButtonVariant.Danger -> c.bg
+                    else -> c.text
+                },
             )
         } else {
             Text(text, textAlign = TextAlign.Center)
@@ -57,6 +61,20 @@ fun OmniButton(
             colors = ButtonDefaults.buttonColors(
                 containerColor = c.accent,
                 contentColor = c.onAccent,
+                disabledContainerColor = c.border,
+                disabledContentColor = c.muted,
+            ),
+        ) { content() }
+
+        ButtonVariant.Danger -> Button(
+            onClick = onClick,
+            modifier = sized,
+            enabled = active,
+            interactionSource = source,
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 1.dp, disabledElevation = 0.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = c.danger,
+                contentColor = c.bg,
                 disabledContainerColor = c.border,
                 disabledContentColor = c.muted,
             ),

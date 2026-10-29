@@ -18,6 +18,9 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.detail.AppointmentDetailViewModel
+import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.MoveViewModel
 import dev.omni.pilot.appointments.member.MemberAppointmentsViewModel
 import dev.omni.pilot.appointments.member.SelfBookingViewModel
 import dev.omni.pilot.appointments.staff.BookArgs
@@ -75,6 +78,8 @@ class AppServices(
     val push: PushRegistrar? = null,
     /** A tapped push notification, until the signed-in shell has opened it. */
     val pendingTap: MutableStateFlow<NotificationTap?> = MutableStateFlow(null),
+    /** Opens a link in another app (WhatsApp); the default finds no app. */
+    val external: ExternalLinks = ExternalLinks { false },
 ) {
     /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
     private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }
@@ -91,6 +96,8 @@ class AppServices(
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)
     fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args)
+    fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external)
+    fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
 

@@ -228,6 +228,7 @@ export const en = {
   'appointments.messageTrainer': 'Message the trainer',
   'appointments.reminder': 'WhatsApp reminder',
   'appointments.reminderOpened': 'WhatsApp opened. Whether the message was sent is not checked.',
+  'appointments.whatsappMissing': 'WhatsApp is not installed on this device. Install it and try again.',
   'appointments.reminderWho': 'Choose who gets the reminder.',
   'appointments.cancelAction': 'Cancel appointment',
   'appointments.cancelConfirm': 'Confirm cancellation',
