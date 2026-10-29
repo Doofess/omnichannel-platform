@@ -35,6 +35,12 @@ describe('generated OpenAPI document', () => {
       expect(doc.components.schemas[name].additionalProperties, name).not.toBe(false);
     }
   });
+  it('MeDeskVerification is a component that Me references (nullable)', () => {
+    expect(doc.components.schemas.MeDeskVerification).toBeDefined();
+    expect(JSON.stringify(doc.components.schemas.Me.properties.desk_verification)).toContain(
+      '#/components/schemas/MeDeskVerification',
+    );
+  });
   it('response keys with a default are not required (an older server may omit them)', () => {
     const { required } = doc.components.schemas.Me;
     expect(required).not.toContain('desk_verification');

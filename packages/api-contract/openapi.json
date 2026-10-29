@@ -1488,17 +1488,7 @@
             "default": null,
             "anyOf": [
               {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/MeDeskDeclined"
-                  },
-                  {
-                    "$ref": "#/components/schemas/MeDeskExpired"
-                  },
-                  {
-                    "$ref": "#/components/schemas/MeDeskOpen"
-                  }
-                ]
+                "$ref": "#/components/schemas/MeDeskVerification"
               },
               {
                 "type": "null"
@@ -1636,6 +1626,19 @@
           "phone_e164",
           "requested_at",
           "reference"
+        ]
+      },
+      "MeDeskVerification": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MeDeskDeclined"
+          },
+          {
+            "$ref": "#/components/schemas/MeDeskExpired"
+          },
+          {
+            "$ref": "#/components/schemas/MeDeskOpen"
+          }
         ]
       },
       "Notification": {
