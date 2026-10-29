@@ -110,6 +110,7 @@ class AppRootTest {
             Answer.ok("""{"signed_out":true}""")
         }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.gate.refreshMe() }
         val shown = mutableStateOf(true)
         rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-account") }
@@ -133,6 +134,7 @@ class AppRootTest {
             "POST", "/auth/phone-challenges",
             Answer.ok("""{"challenge_id":"c1","expires_at":"2026-10-29T10:00:00Z","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""),
         )
+        runBlocking { s.gate.refreshMe() }
         val shown = mutableStateOf(true)
         rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("phone-input") }

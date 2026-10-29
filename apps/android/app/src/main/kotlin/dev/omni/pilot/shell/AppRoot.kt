@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -67,6 +68,23 @@ class AppServices(
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
     fun newPassword() = NewPasswordViewModel(auth)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
+
+    private val retained = mutableMapOf<String, Any>()
+
+    /**
+     * The screen model for [key], built once. The activity has no configChanges, so a rotation, a theme switch or a
+     * locale change rebuilds the composition; a `remember`ed model would be lost with it, taking the phone step,
+     * challenge id, resend countdown and idempotency key along. Held here (the app's lifetime) it survives.
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Synchronized
+    fun <T : Any> retained(key: String, make: () -> T): T = retained.getOrPut(key, make) as T
+
+    /** Drops every retained model but [keep]: the person left those screens, so coming back starts fresh. */
+    @Synchronized
+    fun retainOnly(vararg keep: String) {
+        retained.keys.retainAll(keep.toSet())
+    }
 }
 
 /**
@@ -90,20 +108,23 @@ fun AppRoot(services: AppServices, deviceLanguage: String = LocalConfiguration.c
 private fun Routed(services: AppServices) {
     val gate by services.gate.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val newPassword = remember { services.newPassword() }
+    val newPassword = services.retained("newPassword") { services.newPassword() }
     val newPasswordVisible by newPassword.visible.collectAsState(false)
     // The app scope, not this composition's: the session ending removes this very screen.
     val signOut: () -> Unit = { services.scope.launch { services.auth.signOut() } }
+
+    // Models of screens the gate has left are dropped; nothing changes while it is still loading.
+    SideEffect { if (!gate.loading) services.retainOnly("newPassword", gate.route.name) }
 
     when {
         newPasswordVisible -> NewPasswordScreen(newPassword)
         gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
         else -> when (gate.route) {
-            GateRoute.SignIn -> SignInScreen(remember { services.signIn() })
-            GateRoute.Phone -> PhoneScreen(remember { services.phone() }, gate.me?.desk_verification?.state, signOut)
-            GateRoute.DeskPending -> DeskPendingScreen(remember { services.deskPending() }, gate.me?.desk_verification, signOut)
-            GateRoute.FormOfAddress -> FormOfAddressScreen(remember { services.formOfAddress() }, signOut)
-            GateRoute.Pending -> PendingScreen(remember { services.pending() }, signOut)
+            GateRoute.SignIn -> SignInScreen(services.retained(gate.route.name) { services.signIn() })
+            GateRoute.Phone -> PhoneScreen(services.retained(gate.route.name) { services.phone() }, gate.me?.desk_verification?.state, signOut)
+            GateRoute.DeskPending -> DeskPendingScreen(services.retained(gate.route.name) { services.deskPending() }, gate.me?.desk_verification, signOut)
+            GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
+            GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)
             GateRoute.Retry -> Screen(title = null) {
                 Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))
                 OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { services.gate.refreshMe() } }, modifier = Modifier.testTag("retry"))
@@ -111,7 +132,7 @@ private fun Routed(services: AppServices) {
             GateRoute.Home -> {
                 val me = gate.me
                 if (me != null) {
-                    val account = remember { services.account() }
+                    val account = services.retained(gate.route.name) { services.account() }
                     Tabs(me, rolesAt(me, services.pilotBranchId), account)
                 }
             }
