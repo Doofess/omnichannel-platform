@@ -1020,3 +1020,42 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next action:** native Android (D253) per D256; desktop plan 3 (installer, signing, updates) is not yet placed. Merge the stack #29-#38 in order after 2026-11-01.
 
 **Branch/commit state:** `feat/desktop-members-branch` at this docs commit, pushed, PR #38 against `feat/desktop-actions` (#37).
+
+## 2026-10-29 — Claude: plan 26 native Android foundation built
+
+**Changed:** `apps/android` (new Gradle project, one module `app`, Kotlin package `dev.omni.pilot`: OkHttp call layer with generated models, supabase-kt auth with Keystore-sealed session storage and PKCE-only email links, gate and onboarding screens (sign-in, sign-up, forgot password, new password, phone code, desk pending, form of address, pending), five-tab shell with placeholder Home/Appointments/Branch, Account with theme, language and form of address, FCM registration, private notifications on the notices channel, inbox list and detail; 177 Robolectric/JVM tests), `scripts/openapi` (OpenAPI 3.1 export and the custom Kotlin emitter `kotlin.mjs`), `scripts/android-gate.sh` and `GATE_ANDROID=1` in `scripts/gate.sh`, `packages/api-contract` (named request-body components, signed-out and operation responses, empty push token is `INVALID_REQUEST`), `packages/strings` (Kotlin catalog export, 8 new keys), `apps/api` (FCM HTTP v1 transport `notify/fcm.ts`, transport router, worker push by transport, devices route), `supabase/config.toml` (local redirect URLs `omnipilot://reset-password` and `omnipilot://confirm`), docs (DECISIONS D267–D272 and "Built in plan 26" on D253, FRONTEND_PLAN, ARCHITECTURE, STATUS, LAUNCH_READINESS O15/O19/O21, DATA_MODEL_AND_API §5.7, API, INFRASTRUCTURE Firebase section, AGENTS.md baseline, `.claude/rules/android.md`, plan file). No migration.
+
+**Decisions:** D267–D272 are Claude rulings recorded with the plan, which the user approved ("yes go on", 2026-10-29). The task, fix-pass and review rulings are Claude rulings, not user-confirmed; they are listed in the PR and in `.superpowers/sdd/2026-10-29-android-foundation/progress.md` (git-ignored).
+
+**Verification (2026-10-29, `C:\dev\omni-wt-android`):** full gate at `7e99c6b` with `GATE_ANDROID=1`: typecheck ok; db 955/955; domain 454/454; mobile 654/654 (75 suites); hooks 207/0; Android 171 tests, debug APK, OpenAPI drift, Kotlin models and strings checks ok; api 1279 passed, 6 skipped, 2 failed. The 2 failures were timeouts in `apps/api/test/move.test.ts` (193 s and 2308 s against a 30 s limit, so the process was frozen, most likely by the PC sleeping); the branch does not touch that route, and the file re-ran alone 28/28 in 19 s. Desktop 582/582 (53 files). After the fix pass (`5940d4b`): `scripts/android-gate.sh` 177 tests passed, APK, drift, Kotlin models and strings ok. Earlier in the plan: api worker-push, notify-fcm and devices 62/62; contract and strings vitest 65.
+
+**Walkthrough (Android emulator, Pixel image, debug APK built at `7e99c6b`, before the fix pass; local stack, API in `VERIFY_MODE=dev`, synthetic data):**
+- PASS: sign-up with a new email signs in at once (local confirmations off).
+- PASS: phone step for an unlinked synthetic trainer phone; the dev code is accepted; the code digits read left to right.
+- PASS: form of address comes after the phone step, in the Expo app's order (the plan's walkthrough line had them reversed); the pending screen then uses the chosen feminine form.
+- PASS: after the trainer row was linked to the account in the database, "check again" opens Home with five tabs in right-to-left order; the three placeholder tabs show the coming-soon text, the inbox shows its empty text.
+- PASS: Account shows the verified phone and no role chips for a single role; dark theme applies at once; English switches the whole app to LTR live; back to Hebrew and light.
+- PASS: sign-out returns to sign-in; signing in again with the password goes straight to Home with no second phone code.
+- PASS: forgot password with the email shows the neutral "if registered, we sent a link" text, and Mailpit received "Reset your password".
+- NOT WALKED: the reset email round trip. The running Supabase stack was started from `C:\dev\omni-wt-desktop3`, whose config lacks the app redirect URLs, so the link pointed at the site URL; restarting the shared stack was out of scope. Instead, a crafted `omnipilot://reset-password?code=…` link and a link carrying tokens in the fragment both open the new-password screen with "link no longer valid", and "back" leaves the app signed out.
+- PASS: a seeded inbox row shows as unread with its Asia/Jerusalem time; opening it shows the detail, sets `read_at`, and the list drops the unread label.
+- Observed defects (deferred minors): field placeholders sit on the left in Hebrew; status-bar icons stay dark in dark theme; the English "Appointments" tab label wraps mid-word; the server's Hebrew handover copy glues the "from" prefix to a Latin name. With both the release and debug builds installed, Android asks which app opens an `omnipilot://` link.
+
+**Review and fixes:** whole-branch review by a fresh Opus reviewer (the first attempt stalled and was re-dispatched with a narrower brief): 0 Critical, 1 Important, 5 Minor; Review Focus 1, 4 and 5 pass, 2 and 3 pass with test gaps. Two of the Minor findings were re-graded to Important because a member would silently stop getting reminders. One fix pass, each fix with a test seen failing first:
+- an email code link opened while signed in switched accounts without the sign-out clean-up, so the old account's retained inbox screens survived (`53d4667`);
+- push registration stopped after the server marked the device row invalid or revoked, and the conflict recovery could pick a revoked row's version (`5940d4b`).
+Earlier in the plan, a security finding was fixed: links never carry adopted tokens, only a PKCE code is exchanged (`e6836db`).
+
+**Open items:**
+- (a) User actions the app works without: Firebase project values (the `OMNI_FIREBASE_*` build variables; `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON_B64` for the worker, in 1Password); Google OAuth client ids (`OMNI_GOOGLE_WEB_CLIENT_ID`, Android clients for `dev.omni.pilot` and `dev.omni.pilot.dev` by SHA-1); the redirect URLs `omnipilot://reset-password` and `omnipilot://confirm` in the staging and production Supabase dashboards (LAUNCH_READINESS O21).
+- (b) New Hebrew strings for the user's review: 'resetPassword.title', 'resetPassword.field', 'resetPassword.submit', 'resetPassword.done', 'resetPassword.linkInvalid' 'הקישור כבר אינו תקף. בקש/י קישור חדש ממסך הכניסה.', 'signIn.confirmed', 'tabs.comingSoon' 'המסך הזה יגיע בעדכון הבא.', 'inbox.notificationsOff' (not yet shown on any Android screen).
+- (c) Deferred minors: the list in the PR and the ledger, including a kit-driven sign-out (revoked refresh token) skipping the sign-out callbacks, the FCM access token kept after a 401, the admission result surviving sign-out, and the walkthrough defects above.
+- (d) Ruling to confirm: the link-switch clean-up does not call the server sign-out; the next account's registration takes the installation from the old account, so the old account's pushes can arrive until it runs.
+
+**Manual and deploy steps:** deploy the API with the worker (FCM transport; it warns once and fails FCM sends as `transport_unconfigured` until the FCM variables are set). No migration.
+
+**Unresolved questions:** none that block. The rulings may be overturned by the user.
+
+**Next action:** native Android plan 2 (appointments and booking screens), after design questions. Merge the stack #29-#38 and this PR in order after 2026-11-01.
+
+**Branch/commit state:** `feat/android-foundation` at this docs commit, pushed, PR against `feat/desktop-members-branch` (#38).
