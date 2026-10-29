@@ -11,6 +11,6 @@ paths:
 - Email links are PKCE only: never adopt tokens carried in an `omnipilot://` link.
 - Build values come from `OMNI_*` environment variables (secrets in 1Password, read through `op run`); there is no `google-services.json`. Never print them.
 - A new script that must be executable needs `git update-index --chmod=+x` (this checkout has `core.filemode=false`).
-- Emulator: start an AVD from Android Studio's `emulator` binary or `emulator -avd <name>`, install with `apps/android/gradlew -p apps/android installDebug`, and reach the host at `10.0.2.2` (API `:8787`, Supabase `:54321`). Local Supabase and Mailpit (`http://127.0.0.1:54324`) run from another worktree: do not `supabase stop/start` here.
+- Emulator: start an AVD from Android Studio's `emulator` binary or `emulator -avd <name>`, install with `apps/android/gradlew -p apps/android installDebug`, and reach the host at `10.0.2.2` (API `:8787`, Supabase `:54321`). Local Supabase (Mailpit at `http://127.0.0.1:54324`) is one stack shared by every worktree: check `npx supabase status` before starting it, and never stop it while another worktree uses it.
 - Never kill processes by image name (`taskkill /IM`); find the emulator PID and stop only that one.
 - Any run on iOS waits for a Mac; Android emulator only.
