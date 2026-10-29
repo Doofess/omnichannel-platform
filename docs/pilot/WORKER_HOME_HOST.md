@@ -147,6 +147,8 @@ Replace every placeholder. The variables, all checked against the code:
 | `WORKER_DATABASE_URL` | yes | Postgres login of the worker (`app_worker_authenticator`) | Postgres URL, see below | `apps/api/src/worker/db.ts` |
 | `PUSH_TOKEN_KEY` | yes | Key that decrypts the stored device push tokens | base64 of exactly 32 bytes (44 characters ending in `=`) | `apps/api/src/worker/main.ts` (`parsePushTokenKey`) |
 | `EXPO_ACCESS_TOKEN` | no | Expo access token for sending pushes | any string; empty means none | `apps/api/src/worker/main.ts` |
+| `FCM_PROJECT_ID` | no | Firebase project id for Android (FCM) pushes | the Firebase project id; set together with `FCM_SERVICE_ACCOUNT_JSON_B64`, both empty means Android pushes are not sent and their attempts fail with `transport_unconfigured` | `apps/api/src/notify/fcm.ts` (`parseFcmEnv`) |
+| `FCM_SERVICE_ACCOUNT_JSON_B64` | no | Service account that signs FCM requests | base64 of the service-account JSON (from 1Password); set together with `FCM_PROJECT_ID` | `apps/api/src/notify/fcm.ts` (`parseFcmEnv`) |
 
 Nothing else is read by the worker or the code it imports, and no `.env` file is loaded (only the real environment, which systemd fills from this file).
 

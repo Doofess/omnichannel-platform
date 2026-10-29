@@ -1,8 +1,11 @@
 // Expo push transport (plan 4, Task 6). The interface is what the dispatcher needs; `ExpoPushTransport` speaks Expo's HTTP
 // API. Nothing here logs, and no error message carries a token, a message body or the access token.
 
+export type PushTransportKind = 'expo' | 'fcm';
 export type PushMessage = {
   to: string;
+  /** Which provider the device registered with; the routing transport reads it and the Expo wire format never carries it. */
+  transport: PushTransportKind;
   title: string;
   body: string;
   data: { notification_id: string; target_kind: string; target_id: string; branch_id: string };
@@ -60,7 +63,8 @@ export class ExpoPushTransport implements PushTransport {
   async send(msgs: PushMessage[]): Promise<PushTicket[]> {
     const tickets: PushTicket[] = [];
     for (const chunk of chunks(msgs, SEND_CHUNK)) {
-      const json = (await this.post(SEND_URL, chunk)) as { data?: unknown };
+      const wire = chunk.map(({ transport: _transport, ...rest }) => rest);
+      const json = (await this.post(SEND_URL, wire)) as { data?: unknown };
       if (!Array.isArray(json.data) || json.data.length !== chunk.length) {
         throw new Error('expo push response does not match the request');
       }

@@ -103,13 +103,17 @@ class GatedTransport implements PushTransport {
 const branchOpts = () => ({ branchId: w.b.branchId });
 const go = (transport: PushTransport, runId = randomUUID()) => dispatchPush(wdb, transport, clock, runId, KEY, branchOpts());
 
-async function device(accountId: string, o: { permission?: string; state?: string } = {}): Promise<{ id: string; token: string }> {
-  const token = `ExponentPushToken[${randomUUID().replaceAll('-', '')}]`;
+async function device(
+  accountId: string,
+  o: { permission?: string; state?: string; transport?: 'expo' | 'fcm' } = {},
+): Promise<{ id: string; token: string }> {
+  const transport = o.transport ?? 'expo';
+  const token = transport === 'fcm' ? `fcm-token-${randomUUID().replaceAll('-', '')}` : `ExponentPushToken[${randomUUID().replaceAll('-', '')}]`;
   const id = randomUUID();
   await owner`
     insert into app.device_push_tokens
       (id, account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state, state)
-    values (${id}, ${accountId}, ${randomUUID()}, 'android', 'expo', ${encryptToken(KEY, token)}, ${fingerprintToken(KEY, token)},
+    values (${id}, ${accountId}, ${randomUUID()}, 'android', ${transport}, ${encryptToken(KEY, token)}, ${fingerprintToken(KEY, token)},
             ${o.permission ?? 'granted'}, ${o.state ?? 'active'})`;
   devices.push(id);
   return { id, token };
@@ -477,6 +481,27 @@ describe('push dispatch', () => {
     expect((await attemptsOf(mine['id'] as string))[0]).toMatchObject({ state: 'suppressed', last_error_code: 'late_at_start' });
   });
 
+  it("an fcm device's push carries transport fcm and an expo device's carries expo", async () => {
+    const m = await newMember();
+    const e = await device(m.accountId);
+    const f = await device(m.accountId, { transport: 'fcm' });
+    await inbox({ member: m.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    const t = new FakeTransport();
+    expect(await go(t)).toMatchObject({ accepted: 2 });
+    expect(Object.fromEntries(t.sent.map((s) => [s.to, s.transport]))).toEqual({ [e.token]: 'expo', [f.token]: 'fcm' });
+  });
+
+  it("an fcm DeviceNotRegistered ticket invalidates the device like Expo's", async () => {
+    const m = await newMember();
+    const d = await device(m.accountId, { transport: 'fcm' });
+    const nid = await inbox({ member: m.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    const t = new FakeTransport();
+    t.respond = (msg) => (msg.transport === 'fcm' ? { status: 'error', code: 'DeviceNotRegistered' } : { status: 'ok', id: 'x' });
+    expect(await go(t)).toMatchObject({ invalid: 1 });
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'invalid', last_error_code: 'DeviceNotRegistered', retry_after: null });
+    expect(await deviceState(d.id)).toBe('invalid');
+  });
+
   it('DeviceNotRegistered ticket → token invalid, no retry', async () => {
     const m = await newMember();
     const d = await device(m.accountId);
@@ -739,6 +764,22 @@ describe('receipts', () => {
     expect(t.receiptCalls).toHaveLength(1);
   });
 
+  it('receipts are asked only for expo attempts', async () => {
+    const m = await newMember();
+    await device(m.accountId, { transport: 'fcm' });
+    const nid = await inbox({ member: m.memberId, key: 'credit_low_1', args: { usable: 1 } });
+    const t = new FakeTransport();
+    await go(t);
+    const [attempt] = await attemptsOf(nid);
+    expect(attempt).toMatchObject({ state: 'accepted' });
+    const ticket = attempt!['provider_ticket'] as string;
+    t.receiptMap[ticket] = { status: 'error', code: 'DeviceNotRegistered' };
+    workerNow = workerNow.add({ minutes: 20 });
+    expect(await checkReceipts(wdb, t, clock, branchOpts())).toMatchObject({ checked: 0, invalid: 0 });
+    expect(t.receiptCalls.flat()).not.toContain(ticket);
+    expect((await attemptsOf(nid))[0]).toMatchObject({ state: 'accepted', provider_receipt_status: null });
+  });
+
   it('a DeviceNotRegistered receipt invalidates the token', async () => {
     const m = await newMember();
     const d = await device(m.accountId);
@@ -791,6 +832,7 @@ describe('ExpoPushTransport', () => {
   }
   const msg = (i: number): PushMessage => ({
     to: `ExponentPushToken[t${i}]`,
+    transport: 'expo',
     title: `title ${i}`,
     body: `body ${i}`,
     data: { notification_id: `n${i}`, target_kind: 'appointment', target_id: `a${i}`, branch_id: 'b' },
@@ -809,7 +851,8 @@ describe('ExpoPushTransport', () => {
     expect(headers.get('accept')).toBe('application/json');
     expect(headers.get('content-type')).toBe('application/json');
     expect(headers.has('authorization')).toBe(false);
-    expect(bodyOf(c!)).toEqual([msg(1)]);
+    const { transport: _t, ...wire } = msg(1); // the routing field never goes to Expo
+    expect(bodyOf(c!)).toEqual([wire]);
   });
 
   it('ExpoPushTransport aborts a request that does not answer within 10 s', async () => {

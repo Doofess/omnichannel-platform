@@ -166,6 +166,7 @@ type StateRow = {
   hand_off_from: string | null;
   device_state: string;
   permission_state: string;
+  device_transport: string;
   device_account_id: string;
   token_hex: string;
   token_fingerprint_hex: string;
@@ -258,7 +259,7 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     const stateRows = await tx.execute<StateRow>(sql`
       select n.template_args, n.visibility_state, to_char(n.created_at at time zone 'UTC', ${TS}) as inbox_created_at,
              e.aggregate_version::int as source_version, e.payload #>> '{hand_off,from_provider_staff_id}' as hand_off_from,
-             d.state as device_state, d.permission_state,
+             d.state as device_state, d.permission_state, d.transport as device_transport,
              d.account_id::text as device_account_id, encode(d.token_ciphertext, 'hex') as token_hex,
              encode(d.token_fingerprint, 'hex') as token_fingerprint_hex
       from app.push_attempts a
@@ -351,6 +352,7 @@ async function recheck(db: WorkerDb, clock: WorkerClock, runId: string, tokenKey
     return {
       send: {
         to: token,
+        transport: state.device_transport === 'fcm' ? 'fcm' : 'expo',
         title: copy.title,
         body: copy.body,
         data: { notification_id: row.notification_id, target_kind: row.target_kind, target_id: row.target_id, branch_id: row.branch_id },
@@ -469,7 +471,9 @@ export async function checkReceipts(
              encode(a.sent_token_fingerprint, 'hex') as fingerprint_hex
       from app.push_attempts a
       join app.notification_inbox n on n.id = a.notification_id
+      join app.device_push_tokens d on d.id = a.device_id
       where a.state = 'accepted' and a.provider_receipt_status is null and a.provider_ticket is not null
+        and d.transport = 'expo'
         and a.created_at <= ${now.subtract({ minutes: RECEIPT_MIN_AGE_MINUTES }).toString()}::timestamptz
         and a.created_at > ${now.subtract({ hours: RECEIPT_MAX_AGE_HOURS }).toString()}::timestamptz
         ${scopeOf(opts.branchId)}

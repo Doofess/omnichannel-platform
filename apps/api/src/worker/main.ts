@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { supabaseObjectStore, type ObjectStore } from '../media/store.js';
 import { ExpoPushTransport, type PushTransport } from '../notify/expo.js';
+import { FcmPushTransport, parseFcmEnv } from '../notify/fcm.js';
+import { RoutingPushTransport } from '../notify/router.js';
 import { parsePushTokenKey } from '../notify/token-crypto.js';
 import { createWorkerDb, dbWorkerClock, workerDatabaseUrl, type WorkerClock, type WorkerDb } from './db.js';
 import { materializePeriods, publishDuePeriods, type MaterializeResult, type PublishResult } from './periods.js';
@@ -144,7 +146,12 @@ export async function main(
   const url = workerDatabaseUrl(source);
   const tokenKey = parsePushTokenKey(source['PUSH_TOKEN_KEY'] ?? '');
   const accessToken = source['EXPO_ACCESS_TOKEN'];
-  const transport = new ExpoPushTransport(fetch, accessToken === '' ? undefined : accessToken);
+  const fcm = parseFcmEnv(source);
+  const transport = new RoutingPushTransport({
+    expo: new ExpoPushTransport(fetch, accessToken === '' ? undefined : accessToken),
+    ...(fcm !== null && { fcm: new FcmPushTransport(fetch, fcm) }),
+  });
+  if (fcm === null) console.warn('worker push: FCM_PROJECT_ID and FCM_SERVICE_ACCOUNT_JSON_B64 not set, Android (fcm) pushes fail with transport_unconfigured');
   const db = createWorkerDb(url);
   // The cleanup step needs the Storage key. A worker host without it runs every other step and says so once.
   const storageUrl = source['SUPABASE_URL'];
