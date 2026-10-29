@@ -1,14 +1,21 @@
 package dev.omni.pilot.shell
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -18,7 +25,11 @@ import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
 import java.io.File
+import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,12 +50,14 @@ class AppRootTest {
         file.delete()
     }
 
-    private fun services(initial: SessionStatus): AppServices {
+    private fun services(initial: SessionStatus, now: Long = 0L): AppServices {
         val e = TestEnv(initial).also { env = it }
         val prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file })
+        // The same wiring as AppGraph: the next account must not inherit the acting role.
+        e.auth.addOnSignedOut { prefs.clearActingRole() }
         return AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = prefs,
-            pilotBranchId = e.branchId, googleClientId = "", scope = e.scope, clock = { 0L },
+            pilotBranchId = e.branchId, googleClientId = "", scope = e.scope, clock = { now },
         )
     }
 
@@ -83,6 +96,56 @@ class AppRootTest {
         }
         assertEquals(LayoutDirection.Ltr, rule.onNodeWithTag("tabs-root").fetchSemanticsNode().layoutInfo.layoutDirection)
         assertTrue(fake.routes.contains("PATCH /me/preferences"))
+    }
+
+    @Test fun `sign out finishes and clears the acting role when the screen is disposed during the call`() {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("trainer"))))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        fake.on("POST", "/auth/signout") {
+            entered.countDown()
+            release.await(10, TimeUnit.SECONDS)
+            Answer.ok("""{"signed_out":true}""")
+        }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        val shown = mutableStateOf(true)
+        rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-account") }
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.onNodeWithTag("sign-out").performScrollTo().performClick()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        // A rotation or a dark-mode switch disposes the composition while the server call is still out.
+        shown.value = false
+        rule.waitForIdle()
+        release.countDown()
+        rule.waitUntil(5_000) { env!!.gateway.calls.contains("signOutLocal") }
+        rule.waitUntil(5_000) { runBlocking { s.prefs.actingRole.first() } == null }
+    }
+
+    @Test fun `the phone code step and countdown survive the composition being recreated`() {
+        val now = 1_700_000_000_000L
+        val s = services(SessionStatus.Authenticated("u1"), now)
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(phoneRequired = true)))
+        fake.on(
+            "POST", "/auth/phone-challenges",
+            Answer.ok("""{"challenge_id":"c1","expires_at":"2026-10-29T10:00:00Z","resend_after":"${Instant.ofEpochMilli(now + 90_000)}"}"""),
+        )
+        val shown = mutableStateOf(true)
+        rule.setContent { if (shown.value) AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
+        rule.onNodeWithTag("phone-input").performTextClearance()
+        rule.onNodeWithTag("phone-input").performTextInput("050-000 9999")
+        rule.onNodeWithTag("send-code").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("code-input") }
+        shown.value = false
+        rule.waitForIdle()
+        shown.value = true
+        rule.waitUntil(5_000) { rule.onAllTags("code-input") }
+        rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 90))
+        assertEquals(1, fake.requestsTo("POST", "/auth/phone-challenges").size)
     }
 }
 

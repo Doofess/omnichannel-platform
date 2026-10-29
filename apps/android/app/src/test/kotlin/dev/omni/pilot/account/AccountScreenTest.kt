@@ -43,7 +43,7 @@ class AccountScreenTest {
         env.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = staff)))
         runBlocking { env.gate.state.first { !it.loading } }
         val me = env.gate.state.value.me!!
-        val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate)
+        val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
         val roles = rolesAt(me, env.branchId)
         rule.setOmni { AccountScreen(vm, me, roles) }
     }

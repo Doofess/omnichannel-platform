@@ -66,7 +66,7 @@ class AppServices(
     fun deskPending() = DeskPendingViewModel(api, IdempotentCall(), gate::refreshMe)
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
     fun newPassword() = NewPasswordViewModel(auth)
-    fun account() = AccountViewModel(api, auth, prefs, gate)
+    fun account() = AccountViewModel(api, auth, prefs, gate, scope)
 }
 
 /**
@@ -92,7 +92,8 @@ private fun Routed(services: AppServices) {
     val scope = rememberCoroutineScope()
     val newPassword = remember { services.newPassword() }
     val newPasswordVisible by newPassword.visible.collectAsState(false)
-    val signOut: () -> Unit = { scope.launch { services.auth.signOut() } }
+    // The app scope, not this composition's: the session ending removes this very screen.
+    val signOut: () -> Unit = { services.scope.launch { services.auth.signOut() } }
 
     when {
         newPasswordVisible -> NewPasswordScreen(newPassword)

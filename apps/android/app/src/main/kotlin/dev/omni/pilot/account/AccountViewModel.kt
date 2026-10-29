@@ -18,10 +18,12 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.ui.theme.ThemePreference
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** [error] is an [errorRef]. */
 data class AccountState(val busy: Boolean = false, val error: String? = null)
@@ -32,6 +34,7 @@ class AccountViewModel(
     private val auth: AuthRepository,
     private val prefs: Prefs,
     private val gate: GateViewModel,
+    private val scope: CoroutineScope,
     private val calls: IdempotentCall = IdempotentCall(),
 ) {
     private val _state = MutableStateFlow(AccountState())
@@ -58,7 +61,13 @@ class AccountViewModel(
 
     suspend fun setRole(role: ActingRole) = prefs.setActingRole(role)
 
-    suspend fun signOut() = auth.signOut()
+    /**
+     * Runs on the app scope, not the screen's: ending the session removes this screen from the composition, and a
+     * rotation or theme switch during the server call must not cancel the sign-out half way either.
+     */
+    fun signOut() {
+        scope.launch { auth.signOut() }
+    }
 
     /** PATCH against the account version held by the gate; once on a version conflict it reads the account again and resends. */
     private suspend fun patch(signature: String, body: (Int) -> PreferencesBody) {

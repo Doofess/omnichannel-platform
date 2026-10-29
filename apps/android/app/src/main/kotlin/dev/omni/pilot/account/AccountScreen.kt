@@ -111,7 +111,7 @@ fun AccountScreen(vm: AccountViewModel, me: Me, roles: List<ActingRole>, modifie
         }
         OmniButton(
             str(K.ACCOUNT_SIGN_OUT),
-            onClick = { scope.launch { vm.signOut() } },
+            onClick = { vm.signOut() },
             variant = ButtonVariant.Secondary,
             modifier = Modifier.testTag("sign-out"),
         )
