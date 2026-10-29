@@ -507,6 +507,8 @@ export const en = {
   'branch.location.shortLink': 'Short links cannot be read. Open the link in Google Maps and paste the full address from the browser, or enter the coordinates.',
   'branch.location.unrecognised': 'No location found in this text. Paste a full Google Maps link or enter latitude and longitude.',
   'branch.location.dragHint': 'Drag the pin to the exact entrance.',
+  'branch.location.clickHint': 'Click the map to place the pin on the exact entrance. The arrow keys move the map and + and - zoom it.',
+  'branch.location.mapLabel': 'Map for placing the branch pin',
   'colour.name.blue': 'Blue',
   'colour.name.teal': 'Teal',
   'colour.name.violet': 'Violet',

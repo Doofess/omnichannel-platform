@@ -563,6 +563,8 @@ export const he: Record<StringKey, HeEntry> = {
   'branch.location.shortLink': 'אי אפשר לקרוא קישור מקוצר. אפשר לפתוח אותו ב-Google Maps ולהדביק את הכתובת המלאה מהדפדפן, או להזין קואורדינטות.',
   'branch.location.unrecognised': 'לא נמצא מיקום בטקסט הזה. אפשר להדביק קישור מלא של Google Maps או להזין קו רוחב וקו אורך.',
   'branch.location.dragHint': 'אפשר לגרור את הסיכה אל הכניסה המדויקת.',
+  'branch.location.clickHint': 'אפשר ללחוץ על המפה כדי למקם את הסיכה בכניסה המדויקת. מקשי החיצים מזיזים את המפה, והמקשים + ו- מקרבים ומרחיקים.',
+  'branch.location.mapLabel': 'מפה למיקום הסיכה של הסניף',
   'colour.name.blue': 'כחול',
   'colour.name.teal': 'טורקיז',
   'colour.name.violet': 'סגול',

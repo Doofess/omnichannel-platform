@@ -1,0 +1,317 @@
+// @vitest-environment jsdom
+import type { BranchInfo, MediaRef } from '@omni/api-contract';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { BranchDialogs, type BranchAction } from '../../../src/renderer/branch/BranchDialogs';
+import { clearImageCache } from '../../../src/renderer/ui/imageCache';
+import { en } from '../appointments/bookFixtures';
+import { installApi, type Handler } from '../calendar/fakeApi';
+import { buttonByText, cleanup, click, flush, render, stubMatchMedia, typeInto } from '../helpers';
+
+beforeEach(() => {
+  stubMatchMedia(() => false);
+  clearImageCache();
+});
+afterEach(() => cleanup());
+
+const ref = (id: string): MediaRef => ({
+  media_id: id,
+  url: `https://x.test/${id}`,
+  expires_at: '2026-10-28T12:15:00.000Z',
+  content_type: 'image/jpeg',
+  byte_size: 10,
+});
+
+const baseInfo = {
+  branch_id: 'b1',
+  name_he: 'ג',
+  name_en: 'G',
+  address_he: 'כתובת',
+  address_en: 'Address',
+  location: null,
+  map_links: null,
+  phones: { reception: null, customer_service: null, whatsapp: { e164: '+97235550101' } },
+  whatsapp_url: 'https://wa.me/97235550101',
+  background: null,
+  gallery: [],
+  hours: { timezone: 'Asia/Jerusalem', days: [] },
+  version: 7,
+  media_complete: true,
+} as unknown as BranchInfo;
+const infoWith = (over: Partial<BranchInfo>): BranchInfo => ({ ...baseInfo, ...over }) as BranchInfo;
+
+const chosen = {
+  file: { token: 'tok-1', contentType: 'image/jpeg', byteSize: 10, thumbDataUrl: 'data:image/jpeg;base64,AA' },
+  preview: null,
+  pdf: null,
+};
+const pinned = { lat: 32.0718, lng: 34.7867 };
+
+function mount(action: BranchAction, info: BranchInfo, handlers: Record<string, Handler> = {}) {
+  const call = installApi(handlers);
+  const w = window as unknown as { desktop: Record<string, unknown> };
+  const media = {
+    image: vi.fn(async () => ({ ok: true, data: 'data:image/jpeg;base64,AAA' })),
+    choose: vi.fn(async () => ({ ok: true, data: chosen })),
+    fromBytes: vi.fn(async () => ({ ok: true, data: chosen })),
+    upload: vi.fn(async () => ({ ok: true, data: { media_id: 'media-9' } })),
+    discard: vi.fn(async () => {}),
+  };
+  const map = { tile: vi.fn(async () => ({ ok: true, data: 'data:image/png;base64,AA' })) };
+  w.desktop.media = media;
+  w.desktop.map = map;
+  const reload = { branch: vi.fn(), team: vi.fn(), card: vi.fn() };
+  const close = vi.fn();
+  const host = render(
+    <Providers me={en}>
+      <BranchDialogs action={action} branchId="b1" role="manager" info={info} card={null} reload={reload} close={close} />
+    </Providers>,
+  );
+  return { host, call, media, map, reload, close };
+}
+
+const input = (host: ParentNode, label: string): HTMLInputElement => {
+  const l = [...host.querySelectorAll('label')].find((x) => x.textContent === label);
+  if (!l) throw new Error(`no field ${label}`);
+  return host.querySelector<HTMLInputElement>(`#${CSS.escape(l.htmlFor)}`)!;
+};
+const saveButton = (host: ParentNode) => buttonByText(host, 'Save')!;
+const callsOf = (call: ReturnType<typeof installApi>, method: string) => call.mock.calls.filter((c) => c[0] === method);
+
+const PLACE = 'https://www.google.com/maps/place/Gym/@32.0001,34.0001,17z/data=!4m2!3d32.0718!4d34.7867';
+
+describe('location dialog', () => {
+  it('pasting a link moves the pin and enables Save', async () => {
+    const { host } = mount({ kind: 'editLocation' }, baseInfo);
+    await flush();
+    expect(saveButton(host).disabled).toBe(true);
+    await typeInto(input(host, 'Paste a Google Maps link'), PLACE);
+    await flush();
+    expect(input(host, 'Latitude').value).toBe('32.0718');
+    expect(input(host, 'Longitude').value).toBe('34.7867');
+    expect(saveButton(host).disabled).toBe(false);
+    expect(host.textContent).not.toContain('Short links cannot be read');
+  });
+
+  it('a short link shows the hint', async () => {
+    const { host } = mount({ kind: 'editLocation' }, baseInfo);
+    await flush();
+    await typeInto(input(host, 'Paste a Google Maps link'), 'https://maps.app.goo.gl/abc');
+    await flush();
+    expect(host.textContent).toContain('Short links cannot be read');
+    expect(saveButton(host).disabled).toBe(true);
+    await typeInto(input(host, 'Paste a Google Maps link'), 'nothing here');
+    await flush();
+    expect(host.textContent).toContain('No location found in this text');
+  });
+
+  it('a map click sets the coordinates', async () => {
+    const { host, map } = mount({ kind: 'editLocation' }, baseInfo);
+    await flush();
+    expect(input(host, 'Latitude').value).toBe('');
+    const stage = host.querySelector<HTMLElement>('[data-testid="map-picker"]')!;
+    expect(stage).not.toBeNull();
+    await act(async () => {
+      stage.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 40, clientY: 20 }));
+    });
+    await flush();
+    const lat = Number(input(host, 'Latitude').value);
+    const lng = Number(input(host, 'Longitude').value);
+    expect(Number.isFinite(lat) && input(host, 'Latitude').value !== '').toBe(true);
+    expect(Math.abs(lat - 32.0717)).toBeLessThan(0.05);
+    expect(Math.abs(lng - 34.7865)).toBeLessThan(0.05);
+    expect(saveButton(host).disabled).toBe(false);
+    // The tiles come through the bridge, never from the network.
+    expect(map.tile).toHaveBeenCalled();
+    expect(host.textContent).toContain('© OpenStreetMap contributors');
+  });
+
+  it('Save sends lat, lng and expected_version', async () => {
+    const saved = infoWith({ location: pinned } as Partial<BranchInfo>);
+    const { host, call, reload, close } = mount({ kind: 'editLocation' }, baseInfo, { saveBranchLocation: () => saved });
+    await flush();
+    await typeInto(input(host, 'Latitude'), '32.0718');
+    await typeInto(input(host, 'Longitude'), '34.7867');
+    await click(saveButton(host));
+    await flush();
+    const writes = callsOf(call, 'saveBranchLocation');
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toEqual([
+      'saveBranchLocation',
+      'b1',
+      { location: pinned, expected_version: 7 },
+      'manager',
+      { idempotencyKey: expect.any(String) },
+    ]);
+    expect(reload.branch).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('a press while the write is pending sends nothing more', async () => {
+    let release: (v: unknown) => void = () => {};
+    const { host, call } = mount({ kind: 'editLocation' }, baseInfo, { saveBranchLocation: () => new Promise((r) => (release = r)) });
+    await typeInto(input(host, 'Latitude'), '32.0718');
+    await typeInto(input(host, 'Longitude'), '34.7867');
+    await click(saveButton(host));
+    await click(saveButton(host));
+    expect(callsOf(call, 'saveBranchLocation')).toHaveLength(1);
+    release(baseInfo);
+  });
+
+  it('Remove pin sends null', async () => {
+    const { host, call, close } = mount({ kind: 'editLocation' }, infoWith({ location: pinned } as Partial<BranchInfo>), {
+      saveBranchLocation: () => baseInfo,
+    });
+    await flush();
+    expect(input(host, 'Latitude').value).toBe('32.0718');
+    await click(buttonByText(host, 'Remove pin'));
+    expect(callsOf(call, 'saveBranchLocation')).toHaveLength(0);
+    const confirm = host.querySelector('dialog[aria-label="Remove pin"]')!;
+    await click(buttonByText(confirm, 'Remove pin'));
+    await flush();
+    expect(callsOf(call, 'saveBranchLocation')[0]).toEqual([
+      'saveBranchLocation',
+      'b1',
+      { location: null, expected_version: 7 },
+      'manager',
+      { idempotencyKey: expect.any(String) },
+    ]);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('a VERSION_CONFLICT reloads the page and keeps the typed values', async () => {
+    const conflict = { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [], currentVersion: 8 } };
+    const { host, reload, close } = mount({ kind: 'editLocation' }, baseInfo, { saveBranchLocation: () => conflict });
+    await typeInto(input(host, 'Latitude'), '32.5');
+    await typeInto(input(host, 'Longitude'), '34.5');
+    await click(saveButton(host));
+    await flush();
+    expect(reload.branch).toHaveBeenCalledTimes(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(input(host, 'Latitude').value).toBe('32.5');
+  });
+});
+
+describe('gallery dialog', () => {
+  const eight = Array.from({ length: 8 }, (_, i) => ref(`g${i + 1}`));
+
+  it('gallery refuses a ninth picture', async () => {
+    const { host, media } = mount({ kind: 'editGallery' }, infoWith({ gallery: eight }));
+    await flush();
+    expect(host.textContent).toContain('The gallery holds up to 8 photos.');
+    expect(buttonByText(host, 'Choose file')).toBeNull();
+    expect(media.choose).not.toHaveBeenCalled();
+  });
+
+  it('fills up to eight, then says it is full', async () => {
+    const { host } = mount({ kind: 'editGallery' }, infoWith({ gallery: eight.slice(0, 7) }));
+    await flush();
+    expect(host.textContent).not.toContain('The gallery holds up to 8 photos.');
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    expect(host.textContent).toContain('The gallery holds up to 8 photos.');
+    expect(buttonByText(host, 'Choose file')).toBeNull();
+  });
+
+  it('Save uploads what was added, then sends the whole ordered list', async () => {
+    const { host, call, media, close } = mount({ kind: 'editGallery' }, infoWith({ gallery: [ref('g1'), ref('g2')] }), {
+      saveBranchGallery: () => baseInfo,
+    });
+    await flush();
+    expect(saveButton(host).disabled).toBe(true);
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    expect(media.upload).not.toHaveBeenCalled();
+    // Move the new picture to the front.
+    await click(host.querySelector('[data-testid="gallery-earlier-new-0"]'));
+    await click(host.querySelector('[data-testid="gallery-earlier-new-0"]'));
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledWith('tok-1', 'branch_gallery', 'manager');
+    const [write] = callsOf(call, 'saveBranchGallery');
+    expect(write).toEqual(['saveBranchGallery', 'b1', { media_ids: ['media-9', 'g1', 'g2'], expected_version: 7 }, 'manager', { idempotencyKey: expect.any(String) }]);
+    expect(media.upload.mock.invocationCallOrder[0]!).toBeLessThan(call.mock.invocationCallOrder[call.mock.calls.indexOf(write!)]!);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('removing a picture and saving sends the shorter list', async () => {
+    const { host, call } = mount({ kind: 'editGallery' }, infoWith({ gallery: [ref('g1'), ref('g2')] }), { saveBranchGallery: () => baseInfo });
+    await flush();
+    await click(host.querySelector('[data-testid="gallery-remove-g1"]'));
+    await click(saveButton(host));
+    await flush();
+    expect(callsOf(call, 'saveBranchGallery')[0]![2]).toEqual({ media_ids: ['g2'], expected_version: 7 });
+  });
+});
+
+describe('branch info dialog', () => {
+  it('info Save uploads the background first', async () => {
+    const { host, call, media, close, reload } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
+    await flush();
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    expect(media.upload).not.toHaveBeenCalled();
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).toHaveBeenCalledWith('tok-1', 'branch_background', 'manager');
+    const writes = callsOf(call, 'saveBranchInfo');
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toEqual([
+      'saveBranchInfo',
+      'b1',
+      {
+        address_he: 'כתובת',
+        address_en: 'Address',
+        reception_phone_e164: null,
+        customer_service_phone_e164: null,
+        whatsapp_phone_e164: '+97235550101',
+        background_media_id: 'media-9',
+        expected_version: 7,
+      },
+      'manager',
+      { idempotencyKey: expect.any(String) },
+    ]);
+    expect(media.upload.mock.invocationCallOrder[0]!).toBeLessThan(call.mock.invocationCallOrder[call.mock.calls.indexOf(writes[0]!)]!);
+    expect(reload.branch).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('without a new background the field is left out, and typed phones become E.164', async () => {
+    const { host, call, media } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
+    await flush();
+    await typeInto(input(host, 'Reception phone'), '03-555-0102');
+    await click(saveButton(host));
+    await flush();
+    expect(media.upload).not.toHaveBeenCalled();
+    const body = callsOf(call, 'saveBranchInfo')[0]![2] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('background_media_id');
+    expect(body.reception_phone_e164).toBe('+97235550102');
+  });
+
+  it('a failed upload sends no save and can be retried', async () => {
+    const { host, call, media } = mount({ kind: 'editInfo' }, baseInfo, { saveBranchInfo: () => baseInfo });
+    media.upload.mockResolvedValueOnce({ ok: false, problem: { status: 502, code: 'UPLOAD_FAILED', fieldErrors: [] } } as never);
+    await flush();
+    await click(buttonByText(host, 'Choose file'));
+    await flush();
+    await click(saveButton(host));
+    await flush();
+    expect(callsOf(call, 'saveBranchInfo')).toHaveLength(0);
+    expect(host.textContent).toContain('We could not upload the file');
+    await click(saveButton(host));
+    await flush();
+    expect(callsOf(call, 'saveBranchInfo')).toHaveLength(1);
+  });
+
+  it('an empty address or a bad phone keeps Save off', async () => {
+    const { host } = mount({ kind: 'editInfo' }, baseInfo);
+    await flush();
+    expect(saveButton(host).disabled).toBe(false);
+    await typeInto(input(host, 'Address in Hebrew'), '  ');
+    expect(saveButton(host).disabled).toBe(true);
+    await typeInto(input(host, 'Address in Hebrew'), 'x');
+    await typeInto(input(host, 'Reception phone'), '12');
+    expect(saveButton(host).disabled).toBe(true);
+  });
+});

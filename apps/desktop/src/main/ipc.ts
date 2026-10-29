@@ -7,6 +7,7 @@ import type { MediaFetch } from './media-fetch';
 import type { MediaUpload } from './media-upload';
 import type { InboxService } from './notify';
 import type { Settings } from './settings';
+import type { Tiles } from './tiles';
 import { isTrustedSender } from './window';
 
 export interface BridgeServices {
@@ -15,6 +16,7 @@ export interface BridgeServices {
   settings: Settings;
   inbox: Pick<InboxService, 'unreadCount'>;
   media: Pick<MediaFetch, 'image' | 'file'> & Pick<MediaUpload, 'choose' | 'fromBytes' | 'upload' | 'discard'>;
+  tiles: Tiles;
 }
 
 const MAX_TEXT = 1024;
@@ -34,7 +36,7 @@ const ROLES = ['member', 'trainer', 'consultant', 'receptionist', 'manager'] as 
  * 2. validates the type of each argument, answering INVALID_REQUEST when one is wrong,
  * 3. calls the module without the event, so a module can never reach the renderer through it.
  */
-export function registerBridgeIpc({ auth, api, settings, inbox, media }: BridgeServices): void {
+export function registerBridgeIpc({ auth, api, settings, inbox, media, tiles }: BridgeServices): void {
   const handle = (channel: string, run: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
       if (!isTrustedSender(event)) throw new Error('Untrusted sender');
@@ -89,6 +91,10 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media }: BridgeS
     if (text(token)) media.discard(token);
     return ok();
   });
+
+  handle(CHANNELS.mapTile, (z, x, y) =>
+    typeof z === 'number' && typeof x === 'number' && typeof y === 'number' ? tiles.tile(z, x, y) : invalidRequest(),
+  );
 
   handle(CHANNELS.idleStay, () => {
     auth.stay();

@@ -34,6 +34,7 @@ export const CHANNELS = Object.freeze({
   mediaFromBytes: 'desktop:media:fromBytes',
   mediaUpload: 'desktop:media:upload',
   mediaDiscard: 'desktop:media:discard',
+  mapTile: 'desktop:map:tile',
 } as const);
 
 export type TitleBarTheme = 'light' | 'dark';
@@ -244,6 +245,14 @@ export interface DesktopBridge {
     /** Forgets a prepared file. Tokens also expire after 30 minutes and are dropped at every session end. */
     discard(token: string): Promise<void>;
   };
+  /** The branch map. Tiles come through main like every other remote byte (D264). */
+  map: {
+    /**
+     * One OpenStreetMap tile as a `data:image/png;base64,…` URL. Main takes integers 0 <= z <= 19 and 0 <= x, y < 2^z
+     * only, and answers `network` when OpenStreetMap does not answer.
+     */
+    tile(z: number, x: number, y: number): Promise<BridgeResult<string>>;
+  };
   /** The renderer calls this on keyboard or mouse input; the preload sends at most one ping per 5 s. */
   activity(): void;
 }
@@ -259,6 +268,7 @@ export const BRIDGE_KEYS = [
   'idle',
   'inbox',
   'media',
+  'map',
   'activity',
 ] as const satisfies readonly (keyof DesktopBridge)[];
 

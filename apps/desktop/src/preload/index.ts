@@ -71,6 +71,9 @@ const bridge: DesktopBridge = {
       await invoke(CHANNELS.mediaDiscard, token).catch(() => {});
     },
   },
+  map: {
+    tile: (z, x, y) => invoke(CHANNELS.mapTile, z, x, y),
+  },
   activity: () => {
     const now = Date.now();
     if (now - lastActivityPing < ACTIVITY_THROTTLE_MS) return;

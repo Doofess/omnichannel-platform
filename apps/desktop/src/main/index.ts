@@ -10,6 +10,7 @@ import { loadConfig } from './config';
 import { createMediaFetch } from './media-fetch';
 import { registerBridgeIpc } from './ipc';
 import { createMediaUpload, type MediaUpload } from './media-upload';
+import { createTiles } from './tiles';
 import { createInboxService, createToaster, summaryTitle } from './notify';
 import { registerAppProtocol } from './protocol';
 import { createRememberedStore, type RememberedCrypto } from './remembered';
@@ -158,7 +159,12 @@ if (!app.requestSingleInstanceLock()) {
       images: { toJpeg },
       now: () => Date.now(),
     });
-    registerBridgeIpc({ auth: service, api, settings, inbox, media: { ...media, ...upload } });
+    const tiles = createTiles({
+      fetch: (...a) => globalThis.fetch(...a),
+      userAgent: `OmniStaffDesktop/${app.getVersion()}`,
+      signedIn: () => service.client() !== null,
+    });
+    registerBridgeIpc({ auth: service, api, settings, inbox, media: { ...media, ...upload }, tiles });
     main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId, whatsAppUrl: config.branchWhatsAppUrl });
     main.on('closed', () => {
       main = null;

@@ -42,12 +42,14 @@ function services() {
     upload: vi.fn(async () => ({ ok: true, data: { media_id: 'm1' } })),
     discard: vi.fn(),
   };
-  return { auth, api, settings, inbox, media } as unknown as BridgeServices & {
+  const tiles = { tile: vi.fn(async () => ({ ok: true, data: 'data:image/png;base64,AA' })) };
+  return { auth, api, settings, inbox, media, tiles } as unknown as BridgeServices & {
     auth: typeof auth;
     api: typeof api;
     settings: typeof settings;
     inbox: typeof inbox;
     media: typeof media;
+    tiles: typeof tiles;
   };
 }
 
@@ -87,6 +89,7 @@ describe('bridge ipc', () => {
     expect(s.media.fromBytes).not.toHaveBeenCalled();
     expect(s.media.upload).not.toHaveBeenCalled();
     expect(s.media.discard).not.toHaveBeenCalled();
+    expect(s.tiles.tile).not.toHaveBeenCalled();
   });
 
   it('strips the event: modules only get the arguments', async () => {
@@ -125,6 +128,9 @@ describe('bridge ipc', () => {
       [CHANNELS.mediaUpload, 'tok', 'sneaky', 'manager'],
       [CHANNELS.mediaUpload, 'tok', 'staff_photo', 'admin'],
       [CHANNELS.mediaUpload, 5, 'staff_photo', 'manager'],
+      [CHANNELS.mapTile, '3', 0, 0],
+      [CHANNELS.mapTile, 3, 0],
+      [CHANNELS.mapTile, 3, null, 0],
     ] as const;
     for (const [channel, ...args] of bad) {
       expect(await invoke(channel, trusted, ...args)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
@@ -150,6 +156,11 @@ describe('bridge ipc', () => {
     expect(s.media.image).toHaveBeenCalledWith(url);
     await invoke(CHANNELS.mediaFile, trusted, url, 'extra');
     expect(s.media.file).toHaveBeenCalledWith(url);
+  });
+
+  it('passes a tile request on with its three numbers only', async () => {
+    expect(await invoke(CHANNELS.mapTile, trusted, 16, 39172, 26345, 'extra')).toEqual({ ok: true, data: 'data:image/png;base64,AA' });
+    expect(s.tiles.tile).toHaveBeenCalledWith(16, 39172, 26345);
   });
 
   it('passes the file calls on with their arguments only', async () => {

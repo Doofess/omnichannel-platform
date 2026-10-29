@@ -1,3 +1,4 @@
+import { googleMapsCheckHref } from '@omni/client-core';
 import { describe, expect, it } from 'vitest';
 import { externalTarget, isExternalHref, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
 
@@ -58,6 +59,11 @@ describe('isWhatsAppChatUrl', () => {
 });
 
 describe('isExternalHref', () => {
+  it('accepts the Google Maps check link', () => {
+    const href = googleMapsCheckHref(32.0717, 34.7865);
+    expect(isExternalHref(href)).toBe(href);
+  });
+
   it('accepts a social profile, the map apps and the OpenStreetMap copyright page', () => {
     expect(isExternalHref('https://instagram.com/dana')).toBe('https://instagram.com/dana');
     expect(isExternalHref('https://www.instagram.com/dana')).toBe('https://www.instagram.com/dana');
