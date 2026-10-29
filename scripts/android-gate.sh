@@ -51,4 +51,6 @@ fi
 if [ -f packages/strings/scripts/generate-kotlin.ts ]; then
   if npx tsx packages/strings/scripts/generate-kotlin.ts --check >"$L/gate-android-strings.log" 2>&1; then echo "android: strings ok"; else echo "android: strings FAILED"; tail -10 "$L/gate-android-strings.log"; fail=1; fi
 fi
+# Calendar parity vectors (plan 27, Task 3).
+if npx tsx scripts/android/calendar-vectors.ts --check >"$L/gate-android-vectors.log" 2>&1; then echo "android: calendar vectors ok"; else echo "android: calendar vectors FAILED"; tail -10 "$L/gate-android-vectors.log"; fail=1; fi
 exit $fail
