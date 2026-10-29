@@ -1,6 +1,7 @@
 package dev.omni.pilot.auth
 
 import android.net.Uri
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -14,6 +15,9 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
     var signUpOutcome = SignUpOutcome.ConfirmEmail
     var deepLinkResult = true
     var accessToken: String? = "jwt-1"
+
+    /** When set, [signOutLocal] suspends on it before the status flips, to hold a sign-out in flight. */
+    var signOutGate: CompletableDeferred<Unit>? = null
 
     override suspend fun signInWithPassword(email: String, password: String) {
         calls += "signIn:$email"
@@ -51,6 +55,7 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
 
     override suspend fun signOutLocal() {
         calls += "signOutLocal"
+        signOutGate?.await()
         status.value = SessionStatus.NotAuthenticated
     }
 

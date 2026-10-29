@@ -5,10 +5,12 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.SessionTokens
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -133,6 +135,23 @@ class AuthRepositoryTest {
         val revoked = dev.omni.pilot.api.ApiProblem(401, "SESSION_REVOKED")
         repo.onProblem(revoked)
         repo.onProblem(revoked)
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertEquals(1, signedOutCallbacks)
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun `a sign-out in flight is joined by later onProblem and signOut calls, which then see it done`() {
+        val gate = CompletableDeferred<Unit>()
+        gateway.signOutGate = gate
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        val revoked = dev.omni.pilot.api.ApiProblem(401, "SESSION_REVOKED")
+        repo.onProblem(revoked) // runs to signOutLocal and suspends there, holding the sign-out
+        repo.onProblem(revoked)
+        val signOutCall = scope.launch { repo.signOut() }
+        assertEquals(listOf("signOutLocal"), gateway.calls)
+        assertFalse("signOut() must wait for the sign-out in flight", signOutCall.isCompleted)
+        gate.complete(Unit)
+        assertTrue(signOutCall.isCompleted)
         assertEquals(listOf("signOutLocal"), gateway.calls)
         assertEquals(1, signedOutCallbacks)
         assertEquals(0, server.requestCount)

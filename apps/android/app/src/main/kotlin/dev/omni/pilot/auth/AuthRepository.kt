@@ -9,7 +9,6 @@ import dev.omni.pilot.api.model.SignoutBody
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.signOut
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Sign-in state and the sign-in, sign-up, recovery and sign-out actions over an [AuthGateway]. */
 class AuthRepository(
@@ -46,7 +47,7 @@ class AuthRepository(
     /** True after a confirm link signed the user in; the sign-in screen shows its banner once and calls [consumeConfirmed]. */
     val justConfirmed: StateFlow<Boolean> = _justConfirmed.asStateFlow()
 
-    private val signingOut = AtomicBoolean(false)
+    private val endMutex = Mutex()
     private val signedOutCallbacks = CopyOnWriteArrayList<suspend () -> Unit>()
 
     /** Called after every local sign-out (clear the acting role, forget the push registration). */
@@ -106,8 +107,9 @@ class AuthRepository(
 
     /** Tells the server this installation signed out (best effort), then ends the local session whatever the answer. */
     suspend fun signOut() {
-        if (!signingOut.compareAndSet(false, true)) return
-        try {
+        endMutex.withLock {
+            // A sign-out that was in flight when we queued has finished by now: nothing is left to end or announce.
+            if (gateway.sessionStatus.first() == SessionStatus.NotAuthenticated) return
             try {
                 api.signOut(SignoutBody(installation_id = installationId()), Mutation(newIdempotencyKey()))
             } catch (e: CancellationException) {
@@ -116,8 +118,6 @@ class AuthRepository(
                 // The server call is best effort: a session that cannot reach it must still end here.
             }
             endLocally()
-        } finally {
-            signingOut.set(false)
         }
     }
 
@@ -125,15 +125,12 @@ class AuthRepository(
     fun onProblem(p: ApiProblem) {
         if (!endsSession(p.code)) return
         scope.launch {
-            // Read the gateway's own status: `session` is a stateIn copy that lags it. A session still loading from
-            // storage has nothing to end, and its stored copy may be valid.
-            val status = gateway.sessionStatus.first()
-            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@launch
-            if (!signingOut.compareAndSet(false, true)) return@launch
-            try {
+            endMutex.withLock {
+                // Read the gateway's own status inside the lock: `session` is a stateIn copy that lags it. A session
+                // still loading from storage has nothing to end, and its stored copy may be valid.
+                val status = gateway.sessionStatus.first()
+                if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return@withLock
                 endLocally()
-            } finally {
-                signingOut.set(false)
             }
         }
     }
