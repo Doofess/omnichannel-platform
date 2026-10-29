@@ -34,7 +34,7 @@ class AuthRepository(
 
     private val _recoveryPending = MutableStateFlow(false)
 
-    /** True from a reset-password link until the new password is set (or the user signs out). */
+    /** True from a reset-password link until the new password is set, the user calls [dismissRecovery], or signs out. */
     val recoveryPending: StateFlow<Boolean> = _recoveryPending.asStateFlow()
 
     private val _lastLinkError = MutableStateFlow<String?>(null)
@@ -94,11 +94,18 @@ class AuthRepository(
             false
         }
         if (!used) {
-            if (link.kind == RecoveryLink.Kind.recovery) _recoveryPending.value = false
+            // recoveryPending stays set for a failed recovery link: the new-password screen shows linkInvalid from
+            // lastLinkError until the user leaves it with dismissRecovery().
             _lastLinkError.value = link.error ?: "link_invalid"
         } else if (link.kind == RecoveryLink.Kind.signup) {
             _justConfirmed.value = true
         }
+    }
+
+    /** Leaves the new-password screen without setting a password (after an invalid link, or on back). */
+    fun dismissRecovery() {
+        _recoveryPending.value = false
+        _lastLinkError.value = null
     }
 
     fun consumeConfirmed() {

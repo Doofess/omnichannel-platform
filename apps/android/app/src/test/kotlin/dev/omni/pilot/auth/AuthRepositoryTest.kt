@@ -112,6 +112,17 @@ class AuthRepositoryTest {
         repo.handleLinkNow(Uri.parse("omnipilot://reset-password#error=access_denied&error_code=otp_expired"))
         assertEquals(SessionStatus.NotAuthenticated, repo.session.value)
         assertEquals("otp_expired", repo.lastLinkError.value)
+        // The new-password screen stays up and shows resetPassword.linkInvalid until the user leaves it.
+        assertTrue(repo.recoveryPending.value)
+        repo.dismissRecovery()
+        assertFalse(repo.recoveryPending.value)
+        assertNull(repo.lastLinkError.value)
+    }
+
+    @Test fun `an invalid confirm link reports the error without opening the new-password screen`() = runBlocking {
+        gateway.deepLinkResult = false
+        repo.handleLinkNow(Uri.parse("omnipilot://confirm?error=access_denied&error_code=otp_expired"))
+        assertEquals("otp_expired", repo.lastLinkError.value)
         assertFalse(repo.recoveryPending.value)
     }
 
