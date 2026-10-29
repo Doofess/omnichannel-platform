@@ -63,8 +63,8 @@ export type Route = {
   response: { kind: 'one' | 'list'; schema: z.ZodType; status?: number };
 };
 
-/** Component schema names: every response schema, and the nested ones a client wants a type for. Request bodies and
- *  queries stay inline (a body carries its name as `title`). */
+/** Component schema names: every response schema, and the nested ones a client wants a type for. Queries stay inline
+ *  as parameters; request bodies are components too (`BODY_SCHEMAS`). */
 export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Problem,
   FieldError,
@@ -92,18 +92,18 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Operation,
 };
 
-/** Titles of the inline request bodies, so a generator can name them. */
-export const BODY_TITLES = new Map<z.ZodType, string>([
-  [SignupProfileBody, 'SignupProfileBody'],
-  [PreferencesBody, 'PreferencesBody'],
-  [SignoutBody, 'SignoutBody'],
-  [PhoneChallengeBody, 'PhoneChallengeBody'],
-  [PhoneVerifyBody, 'PhoneVerifyBody'],
-  [DeskRequestBody, 'DeskRequestBody'],
-  [AdmissionCheckBody, 'AdmissionCheckBody'],
-  [RegisterDeviceBody, 'RegisterDeviceBody'],
-  [RevokeDeviceBody, 'RevokeDeviceBody'],
-]);
+/** Request bodies, named after their contract export. They convert as input types and stay strict. */
+export const BODY_SCHEMAS: Record<string, z.ZodType> = {
+  SignupProfileBody,
+  PreferencesBody,
+  SignoutBody,
+  PhoneChallengeBody,
+  PhoneVerifyBody,
+  DeskRequestBody,
+  AdmissionCheckBody,
+  RegisterDeviceBody,
+  RevokeDeviceBody,
+};
 
 const mutate = { auth: 'bearer', actingRole: false, idempotent: true } as const;
 const read = { auth: 'bearer', actingRole: false, idempotent: false } as const;

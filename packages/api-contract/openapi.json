@@ -120,27 +120,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "SignupProfileBody",
-                "type": "object",
-                "properties": {
-                  "form_of_address": {
-                    "type": "string",
-                    "enum": [
-                      "masculine",
-                      "feminine",
-                      "prefer_not_to_say"
-                    ]
-                  },
-                  "expected_version": {
-                    "type": "integer",
-                    "minimum": 1
-                  }
-                },
-                "required": [
-                  "form_of_address",
-                  "expected_version"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/SignupProfileBody"
               }
             }
           }
@@ -199,33 +179,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "PreferencesBody",
-                "type": "object",
-                "properties": {
-                  "language": {
-                    "type": "string",
-                    "enum": [
-                      "he",
-                      "en"
-                    ]
-                  },
-                  "form_of_address": {
-                    "type": "string",
-                    "enum": [
-                      "masculine",
-                      "feminine",
-                      "prefer_not_to_say"
-                    ]
-                  },
-                  "expected_version": {
-                    "type": "integer",
-                    "minimum": 1
-                  }
-                },
-                "required": [
-                  "expected_version"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/PreferencesBody"
               }
             }
           }
@@ -284,16 +238,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "SignoutBody",
-                "type": "object",
-                "properties": {
-                  "installation_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-                  }
-                },
-                "additionalProperties": false
+                "$ref": "#/components/schemas/SignoutBody"
               }
             }
           }
@@ -352,18 +297,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "PhoneChallengeBody",
-                "type": "object",
-                "properties": {
-                  "phone_e164": {
-                    "type": "string",
-                    "pattern": "^\\+[1-9]\\d{7,14}$"
-                  }
-                },
-                "required": [
-                  "phone_e164"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/PhoneChallengeBody"
               }
             }
           }
@@ -430,18 +364,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "PhoneVerifyBody",
-                "type": "object",
-                "properties": {
-                  "code": {
-                    "type": "string",
-                    "pattern": "^\\d{6}$"
-                  }
-                },
-                "required": [
-                  "code"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/PhoneVerifyBody"
               }
             }
           }
@@ -500,24 +423,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "DeskRequestBody",
-                "type": "object",
-                "properties": {
-                  "branch_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                  },
-                  "phone_e164": {
-                    "type": "string",
-                    "pattern": "^\\+[1-9]\\d{7,14}$"
-                  }
-                },
-                "required": [
-                  "branch_id",
-                  "phone_e164"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/DeskRequestBody"
               }
             }
           }
@@ -625,19 +531,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "AdmissionCheckBody",
-                "type": "object",
-                "properties": {
-                  "branch_id": {
-                    "type": "string",
-                    "format": "uuid",
-                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-                  }
-                },
-                "required": [
-                  "branch_id"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/AdmissionCheckBody"
               }
             }
           }
@@ -704,48 +598,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "RegisterDeviceBody",
-                "type": "object",
-                "properties": {
-                  "platform": {
-                    "type": "string",
-                    "enum": [
-                      "android",
-                      "ios"
-                    ]
-                  },
-                  "transport": {
-                    "type": "string",
-                    "enum": [
-                      "expo",
-                      "fcm"
-                    ]
-                  },
-                  "token": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 512
-                  },
-                  "permission_state": {
-                    "type": "string",
-                    "enum": [
-                      "granted",
-                      "denied",
-                      "unknown"
-                    ]
-                  },
-                  "expected_version": {
-                    "type": "integer",
-                    "minimum": 1
-                  }
-                },
-                "required": [
-                  "platform",
-                  "transport",
-                  "token",
-                  "permission_state"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/RegisterDeviceBody"
               }
             }
           }
@@ -862,18 +715,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "title": "RevokeDeviceBody",
-                "type": "object",
-                "properties": {
-                  "expected_version": {
-                    "type": "integer",
-                    "minimum": 1
-                  }
-                },
-                "required": [
-                  "expected_version"
-                ],
-                "additionalProperties": false
+                "$ref": "#/components/schemas/RevokeDeviceBody"
               }
             }
           }
@@ -1198,6 +1040,20 @@
   },
   "components": {
     "schemas": {
+      "AdmissionCheckBody": {
+        "type": "object",
+        "properties": {
+          "branch_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          }
+        },
+        "required": [
+          "branch_id"
+        ],
+        "additionalProperties": false
+      },
       "AdmissionResult": {
         "type": "object",
         "properties": {
@@ -1268,6 +1124,25 @@
           "passkey_supported",
           "phone_code_digits"
         ]
+      },
+      "DeskRequestBody": {
+        "type": "object",
+        "properties": {
+          "branch_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "phone_e164": {
+            "type": "string",
+            "pattern": "^\\+[1-9]\\d{7,14}$"
+          }
+        },
+        "required": [
+          "branch_id",
+          "phone_e164"
+        ],
+        "additionalProperties": false
       },
       "DeskRequestOpened": {
         "type": "object",
@@ -1761,6 +1636,19 @@
           "as_of"
         ]
       },
+      "PhoneChallengeBody": {
+        "type": "object",
+        "properties": {
+          "phone_e164": {
+            "type": "string",
+            "pattern": "^\\+[1-9]\\d{7,14}$"
+          }
+        },
+        "required": [
+          "phone_e164"
+        ],
+        "additionalProperties": false
+      },
       "PhoneChallengeIssued": {
         "type": "object",
         "properties": {
@@ -1803,6 +1691,19 @@
           "next"
         ]
       },
+      "PhoneVerifyBody": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
+      },
       "Preferences": {
         "type": "object",
         "properties": {
@@ -1833,6 +1734,34 @@
           "version",
           "updated_at"
         ]
+      },
+      "PreferencesBody": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "enum": [
+              "he",
+              "en"
+            ]
+          },
+          "form_of_address": {
+            "type": "string",
+            "enum": [
+              "masculine",
+              "feminine",
+              "prefer_not_to_say"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "additionalProperties": false
       },
       "Problem": {
         "type": "object",
@@ -1907,6 +1836,62 @@
         ],
         "additionalProperties": {}
       },
+      "RegisterDeviceBody": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android",
+              "ios"
+            ]
+          },
+          "transport": {
+            "type": "string",
+            "enum": [
+              "expo",
+              "fcm"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "permission_state": {
+            "type": "string",
+            "enum": [
+              "granted",
+              "denied",
+              "unknown"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "platform",
+          "transport",
+          "token",
+          "permission_state"
+        ],
+        "additionalProperties": false
+      },
+      "RevokeDeviceBody": {
+        "type": "object",
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
       "SessionTokens": {
         "type": "object",
         "properties": {
@@ -1940,6 +1925,39 @@
           "signed_out",
           "device_binding_revoked"
         ]
+      },
+      "SignoutBody": {
+        "type": "object",
+        "properties": {
+          "installation_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SignupProfileBody": {
+        "type": "object",
+        "properties": {
+          "form_of_address": {
+            "type": "string",
+            "enum": [
+              "masculine",
+              "feminine",
+              "prefer_not_to_say"
+            ]
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "form_of_address",
+          "expected_version"
+        ],
+        "additionalProperties": false
       }
     },
     "parameters": {

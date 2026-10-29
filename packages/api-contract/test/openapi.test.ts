@@ -35,6 +35,19 @@ describe('generated OpenAPI document', () => {
       expect(doc.components.schemas[name].additionalProperties, name).not.toBe(false);
     }
   });
+  it('request bodies are named components that forbid unknown keys, and path params are declared', () => {
+    const put = doc.paths['/me/devices/{installation_id}/push-token'].put;
+    const bodySchema = put.requestBody.content['application/json'].schema;
+    expect(bodySchema).toEqual({ $ref: '#/components/schemas/RegisterDeviceBody' });
+    expect(doc.components.schemas.RegisterDeviceBody.additionalProperties).toBe(false);
+    expect(put.parameters.some((p: any) => p.name === 'installation_id' && p.in === 'path' && p.required)).toBe(true);
+    for (const r of ROUTES.filter((x) => x.body)) {
+      const s = doc.paths[r.path][r.method.toLowerCase()].requestBody.content['application/json'].schema;
+      expect(s.$ref, r.operationId).toMatch(/^#\/components\/schemas\/\w+Body$/);
+      const name = s.$ref.split('/').pop();
+      expect(doc.components.schemas[name].additionalProperties, name).toBe(false);
+    }
+  });
   it('MeDeskVerification is a component that Me references (nullable)', () => {
     expect(doc.components.schemas.MeDeskVerification).toBeDefined();
     expect(JSON.stringify(doc.components.schemas.Me.properties.desk_verification)).toContain(

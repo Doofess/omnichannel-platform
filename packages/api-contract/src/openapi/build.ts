@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import pkg from '../../package.json' with { type: 'json' };
-import { BODY_TITLES, COMPONENT_SCHEMAS, type Route } from './manifest.js';
+import { BODY_SCHEMAS, COMPONENT_SCHEMAS, type Route } from './manifest.js';
 
 // Builds the OpenAPI 3.1 document from the route manifest and the zod contract. Nothing here is typed by hand per
 // route: the schemas come from the same zod objects the API and the TypeScript clients parse with.
@@ -92,7 +92,7 @@ const ref = (name: string): Json => ({ $ref: `#/components/schemas/${name}` });
 export function buildOpenApi(routes: Route[]): OpenApiDocument {
   const registry = z.registry<{ id: string }>();
   const nameOf = new Map<z.ZodType, string>();
-  for (const [name, schema] of Object.entries(COMPONENT_SCHEMAS)) {
+  for (const [name, schema] of Object.entries({ ...COMPONENT_SCHEMAS, ...BODY_SCHEMAS })) {
     registry.add(schema, { id: name });
     nameOf.set(schema, name);
   }
@@ -103,6 +103,8 @@ export function buildOpenApi(routes: Route[]): OpenApiDocument {
   };
   // Every named schema, with whatever it nests, converted as a response (output) type.
   for (const schema of Object.values(COMPONENT_SCHEMAS)) merge(convert(schema, 'output', registry).defs);
+  // Request bodies are named components converted as input types (strict, defaults optional).
+  for (const schema of Object.values(BODY_SCHEMAS)) merge(convert(schema, 'input', registry).defs);
 
   const paths: OpenApiDocument['paths'] = {};
   for (const r of routes) {
@@ -142,13 +144,9 @@ export function buildOpenApi(routes: Route[]): OpenApiDocument {
       parameters,
     };
     if (r.body) {
-      const { schema, defs } = convert(r.body, 'input');
-      merge(defs);
-      const title = BODY_TITLES.get(r.body);
-      op.requestBody = {
-        required: true,
-        content: { 'application/json': { schema: title ? { title, ...schema } : schema } },
-      };
+      const bodyName = nameOf.get(r.body);
+      if (bodyName === undefined) throw new Error(`${r.operationId}: the request body is not in BODY_SCHEMAS`);
+      op.requestBody = { required: true, content: { 'application/json': { schema: ref(bodyName) } } };
     }
     op.responses = {
       [String(r.response.status ?? 200)]: {
