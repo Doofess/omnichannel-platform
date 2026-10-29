@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Appointment } from '@omni/api-contract';
+import type { Appointment, Member } from '@omni/api-contract';
 import { useT } from '../app/Providers';
 import type { StaffRole } from '../app/actingRole';
 import { MemberList } from './MemberList';
@@ -25,6 +25,8 @@ export function MembersPage({
 }) {
   const t = useT();
   const [picked, setPicked] = useState<string | null>(selectedId ?? null);
+  // The member as the page last read it; the list patches that row so a write is not stale beside the page.
+  const [fresh, setFresh] = useState<Member | null>(null);
   useEffect(() => {
     if (selectedId) setPicked(selectedId);
   }, [selectedId]);
@@ -36,9 +38,18 @@ export function MembersPage({
       </h1>
       {role ? (
         <div className="members-body">
-          <MemberList branchId={branchId} role={role} ownStaffId={ownStaffId} selectedId={picked} onPick={(m) => setPicked(m.id)} />
+          <MemberList branchId={branchId} role={role} ownStaffId={ownStaffId} selectedId={picked} fresh={fresh} onPick={(m) => setPicked(m.id)} />
           {picked ? (
-            <MemberPane key={picked} branchId={branchId} role={role} ownStaffId={ownStaffId} memberId={picked} onOpenMember={setPicked} onOpenAppointment={onOpenAppointment} />
+            <MemberPane
+              key={picked}
+              branchId={branchId}
+              role={role}
+              ownStaffId={ownStaffId}
+              memberId={picked}
+              onOpenMember={setPicked}
+              onOpenAppointment={onOpenAppointment}
+              onMember={setFresh}
+            />
           ) : null}
         </div>
       ) : null}

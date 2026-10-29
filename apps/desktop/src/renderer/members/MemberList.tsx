@@ -20,12 +20,15 @@ export function MemberList({
   role,
   ownStaffId,
   selectedId,
+  fresh,
   onPick,
 }: {
   branchId: string;
   role: ActingRole;
   ownStaffId: string | null | undefined;
   selectedId: string | null;
+  /** The member as the page beside the list last read it; its row is replaced so a write shows at once. */
+  fresh?: Member | null | undefined;
   onPick: (member: Member) => void;
 }) {
   const t = useT();
@@ -70,6 +73,12 @@ export function MemberList({
       seq.current += 1;
     };
   }, [branchId, role, queryKey, waiting]);
+
+  // A newer read of one member replaces its row; whether it still belongs in the query is settled by the next read.
+  useEffect(() => {
+    if (!fresh) return;
+    setMembers((prev) => (prev?.some((m) => m.id === fresh.id) ? prev.map((m) => (m.id === fresh.id ? fresh : m)) : prev));
+  }, [fresh]);
 
   // The next page of the same query; a changed query bumps seq, so a late page is dropped.
   const loadMore = async () => {

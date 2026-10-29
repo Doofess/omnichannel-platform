@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Appointment } from '@omni/api-contract';
+import type { Appointment, Member } from '@omni/api-contract';
 import { formatRange, localDate } from '@omni/client-core';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -32,6 +32,7 @@ export function MemberPane({
   memberId,
   onOpenMember,
   onOpenAppointment,
+  onMember,
 }: {
   branchId: string;
   role: StaffRole;
@@ -40,11 +41,16 @@ export function MemberPane({
   onOpenMember: (memberId: string) => void;
   /** Opens an appointment in the calendar. */
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
+  /** Every read of the member (first read and each reload after a write) is reported, so the list beside it can follow. */
+  onMember?: ((member: Member) => void) | undefined;
 }) {
   const { t, tAbout, lang } = useLocale();
   const dates = useDateText();
   const failureText = useFailureText();
   const { member, packages, failure, reload } = useMember(branchId, memberId, role);
+  useEffect(() => {
+    if (member) onMember?.(member);
+  }, [member, onMember]);
   const standing = useStanding(branchId, role, ownStaffId, member);
   const upcoming = useUpcoming(branchId, memberId, role, member);
   const { success } = useFeedback();
