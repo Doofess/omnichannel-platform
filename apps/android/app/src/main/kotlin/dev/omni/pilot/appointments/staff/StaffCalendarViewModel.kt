@@ -37,6 +37,13 @@ import kotlinx.coroutines.sync.withLock
 
 const val STAFF_LIST_PAGE_SIZE = 50
 
+/** A trainer's own provider entry: only the id matters, the picker is hidden for them. */
+internal fun standInProvider(id: String, branchId: String) = Provider(
+    id = id,
+    display_name = "",
+    provider_profiles = listOf(ProviderProviderProfile("", branchId, ProviderProviderProfileKind.TRAINER, true)),
+)
+
 /**
  * What the staff calendar shows. [view] is the view on show (it differs from the remembered one while a day is opened
  * from the week or month). [appts] are the provider's confirmed appointments for the period; [free] and [offered] are
@@ -193,7 +200,7 @@ class StaffCalendarViewModel(
             val locked = acting.role == ActingRole.trainer
             // A trainer is only ever themselves, so the provider list is not asked for.
             val all = if (locked) {
-                ownStaffId?.let { listOf(self(it)) }.orEmpty()
+                ownStaffId?.let { listOf(standInProvider(it, acting.branchId)) }.orEmpty()
             } else {
                 api.providers(acting.branchId, acting.role, kind = if (acting.role == ActingRole.receptionist) "consultant" else null)
             }
@@ -213,13 +220,6 @@ class StaffCalendarViewModel(
             _state.update { it.copy(error = errorRef(e)) }
         }
     }
-
-    /** A trainer's own provider entry: only the id matters, the picker is hidden for them. */
-    private fun self(id: String) = Provider(
-        id = id,
-        display_name = "",
-        provider_profiles = listOf(ProviderProviderProfile("", acting.branchId, ProviderProviderProfileKind.TRAINER, true)),
-    )
 
     private suspend fun load(force: Boolean) {
         val s = _state.value

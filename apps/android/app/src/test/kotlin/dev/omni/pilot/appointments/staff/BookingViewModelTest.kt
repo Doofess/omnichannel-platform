@@ -1,0 +1,365 @@
+package dev.omni.pilot.appointments.staff
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.OmniJson
+import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.MemberFixtures.page
+import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.appointments.member.MemberFixtures.start
+import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
+import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import java.time.LocalDate
+import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BookingViewModelTest {
+    private val fake = FakeApi()
+    private val availability = "/branches/b1/availability"
+    private val book = "/branches/b1/appointments"
+    private val members = "/branches/b1/members"
+
+    private val today = LocalDate.of(2026, 11, 1)
+    private val monday = LocalDate.of(2026, 11, 2)
+
+    // 09:00 and 10:00 on Monday 2 November (UTC+2).
+    private val mon9 = "2026-11-02T07:00:00.000Z"
+    private val mon10 = "2026-11-02T08:00:00.000Z"
+
+    private fun memberJson(
+        id: String = "m1",
+        name: String = "Dana",
+        trainer: String? = "s1",
+        credit: Int? = 3,
+        counselling: Int? = null,
+        consultant: String? = null,
+    ): String {
+        fun credit(n: Int?) = n?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"
+        return """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
+            |"membership_expires_on":null,"membership_current":true,"bookable":true,"admission_state":"admitted",
+            |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
+            |"credit":${credit(credit)},"couples_credit":null,"counselling_credit":${credit(counselling)},
+            |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
+            |"couple_id":null,"partner":null,"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
+    }
+
+    private fun member(
+        id: String = "m1",
+        trainer: String? = "s1",
+        credit: Int? = 3,
+        counselling: Int? = null,
+        consultant: String? = null,
+    ): Member = OmniJson.json.decodeFromString(Member.serializer(), memberJson(id, "Dana", trainer, credit, counselling, consultant))
+
+    /** Providers, types, members and the same two Monday starts for every availability question. */
+    private fun program(f: FakeApi = fake, starts: List<String> = listOf(start(mon9), start(mon10))) {
+        f.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"), providerJson("c1", "consultant", "Gal"), providerJson("s2", "trainer", "Ron"))))
+        f.on(
+            "GET", "/branches/b1/appointment-types",
+            page(listOf(typeJson("t1", "trainer_session"), typeJson("t2", "consultant_meeting"), typeJson("t3", "couples_session"))),
+        )
+        f.on("GET", availability, Answer.ok(MemberFixtures.availability(starts)))
+        f.on("GET", members, page(listOf(memberJson())))
+        f.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+    }
+
+    private fun vm(
+        f: FakeApi = fake,
+        role: ActingRole = ActingRole.manager,
+        args: BookArgs = BookArgs(),
+        keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator(),
+    ) = BookingViewModel(
+        f.api, ActingContext(f.api, "b1", role, MemberFixtures.me), args,
+        newKey = { keys.next() }, today = { today }, debounceMs = 0,
+    )
+
+    private fun postKeys(f: FakeApi = fake) = f.requestsTo("POST", book).map { it.headers["idempotency-key"] }
+
+    /** A loaded model with a member and the 09:00 time chosen and the confirm window open. */
+    private suspend fun ready(vm: BookingViewModel, m: Member = member()): BookingViewModel {
+        vm.load()
+        vm.pickMember(m)
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.openConfirm()
+        return vm
+    }
+
+    private val overlapExtra = """"overlap_confirmation":"tok-1","conflicts":[{"appointment_id":"x1","starts_at":"2026-11-02T07:00:00Z","ends_at":"2026-11-02T08:00:00Z"}]"""
+
+    @Test fun `a trainer session searches only the trainer's trainees`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        val s = vm.state.value
+        assertEquals("s1", s.provider?.id)
+        assertEquals("t1", s.type?.id)
+        assertEquals("couples sessions are never offered (D273)", listOf("t1"), s.types.map { it.id })
+        vm.search("da")
+        val q = query(fake.requestsTo("GET", members).last().query)
+        assertEquals("s1", q["assigned_trainer_id"])
+        assertEquals("da", q["search"])
+        assertEquals(listOf("m1"), vm.state.value.results.map { it.id })
+        // A consultant meeting takes any member: no trainer filter.
+        vm.setProvider("c1")
+        assertEquals("t2", vm.state.value.type?.id)
+        vm.search("da")
+        assertFalse(query(fake.requestsTo("GET", members).last().query).containsKey("assigned_trainer_id"))
+    }
+
+    @Test fun `typing sends one search after the pause`() = runBlocking {
+        program()
+        val slow = BookingViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(), debounceMs = 150,
+        )
+        slow.load()
+        val before = fake.requestsTo("GET", members).size
+        val a = async(Dispatchers.Default) { slow.search("d") }
+        delay(40)
+        val b = async(Dispatchers.Default) { slow.search("da") }
+        awaitAll(a, b)
+        val asked = fake.requestsTo("GET", members).drop(before)
+        assertEquals(1, asked.size)
+        assertEquals("da", query(asked.single().query)["search"])
+    }
+
+    @Test fun `availability includes member_id once a member is picked`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        val first = query(fake.requestsTo("GET", availability).single().query)
+        assertEquals("s1", first["provider_staff_id"])
+        assertEquals("t1", first["appointment_type_id"])
+        assertEquals("2026-10-31T22:00:00Z", first["from"])
+        assertEquals("2026-11-07T22:00:00Z", first["to"])
+        assertFalse("provider-only before a member is picked", first.containsKey("member_id"))
+        vm.pickMember(member())
+        val asked = fake.requestsTo("GET", availability).map { query(it.query) }
+        assertEquals(2, asked.size)
+        assertEquals("m1", asked.last()["member_id"])
+        assertEquals("Dana", vm.state.value.member?.display_name)
+        assertEquals(3, vm.state.value.credit?.available)
+    }
+
+    @Test fun `a preset day, start and provider are selected`() = runBlocking {
+        program()
+        val vm = vm(args = BookArgs(monday, "2026-11-02T08:00:00Z", "s2"))
+        vm.load()
+        val s = vm.state.value
+        assertEquals("s2", s.provider?.id)
+        assertEquals(monday, s.day)
+        // The preset is an instant; the server's start may spell it with milliseconds.
+        assertEquals(mon10, s.chosen?.starts_at)
+        assertEquals(Instant.parse("2026-11-02T08:00:00Z"), Instant.parse(s.chosen?.starts_at))
+    }
+
+    @Test fun `overlap asks and resends with the token`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", overlapExtra), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        vm.confirm()
+        val step = vm.state.value.confirm as ConfirmStep.Overlap
+        assertEquals("tok-1", step.token)
+        assertEquals(listOf("x1"), step.conflicts.map { it.appointment_id })
+        assertNull("the window shows the clash, not an error", vm.state.value.error)
+        assertFalse("the first send carries no token", "overlap_confirmation" in fake.requestsTo("POST", book).single().body)
+        vm.confirmOverlap()
+        val bodies = fake.requestsTo("POST", book).map { it.body }
+        assertEquals(2, bodies.size)
+        assertTrue(bodies[1], """"overlap_confirmation":"tok-1"""" in bodies[1])
+        assertEquals("a9", vm.state.value.done?.id)
+        assertNull(vm.state.value.confirm)
+    }
+
+    @Test fun `other consultant asks and resends with the flag`() = runBlocking {
+        program()
+        fake.on(
+            "POST", book,
+            Answer.problem(409, "CONSULTANT_CONFIRMATION_REQUIRED", """"assigned_consultant":{"staff_id":"c9","display_name":"Gal"}"""),
+            Answer.ok(MemberFixtures.appointment("a9", mon9)),
+        )
+        val vm = ready(vm(args = BookArgs(provider = "c1")), member(trainer = null, credit = null, counselling = 2, consultant = "c9"))
+        assertEquals("t2", vm.state.value.type?.id)
+        vm.confirm()
+        assertEquals(ConfirmStep.OtherConsultant("Gal"), vm.state.value.confirm)
+        assertNull(vm.state.value.error)
+        assertFalse("other_consultant_confirmed" in fake.requestsTo("POST", book).single().body)
+        vm.confirmOtherConsultant()
+        val second = fake.requestsTo("POST", book)[1].body
+        assertTrue(second, """"other_consultant_confirmed":true""" in second)
+        assertEquals("a9", vm.state.value.done?.id)
+    }
+
+    @Test fun `a manager at zero credit is offered the override and sends the reason`() = runBlocking {
+        program()
+        // With member_id the server leaves out every time the unfunded member cannot pay; the provider's own times remain.
+        fake.on("GET", availability) { r ->
+            if ("member_id" in r.query) Answer.ok(MemberFixtures.availability(emptyList(), bookable = false, reasons = listOf("NO_CREDIT")))
+            else Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10))))
+        }
+        fake.on("POST", book, Answer.problem(409, "NO_CREDIT"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member(credit = 0))
+        val asked = fake.requestsTo("GET", availability).map { query(it.query) }
+        assertEquals("m1", asked[1]["member_id"])
+        assertFalse("the manager then reads the provider's free time", asked[2].containsKey("member_id"))
+        assertEquals(listOf(mon9, mon10), vm.state.value.starts.getValue(monday).map { it.starts_at })
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.openConfirm()
+        vm.confirm()
+        assertEquals(ConfirmStep.Override, vm.state.value.confirm)
+        assertFalse("the first send has no override", "credit_override" in fake.requestsTo("POST", book).single().body)
+        // A reason is required: 1 to 500 characters, trimmed.
+        vm.setOverrideReason("   ")
+        vm.confirmOverride()
+        assertTrue(vm.state.value.reasonMissing)
+        assertEquals(1, fake.requestsTo("POST", book).size)
+        vm.setOverrideReason("  comp for the delay  ")
+        vm.confirmOverride()
+        val sent = fake.requestsTo("POST", book)[1].body
+        assertTrue(sent, """"credit_override":{"reason":"comp for the delay"}""" in sent)
+        assertEquals("a9", vm.state.value.done?.id)
+    }
+
+    @Test fun `a trainer at zero credit sees NO_CREDIT and no override`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "NO_CREDIT"))
+        val vm = vm(role = ActingRole.trainer)
+        vm.load()
+        vm.pickMember(member(credit = 0))
+        assertEquals("the zero-credit line is NO_CREDIT's message", listOf("NO_CREDIT"), vm.state.value.notices)
+        assertNotNull(Strings.errorMessage("NO_CREDIT", StringContext(Lang.he, Form.slash)))
+        assertFalse(vm.state.value.canOverride)
+        vm.choose(vm.state.value.starts.getValue(monday).first())
+        vm.openConfirm()
+        vm.confirm()
+        assertEquals("NO_CREDIT", vm.state.value.error)
+        assertEquals("no override window for a trainer", ConfirmStep.Summary, vm.state.value.confirm)
+        assertFalse(vm.state.value.canOverride)
+        assertNull(vm.state.value.done)
+    }
+
+    @Test fun `slot gone resets the time`() = runBlocking {
+        for (code in listOf("SLOT_GONE", "SLOT_UNAVAILABLE", "OUTSIDE_AVAILABILITY")) {
+            val f = FakeApi()
+            program(f)
+            f.on("POST", book, Answer.problem(409, code))
+            val vm = ready(vm(f))
+            val asked = f.requestsTo("GET", availability).size
+            vm.confirm()
+            val s = vm.state.value
+            assertNull(code, s.chosen)
+            assertNull("the window is closed for $code", s.confirm)
+            assertEquals(code, s.error)
+            assertNull(s.done)
+            assertEquals("the times are asked again for $code", asked + 1, f.requestsTo("GET", availability).size)
+            assertEquals(1, f.requestsTo("POST", book).size)
+            // The next try is a new booking with a key of its own.
+            f.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon10)))
+            vm.choose(vm.state.value.starts.getValue(monday).last())
+            vm.openConfirm()
+            vm.confirm()
+            val keys = postKeys(f)
+            assertEquals(2, keys.size)
+            assertNotEquals(code, keys[0], keys[1])
+        }
+    }
+
+    @Test fun `consultant required shows the message`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "CONSULTANT_REQUIRED"))
+        val vm = ready(vm(args = BookArgs(provider = "c1")), member(trainer = null, credit = null, counselling = 2))
+        vm.confirm()
+        val s = vm.state.value
+        assertEquals("CONSULTANT_REQUIRED", s.error)
+        assertNotNull(Strings.errorMessage("CONSULTANT_REQUIRED", StringContext(Lang.he, Form.slash)))
+        assertEquals("message only: assignment is plan 28", ConfirmStep.Summary, s.confirm)
+        assertNull(s.done)
+        assertEquals(1, fake.requestsTo("POST", book).size)
+    }
+
+    @Test fun `the overlap resend uses a new key, a network retry the same key`() = runBlocking {
+        program()
+        fake.on(
+            "POST", book,
+            Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", overlapExtra),
+            Answer.NetworkFailure,
+            Answer.ok(MemberFixtures.appointment("a9", mon9)),
+        )
+        val vm = ready(vm())
+        vm.confirm()
+        assertTrue(vm.state.value.confirm is ConfirmStep.Overlap)
+        vm.confirmOverlap()
+        assertEquals("common.networkError", vm.state.value.error)
+        assertTrue("the window stays for the retry", vm.state.value.confirm is ConfirmStep.Overlap)
+        vm.confirmOverlap()
+        val keys = postKeys()
+        assertEquals(3, keys.size)
+        keys.forEach { assertNotNull(it) }
+        assertNotEquals("the resend with the token is a new booking", keys[0], keys[1])
+        assertEquals("a network retry reuses the key", keys[1], keys[2])
+        val bodies = fake.requestsTo("POST", book).map { it.body }
+        assertTrue("overlap_confirmation" !in bodies[0])
+        assertTrue("tok-1" in bodies[1] && "tok-1" in bodies[2])
+        assertEquals("a9", vm.state.value.done?.id)
+    }
+
+    @Test fun `a changed override reason is a new booking with a new key`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "NO_CREDIT"), Answer.NetworkFailure, Answer.NetworkFailure, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        vm.confirm()
+        vm.setOverrideReason("late")
+        vm.confirmOverride()
+        vm.confirmOverride()
+        vm.setOverrideReason("late again")
+        vm.confirmOverride()
+        val keys = postKeys()
+        assertEquals(4, keys.size)
+        assertEquals("a network retry of the same reason", keys[1], keys[2])
+        assertNotEquals(keys[0], keys[1])
+        assertNotEquals("another reason is another booking", keys[2], keys[3])
+    }
+
+    @Test fun `a double tap books once`() = runBlocking {
+        program()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        fake.on("POST", book) {
+            entered.countDown()
+            release.await(10, TimeUnit.SECONDS)
+            Answer.ok(MemberFixtures.appointment("a9", mon9))
+        }
+        val vm = ready(vm())
+        val first = launchConfirm(vm)
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        vm.confirm()
+        release.countDown()
+        first.join()
+        assertEquals(1, fake.requestsTo("POST", book).size)
+        assertEquals("a9", vm.state.value.done?.id)
+    }
+
+    private fun kotlinx.coroutines.CoroutineScope.launchConfirm(vm: BookingViewModel) = launch(Dispatchers.Default) { vm.confirm() }
+}

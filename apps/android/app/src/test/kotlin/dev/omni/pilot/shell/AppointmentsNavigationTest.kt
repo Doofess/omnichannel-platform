@@ -1,5 +1,6 @@
 package dev.omni.pilot.shell
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -9,13 +10,17 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.start
+import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
 import java.io.File
+import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.util.UUID
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -64,5 +69,43 @@ class AppointmentsNavigationTest {
         assertEquals(0, rule.onAllNodesWithText(hebrew(K.APPOINTMENTS_DETAIL)).fetchSemanticsNodes().size)
         // The self-booking model asked the server for times: it is the real screen.
         rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/availability").isNotEmpty() }
+    }
+    @Test fun `appointments book with day, start and provider opens booking and is not captured by the appointment id route`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        val fake = e.fake
+        val today = JerusalemTime.today()
+        fun at(h: Int, m: Int) = ZonedDateTime.of(today, LocalTime.of(h, m), JerusalemTime.ZONE).toInstant().toString()
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"))))
+        fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/calendar", page(emptyList()))
+        fake.on("GET", "/branches/b1/members", page(emptyList()))
+        fake.on(
+            "GET", "/branches/b1/availability",
+            Answer.ok(
+                StaffFixtures.availabilityJson(
+                    free = listOf(StaffFixtures.freeJson(at(9, 0), at(12, 0))),
+                    starts = listOf(start(at(9, 0)), start(at(9, 30))),
+                ),
+            ),
+        )
+        val s = AppServices(
+            api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
+            pilotBranchId = e.branchId, googleClientId = "", scope = e.scope, clock = { 0L },
+        )
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("free-w1:0") }
+        rule.onNodeWithTag("free-w1:0").performClick()
+        rule.waitUntil(5_000) { exists("booking") }
+        // `appointments/{id}` would have drawn the detail placeholder with `book` as the id.
+        assertTrue(!exists("placeholder"))
+        assertEquals(0, rule.onAllNodesWithText(hebrew(K.APPOINTMENTS_DETAIL)).fetchSemanticsNodes().size)
+        // The tapped start (an encoded ISO instant in the route) arrives intact: it is the chosen chip.
+        rule.waitUntil(5_000) { exists("time-${at(9, 0)}") }
+        rule.onNodeWithTag("provider-s1").assertIsSelected()
+        rule.onNodeWithTag("strip-day-$today").assertIsSelected()
+        rule.onNodeWithTag("time-${at(9, 0)}").assertIsSelected()
     }
 }

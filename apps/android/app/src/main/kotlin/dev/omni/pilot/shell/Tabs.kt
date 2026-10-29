@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -39,6 +40,8 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.member.MemberAppointmentsScreen
 import dev.omni.pilot.appointments.member.SelfBookingScreen
+import dev.omni.pilot.appointments.staff.BookArgs
+import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.inbox.InboxDetailScreen
@@ -51,6 +54,7 @@ import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 enum class Tab(val key: String, val titleKey: String) {
     Home("home", K.TABS_HOME),
@@ -181,14 +185,33 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     }
                 }
             }
-            // Detail, booking and move belong to the Appointments tab; their screens arrive with tasks 6 to 9.
+            // Detail and move belong to the Appointments tab; their screens arrive with tasks 9 and 10.
             composable(APPOINTMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { PlaceholderScreen(K.APPOINTMENTS_DETAIL) }
             composable(
                 BOOK,
                 arguments = listOf("day", "start", "provider").map { name ->
                     navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
                 },
-            ) { PlaceholderScreen(K.APPOINTMENTS_BOOK_TITLE) }
+            ) { backStack ->
+                if (role != null && role != ActingRole.member) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val calendar = services.retained("Home:staffCalendar:${role.wire}") { services.staffCalendar(acting) }
+                    val scope = rememberCoroutineScope()
+                    val given = backStack.arguments
+                    val args = BookArgs(
+                        day = given?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                        start = given?.getString("start"),
+                        provider = given?.getString("provider"),
+                    )
+                    // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
+                    val vm = services.retained("Home:booking:${backStack.id}") { services.booking(acting, args) }
+                    BookingScreen(vm, onDone = { day ->
+                        // Back to the calendar, on the day just booked.
+                        nav.popBackStack()
+                        scope.launch { calendar.select(day) }
+                    })
+                }
+            }
             composable(BOOK_SELF) { backStack ->
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                 val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }

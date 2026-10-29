@@ -20,6 +20,8 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberAppointmentsViewModel
 import dev.omni.pilot.appointments.member.SelfBookingViewModel
+import dev.omni.pilot.appointments.staff.BookArgs
+import dev.omni.pilot.appointments.staff.BookingViewModel
 import dev.omni.pilot.appointments.staff.StaffCalendarViewModel
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.IdempotentCall
@@ -88,6 +90,7 @@ class AppServices(
     fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)
+    fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
 
