@@ -665,4 +665,17 @@ export const he: Record<StringKey, HeEntry> = {
   // Desktop booking from the calendar (plan 24).
   'calendar.newAppointment': 'תור חדש',
   'calendar.slotLayer': '{day}. החצים למעלה ולמטה בוחרים שעה, Enter פותח תור חדש.',
+  // Android foundation (plan 26).
+  'resetPassword.title': 'בחירת סיסמה חדשה',
+  'resetPassword.field': 'סיסמה חדשה',
+  'resetPassword.submit': 'שמירת הסיסמה',
+  'resetPassword.done': 'הסיסמה שונתה.',
+  'resetPassword.linkInvalid': g(
+    'הקישור כבר אינו תקף. בקש קישור חדש ממסך הכניסה.',
+    'הקישור כבר אינו תקף. בקשי קישור חדש ממסך הכניסה.',
+    'הקישור כבר אינו תקף. בקש/י קישור חדש ממסך הכניסה.',
+  ),
+  'signIn.confirmed': 'כתובת האימייל אומתה.',
+  'tabs.comingSoon': 'המסך הזה יגיע בעדכון הבא.',
+  'inbox.notificationsOff': 'ההתראות של האפליקציה כבויות. אפשר להפעיל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה.',
 };

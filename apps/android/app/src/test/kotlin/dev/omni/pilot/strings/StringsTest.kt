@@ -1,0 +1,67 @@
+package dev.omni.pilot.strings
+
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class StringsTest {
+    private val he = StringContext(Lang.he, Form.slash)
+
+    @Before fun strict() { Strings.strictArgs = true }
+    @After fun restore() { Strings.strictArgs = true }
+
+    @Test fun `picks the English text`() {
+        assertEquals("Sign in", Strings.t(K.SIGN_IN_TITLE, StringContext(Lang.en, Form.slash)))
+    }
+
+    @Test fun `picks the Hebrew form`() {
+        fun h(form: Form) = Strings.t(K.RESET_PASSWORD_LINK_INVALID, StringContext(Lang.he, form))
+        assertEquals("הקישור כבר אינו תקף. בקש קישור חדש ממסך הכניסה.", h(Form.masculine))
+        assertEquals("הקישור כבר אינו תקף. בקשי קישור חדש ממסך הכניסה.", h(Form.feminine))
+        assertEquals("הקישור כבר אינו תקף. בקש/י קישור חדש ממסך הכניסה.", h(Form.slash))
+    }
+
+    @Test fun `formFor maps the account value`() {
+        assertEquals(Form.slash, formFor(null))
+        assertEquals(Form.slash, formFor("prefer_not_to_say"))
+        assertEquals(Form.feminine, formFor("feminine"))
+        assertEquals(Form.masculine, formFor("masculine"))
+    }
+
+    @Test fun `isolates phone email and code`() {
+        val text = Strings.t(K.PHONE_CODE_SENT_TO, he, mapOf("phone" to "+972500009999"))
+        assertTrue(text, text.contains("⁦+972500009999⁩"))
+        assertEquals("שלחנו קוד בוואטסאפ אל ⁦+972500009999⁩", text)
+    }
+
+    @Test fun `does not isolate other args`() {
+        val text = Strings.t(K.COMMON_TRY_AGAIN_IN, he, mapOf("seconds" to 30))
+        assertEquals("אפשר לנסות שוב בעוד 30 שנ׳", text)
+    }
+
+    @Test fun `a missing arg throws when strict`() {
+        assertThrows(IllegalStateException::class.java) { Strings.t(K.PHONE_CODE_SENT_TO, he) }
+    }
+
+    @Test fun `a missing arg renders the placeholder when not strict`() {
+        Strings.strictArgs = false
+        assertTrue(Strings.t(K.PHONE_CODE_SENT_TO, he).contains("{phone}"))
+    }
+
+    @Test fun `errorMessage returns null for an unknown code`() {
+        assertNull(Strings.errorMessage("NO_SUCH_CODE", he))
+    }
+
+    @Test fun `errorMessage picks the Hebrew form`() {
+        assertEquals("הקוד שגוי. נסי שוב.", Strings.errorMessage("CHALLENGE_INVALID", StringContext(Lang.he, Form.feminine)))
+    }
+
+    @Test fun `tAbout uses the subject form`() {
+        val text = Strings.tAbout(Form.feminine, K.RESET_PASSWORD_LINK_INVALID, StringContext(Lang.he, Form.masculine))
+        assertEquals("הקישור כבר אינו תקף. בקשי קישור חדש ממסך הכניסה.", text)
+    }
+}

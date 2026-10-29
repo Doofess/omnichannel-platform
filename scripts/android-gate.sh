@@ -48,4 +48,7 @@ fi
 if [ -f scripts/openapi/kotlin.mjs ]; then
   if node scripts/openapi/kotlin.mjs --check >"$L/gate-android-kotlin.log" 2>&1; then echo "android: kotlin models ok"; else echo "android: kotlin models FAILED"; tail -10 "$L/gate-android-kotlin.log"; fail=1; fi
 fi
+if [ -f packages/strings/scripts/generate-kotlin.ts ]; then
+  if npx tsx packages/strings/scripts/generate-kotlin.ts --check >"$L/gate-android-strings.log" 2>&1; then echo "android: strings ok"; else echo "android: strings FAILED"; tail -10 "$L/gate-android-strings.log"; fail=1; fi
+fi
 exit $fail

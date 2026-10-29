@@ -609,4 +609,13 @@ export const en = {
   // Desktop booking from the calendar (plan 24).
   'calendar.newAppointment': 'New appointment',
   'calendar.slotLayer': '{day}. Up and Down arrows choose a time, Enter opens a new appointment.',
+  // Android foundation (plan 26).
+  'resetPassword.title': 'Choose a new password',
+  'resetPassword.field': 'New password',
+  'resetPassword.submit': 'Save password',
+  'resetPassword.done': 'Your password was changed.',
+  'resetPassword.linkInvalid': 'This link is no longer valid. Request a new one from the sign-in screen.',
+  'signIn.confirmed': 'Your email is confirmed.',
+  'tabs.comingSoon': 'This screen arrives in a later update.',
+  'inbox.notificationsOff': "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
 } as const satisfies Record<string, string>;
