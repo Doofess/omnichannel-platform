@@ -75,12 +75,17 @@ export function renderKotlin(): string {
   ].join('\n').replace(/^internal object (CatalogEn|CatalogHe|ErrorsEn|ErrorsHe)/gm, 'internal object $1');
 }
 
+// core.autocrlf checkouts turn LF into CRLF; the generator always writes LF, so compare modulo line endings.
+export function matchesCommitted(committed: string): boolean {
+  return committed.replace(/\r\n/g, '\n') === renderKotlin();
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const next = renderKotlin();
   if (process.argv.includes('--check')) {
     let current = '';
     try { current = readFileSync(OUT, 'utf8'); } catch { /* missing counts as drift */ }
-    if (current !== next) {
+    if (!matchesCommitted(current)) {
       console.error('strings: Generated.kt is out of date; run `pnpm strings:kotlin`');
       process.exit(1);
     }
