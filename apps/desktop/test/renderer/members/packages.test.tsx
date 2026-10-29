@@ -314,6 +314,47 @@ describe('extend the expiry', () => {
     expect(d.querySelector('textarea')!.value).toBe('keep me');
   });
 
+  it('after a VERSION_CONFLICT the next Confirm sends the reloaded package version', async () => {
+    let version = 1;
+    let n = 0;
+    const { host, call } = mount('manager', {}, {
+      listPackages: () => [pkg({ version })],
+      extendPackageExpiry: () => {
+        n += 1;
+        if (n === 1) {
+          version = 2;
+          return { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } };
+        }
+        return pkg({ expires_on: '2027-05-01', version: 3 });
+      },
+    });
+    const d = await openExtend(host);
+    await typeInto(field(d, 'New expiry'), '2027-05-01');
+    await typeArea(d.querySelector('textarea'), 'keep me');
+    await press(d, 'Confirm the extension');
+    await flush();
+    expect(d.isConnected).toBe(true);
+    await press(d, 'Confirm the extension');
+    await flush();
+    expect(calls(call, 'extendPackageExpiry')[1]![4]).toEqual({ expires_on: '2027-05-01', expected_version: 2, reason: 'keep me' });
+  });
+
+  it('the dialog closes when the package is gone after a reload', async () => {
+    let gone = false;
+    const { host } = mount('manager', {}, {
+      listPackages: () => (gone ? [] : [pkg()]),
+      extendPackageExpiry: () => {
+        gone = true;
+        return { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } };
+      },
+    });
+    const d = await openExtend(host);
+    await typeArea(d.querySelector('textarea'), 'x');
+    await press(d, 'Confirm the extension');
+    await flush();
+    expect(d.isConnected).toBe(false);
+  });
+
   it('two presses send one extendPackageExpiry', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

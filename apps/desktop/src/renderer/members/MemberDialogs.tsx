@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { Member, Package, StandingSeries } from '@omni/api-contract';
 import { useLocale } from '../app/Providers';
 import { useFeedback } from '../ui/FeedbackDialog';
@@ -38,6 +39,8 @@ export type MemberDialogsProps = {
   /** The trainer profile's series as the page last read them, and whether that read is the current one. */
   standingSeries: StandingSeries[] | null;
   standingFresh: boolean;
+  /** The member's packages as the page last read them (null until the first read). */
+  packages: Package[] | null;
   /** Re-reads the member and the page's lists: call it after a write and after a VERSION_CONFLICT. */
   reload: () => void;
   close: () => void;
@@ -48,7 +51,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, member, profileId, standingSeries, standingFresh, reload, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   const finish = (title: string, lines?: string[]) => {
@@ -67,6 +70,14 @@ export function MemberDialogs({ action, branchId, role, member, profileId, stand
   // The series as the page has it now, so a press after a VERSION_CONFLICT sends the new version. One that is no longer
   // in the list (or no longer active) is gone: the dialog closes itself.
   const current = (s: StandingSeries): StandingSeries => (standingSeries ? (standingSeries.find((x) => x.id === s.id) ?? { ...s, state: 'stopped' }) : s);
+  // The package as the page has it now, so a press after a VERSION_CONFLICT sends the new version. One that is no
+  // longer in the list is gone: the dialog closes itself.
+  const extendId = action?.kind === 'extendExpiry' ? action.pkg.id : null;
+  const livePkg = action?.kind === 'extendExpiry' ? (packages ? packages.find((x) => x.id === extendId) : action.pkg) : undefined;
+  const extendGone = extendId !== null && !livePkg;
+  useEffect(() => {
+    if (extendGone) close();
+  }, [extendGone, close]);
   const standingProps = {
     branchId,
     role,
@@ -93,13 +104,13 @@ export function MemberDialogs({ action, branchId, role, member, profileId, stand
         }}
         onClose={close}
       />
-      {action?.kind === 'extendExpiry' && role === 'manager' ? (
+      {action?.kind === 'extendExpiry' && role === 'manager' && livePkg ? (
         <ExtendExpiryDialog
           open
           branchId={branchId}
           role={role}
           memberId={member.id}
-          pkg={action.pkg}
+          pkg={livePkg}
           onConflict={reload}
           onDone={() => {
             close();

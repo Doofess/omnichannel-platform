@@ -217,6 +217,7 @@ export function MemberPane({
         profileId={standing.profileId}
         standingSeries={standing.series}
         standingFresh={standing.fresh}
+        packages={packages}
         reload={reload}
         close={() => setAction(null)}
       />
