@@ -2197,6 +2197,11 @@
       "path": "docs/superpowers/plans/2026-10-28-desktop-members-branch.md",
       "bytes": 36717,
       "sha256": "7e0b0f8bd8d194fe20b8fe03ff5b84a669ffbdb72bd9c2a72c4dddb072c623c4"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-29-android-appointments.md",
+      "bytes": 48330,
+      "sha256": "58db5fbfb8a4876550c1a31aa618c79ca1000c6623af5fc5a47f1c4a52f5fed3"
     }
   ]
 }
