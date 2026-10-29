@@ -60,6 +60,48 @@ describe('generated OpenAPI document', () => {
     expect(required).not.toContain('verified_phone_e164');
     expect(required).toContain('account_id');
   });
+  it('the appointment routes are in the document', () => {
+    const expected: [string, string, string][] = [
+      ['listAppointments', 'get', '/branches/{branch_id}/appointments'],
+      ['calendar', 'get', '/branches/{branch_id}/calendar'],
+      ['getAppointment', 'get', '/branches/{branch_id}/appointments/{id}'],
+      ['bookAppointment', 'post', '/branches/{branch_id}/appointments'],
+      ['moveAppointment', 'post', '/branches/{branch_id}/appointments/{id}/move'],
+      ['cancelAppointment', 'post', '/branches/{branch_id}/appointments/{id}/cancel'],
+      ['appointmentContact', 'get', '/branches/{branch_id}/appointments/{id}/contact'],
+      ['preparedReminder', 'get', '/branches/{branch_id}/appointments/{id}/prepared-whatsapp-reminder'],
+      ['appointmentTypes', 'get', '/branches/{branch_id}/appointment-types'],
+      ['providers', 'get', '/branches/{branch_id}/providers'],
+      ['availability', 'get', '/branches/{branch_id}/availability'],
+      ['members', 'get', '/branches/{branch_id}/members'],
+      ['getMember', 'get', '/branches/{branch_id}/members/{id}'],
+      ['myCard', 'get', '/branches/{branch_id}/me/card'],
+      ['publicBranch', 'get', '/public/branches/{branch_id}'],
+    ];
+    for (const [operationId, method, path] of expected) {
+      expect(doc.paths[path]?.[method]?.operationId, `${method} ${path}`).toBe(operationId);
+    }
+    const data = (path: string, method: string, status = '200') =>
+      doc.paths[path][method].responses[status].content['application/json'].schema.properties.data;
+    expect(doc.paths['/branches/{branch_id}/appointments'].post.responses['201']).toBeDefined();
+    expect(data('/branches/{branch_id}/me/card', 'get')).toEqual({ $ref: '#/components/schemas/CardEnvelope' });
+    expect(data('/public/branches/{branch_id}', 'get')).toEqual({ $ref: '#/components/schemas/BranchEnvelope' });
+    const pub = doc.paths['/public/branches/{branch_id}'].get;
+    expect(pub.security).toBeUndefined();
+    expect(JSON.stringify(pub.parameters)).not.toContain('XActingRole');
+    for (const name of [
+      'Appointment', 'AppointmentType', 'Provider', 'FreeWindow', 'OfferedStart', 'Availability', 'AppointmentContact',
+      'PreparedReminder', 'OverlapConflict', 'Member', 'MemberCredit', 'StaffCard', 'BranchInfo', 'CardEnvelope',
+      'BranchEnvelope', 'BookBody', 'MoveBody', 'CancelBody',
+    ]) {
+      expect(doc.components.schemas[name], name).toBeDefined();
+    }
+    expect(doc.components.schemas.Availability.properties.offered_starts).toBeDefined();
+    expect(doc.components.schemas.Availability.required).not.toContain('offered_starts');
+    expect(doc.components.schemas.Appointment.properties.allowed_actions.items['x-open-enum']).toBe(true);
+    // A colour key the app does not know yet must still decode (plan 27, review focus 5).
+    expect(doc.components.schemas.Appointment.properties.colour.properties.key['x-open-enum']).toBe(true);
+  });
   it('the committed openapi.json is current', () => {
     const committed = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));
     expect(committed).toEqual(JSON.parse(JSON.stringify(doc)));

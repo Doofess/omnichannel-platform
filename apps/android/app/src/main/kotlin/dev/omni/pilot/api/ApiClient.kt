@@ -1,5 +1,6 @@
 package dev.omni.pilot.api
 
+import dev.omni.pilot.api.model.OverlapConflict
 import dev.omni.pilot.api.model.Page
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -11,6 +12,9 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -51,9 +55,10 @@ class ApiClient(
         role: ActingRole? = null,
         mutation: Mutation? = null,
         query: Map<String, String> = emptyMap(),
+        bearer: Boolean = true,
     ): T {
         val route = "$method /api/v1$path"
-        val raw = execute(method, path, route, body, bodySerializer, role, mutation, query)
+        val raw = execute(method, path, route, body, bodySerializer, role, mutation, query, bearer)
         return decode(route) { OmniJson.json.decodeFromString(OkEnvelope.serializer(serializer), raw.text).data }
     }
 
@@ -66,9 +71,10 @@ class ApiClient(
         role: ActingRole? = null,
         mutation: Mutation? = null,
         query: Map<String, String> = emptyMap(),
+        bearer: Boolean = true,
     ): Paged<T> {
         val route = "$method /api/v1$path"
-        val raw = execute(method, path, route, body, bodySerializer, role, mutation, query)
+        val raw = execute(method, path, route, body, bodySerializer, role, mutation, query, bearer)
         return decode(route) {
             val env = OmniJson.json.decodeFromString(ListEnvelope.serializer(serializer), raw.text)
             Paged(env.data, env.page)
@@ -105,10 +111,11 @@ class ApiClient(
         role: ActingRole?,
         mutation: Mutation?,
         query: Map<String, String>,
+        bearer: Boolean = true,
     ): Raw {
         val url = (base + path).toHttpUrl().newBuilder().apply { query.forEach { (k, v) -> addQueryParameter(k, v) } }.build()
         val builder = Request.Builder().url(url).header("accept", "application/json")
-        tokens()?.let { builder.header("authorization", "Bearer $it") }
+        if (bearer) tokens()?.let { builder.header("authorization", "Bearer $it") }
         role?.let { builder.header("x-acting-role", it.wire) }
         if (method != "GET") builder.header("idempotency-key", mutation?.idempotencyKey ?: newKey())
         if (body != null) {
@@ -146,6 +153,29 @@ class ApiClient(
 
     private fun label(e: IOException) = if (e is InterruptedIOException) "Timeout" else "Network failure"
 
+    /** Entries that are not a conflict are dropped, as the TypeScript client does. */
+    private fun conflictsOf(raw: JsonElement?): List<OverlapConflict> =
+        (raw as? JsonArray).orEmpty().mapNotNull { item ->
+            try {
+                OmniJson.json.decodeFromJsonElement(OverlapConflict.serializer(), item)
+            } catch (_: SerializationException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        }
+
+    private fun assignedConsultantOf(raw: JsonElement?): AssignedConsultant? {
+        if (raw !is JsonObject) return null
+        return try {
+            OmniJson.json.decodeFromJsonElement(ProblemConsultant.serializer(), raw).let { AssignedConsultant(it.staff_id, it.display_name) }
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
     private fun problemOf(raw: Raw): ApiProblem {
         val parsed = try {
             OmniJson.json.decodeFromString(Problem.serializer(), raw.text)
@@ -153,7 +183,17 @@ class ApiClient(
             null
         }
         val problem = if (parsed != null) {
-            ApiProblem(raw.status, parsed.code, parsed.retry_after_seconds, parsed.field_errors, parsed.request_id, parsed.current_version)
+            ApiProblem(
+                raw.status,
+                parsed.code,
+                parsed.retry_after_seconds,
+                parsed.field_errors,
+                parsed.request_id,
+                parsed.current_version,
+                conflicts = conflictsOf(parsed.conflicts),
+                overlapConfirmation = parsed.overlap_confirmation,
+                assignedConsultant = assignedConsultantOf(parsed.assigned_consultant),
+            )
         } else {
             ApiProblem(raw.status, "TEMPORARILY_UNAVAILABLE")
         }
