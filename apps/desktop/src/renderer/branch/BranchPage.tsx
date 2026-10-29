@@ -146,6 +146,7 @@ export function BranchPage({ branchId, role }: { branchId: string; role: StaffRo
           role={role}
           info={info}
           card={card.card}
+          viewer={viewer}
           reload={{ branch: branch.reload, team: team.reload, card: card.reload }}
           close={() => setAction(null)}
         />

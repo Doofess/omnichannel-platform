@@ -5,7 +5,7 @@ export function TextField({
   label,
   error,
   ...rest
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & { label: string; error?: string }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & { label: string; error?: string | undefined }) {
   const id = useId();
   const errorId = `${id}-error`;
   return (
