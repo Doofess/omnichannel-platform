@@ -3,6 +3,7 @@ import type { ActingRole } from '@omni/api-client';
 import { checkUploadRequest, MEDIA_RULES, sniffContentType, type MediaContentType, type MediaPurpose } from '@omni/booking-domain/profile';
 import { MAX_INPUT_BYTES, type BridgeResult, type Chosen, type FileKind, type PreparedRef } from '../shared/bridge';
 import { problemResult, toBridgeResult, type ApiClientLike } from './api-bridge';
+import { readOrientation } from './exif';
 import { allowedStorageLink, trustedStorageOrigin } from './media-fetch';
 
 export { MAX_INPUT_BYTES };
@@ -33,9 +34,10 @@ const badRequest = () => problemResult(400, 'INVALID_REQUEST');
 export interface ImageCodec {
   /**
    * The image as a JPEG whose longest edge is at most `maxEdge` px (never enlarged), at `quality` 0 to 1; null when
-   * the bytes do not decode. A JPEG drops EXIF, including location.
+   * the bytes do not decode. A JPEG drops EXIF, including location, so the codec turns the picture upright by the
+   * EXIF `orientation` (1 to 8) it is given; the decoder does not.
    */
-  toJpeg(bytes: Uint8Array, maxEdge: number, quality: number): Uint8Array | null;
+  toJpeg(bytes: Uint8Array, maxEdge: number, quality: number, orientation: number): Uint8Array | null;
 }
 
 export interface MediaUploadDeps {
@@ -87,8 +89,9 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
   /** The image as a JPEG within `cap` bytes, trying each quality in turn. */
   function shrink(bytes: Uint8Array, maxEdge: number, qualities: readonly number[], cap: number): Sized {
     let big = false;
+    const orientation = readOrientation(bytes);
     for (const quality of qualities) {
-      const jpeg = deps.images.toJpeg(bytes, maxEdge, quality);
+      const jpeg = deps.images.toJpeg(bytes, maxEdge, quality, orientation);
       if (jpeg === null || jpeg.byteLength === 0) return 'invalid';
       if (jpeg.byteLength <= cap) return { jpeg };
       big = true;
@@ -96,7 +99,7 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
     return big ? 'tooLarge' : 'invalid';
   }
   const thumbOf = (jpeg: Uint8Array): string | null => {
-    const small = deps.images.toJpeg(jpeg, 400, 0.8);
+    const small = deps.images.toJpeg(jpeg, 400, 0.8, 1);
     return small ? `data:image/jpeg;base64,${Buffer.from(small).toString('base64')}` : null;
   };
   const refOf = (token: string, contentType: MediaContentType, byteSize: number, thumbDataUrl: string | null): PreparedRef => ({

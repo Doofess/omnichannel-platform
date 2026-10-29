@@ -9,6 +9,7 @@ import { createAuthService, type AuthService } from './auth';
 import { loadConfig } from './config';
 import { createMediaFetch } from './media-fetch';
 import { registerBridgeIpc } from './ipc';
+import { orientBitmap } from './exif';
 import { createMediaUpload, type MediaUpload } from './media-upload';
 import { createTiles } from './tiles';
 import { createInboxService, createToaster, summaryTitle } from './notify';
@@ -47,8 +48,11 @@ function shrinkPhoto(bytes: Uint8Array): string | null {
   return `data:image/jpeg;base64,${small.toJPEG(85).toString('base64')}`;
 }
 
-/** The image as a JPEG of at most `maxEdge` px on its longest side (never enlarged); null when it does not decode. */
-function toJpeg(bytes: Uint8Array, maxEdge: number, quality: number): Uint8Array | null {
+/**
+ * The image as a JPEG of at most `maxEdge` px on its longest side (never enlarged), turned upright by the EXIF
+ * `orientation` (the decoder ignores it); null when it does not decode.
+ */
+function toJpeg(bytes: Uint8Array, maxEdge: number, quality: number, orientation: number): Uint8Array | null {
   const image = nativeImage.createFromBuffer(Buffer.from(bytes));
   if (image.isEmpty()) return null;
   const { width, height } = image.getSize();
@@ -56,7 +60,14 @@ function toJpeg(bytes: Uint8Array, maxEdge: number, quality: number): Uint8Array
     Math.max(width, height) > maxEdge
       ? image.resize(width >= height ? { width: maxEdge, quality: 'best' } : { height: maxEdge, quality: 'best' })
       : image;
-  return new Uint8Array(fitted.toJPEG(Math.round(quality * 100)));
+  let upright = fitted;
+  if (orientation !== 1) {
+    // Shrunk first, so the pixels turned are at most maxEdge on a side. The bitmap is BGRA.
+    const size = fitted.getSize();
+    const turned = orientBitmap({ data: fitted.toBitmap(), width: size.width, height: size.height }, orientation);
+    upright = nativeImage.createFromBitmap(Buffer.from(turned.data), { width: turned.width, height: turned.height });
+  }
+  return new Uint8Array(upright.toJPEG(Math.round(quality * 100)));
 }
 
 if (!app.requestSingleInstanceLock()) {

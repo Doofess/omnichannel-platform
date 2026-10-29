@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { orientBitmap, type Raster } from '../../src/main/exif';
 import { createMediaUpload, MAX_INPUT_BYTES, MAX_TOKENS, TOKEN_TTL_MS } from '../../src/main/media-upload';
 
 const ORIGIN = 'https://abc.supabase.co';
@@ -20,7 +21,7 @@ const problem = (status: number, code: string) => ({ ok: false, problem: { statu
 const tooLarge = problem(413, 'MEDIA_TOO_LARGE');
 const invalid = problem(400, 'MEDIA_INVALID');
 
-type Encode = (bytes: Uint8Array, maxEdge: number, quality: number) => Uint8Array | null;
+type Encode = (bytes: Uint8Array, maxEdge: number, quality: number, orientation?: number) => Uint8Array | null;
 
 /** A fake image codec: the encoded size is whatever the test says for that (edge, quality). */
 function codec(size: (edge: number, quality: number) => number = () => 1000) {
@@ -35,6 +36,7 @@ function codec(size: (edge: number, quality: number) => number = () => 1000) {
 function setup(over: {
   fetch?: typeof fetch;
   size?: (edge: number, quality: number) => number;
+  images?: { toJpeg: ReturnType<typeof vi.fn<Encode>> };
   picked?: string | null;
   file?: Uint8Array;
   fileSize?: number;
@@ -43,7 +45,7 @@ function setup(over: {
   signedIn?: boolean;
 } = {}) {
   let now = 1_000_000;
-  const images = codec(over.size);
+  const images: ReturnType<typeof codec> = over.images ? { toJpeg: over.images.toJpeg, calls: [] } : codec(over.size);
   const fetch = vi.fn(over.fetch ?? (async () => new Response(null, { status: 200 })));
   const reserveUpload = vi.fn(
     over.reserve ?? (async () => ({ media_id: 'media-1', upload_url: over.upload_url ?? UPLOAD_URL, expires_at: '2026-10-28T12:00:00.000Z' })),
@@ -451,5 +453,65 @@ describe('media upload: the session ends mid-way', () => {
     s.signIn();
     release(bytesOf(JPEG, 80));
     expect(await pending).toEqual(problem(401, 'UNAUTHENTICATED'));
+  });
+});
+
+describe('media upload: EXIF orientation', () => {
+  /** A JPEG head whose APP1 Exif segment says Orientation = `o` (big-endian), then padding. */
+  const tagged = (o: number) =>
+    bytesOf(
+      [
+        0xff, 0xd8, 0xff, 0xe1, 0x00, 0x22, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0x00, 0x01, 0x01, 0x12, 0x00, 0x03, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0,
+        0xff, 0xd9,
+      ],
+      200,
+    );
+
+  /**
+   * A fake codec over a 2 x 3 picture whose pixel n is [n, n, n, 255]. It applies the orientation it is given and
+   * "encodes" the result as a JPEG head, width, height and the pixels, so a test can read what was stored.
+   */
+  function pictureCodec() {
+    const toJpeg = vi.fn<Encode>((_bytes, _edge, _quality, orientation = 1) => {
+      const src: Raster = { width: 2, height: 3, data: Uint8Array.from([1, 2, 3, 4, 5, 6].flatMap((n) => [n, n, n, 255])) };
+      const out = orientBitmap(src, orientation);
+      return Uint8Array.from([...JPEG, out.width, out.height, ...out.data]);
+    });
+    return { toJpeg };
+  }
+  const stored = async (s: ReturnType<typeof setup>, bytes: Uint8Array) => {
+    const c = await chosen(s.media.fromBytes('photo', bytes));
+    await s.media.upload(c.file.token, 'staff_photo', 'trainer');
+    const body = (s.fetch.mock.calls[0]?.[1] as { body: Uint8Array }).body;
+    const at = JPEG.length;
+    return { width: body[at], height: body[at + 1], ids: Array.from({ length: 6 }, (_, i) => body[at + 2 + i * 4]) };
+  };
+
+  it('a portrait JPEG with orientation 6 is stored upright', async () => {
+    const s = setup({ images: pictureCodec() });
+    expect(await stored(s, tagged(6))).toEqual({ width: 3, height: 2, ids: [5, 3, 1, 6, 4, 2] });
+    expect(s.images.toJpeg.mock.calls[0]?.[3]).toBe(6);
+  });
+
+  it('orientation 8 is stored upright too', async () => {
+    const s = setup({ images: pictureCodec() });
+    expect(await stored(s, tagged(8))).toEqual({ width: 3, height: 2, ids: [2, 4, 6, 1, 3, 5] });
+  });
+
+  it('orientation 1, no EXIF and a PNG are untouched', async () => {
+    for (const bytes of [tagged(1), bytesOf(JPEG, 200), bytesOf(PNG, 200)]) {
+      const s = setup({ images: pictureCodec() });
+      expect(await stored(s, bytes)).toEqual({ width: 2, height: 3, ids: [1, 2, 3, 4, 5, 6] });
+      expect(s.images.toJpeg.mock.calls[0]?.[3] ?? 1).toBe(1);
+    }
+  });
+
+  it('an image certificate is turned upright once, not again for its preview', async () => {
+    const s = setup({ images: pictureCodec() });
+    await chosen(s.media.fromBytes('certificate', tagged(6)));
+    const orientations = s.images.toJpeg.mock.calls.map((c) => c[3] ?? 1);
+    expect(orientations[0]).toBe(6);
+    // The preview is made from the upright JPEG, which carries no EXIF.
+    expect(orientations.slice(1).every((o) => o === 1)).toBe(true);
   });
 });
