@@ -15,20 +15,28 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
 import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.inbox.InboxDetailScreen
+import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -49,12 +57,32 @@ private fun Tab.icon(): ImageVector = when (this) {
     Tab.Account -> Icons.Outlined.Person
 }
 
+private const val INBOX_DETAIL = "inbox/{id}"
+
+private fun NavHostController.openTab(tab: Tab) = navigate(tab.key) {
+    popUpTo(graph.findStartDestination().id) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
 /** The signed-in shell: five tabs, each keeping its own state while another is shown. */
 @Composable
-fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, modifier: Modifier = Modifier) {
+fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: AppServices, modifier: Modifier = Modifier) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
-    val current = entry?.destination?.route
+    // The inbox detail belongs to the Inbox tab.
+    val current = entry?.destination?.route?.substringBefore('/')
+    val storedRole by account.role.collectAsState(null)
+    val role = resolveActingRole(roles, storedRole)
+    val tap by services.pendingTap.collectAsState()
+    // A tapped push notification opens its item in the Inbox tab; one for an account that cannot read it shows inbox.gone.
+    val graphReady = entry != null
+    LaunchedEffect(tap, role, graphReady) {
+        val t = tap ?: return@LaunchedEffect
+        if (!graphReady || role == null || !services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
+        nav.openTab(Tab.Inbox)
+        nav.navigate("inbox/${android.net.Uri.encode(t.notificationId)}")
+    }
     val c = LocalOmniColors.current
     Scaffold(
         modifier = modifier.testTag("tabs-root"),
@@ -64,13 +92,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, modifier: M
                 for (tab in Tab.entries) {
                     NavigationBarItem(
                         selected = current == tab.key,
-                        onClick = {
-                            nav.navigate(tab.key) {
-                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { nav.openTab(tab) },
                         icon = { Icon(tab.icon(), contentDescription = null) },
                         label = { Text(str(tab.titleKey)) },
                         modifier = Modifier.heightIn(min = 48.dp).testTag("tab-${tab.key}"),
@@ -89,7 +111,21 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, modifier: M
         NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.padding(padding)) {
             for (tab in Tab.entries) {
                 composable(tab.key) {
-                    if (tab == Tab.Account) AccountScreen(account, me, roles) else PlaceholderScreen(tab.titleKey)
+                    when {
+                        tab == Tab.Account -> AccountScreen(account, me, roles)
+                        tab == Tab.Inbox && role != null -> {
+                            val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
+                            InboxScreen(vm, onOpen = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") })
+                        }
+                        else -> PlaceholderScreen(tab.titleKey)
+                    }
+                }
+            }
+            composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                if (role != null && id != null) {
+                    val vm = services.retained("Home:inboxDetail:${role.wire}:$id") { services.inboxDetail(role, id) }
+                    InboxDetailScreen(vm, onBack = { nav.popBackStack() })
                 }
             }
         }

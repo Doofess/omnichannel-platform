@@ -1,6 +1,8 @@
 package dev.omni.pilot
 
 import android.app.Application
+import dev.omni.pilot.push.FirebaseInit
+import dev.omni.pilot.push.Notifier
 
 class PilotApp : Application() {
     lateinit var graph: AppGraph
@@ -8,6 +10,9 @@ class PilotApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        graph = AppGraph(this)
+        val firebase = FirebaseInit.initialise(this, BuildInfo.firebase)
+        graph = AppGraph(this, pushEnabled = firebase)
+        Notifier(this).ensureChannel()
+        graph.startPush()
     }
 }

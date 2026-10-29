@@ -14,12 +14,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import dev.omni.pilot.account.AccountViewModel
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
+import dev.omni.pilot.inbox.InboxDetailViewModel
+import dev.omni.pilot.inbox.InboxViewModel
+import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskPendingScreen
 import dev.omni.pilot.onboarding.DeskPendingViewModel
@@ -33,6 +37,8 @@ import dev.omni.pilot.onboarding.PhoneScreen
 import dev.omni.pilot.onboarding.PhoneViewModel
 import dev.omni.pilot.onboarding.SignInScreen
 import dev.omni.pilot.onboarding.SignInViewModel
+import dev.omni.pilot.push.PushRegistrar
+import dev.omni.pilot.push.RequestNotificationPermissionOnce
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
@@ -45,6 +51,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.OmniTheme
 import dev.omni.pilot.ui.theme.ThemePreference
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /** What the root composable needs, so a test can build it over fakes. [AppGraph] owns the real one. */
@@ -57,6 +64,10 @@ class AppServices(
     val googleClientId: String,
     val scope: CoroutineScope,
     val clock: () -> Long,
+    /** Non-null only when push is on: the notification permission is then asked for after the first Home. */
+    val push: PushRegistrar? = null,
+    /** A tapped push notification, until the signed-in shell has opened it. */
+    val pendingTap: MutableStateFlow<NotificationTap?> = MutableStateFlow(null),
 ) {
     /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
     private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }
@@ -68,6 +79,8 @@ class AppServices(
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
     fun newPassword() = NewPasswordViewModel(auth)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
+    fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
+    fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
 
     private val retained = mutableMapOf<String, Any>()
 
@@ -80,10 +93,13 @@ class AppServices(
     @Synchronized
     fun <T : Any> retained(key: String, make: () -> T): T = retained.getOrPut(key, make) as T
 
-    /** Drops every retained model but [keep]: the person left those screens, so coming back starts fresh. */
+    /**
+     * Drops every retained model but [keep] and the ones keyed under it (`"Home:inbox"` belongs to `"Home"`): the
+     * person left those screens, so coming back starts fresh.
+     */
     @Synchronized
     fun retainOnly(vararg keep: String) {
-        retained.keys.retainAll(keep.toSet())
+        retained.keys.retainAll { key -> keep.any { key == it || key.startsWith("$it:") } }
     }
 }
 
@@ -133,7 +149,8 @@ private fun Routed(services: AppServices) {
                 val me = gate.me
                 if (me != null) {
                     val account = services.retained(gate.route.name) { services.account() }
-                    Tabs(me, rolesAt(me, services.pilotBranchId), account)
+                    services.push?.let { push -> RequestNotificationPermissionOnce(services.prefs) { push.permissionChanged() } }
+                    Tabs(me, rolesAt(me, services.pilotBranchId), account, services)
                 }
             }
         }

@@ -11,18 +11,24 @@ import dev.omni.pilot.auth.SessionStore
 import dev.omni.pilot.auth.SupabaseAuthGateway
 import dev.omni.pilot.auth.createSupabase
 import dev.omni.pilot.gate.GateViewModel
+import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.push.FcmTokenSource
+import dev.omni.pilot.push.InstallationId
+import dev.omni.pilot.push.NotificationPermission
+import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.shell.AppServices
 import dev.omni.pilot.shell.Prefs
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Holder for app-wide singletons; later tasks add their members here. Members are lazy so that nothing touches the
  * Keystore or builds a Supabase client until it is first used.
  */
-class AppGraph(val app: Application) {
+/** [pushEnabled]: a Firebase app was started, so the device registers for push; without it push stays off. */
+class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val sessionStore by lazy {
@@ -30,12 +36,11 @@ class AppGraph(val app: Application) {
     }
 
     /** Created once and kept across sign-outs; the server binds a device registration to it. */
-    private val installationId: suspend () -> String = {
-        val prefs = app.getSharedPreferences("omni.installation", Context.MODE_PRIVATE)
-        prefs.getString("installation_id", null) ?: UUID.randomUUID().toString().also {
-            prefs.edit().putString("installation_id", it).commit()
-        }
-    }
+    private val installation by lazy { InstallationId(app.getSharedPreferences("omni.installation", Context.MODE_PRIVATE)) }
+    private val installationId: suspend () -> String = { installation.get() }
+
+    /** A tapped push notification waiting for the signed-in shell to open it. */
+    private val pendingTap = MutableStateFlow<NotificationTap?>(null)
 
     // The two refer to each other only inside lambdas, so lazy construction cannot loop.
     val api: ApiClient by lazy {
@@ -57,11 +62,27 @@ class AppGraph(val app: Application) {
         ).also { repo ->
             // The next account must not inherit the acting role.
             repo.addOnSignedOut { prefs.clearActingRole() }
+            // A tap meant for the account that just left must not open for the next one; the registration is forgotten.
+            repo.addOnSignedOut { pendingTap.value = null }
+            repo.addOnSignedOut { push.onSignedOut() }
         }
     }
 
     val prefs: Prefs by lazy {
         Prefs(PreferenceDataStoreFactory.create(scope = scope) { app.preferencesDataStoreFile("omni_prefs") })
+    }
+
+    val push: PushRegistrar by lazy {
+        PushRegistrar(api, authRepository, installationId, FcmTokenSource(app), { NotificationPermission.state(app) }, scope)
+    }
+
+    /** Starts keeping the push registration current; only when Firebase is running. */
+    fun startPush() {
+        if (pushEnabled) push.start()
+    }
+
+    fun onNotificationTap(tap: NotificationTap) {
+        pendingTap.value = tap
     }
 
     val gate: GateViewModel by lazy { GateViewModel(authRepository, api, BuildInfo.pilotBranchId, scope) }
@@ -71,6 +92,7 @@ class AppGraph(val app: Application) {
             api = api, auth = authRepository, gate = gate, prefs = prefs,
             pilotBranchId = BuildInfo.pilotBranchId, googleClientId = BuildInfo.googleWebClientId,
             scope = scope, clock = System::currentTimeMillis,
+            push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
         )
     }
 }

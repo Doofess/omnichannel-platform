@@ -13,7 +13,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 
 /** One request the fake saw; [path] is relative to `/api/v1`. */
-data class Recorded(val method: String, val path: String, val headers: Headers, val body: String) {
+data class Recorded(val method: String, val path: String, val headers: Headers, val body: String, val query: String = "") {
     val route: String get() = "$method $path"
 }
 
@@ -80,7 +80,7 @@ class FakeApi {
         val req = chain.request()
         val body = req.body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }.orEmpty()
         val path = req.url.encodedPath.removePrefix("/api/v1")
-        when (val answer = answerFor(Recorded(req.method, path, req.headers, body))) {
+        when (val answer = answerFor(Recorded(req.method, path, req.headers, body, req.url.encodedQuery.orEmpty()))) {
             Answer.NetworkFailure -> throw IOException("simulated network failure")
             is Answer.Reply -> Response.Builder()
                 .request(req)

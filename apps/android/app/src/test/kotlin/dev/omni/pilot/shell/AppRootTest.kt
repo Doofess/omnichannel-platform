@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
@@ -123,6 +124,28 @@ class AppRootTest {
         release.countDown()
         rule.waitUntil(5_000) { env!!.gateway.calls.contains("signOutLocal") }
         rule.waitUntil(5_000) { runBlocking { s.prefs.actingRole.first() } == null }
+    }
+
+    @Test fun `a notification tap opens its item in the Inbox tab, and an unreadable one shows inbox gone`() {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
+        fake.on(
+            "GET", "/branches/b1/me/notifications/n1",
+            Answer.ok(
+                """{"id":"n1","kind":"appointment","title":"Moved","body":"Now at ten","target":{"kind":"appointment","id":"a1"},""" +
+                    """"created_at":"2026-10-29T10:00:00Z","read_at":"2026-10-29T10:01:00Z"}""",
+            ),
+        )
+        // The tap arrives before the shell is up (a cold start from the notification) and waits for Home.
+        s.pendingTap.value = NotificationTap("n1", "b1")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllNodesWithText("Moved").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(null, s.pendingTap.value)
+
+        // A second tap, for an item this account cannot read.
+        s.pendingTap.value = NotificationTap("other", "b1")
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(hebrew(K.INBOX_GONE)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun `the phone code step and countdown survive the composition being recreated`() {
