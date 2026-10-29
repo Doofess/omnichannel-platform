@@ -1,0 +1,88 @@
+package dev.omni.pilot.testing
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.core.app.ApplicationProvider
+import dev.omni.pilot.auth.AuthRepository
+import dev.omni.pilot.auth.FakeAuthGateway
+import dev.omni.pilot.auth.FakeSecretBox
+import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.auth.SessionStore
+import dev.omni.pilot.gate.GateViewModel
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.ui.theme.OmniTheme
+import dev.omni.pilot.ui.theme.ThemePreference
+import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+
+/** The fake server, a scripted auth gateway and the real repository and gate over them. Needs a Robolectric runner. */
+class TestEnv(initial: SessionStatus = SessionStatus.Authenticated("u1"), val branchId: String = "b1") {
+    val fake = FakeApi()
+    val gateway = FakeAuthGateway(initial)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val store = SessionStore(
+        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("t-${UUID.randomUUID()}", Context.MODE_PRIVATE),
+        FakeSecretBox(),
+    )
+    val auth: AuthRepository = AuthRepository(gateway, fake.api, store, { "11111111-2222-4333-8444-555555555555" }, scope)
+        .also { repo -> fake.onProblem = { repo.onProblem(it) } }
+
+    /** Lazy: building the gate reads `/me` at once, so a test programs the fake first. */
+    val gate: GateViewModel by lazy { GateViewModel(auth, fake.api, branchId, scope) }
+
+    fun close() = scope.cancel()
+}
+
+/** Sets the content under the theme and strings the app root provides: Hebrew and RTL by default. */
+fun ComposeContentTestRule.setOmni(lang: Lang = Lang.he, form: Form = Form.slash, content: @Composable () -> Unit) {
+    setContent {
+        OmniTheme(ThemePreference.light, if (lang == Lang.he) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            CompositionLocalProvider(LocalStrings provides StringContext(lang, form)) { content() }
+        }
+    }
+}
+
+/** The catalog text a screen shows in Hebrew (slash form) unless said otherwise. */
+fun hebrew(key: String, vararg args: Pair<String, Any>): String =
+    Strings.t(key, StringContext(Lang.he, Form.slash), mapOf(*args))
+
+fun english(key: String, vararg args: Pair<String, Any>): String =
+    Strings.t(key, StringContext(Lang.en, Form.slash), mapOf(*args))
+
+/** The text currently in an editable field. */
+fun SemanticsNodeInteraction.editableText(): String =
+    fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+/** `me` as the server sends it, for the shapes the gate tests need. */
+fun meJson(
+    version: Int = 3,
+    phoneRequired: Boolean = false,
+    profileRequired: Boolean = false,
+    desk: String? = null,
+    admission: String? = "admitted",
+    staff: List<String> = emptyList(),
+    branch: String = "b1",
+    form: String? = null,
+    language: String = "he",
+): String {
+    val formJson = if (form == null) "" else ""","form_of_address":"$form""""
+    val admissionJson = if (admission == null) "" else ""","admission":"$admission""""
+    val staffJson = staff.joinToString(",") { "\"$it\"" }
+    return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
+        """"profile_completion_required":$profileRequired,"phone_verification_required":$phoneRequired,""" +
+        """"verified_phone_e164":"+972501234567","desk_verification":${desk ?: "null"},""" +
+        """"branches":[{"branch_id":"$branch"$admissionJson,"staff_roles":[$staffJson]}],""" +
+        """"capabilities":[],"passkey_enrollment_available":false}"""
+}

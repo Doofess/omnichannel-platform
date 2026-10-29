@@ -1,0 +1,101 @@
+package dev.omni.pilot.testing
+
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.ApiProblem
+import java.io.IOException
+import okhttp3.Headers
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+
+/** One request the fake saw; [path] is relative to `/api/v1`. */
+data class Recorded(val method: String, val path: String, val headers: Headers, val body: String) {
+    val route: String get() = "$method $path"
+}
+
+/** What the fake answers for a route. */
+sealed interface Answer {
+    data class Reply(val status: Int, val body: String) : Answer
+
+    /** The request does not complete: the call layer reports an ApiNetworkError. */
+    data object NetworkFailure : Answer
+
+    companion object {
+        /** A 200 with the `{data, request_id}` envelope around [data] (JSON text). */
+        fun ok(data: String) = Reply(200, """{"data":$data,"request_id":"r"}""")
+
+        fun problem(status: Int, code: String, extra: String = "") =
+            Reply(status, """{"code":"$code"${if (extra.isEmpty()) "" else ",$extra"},"request_id":"r"}""")
+    }
+}
+
+/**
+ * A programmable stand-in for the server: an [ApiClient] whose OkHttp client answers from per-route queues, so the
+ * real call layer (headers, bodies, idempotency keys, problem decoding) is exercised without a socket. Answers are
+ * used in order and the last one repeats; a route with a handler computes its answer from the request. An
+ * unprogrammed route answers 404 NOT_FOUND, so a stray call shows up as a failing assertion rather than a hang.
+ */
+class FakeApi {
+    private val lock = Any()
+    private val recorded = mutableListOf<Recorded>()
+    private val queues = mutableMapOf<String, ArrayDeque<Answer>>()
+    private val handlers = mutableMapOf<String, (Recorded) -> Answer>()
+
+    /** Set by a test that wants the session-ending hook of the real app wiring. */
+    @Volatile var onProblem: (ApiProblem) -> Unit = {}
+
+    val requests: List<Recorded> get() = synchronized(lock) { recorded.toList() }
+
+    /** The recorded routes, `"GET /me"`, in order. */
+    val routes: List<String> get() = requests.map { it.route }
+
+    fun on(method: String, path: String, vararg answers: Answer) {
+        synchronized(lock) { queues[key(method, path)] = ArrayDeque(answers.toList()) }
+    }
+
+    fun on(method: String, path: String, handler: (Recorded) -> Answer) {
+        synchronized(lock) { handlers[key(method, path)] = handler }
+    }
+
+    fun requestsTo(method: String, path: String): List<Recorded> = requests.filter { it.method == method && it.path == path }
+
+    private fun key(method: String, path: String) = "$method $path"
+
+    private fun answerFor(request: Recorded): Answer = synchronized(lock) {
+        recorded += request
+        handlers[request.route]?.let { return@synchronized it(request) }
+        val queue = queues[request.route]
+        when {
+            queue == null || queue.isEmpty() -> Answer.problem(404, "NOT_FOUND")
+            queue.size == 1 -> queue.first()
+            else -> queue.removeFirst()
+        }
+    }
+
+    private val interceptor = Interceptor { chain ->
+        val req = chain.request()
+        val body = req.body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }.orEmpty()
+        val path = req.url.encodedPath.removePrefix("/api/v1")
+        when (val answer = answerFor(Recorded(req.method, path, req.headers, body))) {
+            Answer.NetworkFailure -> throw IOException("simulated network failure")
+            is Answer.Reply -> Response.Builder()
+                .request(req)
+                .protocol(Protocol.HTTP_1_1)
+                .code(answer.status)
+                .message("fake")
+                .body(answer.body.toResponseBody("application/json".toMediaType()))
+                .build()
+        }
+    }
+
+    val api: ApiClient = ApiClient(
+        baseUrl = "http://fake.test",
+        client = OkHttpClient.Builder().addInterceptor(interceptor).build(),
+        tokens = { "jwt-1" },
+        onProblem = { onProblem(it) },
+    )
+}

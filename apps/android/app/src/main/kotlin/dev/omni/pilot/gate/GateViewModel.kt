@@ -1,0 +1,73 @@
+package dev.omni.pilot.gate
+
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.me
+import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.auth.AuthRepository
+import dev.omni.pilot.auth.SessionStatus
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * What the app shows: [route], the account it was derived from, and [loading] while the stored session is still being
+ * read or the first account read is in flight (nothing to route on yet, so no screen should be chosen).
+ */
+data class GateState(val route: GateRoute, val me: Me?, val loading: Boolean)
+
+/** Follows the sign-in state, reads `/me`, and turns both into a [GateRoute]. Owned by the app graph; it lives as long as [scope]. */
+class GateViewModel(
+    private val auth: AuthRepository,
+    private val api: ApiClient,
+    private val pilotBranchId: String,
+    scope: CoroutineScope,
+) {
+    private val _state = MutableStateFlow(GateState(GateRoute.SignIn, null, loading = true))
+    val state: StateFlow<GateState> = _state.asStateFlow()
+
+    // One read at a time, so an older answer cannot land after a newer one.
+    private val readLock = Mutex()
+
+    init {
+        scope.launch {
+            auth.session.collectLatest { status ->
+                when (status) {
+                    SessionStatus.Initializing -> _state.value = _state.value.copy(loading = true)
+                    SessionStatus.NotAuthenticated -> _state.value = GateState(GateRoute.SignIn, null, loading = false)
+                    // A failed refresh keeps the stored session: the read below decides (offline gives Retry, a 401 ends it).
+                    is SessionStatus.Authenticated, SessionStatus.RefreshFailure -> refreshMe()
+                }
+            }
+        }
+    }
+
+    /** Reads `/me` again and re-derives the route. A failure keeps what was shown, or gives [GateRoute.Retry] when nothing was. */
+    suspend fun refreshMe() {
+        readLock.withLock {
+            val status = auth.session.value
+            if (status == SessionStatus.NotAuthenticated || status == SessionStatus.Initializing) return
+            if (_state.value.me == null) _state.value = _state.value.copy(loading = true)
+            val me = try {
+                api.me()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            // The session may have ended while the read was in flight: the NotAuthenticated state is already set.
+            if (auth.session.value == SessionStatus.NotAuthenticated) return
+            val before = _state.value
+            _state.value = when {
+                me != null -> GateState(nextRoute(GateInput.Loaded(me, pilotBranchId)), me, loading = false)
+                before.me != null -> before.copy(loading = false)
+                else -> GateState(nextRoute(GateInput.MeFailed), null, loading = false)
+            }
+        }
+    }
+}
