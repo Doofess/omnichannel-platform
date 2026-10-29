@@ -29,7 +29,7 @@ const info = (over: Partial<BranchInfo> = {}): BranchInfo => ({
   name_en: 'Gold Landmark',
   address_he: 'כתובת',
   address_en: '1 Example St',
-  location: { lat: 32.07, lng: 34.78 },
+  location: { lat: 32.07, lng: 34.78, google_place_id: null },
   map_links: {
     google: 'https://www.google.com/maps/search/?api=1&query=32.07,34.78',
     waze: 'https://waze.com/ul?ll=32.07,34.78&navigate=yes',

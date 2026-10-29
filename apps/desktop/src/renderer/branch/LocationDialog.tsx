@@ -45,7 +45,7 @@ export function LocationDialog({ branchId, role, info, onConflict, onDone, onClo
   const [paste, setPaste] = useState('');
   const [pasteError, setPasteError] = useState<string | null>(null);
   // The Google place a pasted link named; any other way of setting the pin drops it, since the pin is no longer that place.
-  const [placeRef, setPlaceRef] = useState<string | null>(null);
+  const [placeRef, setPlaceRef] = useState<string | null>(info.location?.google_place_id ?? null);
   const [removing, setRemoving] = useState(false);
 
   const { submit, pending, failure, reset } = useSubmit<BranchLocationBody, BranchInfo>(async (body, m) => {

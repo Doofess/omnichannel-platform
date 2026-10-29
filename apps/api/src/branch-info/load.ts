@@ -198,7 +198,7 @@ export async function renderBranchInfo(store: ObjectStore, data: BranchInfoData,
     name_en: r.name_en ?? r.name_he,
     address_he: r.address_he,
     address_en: r.address_en,
-    location: hasPin ? { lat, lng } : null,
+    location: hasPin ? { lat, lng, google_place_id: r.google_place_id } : null,
     map_links: hasPin ? mapLinks({ lat, lng, placeId: r.google_place_id, label: r.name_he }) : null,
     phones: {
       reception: phone(r.reception_phone_e164),

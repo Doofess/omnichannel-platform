@@ -7,7 +7,7 @@ import { useBranchSave } from '../../../branch/useBranchSave';
 import { mapsPickerAvailable } from '../../../env';
 import { useLocale } from '../../../i18n/LocaleProvider';
 import { useFeedback } from '../../../ui/Feedback';
-import { parseMapsLink } from '../../../maps/parseMapsLink';
+import { googleMapsCheckHref, parseMapsLink } from '../../../maps/parseMapsLink';
 import { PinPicker, type Pin } from '../../../maps/PinPicker';
 import { useActingRole } from '../../../session/SessionProvider';
 import { space } from '../../../theme/tokens';
@@ -42,7 +42,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
   const [paste, setPaste] = useState('');
   const [pasteError, setPasteError] = useState<string | null>(null);
   // The Google place a pasted link named; any other way of setting the pin drops it, since the pin is no longer that place.
-  const [placeRef, setPlaceRef] = useState<string | null>(null);
+  const [placeRef, setPlaceRef] = useState<string | null>(info.location?.google_place_id ?? null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,7 +153,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
         title={t('branch.location.check')}
         variant="secondary"
         onPress={() =>
-          void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${pin!.lat},${pin!.lng}`)
+          void Linking.openURL(googleMapsCheckHref(pin!.lat, pin!.lng, placeRef ?? undefined))
         }
         disabled={pin === null}
         testID="loc-check"

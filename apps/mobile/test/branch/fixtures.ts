@@ -44,7 +44,7 @@ export function branchInfo(over: Partial<BranchInfo> = {}): BranchInfo {
     name_en: 'Landmark TLV',
     address_he: 'רחוב הדוגמה 1, תל אביב',
     address_en: '1 Example St, Tel Aviv',
-    location: { lat: 32.07, lng: 34.78 },
+    location: { lat: 32.07, lng: 34.78, google_place_id: null },
     map_links: {
       google: 'https://maps.example.test/g',
       waze: 'https://waze.example.test/w',

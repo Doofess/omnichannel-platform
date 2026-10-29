@@ -197,6 +197,27 @@ describe('location dialog', () => {
     expect(body.location).not.toHaveProperty('google_place_id');
   });
 
+  it('saving without an edit keeps the stored google_place_id; a map click still clears it', async () => {
+    const stored = infoWith({ location: { ...pinned, google_place_id: 'cid:1' } } as Partial<BranchInfo>);
+    const first = mount({ kind: 'editLocation' }, stored, { saveBranchLocation: () => stored });
+    await flush();
+    await click(saveButton(first.host));
+    await flush();
+    expect(callsOf(first.call, 'saveBranchLocation')[0]![2]).toMatchObject({
+      location: { lat: 32.0718, lng: 34.7867, google_place_id: 'cid:1' },
+    });
+    const second = mount({ kind: 'editLocation' }, stored, { saveBranchLocation: () => stored });
+    await flush();
+    const stage = second.host.querySelector<HTMLElement>('[data-testid="map-picker"]')!;
+    await act(async () => {
+      stage.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 40, clientY: 20 }));
+    });
+    await flush();
+    await click(saveButton(second.host));
+    await flush();
+    expect((callsOf(second.call, 'saveBranchLocation')[0]![2] as { location: object }).location).not.toHaveProperty('google_place_id');
+  });
+
   it('typing coordinates or pasting a link without a place clears google_place_id', async () => {
     const saved = infoWith({ location: pinned } as Partial<BranchInfo>);
     const { host, call } = mount({ kind: 'editLocation' }, baseInfo, { saveBranchLocation: () => saved });

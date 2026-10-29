@@ -122,6 +122,36 @@ it('typing coordinates after a place paste clears google_place_id', async () => 
   });
 });
 
+it('saving without an edit keeps the stored google_place_id, and Check in Maps uses it', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  mockApi.publicBranch.mockResolvedValue(
+    branchInfo({ location: { lat: 32.0718, lng: 34.7867, google_place_id: 'cid:1' } }),
+  );
+  await renderScreen(<EditLocation />, managerMe);
+  await screen.findByTestId('pin-picker');
+  await press('loc-check');
+  expect(open).toHaveBeenCalledWith('https://maps.google.com/?cid=1');
+  await press('loc-save');
+  expect(mockApi.saveBranchLocation.mock.calls[0][1]).toEqual({
+    location: { lat: 32.0718, lng: 34.7867, google_place_id: 'cid:1' },
+    expected_version: 1,
+  });
+});
+
+it('a map drag clears a stored google_place_id', async () => {
+  mockApi.publicBranch.mockResolvedValue(
+    branchInfo({ location: { lat: 32.0718, lng: 34.7867, google_place_id: 'cid:1' } }),
+  );
+  await renderScreen(<EditLocation />, managerMe);
+  await screen.findByTestId('pin-picker');
+  await act(async () => mockPin.props!.onChange({ lat: 32.1, lng: 34.8 }));
+  await press('loc-save');
+  expect(mockApi.saveBranchLocation.mock.calls[0][1]).toEqual({
+    location: { lat: 32.1, lng: 34.8 },
+    expected_version: 1,
+  });
+});
+
 it('Check in Maps opens the Google URL', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await renderScreen(<EditLocation />, managerMe);

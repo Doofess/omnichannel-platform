@@ -232,7 +232,7 @@ describe('GET /public/branches/:branch_id', () => {
     });
     expect(saved.status).toBe(200);
     const branch = saved.body['data'].branch as Json;
-    expect(branch.location).toEqual({ lat: 32.0661, lng: 34.7933 });
+    expect(branch.location).toEqual({ lat: 32.0661, lng: 34.7933, google_place_id: 'ChIJtest' });
     const expected = mapLinks({ lat: 32.0661, lng: 34.7933, placeId: 'ChIJtest', label: 'סניף בדיקה' });
     expect(branch.map_links).toEqual(expected);
     expect(branch.version).toBe(2);
@@ -242,6 +242,7 @@ describe('GET /public/branches/:branch_id', () => {
     expect(p['location_verified_at']).toBeTruthy();
     const read = (await pub(`/branches/${lb.branchId}`)).body['data'].branch as Json;
     expect(read.map_links).toEqual(expected);
+    expect(read.location).toEqual({ lat: 32.0661, lng: 34.7933, google_place_id: 'ChIJtest' });
     expect(JSON.stringify(read)).not.toContain(lm.staffId);
     const logged = await auditOf(p['id'], 'branch_info.location');
     expect(logged).toHaveLength(1);
