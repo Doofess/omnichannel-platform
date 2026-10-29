@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 28269,
-      "sha256": "c8c1a0fabdf2097d5392014c2abd84f21d57e7db4737197885ee1b06db76163b"
+      "bytes": 29345,
+      "sha256": "7811e9c3c42d5e925580b8a054c4244e6d62cf0434f54df2f41488283ee8d692"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",

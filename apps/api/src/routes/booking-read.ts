@@ -322,7 +322,12 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         const assigned = (await memberDirectory(tx)).find((r) => r.assigned && r.provider_kind === 'trainer');
         if (assigned === undefined || assigned.staff_id !== providerId) {
           // Any other provider looks the same whether it exists or not: no windows, no detail.
-          return { ...head, free_windows: [], eligibility: { bookable: false, reason_codes: ['TRAINER_NOT_ASSIGNED'] } };
+          return {
+            ...head,
+            free_windows: [],
+            offered_starts: [],
+            eligibility: { bookable: false, reason_codes: ['TRAINER_NOT_ASSIGNED'] },
+          };
         }
         if (assigned.profile_id === null || assigned.enabled !== true || !assigned.eligible) throw new DomainError('PROVIDER_UNAVAILABLE');
         profileId = assigned.profile_id;
@@ -434,7 +439,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       };
 
       // Without a configured notice a member has nothing to book against.
-      if (isMember && minNotice === null) return { ...head, free_windows: [], eligibility: eligibilityFor([]) };
+      if (isMember && minNotice === null) return { ...head, free_windows: [], offered_starts: [], eligibility: eligibilityFor([]) };
 
       // Candidate windows: published rows for every viewer, draft periods (template, override or branch hours) for staff.
       const windows: Window[] = await assembleWindows(tx, {
@@ -488,9 +493,8 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       // keeps all its starts or none).
       const withinMembership = (start: Temporal.Instant): boolean =>
         membershipEnds === null || Temporal.PlainDate.compare(localDateOf(start, PILOT_TIME_ZONE), membershipEnds) <= 0;
-      const usable = new Set(
-        offered.filter((o) => fundable(o.startsAt) && withinMembership(o.startsAt)).map((o) => o.window),
-      );
+      const servable = offered.filter((o) => fundable(o.startsAt) && withinMembership(o.startsAt));
+      const usable = new Set(servable.map((o) => o.window));
       const free_windows = free
         .filter((w) => usable.has(w))
         .map((w) => ({
@@ -501,7 +505,14 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
           starts_at: ts(w.startsAt),
           ends_at: ts(w.endsAt),
         }));
-      return { ...head, free_windows, eligibility };
+      // The same starts the windows can serve, so clients need not re-derive the grid (chronological: windows are sorted).
+      const offered_starts = servable.map((o) => ({
+        starts_at: ts(o.startsAt),
+        state: o.window.state,
+        period_id: o.window.periodId,
+        ...(o.window.windowId === null ? {} : { window_id: o.window.windowId }),
+      }));
+      return { ...head, free_windows, offered_starts, eligibility };
     });
     return ok(c, data);
   });
