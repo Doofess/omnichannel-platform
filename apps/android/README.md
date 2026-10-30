@@ -18,6 +18,11 @@ The debug build defaults the two URLs to the emulator host (`10.0.2.2`) and need
 Never edit by hand; regenerate and commit:
 
 - `pnpm openapi:generate` (openapi.json), `pnpm openapi:kotlin` (`api/model/*.kt`), `pnpm strings:kotlin` (`strings/Generated.kt`) - added by plan 26 tasks 2-4.
+- `npx tsx scripts/android/calendar-vectors.ts` (`app/src/test/resources/calendar-vectors.json`): the client-core calendar maths over fixed inputs, which the Kotlin calendar port must match (plan 27). The gate runs it with `--check` and fails on drift.
+
+## Look
+
+The glass look (D275) uses Haze (`dev.chrisbanes.haze`): backdrop blur on the bars and the floating button, window blur behind centred pop-ups, a translucent fallback before Android 12 or when the system turns blur off, solid surfaces when contrast is raised.
 
 ## User actions
 
