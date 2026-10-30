@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.MemberCredit
 import dev.omni.pilot.api.model.Package
-import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
@@ -106,7 +106,7 @@ private fun PackageRow(p: Package, canExtend: Boolean, onExtend: (String) -> Uni
     val expiry = p.expires_on?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     Column(Modifier.fillMaxWidth().testTag("package-row-${p.id}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            if (expiry != null) str(K.PACKAGES_ROW, "used" to p.used, "count" to p.count, "date" to dateText(expiry))
+            if (expiry != null) str(K.PACKAGES_ROW, "used" to p.used, "count" to p.count, "date" to longDate(expiry))
             else str(K.PACKAGES_ROW_NO_EXPIRY, "used" to p.used, "count" to p.count),
             color = c.text, modifier = Modifier.testTag("package-row-text-${p.id}"),
         )

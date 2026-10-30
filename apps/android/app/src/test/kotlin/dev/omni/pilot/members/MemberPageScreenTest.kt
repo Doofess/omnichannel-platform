@@ -15,6 +15,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
@@ -101,15 +102,16 @@ class MemberPageScreenTest {
 
     @Test fun `the expiry reads as words`() {
         var expected = ""
-        val vm = program(ActingRole.manager, MemberPageFixtures.json(expires = "2026-12-01"), emptyList())
+        val vm = program(ActingRole.manager, MemberPageFixtures.json(expires = "2027-12-01"), emptyList())
         rule.setOmni {
-            expected = hebrew(K.MEMBER_EXPIRES, "date" to dateText(LocalDate.of(2026, 12, 1)))
+            expected = hebrew(K.MEMBER_EXPIRES, "date" to longDate(LocalDate.of(2027, 12, 1)))
             MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})
         }
         rule.waitUntil(5_000) { exists("member-expires") }
         val shown = texts(rule.onNodeWithTag("member-expires"))
         assertEquals(expected, shown)
-        assertFalse(shown.contains("2026-12-01"))
+        assertFalse(shown.contains("2027-12-01"))
+        assertTrue(shown.contains("\u20662027\u2069"))
     }
 
     @Test fun `upcoming rows name the provider and open the appointment`() {

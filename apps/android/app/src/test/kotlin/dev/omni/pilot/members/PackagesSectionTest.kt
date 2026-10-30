@@ -15,12 +15,14 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.staff.StaffFixtures
-import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.longDateWords
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -42,7 +44,7 @@ class PackagesSectionTest {
     private val packagesPath = "/branches/b1/members/m1/packages"
     private val today = LocalDate.of(2026, 10, 30)
 
-    /** `dateText` needs the composition (the language), so the words are read there. */
+    /** `longDate` needs the composition (the language), so the words are read there. */
     private var dec15 = ""
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
@@ -61,7 +63,7 @@ class PackagesSectionTest {
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
         val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1", today = { today })
         rule.setOmni {
-            dec15 = dateText(LocalDate.of(2026, 12, 15))
+            dec15 = longDate(LocalDate.of(2027, 12, 15))
             MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})
         }
         rule.waitUntil(5_000) { exists("section-upcoming") || exists("member-error") }
@@ -133,7 +135,7 @@ class PackagesSectionTest {
 
     @Test fun `the expiry reads as words and expired-but-unused shows`() {
         val rows = listOf(
-            MemberPageFixtures.packageJson("p1", expires = "2026-12-15", expiredNow = false),
+            MemberPageFixtures.packageJson("p1", expires = "2027-12-15", expiredNow = false),
             MemberPageFixtures.packageJson("p2", used = 4, count = 8, expires = "2026-09-01", expiredNow = true),
             MemberPageFixtures.packageJson("p3", used = 1, count = 2, expires = null),
         )
@@ -142,10 +144,18 @@ class PackagesSectionTest {
             hebrew(K.PACKAGES_ROW, "used" to 3, "count" to 10, "date" to dec15),
             texts(rule.onNodeWithTag("package-row-text-p1")),
         )
+        assertEquals(longDateWords(Lang.he, 2027, 12, 15), dec15)
+        assertTrue(texts(rule.onNodeWithTag("package-row-text-p1")).contains("\u20662027\u2069"))
         assertEquals(hebrew(K.PACKAGES_ROW_NO_EXPIRY, "used" to 1, "count" to 2), texts(rule.onNodeWithTag("package-row-text-p3")))
         assertFalse(exists("package-expired-p1"))
         assertEquals(hebrew(K.PACKAGES_EXPIRED_TAG), texts(rule.onNodeWithTag("package-expired-p2")))
         assertEquals(hebrew(K.PACKAGES_EXPIRED_UNUSED, "n" to 4), texts(rule.onNodeWithTag("package-expired-unused-personal")))
+    }
+
+    @Test fun `the expiry field in the add window shows the year`() {
+        show()
+        openAdd("personal")
+        assertTrue(Regex("[\u2066]\\d{4}[\u2069]").containsMatchIn(texts(rule.onNodeWithTag("package-date"))))
     }
 
     @Test fun `the no expiry row toggles from its label`() {

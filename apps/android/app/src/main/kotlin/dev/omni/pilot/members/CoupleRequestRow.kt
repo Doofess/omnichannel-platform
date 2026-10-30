@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.MemberOpenCoupleRequest
 import dev.omni.pilot.calendar.JerusalemTime
-import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
@@ -55,7 +55,7 @@ fun CoupleRequestRow(member: Member, request: MemberOpenCoupleRequest, gates: Me
             Text(str(K.PARTNER_SIDE_STATE, "name" to s.name, "state" to state), color = c.text, modifier = Modifier.testTag("partner-request-${s.tag}"))
         }
         val expires = runCatching { JerusalemTime.localDate(request.expires_at) }.getOrNull()
-        if (expires != null) MutedText(str(K.PARTNER_EXPIRES_ON, "date" to dateText(expires)), Modifier.testTag("partner-request-expires"))
+        if (expires != null) MutedText(str(K.PARTNER_EXPIRES_ON, "date" to longDate(expires)), Modifier.testTag("partner-request-expires"))
         if (gates.canDesk) {
             for (s in sides.filter { !it.answered }) {
                 OmniButton(

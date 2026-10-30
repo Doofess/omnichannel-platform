@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
@@ -42,7 +42,7 @@ fun ExpiryField(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MutedText(str(K.PACKAGES_EXPIRY))
         if (!none) {
-            Text(dateText(value), color = c.text, modifier = Modifier.testTag("$prefix-date"))
+            Text(longDate(value), color = c.text, modifier = Modifier.testTag("$prefix-date"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StepButton(K.PACKAGES_WEEK_BACK, "$prefix-week-back", Modifier.weight(1f)) { onStep(-1, 0) }
                 StepButton(K.PACKAGES_WEEK_FWD, "$prefix-week-fwd", Modifier.weight(1f)) { onStep(1, 0) }

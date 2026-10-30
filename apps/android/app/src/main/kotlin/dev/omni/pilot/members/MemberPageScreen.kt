@@ -23,6 +23,7 @@ import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.appointments.AppointmentRow
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.calendar.groupByDay
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
@@ -118,7 +119,7 @@ private fun StateSection(member: Member) {
         }
         member.membership_expires_on?.let { iso ->
             val date = runCatching { LocalDate.parse(iso) }.getOrNull()
-            if (date != null) MutedText(about(member, K.MEMBER_EXPIRES, "date" to dateText(date)), Modifier.testTag("member-expires"))
+            if (date != null) MutedText(about(member, K.MEMBER_EXPIRES, "date" to longDate(date)), Modifier.testTag("member-expires"))
         }
     }
 }

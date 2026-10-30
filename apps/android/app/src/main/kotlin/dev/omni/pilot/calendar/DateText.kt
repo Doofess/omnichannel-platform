@@ -12,6 +12,11 @@ private fun ltr(n: Int) = "\u2066$n\u2069"
 @Composable
 fun dateText(d: LocalDate): String = dayLabel(d)
 
+/** A date with its year ("30 באוקטובר 2027"), for dates that could be read as this year's. */
+@Composable
+fun longDate(d: LocalDate): String =
+    str(K.CALENDAR_LONG_DATE, "day" to ltr(d.dayOfMonth), "month" to str("calendar.month.${d.monthValue}"), "year" to ltr(d.year))
+
 /** "November 2026", the title of a month. */
 @Composable
 fun monthTitle(year: Int, month: Int): String =

@@ -14,9 +14,11 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.longDateWords
 import dev.omni.pilot.testing.setOmni
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -97,7 +99,7 @@ class StandingSectionTest {
     }
 
     @Test fun `lists only this member's series, active first, with skipped reasons in words`() {
-        val skips = (8..13).map { StandingFixtures.occurrence("2026-11-%02d".format(it), outcome = "skipped", reason = "STANDING_SERIES_EXISTS") }
+        val skips = (7..12).map { StandingFixtures.occurrence("2027-11-%02d".format(it), outcome = "skipped", reason = "STANDING_SERIES_EXISTS") }
         show(
             vm(
                 ActingRole.manager, MemberPageFixtures.json(),
@@ -116,8 +118,8 @@ class StandingSectionTest {
         assertFalse(exists("series-edit-sr-stopped"))
         assertFalse(exists("series-stop-sr-stopped"))
         assertEquals(5, rule.onAllNodes(withTagStart("series-sr-active-skip-")).fetchSemanticsNodes().size)
-        val text = hebrew(K.STANDING_SKIPPED, "date" to hebrew(K.CALENDAR_DAY_HEADING, "weekday" to hebrew("hours.weekday.0"), "day" to 8, "month" to hebrew("calendar.month.11")), "reason" to "כבר קיים תור קבוע במועד הזה.")
-        rule.onNodeWithTag("series-sr-active-skip-2026-11-08").assertTextContains(text)
+        val text = hebrew(K.STANDING_SKIPPED, "date" to longDateWords(Lang.he, 2027, 11, 7), "reason" to "כבר קיים תור קבוע במועד הזה.")
+        rule.onNodeWithTag("series-sr-active-skip-2027-11-07").assertTextContains(text)
     }
 
     @Test fun `an empty list says so and a failed read shows the banner`() {
@@ -134,10 +136,10 @@ class StandingSectionTest {
     }
 
     @Test fun `a skipped overlap names a female member in the feminine`() {
-        val skip = StandingFixtures.occurrence("2026-11-08", outcome = "skipped", reason = "MEMBER_OVERLAP")
+        val skip = StandingFixtures.occurrence("2027-11-07", outcome = "skipped", reason = "MEMBER_OVERLAP")
         show(vm(ActingRole.manager, MemberPageFixtures.json(form = "feminine"), StandingFixtures.seriesJson(occurrences = listOf(skip))))
-        rule.waitUntil(5_000) { exists("series-sr1-skip-2026-11-08") }
-        rule.onNodeWithTag("series-sr1-skip-2026-11-08").assertTextContains("יש למתאמנת תור אחר באותה שעה.", substring = true)
+        rule.waitUntil(5_000) { exists("series-sr1-skip-2027-11-07") }
+        rule.onNodeWithTag("series-sr1-skip-2027-11-07").assertTextContains("יש למתאמנת תור אחר באותה שעה.", substring = true)
     }
 
     @Test fun `a failed read of the series keeps the page and shows the banner`() {

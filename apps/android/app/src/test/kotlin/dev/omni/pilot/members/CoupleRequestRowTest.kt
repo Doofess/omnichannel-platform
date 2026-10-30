@@ -12,7 +12,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.staff.StaffFixtures
-import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.Form
@@ -55,7 +55,7 @@ class CoupleRequestRowTest {
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
         val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
         rule.setOmni {
-            expiryWords = dateText(LocalDate.of(2026, 11, 9))
+            expiryWords = longDate(LocalDate.of(2027, 11, 9))
             MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})
         }
         rule.waitUntil(5_000) { exists("section-upcoming") || exists("member-error") }

@@ -9,8 +9,10 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.longDateWords
 import dev.omni.pilot.testing.setOmni
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,8 +37,8 @@ class CoupleRequestCardTest {
         fake.on(
             "GET", list,
             FakeAnswer.ok(
-                """[{"id":"r1","partner_name":"Lior","expires_at":"2026-11-08T08:00:00.000Z"},""" +
-                    """{"id":"r2","partner_name":"Noa","expires_at":"2026-11-09T08:00:00.000Z"}]""",
+                """[{"id":"r1","partner_name":"Lior","expires_at":"2027-11-08T08:00:00.000Z"},""" +
+                    """{"id":"r2","partner_name":"Noa","expires_at":"2027-11-09T08:00:00.000Z"}]""",
             ),
         )
         val vm = CoupleRequestsViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.member, MemberFixtures.me))
@@ -53,8 +55,10 @@ class CoupleRequestCardTest {
         }
         assertEquals(2, rule.onAllNodesWithText(hebrew(K.COUPLE_CARD_TITLE)).fetchSemanticsNodes().size)
         assertTrue(shown("Lior"))
-        // The date is in words, not 2026-11-08.
-        assertTrue(!shown("2026-11-08"))
+        // The date is in words, with its year, not 2027-11-08.
+        assertTrue(!shown("2027-11-08"))
+        assertTrue(shown(longDateWords(Lang.he, 2027, 11, 8)))
+        assertTrue(shown(longDateWords(Lang.he, 2027, 11, 9)))
         assertTrue(exists("couple-request-r1-expires"))
     }
 

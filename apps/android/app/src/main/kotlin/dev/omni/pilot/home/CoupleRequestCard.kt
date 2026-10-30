@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.MemberCoupleRequest
 import dev.omni.pilot.calendar.JerusalemTime
-import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
@@ -99,7 +99,7 @@ private fun CoupleRequestCard(
                 Text(str(K.COUPLE_CARD_TITLE), color = c.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.semantics { heading() })
                 Text(str(K.COUPLE_CARD_BODY, "name" to request.partner_name), color = c.text)
                 if (expires != null) {
-                    MutedText(str(K.COUPLE_CARD_EXPIRES, "date" to dateText(expires)), Modifier.testTag("couple-request-${request.id}-expires"))
+                    MutedText(str(K.COUPLE_CARD_EXPIRES, "date" to longDate(expires)), Modifier.testTag("couple-request-${request.id}-expires"))
                 }
                 if (error != null) Banner(error, tone = BannerTone.Danger, modifier = Modifier.testTag("couple-request-${request.id}-error"))
                 OmniButton(

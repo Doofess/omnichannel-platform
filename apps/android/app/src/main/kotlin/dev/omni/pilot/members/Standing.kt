@@ -49,13 +49,13 @@ object Standing {
         return if (own != null) Strings.tAbout(formFor(memberForm), own, ctx) else resolveError(code ?: "UNKNOWN", ctx)
     }
 
-    /** A date as words ("יום ראשון, 8 בנובמבר"), never `YYYY-MM-DD` (D237): the same text as `dateText`, outside a composition. */
+    /** A date with its year ("8 בנובמבר 2027"), never `YYYY-MM-DD` (D237): the same text as `longDate`, outside a composition. */
     private fun dateWords(d: LocalDate, ctx: StringContext): String = Strings.t(
-        K.CALENDAR_DAY_HEADING, ctx,
+        K.CALENDAR_LONG_DATE, ctx,
         mapOf(
-            "weekday" to Strings.t("hours.weekday.${d.dayOfWeek.value % 7}", ctx),
-            "day" to d.dayOfMonth,
+            "day" to "\u2066${d.dayOfMonth}\u2069",
             "month" to Strings.t("calendar.month.${d.monthValue}", ctx),
+            "year" to "\u2066${d.year}\u2069",
         ),
     )
 
