@@ -137,6 +137,11 @@ fun PackageWindows(vm: MemberPageViewModel) {
             LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
             if (!gone) ExtendExpiryDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
         }
+        is PackageWindow.Reassign -> {
+            val member = state.member
+            if (member != null) ReassignDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+        }
+        is PackageWindow.Consultant -> ConsultantDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
         null -> {}
     }
 }

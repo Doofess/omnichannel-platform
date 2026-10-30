@@ -49,8 +49,8 @@ private fun about(member: Member, key: String, vararg args: Pair<String, Any>): 
 /**
  * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
  * upcoming appointments, then Book. A failed read shows [Banner] `member-error` and nothing else. The credit section
- * (packages, with the add and extend windows), the windows (Tasks 5 and 6) and the standing times (Task 8) come later; [onReassign], [onConsultant],
- * [onLink] and [onUnlink] are where they attach.
+ * (packages, with the add and extend windows) and the trainer and consultant windows are here; the link windows (Task 6) and the standing times (Task 8) come later; [onLink] and [onUnlink]
+ * are where they attach.
  * Tags: `member-page`, `member-error`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
  * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
  * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-upcoming`,
@@ -63,8 +63,6 @@ fun MemberPageScreen(
     onOpenMember: (String) -> Unit,
     onBook: () -> Unit,
     modifier: Modifier = Modifier,
-    onReassign: () -> Unit = {},
-    onConsultant: () -> Unit = {},
     onLink: () -> Unit = {},
     onUnlink: () -> Unit = {},
 ) {
@@ -87,7 +85,7 @@ fun MemberPageScreen(
                 onAdd = { kind -> scope.launch { vm.openAddPackage(kind) } },
                 onExtend = vm::openExtendExpiry,
             )
-            TrainerSection(member, gates, onReassign, onConsultant)
+            TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
             PartnerSection(member, gates, onOpenMember, onLink, onUnlink)
             UpcomingSection(state.upcoming, onOpenAppointment)
             if (gates.canBook) {

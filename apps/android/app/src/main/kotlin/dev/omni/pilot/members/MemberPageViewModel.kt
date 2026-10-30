@@ -49,6 +49,10 @@ sealed interface PackageWindow {
     data class Add(val model: AddPackageModel) : PackageWindow
 
     data class Extend(val model: ExtendExpiryModel) : PackageWindow
+
+    data class Reassign(val model: ReassignModel) : PackageWindow
+
+    data class Consultant(val model: ConsultantModel) : PackageWindow
 }
 
 /**
@@ -159,6 +163,37 @@ class MemberPageViewModel(
         if (model.gone) return
         _window.value = PackageWindow.Extend(model)
     }
+
+    /** Opens the change-trainer window. The enabled trainers are read first; if that fails the window opens and shows it. */
+    suspend fun openReassign() {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        val (providers, failure) = readProviders("trainer")
+        if (_window.value != null) return
+        val model = ReassignModel(api, acting, { _state.value.member ?: member }, providers, { reload() })
+        failure?.let(model::showError)
+        _window.value = PackageWindow.Reassign(model)
+    }
+
+    /** Opens the change-consultant window, the same way. */
+    suspend fun openConsultant() {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        val (providers, failure) = readProviders("consultant")
+        if (_window.value != null) return
+        val model = ConsultantModel(api, acting, { _state.value.member ?: member }, providers, { reload() })
+        failure?.let(model::showError)
+        _window.value = PackageWindow.Consultant(model)
+    }
+
+    private suspend fun readProviders(kind: String): Pair<List<Provider>, String?> =
+        try {
+            api.providers(acting.branchId, role, kind = kind) to null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList<Provider>() to errorRef(e)
+        }
 
     fun closePackageWindow() {
         _window.value = null
