@@ -1,0 +1,36 @@
+package dev.omni.pilot.ui
+
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h800dp")
+class FeedbackTest {
+    @get:Rule val rule = createComposeRule()
+
+    @After fun clean() = Feedback.clear()
+
+    @Test fun `args and lines are shown in the current language`() {
+        Feedback.show(K.MEMBER_COUPLES_LEFT, mapOf("n" to 4), listOf(FeedbackLine(K.APPOINTMENTS_WORKOUTS_LEFT, mapOf("n" to 7))))
+        rule.setOmni(Lang.he) { FeedbackHost() }
+        rule.onNodeWithTag("feedback").assertTextContains(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 4), substring = true)
+        rule.onNodeWithTag("feedback").assertTextContains(hebrew(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 7), substring = true)
+    }
+
+    @Test fun `the same note follows English`() {
+        Feedback.show(K.MEMBER_COUPLES_LEFT, mapOf("n" to 4))
+        rule.setOmni(Lang.en) { FeedbackHost() }
+        rule.onNodeWithTag("feedback").assertTextContains("Couples workouts left: 4", substring = true)
+    }
+}

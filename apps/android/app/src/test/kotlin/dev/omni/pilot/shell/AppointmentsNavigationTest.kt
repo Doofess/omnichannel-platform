@@ -295,4 +295,94 @@ class AppointmentsNavigationTest {
         val asManager = fake.requests.drop(before).filter { it.headers["x-acting-role"] == "manager" }
         assertTrue(asManager.joinToString { it.route }, asManager.isEmpty())
     }
+
+    private fun staffEnv(vararg roles: String): Pair<TestEnv, AppServices> {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        val fake = e.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList())))
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+        fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/calendar", page(emptyList()))
+        fake.on("GET", "/branches/b1/members", page(listOf(MemberFixtures.member())))
+        return e to services(e)
+    }
+
+    @Test fun `the members button opens the list`() {
+        val (_, s) = staffEnv("manager")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("members-open") }
+        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("members") }
+    }
+
+    @Test fun `a member has no members button`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
+        e.fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        e.fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
+        val s = services(e)
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("book-self") }
+        assertTrue(!exists("members-open"))
+    }
+
+    @Test fun `members opens the list, not an appointment`() {
+        val (e, s) = staffEnv("manager")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("members-open") }
+        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("members") }
+        assertTrue(!exists("placeholder"))
+        assertTrue(e.fake.requestsTo("GET", "/branches/b1/appointments/members").isEmpty())
+    }
+
+    private fun openMemberPage(s: AppServices) {
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("members-open") }
+        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-page") }
+    }
+
+    @Test fun `a staff detail name opens the member page`() {
+        val (e, s) = staffEnv("manager")
+        val appt = DetailFixtures.appt(actions = "[]", startsAt = at(9, 0), endsAt = at(10, 0))
+        e.fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
+        e.fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(appt))
+        e.fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("appt-block-a1") }
+        rule.onNodeWithTag("appt-block-a1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("appt-member-link") }
+        rule.onNodeWithTag("appt-member-link").performClick()
+        rule.waitUntil(5_000) { exists("member-page") }
+    }
+
+    @Test fun `a role switch leaves the member page`() {
+        val (_, s) = staffEnv("manager", "trainer")
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        openMemberPage(s)
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("sign-out") }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("staff-calendar") || exists("member-page") }
+        rule.waitForIdle()
+        assertTrue(!exists("member-page"))
+        assertTrue(exists("staff-calendar"))
+    }
 }

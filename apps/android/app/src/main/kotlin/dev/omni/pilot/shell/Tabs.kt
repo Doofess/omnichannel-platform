@@ -50,6 +50,8 @@ import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.members.MembersScreen
+import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.inbox.InboxScreen
@@ -87,9 +89,13 @@ private const val INBOX_DETAIL = "inbox/{id}"
 // The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
 const val APPOINTMENTS = "appointments"
 const val APPOINTMENT = "appointments/{id}"
-const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}"
+const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
 const val BOOK_SELF = "appointments/book-self"
 const val MOVE = "appointments/{id}/move"
+const val MEMBERS = "appointments/members"
+const val MEMBER = "appointments/member/{id}"
+const val LINK = "appointments/link/{memberId}"
+const val STANDING = "appointments/standing/{memberId}?series={series}"
 
 private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -102,6 +108,15 @@ fun NavController.openAppointment(id: String) {
     openTab(Tab.Appointments)
     navigate("appointments/${android.net.Uri.encode(id)}")
 }
+
+/** Switches to the Appointments tab and opens one member's page on top of it. */
+fun NavController.openMember(id: String) {
+    openTab(Tab.Appointments)
+    navigate("appointments/member/${android.net.Uri.encode(id)}")
+}
+
+/** The booking page with [memberId] already chosen. */
+fun bookForMember(memberId: String): String = "appointments/book?member=${android.net.Uri.encode(memberId)}"
 
 /** The Appointments tab: a member's calendar and self-booking, or the staff calendar. */
 @Composable
@@ -121,6 +136,7 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
             vm,
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
+            onMembers = { nav.navigate(MEMBERS) },
         )
     }
 }
@@ -241,12 +257,30 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         vm,
                         onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
                         onBack = { nav.popBackStack() },
+                        onOpenMember = { memberId -> nav.openMember(memberId) },
                     )
+                }
+            }
+            composable(MEMBERS) {
+                // The list is staff-only: it renders nothing under the member role. One model per role.
+                if (role != null && role != ActingRole.member) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val vm = services.retained("Home:members:${role.wire}") { services.members(acting) }
+                    MembersScreen(vm, role, onOpen = { m -> nav.openMember(m.id) })
+                }
+            }
+            composable(MEMBER, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                if (role != null && role != ActingRole.member && id != null) {
+                    // Placeholder until the member page (Task 3). One model per visit will be keyed by ":${backStack.id}".
+                    Screen(title = str(K.MEMBERS_TITLE), modifier = Modifier.testTag("member-page")) {
+                        Text(id, color = c.text, modifier = Modifier.testTag("member-page-id"))
+                    }
                 }
             }
             composable(
                 BOOK,
-                arguments = listOf("day", "start", "provider").map { name ->
+                arguments = listOf("day", "start", "provider", "member").map { name ->
                     navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
                 },
             ) { backStack ->

@@ -8,7 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import dev.omni.pilot.strings.str
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.Strings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,29 +19,51 @@ import kotlinx.coroutines.flow.StateFlow
  * it returns to). Holds a string key, so the words follow the language when shown.
  */
 object Feedback {
+    private val _note = MutableStateFlow<FeedbackNote?>(null)
+
+    /** The note on show, with its arguments and lines. */
+    val note: StateFlow<FeedbackNote?> = _note
+
     private val _message = MutableStateFlow<String?>(null)
+
+    /** The string key of the note on show. */
     val message: StateFlow<String?> = _message
 
-    fun show(key: String) {
+    /**
+     * Shows [key] with its [args], then one [lines] row per extra line. Words are resolved when shown, so they follow
+     * the language at that moment.
+     */
+    fun show(key: String, args: Map<String, Any> = emptyMap(), lines: List<FeedbackLine> = emptyList()) {
+        _note.value = FeedbackNote(key, args, lines)
         _message.value = key
     }
 
     fun clear() {
+        _note.value = null
         _message.value = null
     }
 }
+
+/** One extra line under the note: a string key and its arguments. */
+data class FeedbackLine(val key: String, val args: Map<String, Any> = emptyMap())
+
+data class FeedbackNote(val key: String, val args: Map<String, Any>, val lines: List<FeedbackLine>)
 
 private const val SHOWN_MS = 4_000L
 
 /** Shows the current [Feedback] as a success banner for four seconds. Sits in the Scaffold's snackbar slot. */
 @Composable
 fun FeedbackHost(modifier: Modifier = Modifier) {
-    val key by Feedback.message.collectAsState()
-    LaunchedEffect(key) {
-        if (key != null) {
+    val note by Feedback.note.collectAsState()
+    val ctx = LocalStrings.current
+    LaunchedEffect(note) {
+        if (note != null) {
             delay(SHOWN_MS)
             Feedback.clear()
         }
     }
-    key?.let { Banner(str(it), tone = BannerTone.Success, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback")) }
+    note?.let { n ->
+        val text = (listOf(Strings.t(n.key, ctx, n.args)) + n.lines.map { Strings.t(it.key, ctx, it.args) }).joinToString("\n")
+        Banner(text, tone = BannerTone.Success, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
+    }
 }

@@ -35,6 +35,7 @@ import dev.omni.pilot.inbox.InboxDetailViewModel
 import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.home.HomeViewModel
 import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.members.MembersViewModel
 import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskPendingScreen
 import dev.omni.pilot.onboarding.DeskPendingViewModel
@@ -100,6 +101,7 @@ class AppServices(
     fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args)
     fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external)
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
+    fun members(acting: ActingContext) = MembersViewModel(api, acting)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
 
