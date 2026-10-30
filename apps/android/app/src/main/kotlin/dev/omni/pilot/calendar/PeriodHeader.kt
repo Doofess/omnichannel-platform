@@ -2,6 +2,7 @@ package dev.omni.pilot.calendar
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -42,7 +43,7 @@ fun PeriodHeader(
     Column(modifier.fillMaxWidth().testTag(testTag), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onPrev != null) {
-                OmniButton(prevLabel, onClick = onPrev, variant = ButtonVariant.Secondary, modifier = Modifier.width(96.dp).testTag("$testTag-prev"))
+                OmniButton(prevLabel, onClick = onPrev, variant = ButtonVariant.Secondary, modifier = Modifier.width(IntrinsicSize.Max).testTag("$testTag-prev"))
             }
             Text(
                 title,
@@ -53,7 +54,7 @@ fun PeriodHeader(
                 modifier = Modifier.weight(1f).semantics { heading() }.testTag("$testTag-title"),
             )
             if (onNext != null) {
-                OmniButton(nextLabel, onClick = onNext, variant = ButtonVariant.Secondary, modifier = Modifier.width(96.dp).testTag("$testTag-next"))
+                OmniButton(nextLabel, onClick = onNext, variant = ButtonVariant.Secondary, modifier = Modifier.width(IntrinsicSize.Max).testTag("$testTag-next"))
             }
         }
         if (onToday != null) {
