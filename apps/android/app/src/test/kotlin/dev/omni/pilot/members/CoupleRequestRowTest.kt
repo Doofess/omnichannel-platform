@@ -54,7 +54,7 @@ class CoupleRequestRowTest {
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
         val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1")
         rule.setOmni {
-            expiryWords = dateText(LocalDate.of(2026, 11, 8))
+            expiryWords = dateText(LocalDate.of(2026, 11, 9))
             MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})
         }
         rule.waitUntil(5_000) { exists("section-upcoming") || exists("member-error") }
@@ -124,7 +124,7 @@ class CoupleRequestRowTest {
         assertFalse(exists("desk-decline-m2"))
     }
 
-    @Test fun `a button only asks, and back sends nothing`() {
+    @Test fun `desk confirm asks first and sends nothing on back`() {
         show(ActingRole.manager, open())
         rule.onNodeWithTag("desk-confirm-m2").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("request-dialog") }

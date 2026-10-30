@@ -32,7 +32,7 @@ sealed interface RequestAction {
 }
 
 /** What the request window holds. [error] is an errorRef. */
-data class RequestAnswerState(val busy: Boolean = false, val error: String? = null)
+data class RequestAnswerState(val busy: Boolean = false, val error: String? = null, val closed: Boolean = false)
 
 private const val VERSION_CONFLICT = "VERSION_CONFLICT"
 private const val COUPLE_REQUEST_CLOSED = "COUPLE_REQUEST_CLOSED"
@@ -54,6 +54,7 @@ class RequestAnswerModel(
     private val newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val openedId: String? = member().open_couple_request?.id
+    private var lastKnown: MemberOpenCoupleRequest? = member().open_couple_request
 
     private val _state = MutableStateFlow(RequestAnswerState())
     val state: StateFlow<RequestAnswerState> = _state.asStateFlow()
@@ -63,14 +64,22 @@ class RequestAnswerModel(
     /** The member's open request as the page has it now, or null when it is not that request any more. */
     val request: MemberOpenCoupleRequest? get() = member().open_couple_request?.takeIf { it.id == openedId }
 
-    /** True once the page no longer has the request this window opened on: the window closes. */
-    val gone: Boolean get() = request == null
+    /** The request as last seen: the window keeps naming it after a reload drops it, while it shows why. */
+    val shown: MemberOpenCoupleRequest? get() = (request ?: lastKnown).also { lastKnown = it }
+
+    /**
+     * True once the page no longer has the request this window opened on, after a version conflict or a change made
+     * elsewhere: the window closes. Not after the server said the request is closed or answered; the window then stays
+     * open with that text until Back.
+     */
+    val gone: Boolean get() = request == null && !_state.value.closed
 
     /** Sends the answer or the withdraw. True once it is done. A second press while one is out does nothing. */
     suspend fun confirm(): Boolean {
         if (!sending.tryLock()) return false
         try {
             val current = member()
+            if (_state.value.closed) return false
             val req = request ?: return false
             _state.update { it.copy(busy = true, error = null) }
             try {
@@ -94,9 +103,11 @@ class RequestAnswerModel(
                 _state.update { it.copy(error = errorRef(e)) }
             } catch (e: Exception) {
                 key = newKey()
-                _state.update { it.copy(error = errorRef(e)) }
                 val code = (e as? ApiProblem)?.code
-                if (code == VERSION_CONFLICT || code == COUPLE_REQUEST_CLOSED || code == COUPLE_REQUEST_ANSWERED) onConflict()
+                val closed = code == COUPLE_REQUEST_CLOSED || code == COUPLE_REQUEST_ANSWERED
+                // The flag goes up before the reload, so the host does not close the window when the request disappears.
+                _state.update { it.copy(error = errorRef(e), closed = it.closed || closed) }
+                if (code == VERSION_CONFLICT || closed) onConflict()
             }
             return false
         } finally {

@@ -35,7 +35,7 @@ fun RequestAnswerDialog(model: RequestAnswerModel, member: Member, onDone: () ->
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val request = model.request ?: return
+    val request = model.shown ?: return
     val action = model.action
     val label = when (action) {
         is RequestAction.Desk -> str(if (action.answer == "confirm") K.PARTNER_DESK_CONFIRM else K.PARTNER_DESK_DECLINE, "name" to action.name)
@@ -52,7 +52,7 @@ fun RequestAnswerDialog(model: RequestAnswerModel, member: Member, onDone: () ->
                 label,
                 onClick = { scope.launch { if (model.confirm()) onDone() } },
                 variant = if (action is RequestAction.Withdraw) ButtonVariant.Danger else ButtonVariant.Primary,
-                busy = s.busy, modifier = Modifier.testTag("request-confirm"),
+                busy = s.busy, enabled = !s.closed && model.request != null, modifier = Modifier.testTag("request-confirm"),
             )
             OmniButton(str(K.COMMON_BACK), onClick = onDismiss, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("request-back"))
         }

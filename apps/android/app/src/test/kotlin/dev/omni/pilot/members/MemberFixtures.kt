@@ -48,7 +48,7 @@ object MemberPageFixtures {
         |"partner":${partner?.let { """{"member_id":"${it.first}","display_name":"${it.second}"}""" } ?: "null"},
         |"open_couple_request":${request ?: "null"},"version":$version}""".trimMargin().replace("\n", "")
 
-    /** A member's open link request (`MemberOpenCoupleRequest`); the expiry is 23:59 on 2026-11-08 in Jerusalem. */
+    /** A member's open link request (`MemberOpenCoupleRequest`); the expiry is 00:30 on 2026-11-09 in Jerusalem (still 2026-11-08 in UTC). */
     fun requestJson(
         id: String = "r1",
         other: String = "m2",
@@ -61,7 +61,7 @@ object MemberPageFixtures {
         """{"id":"$id","other_member_id":"$other","other_display_name":"$otherName",
         |"other_form_of_address":${otherForm?.let { "\"$it\"" } ?: "null"},
         |"this_answer":${thisAnswer?.let { "\"$it\"" } ?: "null"},"other_answer":${otherAnswer?.let { "\"$it\"" } ?: "null"},
-        |"expires_at":"2026-11-08T21:59:59.000Z","version":$version}""".trimMargin().replace("\n", "")
+        |"expires_at":"2026-11-08T22:30:00.000Z","version":$version}""".trimMargin().replace("\n", "")
 
     fun member(
         trainer: String? = "s1",

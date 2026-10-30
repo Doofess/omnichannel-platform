@@ -15,6 +15,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,10 +42,15 @@ class RequestAnswerModelTest {
     private val withdraw = "/branches/b1/couple-requests/r1/withdraw"
     private val desk = "/branches/b1/couple-requests/r1/desk-answer"
 
-    @Test fun `desk confirm asks first and sends nothing until confirm`() = runBlocking {
+    @Test fun `desk confirm asks first and sends nothing on back`() = runBlocking {
+        // Opening the window is building the model; Back drops it without calling confirm.
         val m = model(RequestAction.Desk("m1", "Dana", "confirm"))
         assertEquals("r1", m.request?.id)
         assertFalse(m.gone)
+        assertTrue(fake.requests.isEmpty())
+        // A window opened afterwards starts clean: it has its own key and no error.
+        val again = model(RequestAction.Desk("m1", "Dana", "confirm"))
+        assertNull(again.state.value.error)
         assertTrue(fake.requests.isEmpty())
     }
 
@@ -87,6 +93,22 @@ class RequestAnswerModelTest {
         assertFalse(m.confirm())
         assertEquals("COUPLE_REQUEST_CLOSED", m.state.value.error)
         assertEquals(1, conflicts)
+        // The reload drops the request, but the window stays open with its text and cannot be confirmed again.
+        current = MemberPageFixtures.member()
+        assertFalse(m.gone)
+        assertTrue(m.state.value.closed)
+        assertNull(m.request)
+        assertNotNull(m.shown)
+        assertFalse(m.confirm())
+        assertEquals(1, fake.requestsTo("POST", withdraw).size)
+    }
+
+    @Test fun `a conflict that leaves no request closes the window`() = runBlocking {
+        fake.on("POST", withdraw, FakeAnswer.problem(409, "VERSION_CONFLICT"))
+        val m = model(RequestAction.Withdraw)
+        assertFalse(m.confirm())
+        current = MemberPageFixtures.member()
+        assertTrue(m.gone)
     }
 
     @Test fun `a retry after a dropped connection reuses the key`() = runBlocking {
