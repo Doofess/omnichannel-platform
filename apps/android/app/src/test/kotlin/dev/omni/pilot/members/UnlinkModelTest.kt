@@ -7,6 +7,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -38,7 +39,7 @@ class UnlinkModelTest {
     )
 
     private fun model(member: () -> Member = { MemberPageFixtures.member(partner = "m2" to "Lior") }) =
-        UnlinkModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), member, { conflicts++ })
+        UnlinkModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), member, { conflicts++ })
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", unlinkPath)[i].body).jsonObject
 

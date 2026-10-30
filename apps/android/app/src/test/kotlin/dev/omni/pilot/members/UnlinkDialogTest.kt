@@ -14,6 +14,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.setOmni
 import dev.omni.pilot.ui.Feedback
 import org.junit.Assert.assertEquals
@@ -45,7 +46,7 @@ class UnlinkDialogTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "m1")
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), "m1")
         rule.setOmni { MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {}) }
         rule.waitUntil(5_000) { exists("section-upcoming") }
         rule.onNodeWithTag("partner-unlink").performScrollTo().performClick()

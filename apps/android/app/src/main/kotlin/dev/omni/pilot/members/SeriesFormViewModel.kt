@@ -25,6 +25,7 @@ import dev.omni.pilot.api.standingSeries
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,6 +87,7 @@ private const val REASON_CHARS = 500
 class SeriesFormViewModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     private val memberId: String,
     private val seriesId: String?,
     private val newKey: () -> String = ::newIdempotencyKey,
@@ -97,6 +99,10 @@ class SeriesFormViewModel(
     private val _state = MutableStateFlow(SeriesFormState(manager = role == ActingRole.manager, waiting = seriesId != null))
     val state: StateFlow<SeriesFormState> = _state.asStateFlow()
     private val sending = Mutex()
+    private val submission = Submission(scope) { save() }
+
+    /** Starts [save] on the app scope, so the write is announced even if the screen has gone. */
+    fun submit() = submission.submit()
     private var key: String = newKey()
     private var profileId: String? = null
     private var allTypes: List<AppointmentType> = emptyList()
@@ -190,7 +196,7 @@ class SeriesFormViewModel(
             if (s.allowed != true || s.waiting) return false
             if (seriesId != null && s.existing == null) return false
             if (!s.complete) {
-                _state.update { it.copy(rowsError = true) }
+                _state.update { it.copy(rowsError = true, focusTick = it.focusTick + 1) }
                 return false
             }
             val reason = s.reason.trim()

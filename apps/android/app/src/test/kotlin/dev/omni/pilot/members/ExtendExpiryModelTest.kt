@@ -7,6 +7,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -29,7 +30,7 @@ class ExtendExpiryModelTest {
         OmniJson.json.decodeFromString(Package.serializer(), MemberPageFixtures.packageJson(expires = expires, version = version))
 
     private fun model() = ExtendExpiryModel(
-        fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "m1", { pkg }, { conflicts++ },
+        fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), "m1", { pkg }, { conflicts++ },
     )
 
     private fun body(i: Int = 0) = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject

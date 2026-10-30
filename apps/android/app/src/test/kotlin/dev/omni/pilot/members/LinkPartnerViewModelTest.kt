@@ -112,7 +112,7 @@ class LinkPartnerViewModelTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
         fake.on("POST", requests, FakeAnswer.Reply(201, """{"data":$requestBody,"request_id":"r"}"""))
-        val pageVm = MemberPageViewModel(fake.api, acting(), "m1")
+        val pageVm = MemberPageViewModel(fake.api, acting(), dev.omni.pilot.testing.appScope(), "m1")
         pageVm.load()
         assertNull(pageVm.state.value.member!!.open_couple_request)
         val link = LinkPartnerViewModel(fake.api, acting(), "m1", debounceMs = 0)

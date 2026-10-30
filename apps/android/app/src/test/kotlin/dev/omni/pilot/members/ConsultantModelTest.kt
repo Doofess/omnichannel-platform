@@ -7,6 +7,7 @@ import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -31,7 +32,7 @@ class ConsultantModelTest {
     )
 
     private fun model(member: () -> Member = { MemberPageFixtures.member(consultant = "c1") }) =
-        ConsultantModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, MemberFixtures.me), member, all, {})
+        ConsultantModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, MemberFixtures.me), appScope(), member, all, {})
 
     @Test fun `lists enabled consultants except the current one`() {
         assertEquals(listOf("c2"), model().consultants.map { it.id })

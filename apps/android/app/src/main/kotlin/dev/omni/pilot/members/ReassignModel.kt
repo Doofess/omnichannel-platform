@@ -10,6 +10,7 @@ import dev.omni.pilot.api.reassignTrainer
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Changing the member trainer (port of `ReassignSheet.tsx`, D124): an enabled trainer other than the current one and a
@@ -19,11 +20,12 @@ import dev.omni.pilot.ui.Feedback
 class ReassignModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     member: () -> Member,
     private val providers: List<Provider>,
     onConflict: suspend () -> Unit,
     newKey: () -> String = defaultKey,
-) : AssignModel(member, onConflict, newKey) {
+) : AssignModel(scope, member, onConflict, newKey) {
     val trainers: List<Provider>
         get() = candidates(providers, ProviderProviderProfileKind.TRAINER, member().assigned_trainer?.staff_id)
 

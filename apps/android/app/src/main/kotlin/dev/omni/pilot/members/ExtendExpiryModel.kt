@@ -14,6 +14,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,7 @@ private val NO_DATE: LocalDate = LocalDate.of(1970, 1, 1)
 class ExtendExpiryModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     private val memberId: String,
     private val pkg: () -> Package?,
     private val onConflict: suspend () -> Unit,
@@ -58,6 +60,14 @@ class ExtendExpiryModel(
     private val _state = MutableStateFlow(ExtendExpiryState(date = (openedExpiry ?: NO_DATE).plusMonths(1)))
     val state: StateFlow<ExtendExpiryState> = _state.asStateFlow()
     private val sending = Mutex()
+
+    private val submission = Submission(scope) { confirm() }
+
+    /** True once the write is done; the window closes from it. */
+    val done: StateFlow<Boolean> get() = submission.done
+
+    /** Starts [confirm] on the app scope, so the write is announced even if the window has gone. */
+    fun submit() = submission.submit()
     private var key: String = newKey()
 
     /** True once the page's list no longer has the package: the window closes. */

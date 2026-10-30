@@ -23,6 +23,7 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import org.junit.Assert.assertEquals
@@ -47,7 +48,7 @@ class SeriesFormScreenTest {
     private fun show(role: ActingRole = ActingRole.trainer, member: String = MemberPageFixtures.json(), seriesId: String? = null, vararg series: String): SeriesFormViewModel {
         fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(member))
         StandingFixtures.program(fake, *series)
-        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1", seriesId)
+        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1", seriesId)
         rule.setOmni { SeriesFormScreen(vm, onDone = { done++ }) }
         rule.waitUntil(5_000) { exists("slot-0") || exists("series-noaccess") }
         return vm
@@ -106,7 +107,7 @@ class SeriesFormScreenTest {
         fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(MemberPageFixtures.json()))
         StandingFixtures.program(fake)
         fake.on("GET", StandingFixtures.PROVIDERS, MemberFixtures.page(listOf(StaffFixtures.providerJson("s1", "consultant"))))
-        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.trainer, MemberFixtures.me), "m1", null)
+        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.trainer, MemberFixtures.me), appScope(), "m1", null)
         rule.setOmni { SeriesFormScreen(vm, onDone = {}) }
         rule.waitUntil(5_000) { exists("slot-0") }
         rule.onNodeWithTag("slot-0-day-1").performScrollTo().performClick()

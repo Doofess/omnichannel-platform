@@ -6,6 +6,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -35,7 +36,7 @@ class RequestAnswerModelTest {
     )
 
     private fun model(action: RequestAction, role: ActingRole = ActingRole.manager) =
-        RequestAnswerModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), { current }, action, { conflicts++ })
+        RequestAnswerModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), { current }, action, { conflicts++ })
 
     private fun body(path: String, i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
 

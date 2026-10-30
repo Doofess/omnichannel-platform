@@ -34,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -60,10 +62,11 @@ fun TimeField(value: String?, onPick: (String) -> Unit, label: String, testTag: 
     val c = LocalOmniColors.current
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        MutedText(label)
+        // The label is part of the field's one spoken name ("Start time, 19:00, button"), so it is not read on its own.
+        MutedText(label, Modifier.clearAndSetSemantics {})
         Surface(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = OPTION_HEIGHT)
-                .semantics(mergeDescendants = true) {}
+                .semantics(mergeDescendants = true) { contentDescription = label }
                 .clickable(role = Role.Button, onClick = { open = true })
                 .testTag(testTag),
             shape = RoundedCornerShape(12.dp),

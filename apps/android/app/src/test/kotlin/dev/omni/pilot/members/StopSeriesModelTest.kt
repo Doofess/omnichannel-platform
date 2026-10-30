@@ -10,6 +10,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -32,7 +33,7 @@ class StopSeriesModelTest {
     private var conflicts = 0
 
     private fun model(role: ActingRole = ActingRole.trainer, onConflict: suspend () -> Unit = { conflicts++ }) =
-        StopSeriesModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "p-s1", { current }, onConflict)
+        StopSeriesModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "p-s1", { current }, onConflict)
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", stopPath)[i].body).jsonObject
 

@@ -15,6 +15,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import kotlinx.coroutines.runBlocking
@@ -47,7 +48,7 @@ class StandingSectionTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         StandingFixtures.program(fake, *series)
-        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1")
+        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
     }
 
     private fun show(vm: MemberPageViewModel) {

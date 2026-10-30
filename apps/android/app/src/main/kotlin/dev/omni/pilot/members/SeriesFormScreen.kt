@@ -1,5 +1,6 @@
 package dev.omni.pilot.members
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,13 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -48,7 +45,6 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
-import kotlinx.coroutines.launch
 
 /**
  * Add or edit a member's standing weekly times (port of `SeriesForm.tsx`, a full screen, D277). Without access it shows the
@@ -65,12 +61,22 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
     val s by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
-    val scope = rememberCoroutineScope()
-    val reasonFocus = remember { FocusRequester() }
+    val rowsAt = rememberFieldTarget()
+    val reasonAt = rememberFieldTarget()
+    val bannerAt = rememberFieldTarget()
+    // Leaving mid-save would drop the screen (and a fresh visit would send a second series with a new key).
+    BackHandler(enabled = s.busy) {}
     LaunchedEffect(vm) { vm.load() }
+    // The first field in error, in the order it shows: the rows, then the reason.
     LaunchedEffect(s.focusTick) {
-        if (s.focusTick > 0 && s.reasonError) runCatching { reasonFocus.requestFocus() }
+        if (s.focusTick > 0) {
+            when {
+                s.rowsError && !s.complete -> rowsAt.reveal()
+                s.reasonError -> reasonAt.reveal(focusIt = true)
+            }
+        }
     }
+    LaunchedEffect(s.error) { if (s.error != null) bannerAt.reveal() }
     Screen(title = s.member?.display_name ?: str(K.STANDING_TITLE), modifier = modifier.testTag("series-form")) {
         val member = s.member
         val loadError = s.loadError
@@ -95,7 +101,9 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                 }
             }
             else -> {
-                s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("series-error")) }
+                s.error?.let {
+                    Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("series-error"))
+                }
                 Text(str(K.STANDING_TYPE), color = c.text)
                 if (s.existing != null) {
                     val type = s.chosenType
@@ -115,7 +123,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                     SlotCard(vm, s, i, row)
                 }
                 if (s.rowsError && !s.complete) {
-                    Text(str(K.STANDING_ROWS_INCOMPLETE), color = c.danger, modifier = Modifier.testTag("series-rows-error"))
+                    Text(str(K.STANDING_ROWS_INCOMPLETE), color = c.danger, modifier = Modifier.fieldTarget(rowsAt).testTag("series-rows-error"))
                 }
                 OmniButton(
                     str(K.STANDING_ADD_SLOT), onClick = vm::addRow, variant = ButtonVariant.Secondary,
@@ -128,12 +136,12 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                     onValueChange = vm::setReason,
                     label = str(K.APPOINTMENTS_REASON),
                     error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
-                    modifier = Modifier.focusRequester(reasonFocus).testTag("series-reason"),
+                    modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("series-reason"),
                 )
                 if (s.manager) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("series-manager-hint"))
                 OmniButton(
                     str(K.STANDING_SAVE),
-                    onClick = { scope.launch { vm.save() } },
+                    onClick = vm::submit,
                     enabled = s.ready(vm.editing),
                     busy = s.busy, modifier = Modifier.testTag("series-save"),
                 )

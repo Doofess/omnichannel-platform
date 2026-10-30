@@ -7,7 +7,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -26,7 +25,6 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
-import kotlinx.coroutines.launch
 
 /**
  * The stop window (port of `StopSeriesSheet`, a centred pop-up, D277): what happens to the booked sessions, a reason (a
@@ -40,12 +38,11 @@ fun StopSeriesDialog(model: StopSeriesModel, onDone: () -> Unit, onDismiss: () -
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
-    val scope = rememberCoroutineScope()
     val reasonFocus = remember { FocusRequester() }
     LaunchedEffect(s.focusTick) {
         if (s.focusTick > 0 && s.reasonError) runCatching { reasonFocus.requestFocus() }
     }
-    OmniDialog(title = str(K.STANDING_STOP_TITLE), onDismiss = onDismiss, testTag = "stop-dialog") {
+    OmniDialog(title = str(K.STANDING_STOP_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "stop-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val result = s.result
             if (result != null) {
@@ -64,7 +61,7 @@ fun StopSeriesDialog(model: StopSeriesModel, onDone: () -> Unit, onDismiss: () -
                 if (model.manager) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("stop-manager-hint"))
                 OmniButton(
                     str(K.STANDING_STOP_CONFIRM),
-                    onClick = { scope.launch { model.confirm() } },
+                    onClick = model::submit,
                     variant = ButtonVariant.Danger, busy = s.busy, modifier = Modifier.testTag("stop-confirm"),
                 )
             }

@@ -16,6 +16,7 @@ import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.setOmni
 import androidx.compose.ui.test.assertTextContains
 import org.junit.Assert.assertEquals
@@ -43,7 +44,7 @@ class RequestAnswerDialogTest {
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
         fake.on("POST", withdraw, FakeAnswer.problem(409, problem))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.me), "m1")
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.me), appScope(), "m1")
         rule.setOmni { MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {}) }
         rule.waitUntil(5_000) { exists("request-withdraw") }
         rule.onNodeWithTag("request-withdraw").performScrollTo().performClick()
@@ -70,7 +71,7 @@ class RequestAnswerDialogTest {
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
         fake.on("POST", withdraw, FakeAnswer.problem(409, "VERSION_CONFLICT"))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.me), "m1")
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.me), appScope(), "m1")
         rule.setOmni { MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {}) }
         rule.waitUntil(5_000) { exists("request-withdraw") }
         rule.onNodeWithTag("request-withdraw").performScrollTo().performClick()

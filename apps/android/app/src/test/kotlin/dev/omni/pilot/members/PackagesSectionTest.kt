@@ -19,6 +19,7 @@ import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
@@ -58,7 +59,7 @@ class PackagesSectionTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", packagesPath, page(packages))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1", today = { today })
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1", today = { today })
         rule.setOmni {
             dec15 = dateText(LocalDate.of(2026, 12, 15))
             MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})

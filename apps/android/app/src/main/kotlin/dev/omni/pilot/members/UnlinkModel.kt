@@ -14,6 +14,7 @@ import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +47,7 @@ private const val REASON_CHARS = 500
 class UnlinkModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     private val member: () -> Member,
     private val onConflict: suspend () -> Unit = {},
     private val newKey: () -> String = ::newIdempotencyKey,
@@ -53,6 +55,14 @@ class UnlinkModel(
     private val _state = MutableStateFlow(UnlinkState())
     val state: StateFlow<UnlinkState> = _state.asStateFlow()
     private val sending = Mutex()
+
+    private val submission = Submission(scope) { confirm() }
+
+    /** True once the write is done; the window closes from it. */
+    val done: StateFlow<Boolean> get() = submission.done
+
+    /** Starts [confirm] on the app scope, so the write is announced even if the window has gone. */
+    fun submit() = submission.submit()
     private var key: String = newKey()
 
     /** True once the member has no couple any more (someone else unlinked it): the window closes. */

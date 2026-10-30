@@ -19,6 +19,7 @@ import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
@@ -52,7 +53,7 @@ class CoupleRequestRowTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1")
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
         rule.setOmni {
             expiryWords = dateText(LocalDate.of(2026, 11, 9))
             MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})

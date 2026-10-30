@@ -12,6 +12,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -42,7 +43,7 @@ class SeriesFormViewModelTest {
     }
 
     private fun vm(role: ActingRole = ActingRole.trainer, seriesId: String? = null) =
-        SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1", seriesId)
+        SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1", seriesId)
 
     private fun posted(method: String = "POST", path: String = StandingFixtures.SERIES, i: Int = 0): JsonObject =
         Json.parseToJsonElement(fake.requestsTo(method, path)[i].body).jsonObject

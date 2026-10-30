@@ -10,6 +10,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import okio.Buffer
 
 /** One request the fake saw; [path] is relative to `/api/v1`. */
@@ -33,6 +35,21 @@ sealed interface Answer {
     }
 }
 
+/** A held route: [reached] opens when a request is in, [release] lets its answer out (it is never left blocked for ever). */
+class Hold {
+    private val reached = CountDownLatch(1)
+    private val release = CountDownLatch(1)
+
+    val isReached: Boolean get() = reached.count == 0L
+
+    fun release() = release.countDown()
+
+    internal fun arrive() {
+        reached.countDown()
+        release.await(30, TimeUnit.SECONDS)
+    }
+}
+
 /**
  * A programmable stand-in for the server: an [ApiClient] whose OkHttp client answers from per-route queues, so the
  * real call layer (headers, bodies, idempotency keys, problem decoding) is exercised without a socket. Answers are
@@ -44,6 +61,7 @@ class FakeApi {
     private val recorded = mutableListOf<Recorded>()
     private val queues = mutableMapOf<String, ArrayDeque<Answer>>()
     private val handlers = mutableMapOf<String, (Recorded) -> Answer>()
+    private val holds = mutableMapOf<String, Hold>()
 
     /** Set by a test that wants the session-ending hook of the real app wiring. */
     @Volatile var onProblem: (ApiProblem) -> Unit = {}
@@ -60,6 +78,9 @@ class FakeApi {
     fun on(method: String, path: String, handler: (Recorded) -> Answer) {
         synchronized(lock) { handlers[key(method, path)] = handler }
     }
+
+    /** The next request to the route is recorded, then waits (outside the lock) until the returned [Hold] is released. */
+    fun hold(method: String, path: String): Hold = Hold().also { synchronized(lock) { holds[key(method, path)] = it } }
 
     fun requestsTo(method: String, path: String): List<Recorded> = requests.filter { it.method == method && it.path == path }
 
@@ -80,7 +101,9 @@ class FakeApi {
         val req = chain.request()
         val body = req.body?.let { b -> Buffer().also { b.writeTo(it) }.readUtf8() }.orEmpty()
         val path = req.url.encodedPath.removePrefix("/api/v1")
-        when (val answer = answerFor(Recorded(req.method, path, req.headers, body, req.url.encodedQuery.orEmpty()))) {
+        val answered = answerFor(Recorded(req.method, path, req.headers, body, req.url.encodedQuery.orEmpty()))
+        synchronized(lock) { holds["${req.method} $path"] }?.arrive()
+        when (val answer = answered) {
             Answer.NetworkFailure -> throw IOException("simulated network failure")
             is Answer.Reply -> Response.Builder()
                 .request(req)

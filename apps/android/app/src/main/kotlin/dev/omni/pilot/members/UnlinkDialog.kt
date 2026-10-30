@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -28,7 +27,6 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
-import kotlinx.coroutines.launch
 
 /**
  * The unlink window (port of `UnlinkSheet.tsx`, a centred pop-up, ruling 5): the partner, a required reason, and a danger
@@ -40,13 +38,14 @@ fun UnlinkDialog(model: UnlinkModel, member: Member, onDone: () -> Unit, onDismi
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
-    val scope = rememberCoroutineScope()
+    val done by model.done.collectAsState()
+    LaunchedEffect(done) { if (done) onDone() }
     val reasonFocus = remember { FocusRequester() }
     LaunchedEffect(model) { model.load() }
     LaunchedEffect(s.focusTick) {
         if (s.focusTick > 0 && s.reasonError) runCatching { reasonFocus.requestFocus() }
     }
-    OmniDialog(title = str(K.UNLINK_ACTION), onDismiss = onDismiss, testTag = "unlink-dialog") {
+    OmniDialog(title = str(K.UNLINK_ACTION), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "unlink-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("unlink-error")) }
             s.loadError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("unlink-load-error")) }
@@ -65,7 +64,7 @@ fun UnlinkDialog(model: UnlinkModel, member: Member, onDone: () -> Unit, onDismi
             )
             OmniButton(
                 str(K.UNLINK_CONFIRM),
-                onClick = { scope.launch { if (model.confirm()) onDone() } },
+                onClick = model::submit,
                 variant = ButtonVariant.Danger, enabled = s.version != null,
                 busy = s.busy, modifier = Modifier.testTag("unlink-confirm"),
             )

@@ -8,6 +8,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -42,7 +43,7 @@ class ReassignModelTest {
     )
 
     private fun model(member: () -> Member = { MemberPageFixtures.member() }) =
-        ReassignModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), member, all, { conflicts++ })
+        ReassignModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), member, all, { conflicts++ })
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
 

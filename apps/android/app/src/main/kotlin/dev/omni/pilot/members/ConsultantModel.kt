@@ -10,6 +10,7 @@ import dev.omni.pilot.api.reassignConsultant
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Changing the member assigned consultant (port of `ConsultantSheet.tsx`, D245): an enabled consultant other than the
@@ -18,11 +19,12 @@ import dev.omni.pilot.ui.Feedback
 class ConsultantModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     member: () -> Member,
     private val providers: List<Provider>,
     onConflict: suspend () -> Unit,
     newKey: () -> String = defaultKey,
-) : AssignModel(member, onConflict, newKey) {
+) : AssignModel(scope, member, onConflict, newKey) {
     val consultants: List<Provider>
         get() = candidates(providers, ProviderProviderProfileKind.CONSULTANT, member().assigned_consultant?.staff_id)
 

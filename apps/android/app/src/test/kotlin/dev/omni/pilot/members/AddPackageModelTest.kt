@@ -9,6 +9,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -39,7 +40,7 @@ class AddPackageModelTest {
         trainers: List<Provider> = emptyList(),
         role: ActingRole = ActingRole.manager,
     ) = AddPackageModel(
-        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), member, kind, trainers, { conflicts++ }, today = today,
+        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), member, kind, trainers, { conflicts++ }, today = today,
     )
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject

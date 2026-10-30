@@ -18,6 +18,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +61,7 @@ private const val PRICE_CHARS = 9
 class AddPackageModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     private val member: () -> Member,
     initialKind: String,
     val trainers: List<Provider>,
@@ -71,6 +73,14 @@ class AddPackageModel(
     val state: StateFlow<AddPackageState> = _state.asStateFlow()
     private val sending = Mutex()
     private var key: String = newKey()
+
+    private val submission = Submission(scope) { confirm() }
+
+    /** True once the write is done; the window closes from it. */
+    val done: StateFlow<Boolean> get() = submission.done
+
+    /** Starts [confirm] on the app scope, so the write is announced even if the window has gone. */
+    fun submit() = submission.submit()
 
     /** The kind the window was opened from; couples can only be chosen when it opened from personal. */
     private val openedFrom = initialKind

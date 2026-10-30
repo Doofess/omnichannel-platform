@@ -116,8 +116,11 @@ fun NavController.openAppointment(id: String) {
 /** Switches to the Appointments tab and opens one member's page on top of it. */
 fun NavController.openMember(id: String) {
     openTab(Tab.Appointments)
-    navigate("appointments/member/${android.net.Uri.encode(id)}")
+    navigate("appointments/member/${android.net.Uri.encode(id)}") { launchSingleTop = true }
 }
+
+/** Opens the members list; a second tap while it is open does not push another. */
+fun NavController.openMembers() = navigate(MEMBERS) { launchSingleTop = true }
 
 /** The booking page with [memberId] already chosen. */
 fun bookForMember(memberId: String): String = "appointments/book?member=${android.net.Uri.encode(memberId)}"
@@ -140,7 +143,7 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
             vm,
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
-            onMembers = { nav.navigate(MEMBERS) },
+            onMembers = { nav.openMembers() },
         )
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -27,7 +26,6 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
-import kotlinx.coroutines.launch
 
 /**
  * The change-trainer window (port of `ReassignSheet.tsx`, a centred pop-up, D124, D244). [onDone] closes it after the
@@ -74,12 +72,13 @@ internal fun AssignDialog(
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
-    val scope = rememberCoroutineScope()
+    val done by model.done.collectAsState()
+    LaunchedEffect(done) { if (done) onDone() }
     val reasonFocus = remember { FocusRequester() }
     LaunchedEffect(s.focusTick) {
         if (s.focusTick > 0 && s.reasonError) runCatching { reasonFocus.requestFocus() }
     }
-    OmniDialog(title = str(title), onDismiss = onDismiss, testTag = "$prefix-dialog") {
+    OmniDialog(title = str(title), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "$prefix-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("$prefix-error")) }
             Text(str(choose), color = c.text)
@@ -96,7 +95,7 @@ internal fun AssignDialog(
             notes()
             OmniButton(
                 str(confirm),
-                onClick = { scope.launch { if (model.confirm() != null) onDone() } },
+                onClick = model::submit,
                 busy = s.busy, modifier = Modifier.testTag("$prefix-confirm"),
             )
         }

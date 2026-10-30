@@ -8,6 +8,7 @@ import dev.omni.pilot.api.model.ProviderProviderProfileKind
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.onboarding.errorRef
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,6 +46,7 @@ internal val defaultKey: () -> String = ::newIdempotencyKey
  * without a pick or a reason shows a red line and sends nothing.
  */
 abstract class AssignModel(
+    scope: CoroutineScope,
     protected val member: () -> Member,
     private val onConflict: suspend () -> Unit,
     private val newKey: () -> String,
@@ -52,6 +54,13 @@ abstract class AssignModel(
     private val _state = MutableStateFlow(AssignState())
     val state: StateFlow<AssignState> = _state.asStateFlow()
     private val sending = Mutex()
+    private val submission = Submission(scope) { confirm() != null }
+
+    /** True once the write is done; the window closes from it. */
+    val done: StateFlow<Boolean> get() = submission.done
+
+    /** Starts [confirm] on the app scope, so the write is announced even if the window has gone. */
+    fun submit() = submission.submit()
     private var key: String = newKey()
 
     /** The choices on offer. */

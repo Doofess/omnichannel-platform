@@ -10,6 +10,7 @@ import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -34,7 +35,7 @@ class MemberPageViewModelTest {
     }
 
     private fun vm(role: ActingRole = ActingRole.manager) =
-        MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1")
+        MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
 
     @Test fun `reads the member and twenty upcoming`() = runBlocking {
         program()

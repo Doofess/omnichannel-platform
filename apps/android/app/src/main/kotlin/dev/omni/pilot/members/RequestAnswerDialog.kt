@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -21,7 +21,6 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
-import kotlinx.coroutines.launch
 
 /**
  * The question before a desk answer or a withdraw (port of the desktop `RequestDialog`, D278), a centred pop-up. The title
@@ -34,14 +33,15 @@ fun RequestAnswerDialog(model: RequestAnswerModel, member: Member, onDone: () ->
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
-    val scope = rememberCoroutineScope()
+    val done by model.done.collectAsState()
+    LaunchedEffect(done) { if (done) onDone() }
     val request = model.shown ?: return
     val action = model.action
     val label = when (action) {
         is RequestAction.Desk -> str(if (action.answer == "confirm") K.PARTNER_DESK_CONFIRM else K.PARTNER_DESK_DECLINE, "name" to action.name)
         RequestAction.Withdraw -> str(K.PARTNER_WITHDRAW)
     }
-    OmniDialog(title = label, onDismiss = onDismiss, testTag = "request-dialog") {
+    OmniDialog(title = label, onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "request-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("request-error")) }
             Text(
@@ -50,11 +50,11 @@ fun RequestAnswerDialog(model: RequestAnswerModel, member: Member, onDone: () ->
             )
             OmniButton(
                 label,
-                onClick = { scope.launch { if (model.confirm()) onDone() } },
+                onClick = model::submit,
                 variant = if (action is RequestAction.Withdraw) ButtonVariant.Danger else ButtonVariant.Primary,
                 busy = s.busy, enabled = !s.closed && model.request != null, modifier = Modifier.testTag("request-confirm"),
             )
-            OmniButton(str(K.COMMON_BACK), onClick = onDismiss, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("request-back"))
+            OmniButton(str(K.COMMON_BACK), onClick = onDismiss, variant = ButtonVariant.Quiet, enabled = !s.busy, modifier = Modifier.testTag("request-back"))
         }
     }
 }

@@ -15,6 +15,7 @@ import dev.omni.pilot.api.stopSeries
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +48,7 @@ private const val REASON_CHARS = 500
 class StopSeriesModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     private val profileId: String,
     private val series: () -> StandingSeries?,
     private val onConflict: suspend () -> Unit = {},
@@ -55,6 +57,14 @@ class StopSeriesModel(
     private val _state = MutableStateFlow(StopSeriesState())
     val state: StateFlow<StopSeriesState> = _state.asStateFlow()
     private val sending = Mutex()
+
+    private val submission = Submission(scope) { confirm() }
+
+    /** True once the write is done; the window closes from it. */
+    val done: StateFlow<Boolean> get() = submission.done
+
+    /** Starts [confirm] on the app scope, so the write is announced even if the window has gone. */
+    fun submit() = submission.submit()
     private var key: String = newKey()
 
     /** Whether the viewer is a manager (who must give a reason). */
