@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -38,6 +39,7 @@ import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.pressable
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /** Copy about the member uses the member's own form of address (D149, D152). */
 @Composable
@@ -47,7 +49,7 @@ private fun about(member: Member, key: String, vararg args: Pair<String, Any>): 
 /**
  * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
  * upcoming appointments, then Book. A failed read shows [Banner] `member-error` and nothing else. The credit section
- * (Task 4), the windows (Tasks 5 and 6) and the standing times (Task 8) come later; [onReassign], [onConsultant],
+ * (packages, with the add and extend windows), the windows (Tasks 5 and 6) and the standing times (Task 8) come later; [onReassign], [onConsultant],
  * [onLink] and [onUnlink] are where they attach.
  * Tags: `member-page`, `member-error`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
  * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
@@ -71,6 +73,7 @@ fun MemberPageScreen(
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(vm) { vm.watch() }
 
+    val scope = rememberCoroutineScope()
     Screen(title = str(K.MEMBERS_TITLE), modifier = modifier.testTag("member-page")) {
         val error = state.error
         val member = state.member
@@ -79,6 +82,11 @@ fun MemberPageScreen(
             Banner(resolveError(error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error"))
         } else if (member != null && gates != null) {
             StateSection(member)
+            PackagesSection(
+                member, state.packages, gates,
+                onAdd = { kind -> scope.launch { vm.openAddPackage(kind) } },
+                onExtend = vm::openExtendExpiry,
+            )
             TrainerSection(member, gates, onReassign, onConsultant)
             PartnerSection(member, gates, onOpenMember, onLink, onUnlink)
             UpcomingSection(state.upcoming, onOpenAppointment)
@@ -86,6 +94,8 @@ fun MemberPageScreen(
                 OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = onBook, modifier = Modifier.testTag("member-book"))
             }
         }
+        // Outside the branches above: a refresh that fails must not tear down an open window or what was typed in it.
+        PackageWindows(vm)
     }
 }
 

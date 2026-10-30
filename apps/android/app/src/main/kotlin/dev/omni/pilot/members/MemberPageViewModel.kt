@@ -8,10 +8,15 @@ import dev.omni.pilot.api.member
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.Package
+import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.api.model.ProviderProviderProfileKind
 import dev.omni.pilot.api.packages
+import dev.omni.pilot.api.providers
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.onboarding.errorRef
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +44,13 @@ data class MemberPageState(
     val error: String? = null,
 )
 
+/** The centred window open over the page, with the model that holds its input (so a refresh of the page cannot drop it). */
+sealed interface PackageWindow {
+    data class Add(val model: AddPackageModel) : PackageWindow
+
+    data class Extend(val model: ExtendExpiryModel) : PackageWindow
+}
+
 /**
  * Port of `MemberPage.tsx` and `useMember.ts`: the member, the packages (only when a credit is set) and the next twenty
  * appointments. Reads run in that order; a failure anywhere shows the error and leaves the next [load] to try again.
@@ -47,6 +59,7 @@ class MemberPageViewModel(
     private val api: ApiClient,
     private val acting: ActingContext,
     private val memberId: String,
+    private val today: () -> LocalDate = { JerusalemTime.today() },
 ) {
     private val role: ActingRole = acting.role
     private val _state = MutableStateFlow(MemberPageState())
@@ -103,6 +116,52 @@ class MemberPageViewModel(
     /** Reads again whenever this member changes. Runs until cancelled. */
     suspend fun watch() {
         MemberChanges.events.filter { it == memberId }.collect { reload() }
+    }
+
+    private val _window = MutableStateFlow<PackageWindow?>(null)
+
+    /**
+     * The add or extend window that is open, if any. The page holds it here and not in a composable, so a refresh that
+     * fails and swaps the page for the error banner does not lose what was typed.
+     */
+    val packageWindow: StateFlow<PackageWindow?> = _window.asStateFlow()
+
+    /**
+     * Opens the add-package window for [kind]. A personal package for a member with no trainer first reads the enabled
+     * trainers; if that read fails the window still opens and shows the failure.
+     */
+    suspend fun openAddPackage(kind: String) {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        var trainers: List<Provider> = emptyList()
+        var failure: String? = null
+        if (kind == "personal" && member.assigned_trainer == null) {
+            try {
+                trainers = api.providers(acting.branchId, role, kind = "trainer").filter { p ->
+                    p.provider_profiles.any { it.kind == ProviderProviderProfileKind.TRAINER && it.enabled }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = errorRef(e)
+            }
+        }
+        if (_window.value != null) return
+        val model = AddPackageModel(api, acting, { _state.value.member ?: member }, kind, trainers, { reload() }, today = today())
+        failure?.let(model::showError)
+        _window.value = PackageWindow.Add(model)
+    }
+
+    /** Opens the extend-expiry window for the package [packageId] of this page's list. */
+    fun openExtendExpiry(packageId: String) {
+        if (_window.value != null) return
+        val model = ExtendExpiryModel(api, acting, memberId, { _state.value.packages?.firstOrNull { it.id == packageId } }, { reload() })
+        if (model.gone) return
+        _window.value = PackageWindow.Extend(model)
+    }
+
+    fun closePackageWindow() {
+        _window.value = null
     }
 
     private fun hasCredit(m: Member) = m.credit != null || m.couples_credit != null || m.counselling_credit != null
