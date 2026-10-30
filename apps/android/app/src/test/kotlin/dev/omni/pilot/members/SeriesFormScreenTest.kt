@@ -1,6 +1,11 @@
 package dev.omni.pilot.members
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -94,5 +100,27 @@ class SeriesFormScreenTest {
         rule.waitUntil(5_000) { exists("series-rows-error") }
         rule.onNodeWithTag("series-rows-error").assertTextContains(hebrew(K.STANDING_ROWS_INCOMPLETE))
         assertTrue(fake.requestsTo("POST", StandingFixtures.SERIES).isEmpty())
+    }
+
+    @Test fun `save is disabled when the member's trainer has no trainer profile`() {
+        fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(MemberPageFixtures.json()))
+        StandingFixtures.program(fake)
+        fake.on("GET", StandingFixtures.PROVIDERS, MemberFixtures.page(listOf(StaffFixtures.providerJson("s1", "consultant"))))
+        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.trainer, MemberFixtures.me), "m1", null)
+        rule.setOmni { SeriesFormScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("slot-0") }
+        rule.onNodeWithTag("slot-0-day-1").performScrollTo().performClick()
+        rule.onNodeWithTag("series-save").performScrollTo().assertIsNotEnabled().performClick()
+        assertTrue(fake.requests.none { it.method == "POST" })
+        assertFalse(vm.state.value.hasProfile)
+    }
+
+    @Test fun `the time list opens at the current time and marks it`() {
+        show(ActingRole.trainer, MemberPageFixtures.json(), "sr1", StandingFixtures.seriesJson(slots = listOf(StandingFixtures.slot(time = "21:00"))))
+        rule.onNodeWithTag("slot-0-time").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("time-dialog") }
+        rule.onNodeWithTag("time-21:00").assertIsDisplayed().assertIsSelected()
+        rule.onNodeWithTag("time-06:00").assertIsNotDisplayed()
+        rule.onNodeWithTag("time-20:30").assertIsNotSelected()
     }
 }

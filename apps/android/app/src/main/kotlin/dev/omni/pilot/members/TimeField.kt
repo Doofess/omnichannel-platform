@@ -3,6 +3,13 @@ package dev.omni.pilot.members
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -17,7 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,10 +80,12 @@ fun TimeField(value: String?, onPick: (String) -> Unit, label: String, testTag: 
     }
     if (open) {
         OmniDialog(title = str(K.STANDING_START_TIME), onDismiss = { open = false }, testTag = "time-dialog") {
-            val optionPx = with(LocalDensity.current) { OPTION_HEIGHT.roundToPx() }
-            val scroll = rememberScrollState()
+            val density = LocalDensity.current
+            val optionPx = with(density) { OPTION_HEIGHT.roundToPx() }
+            val maxScroll = (Standing.GRID.size * optionPx - with(density) { LIST_HEIGHT.roundToPx() }).coerceAtLeast(0)
             val current = Standing.GRID.indexOf(value).coerceAtLeast(0)
-            LaunchedEffect(Unit) { scroll.scrollTo((current - OPTIONS_ABOVE).coerceAtLeast(0) * optionPx) }
+            // Opens on the current time (a couple of options above it stay in view); no effect, so the first frame is right.
+            val scroll = rememberScrollState(initial = ((current - OPTIONS_ABOVE).coerceAtLeast(0) * optionPx).coerceAtMost(maxScroll))
             // A fixed-height scrolling column: the dialog's own column scrolls too, so a lazy list cannot be nested here.
             Column(Modifier.fillMaxWidth().height(LIST_HEIGHT).verticalScroll(scroll).selectableGroup()) {
                 for (t in Standing.GRID) {
@@ -89,8 +97,13 @@ fun TimeField(value: String?, onPick: (String) -> Unit, label: String, testTag: 
                             .testTag("time-$t"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // The mark is a silent icon: the selected semantics already say it, so it is not read aloud twice.
+                        Box(Modifier.size(24.dp)) {
+                            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = c.text)
+                        }
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            (if (selected) "✓ " else "") + t, color = c.text,
+                            t, color = c.text,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             style = TextStyle(textDirection = TextDirection.Ltr),
                         )

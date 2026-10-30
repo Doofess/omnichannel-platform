@@ -58,9 +58,13 @@ data class SeriesFormState(
     val waiting: Boolean = false,
     val focusTick: Int = 0,
     val existing: StandingSeries? = null,
+    val hasProfile: Boolean = false,
 ) {
     /** The length of [row]: its own, or the type's default clamped. */
     fun minutesOf(row: SlotRow): Int = row.minutes ?: Standing.clampMinutes(chosenType?.default_duration_minutes ?: 60)
+
+    /** Whether a save can be sent: a type, the trainer's profile and (for an edit) the stored series. */
+    fun ready(editing: Boolean): Boolean = chosenType != null && hasProfile && (!editing || existing != null)
 
     val complete: Boolean get() = rows.isNotEmpty() && rows.all { it.weekday != null && it.time != null }
 }
@@ -118,7 +122,7 @@ class SeriesFormViewModel(
             _state.update { s ->
                 val rows = if (existing != null && !seeded) existing.slots.map { SlotRow(it.weekday, it.local_time, it.duration_minutes) } else s.rows
                 seeded = seeded || existing != null
-                derive(s.copy(member = member, allowed = true, existing = existing, rows = rows, waiting = false, loadError = null), member)
+                derive(s.copy(member = member, allowed = true, existing = existing, hasProfile = profileId != null, rows = rows, waiting = false, loadError = null), member)
             }
         } catch (e: CancellationException) {
             throw e

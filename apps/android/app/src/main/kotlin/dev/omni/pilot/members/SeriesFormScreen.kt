@@ -134,7 +134,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                 OmniButton(
                     str(K.STANDING_SAVE),
                     onClick = { scope.launch { vm.save() } },
-                    enabled = s.chosenType != null && (!vm.editing || s.existing != null),
+                    enabled = s.ready(vm.editing),
                     busy = s.busy, modifier = Modifier.testTag("series-save"),
                 )
             }
