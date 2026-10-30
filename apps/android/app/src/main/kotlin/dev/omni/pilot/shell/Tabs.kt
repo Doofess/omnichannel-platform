@@ -113,10 +113,16 @@ fun NavController.openAppointment(id: String) {
     navigate("appointments/${android.net.Uri.encode(id)}")
 }
 
-/** Switches to the Appointments tab and opens one member's page on top of it. */
+/**
+ * Switches to the Appointments tab and opens one member's page on top of it. A second call for the page already on top
+ * (a double tap) does nothing. It is not `launchSingleTop`: for another member that reuses the top entry, and with it the
+ * retained page model keyed by the entry id, so the new member would show the old member's page.
+ */
 fun NavController.openMember(id: String) {
     openTab(Tab.Appointments)
-    navigate("appointments/member/${android.net.Uri.encode(id)}") { launchSingleTop = true }
+    val top = currentBackStackEntry
+    if (top?.destination?.route == MEMBER && top.arguments?.getString("id") == id) return
+    navigate("appointments/member/${android.net.Uri.encode(id)}")
 }
 
 /** Opens the members list; a second tap while it is open does not push another. */

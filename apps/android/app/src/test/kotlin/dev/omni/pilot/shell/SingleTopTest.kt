@@ -7,6 +7,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +49,19 @@ class SingleTopTest {
         rule.runOnUiThread { nav.navigate(Tab.Appointments.key); nav.openMembers(); nav.openMembers() }
         rule.waitForIdle()
         assertEquals(1, nav.count(MEMBERS))
+    }
+
+    @Test fun `opening another member gives that member its own entry`() {
+        val nav = host()
+        rule.runOnUiThread { nav.openMember("m1") }
+        rule.waitForIdle()
+        val first = nav.currentBackStackEntry!!
+        rule.runOnUiThread { nav.openMember("m2") }
+        rule.waitForIdle()
+        val second = nav.currentBackStackEntry!!
+        assertEquals("m2", second.arguments?.getString("id"))
+        // The retained page model is keyed by the entry id: a reused id would hand m2 the page model of m1.
+        assertNotEquals(first.id, second.id)
     }
 
     @Test fun `a partner link still pushes the other member's page`() {
