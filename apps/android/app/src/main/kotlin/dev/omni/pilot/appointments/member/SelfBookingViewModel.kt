@@ -94,7 +94,11 @@ class SelfBookingViewModel(
      * (the screen left while it was out) or fails runs again next time, one after a success does nothing.
      */
     suspend fun load() {
-        if (loadedOnce) return
+        if (loadedOnce) {
+            // Keeps the choices; only a workouts read that was cut off is made again.
+            if (_state.value.workoutsLeft == null) readWorkouts()
+            return
+        }
         val first = today()
         val days = List(SELF_BOOKING_DAYS) { first.plusDays(it.toLong()) }
         _state.value = SelfBookingState(days = days, shown = first)
@@ -109,9 +113,9 @@ class SelfBookingViewModel(
                 return
             }
             _state.update { it.copy(provider = provider, type = type) }
-            val read = readTimes(jump = true)
+            // The times are on show (and can be chosen) from here, so the latch closes before the workouts are read.
+            loadedOnce = readTimes(jump = true)
             readWorkouts()
-            loadedOnce = read
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

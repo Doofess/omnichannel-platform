@@ -22,6 +22,9 @@ import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -127,5 +130,41 @@ class SelfBookingScreenTest {
         val post = fake.requestsTo("POST", "/branches/b1/appointments").single()
         assertEquals("k1", post.headers["idempotency-key"])
         assertTrue(post.body, mon9 in post.body)
+    }
+
+    @Test fun `a rotation while the workouts are read keeps the chosen time and the key`() {
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type())))
+        fake.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10)))))
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val reads = AtomicInteger()
+        fake.on("GET", "/branches/b1/members/m1") {
+            // The first workouts read is still out when the screen is disposed.
+            if (reads.incrementAndGet() == 1) {
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+            Answer.ok(MemberFixtures.member())
+        }
+        fake.on("POST", "/branches/b1/appointments", Answer.ok(MemberFixtures.appointment("a9")))
+        var n = 0
+        val vm = SelfBookingViewModel(fake.api, MemberFixtures.acting(fake), newKey = { "k${++n}" }, today = { MemberFixtures.today })
+        val shown = mutableStateOf(true)
+        rule.setOmni { if (shown.value) SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("time-$mon9")).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("book-open").performClick()
+        rule.onNodeWithTag("book-dialog").assertIsDisplayed()
+        shown.value = false
+        rule.waitForIdle()
+        shown.value = true
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("book-confirm").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/appointments").isNotEmpty() }
+        assertEquals("k1", fake.requestsTo("POST", "/branches/b1/appointments").single().headers["idempotency-key"])
+        release.countDown()
     }
 }

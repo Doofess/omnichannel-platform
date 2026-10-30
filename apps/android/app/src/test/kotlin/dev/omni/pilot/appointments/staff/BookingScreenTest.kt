@@ -20,6 +20,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertTrue
+import androidx.compose.runtime.mutableStateOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,5 +133,38 @@ class BookingScreenTest {
         rule.waitUntil(5_000) { !exists("time-$mon9") && exists("time-$mon9half") }
         assertTrue(!exists("book-open"))
         assertTrue(!exists("book-dialog"))
+    }
+
+    @Test fun `a rotation while paging the week reads the times again`() {
+        serveLists()
+        val calls = AtomicInteger()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        fake.on("GET", "/branches/b1/availability") {
+            when (calls.incrementAndGet()) {
+                1 -> Answer.ok(MemberFixtures.availability(listOf(start(mon9))))
+                2 -> {
+                    // The next week's read is still out when the screen is disposed.
+                    entered.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                    Answer.ok(MemberFixtures.availability(listOf(start(nextMon9))))
+                }
+                else -> Answer.ok(MemberFixtures.availability(listOf(start(nextMon9))))
+            }
+        }
+        val vm = manager()
+        val shown = mutableStateOf(true)
+        rule.setOmni { if (shown.value) BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        rule.onNodeWithTag("week-header-next").performClick()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        // A rotation disposes the composition (cancelling the read) and sets it again over the same model.
+        shown.value = false
+        rule.waitForIdle()
+        shown.value = true
+        rule.waitForIdle()
+        // The cut-off read is answered now (to nobody); the fake serves one request at a time.
+        release.countDown()
+        rule.waitUntil(5_000) { exists("time-$nextMon9") }
     }
 }

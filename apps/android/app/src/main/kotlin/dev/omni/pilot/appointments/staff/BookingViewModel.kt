@@ -180,10 +180,14 @@ class BookingViewModel(
     /**
      * Reads the types and providers, settles type and provider, then the week's times and the first member list. Runs to
      * the end once: a call that is cancelled (the screen left while it was out) or fails runs again next time, one after
-     * a success does nothing.
+     * a success keeps every choice and only reads the times again when a read of them was cut off (a rotation while
+     * paging the week).
      */
     suspend fun load() {
-        if (loadedOnce) return
+        if (loadedOnce) {
+            if (!_state.value.timesLoaded) readTimes()
+            return
+        }
         try {
             ownStaffId = acting.ownStaffId()
             allTypes = api.appointmentTypes(acting.branchId, role)
