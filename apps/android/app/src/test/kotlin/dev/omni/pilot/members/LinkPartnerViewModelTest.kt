@@ -11,6 +11,7 @@ import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -48,7 +49,7 @@ class LinkPartnerViewModelTest {
     private fun vm(): LinkPartnerViewModel {
         fake.on("GET", "$members/m1", FakeAnswer.ok(MemberPageFixtures.json()))
         fake.on("GET", members, page(listOf(MemberFixtures.member())))
-        return LinkPartnerViewModel(fake.api, acting(), "m1", debounceMs = 0)
+        return LinkPartnerViewModel(fake.api, acting(), appScope(), "m1", debounceMs = 0)
     }
 
     @Test fun `narrows the search to the member's trainer`() = runBlocking {
@@ -115,7 +116,7 @@ class LinkPartnerViewModelTest {
         val pageVm = MemberPageViewModel(fake.api, acting(), dev.omni.pilot.testing.appScope(), "m1")
         pageVm.load()
         assertNull(pageVm.state.value.member!!.open_couple_request)
-        val link = LinkPartnerViewModel(fake.api, acting(), "m1", debounceMs = 0)
+        val link = LinkPartnerViewModel(fake.api, acting(), appScope(), "m1", debounceMs = 0)
         // The link screen reads the member too, so serve the same answer again for it.
         fake.on("GET", "$members/m1", FakeAnswer.ok(MemberPageFixtures.json()), FakeAnswer.ok(MemberPageFixtures.json(request = request)))
         link.load()

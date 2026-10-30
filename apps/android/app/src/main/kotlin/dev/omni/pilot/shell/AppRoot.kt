@@ -108,7 +108,7 @@ class AppServices(
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun members(acting: ActingContext) = MembersViewModel(api, acting)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
-    fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, id)
+    fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)

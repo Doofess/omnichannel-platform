@@ -1,5 +1,6 @@
 package dev.omni.pilot.members
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +50,11 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
     val scope = rememberCoroutineScope()
+    val done by vm.done.collectAsState()
     LaunchedEffect(vm) { vm.load() }
+    LaunchedEffect(done) { if (done) onDone() }
+    // Leaving mid-send would not lose the request (it runs on the app scope), but the screen stays until it is answered.
+    BackHandler(enabled = state.busy) {}
 
     Screen(title = str(K.PARTNER_LINK), modifier = modifier.testTag("link-screen")) {
         val member = state.member
@@ -87,7 +92,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
         }
         val picked = state.picked
         if (member != null && picked != null) {
-            OmniDialog(title = str(K.PARTNER_LINK), onDismiss = vm::dismiss, testTag = "link-dialog") {
+            OmniDialog(title = str(K.PARTNER_LINK), onDismiss = vm::dismiss, dismissEnabled = !state.busy, testTag = "link-dialog") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     state.windowError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("link-error")) }
                     Text(
@@ -97,7 +102,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
                     Text(str(K.PARTNER_WINDOW), color = c.text, modifier = Modifier.testTag("link-window"))
                     OmniButton(
                         str(K.PARTNER_CONFIRM),
-                        onClick = { scope.launch { if (vm.confirm()) onDone() } },
+                        onClick = vm::submit,
                         busy = state.busy, modifier = Modifier.testTag("link-confirm"),
                     )
                 }

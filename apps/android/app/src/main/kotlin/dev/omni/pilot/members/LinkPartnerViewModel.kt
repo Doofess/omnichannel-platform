@@ -17,6 +17,7 @@ import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.FeedbackLine
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,11 +46,13 @@ data class LinkPartnerState(
  * Linking a member with a partner (port of `LinkPartner.tsx`, ruling 4, D224, D241): the search is narrowed to the member's
  * own trainer, and a pick opens a confirm window that names both. Confirming sends a link request (both members then
  * confirm it, D278). The window is one intent: its key is made when it opens and reused for every retry after a dropped
- * connection; any answer from the server, or another pick, makes a new one.
+ * connection; any answer from the server, or another pick, makes a new one. The send runs on [scope], the app's, so a
+ * request the server may have taken is still announced after the screen has gone.
  */
 class LinkPartnerViewModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    scope: CoroutineScope,
     private val memberId: String,
     private val debounceMs: Long = 300,
     private val newKey: () -> String = ::newIdempotencyKey,
@@ -60,6 +63,13 @@ class LinkPartnerViewModel(
     private val gen = AtomicInteger()
     private val sending = Mutex()
     private var key: String = newKey()
+    private val submission = Submission(scope) { confirm() }
+
+    /** True once the request is sent; the screen goes back from it. */
+    val done: StateFlow<Boolean> get() = submission.done
+
+    /** Starts [confirm] on the app scope, so the request is announced even if the screen has gone. */
+    fun submit() = submission.submit()
 
     /** Reads the member, then the first page of candidates (only when the member has a trainer). */
     suspend fun load() {
