@@ -1099,3 +1099,15 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** plan 28. Merge the stack #29–#39 and this PR in order after 2026-11-01.
 
 **Branch/commit state:** `feat/android-appointments` at this docs commit, pushed, PR against `feat/android-foundation` (#39).
+
+## 2026-10-30 — Claude: issue #40, the booking form test pins its clock
+
+**Changed:** `apps/mobile/test/appointments/bookingForm.test.tsx`. The whole file now pins `Temporal.Now.instant` to Monday 2026-10-26 08:00 Asia/Jerusalem when it loads, before the module-level fixture day (`todayLocal() + 2`) is computed. The one-test `pinClock` helper is folded into that pin. Test-only; no app code changed.
+
+**Cause:** on a Friday or Saturday in Jerusalem the fixture day falls in next week, `BookingForm` moves the shown week to the first free day, and two tests then see an extra availability request and a "previous week" button (Codex's diagnosis, confirmed by reproducing it today).
+
+**Verification (Friday 2026-10-30, `C:\dev\omni-wt-android`):** before the fix, `npx jest test/appointments/bookingForm.test.tsx`: 2 failed, 56 passed. After: 58 passed; `npx tsc --noEmit -p .` in `apps/mobile` exit 0. The full mobile suite was not re-run; the spy lives in this one test file.
+
+**Next action:** the stacked PRs below #41 still carry the old test, so their CI fails on a Friday or Saturday; merge them from Sunday to Thursday.
+
+**Branch/commit state:** `feat/android-appointments`, pushed, PR #41.
