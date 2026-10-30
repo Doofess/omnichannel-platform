@@ -53,6 +53,7 @@ import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.members.LinkPartnerScreen
 import dev.omni.pilot.members.MemberPageScreen
 import dev.omni.pilot.members.MembersScreen
+import dev.omni.pilot.members.SeriesFormScreen
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.home.HomeScreen
@@ -290,7 +291,28 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         onOpenMember = { memberId -> nav.navigate("appointments/member/${android.net.Uri.encode(memberId)}") },
                         onBook = { nav.navigate(bookForMember(id)) },
                         onLink = { nav.navigate("appointments/link/${android.net.Uri.encode(id)}") },
+                        onStanding = { seriesId ->
+                            val base = "appointments/standing/${android.net.Uri.encode(id)}"
+                            nav.navigate(if (seriesId == null) base else "$base?series=${android.net.Uri.encode(seriesId)}")
+                        },
                     )
+                }
+            }
+            composable(
+                STANDING,
+                arguments = listOf(
+                    navArgument("memberId") { type = NavType.StringType },
+                    navArgument("series") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { backStack ->
+                val id = backStack.arguments?.getString("memberId")
+                val seriesId = backStack.arguments?.getString("series")
+                // Staff-only: it renders nothing under the member role.
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it never carries an old row, reason or key.
+                    val vm = services.retained("Home:seriesForm:${role.wire}:${backStack.id}") { services.seriesForm(acting, id, seriesId) }
+                    SeriesFormScreen(vm, onDone = { nav.popBackStack() })
                 }
             }
             composable(LINK, arguments = listOf(navArgument("memberId") { type = NavType.StringType })) { backStack ->

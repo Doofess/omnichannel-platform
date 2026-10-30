@@ -155,6 +155,13 @@ fun PackageWindows(vm: MemberPageViewModel) {
             LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
             if (!gone && member != null) UnlinkDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
         }
+        is PackageWindow.Stop -> {
+            // The model reads the page's series list, so reading state.standing here recomposes on every reload.
+            val standing = state.standing
+            val gone = standing == null || w.model.gone
+            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
+            if (!gone) StopSeriesDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+        }
         null -> {}
     }
 }

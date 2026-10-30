@@ -411,6 +411,7 @@ export const en = {
   'standing.slotTitle': 'Time {n}',
   'standing.addSlot': 'Add a time',
   'standing.removeSlot': 'Remove this time',
+  'standing.startTime': 'Start time',
   'standing.minutes': 'Length in minutes',
   'standing.minutesMore': 'Add 15 minutes',
   'standing.minutesLess': 'Remove 15 minutes',

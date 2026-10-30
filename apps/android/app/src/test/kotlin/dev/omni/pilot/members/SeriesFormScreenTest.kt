@@ -1,0 +1,98 @@
+package dev.omni.pilot.members
+
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import dev.omni.pilot.testing.Answer as FakeAnswer
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h800dp")
+class SeriesFormScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeApi()
+    private var done = 0
+
+    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun show(role: ActingRole = ActingRole.trainer, member: String = MemberPageFixtures.json(), seriesId: String? = null, vararg series: String): SeriesFormViewModel {
+        fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(member))
+        StandingFixtures.program(fake, *series)
+        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1", seriesId)
+        rule.setOmni { SeriesFormScreen(vm, onDone = { done++ }) }
+        rule.waitUntil(5_000) { exists("slot-0") || exists("series-noaccess") }
+        return vm
+    }
+
+    @Test fun `the time field opens a centred list of half-hour times and picks one`() {
+        val vm = show()
+        rule.onNodeWithTag("slot-0-time").assertTextContains("—")
+        rule.onNodeWithTag("slot-0-time").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("time-dialog") }
+        assertEquals(34, Standing.GRID.size)
+        for (t in Standing.GRID) assertTrue("missing $t", exists("time-$t"))
+        rule.onNodeWithTag("time-06:00").assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("time-19:00").performScrollTo().performClick()
+        rule.waitUntil(5_000) { !exists("time-dialog") }
+        rule.onNodeWithTag("slot-0-time").assertTextContains("19:00")
+        assertEquals("19:00", vm.state.value.rows[0].time)
+    }
+
+    @Test fun `no access reads in the member's form`() {
+        show(ActingRole.consultant, MemberPageFixtures.json(form = "feminine"))
+        val expected = Strings.tAbout(Form.feminine, K.STANDING_NO_ACCESS, StringContext(Lang.he, Form.slash))
+        rule.onNodeWithTag("series-noaccess").assertTextContains(expected)
+        assertTrue(expected.contains("המתאמנת"))
+        assertFalse(exists("slot-0"))
+        assertFalse(exists("series-save"))
+    }
+
+    @Test fun `an edit shows the fixed type and the booked choice and ends with the summary`() {
+        val written = StandingFixtures.written(
+            occurrences = listOf(StandingFixtures.occurrence("2026-11-08", outcome = "booked", appointment = "a1")),
+        )
+        fake.on("PUT", "${StandingFixtures.SERIES}/sr1", written)
+        show(ActingRole.trainer, MemberPageFixtures.json(), "sr1", StandingFixtures.seriesJson())
+        assertTrue(exists("series-type-fixed"))
+        assertFalse(exists("series-type-t1"))
+        rule.onNodeWithTag("slot-0-time").assertTextContains("19:00")
+        rule.onNodeWithTag("series-booked-keep").performScrollTo()
+        assertTrue(exists("series-booked-cancel"))
+        rule.onNodeWithTag("series-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("series-summary") }
+        rule.onNodeWithTag("series-summary-line-0").assertTextContains(hebrew(K.STANDING_SUMMARY_BOOKED_ONE), substring = true)
+        rule.onNodeWithTag("series-done").performScrollTo().performClick()
+        assertEquals(1, done)
+    }
+
+    @Test fun `an incomplete row shows the line under the slots`() {
+        show()
+        rule.onNodeWithTag("series-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("series-rows-error") }
+        rule.onNodeWithTag("series-rows-error").assertTextContains(hebrew(K.STANDING_ROWS_INCOMPLETE))
+        assertTrue(fake.requestsTo("POST", StandingFixtures.SERIES).isEmpty())
+    }
+}

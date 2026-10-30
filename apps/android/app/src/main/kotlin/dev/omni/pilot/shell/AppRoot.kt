@@ -39,6 +39,7 @@ import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.members.LinkPartnerViewModel
 import dev.omni.pilot.members.MemberPageViewModel
 import dev.omni.pilot.members.MembersViewModel
+import dev.omni.pilot.members.SeriesFormViewModel
 import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskPendingScreen
 import dev.omni.pilot.onboarding.DeskPendingViewModel
@@ -108,6 +109,7 @@ class AppServices(
     fun members(acting: ActingContext) = MembersViewModel(api, acting)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, id)
+    fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, memberId, seriesId)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
 

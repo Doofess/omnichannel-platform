@@ -50,11 +50,12 @@ private fun about(member: Member, key: String, vararg args: Pair<String, Any>): 
  * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
  * upcoming appointments, then Book. A failed read shows [Banner] `member-error` and nothing else. The credit section
  * (packages, with the add and extend windows), the trainer and consultant windows and the partner windows (the request
- * row's answer and withdraw questions, and unlink) are here; the standing times come later (Task 8). [onLink] opens the
- * link screen.
+ * row's answer and withdraw questions, and unlink) are here, and so are the standing times and their stop window (shown
+ * only when [MemberGates.canStand]). [onLink] opens the link screen; [onStanding] opens the series form for a series id
+ * (null: a new series).
  * Tags: `member-page`, `member-error`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
  * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
- * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-upcoming`,
+ * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-standing` (see [StandingSection]), `section-upcoming`,
  * `upcoming-day-<date>`, `upcoming-empty`, `appt-row-<id>`, `member-book`.
  */
 @Composable
@@ -65,6 +66,7 @@ fun MemberPageScreen(
     onBook: () -> Unit,
     modifier: Modifier = Modifier,
     onLink: () -> Unit = {},
+    onStanding: (String?) -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
@@ -87,6 +89,7 @@ fun MemberPageScreen(
             )
             TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
             PartnerSection(member, gates, onOpenMember, onLink, onAsk = vm::openRequestAnswer, onUnlink = vm::openUnlink)
+            state.standing?.let { StandingSection(member, it, onEdit = onStanding, onStop = vm::openStop) }
             UpcomingSection(state.upcoming, onOpenAppointment)
             if (gates.canBook) {
                 OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = onBook, modifier = Modifier.testTag("member-book"))
