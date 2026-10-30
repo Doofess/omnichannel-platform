@@ -2922,6 +2922,11 @@
       "path": "docs/walkthroughs/plan28/t06-appt-detail-he-light.png",
       "bytes": 23136,
       "sha256": "dba0cfa8178df60598c30b96d8aefb022d2d2621b5ef8aaae3cc58537843d0be"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-31-android-members-2.md",
+      "bytes": 40964,
+      "sha256": "4ae95a9d066af85ed8446e2631a1e867c88314a028f032ef114cdee727ef523a"
     }
   ]
 }
