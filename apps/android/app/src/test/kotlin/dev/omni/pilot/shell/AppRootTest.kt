@@ -9,7 +9,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasScrollAction
@@ -124,8 +126,9 @@ class AppRootTest {
         rule.onNodeWithTag("sign-out").performScrollTo()
         rule.onNode(hasScrollAction()).performTouchInput { swipeUp(startY = height / 2f, endY = 0f) }
         rule.waitForIdle()
-        rule.onNodeWithTag("sign-out").performClick()
-        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        // The semantics action, not a touch: under load a touch near the bar's edge was lost and the call never started.
+        rule.onNodeWithTag("sign-out").performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(entered.await(10, TimeUnit.SECONDS))
         // A rotation or a dark-mode switch disposes the composition while the server call is still out.
         shown.value = false
         rule.waitForIdle()

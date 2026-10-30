@@ -59,6 +59,7 @@ import dev.omni.pilot.ui.glass.GlassFab
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -117,10 +118,10 @@ fun StaffCalendarScreen(
             if (state.ready) {
                 val body = Modifier.weight(1f).padding(bottom = contentBottomPadding(8.dp))
                 when (state.view) {
-                    CalendarView.day -> DayBody(vm, state, onOpen, onBook, body)
-                    CalendarView.week -> WeekBody(vm, state, onOpen, body)
-                    CalendarView.month -> MonthBody(vm, state, body)
-                    CalendarView.list -> ListBody(vm, state, onOpen, body)
+                    CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, body)
+                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, body)
+                    CalendarView.month -> MonthBody(vm, state, scope, body)
+                    CalendarView.list -> ListBody(vm, state, scope, onOpen, body)
                 }
             }
         }
@@ -151,11 +152,11 @@ private fun CountLine(count: Int, emptyKey: String) {
 private fun DayBody(
     vm: StaffCalendarViewModel,
     state: StaffCalendarState,
+    scope: CoroutineScope,
     onOpen: (String) -> Unit,
     onBook: (LocalDate, String?, String) -> Unit,
     modifier: Modifier,
 ) {
-    val scope = rememberCoroutineScope()
     val selected = state.selected
     val week = JerusalemTime.weekOf(selected)
     val provider = state.provider
@@ -188,8 +189,7 @@ private fun DayBody(
 }
 
 @Composable
-private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, onOpen: (String) -> Unit, modifier: Modifier) {
-    val scope = rememberCoroutineScope()
+private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, onOpen: (String) -> Unit, modifier: Modifier) {
     val selected = state.selected
     val week = JerusalemTime.weekOf(selected)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -214,8 +214,7 @@ private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, onOp
 }
 
 @Composable
-private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, modifier: Modifier) {
-    val scope = rememberCoroutineScope()
+private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, modifier: Modifier) {
     val selected = state.selected
     val first = selected.withDayOfMonth(1)
     val counts = remember(state.appts) { state.appts.groupingBy { JerusalemTime.localDate(it.starts_at) }.eachCount() }
@@ -235,10 +234,9 @@ private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, mod
 }
 
 @Composable
-private fun ListBody(vm: StaffCalendarViewModel, state: StaffCalendarState, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun ListBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, onOpen: (String) -> Unit, modifier: Modifier) {
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
-    val scope = rememberCoroutineScope()
     val list = state.list
     LazyColumn(
         modifier.testTag("appt-list"),

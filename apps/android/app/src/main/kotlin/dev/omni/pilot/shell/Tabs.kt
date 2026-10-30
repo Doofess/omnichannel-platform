@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,6 +62,8 @@ import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 enum class Tab(val key: String, val titleKey: String) {
@@ -143,12 +146,31 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     // A tapped push notification opens its item in the Inbox tab, or, for an appointment, the appointment (after the
     // notification is marked read). One the account cannot read shows inbox.gone.
     val graphReady = entry != null
-    val tapScope = rememberCoroutineScope()
+    // One scope for the shell's own follow-up work (a tap, the calendar's day after a booking): a route that leaves must
+    // not cancel what it started.
+    val shellScope = rememberCoroutineScope()
+    // A new acting role starts the Appointments tab from its root: a booking or move page built for the old role must
+    // not come back under the new one (a member must never see a move form, D104). The first role is not a change; the
+    // flow's first value is the stored role itself, so the default shown before DataStore answers does not count either.
+    val currentRoles by rememberUpdatedState(roles)
+    LaunchedEffect(account) {
+        var previous: ActingRole? = null
+        account.role.map { resolveActingRole(currentRoles, it) }.distinctUntilChanged().collect { next ->
+            if (previous != null && next != previous) {
+                // The saved stack of the tab, and, should the tab be on show, its pages above the root.
+                nav.clearBackStack(Tab.Appointments.key)
+                if (nav.currentDestination?.route?.startsWith("appointments") == true) {
+                    nav.popBackStack(Tab.Appointments.key, inclusive = false)
+                }
+            }
+            previous = next
+        }
+    }
     LaunchedEffect(tap, role, graphReady) {
         val t = tap ?: return@LaunchedEffect
         if (!graphReady || role == null || !services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
         // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way.
-        tapScope.launch {
+        shellScope.launch {
             routeTap(
                 t,
                 markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
@@ -231,7 +253,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (role != null && role != ActingRole.member) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val calendar = services.retained("Home:staffCalendar:${role.wire}") { services.staffCalendar(acting) }
-                    val scope = rememberCoroutineScope()
                     val given = backStack.arguments
                     val args = BookArgs(
                         day = given?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
@@ -239,11 +260,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         provider = given?.getString("provider"),
                     )
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
-                    val vm = services.retained("Home:booking:${backStack.id}") { services.booking(acting, args) }
+                    val vm = services.retained("Home:booking:${role.wire}:${backStack.id}") { services.booking(acting, args) }
                     BookingScreen(vm, onDone = { day ->
                         // Back to the calendar, on the day just booked.
                         nav.popBackStack()
-                        scope.launch { calendar.select(day) }
+                        shellScope.launch { calendar.select(day) }
                     })
                 }
             }
@@ -255,10 +276,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
             composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
-                if (role != null && id != null) {
+                // Members never move an appointment (D104), so the page never shows under the member role.
+                if (role != null && role != ActingRole.member && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
-                    val vm = services.retained("Home:move:${backStack.id}") { services.move(acting, id) }
+                    val vm = services.retained("Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
                     MoveScreen(vm, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
                 }
             }

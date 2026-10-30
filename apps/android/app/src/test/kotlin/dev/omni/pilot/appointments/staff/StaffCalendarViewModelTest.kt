@@ -266,4 +266,39 @@ class StaffCalendarViewModelTest {
         assertEquals(listOf("a1", "a2"), vm.state.value.list.items.map { it.id })
         assertEquals("c1", query(fake.requestsTo("GET", appointments).last().query)["cursor"])
     }
+
+    @Test fun `start after a change refreshes`() = runBlocking {
+        serve()
+        val vm = vm()
+        vm.start()
+        val calls = fake.requestsTo("GET", calendar).size
+        // A write made on another screen: the calendar was not composed, so it heard nothing.
+        AppointmentChanges.changed("a1")
+        vm.start()
+        assertEquals(calls + 1, fake.requestsTo("GET", calendar).size)
+    }
+
+    @Test fun `start after a failed load retries`() = runBlocking {
+        serve()
+        fake.on("GET", calendar, Answer.problem(500, "INTERNAL"), page(listOf(MemberFixtures.appointment("a1"))))
+        val vm = vm()
+        vm.start()
+        assertTrue(vm.state.value.error != null)
+        assertTrue(vm.state.value.appts.isEmpty())
+        vm.start()
+        assertNull(vm.state.value.error)
+        assertEquals(listOf("a1"), vm.state.value.appts.map { it.id })
+    }
+
+    @Test fun `start with nothing new does nothing`() = runBlocking {
+        serve()
+        val vm = vm()
+        vm.start()
+        // A write the calendar heard while it was on screen (watch refreshes) is not news to the next start.
+        AppointmentChanges.changed("a1")
+        vm.refresh()
+        val total = fake.requests.size
+        vm.start()
+        assertEquals(total, fake.requests.size)
+    }
 }

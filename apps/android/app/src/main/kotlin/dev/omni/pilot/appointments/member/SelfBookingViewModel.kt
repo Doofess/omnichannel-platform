@@ -86,8 +86,15 @@ class SelfBookingViewModel(
     /** The key of the booking the open confirm window stands for; kept for every retry of it. */
     private var key: String? = null
 
-    /** Reads the trainer, the booking type and the next 14 days of times. */
+    /** True once a load has succeeded: a second call (the screen is set again after a rotation) must not wipe the choices. */
+    private var loadedOnce = false
+
+    /**
+     * Reads the trainer, the booking type and the next 14 days of times. Runs to the end once: a call that is cancelled
+     * (the screen left while it was out) or fails runs again next time, one after a success does nothing.
+     */
     suspend fun load() {
+        if (loadedOnce) return
         val first = today()
         val days = List(SELF_BOOKING_DAYS) { first.plusDays(it.toLong()) }
         _state.value = SelfBookingState(days = days, shown = first)
@@ -98,11 +105,13 @@ class SelfBookingViewModel(
             val provider = type?.let { api.providers(acting.branchId, acting.role, kind = "trainer", typeId = it.id).firstOrNull() }
             if (type == null || provider == null) {
                 _state.update { it.copy(loaded = true, noTrainer = true) }
+                loadedOnce = true
                 return
             }
             _state.update { it.copy(provider = provider, type = type) }
-            readTimes(jump = true)
+            val read = readTimes(jump = true)
             readWorkouts()
+            loadedOnce = read
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -182,10 +191,11 @@ class SelfBookingViewModel(
         if (reload) readTimes(jump = false)
     }
 
-    private suspend fun readTimes(jump: Boolean) {
+    /** True when the times were read. */
+    private suspend fun readTimes(jump: Boolean): Boolean {
         val s = _state.value
-        val provider = s.provider ?: return
-        val type = s.type ?: return
+        val provider = s.provider ?: return true
+        val type = s.type ?: return true
         val range = JerusalemTime.rangeOf(s.days.first(), s.days.last())
         try {
             val answer = api.availability(
@@ -204,10 +214,12 @@ class SelfBookingViewModel(
                     loaded = true,
                 )
             }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _state.update { it.copy(loaded = true, error = it.error ?: errorRef(e)) }
+            return false
         }
     }
 

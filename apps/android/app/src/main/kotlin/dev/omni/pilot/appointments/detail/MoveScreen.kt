@@ -31,6 +31,7 @@ import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 private val LRI = 0x2066.toChar().toString()
@@ -58,17 +59,16 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifi
                 Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("move-error"))
                 OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("move-retry"))
             }
-            else -> Form(vm, state)
+            else -> Form(vm, state, scope)
         }
     }
-    if (!state.gone) state.confirm?.let { Windows(vm, state, it) }
+    if (!state.gone) state.confirm?.let { Windows(vm, state, it, scope) }
 }
 
 @Composable
-private fun Form(vm: MoveViewModel, state: MoveState) {
+private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    val scope = rememberCoroutineScope()
     if (state.confirm == null) {
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("move-error")) }
     }
@@ -108,10 +108,9 @@ private fun Form(vm: MoveViewModel, state: MoveState) {
 }
 
 @Composable
-private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep) {
+private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: CoroutineScope) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    val scope = rememberCoroutineScope()
     val error = state.error?.let { resolveError(it, ctx) }
     when (step) {
         MoveStep.Summary -> OmniDialog(title = str(K.APPOINTMENTS_MOVE_ACTION), onDismiss = vm::dismissConfirm, testTag = "move-dialog") {

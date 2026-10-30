@@ -18,6 +18,9 @@ import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,5 +64,40 @@ class MoveScreenTest {
         val body = fake.requestsTo("POST", "$PATH/move").single().body
         assertTrue(body, """"reason":"room closed"""" in body)
         assertEquals(1, fake.requestsTo("POST", "$PATH/move").size)
+    }
+
+    @Test fun `slot gone reloads the times and clears the chip`() {
+        val mon9half = "2026-11-02T07:30:00.000Z"
+        fake.on("GET", PATH, Answer.ok(appt()))
+        val calls = AtomicInteger()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        fake.on("GET", "/branches/b1/availability") {
+            if (calls.incrementAndGet() == 1) {
+                Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon9half))))
+            } else {
+                // The read after the refusal is late: the confirm window has already left the screen.
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+                Answer.ok(MemberFixtures.availability(listOf(start(mon9half))))
+            }
+        }
+        fake.on("POST", "$PATH/move", Answer.problem(409, "SLOT_GONE"))
+        val vm = MoveViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
+            today = { LocalDate.of(2026, 11, 1) },
+        )
+        rule.setOmni { MoveScreen(vm, onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("move-reason").performTextInput("room closed")
+        rule.onNodeWithTag("move-open").performClick()
+        rule.waitUntil(5_000) { exists("move-dialog") }
+        rule.onNodeWithTag("move-confirm").performClick()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        rule.waitForIdle()
+        release.countDown()
+        rule.waitUntil(5_000) { !exists("time-$mon9") && exists("time-$mon9half") }
+        assertFalse(exists("move-dialog"))
     }
 }

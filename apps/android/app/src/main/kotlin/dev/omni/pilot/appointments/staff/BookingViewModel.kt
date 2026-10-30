@@ -174,8 +174,16 @@ class BookingViewModel(
     private var otherConfirmed = false
     private var reason: String? = null
 
-    /** Reads the types and providers, settles type and provider, then the week's times and the first member list. */
+    /** True once a load has succeeded: a second call (the screen is set again after a rotation) must not wipe the choices. */
+    private var loadedOnce = false
+
+    /**
+     * Reads the types and providers, settles type and provider, then the week's times and the first member list. Runs to
+     * the end once: a call that is cancelled (the screen left while it was out) or fails runs again next time, one after
+     * a success does nothing.
+     */
     suspend fun load() {
+        if (loadedOnce) return
         try {
             ownStaffId = acting.ownStaffId()
             allTypes = api.appointmentTypes(acting.branchId, role)
@@ -201,7 +209,7 @@ class BookingViewModel(
                 )
             }
             refreshResults()
-            readTimes()
+            loadedOnce = readTimes()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -310,13 +318,13 @@ class BookingViewModel(
     }
 
     /** Reads the shown week: with the member's id once one is picked, so times the member cannot pay for are left out. */
-    private suspend fun readTimes() {
+    private suspend fun readTimes(): Boolean {
         val mine = timesGen.incrementAndGet()
         val s = _state.value
         val provider = s.provider
         val type = s.type
         val shown = s.shown
-        if (provider == null || type == null || shown == null) return
+        if (provider == null || type == null || shown == null) return true
         val week = JerusalemTime.weekOf(shown)
         val range = JerusalemTime.rangeOf(week.first(), week.last())
         try {
@@ -330,7 +338,7 @@ class BookingViewModel(
             if (s.member != null && role == ActingRole.manager && reasons.any { it in FUNDING }) {
                 answer = api.availability(acting.branchId, role, AvailabilityQuery(provider.id, type.id, range.from, range.to))
             }
-            if (mine != timesGen.get()) return
+            if (mine != timesGen.get()) return true
             val byDay = startsByDay(answer.offered_starts.orEmpty())
             val preset = presetStart
             presetStart = null
@@ -341,10 +349,12 @@ class BookingViewModel(
                 val chosen = want?.let { w -> byDay[day].orEmpty().firstOrNull { sameInstant(it.starts_at, w) } }
                 cur.copy(starts = byDay, day = day, chosen = chosen, reasons = reasons, timesLoaded = true)
             }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             if (mine == timesGen.get()) _state.update { it.copy(timesLoaded = true, error = errorRef(e)) }
+            return false
         }
     }
 

@@ -92,6 +92,8 @@ class StaffCalendarViewModel(
 
     private val mutex = Mutex()
     private var started = false
+    private var lastOk = false
+    private var loadedVersion = -1L
     private var initialised = false
     private var ownStaffId: String? = null
     private var remembered: CalendarView = defaultView(acting.role)
@@ -100,9 +102,13 @@ class StaffCalendarViewModel(
     private var listKey: String? = null
     private var nextCursor: String? = null
 
-    /** First load: the remembered view and provider, the types and the providers, then the view on show. Runs once. */
+    /**
+     * The first load: the remembered view and provider, the types and the providers, then the view on show. Called again
+     * (the screen comes back from Booking, Detail or Move) it reads everything once more only when an appointment was
+     * written meanwhile or the last load failed; otherwise it does nothing.
+     */
     suspend fun start() = mutex.withLock {
-        if (started) return@withLock
+        if (started && lastOk && AppointmentChanges.version.value == loadedVersion) return@withLock
         started = true
         reload(force = true)
     }
@@ -174,8 +180,12 @@ class StaffCalendarViewModel(
     }
 
     private suspend fun reload(force: Boolean) {
+        // A load that is cancelled half way counts as failed. The version is read before the fetch: a write that lands
+        // during it makes the next start() read again.
+        lastOk = false
+        if (force) loadedVersion = AppointmentChanges.version.value
         if (!initialised) initialise()
-        if (initialised) load(force)
+        lastOk = initialised && load(force)
     }
 
     private fun applyProvider(provider: Provider?) {
@@ -221,10 +231,12 @@ class StaffCalendarViewModel(
         }
     }
 
-    private suspend fun load(force: Boolean) {
+    /** True when everything on show was read (or there is nothing to read). */
+    private suspend fun load(force: Boolean): Boolean {
         val s = _state.value
-        val provider = s.provider ?: return
+        val provider = s.provider ?: return true
         _state.update { it.copy(loading = true) }
+        var listFailed = false
         try {
             when (s.view) {
                 CalendarView.day -> {
@@ -245,13 +257,17 @@ class StaffCalendarViewModel(
                 CalendarView.list -> if (force || listKey != provider.id) {
                     nextCursor = null
                     readList(cursor = null)
+                    // The list keeps its own failure (it is shown beside what was loaded).
+                    if (_state.value.list.error != null) listFailed = true
                 }
             }
             _state.update { it.copy(error = null) }
+            return !listFailed
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _state.update { it.copy(error = errorRef(e)) }
+            return false
         } finally {
             _state.update { it.copy(loading = false) }
         }

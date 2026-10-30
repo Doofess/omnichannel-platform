@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.member
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -99,5 +100,32 @@ class SelfBookingScreenTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("book-error")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isEmpty())
         assertTrue(rule.onAllNodes(hasTestTag("book-open")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun `a recomposition after rotation keeps the chosen time and the key`() {
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type())))
+        fake.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10)))))
+        fake.on("POST", "/branches/b1/appointments", Answer.ok(MemberFixtures.appointment("a9")))
+        var n = 0
+        val vm = SelfBookingViewModel(fake.api, MemberFixtures.acting(fake), newKey = { "k${++n}" }, today = { MemberFixtures.today })
+        val shown = mutableStateOf(true)
+        rule.setOmni { if (shown.value) SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("time-$mon9")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("book-open").performClick()
+        rule.onNodeWithTag("book-dialog").assertIsDisplayed()
+        // A rotation (or a theme or language switch) disposes the composition and sets it again over the same model.
+        shown.value = false
+        rule.waitForIdle()
+        shown.value = true
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("time-$mon9")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("book-dialog").assertIsDisplayed()
+        rule.onNodeWithTag("book-confirm").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/appointments").isNotEmpty() }
+        val post = fake.requestsTo("POST", "/branches/b1/appointments").single()
+        assertEquals("k1", post.headers["idempotency-key"])
+        assertTrue(post.body, mon9 in post.body)
     }
 }

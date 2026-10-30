@@ -21,6 +21,11 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import dev.omni.pilot.appointments.CalendarView
+import dev.omni.pilot.appointments.member.MemberFixtures.query
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -113,5 +118,38 @@ class StaffCalendarScreenTest {
         rule.waitForIdle()
         assertTrue(!exists("add-booking"))
         assertTrue("no consultant meeting type: no free time is asked for", fake.requestsTo("GET", "/branches/b1/availability").isEmpty())
+    }
+
+    @Test fun `opening a day from Month shows its appointments`() {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"))))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(availabilityJson(emptyList(), emptyList())))
+        val armed = AtomicBoolean(false)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        fake.on("GET", "/branches/b1/calendar") { r ->
+            val q = query(r.query)
+            val days = java.time.Duration.between(Instant.parse(q.getValue("from")), Instant.parse(q.getValue("to"))).toDays()
+            if (armed.get() && days <= 8) {
+                // The day's read is late: the month grid has already left the screen by then.
+                entered.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+            page(listOf(MemberFixtures.appointment("a1")))
+        }
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), prefs)
+        runBlocking {
+            vm.start()
+            vm.select(monday)
+            vm.setView(CalendarView.month)
+        }
+        rule.setOmni { StaffCalendarScreen(vm, onOpen = {}, onBook = { _, _, _ -> }) }
+        rule.waitUntil(5_000) { exists("month-day-$monday") }
+        armed.set(true)
+        rule.onNodeWithTag("month-day-$monday").performClick()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        rule.waitForIdle()
+        release.countDown()
+        rule.waitUntil(5_000) { exists("appt-block-a1") }
     }
 }

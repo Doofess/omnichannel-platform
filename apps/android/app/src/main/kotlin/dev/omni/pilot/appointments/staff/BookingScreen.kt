@@ -50,6 +50,7 @@ import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -58,6 +59,8 @@ import kotlinx.coroutines.launch
  * Tags: `booking`, `book-type-<id>`, `member-picked`, `member-change`, `book-sessions-left`, `book-notice`, `book-error`,
  * `week-header`, `book-open`, and per window `book-dialog`, `overlap-dialog`, `other-consultant-dialog`, `override-dialog`.
  */
+// One scope for the whole screen: the parts below hide themselves when a call changes the state (paging hides the times,
+// a refused time closes the window), and a scope of their own would cancel the read that follows.
 @Composable
 fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
@@ -81,12 +84,12 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: M
             TypeChips(state.types, state.type?.id, onPick = { id -> scope.launch { vm.setType(id) } })
         }
         ProviderPicker(state.providers, state.provider?.id, onChange = { id -> scope.launch { vm.setProvider(id) } }, locked = state.locked)
-        if (state.provider != null && state.type != null) MemberPart(vm, state)
+        if (state.provider != null && state.type != null) MemberPart(vm, state, scope)
         CreditPart(state)
-        if (state.provider != null && state.type != null && state.timesLoaded) Times(vm, state)
+        if (state.provider != null && state.type != null && state.timesLoaded) Times(vm, state, scope)
     }
 
-    state.confirm?.let { Windows(vm, state, it) }
+    state.confirm?.let { Windows(vm, state, it, scope) }
 }
 
 private val LRI = 0x2066.toChar().toString()
@@ -121,10 +124,9 @@ private fun TypeChips(types: List<AppointmentType>, selected: String?, onPick: (
 }
 
 @Composable
-private fun MemberPart(vm: BookingViewModel, state: BookingState) {
+private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: CoroutineScope) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    val scope = rememberCoroutineScope()
     val member = state.member
     if (member != null) {
         Row(Modifier.testTag("member-picked"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -164,9 +166,8 @@ private fun CreditPart(state: BookingState) {
 }
 
 @Composable
-private fun Times(vm: BookingViewModel, state: BookingState) {
+private fun Times(vm: BookingViewModel, state: BookingState, scope: CoroutineScope) {
     val shown = state.shown ?: return
-    val scope = rememberCoroutineScope()
     val week = JerusalemTime.weekOf(shown)
     val none = week.filter { it !in state.starts }.toSet()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -195,10 +196,9 @@ private fun Times(vm: BookingViewModel, state: BookingState) {
 }
 
 @Composable
-private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep) {
+private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep, scope: CoroutineScope) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    val scope = rememberCoroutineScope()
     val error = state.error?.let { resolveError(it, ctx) }
     val member = state.member
     when (step) {
