@@ -50,6 +50,7 @@ import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.members.LinkPartnerScreen
 import dev.omni.pilot.members.MemberPageScreen
 import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.ui.Screen
@@ -283,7 +284,18 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         onOpenAppointment = { apptId -> nav.navigate("appointments/${android.net.Uri.encode(apptId)}") },
                         onOpenMember = { memberId -> nav.navigate("appointments/member/${android.net.Uri.encode(memberId)}") },
                         onBook = { nav.navigate(bookForMember(id)) },
+                        onLink = { nav.navigate("appointments/link/${android.net.Uri.encode(id)}") },
                     )
+                }
+            }
+            composable(LINK, arguments = listOf(navArgument("memberId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("memberId")
+                // Staff-only: it renders nothing under the member role.
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it never carries an old pick or key.
+                    val vm = services.retained("Home:linkPartner:${role.wire}:${backStack.id}") { services.linkPartner(acting, id) }
+                    LinkPartnerScreen(vm, onDone = { nav.popBackStack() })
                 }
             }
             composable(

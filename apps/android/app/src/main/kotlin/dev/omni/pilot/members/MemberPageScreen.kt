@@ -49,8 +49,9 @@ private fun about(member: Member, key: String, vararg args: Pair<String, Any>): 
 /**
  * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
  * upcoming appointments, then Book. A failed read shows [Banner] `member-error` and nothing else. The credit section
- * (packages, with the add and extend windows) and the trainer and consultant windows are here; the link windows (Task 6) and the standing times (Task 8) come later; [onLink] and [onUnlink]
- * are where they attach.
+ * (packages, with the add and extend windows), the trainer and consultant windows and the partner windows (the request
+ * row's answer and withdraw questions, and unlink) are here; the standing times come later (Task 8). [onLink] opens the
+ * link screen.
  * Tags: `member-page`, `member-error`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
  * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
  * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-upcoming`,
@@ -64,7 +65,6 @@ fun MemberPageScreen(
     onBook: () -> Unit,
     modifier: Modifier = Modifier,
     onLink: () -> Unit = {},
-    onUnlink: () -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
@@ -86,7 +86,7 @@ fun MemberPageScreen(
                 onExtend = vm::openExtendExpiry,
             )
             TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
-            PartnerSection(member, gates, onOpenMember, onLink, onUnlink)
+            PartnerSection(member, gates, onOpenMember, onLink, onAsk = vm::openRequestAnswer, onUnlink = vm::openUnlink)
             UpcomingSection(state.upcoming, onOpenAppointment)
             if (gates.canBook) {
                 OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = onBook, modifier = Modifier.testTag("member-book"))
@@ -146,9 +146,17 @@ private fun TrainerSection(member: Member, gates: MemberGates, onReassign: () ->
 }
 
 @Composable
-private fun PartnerSection(member: Member, gates: MemberGates, onOpenMember: (String) -> Unit, onLink: () -> Unit, onUnlink: () -> Unit) {
+private fun PartnerSection(
+    member: Member,
+    gates: MemberGates,
+    onOpenMember: (String) -> Unit,
+    onLink: () -> Unit,
+    onAsk: (RequestAction) -> Unit,
+    onUnlink: () -> Unit,
+) {
     val c = LocalOmniColors.current
     val partner = member.partner
+    val request = member.open_couple_request
     Column(Modifier.fillMaxWidth().testTag("section-partner"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (partner != null) {
             Column(
@@ -160,8 +168,9 @@ private fun PartnerSection(member: Member, gates: MemberGates, onOpenMember: (St
             ) {
                 Text(about(member, K.MEMBER_PARTNER, "name" to partner.display_name), color = c.text)
             }
+        } else if (request != null) {
+            CoupleRequestRow(member, request, gates, onAsk)
         } else {
-            // An open request becomes its own row in Task 6; until then it reads as no partner.
             Text(about(member, K.MEMBER_NO_PARTNER), color = c.text, modifier = Modifier.testTag("member-no-partner"))
         }
         if (gates.canLink && partner == null && member.open_couple_request == null) {

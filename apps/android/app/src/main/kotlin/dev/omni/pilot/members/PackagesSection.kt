@@ -142,6 +142,19 @@ fun PackageWindows(vm: MemberPageViewModel) {
             if (member != null) ReassignDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
         }
         is PackageWindow.Consultant -> ConsultantDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+        is PackageWindow.Answer -> {
+            // The model reads the page's member, so reading state.member here recomposes on every reload.
+            val member = state.member
+            val gone = member == null || w.model.gone
+            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
+            if (!gone && member != null) RequestAnswerDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+        }
+        is PackageWindow.Unlink -> {
+            val member = state.member
+            val gone = member == null || w.model.gone
+            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
+            if (!gone && member != null) UnlinkDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+        }
         null -> {}
     }
 }

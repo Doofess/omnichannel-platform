@@ -53,6 +53,10 @@ sealed interface PackageWindow {
     data class Reassign(val model: ReassignModel) : PackageWindow
 
     data class Consultant(val model: ConsultantModel) : PackageWindow
+
+    data class Answer(val model: RequestAnswerModel) : PackageWindow
+
+    data class Unlink(val model: UnlinkModel) : PackageWindow
 }
 
 /**
@@ -184,6 +188,22 @@ class MemberPageViewModel(
         val model = ConsultantModel(api, acting, { _state.value.member ?: member }, providers, { reload() })
         failure?.let(model::showError)
         _window.value = PackageWindow.Consultant(model)
+    }
+
+    /** Opens the question before a desk answer or a withdraw (D278). Nothing is sent until the window is confirmed. */
+    fun openRequestAnswer(action: RequestAction) {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        if (member.open_couple_request == null) return
+        _window.value = PackageWindow.Answer(RequestAnswerModel(api, acting, { _state.value.member ?: member }, action, { reload() }))
+    }
+
+    /** Opens the unlink window. The couple is read by the window itself, for its version. */
+    fun openUnlink() {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        if (member.couple_id == null) return
+        _window.value = PackageWindow.Unlink(UnlinkModel(api, acting, { _state.value.member ?: member }, { reload() }))
     }
 
     private suspend fun readProviders(kind: String): Pair<List<Provider>, String?> =
