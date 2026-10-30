@@ -194,7 +194,7 @@ class BookingViewModel(
             val locked = role == ActingRole.trainer
             // A trainer is only ever themselves, so the provider list is not asked for.
             val all = if (locked) {
-                ownStaffId?.let { listOf(standInProvider(it, acting.branchId)) }.orEmpty()
+                ownStaffId?.let { listOf(standInProvider(it, acting.branchId, acting.ownName().orEmpty())) }.orEmpty()
             } else {
                 api.providers(acting.branchId, role, kind = if (role == ActingRole.receptionist) "consultant" else null)
             }

@@ -37,10 +37,10 @@ import kotlinx.coroutines.sync.withLock
 
 const val STAFF_LIST_PAGE_SIZE = 50
 
-/** A trainer's own provider entry: only the id matters, the picker is hidden for them. */
-internal fun standInProvider(id: String, branchId: String) = Provider(
+/** A trainer's own provider entry: the picker is hidden for them, and the name (from their own card) is the booking confirm's "with". */
+internal fun standInProvider(id: String, branchId: String, name: String) = Provider(
     id = id,
-    display_name = "",
+    display_name = name,
     provider_profiles = listOf(ProviderProviderProfile("", branchId, ProviderProviderProfileKind.TRAINER, true)),
 )
 
@@ -210,7 +210,7 @@ class StaffCalendarViewModel(
             val locked = acting.role == ActingRole.trainer
             // A trainer is only ever themselves, so the provider list is not asked for.
             val all = if (locked) {
-                ownStaffId?.let { listOf(standInProvider(it, acting.branchId)) }.orEmpty()
+                ownStaffId?.let { listOf(standInProvider(it, acting.branchId, acting.ownName().orEmpty())) }.orEmpty()
             } else {
                 api.providers(acting.branchId, acting.role, kind = if (acting.role == ActingRole.receptionist) "consultant" else null)
             }

@@ -107,6 +107,16 @@ class BookingViewModelTest {
 
     private val overlapExtra = """"overlap_confirmation":"tok-1","conflicts":[{"appointment_id":"x1","starts_at":"2026-11-02T07:00:00Z","ends_at":"2026-11-02T08:00:00Z"}]"""
 
+    @Test fun `a trainer books as themselves under their own card's name`() = runBlocking {
+        program()
+        val vm = vm(role = ActingRole.trainer)
+        vm.load()
+        // The confirm window says "with <trainer>"; the locked provider carries the name from the trainer's own card.
+        assertEquals("s1", vm.state.value.provider?.id)
+        assertEquals("Noa", vm.state.value.provider?.display_name)
+        assertEquals(0, fake.requestsTo("GET", "/branches/b1/providers").size)
+    }
+
     @Test fun `a trainer session searches only the trainer's trainees`() = runBlocking {
         program()
         val vm = vm()

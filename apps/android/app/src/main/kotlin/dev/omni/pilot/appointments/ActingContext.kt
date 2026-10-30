@@ -4,6 +4,7 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.myCard
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,25 +21,30 @@ class ActingContext(
 
     private val mutex = Mutex()
     private var read = false
-    private var staffId: String? = null
+    private var card: StaffCard? = null
 
     /**
      * The staff id of the acting trainer or consultant, from their own card, read once. Other roles have none and make
      * no call; a missing card (NOT_FOUND) gives null, which is remembered. Any other failure is thrown and not cached.
      */
-    suspend fun ownStaffId(): String? {
+    suspend fun ownStaffId(): String? = ownCard()?.staff_id
+
+    /** The acting trainer's or consultant's own name, from the same card read as [ownStaffId]. */
+    suspend fun ownName(): String? = ownCard()?.display_name
+
+    private suspend fun ownCard(): StaffCard? {
         if (role != ActingRole.trainer && role != ActingRole.consultant) return null
         return mutex.withLock {
             if (!read) {
-                staffId = try {
-                    api.myCard(branchId, role).staff_id
+                card = try {
+                    api.myCard(branchId, role)
                 } catch (e: ApiProblem) {
                     if (e.code != "NOT_FOUND") throw e
                     null
                 }
                 read = true
             }
-            staffId
+            card
         }
     }
 }

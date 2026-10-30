@@ -32,6 +32,7 @@ class ActingContextTest {
         val ctx = context(ActingRole.trainer)
         assertEquals("s1", ctx.ownStaffId())
         assertEquals("s1", ctx.ownStaffId())
+        assertEquals("the name comes from the same read", "Noa", ctx.ownName())
         assertEquals(1, fake.requestsTo("GET", cardPath).size)
         assertEquals("trainer", fake.requestsTo("GET", cardPath).single().headers["x-acting-role"])
     }
@@ -49,6 +50,7 @@ class ActingContextTest {
         val ctx = context(ActingRole.consultant)
         assertNull(ctx.ownStaffId())
         assertNull(ctx.ownStaffId())
+        assertNull(ctx.ownName())
         assertEquals("a missing card is remembered too", 1, fake.requestsTo("GET", cardPath).size)
     }
 }
