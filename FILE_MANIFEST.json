@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 178867,
-      "sha256": "7325e8df4e7e6ec70e91fca12c7f3eed768e50e65fa5f17ad28c6ba5d7ce30e3"
+      "bytes": 186909,
+      "sha256": "746bbef32bb098fa426b5a819e5f680ba80138b62a310588f54e22baedf526ae"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -2202,6 +2202,101 @@
       "path": "docs/superpowers/plans/2026-10-29-android-appointments.md",
       "bytes": 48330,
       "sha256": "58db5fbfb8a4876550c1a31aa618c79ca1000c6623af5fc5a47f1c4a52f5fed3"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/a30-04-form-under-bar.png",
+      "bytes": 43784,
+      "sha256": "27ceec0e86948a8c53a44709b2bc441156d7b59bf3204e745f8bad62fe9de7e2"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m05-self-booking.png",
+      "bytes": 30988,
+      "sha256": "6cf57a74c567c9fc476e05c4b0ff7f54477809eec2649a3c3f67ec5fb21f9d94"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m06-self-confirm.png",
+      "bytes": 41947,
+      "sha256": "ff9c1195917c50aeb7153f9b178edb638f57aee4398b26398ebad220e4b5de60"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m08-home-next.png",
+      "bytes": 22394,
+      "sha256": "2a9b8b4df7e82f998276f817efaaa1eb09425a86656deb675dd4204ec758e53a"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m09-member-detail.png",
+      "bytes": 27394,
+      "sha256": "90a69b37c3f59f11116d42ae6a4a2a09eda663cadf309bcc49b39f6c8c608808"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m22-header-week-en.png",
+      "bytes": 40067,
+      "sha256": "a28ae0822223e2a97b487425d541637e3e9847d1b9dccb6386d563ba05c551d0"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m25-override-window.png",
+      "bytes": 60165,
+      "sha256": "02c7e47b44e567dd05843c95c96d86f585b9999efef977fb059b415c5c340ac1"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m27-after-override.png",
+      "bytes": 47807,
+      "sha256": "c38c3c4820ec91845ea949d40fd5a350d53907fd40f9351f264aded7f1d75a10"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m28-override-cancel-window.png",
+      "bytes": 41935,
+      "sha256": "f9e4f8083b48187a63e1bd0708da22ac0b36a078f8524240bbca4b6b4f413e01"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/m32-inbox-opens-appointment.png",
+      "bytes": 18170,
+      "sha256": "3b39444632b9d1a9efc5987065ca60dfdaf29f930903bdaedcb66996f031089b"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t01-trainer-day.png",
+      "bytes": 37092,
+      "sha256": "781870771a2a6e459bdeeb370c56992cd7fac00512dbacfa27f45d600b8c8542"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t03-member-picked.png",
+      "bytes": 24020,
+      "sha256": "98d0a83575f872f1ccbc26502f70562432c4428cd9ed1a657af8d32e96bbe4e1"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t03b-member-picked-fixed.png",
+      "bytes": 40111,
+      "sha256": "be5b26605afdef77fa66bf6265dd3795450c3b0d2b0bbc2ed3f91165ca72b004"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t04-confirm-provider-missing.png",
+      "bytes": 48398,
+      "sha256": "bd1dfbef728debead50e5fb22b0470b9500cb49f4ff2eef2521a5635a9b25689"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t05-after-book-calendar.png",
+      "bytes": 40883,
+      "sha256": "7da444c2cefb2ab25aa21a949c045676883b1bccdba6cd0eecf464591b2c23f3"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t07b-whatsapp-note.png",
+      "bytes": 36754,
+      "sha256": "2f96fdd30f6a5d62cf69b89b9407f292725188cd752bf948d4dca4869791b9ab"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t11-after-move.png",
+      "bytes": 37584,
+      "sha256": "c12b3bed6f3309e68bbdbbcad07114cdedcb91682176fed67e6bba46b84c482d"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t14-after-cancel.png",
+      "bytes": 32801,
+      "sha256": "eb9f4c44aa76f87b0024932080457303c437c7e58000af351c8cb444cd6fb039"
+    },
+    {
+      "path": "docs/walkthroughs/plan27/t16-confirm-with-trainer-name.png",
+      "bytes": 49293,
+      "sha256": "28b0db8c87085bd1116fe50c43852f8f0b386ae86b2f6839cec45ec7a24b88f3"
     }
   ]
 }
