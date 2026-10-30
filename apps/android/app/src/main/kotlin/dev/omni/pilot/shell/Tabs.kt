@@ -96,6 +96,7 @@ const val APPOINTMENT = "appointments/{id}"
 const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
 const val BOOK_SELF = "appointments/book-self"
 const val MOVE = "appointments/{id}/move"
+const val HANDOFF = "appointments/{id}/handoff"
 const val MEMBERS = "appointments/members"
 const val MEMBER = "appointments/member/{id}"
 const val LINK = "appointments/link/{memberId}"
@@ -277,6 +278,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
                         onBack = { nav.popBackStack() },
                         onOpenMember = { memberId -> nav.openMember(memberId) },
+                        onHandoff = { handId -> nav.navigate("appointments/${android.net.Uri.encode(handId)}/handoff") },
                     )
                 }
             }
@@ -373,6 +375,18 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
                     val vm = services.retained("Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
                     MoveScreen(vm, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
+                }
+            }
+            composable(HANDOFF, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                // Only a trainer or a manager hands a session on; the page never shows under another role.
+                if (role == ActingRole.trainer || role == ActingRole.manager) {
+                    if (id != null) {
+                        val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                        // One model per visit (keyed by the back stack entry), like the move page.
+                        val vm = services.retained("Home:handoff:${role.wire}:${backStack.id}") { services.handoff(acting, id) }
+                        MoveScreen(vm, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
+                    }
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->

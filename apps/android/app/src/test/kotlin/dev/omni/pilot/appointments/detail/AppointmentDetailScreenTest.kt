@@ -42,6 +42,7 @@ class AppointmentDetailScreenTest {
         val vm = AppointmentDetailViewModel(
             fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "a1",
             external = { url -> opened += url; canOpen },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
         )
         rule.setOmni { AppointmentDetailScreen(vm, onMove = { moved = it }, onBack = {}) }
         rule.waitUntil(5_000) { exists("appt-title") || exists("appt-gone") }
@@ -156,7 +157,7 @@ class AppointmentDetailScreenTest {
 
     @Test fun `staff names open the member page`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
-        val vm = AppointmentDetailViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", external = { false })
+        val vm = AppointmentDetailViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", external = { false }, scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined))
         rule.setOmni { AppointmentDetailScreen(vm, onMove = {}, onBack = {}, onOpenMember = { opened += it }) }
         rule.waitUntil(5_000) { exists("appt-member-link") }
         rule.onNodeWithTag("appt-member-link").performClick()

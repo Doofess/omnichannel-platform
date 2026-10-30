@@ -22,6 +22,7 @@ import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,15 +42,24 @@ sealed interface DetailState {
 }
 
 /** The buttons the page can show, in the order it shows them. Anything else the server lists has no button. */
-enum class DetailAction { Contact, Reminder, Move, Cancel }
+enum class DetailAction { Contact, Reminder, Move, Handoff, Duration, Cancel }
 
-/** Only what the server lists for this viewer (ruling 11); `duration` is plan 28 and unknown values are ignored. */
-fun Appointment.detailActions(): List<DetailAction> {
+/**
+ * Only what the server lists for this viewer (ruling 11); unknown values are ignored. Handoff is a trainer's or manager's
+ * move of a trainer-provider session to another trainer, so it needs `move` too.
+ */
+fun Appointment.detailActions(viewer: ActingRole): List<DetailAction> {
     val allowed = allowed_actions
     return buildList {
         if (AllowedAction.CONTACT in allowed) add(DetailAction.Contact)
         if (AllowedAction.PREPARED_REMINDER in allowed) add(DetailAction.Reminder)
         if (AllowedAction.MOVE in allowed) add(DetailAction.Move)
+        if ((viewer == ActingRole.trainer || viewer == ActingRole.manager) &&
+            provider.kind == AppointmentProviderKind.TRAINER && AllowedAction.MOVE in allowed
+        ) {
+            add(DetailAction.Handoff)
+        }
+        if (AllowedAction.DURATION in allowed) add(DetailAction.Duration)
         if (AllowedAction.CANCEL in allowed) add(DetailAction.Cancel)
     }
 }
@@ -108,6 +118,8 @@ class AppointmentDetailViewModel(
     private val acting: ActingContext,
     private val id: String,
     private val external: ExternalLinks,
+    /** Outlives the screen: window submissions (length, colour) run here so leaving does not cancel them. */
+    val scope: CoroutineScope,
     private val newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val branchId get() = acting.branchId
@@ -145,7 +157,7 @@ class AppointmentDetailViewModel(
 
     /** Reads the appointment again whenever another screen changes it. Runs until cancelled. */
     suspend fun watch() {
-        AppointmentChanges.events.collect { changed -> if (changed == id) read() }
+        AppointmentChanges.events.collect { changed -> if (changed == id || changed == AppointmentChanges.ALL) read() }
     }
 
     /** True when the appointment was read. A failure keeps what is shown; with nothing shown it becomes the page. */
@@ -255,7 +267,7 @@ class AppointmentDetailViewModel(
         stale = true
         if (!read()) return
         val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
-        if (DetailAction.Cancel !in appt.detailActions()) {
+        if (DetailAction.Cancel !in appt.detailActions(role)) {
             key = null
             _extras.update { it.copy(cancel = null, error = VERSION_CONFLICT) }
         }

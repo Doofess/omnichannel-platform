@@ -300,7 +300,7 @@ class MoveViewModel(
                 _state.update { it.copy(error = errorRef(e), confirm = if (it.confirm == null) null else MoveStep.Summary) }
                 if (readAppointment()) {
                     val appt = _state.value.appt
-                    if (appt == null || DetailAction.Move !in appt.detailActions()) _state.update { it.copy(confirm = null) }
+                    if (appt == null || DetailAction.Move !in appt.detailActions(acting.role)) _state.update { it.copy(confirm = null) }
                     return true
                 }
             }

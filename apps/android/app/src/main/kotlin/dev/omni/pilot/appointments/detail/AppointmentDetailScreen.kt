@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
  * `appt-partner-link` (staff only; both open the member page), `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
  * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
- * `move-open`, `cancel-open`.
+ * `move-open`, `handoff-open`, `cancel-open`.
  */
 @Composable
 fun AppointmentDetailScreen(
@@ -64,6 +64,7 @@ fun AppointmentDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenMember: (String) -> Unit = {},
+    onHandoff: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val extras by vm.extras.collectAsState()
@@ -81,7 +82,7 @@ fun AppointmentDetailScreen(
                 Banner(resolveError(s.error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error"))
                 OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("appt-retry"))
             }
-            is DetailState.Loaded -> Body(vm, s.appt, s.viewer, extras, onMove, onOpenMember)
+            is DetailState.Loaded -> Body(vm, s.appt, s.viewer, extras, onMove, onHandoff, onOpenMember)
         }
     }
 
@@ -127,7 +128,7 @@ private val LtrStyle = TextStyle(textDirection = TextDirection.Ltr)
 @Composable
 private fun Body(
     vm: AppointmentDetailViewModel, appt: Appointment, viewer: ActingRole, extras: DetailExtras, onMove: (String) -> Unit,
-    onOpenMember: (String) -> Unit,
+    onHandoff: (String) -> Unit, onOpenMember: (String) -> Unit,
 ) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
@@ -179,7 +180,7 @@ private fun Body(
     extras.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error")) }
     if (extras.whatsappMissing) Banner(str(K.APPOINTMENTS_WHATSAPP_MISSING), tone = BannerTone.Danger, modifier = Modifier.testTag("whatsapp-missing"))
 
-    for (action in appt.detailActions()) {
+    for (action in appt.detailActions(viewer)) {
         when (action) {
             DetailAction.Contact -> extras.contact?.let { contact ->
                 val label = if (contact.destination.value == "branch") K.APPOINTMENTS_MESSAGE_BRANCH else K.APPOINTMENTS_MESSAGE_TRAINER
@@ -197,6 +198,12 @@ private fun Body(
                 str(K.APPOINTMENTS_MOVE_ACTION), onClick = { onMove(appt.id) }, variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("move-open"),
             )
+            DetailAction.Handoff -> OmniButton(
+                str(K.HANDOFF_ACTION), onClick = { onHandoff(appt.id) }, variant = ButtonVariant.Secondary,
+                modifier = Modifier.testTag("handoff-open"),
+            )
+            // The length window comes with plan 28b task 4; until then the action has no button.
+            DetailAction.Duration -> Unit
             DetailAction.Cancel -> OmniButton(
                 str(K.APPOINTMENTS_CANCEL_ACTION), onClick = vm::openCancel, variant = ButtonVariant.Danger,
                 modifier = Modifier.testTag("cancel-open"),

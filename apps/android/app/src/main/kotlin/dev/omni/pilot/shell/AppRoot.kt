@@ -104,8 +104,11 @@ class AppServices(
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)
     fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args)
-    fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external)
+    fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external, scope)
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
+
+    /** Time mode until the hand-off mode exists (plan 28b task 3). */
+    fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun members(acting: ActingContext) = MembersViewModel(api, acting)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)

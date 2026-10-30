@@ -385,4 +385,42 @@ class AppointmentsNavigationTest {
         assertTrue(!exists("member-page"))
         assertTrue(exists("staff-calendar"))
     }
+
+    private fun openHandoff(e: TestEnv, s: AppServices) {
+        val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
+        e.fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
+        e.fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(appt))
+        e.fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("appt-block-a1") }
+        rule.onNodeWithTag("appt-block-a1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("handoff-open") }
+        rule.onNodeWithTag("handoff-open").performClick()
+        rule.waitUntil(5_000) { exists("move") }
+    }
+
+    @Test fun `handoff opens the hand-off route, not an appointment called handoff`() {
+        val (e, s) = staffEnv("manager")
+        openHandoff(e, s)
+        assertTrue(!exists("placeholder"))
+        assertTrue(!exists("appointment-detail"))
+        assertTrue(e.fake.requestsTo("GET", "/branches/b1/appointments/handoff").isEmpty())
+    }
+
+    @Test fun `a role switch leaves the hand-off screen`() {
+        val (e, s) = staffEnv("manager", "trainer")
+        openHandoff(e, s)
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("sign-out") }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("staff-calendar") || exists("move") }
+        rule.waitForIdle()
+        assertTrue(!exists("move"))
+        assertTrue(exists("staff-calendar"))
+    }
 }
