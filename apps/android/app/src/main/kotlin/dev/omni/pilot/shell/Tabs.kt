@@ -50,6 +50,7 @@ import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.members.MemberPageScreen
 import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.inbox.InboxDetailScreen
@@ -272,10 +273,15 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             composable(MEMBER, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 if (role != null && role != ActingRole.member && id != null) {
-                    // Placeholder until the member page (Task 3). One model per visit will be keyed by ":${backStack.id}".
-                    Screen(title = str(K.MEMBERS_TITLE), modifier = Modifier.testTag("member-page")) {
-                        Text(id, color = c.text, modifier = Modifier.testTag("member-page-id"))
-                    }
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old page.
+                    val vm = services.retained("Home:memberPage:${role.wire}:${backStack.id}") { services.memberPage(acting, id) }
+                    MemberPageScreen(
+                        vm,
+                        onOpenAppointment = { apptId -> nav.navigate("appointments/${android.net.Uri.encode(apptId)}") },
+                        onOpenMember = { memberId -> nav.navigate("appointments/member/${android.net.Uri.encode(memberId)}") },
+                        onBook = { nav.navigate(bookForMember(id)) },
+                    )
                 }
             }
             composable(
@@ -292,6 +298,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         day = given?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                         start = given?.getString("start"),
                         provider = given?.getString("provider"),
+                        member = given?.getString("member"),
                     )
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                     val vm = services.retained("Home:booking:${role.wire}:${backStack.id}") { services.booking(acting, args) }

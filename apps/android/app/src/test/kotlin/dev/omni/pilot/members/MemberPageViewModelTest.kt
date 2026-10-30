@@ -1,0 +1,146 @@
+package dev.omni.pilot.members
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.MemberFixtures.page
+import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.appointments.member.awaitUntil
+import dev.omni.pilot.appointments.staff.StaffFixtures
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MemberPageViewModelTest {
+    private val fake = FakeApi()
+    private val memberPath = "/branches/b1/members/m1"
+    private val appointments = "/branches/b1/appointments"
+    private val packages = "/branches/b1/members/m1/packages"
+
+    private fun program(member: String = MemberPageFixtures.json()) {
+        fake.on("GET", memberPath, Answer.ok(member))
+        fake.on("GET", appointments, page(listOf(MemberFixtures.appointment("a1"))))
+        fake.on("GET", packages, page(emptyList()))
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+    }
+
+    private fun vm(role: ActingRole = ActingRole.manager) =
+        MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "m1")
+
+    @Test fun `reads the member and twenty upcoming`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        val q = query(fake.requestsTo("GET", appointments).single().query)
+        assertEquals("m1", q["member_id"])
+        assertEquals("upcoming", q["view"])
+        assertEquals("20", q["limit"])
+        val s = v.state.value
+        assertEquals("m1", s.member?.id)
+        assertEquals(listOf("a1"), s.upcoming?.map { it.id })
+        assertNotNull(s.gates)
+        assertTrue(s.gates!!.canBook)
+        assertEquals(1, fake.requestsTo("GET", packages).size)
+        assertNull(s.error)
+    }
+
+    @Test fun `null credits make no packages call`() = runBlocking {
+        program(MemberPageFixtures.json(credit = null))
+        val v = vm()
+        v.load()
+        assertTrue(fake.requestsTo("GET", packages).isEmpty())
+        assertNull(v.state.value.packages)
+        assertNotNull(v.state.value.member)
+    }
+
+    @Test fun `a trainer reads their own card for the gates`() = runBlocking {
+        program()
+        val v = vm(ActingRole.trainer)
+        v.load()
+        assertEquals("s1", v.state.value.ownStaffId)
+        assertTrue(v.state.value.gates!!.canBook)
+    }
+
+    @Test fun `a second load without a change reads nothing`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        v.load()
+        assertEquals(1, fake.requestsTo("GET", memberPath).size)
+    }
+
+    @Test fun `a member change for this member reloads`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        val job = launch(Dispatchers.Default) { v.watch() }
+        try {
+            awaitUntil { MemberChanges.subscribers.value > 0 }
+            MemberChanges.changed("m1")
+            awaitUntil { fake.requestsTo("GET", appointments).size == 2 }
+        } finally {
+            job.cancel()
+        }
+        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+    }
+
+    @Test fun `a change for another member does not`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        val job = launch(Dispatchers.Default) { v.watch() }
+        try {
+            awaitUntil { MemberChanges.subscribers.value > 0 }
+            // Events arrive in order: when the second one has reloaded, the first has been heard and ignored.
+            MemberChanges.changed("m2")
+            MemberChanges.changed("m1")
+            awaitUntil { fake.requestsTo("GET", memberPath).size == 2 }
+        } finally {
+            job.cancel()
+        }
+        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+    }
+
+    @Test fun `returning from a booking reloads upcoming`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        assertEquals(1, fake.requestsTo("GET", appointments).size)
+        // The page is not watching while the booking page is on top.
+        AppointmentChanges.changed("a9")
+        v.load()
+        assertEquals(2, fake.requestsTo("GET", appointments).size)
+        v.load()
+        assertEquals("nothing moved since", 2, fake.requestsTo("GET", appointments).size)
+    }
+
+    @Test fun `returning after a member write reloads`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        MemberChanges.changed("m1")
+        v.load()
+        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+    }
+
+    @Test fun `a failed read shows the error and the next load tries again`() = runBlocking {
+        fake.on("GET", memberPath, Answer.problem(500, "INTERNAL"), Answer.ok(MemberPageFixtures.json()))
+        fake.on("GET", appointments, page(emptyList()))
+        fake.on("GET", packages, page(emptyList()))
+        val v = vm()
+        v.load()
+        assertNotNull(v.state.value.error)
+        assertNull(v.state.value.member)
+        v.load()
+        assertNull(v.state.value.error)
+        assertEquals("m1", v.state.value.member?.id)
+    }
+}

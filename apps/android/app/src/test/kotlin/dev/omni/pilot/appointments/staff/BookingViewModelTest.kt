@@ -54,10 +54,11 @@ class BookingViewModelTest {
         credit: Int? = 3,
         counselling: Int? = null,
         consultant: String? = null,
+        bookable: Boolean = true,
     ): String {
         fun credit(n: Int?) = n?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"
         return """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
-            |"membership_expires_on":null,"membership_current":true,"bookable":true,"admission_state":"admitted",
+            |"membership_expires_on":null,"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
             |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
             |"credit":${credit(credit)},"couples_credit":null,"counselling_credit":${credit(counselling)},
             |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
@@ -369,6 +370,63 @@ class BookingViewModelTest {
         first.join()
         assertEquals(1, fake.requestsTo("POST", book).size)
         assertEquals("a9", vm.state.value.done?.id)
+    }
+
+
+    // ---- a member preset (the member page's Book button)
+
+    private fun presetProgram(member: String) {
+        program()
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(member))
+        fake.on("GET", "/branches/b1/providers") { r ->
+            val all = listOf(providerJson("s1", "trainer", "Noa"), providerJson("c1", "consultant", "Gal"), providerJson("s2", "trainer", "Ron"))
+            page(if (query(r.query)["kind"] == "consultant") all.filter { "\"c1\"" in it } else all)
+        }
+    }
+
+    @Test fun `a member preset picks the member`() = runBlocking {
+        presetProgram(memberJson())
+        val vm = vm(args = BookArgs(member = "m1"))
+        vm.load()
+        assertEquals("m1", vm.state.value.member?.id)
+        assertEquals(1, fake.requestsTo("GET", "/branches/b1/members/m1").size)
+        assertTrue("the times were read for the member", fake.requestsTo("GET", availability).all { "member_id=m1" in it.query })
+    }
+
+    @Test fun `a member preset uses the member's trainer, not the first provider`() = runBlocking {
+        presetProgram(memberJson(trainer = "s2"))
+        val vm = vm(args = BookArgs(member = "m1"))
+        vm.load()
+        assertEquals("s2", vm.state.value.provider?.id)
+        assertEquals("m1", vm.state.value.member?.id)
+        val asked = fake.requestsTo("GET", availability).map { query(it.query)["provider_staff_id"] }
+        assertTrue(asked.isNotEmpty())
+        assertTrue(asked.toString(), asked.all { it == "s2" })
+    }
+
+    @Test fun `a receptionist preset uses the assigned consultant`() = runBlocking {
+        presetProgram(memberJson(trainer = "s1", consultant = "c1"))
+        val vm = vm(role = ActingRole.receptionist, args = BookArgs(member = "m1"))
+        vm.load()
+        assertEquals("c1", vm.state.value.provider?.id)
+        assertEquals("t2", vm.state.value.type?.id)
+        assertEquals("m1", vm.state.value.member?.id)
+    }
+
+    @Test fun `a given provider wins over the member's trainer`() = runBlocking {
+        presetProgram(memberJson(trainer = "s2"))
+        val vm = vm(args = BookArgs(provider = "s1", member = "m1"))
+        vm.load()
+        assertEquals("s1", vm.state.value.provider?.id)
+        assertNull("a trainee of s2 does not fit s1's session", vm.state.value.member)
+    }
+
+    @Test fun `an inactive member preset is not picked`() = runBlocking {
+        presetProgram(memberJson(bookable = false))
+        val vm = vm(args = BookArgs(member = "m1"))
+        vm.load()
+        assertNull(vm.state.value.member)
+        assertTrue(vm.state.value.loaded)
     }
 
     private fun kotlinx.coroutines.CoroutineScope.launchConfirm(vm: BookingViewModel) = launch(Dispatchers.Default) { vm.confirm() }
