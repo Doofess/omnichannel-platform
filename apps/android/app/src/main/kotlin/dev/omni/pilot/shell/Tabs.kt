@@ -240,7 +240,12 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) })
+                            val requests = if (role == ActingRole.member) {
+                                services.retained("Home:coupleRequests:${role.wire}") { services.coupleRequests(acting) }
+                            } else {
+                                null
+                            }
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, requests = requests)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -343,7 +348,10 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
                     val vm = services.retained("Home:inboxDetail:${role.wire}:$id") { services.inboxDetail(role, id) }
-                    InboxDetailScreen(vm, onBack = { nav.popBackStack() }, onOpenAppointment = { appt -> nav.openAppointment(appt) })
+                    InboxDetailScreen(vm, onBack = { nav.popBackStack() }, onOpenAppointment = { appt -> nav.openAppointment(appt) },
+                        onOpenHome = { nav.openTab(Tab.Home) },
+                        onOpenMember = { m -> nav.openMember(m) },
+                    )
                 }
             }
         }
