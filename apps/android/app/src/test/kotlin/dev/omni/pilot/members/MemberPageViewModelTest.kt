@@ -11,6 +11,7 @@ import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -99,10 +100,15 @@ class MemberPageViewModelTest {
         val job = launch(Dispatchers.Default) { v.watch() }
         try {
             awaitUntil { MemberChanges.subscribers.value > 0 }
-            // Events arrive in order: when the second one has reloaded, the first has been heard and ignored.
+            // Only the other member's event: a reload, if the filter let it through, lands well within the pause.
             MemberChanges.changed("m2")
+            delay(500)
+            assertEquals("another member's change reads nothing", 1, fake.requestsTo("GET", memberPath).size)
+            assertEquals(1, fake.requestsTo("GET", appointments).size)
+            // The same collector still hears this member.
             MemberChanges.changed("m1")
-            awaitUntil { fake.requestsTo("GET", memberPath).size == 2 }
+            awaitUntil { fake.requestsTo("GET", appointments).size == 2 }
+            delay(200)
         } finally {
             job.cancel()
         }
