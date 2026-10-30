@@ -3,7 +3,10 @@ package dev.omni.pilot.inbox
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
@@ -78,5 +81,30 @@ class InboxDetailScreenTest {
         rule.waitUntil(5_000) { shown(hebrew(K.INBOX_GONE)) }
         assertTrue(fake.requestsTo("POST", "$path/read").isEmpty())
         assertTrue(!shown("Moved"))
+    }
+
+    private fun item(kind: String, id: String) =
+        Answer.ok(
+            """{"id":"n1","kind":"appointment","title":"Moved","body":"Now at ten","target":{"kind":"$kind","id":"$id"},""" +
+                """"created_at":"2026-10-29T10:00:00Z","read_at":"2026-10-29T10:01:00Z"}""",
+        )
+
+    @Test fun `an appointment target shows the open button and opens it`() {
+        fake.on("GET", path, item("appointment", "a1"))
+        var opened: String? = null
+        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenAppointment = { opened = it }) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("inbox-open")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(hebrew(K.APPOINTMENTS_OPEN_FROM_INBOX)).assertExists()
+        rule.onNodeWithTag("inbox-open").performClick()
+        assertEquals("a1", opened)
+    }
+
+    @Test fun `a member target shows no button`() {
+        fake.on("GET", path, item("member", "m1"))
+        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenAppointment = {}) }
+        rule.waitUntil(5_000) { shown("Moved") }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodes(hasTestTag("inbox-open")).fetchSemanticsNodes().isEmpty())
+        assertTrue(!shown(hebrew(K.APPOINTMENTS_OPEN_FROM_INBOX)))
     }
 }

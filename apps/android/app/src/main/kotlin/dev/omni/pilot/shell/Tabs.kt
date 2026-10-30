@@ -37,6 +37,9 @@ import dev.chrisbanes.haze.rememberHazeState
 import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.markNotificationRead
+import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.detail.AppointmentDetailScreen
 import dev.omni.pilot.appointments.detail.MoveScreen
@@ -47,7 +50,9 @@ import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.inbox.InboxDetailScreen
+import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.inbox.InboxScreen
+import dev.omni.pilot.inbox.routeTap
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.FeedbackHost
@@ -135,13 +140,25 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
-    // A tapped push notification opens its item in the Inbox tab; one for an account that cannot read it shows inbox.gone.
+    // A tapped push notification opens its item in the Inbox tab, or, for an appointment, the appointment (after the
+    // notification is marked read). One the account cannot read shows inbox.gone.
     val graphReady = entry != null
+    val tapScope = rememberCoroutineScope()
     LaunchedEffect(tap, role, graphReady) {
         val t = tap ?: return@LaunchedEffect
         if (!graphReady || role == null || !services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
-        nav.openTab(Tab.Inbox)
-        nav.navigate("inbox/${android.net.Uri.encode(t.notificationId)}")
+        // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way.
+        tapScope.launch {
+            routeTap(
+                t,
+                markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
+                openAppointment = { id -> nav.openAppointment(id) },
+                openInbox = { id ->
+                    nav.openTab(Tab.Inbox)
+                    nav.navigate("inbox/${android.net.Uri.encode(id)}")
+                },
+            )
+        }
     }
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
@@ -178,6 +195,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 composable(tab.key) {
                     when {
                         tab == Tab.Account -> AccountScreen(account, me, roles)
+                        tab == Tab.Home && role != null -> {
+                            val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                            val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) })
+                        }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
                             InboxScreen(vm, onOpen = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") })
@@ -244,7 +266,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
                     val vm = services.retained("Home:inboxDetail:${role.wire}:$id") { services.inboxDetail(role, id) }
-                    InboxDetailScreen(vm, onBack = { nav.popBackStack() })
+                    InboxDetailScreen(vm, onBack = { nav.popBackStack() }, onOpenAppointment = { appt -> nav.openAppointment(appt) })
                 }
             }
         }

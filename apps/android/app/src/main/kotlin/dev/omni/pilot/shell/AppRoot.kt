@@ -33,6 +33,7 @@ import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
 import dev.omni.pilot.inbox.InboxDetailViewModel
 import dev.omni.pilot.inbox.InboxViewModel
+import dev.omni.pilot.home.HomeViewModel
 import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskPendingScreen
@@ -92,6 +93,7 @@ class AppServices(
     fun newPassword() = NewPasswordViewModel(auth)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
+    fun home(acting: ActingContext) = HomeViewModel(api, acting)
     fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)

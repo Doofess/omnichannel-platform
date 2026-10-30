@@ -3,13 +3,57 @@ package dev.omni.pilot.inbox
 import android.content.Intent
 import dev.omni.pilot.push.EXTRA_BRANCH_ID
 import dev.omni.pilot.push.EXTRA_NOTIFICATION_ID
+import dev.omni.pilot.push.EXTRA_TARGET_ID
+import dev.omni.pilot.push.EXTRA_TARGET_KIND
+import kotlinx.coroutines.CancellationException
 
-/** A tap on a push notification: the inbox item to open. [branchId] is the one the push named. */
-data class NotificationTap(val notificationId: String, val branchId: String?) {
+/**
+ * A tap on a push notification: the inbox item to open. [branchId] is the one the push named; [targetKind] and
+ * [targetId] are what the push is about (`appointment`, `member`, `period`), absent on a push from before they were sent.
+ */
+data class NotificationTap(
+    val notificationId: String,
+    val branchId: String?,
+    val targetKind: String? = null,
+    val targetId: String? = null,
+) {
+    /** The appointment this push is about, when it is about one. */
+    val appointmentId: String? get() = if (targetKind == "appointment") targetId?.takeIf { it.isNotBlank() } else null
+
     companion object {
         fun from(intent: Intent?): NotificationTap? {
             val id = intent?.getStringExtra(EXTRA_NOTIFICATION_ID)?.takeIf { it.isNotBlank() } ?: return null
-            return NotificationTap(id, intent.getStringExtra(EXTRA_BRANCH_ID)?.takeIf { it.isNotBlank() })
+            return NotificationTap(
+                id,
+                intent.getStringExtra(EXTRA_BRANCH_ID)?.takeIf { it.isNotBlank() },
+                intent.getStringExtra(EXTRA_TARGET_KIND)?.takeIf { it.isNotBlank() },
+                intent.getStringExtra(EXTRA_TARGET_ID)?.takeIf { it.isNotBlank() },
+            )
         }
     }
+}
+
+/**
+ * Where a tap leads. A push about an appointment marks the notification read first (a failure does not stop the
+ * tap) and then opens the appointment; every other push opens its inbox item, which marks itself read.
+ */
+suspend fun routeTap(
+    tap: NotificationTap,
+    markRead: suspend (notificationId: String) -> Unit,
+    openAppointment: (appointmentId: String) -> Unit,
+    openInbox: (notificationId: String) -> Unit,
+) {
+    val appointment = tap.appointmentId
+    if (appointment == null) {
+        openInbox(tap.notificationId)
+        return
+    }
+    try {
+        markRead(tap.notificationId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        // Still unread on the server; the inbox list shows it as unread until it is opened there.
+    }
+    openAppointment(appointment)
 }
