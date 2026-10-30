@@ -1,6 +1,7 @@
 // Generates the Kotlin API models (apps/android/.../api/model/*.kt) from packages/api-contract/openapi.json.
 // `node scripts/openapi/kotlin.mjs` writes them; `--check` regenerates into a temp dir and exits 1 on any difference.
-// Problem is hand-written (Json.kt) and is not generated. Open enums become value classes so an unknown wire value
+// Tuples (prefixItems of one type) become List<T>; an anyOf of object schemas with no shared `state` constant becomes one
+// class carrying the union of the members' fields. Problem is hand-written (Json.kt) and is not generated. Open enums become value classes so an unknown wire value
 // still decodes; closed enums become enum classes.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,12 +43,18 @@ function generate(spec) {
     for (const s of schema.anyOf ?? []) walkEnums(s, parent, prop);
   };
   const mergedUnions = new Map(); // anyOf-of-components schemas -> member names
+  const objectUnions = new Map(); // anyOf-of-inline-objects schemas -> the member schemas
   for (const n of names) {
     const s = schemas[n];
     if (s.anyOf && s.anyOf.every((m) => m.$ref)) {
       mergedUnions.set(n, s.anyOf.map((m) => refName(m.$ref)));
       const consts = s.anyOf.map((m) => schemas[refName(m.$ref)].properties?.state?.const).filter((c) => typeof c === 'string');
       occurrences.push({ parent: n, prop: 'state', values: consts, open: true });
+      continue;
+    }
+    if (s.anyOf && s.anyOf.length > 0 && s.anyOf.every((m) => m.type === 'object' && !m.$ref)) {
+      objectUnions.set(n, s.anyOf);
+      for (const m of s.anyOf) for (const [p, ps] of Object.entries(m.properties ?? {})) walkEnums(ps, n, p);
       continue;
     }
     for (const [p, ps] of Object.entries(s.properties ?? {})) walkEnums(ps, n, p);
@@ -134,8 +141,15 @@ function generate(spec) {
         return { type: 'Double', nullable: false };
       case 'boolean':
         return { type: 'Boolean', nullable: false };
-      case 'array':
+      case 'array': {
+        if (Array.isArray(schema.prefixItems)) {
+          // A tuple of one type reads as a list; mixed tuples are not supported.
+          const elems = schema.prefixItems.map((i) => typeOf(i, parent, singular(prop)).type);
+          if (elems.length === 0 || !elems.every((e) => e === elems[0])) throw new Error(`${parent}.${prop}: a tuple of mixed types; extend kotlin.mjs`);
+          return { type: `List<${elems[0]}>`, nullable: false };
+        }
         return { type: `List<${typeOf(schema.items ?? {}, parent, singular(prop)).type}>`, nullable: false };
+      }
       case 'object': {
         const props = schema.properties ?? {};
         if (Object.keys(props).length === 0) return { type: 'JsonObject', nullable: false };
@@ -188,9 +202,25 @@ function generate(spec) {
     add(name, classSource(name, fields));
   }
 
+  // A top-level anyOf of object schemas: one class with every member's fields, non-null only where every member requires it.
+  function emitObjectUnion(name, members) {
+    const order = [];
+    for (const m of members) for (const p of Object.keys(m.properties ?? {})) if (!order.includes(p)) order.push(p);
+    const fields = order.map((p) => {
+      const having = members.filter((m) => m.properties?.[p]);
+      if (new Set(having.map((m) => JSON.stringify(m.properties[p]))).size > 1) throw new Error(`${name}.${p}: the members type it differently; extend kotlin.mjs`);
+      const t = typeOf(having[0].properties[p], name, p);
+      const everywhere = having.length === members.length && members.every((m) => (m.required ?? []).includes(p));
+      return { name: p, type: t.type, nullable: t.nullable || !everywhere, optional: !everywhere };
+    });
+    // Members' optional fields come first, so the required ones close the parameter list (a call names them anyway).
+    add(name, classSource(name, [...fields.filter((f) => f.optional), ...fields.filter((f) => !f.optional)]));
+  }
+
   for (const n of names) {
     const s = schemas[n];
     if (mergedUnions.has(n)) emitMerged(n, mergedUnions.get(n));
+    else if (objectUnions.has(n)) emitObjectUnion(n, objectUnions.get(n));
     else if (s.type === 'object') emitClass(n, s);
     else throw new Error(`schema ${n} is not an object; extend kotlin.mjs`);
   }

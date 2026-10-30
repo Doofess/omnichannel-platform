@@ -102,6 +102,50 @@ describe('generated OpenAPI document', () => {
     // A colour key the app does not know yet must still decode (plan 27, review focus 5).
     expect(doc.components.schemas.Appointment.properties.colour.properties.key['x-open-enum']).toBe(true);
   });
+  it('the member routes are in the document', () => {
+    const B = '/branches/{branch_id}';
+    const expected: [string, string, string, string][] = [
+      ['listPackages', 'get', `${B}/members/{id}/packages`, '200'],
+      ['createPackage', 'post', `${B}/members/{id}/packages`, '201'],
+      ['extendPackageExpiry', 'post', `${B}/members/{id}/packages/{package_id}/extend-expiry`, '200'],
+      ['reassignTrainer', 'post', `${B}/members/{id}/trainer-assignments`, '200'],
+      ['reassignConsultant', 'post', `${B}/members/{id}/consultant-assignments`, '200'],
+      ['getCouple', 'get', `${B}/couples/{id}`, '200'],
+      ['unlinkCouple', 'post', `${B}/couples/{id}/unlink`, '200'],
+      ['createCoupleRequest', 'post', `${B}/couple-requests`, '201'],
+      ['withdrawCoupleRequest', 'post', `${B}/couple-requests/{id}/withdraw`, '200'],
+      ['deskAnswerCoupleRequest', 'post', `${B}/couple-requests/{id}/desk-answer`, '200'],
+      ['myCoupleRequests', 'get', `${B}/me/couple-requests`, '200'],
+      ['confirmCoupleRequest', 'post', `${B}/me/couple-requests/{id}/confirm`, '200'],
+      ['declineCoupleRequest', 'post', `${B}/me/couple-requests/{id}/decline`, '200'],
+      ['standingSeries', 'get', `${B}/providers/{profile_id}/standing-series`, '200'],
+      ['createSeries', 'post', `${B}/providers/{profile_id}/standing-series`, '201'],
+      ['changeSeries', 'put', `${B}/providers/{profile_id}/standing-series/{series_id}`, '200'],
+      ['stopSeries', 'post', `${B}/providers/{profile_id}/standing-series/{series_id}/stop`, '200'],
+    ];
+    for (const [operationId, method, path, status] of expected) {
+      const op = doc.paths[path]?.[method];
+      expect(op?.operationId, `${method} ${path}`).toBe(operationId);
+      expect(op.responses[status], `${operationId} ${status}`).toBeDefined();
+    }
+    for (const name of [
+      'Package', 'CreatePackageResult', 'Assignment', 'ReassignResult', 'Couple', 'CouplePartner', 'CoupleResult',
+      'CoupleRequest', 'CoupleRequestParty', 'MemberCoupleRequest', 'CoupleRequestAnswered', 'StandingSlot',
+      'StandingOccurrence', 'StandingSeries', 'SeriesList', 'SeriesWriteResult', 'CreatePackageBody', 'ExtendExpiryBody',
+      'ReassignBody', 'ReassignConsultantBody', 'CreateCoupleRequestBody', 'WithdrawCoupleRequestBody',
+      'DeskAnswerCoupleRequestBody', 'UnlinkCoupleBody', 'CreateSeriesBody', 'ChangeSeriesBody', 'StopSeriesBody',
+      'StandingSlotBody',
+    ]) {
+      expect(doc.components.schemas[name], name).toBeDefined();
+    }
+    expect(doc.components.schemas.CreateCoupleRequestBody.properties.member_ids.prefixItems).toHaveLength(2);
+    expect(doc.components.schemas.StandingSeries.properties.state['x-open-enum']).toBe(true);
+    expect(doc.components.schemas.StandingOccurrence.properties.outcome['x-open-enum']).toBe(true);
+    const mine = doc.paths[`${B}/me/couple-requests`].get.responses['200'].content['application/json'].schema;
+    expect(mine.properties.data).toEqual({ type: 'array', items: { $ref: '#/components/schemas/MemberCoupleRequest' } });
+    expect(mine.required).not.toContain('page');
+    expect(mine.properties.page).toBeUndefined();
+  });
   it('the committed openapi.json is current', () => {
     const committed = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));
     expect(committed).toEqual(JSON.parse(JSON.stringify(doc)));

@@ -12,18 +12,31 @@ import dev.omni.pilot.api.model.BranchEnvelope
 import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.api.model.CancelBody
 import dev.omni.pilot.api.model.CardEnvelope
+import dev.omni.pilot.api.model.ChangeSeriesBody
+import dev.omni.pilot.api.model.Couple
+import dev.omni.pilot.api.model.CoupleRequest
+import dev.omni.pilot.api.model.CoupleRequestAnswered
+import dev.omni.pilot.api.model.CoupleResult
+import dev.omni.pilot.api.model.CreateCoupleRequestBody
+import dev.omni.pilot.api.model.CreatePackageBody
+import dev.omni.pilot.api.model.CreatePackageResult
+import dev.omni.pilot.api.model.CreateSeriesBody
+import dev.omni.pilot.api.model.DeskAnswerCoupleRequestBody
 import dev.omni.pilot.api.model.DeskRequestBody
 import dev.omni.pilot.api.model.DeskRequestOpened
 import dev.omni.pilot.api.model.DeskRequestWithdrawn
 import dev.omni.pilot.api.model.Device
 import dev.omni.pilot.api.model.DeviceRegistered
 import dev.omni.pilot.api.model.DeviceRevoked
+import dev.omni.pilot.api.model.ExtendExpiryBody
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.MemberCoupleRequest
 import dev.omni.pilot.api.model.MoveBody
 import dev.omni.pilot.api.model.Notification
 import dev.omni.pilot.api.model.NotificationRead
 import dev.omni.pilot.api.model.Operation
+import dev.omni.pilot.api.model.Package
 import dev.omni.pilot.api.model.PhoneChallengeBody
 import dev.omni.pilot.api.model.PhoneChallengeIssued
 import dev.omni.pilot.api.model.PhoneVerified
@@ -32,13 +45,26 @@ import dev.omni.pilot.api.model.Preferences
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.model.PreparedReminder
 import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.api.model.ReassignBody
+import dev.omni.pilot.api.model.ReassignConsultantBody
+import dev.omni.pilot.api.model.ReassignResult
 import dev.omni.pilot.api.model.RegisterDeviceBody
 import dev.omni.pilot.api.model.RevokeDeviceBody
+import dev.omni.pilot.api.model.SeriesList
+import dev.omni.pilot.api.model.SeriesWriteResult
 import dev.omni.pilot.api.model.SignoutBody
 import dev.omni.pilot.api.model.SignupProfileBody
 import dev.omni.pilot.api.model.StaffCard
+import dev.omni.pilot.api.model.StandingSeries
+import dev.omni.pilot.api.model.StopSeriesBody
+import dev.omni.pilot.api.model.UnlinkCoupleBody
+import dev.omni.pilot.api.model.WithdrawCoupleRequestBody
 import java.net.URLEncoder
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 /** The inbox filters; absent values are not sent. */
 data class InboxQuery(
@@ -285,3 +311,97 @@ suspend fun ApiClient.myCard(branchId: String, role: ActingRole): StaffCard =
 /** The branch page is public: no bearer token and no acting role. */
 suspend fun ApiClient.publicBranch(branchId: String): BranchInfo =
     one("GET", "/public/branches/${enc(branchId)}", BranchEnvelope.serializer(), bearer = false).branch
+
+// Packages, assignments, couples and standing weekly times (plan 28), shaped like the TypeScript client's.
+
+private fun memberPath(branchId: String, memberId: String, rest: String = "") = branchPath(branchId, "/members/${enc(memberId)}$rest")
+
+private fun seriesPath(branchId: String, profileId: String, rest: String = "") =
+    branchPath(branchId, "/providers/${enc(profileId)}/standing-series$rest")
+
+/** Every package of the member, newest first, all pages. */
+suspend fun ApiClient.packages(branchId: String, role: ActingRole, memberId: String): List<Package> =
+    allPages { cursor ->
+        list(
+            "GET",
+            memberPath(branchId, memberId, "/packages"),
+            Package.serializer(),
+            role = role,
+            query = buildMap {
+                put("limit", ALL_PAGES_LIMIT)
+                cursor?.let { put("cursor", it) }
+            },
+        )
+    }
+
+suspend fun ApiClient.createPackage(branchId: String, role: ActingRole, memberId: String, body: CreatePackageBody, m: Mutation): CreatePackageResult =
+    one("POST", memberPath(branchId, memberId, "/packages"), CreatePackageResult.serializer(), body, CreatePackageBody.serializer(), role = role, mutation = m)
+
+/**
+ * `expires_on = null` removes the expiry (D222). The default JSON drops null fields, so the body is written by hand and
+ * the key always reaches the server.
+ */
+suspend fun ApiClient.extendPackageExpiry(
+    branchId: String,
+    role: ActingRole,
+    memberId: String,
+    packageId: String,
+    body: ExtendExpiryBody,
+    m: Mutation,
+): Package =
+    one(
+        "POST",
+        memberPath(branchId, memberId, "/packages/${enc(packageId)}/extend-expiry"),
+        Package.serializer(),
+        buildJsonObject {
+            put("expires_on", body.expires_on?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("expected_version", JsonPrimitive(body.expected_version))
+            put("reason", JsonPrimitive(body.reason))
+        },
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
+suspend fun ApiClient.reassignTrainer(branchId: String, role: ActingRole, memberId: String, body: ReassignBody, m: Mutation): ReassignResult =
+    one("POST", memberPath(branchId, memberId, "/trainer-assignments"), ReassignResult.serializer(), body, ReassignBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.reassignConsultant(branchId: String, role: ActingRole, memberId: String, body: ReassignConsultantBody, m: Mutation): Member =
+    one("POST", memberPath(branchId, memberId, "/consultant-assignments"), Member.serializer(), body, ReassignConsultantBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.couple(branchId: String, role: ActingRole, coupleId: String): Couple =
+    one("GET", branchPath(branchId, "/couples/${enc(coupleId)}"), Couple.serializer(), role = role)
+
+suspend fun ApiClient.unlinkCouple(branchId: String, role: ActingRole, coupleId: String, body: UnlinkCoupleBody, m: Mutation): CoupleResult =
+    one("POST", branchPath(branchId, "/couples/${enc(coupleId)}/unlink"), CoupleResult.serializer(), body, UnlinkCoupleBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.createCoupleRequest(branchId: String, role: ActingRole, body: CreateCoupleRequestBody, m: Mutation): CoupleRequest =
+    one("POST", branchPath(branchId, "/couple-requests"), CoupleRequest.serializer(), body, CreateCoupleRequestBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.withdrawCoupleRequest(branchId: String, role: ActingRole, id: String, body: WithdrawCoupleRequestBody, m: Mutation): CoupleRequest =
+    one("POST", branchPath(branchId, "/couple-requests/${enc(id)}/withdraw"), CoupleRequest.serializer(), body, WithdrawCoupleRequestBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.deskAnswerCoupleRequest(branchId: String, role: ActingRole, id: String, body: DeskAnswerCoupleRequestBody, m: Mutation): CoupleRequest =
+    one("POST", branchPath(branchId, "/couple-requests/${enc(id)}/desk-answer"), CoupleRequest.serializer(), body, DeskAnswerCoupleRequestBody.serializer(), role = role, mutation = m)
+
+/** The link requests waiting for the signed-in member: a bare array under `data`, acting as the member. */
+suspend fun ApiClient.myCoupleRequests(branchId: String): List<MemberCoupleRequest> =
+    one("GET", branchPath(branchId, "/me/couple-requests"), ListSerializer(MemberCoupleRequest.serializer()), role = ActingRole.member)
+
+suspend fun ApiClient.confirmCoupleRequest(branchId: String, id: String, m: Mutation): CoupleRequestAnswered =
+    one("POST", branchPath(branchId, "/me/couple-requests/${enc(id)}/confirm"), CoupleRequestAnswered.serializer(), role = ActingRole.member, mutation = m)
+
+suspend fun ApiClient.declineCoupleRequest(branchId: String, id: String, m: Mutation): CoupleRequestAnswered =
+    one("POST", branchPath(branchId, "/me/couple-requests/${enc(id)}/decline"), CoupleRequestAnswered.serializer(), role = ActingRole.member, mutation = m)
+
+suspend fun ApiClient.standingSeries(branchId: String, role: ActingRole, profileId: String): List<StandingSeries> =
+    one("GET", seriesPath(branchId, profileId), SeriesList.serializer(), role = role).series
+
+suspend fun ApiClient.createSeries(branchId: String, role: ActingRole, profileId: String, body: CreateSeriesBody, m: Mutation): SeriesWriteResult =
+    one("POST", seriesPath(branchId, profileId), SeriesWriteResult.serializer(), body, CreateSeriesBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.changeSeries(branchId: String, role: ActingRole, profileId: String, seriesId: String, body: ChangeSeriesBody, m: Mutation): SeriesWriteResult =
+    one("PUT", seriesPath(branchId, profileId, "/${enc(seriesId)}"), SeriesWriteResult.serializer(), body, ChangeSeriesBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.stopSeries(branchId: String, role: ActingRole, profileId: String, seriesId: String, body: StopSeriesBody, m: Mutation): SeriesWriteResult =
+    one("POST", seriesPath(branchId, profileId, "/${enc(seriesId)}/stop"), SeriesWriteResult.serializer(), body, StopSeriesBody.serializer(), role = role, mutation = m)
