@@ -1,11 +1,13 @@
 package dev.omni.pilot.appointments.detail
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
@@ -160,5 +162,12 @@ class AppointmentDetailScreenTest {
         rule.onNodeWithTag("appt-member-link").performClick()
         rule.onNodeWithTag("appt-partner-link").performClick()
         assertEquals(listOf("m1", "m2"), opened)
+    }
+
+    @Test fun `the name links keep a 48 dp tap area`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("appt-member-link").assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("appt-partner-link").assertHeightIsAtLeast(48.dp)
     }
 }

@@ -117,8 +117,8 @@ fun AppointmentDetailScreen(
 private fun NameLink(name: String, tag: String, onClick: () -> Unit) {
     Text(
         name, color = LocalOmniColors.current.text, textDecoration = TextDecoration.Underline,
-        modifier = Modifier.defaultMinSize(minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically)
-            .clickable(role = Role.Button, onClick = onClick).testTag(tag),
+        modifier = Modifier.testTag(tag).clickable(role = Role.Button, onClick = onClick)
+            .defaultMinSize(minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically),
     )
 }
 

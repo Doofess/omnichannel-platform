@@ -18,6 +18,9 @@ object MemberChanges {
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 64, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    /** How many collectors listen to [events] (a test waits for one before it announces a change). */
+    internal val subscribers: StateFlow<Int> get() = _events.subscriptionCount
+
     private val _version = MutableStateFlow(0L)
 
     /** Grows by one per [changed] call. */

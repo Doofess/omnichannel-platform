@@ -8,7 +8,11 @@ import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -71,12 +75,18 @@ class MembersViewModelTest {
         fake.on("GET", members, page(emptyList()))
         val v = vm(ActingRole.manager)
         v.load()
-        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) { v.watch() }
-        kotlinx.coroutines.delay(100)
-        MemberChanges.changed("m1")
-        val end = System.currentTimeMillis() + 5_000
-        while (asked().size < 2 && System.currentTimeMillis() < end) kotlinx.coroutines.delay(10)
-        job.cancel()
+        val before = MemberChanges.subscribers.value
+        val job = launch(Dispatchers.Default) { v.watch() }
+        try {
+            withTimeout(5_000) {
+                // The event has no replay: send it only once the collector has subscribed.
+                MemberChanges.subscribers.first { it > before }
+                MemberChanges.changed("m1")
+                while (asked().size < 2) delay(10)
+            }
+        } finally {
+            job.cancel()
+        }
         assertEquals(2, asked().size)
     }
 }
