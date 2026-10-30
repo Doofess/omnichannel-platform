@@ -65,6 +65,7 @@ import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -186,8 +187,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     LaunchedEffect(tap, role, graphReady) {
         val t = tap ?: return@LaunchedEffect
         if (!graphReady || role == null || !services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
-        // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way.
-        shellScope.launch {
+        // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way. On the main
+        // thread: the read returns on whatever thread resumed it, and navigation must not run there.
+        shellScope.launch(Dispatchers.Main.immediate) {
             routeTap(
                 t,
                 markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
