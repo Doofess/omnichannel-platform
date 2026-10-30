@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,13 +131,14 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
     val member = state.member
     if (member != null) {
         Row(Modifier.testTag("member-picked"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f).testTag("member-picked-name"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(member.display_name, color = c.text)
                 Text(member.phone_e164, color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
             }
             OmniButton(
                 str(K.APPOINTMENTS_MEMBER_CHANGE), onClick = vm::changeMember, variant = ButtonVariant.Secondary,
-                modifier = Modifier.defaultMinSize(minWidth = 96.dp).testTag("member-change"),
+                // OmniButton fills the width it is given; a set width (as in PeriodHeader) leaves the name the rest of the row.
+                modifier = Modifier.width(112.dp).testTag("member-change"),
             )
         }
     } else {

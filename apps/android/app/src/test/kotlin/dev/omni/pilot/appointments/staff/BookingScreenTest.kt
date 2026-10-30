@@ -5,6 +5,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
@@ -166,5 +169,21 @@ class BookingScreenTest {
         // The cut-off read is answered now (to nobody); the fake serves one request at a time.
         release.countDown()
         rule.waitUntil(5_000) { exists("time-$nextMon9") }
+    }
+
+    @Test fun `the picked member's name keeps the row beside the change button`() {
+        serveLists()
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        // The name column keeps most of the row; the button no longer squeezes it to a letter per line.
+        // (Robolectric measures text at about a pixel a letter, so the column, not the text, is measured.)
+        val name = rule.onNodeWithTag("member-picked-name").getBoundsInRoot()
+        val change = rule.onNodeWithTag("member-change").getBoundsInRoot()
+        assertTrue("name column width ${name.width}", name.width > 150.dp)
+        assertTrue("change width ${change.width}", change.width < 150.dp)
     }
 }
