@@ -1440,6 +1440,214 @@
         }
       }
     },
+    "/branches/{branch_id}/appointments/{id}/duration": {
+      "patch": {
+        "operationId": "changeDuration",
+        "summary": "Change the length of an appointment",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DurationBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/colours": {
+      "get": {
+        "operationId": "myColours",
+        "summary": "My appointment colours by type",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MyColours"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/colours/types/{id}": {
+      "put": {
+        "operationId": "setTypeColour",
+        "summary": "Set or clear my colour for an appointment type",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetColourBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/appointments/{id}/my-colour": {
+      "put": {
+        "operationId": "setAppointmentColour",
+        "summary": "Set or clear my colour for one appointment",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetColourBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/appointments/{id}/cancel": {
       "post": {
         "operationId": "cancelAppointment",
@@ -3715,34 +3923,7 @@
             ]
           },
           "colour": {
-            "type": "object",
-            "properties": {
-              "key": {
-                "type": "string",
-                "enum": [
-                  "blue",
-                  "teal",
-                  "violet",
-                  "orange",
-                  "berry",
-                  "graphite"
-                ],
-                "x-open-enum": true
-              },
-              "source": {
-                "type": "string",
-                "enum": [
-                  "appointment",
-                  "type",
-                  "default"
-                ],
-                "x-open-enum": true
-              }
-            },
-            "required": [
-              "key",
-              "source"
-            ]
+            "$ref": "#/components/schemas/AppointmentColour"
           },
           "starts_at": {
             "type": "string"
@@ -3882,6 +4063,36 @@
           "history",
           "unfunded_legacy",
           "allowed_actions"
+        ]
+      },
+      "AppointmentColour": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "blue",
+              "teal",
+              "violet",
+              "orange",
+              "berry",
+              "graphite"
+            ],
+            "x-open-enum": true
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "appointment",
+              "type",
+              "default"
+            ],
+            "x-open-enum": true
+          }
+        },
+        "required": [
+          "key",
+          "source"
         ]
       },
       "AppointmentContact": {
@@ -5071,6 +5282,42 @@
           "version"
         ]
       },
+      "DurationBody": {
+        "type": "object",
+        "properties": {
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 240,
+            "multipleOf": 15
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "overlap_confirmation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "duration_minutes",
+          "expected_version",
+          "confirmed",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "ExtendExpiryBody": {
         "type": "object",
         "properties": {
@@ -5642,6 +5889,20 @@
           "reason"
         ],
         "additionalProperties": false
+      },
+      "MyColours": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TypeColour"
+            }
+          }
+        },
+        "required": [
+          "types"
+        ]
       },
       "Notification": {
         "type": "object",
@@ -6336,6 +6597,33 @@
           "expires_in"
         ]
       },
+      "SetColourBody": {
+        "type": "object",
+        "properties": {
+          "colour_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "blue",
+                  "teal",
+                  "violet",
+                  "orange",
+                  "berry",
+                  "graphite"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "colour_key"
+        ],
+        "additionalProperties": false
+      },
       "SignedOut": {
         "type": "object",
         "properties": {
@@ -6851,6 +7139,44 @@
           "expected_version"
         ],
         "additionalProperties": false
+      },
+      "TypeColour": {
+        "type": "object",
+        "properties": {
+          "appointment_type_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "trainer_session",
+              "couples_session",
+              "consultant_meeting"
+            ],
+            "x-open-enum": true
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "colour": {
+            "$ref": "#/components/schemas/AppointmentColour"
+          }
+        },
+        "required": [
+          "appointment_type_id",
+          "kind",
+          "name_he",
+          "name_en",
+          "colour"
+        ]
       },
       "UnlinkCoupleBody": {
         "type": "object",

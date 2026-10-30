@@ -125,20 +125,31 @@ export function buildOpenApi(routes: Route[]): OpenApiDocument {
     if (r.idempotent) parameters.push({ $ref: '#/components/parameters/IdempotencyKey' });
     parameters.push({ $ref: '#/components/parameters/XRequestId' });
 
-    const name = nameOf.get(r.response.schema);
-    if (name === undefined) throw new Error(`${r.operationId}: the response schema is not in COMPONENT_SCHEMAS`);
-    // 'one' is a single object, 'list' a cursor page, 'array' a bare array with no `page` (`ok(c, rows)`).
-    const properties: Json =
-      r.response.kind === 'one'
-        ? { data: ref(name), operation_id: { type: 'string' }, request_id: { type: 'string' } }
-        : r.response.kind === 'array'
-          ? { data: { type: 'array', items: ref(name) }, request_id: { type: 'string' } }
-          : { data: { type: 'array', items: ref(name) }, page: ref('Page'), request_id: { type: 'string' } };
-    const envelope: Json = {
-      type: 'object',
-      required: r.response.kind === 'list' ? ['data', 'page', 'request_id'] : ['data', 'request_id'],
-      properties,
-    };
+    const resp = r.response;
+    const responses: Json = {};
+    if (resp.kind === 'none') {
+      responses[String(resp.status ?? 204)] = { description: 'No content' };
+    } else {
+      const name = nameOf.get(resp.schema);
+      if (name === undefined) throw new Error(`${r.operationId}: the response schema is not in COMPONENT_SCHEMAS`);
+      // 'one' is a single object, 'list' a cursor page, 'array' a bare array with no `page` (`ok(c, rows)`).
+      const properties: Json =
+        resp.kind === 'one'
+          ? { data: ref(name), operation_id: { type: 'string' }, request_id: { type: 'string' } }
+          : resp.kind === 'array'
+            ? { data: { type: 'array', items: ref(name) }, request_id: { type: 'string' } }
+            : { data: { type: 'array', items: ref(name) }, page: ref('Page'), request_id: { type: 'string' } };
+      const envelope: Json = {
+        type: 'object',
+        required: resp.kind === 'list' ? ['data', 'page', 'request_id'] : ['data', 'request_id'],
+        properties,
+      };
+      responses[String(resp.status ?? 200)] = {
+        description: 'Success',
+        content: { 'application/json': { schema: envelope } },
+      };
+    }
+    responses.default = { $ref: '#/components/responses/Problem' };
 
     const op: Record<string, unknown> = {
       operationId: r.operationId,
@@ -151,13 +162,7 @@ export function buildOpenApi(routes: Route[]): OpenApiDocument {
       if (bodyName === undefined) throw new Error(`${r.operationId}: the request body is not in BODY_SCHEMAS`);
       op.requestBody = { required: true, content: { 'application/json': { schema: ref(bodyName) } } };
     }
-    op.responses = {
-      [String(r.response.status ?? 200)]: {
-        description: 'Success',
-        content: { 'application/json': { schema: envelope } },
-      },
-      default: { $ref: '#/components/responses/Problem' },
-    };
+    op.responses = responses;
     (paths[r.path] ??= {})[r.method.toLowerCase()] = op;
   }
 

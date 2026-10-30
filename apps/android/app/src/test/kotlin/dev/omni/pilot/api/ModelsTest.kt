@@ -3,6 +3,7 @@ package dev.omni.pilot.api
 import dev.omni.pilot.api.model.Admission
 import dev.omni.pilot.api.model.CoupleResult
 import dev.omni.pilot.api.model.CreateCoupleRequestBody
+import dev.omni.pilot.api.model.DurationBody
 import dev.omni.pilot.api.model.Kind
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MeDeskVerificationState
@@ -82,6 +83,16 @@ class ModelsTest {
         assertEquals(Kind.counselling, pkg.kind)
         assertEquals("paused", StandingSeriesState("paused").value)
         assertFalse(StandingSeriesState("paused") == StandingSeriesState.ACTIVE)
+    }
+
+    @Test fun `DurationBody encodes without a null overlap token`() {
+        val json = OmniJson.json.encodeToString(
+            DurationBody.serializer(),
+            DurationBody(duration_minutes = 45, expected_version = 3, confirmed = true, reason = "longer"),
+        )
+        assertFalse(json.contains("overlap_confirmation"))
+        assertFalse(json.contains("null"))
+        assertTrue(json.contains("\"duration_minutes\":45"))
     }
 
     private fun member(id: String) =
