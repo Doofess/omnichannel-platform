@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.appointments.detail.DetailFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures
@@ -108,7 +109,7 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("tab-appointments") }
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("free-w1:0") }
-        rule.onNodeWithTag("free-w1:0").performClick()
+        rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("booking") }
         // `appointments/{id}` would have drawn the detail placeholder with `book` as the id.
         assertTrue(!exists("placeholder"))
@@ -163,7 +164,7 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("tab-appointments") }
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("appt-block-a1") }
-        rule.onNodeWithTag("appt-block-a1").performClick()
+        rule.onNodeWithTag("appt-block-a1").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("move-open") }
         assertTrue(!exists("placeholder"))
         rule.onNodeWithTag("move-open").performClick()
@@ -209,7 +210,7 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("free-w1:0") }
         assertTrue(!exists("appt-block-a1"))
-        rule.onNodeWithTag("free-w1:0").performClick()
+        rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("member-m1") }
         rule.onNodeWithTag("member-m1").performClick()
         // The button shows once the tapped time is chosen again after the member's own read of the times.
@@ -242,7 +243,7 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("tab-appointments") }
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("appt-block-a1") }
-        rule.onNodeWithTag("appt-block-a1").performClick()
+        rule.onNodeWithTag("appt-block-a1").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("cancel-open") }
         rule.onNodeWithTag("cancel-open").performClick()
         rule.waitUntil(5_000) { exists("cancel-dialog") }
@@ -279,7 +280,7 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("tab-appointments") }
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("free-w1:0") }
-        rule.onNodeWithTag("free-w1:0").performClick()
+        rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("booking") }
         // The manager's booking page stays on the Appointments tab's stack while the account switches to the trainer.
         rule.onNodeWithTag("tab-account").performClick()

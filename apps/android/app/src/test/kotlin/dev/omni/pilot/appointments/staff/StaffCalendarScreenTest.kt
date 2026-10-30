@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
@@ -92,7 +93,7 @@ class StaffCalendarScreenTest {
         val booked = mutableListOf<Booked>()
         show(ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), booked)
         rule.waitUntil(5_000) { exists("free-w1:0") }
-        rule.onNodeWithTag("free-w1:0").performClick()
+        rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
         val b = booked.single()
         assertEquals(monday, b.day)
         assertEquals("s1", b.provider)
