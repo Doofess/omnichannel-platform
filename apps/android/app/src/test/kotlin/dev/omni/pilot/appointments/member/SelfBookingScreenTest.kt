@@ -161,10 +161,12 @@ class SelfBookingScreenTest {
         rule.waitForIdle()
         shown.value = true
         rule.waitForIdle()
+        // The rotation happened while the read was out; release it now, since the fake serves one request at a time
+        // and the booking would queue behind it.
+        release.countDown()
         rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("book-confirm").performClick()
         rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/appointments").isNotEmpty() }
         assertEquals("k1", fake.requestsTo("POST", "/branches/b1/appointments").single().headers["idempotency-key"])
-        release.countDown()
     }
 }
