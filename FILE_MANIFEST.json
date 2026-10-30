@@ -2297,6 +2297,11 @@
       "path": "docs/walkthroughs/plan27/t16-confirm-with-trainer-name.png",
       "bytes": 49293,
       "sha256": "28b0db8c87085bd1116fe50c43852f8f0b386ae86b2f6839cec45ec7a24b88f3"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-30-android-members.md",
+      "bytes": 63214,
+      "sha256": "1d1e4a381322e63fdc4a862e3c77ed95e2a7ed8833e6f3057d378defdfcc71c4"
     }
   ]
 }
