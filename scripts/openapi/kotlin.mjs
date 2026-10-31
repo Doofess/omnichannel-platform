@@ -3,7 +3,7 @@
 // Tuples (prefixItems of one type) become List<T>; an anyOf of object schemas with no shared `state` constant becomes one
 // class carrying the union of the members' fields. Problem is hand-written (Json.kt) and is not generated. Open enums become value classes so an unknown wire value
 // still decodes; closed enums become enum classes.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -275,5 +275,15 @@ function main() {
   }
 }
 
-// Importing this file (the tests do) only exposes `generate`; running it writes or checks the models.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+// Importing this file (the tests do) only exposes `generate`; running it writes or checks the models. Both paths are
+// resolved to their real files first, so a symlinked, junctioned or differently spelled argv[1] still runs `--check`
+// instead of exiting 0 without checking anything.
+const isEntry = () => {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync.native(fileURLToPath(import.meta.url)) === realpathSync.native(process.argv[1]);
+  } catch {
+    return false;
+  }
+};
+if (isEntry()) main();

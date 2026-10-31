@@ -1,6 +1,9 @@
 // Unit tests for the Kotlin model emitter (scripts/openapi/kotlin.mjs). Run by `node --test` through the gate (test:hooks).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { generate } from './kotlin.mjs';
@@ -68,4 +71,18 @@ test('an inline enum that clashes by name with a component enum throws, naming b
     });
   assert.throws(() => generate(clash(['a', 'c'])), /enum name clash: Mode from component Mode \(a, b\) and from Gadget\.mode \(a, c\)/);
   assert.equal(generate(clash(['a', 'b'])).has('Mode'), true);
+});
+
+test('--check runs when the script is started through a symlink or junction, not only by its real path', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'kotlin-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const link = join(dir, 'openapi');
+  try {
+    symlinkSync(fileURLToPath(new URL('.', import.meta.url)), link, 'junction');
+  } catch (e) {
+    return t.skip(`cannot create a link here: ${e.code}`);
+  }
+  const run = spawnSync(process.execPath, [join(link, 'kotlin.mjs'), '--check'], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /Kotlin models are current\./);
 });
