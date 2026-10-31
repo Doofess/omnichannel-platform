@@ -43,7 +43,7 @@ class ReassignModelTest {
     )
 
     private fun model(member: () -> Member = { MemberPageFixtures.member() }) =
-        ReassignModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), member, all, { conflicts++ })
+        ReassignModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), member, all, { conflicts++; true })
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
 

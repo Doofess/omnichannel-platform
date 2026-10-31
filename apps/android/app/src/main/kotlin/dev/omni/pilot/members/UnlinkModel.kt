@@ -12,7 +12,6 @@ import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.WriteOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,46 +42,46 @@ private class UnlinkWrite(val coupleId: String, val memberIds: List<String>, val
  * Unlinking a couple (port of `UnlinkSheet.tsx`, ruling 5): a required reason and the couple's own version, read by [load]
  * when the window opens. Nothing is sent until that version is known. The server refuses while future couples sessions
  * exist (`COUPLE_HAS_FUTURE_SESSIONS`); the window stays open with the message. After a `VERSION_CONFLICT` the couple is read
- * again and [onConflict] reloads the member; the reason stays and, once both were read, the next press sends the new version
- * with a new key (a couple that could not be read, or a reload that threw, leaves the write blocked, see [ConfirmedWrite]).
+ * again and [onConflict] reloads the member (true: fresh data arrived); the reason stays and, once both were read, the next
+ * press sends the new version with a new key. Until then a press only tries the reads again ([ConfirmedWrite]).
  */
 class UnlinkModel(
     private val api: ApiClient,
     private val acting: ActingContext,
     scope: CoroutineScope,
     private val member: () -> Member,
-    private val onConflict: suspend () -> Unit = {},
+    private val onConflict: suspend () -> Boolean = { true },
     newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val _state = MutableStateFlow(UnlinkState())
     val state: StateFlow<UnlinkState> = _state.asStateFlow()
 
-    private val write = ConfirmedWrite<UnlinkWrite>(
+    private val write = ConfirmedWrite(
         scope,
+        prepare = ::prepare,
         send = { w, key -> api.unlinkCouple(acting.branchId, acting.role, w.coupleId, w.request, Mutation(key)) },
+        onSuccess = { w ->
+            MemberChanges.changed(*w.memberIds.toTypedArray())
+            Feedback.show(K.FEEDBACK_UNLINKED)
+        },
+        onError = { e -> _state.update { it.copy(error = errorRef(e)) } },
+        // The version is unknown until the couple is read again, so a stale one is never resent.
+        reload = { load() && onConflict() },
+        onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) } },
         newKey = newKey,
-        onBusy = ::showBusy,
-        onOutcome = ::outcome,
     )
 
     /** True once the write is done; the window closes from it. */
     val done: StateFlow<Boolean> get() = write.done
 
     /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
-    fun submit() {
-        prepare()?.let(write::submit)
-    }
+    fun submit() = write.submit()
 
     /** True once the member has no couple any more (someone else unlinked it): the window closes. */
     val gone: Boolean get() = member().couple_id == null
 
-    /** Reads the couple for its version. A failure shows [UnlinkState.loadError] and leaves the version unknown. */
-    suspend fun load() {
-        readCouple()
-    }
-
-    /** As [load]; true when the version is known now. */
-    private suspend fun readCouple(): Boolean {
+    /** Reads the couple for its version; true when it is known. A failure shows [UnlinkState.loadError] and leaves it unknown. */
+    suspend fun load(): Boolean {
         val coupleId = member().couple_id ?: return false
         _state.update { it.copy(version = null, loadError = null) }
         try {
@@ -104,13 +103,10 @@ class UnlinkModel(
     }
 
     /** Unlinks. True once it is done. A blank reason, or an unknown version, sends nothing. */
-    suspend fun confirm(): Boolean = prepare()?.let { write.run(it) } == WriteOutcome.Success
+    suspend fun confirm(): Boolean = write.confirm()
 
-    private fun showBusy(busy: Boolean) = _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) }
-
-    /** The write to send, or null when one is out, the version or the couple is unknown or the reason is blank. */
+    /** The write to send, or null when the version or the couple is unknown or the reason is blank. */
     private fun prepare(): UnlinkWrite? {
-        if (!write.ready) return null
         val s = _state.value
         val version = s.version ?: return null
         val current = member()
@@ -122,24 +118,5 @@ class UnlinkModel(
         }
         val partner = current.partner?.member_id
         return UnlinkWrite(coupleId, listOfNotNull(current.id, partner), UnlinkCoupleBody(reason = reason, expected_version = version))
-    }
-
-    private suspend fun outcome(w: UnlinkWrite, outcome: WriteOutcome) {
-        when (outcome) {
-            WriteOutcome.Success -> {
-                MemberChanges.changed(*w.memberIds.toTypedArray())
-                Feedback.show(K.FEEDBACK_UNLINKED)
-            }
-            is WriteOutcome.Failed -> _state.update { it.copy(error = errorRef(outcome.error)) }
-            is WriteOutcome.Conflict -> {
-                _state.update { it.copy(error = errorRef(outcome.error)) }
-                // The version is unknown until the couple is read again, so a stale one is never resent.
-                write.reloadAfterConflict {
-                    val read = readCouple()
-                    onConflict()
-                    check(read) { "the couple was not read" }
-                }
-            }
-        }
     }
 }

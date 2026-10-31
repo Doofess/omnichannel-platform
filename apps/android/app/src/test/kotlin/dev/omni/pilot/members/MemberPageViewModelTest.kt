@@ -12,6 +12,7 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -149,5 +150,47 @@ class MemberPageViewModelTest {
         v.load()
         assertNull(v.state.value.error)
         assertEquals("m1", v.state.value.member?.id)
+    }
+
+    @Test fun `reload says whether it read the page, and a call a newer one replaced did not`() = runBlocking {
+        program()
+        val v = vm()
+        assertTrue(v.reload())
+        fake.on("GET", memberPath, Answer.problem(500, "INTERNAL"))
+        assertEquals(false, v.reload())
+        program()
+        val hold = fake.hold("GET", memberPath)
+        val first = async(Dispatchers.Default) { v.reload() }
+        awaitUntil { hold.isReached }
+        // A newer reload starts while the first waits on its read: the first no longer owns the page.
+        val second = async(Dispatchers.Default) { v.reload() }
+        awaitUntil { fake.requestsTo("GET", memberPath).size >= 4 }
+        hold.release()
+        assertEquals(false, first.await())
+        assertTrue(second.await())
+    }
+
+    @Test fun `a window whose conflict reload failed is blocked until the page is read again`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        v.openAddPackage("counselling")
+        val model = (v.packageWindow.value as PackageWindow.Add).model
+        val post = "/branches/b1/members/m1/packages"
+        fake.on("POST", post, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok("""{"package":${MemberPageFixtures.packageJson(kind = "counselling")},"member":${MemberPageFixtures.json()}}"""))
+        fake.on("GET", memberPath, Answer.problem(500, "INTERNAL"))
+        model.setCount("2")
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", post).size)
+        // The page could not be read: the next press tries that again and sends nothing.
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", post).size)
+        assertNotNull(model.state.value.error)
+        program()
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", post).size)
+        // Read again: the window sends the reloaded version.
+        assertTrue(model.confirm())
+        assertEquals(2, fake.requestsTo("POST", post).size)
     }
 }

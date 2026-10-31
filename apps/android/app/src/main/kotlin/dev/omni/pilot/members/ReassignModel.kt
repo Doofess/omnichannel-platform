@@ -23,7 +23,7 @@ class ReassignModel(
     scope: CoroutineScope,
     member: () -> Member,
     private val providers: List<Provider>,
-    onConflict: suspend () -> Unit,
+    onConflict: suspend () -> Boolean,
     newKey: () -> String = defaultKey,
 ) : AssignModel(scope, member, onConflict, newKey) {
     val trainers: List<Provider>

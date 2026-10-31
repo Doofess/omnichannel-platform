@@ -46,15 +46,18 @@ class ConfirmedWriteModelsTest {
         press()
         assertTrue(fake.requests.none { it.method == "POST" })
         scheduler.advanceUntilIdle()
-        awaitUntil { fake.requestsTo("POST", path).isNotEmpty() }
-        Thread.sleep(200)
+        // The write ends when the window is no longer busy; by then the one request is the only one there was.
+        awaitUntil {
+            scheduler.advanceUntilIdle()
+            fake.requestsTo("POST", path).isNotEmpty() && !busy()
+        }
         assertEquals(1, fake.requestsTo("POST", path).size)
     }
 
     @Test fun `the add package window is busy before its coroutine starts`() = runBlocking {
         val path = "/branches/b1/members/m1/packages"
         fake.on("POST", path, Answer.ok("""{"package":${MemberPageFixtures.packageJson()},"member":${MemberPageFixtures.json()}}"""))
-        val m = AddPackageModel(fake.api, acting(), scope, { MemberPageFixtures.member() }, "personal", emptyList(), {})
+        val m = AddPackageModel(fake.api, acting(), scope, { MemberPageFixtures.member() }, "personal", emptyList(), { true })
         m.setCount("5")
         check(path, { m.state.value.busy }) { m.submit() }
     }
@@ -63,7 +66,7 @@ class ConfirmedWriteModelsTest {
         val path = "/branches/b1/members/m1/packages/p1/extend-expiry"
         fake.on("POST", path, Answer.ok(MemberPageFixtures.packageJson(expires = "2027-01-15", version = 5)))
         val pkg = OmniJson.json.decodeFromString(Package.serializer(), MemberPageFixtures.packageJson())
-        val m = ExtendExpiryModel(fake.api, acting(), scope, "m1", { pkg }, {})
+        val m = ExtendExpiryModel(fake.api, acting(), scope, "m1", { pkg }, { true })
         m.setReason("late")
         check(path, { m.state.value.busy }) { m.submit() }
     }
@@ -76,7 +79,7 @@ class ConfirmedWriteModelsTest {
                 """{"assignment":{"id":"a1","member_id":"m1","trainer_staff_id":"s2","trainer_display_name":"Ron","valid_from":"2026-10-30","valid_until":null,"reason":"x"},"member":${MemberPageFixtures.json(trainer = "s2")}}""",
             ),
         )
-        val m = ReassignModel(fake.api, acting(), scope, { MemberPageFixtures.member() }, listOf(provider("s2")), {})
+        val m = ReassignModel(fake.api, acting(), scope, { MemberPageFixtures.member() }, listOf(provider("s2")), { true })
         m.pick("s2")
         m.setReason("moved")
         check(path, { m.state.value.busy }) { m.submit() }
@@ -91,7 +94,7 @@ class ConfirmedWriteModelsTest {
             ),
         )
         val member = MemberPageFixtures.member(request = MemberPageFixtures.requestJson(version = 2))
-        val m = RequestAnswerModel(fake.api, acting(ActingRole.consultant), scope, { member }, RequestAction.Withdraw, {})
+        val m = RequestAnswerModel(fake.api, acting(ActingRole.consultant), scope, { member }, RequestAction.Withdraw, { true })
         check(path, { m.state.value.busy }) { m.submit() }
     }
 
@@ -133,7 +136,7 @@ class ConfirmedWriteModelsTest {
         val path = "/branches/b1/members/m1/packages"
         fake.on("POST", path, Answer.NetworkFailure, Answer.ok("""{"package":${MemberPageFixtures.packageJson()},"member":${MemberPageFixtures.json()}}"""))
         var version = 1
-        val m = AddPackageModel(fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member(version = version) }, "personal", emptyList(), {})
+        val m = AddPackageModel(fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member(version = version) }, "personal", emptyList(), { true })
         m.setCount("5")
         assertFalse(m.confirm())
         version = 2
@@ -146,9 +149,9 @@ class ConfirmedWriteModelsTest {
     @Test fun `after a conflict whose reload failed the next press sends nothing`() = runBlocking {
         val path = "/branches/b1/members/m1/packages"
         fake.on("POST", path, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok("""{"package":${MemberPageFixtures.packageJson()},"member":${MemberPageFixtures.json()}}"""))
-        val reload: suspend () -> Unit = { error("offline") }
+        val reload: suspend () -> Boolean = { false }
         val m = AddPackageModel(
-            fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member() }, "personal", emptyList(), { reload() },
+            fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member() }, "personal", emptyList(), reload,
         )
         m.setCount("5")
         assertFalse(m.confirm())

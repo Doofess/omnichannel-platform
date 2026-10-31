@@ -374,15 +374,17 @@ class BookingViewModel(
         readTimes()
     }
 
-    /** Replaces the pick with a fresh read (best effort: a failed read keeps the old one). */
-    private suspend fun rereadMember() {
-        val current = _state.value.member ?: return
+    /** Replaces the pick with a fresh read (best effort: a failed read keeps the old one). True when the fresh read arrived. */
+    private suspend fun rereadMember(): Boolean {
+        val current = _state.value.member ?: return false
         try {
             val fresh = api.member(acting.branchId, role, current.id)
             _state.update { if (it.member?.id == fresh.id) it.copy(member = fresh) else it }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            return false
         }
     }
 

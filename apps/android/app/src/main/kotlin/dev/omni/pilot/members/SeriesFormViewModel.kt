@@ -23,7 +23,6 @@ import dev.omni.pilot.api.standingSeries
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.ui.ConfirmedWrite
-import dev.omni.pilot.ui.WriteOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,7 +92,8 @@ private class SeriesWrite(
  * One save is one intent ([ConfirmedWrite]): its key is made when the form opens and renewed by every edit and by any answer
  * from the server; only a dropped connection keeps it, with the same body, so the retry is the same intent. A new series
  * sends no expected version: the database refuses a second identical active series. After a `VERSION_CONFLICT` the series
- * is read again and the rows stay; once that read succeeded the next press sends the new version, otherwise it is blocked.
+ * is read again and the rows stay; once that read found it the next press sends the new version, until then a press only
+ * tries the read again.
  */
 class SeriesFormViewModel(
     private val api: ApiClient,
@@ -110,18 +110,23 @@ class SeriesFormViewModel(
     private val _state = MutableStateFlow(SeriesFormState(manager = role == ActingRole.manager, waiting = seriesId != null))
     val state: StateFlow<SeriesFormState> = _state.asStateFlow()
 
-    private val write = ConfirmedWrite<SeriesWrite>(
+    private val write = ConfirmedWrite(
         scope,
+        prepare = ::prepare,
         send = { w, key -> send(w, key) },
+        onSuccess = { w ->
+            _state.value.result?.let {
+                Standing.announce(listOfNotNull(w.member.id, w.member.partner?.member_id, it.series.partner_member_id), it.series.id, it)
+            }
+        },
+        onError = { e -> _state.update { it.copy(error = errorRef(e)) } },
+        reload = ::refreshSeries,
+        onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) } },
         newKey = newKey,
-        onBusy = ::showBusy,
-        onOutcome = ::outcome,
     )
 
     /** Checks the form and starts the save on the app scope, so the write is announced even if the screen has gone. */
-    fun submit() {
-        prepare()?.let(write::submit)
-    }
+    fun submit() = write.submit()
 
     // Written by [load] on main, read by a save on the app scope.
     @Volatile private var profileId: String? = null
@@ -206,13 +211,10 @@ class SeriesFormViewModel(
     }
 
     /** Saves. True once the server has written it. An incomplete row or a missing manager reason sends nothing. */
-    suspend fun save(): Boolean = prepare()?.let { write.run(it) } == WriteOutcome.Success
+    suspend fun save(): Boolean = write.confirm()
 
-    private fun showBusy(busy: Boolean) = _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) }
-
-    /** The write to send, or null when one is out, the form is not ready or a row or the manager's reason is missing. */
+    /** The write to send, or null when the form is not ready or a row or the manager's reason is missing. */
     private fun prepare(): SeriesWrite? {
-        if (!write.ready) return null
         val s = _state.value
         val member = s.member ?: return null
         val profile = profileId ?: return null
@@ -252,27 +254,22 @@ class SeriesFormViewModel(
         _state.update { it.copy(result = result) }
     }
 
-    private suspend fun outcome(w: SeriesWrite, outcome: WriteOutcome) {
-        when (outcome) {
-            WriteOutcome.Success -> _state.value.result?.let {
-                Standing.announce(listOfNotNull(w.member.id, w.member.partner?.member_id, it.series.partner_member_id), it.series.id, it)
-            }
-            is WriteOutcome.Failed -> _state.update { it.copy(error = errorRef(outcome.error)) }
-            is WriteOutcome.Conflict -> {
-                _state.update { it.copy(error = errorRef(outcome.error)) }
-                write.reloadAfterConflict(::refreshSeries)
-            }
-        }
-    }
-
     /**
-     * Reads the series list again after a conflict so the next press sends the new version; the rows stay as typed. A failed
-     * read throws, and the write stays blocked.
+     * Reads the series list again after a conflict so the next press sends the new version; the rows stay as typed. True when
+     * the series (for an edit) was found in a fresh list; a failed read, or a series no longer listed, is false.
      */
-    private suspend fun refreshSeries() {
-        val profile = profileId ?: return
-        val list = api.standingSeries(acting.branchId, role, profile)
-        val existing = seriesId?.let { id -> list.firstOrNull { it.id == id } }
-        _state.update { s -> if (existing != null) derive(s.copy(existing = existing), s.member ?: return@update s) else s }
+    private suspend fun refreshSeries(): Boolean {
+        val profile = profileId ?: return false
+        try {
+            val list = api.standingSeries(acting.branchId, role, profile)
+            if (seriesId == null) return true
+            val existing = list.firstOrNull { it.id == seriesId } ?: return false
+            _state.update { s -> s.member?.let { derive(s.copy(existing = existing), it) } ?: s }
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return false
+        }
     }
 }

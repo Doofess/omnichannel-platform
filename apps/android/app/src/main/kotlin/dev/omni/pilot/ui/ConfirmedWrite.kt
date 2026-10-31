@@ -12,45 +12,49 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** What one confirmed write came to. The outcome type the windows map onto their own state. */
-sealed interface WriteOutcome {
-    /** The server wrote it. */
-    data object Success : WriteOutcome
-
-    /** The server refused with `VERSION_CONFLICT`; the write stays blocked until [ConfirmedWrite.reloaded]. */
-    data class Conflict(val error: ApiProblem) : WriteOutcome
-
-    /** Any other failure, a dropped connection ([ApiNetworkError]) included. */
-    data class Failed(val error: Exception) : WriteOutcome
-}
+/** Handed to `onError` when a blocked window tried to read the page again and could not; the text is the generic one. */
+class PageNotReloaded : Exception("the page was not read again")
 
 /**
  * The one confirm-and-send step every member-page window shares (issue #42): a window sends one intent, with one
- * idempotency key, however many times the press repeats.
+ * idempotency key, however many times the press repeats. A window supplies only what is its own:
  *
- * - [submit] and [run] claim [busy] with a compare-and-set before anything else, so a second press in the same frame, before
- *   the first coroutine has even started, finds it taken and sends nothing.
- * - The key and the body are one immutable intent. After a dropped connection the next press resends that same body with
- *   that same key, whatever body it is handed (so an `expected_member_version` read again is not mixed with the old key).
+ * - [prepare] checks the input on the pressing thread and returns the body to send, or null when something is missing (it
+ *   shows its own red lines). It is not called while a write is out or when a held body is waiting for its retry.
+ * - [send] makes the request with the idempotency key and throws what the client throws.
+ * - [onSuccess] gets the body that was sent (the held one on a retry): announce it, show the note.
+ * - [onError] gets every failure that is not a success: a refusal, a dropped connection, a `VERSION_CONFLICT`, and
+ *   [PageNotReloaded]. The window shows `errorRef(e)`.
+ * - [reload] reads the page again and returns true only when fresh data arrived. It runs after a `VERSION_CONFLICT`, and
+ *   again on a press while the write is still blocked.
+ * - [onBusy] mirrors [busy] into a window's own state: true is called before the press returns, false after the outcome was
+ *   handled and before [busy] drops.
+ *
+ * The rules, tested in `ConfirmedWriteTest`:
+ * - A press claims [busy] with a compare-and-set before anything starts, so a second press in the same frame finds it taken
+ *   and does nothing. The key and the body are taken together in that same step, before the coroutine launches.
+ * - After a dropped connection the next press resends that same body with that same key, whatever it would build now.
  *   [inputsChanged] makes a new intent; an answer from the server (success, a refusal, a conflict) does too.
- * - After `VERSION_CONFLICT` the write is blocked until the window calls [reloaded] when it has read the page again, so a
- *   failed reload cannot send the stale version.
- * - Every piece of mutable state is a compare-and-set `StateFlow` or an atomic, because the write runs on the app scope
- *   (`Dispatchers.Default`) while edits arrive on main.
- *
- * [send] makes the request and throws what the client throws. [onOutcome] gets the body that was sent (the held one on a
- * retry) and its [WriteOutcome], while [busy] is still up, so a reload it starts is covered too. [onBusy] mirrors [busy]
- * into a window's own state: true is called before [submit] returns, false after the outcome was handled.
+ * - After a conflict the write is blocked until [reload] returns true. A press while blocked sends nothing; it reads the page
+ *   again and, if that fails, reports [PageNotReloaded].
+ * - Every piece of mutable state is a compare-and-set `StateFlow` or an atomic, because the write runs on [scope] (the app
+ *   scope, `Dispatchers.Default`) while edits arrive on main. The handlers must not throw.
  */
 class ConfirmedWrite<B : Any>(
     private val scope: CoroutineScope,
+    private val prepare: () -> B?,
     private val send: suspend (body: B, key: String) -> Unit,
-    private val newKey: () -> String = ::newIdempotencyKey,
+    private val onSuccess: suspend (body: B) -> Unit = {},
+    private val onError: suspend (error: Exception) -> Unit = {},
+    private val reload: suspend () -> Boolean = { true },
     private val onBusy: (Boolean) -> Unit = {},
-    private val onOutcome: suspend (body: B, outcome: WriteOutcome) -> Unit = { _, _ -> },
+    private val newKey: () -> String = ::newIdempotencyKey,
 ) {
     /** [body] is held only after a dropped connection; [key] belongs to it. */
     private class Intent<B>(val key: String, val body: B?)
+
+    /** What one press does: send [body] (null: only read the page again) under [start]'s key. */
+    private class Press<B>(val start: Intent<B>, val body: B?)
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
@@ -61,82 +65,76 @@ class ConfirmedWrite<B : Any>(
     private val blocked = AtomicBoolean(false)
     private val intent = AtomicReference(Intent<B>(newKey(), null))
 
-    /** Whether a press can send now: nothing is out and no conflict is waiting for its reload. */
-    val ready: Boolean get() = !_busy.value && !blocked.get()
-
     /** The inputs changed: what the next press sends is a new intent, with a new key. */
     fun inputsChanged() = intent.set(Intent(newKey(), null))
 
-    /** The page was read again after a `VERSION_CONFLICT`: the next press may send. */
-    fun reloaded() = blocked.set(false)
-
-    private fun claim(): Boolean {
-        if (blocked.get() || !_busy.compareAndSet(false, true)) return false
-        onBusy(true)
-        return true
+    /** Starts a press on [scope] and returns at once; [done] turns true when the write succeeds. */
+    fun submit() {
+        val press = begin() ?: return
+        scope.launch { if (execute(press)) _done.value = true }
     }
 
-    /**
-     * Sends [body] on [scope] and returns at once. False, and nothing happens, while a write is out or a conflict waits
-     * for [reloaded]. [done] turns true when it succeeds.
-     */
-    fun submit(body: B): Boolean {
-        if (!claim()) return false
-        scope.launch { if (execute(body) is WriteOutcome.Success) _done.value = true }
-        return true
+    /** As [submit], but waits for the outcome (after the handlers ran) and leaves [done] alone. True once it is written. */
+    suspend fun confirm(): Boolean {
+        val press = begin() ?: return false
+        return execute(press)
     }
 
-    /** As [submit], but waits for the outcome (after [onOutcome] ran); null when nothing was sent. [done] stays as it was. */
-    suspend fun run(body: B): WriteOutcome? = if (claim()) execute(body) else null
-
-    /**
-     * Runs the window's [reload] after a [WriteOutcome.Conflict]; one that returns normally lifts the block ([reloaded]), one
-     * that throws leaves it, so the stale body is not sent again. Call it from [onOutcome], where busy still covers it.
-     */
-    suspend fun reloadAfterConflict(reload: suspend () -> Unit) {
-        try {
-            reload()
-            reloaded()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // Still blocked: the conflict text stays on the window.
-        }
-    }
-
-    private suspend fun execute(offered: B): WriteOutcome {
+    private fun begin(): Press<B>? {
+        if (_busy.value) return null
         val start = intent.get()
-        val body = start.body ?: offered
+        val body = if (blocked.get()) null else start.body ?: prepare() ?: return null
+        if (!_busy.compareAndSet(false, true)) return null
+        onBusy(true)
+        return Press(start, body)
+    }
+
+    private suspend fun execute(press: Press<B>): Boolean {
         try {
-            val outcome = try {
+            val body = press.body
+            if (body == null) {
+                reloadAfterConflict(report = true)
+                return false
+            }
+            val start = press.start
+            try {
                 send(body, start.key)
-                renew(start)
-                WriteOutcome.Success
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiNetworkError) {
                 // The server may not have heard: this body and key go again and it answers once. An edit since wins.
                 intent.compareAndSet(start, Intent(start.key, body))
-                WriteOutcome.Failed(e)
+                onError(e)
+                return false
             } catch (e: Exception) {
-                renew(start)
-                if (e is ApiProblem && e.code == VERSION_CONFLICT) {
-                    blocked.set(true)
-                    WriteOutcome.Conflict(e)
-                } else {
-                    WriteOutcome.Failed(e)
-                }
+                intent.compareAndSet(start, Intent(newKey(), null))
+                if (e is ApiProblem && e.code == VERSION_CONFLICT) blocked.set(true)
+                onError(e)
+                if (blocked.get()) reloadAfterConflict()
+                return false
             }
-            onOutcome(body, outcome)
-            return outcome
+            intent.compareAndSet(start, Intent(newKey(), null))
+            onSuccess(body)
+            return true
         } finally {
-            _busy.value = false
             onBusy(false)
+            _busy.value = false
         }
     }
 
-    private fun renew(start: Intent<B>) {
-        intent.compareAndSet(start, Intent(newKey(), null))
+    /**
+     * Reads the page again; fresh data lifts the block, anything else leaves it. A press that found the write blocked says
+     * so with [PageNotReloaded] when the read fails (right after a conflict the conflict's own text is already showing).
+     */
+    private suspend fun reloadAfterConflict(report: Boolean = false) {
+        val fresh = try {
+            reload()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
+        }
+        if (fresh) blocked.set(false) else if (report) onError(PageNotReloaded())
     }
 
     private companion object {

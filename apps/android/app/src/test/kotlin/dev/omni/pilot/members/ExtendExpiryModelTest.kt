@@ -30,7 +30,7 @@ class ExtendExpiryModelTest {
         OmniJson.json.decodeFromString(Package.serializer(), MemberPageFixtures.packageJson(expires = expires, version = version))
 
     private fun model() = ExtendExpiryModel(
-        fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), "m1", { pkg }, { conflicts++ },
+        fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), "m1", { pkg }, { conflicts++; true },
     )
 
     private fun body(i: Int = 0) = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject

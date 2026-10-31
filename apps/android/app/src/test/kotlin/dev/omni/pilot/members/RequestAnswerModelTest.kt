@@ -36,7 +36,7 @@ class RequestAnswerModelTest {
     )
 
     private fun model(action: RequestAction, role: ActingRole = ActingRole.manager) =
-        RequestAnswerModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), { current }, action, { conflicts++ })
+        RequestAnswerModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), { current }, action, { conflicts++; true })
 
     private fun body(path: String, i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
 

@@ -6,7 +6,6 @@ import dev.omni.pilot.api.model.ProviderProviderProfileKind
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.ui.ConfirmedWrite
-import dev.omni.pilot.ui.WriteOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,34 +41,37 @@ internal val defaultKey: () -> String = ::newIdempotencyKey
  * The shared part of the trainer and consultant windows (ports of `ReassignSheet.tsx` and `ConsultantSheet.tsx`): one pick
  * and a required reason. The window is one intent ([ConfirmedWrite]): its key is made when it opens and reused, with the
  * same body, for every retry after a dropped connection; another pick or reason, or any answer from the server, makes a new
- * one. After a `VERSION_CONFLICT` [onConflict] reloads the page, the input stays, and once it returned the next press sends
- * the version [member] then returns (one that threw leaves the write blocked). A press without a pick or a reason shows a
- * red line and sends nothing.
+ * one. After a `VERSION_CONFLICT` [onConflict] reloads the page (true: fresh data arrived), the input stays, and the next
+ * press sends the version [member] then returns; until a reload succeeded a press only tries it again. A press without a
+ * pick or a reason shows a red line and sends nothing.
  */
 abstract class AssignModel(
     scope: CoroutineScope,
     protected val member: () -> Member,
-    private val onConflict: suspend () -> Unit,
+    onConflict: suspend () -> Boolean,
     newKey: () -> String,
 ) {
     private val _state = MutableStateFlow(AssignState())
     val state: StateFlow<AssignState> = _state.asStateFlow()
 
-    private val write = ConfirmedWrite<AssignWrite>(
+    private val write = ConfirmedWrite(
         scope,
+        prepare = ::prepare,
         send = { w, key -> send(w.member, w.staffId, w.reason, key) },
+        onSuccess = { w -> afterSuccess(w.member, w.name) },
+        onError = { e -> _state.update { it.copy(error = errorRef(e)) } },
+        reload = onConflict,
+        onBusy = { busy ->
+            _state.update { if (busy) it.copy(busy = true, error = null, pickError = false, reasonError = false) else it.copy(busy = false) }
+        },
         newKey = newKey,
-        onBusy = ::showBusy,
-        onOutcome = ::outcome,
     )
 
     /** True once the write is done; the window closes from it. */
     val done: StateFlow<Boolean> get() = write.done
 
     /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
-    fun submit() {
-        prepare()?.let(write::submit)
-    }
+    fun submit() = write.submit()
 
     /** The choices on offer. */
     protected abstract val choices: List<Provider>
@@ -97,17 +99,14 @@ abstract class AssignModel(
      * nothing.
      */
     suspend fun confirm(): String? {
-        val w = prepare() ?: return null
-        return if (write.run(w) == WriteOutcome.Success) w.name else null
+        val name = nameOf(_state.value.picked)
+        return if (write.confirm()) name else null
     }
 
-    private fun showBusy(busy: Boolean) = _state.update {
-        if (busy) it.copy(busy = true, error = null, pickError = false, reasonError = false) else it.copy(busy = false)
-    }
+    private fun nameOf(id: String?) = choices.firstOrNull { it.id == id }?.display_name ?: ""
 
-    /** The write to send, or null when one is out or the pick or the reason is missing (which then shows its red line). */
+    /** The write to send, or null when the pick or the reason is missing (which then shows its red line). */
     private fun prepare(): AssignWrite? {
-        if (!write.ready) return null
         val s = _state.value
         val reason = s.reason.trim()
         val picked = s.picked
@@ -115,18 +114,6 @@ abstract class AssignModel(
             _state.update { it.copy(pickError = picked == null, reasonError = reason.isEmpty(), focusTick = it.focusTick + 1) }
             return null
         }
-        val name = choices.firstOrNull { it.id == picked }?.display_name ?: ""
-        return AssignWrite(member(), picked, name, reason)
-    }
-
-    private suspend fun outcome(w: AssignWrite, outcome: WriteOutcome) {
-        when (outcome) {
-            WriteOutcome.Success -> afterSuccess(w.member, w.name)
-            is WriteOutcome.Failed -> _state.update { it.copy(error = errorRef(outcome.error)) }
-            is WriteOutcome.Conflict -> {
-                _state.update { it.copy(error = errorRef(outcome.error)) }
-                write.reloadAfterConflict(onConflict)
-            }
-        }
+        return AssignWrite(member(), picked, nameOf(picked), reason)
     }
 }

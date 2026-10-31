@@ -15,7 +15,6 @@ import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.WriteOutcome
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,8 +55,8 @@ private class PackageWrite(val memberId: String, val partnerId: String?, val req
  *
  * The window is one intent ([ConfirmedWrite]): its key is made when it opens and reused, with the same body, for every retry
  * after a dropped connection; another pick or typed value, or any answer from the server, makes a new one. After a
- * `VERSION_CONFLICT` [onConflict] reloads the page, the input stays, and once it returned the next press sends the
- * version [member] then returns; if it threw, nothing is sent.
+ * `VERSION_CONFLICT` [onConflict] reloads the page (true: fresh data arrived), the input stays, and the next press sends the
+ * version [member] then returns; until a reload succeeded a press only tries the reload again.
  */
 class AddPackageModel(
     private val api: ApiClient,
@@ -66,28 +65,36 @@ class AddPackageModel(
     private val member: () -> Member,
     initialKind: String,
     val trainers: List<Provider>,
-    private val onConflict: suspend () -> Unit,
+    onConflict: suspend () -> Boolean,
     private val today: LocalDate = JerusalemTime.today(),
-    private val newKey: () -> String = ::newIdempotencyKey,
+    newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val _state = MutableStateFlow(AddPackageState(kind = initialKind, expiry = PackageRules.defaultExpiry(today)))
     val state: StateFlow<AddPackageState> = _state.asStateFlow()
 
-    private val write = ConfirmedWrite<PackageWrite>(
+    private val write = ConfirmedWrite(
         scope,
+        prepare = ::prepare,
         send = { w, key -> api.createPackage(acting.branchId, acting.role, w.memberId, w.request, Mutation(key)) },
+        onSuccess = { w ->
+            if (w.partnerId != null) MemberChanges.changed(w.memberId, w.partnerId) else MemberChanges.changed(w.memberId)
+            Feedback.show(K.FEEDBACK_PACKAGE_ADDED)
+        },
+        onError = { e -> _state.update { it.copy(error = errorRef(e)) } },
+        reload = onConflict,
+        onBusy = { busy ->
+            _state.update {
+                if (busy) it.copy(busy = true, error = null, countError = false, priceError = false, trainerError = false) else it.copy(busy = false)
+            }
+        },
         newKey = newKey,
-        onBusy = ::showBusy,
-        onOutcome = ::outcome,
     )
 
     /** True once the write is done; the window closes from it. */
     val done: StateFlow<Boolean> get() = write.done
 
     /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
-    fun submit() {
-        prepare()?.let(write::submit)
-    }
+    fun submit() = write.submit()
 
     /** The kind the window was opened from; couples can only be chosen when it opened from personal. */
     private val openedFrom = initialKind
@@ -124,15 +131,10 @@ class AddPackageModel(
      * Checks the input and adds the package. True once it is added. A second press while the first is out does nothing.
      * On success every member it touched is announced (both partners for a couples package) and the success note shows.
      */
-    suspend fun confirm(): Boolean = prepare()?.let { write.run(it) } == WriteOutcome.Success
+    suspend fun confirm(): Boolean = write.confirm()
 
-    private fun showBusy(busy: Boolean) = _state.update {
-        if (busy) it.copy(busy = true, error = null, countError = false, priceError = false, trainerError = false) else it.copy(busy = false)
-    }
-
-    /** The write to send, or null when one is out or a field is missing (which then shows its red line). */
+    /** The write to send, or null when a field is missing (which then shows its red line). */
     private fun prepare(): PackageWrite? {
-        if (!write.ready) return null
         val s = _state.value
         val countText = s.count.trim()
         val n = if (Regex("""^\d{1,4}$""").matches(countText)) countText.toInt() else 0
@@ -156,19 +158,5 @@ class AddPackageModel(
             expected_member_version = current.version,
         )
         return PackageWrite(current.id, if (s.kind == "couples") current.partner?.member_id else null, body)
-    }
-
-    private suspend fun outcome(w: PackageWrite, outcome: WriteOutcome) {
-        when (outcome) {
-            WriteOutcome.Success -> {
-                if (w.partnerId != null) MemberChanges.changed(w.memberId, w.partnerId) else MemberChanges.changed(w.memberId)
-                Feedback.show(K.FEEDBACK_PACKAGE_ADDED)
-            }
-            is WriteOutcome.Failed -> _state.update { it.copy(error = errorRef(outcome.error)) }
-            is WriteOutcome.Conflict -> {
-                _state.update { it.copy(error = errorRef(outcome.error)) }
-                write.reloadAfterConflict(onConflict)
-            }
-        }
     }
 }

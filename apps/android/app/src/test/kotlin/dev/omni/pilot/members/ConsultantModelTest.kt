@@ -32,7 +32,7 @@ class ConsultantModelTest {
     )
 
     private fun model(member: () -> Member = { MemberPageFixtures.member(consultant = "c1") }) =
-        ConsultantModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, MemberFixtures.me), appScope(), member, all, {})
+        ConsultantModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, MemberFixtures.me), appScope(), member, all, { true })
 
     @Test fun `lists enabled consultants except the current one`() {
         assertEquals(listOf("c2"), model().consultants.map { it.id })

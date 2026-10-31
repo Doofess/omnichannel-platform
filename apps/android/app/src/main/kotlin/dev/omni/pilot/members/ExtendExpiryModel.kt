@@ -11,7 +11,6 @@ import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
-import dev.omni.pilot.ui.WriteOutcome
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,8 +42,8 @@ private val NO_DATE: LocalDate = LocalDate.of(1970, 1, 1)
  * A manager moves a package's expiry later, or removes it (port of `ExtendExpirySheet.tsx`, D115, D222, D244); the reason
  * is required (D238). [pkg] reads the package from the page's list by id, so the window always sees the latest version and
  * is [gone] once a reload no longer has it. The package's version goes with the request. After a `VERSION_CONFLICT`
- * [onConflict] reloads the page, the date and reason stay, and once it returned the next press sends the reloaded version
- * with a new key (one that threw leaves the write blocked, see [ConfirmedWrite]).
+ * [onConflict] reloads the page (true: fresh data arrived), the date and reason stay, and the next press sends the reloaded
+ * version with a new key; until a reload succeeded a press only tries it again ([ConfirmedWrite]).
  */
 class ExtendExpiryModel(
     private val api: ApiClient,
@@ -52,7 +51,7 @@ class ExtendExpiryModel(
     scope: CoroutineScope,
     private val memberId: String,
     private val pkg: () -> Package?,
-    private val onConflict: suspend () -> Unit,
+    onConflict: suspend () -> Boolean,
     newKey: () -> String = ::newIdempotencyKey,
 ) {
     // The expiry the window opened with: it stands in when the package is momentarily unreadable.
@@ -61,21 +60,25 @@ class ExtendExpiryModel(
     private val _state = MutableStateFlow(ExtendExpiryState(date = (openedExpiry ?: NO_DATE).plusMonths(1)))
     val state: StateFlow<ExtendExpiryState> = _state.asStateFlow()
 
-    private val write = ConfirmedWrite<ExtendWrite>(
+    private val write = ConfirmedWrite(
         scope,
+        prepare = ::prepare,
         send = { w, key -> api.extendPackageExpiry(acting.branchId, acting.role, memberId, w.packageId, w.request, Mutation(key)) },
+        onSuccess = {
+            MemberChanges.changed(memberId)
+            Feedback.show(K.FEEDBACK_EXPIRY_EXTENDED)
+        },
+        onError = { e -> _state.update { it.copy(error = errorRef(e)) } },
+        reload = onConflict,
+        onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) } },
         newKey = newKey,
-        onBusy = ::showBusy,
-        onOutcome = ::outcome,
     )
 
     /** True once the write is done; the window closes from it. */
     val done: StateFlow<Boolean> get() = write.done
 
     /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
-    fun submit() {
-        prepare()?.let(write::submit)
-    }
+    fun submit() = write.submit()
 
     /** True once the page's list no longer has the package: the window closes. */
     val gone: Boolean get() = pkg() == null
@@ -99,13 +102,10 @@ class ExtendExpiryModel(
     }
 
     /** Extends the expiry. True once it is done. A blank reason, or a date that is no longer after the expiry, sends nothing. */
-    suspend fun confirm(): Boolean = prepare()?.let { write.run(it) } == WriteOutcome.Success
+    suspend fun confirm(): Boolean = write.confirm()
 
-    private fun showBusy(busy: Boolean) = _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) }
-
-    /** The write to send, or null when one is out or the input is not complete (which then shows its red line). */
+    /** The write to send, or null when the input is not complete (which then shows its red line). */
     private fun prepare(): ExtendWrite? {
-        if (!write.ready) return null
         val s = _state.value
         val current = pkg() ?: return null
         val reason = s.reason.trim()
@@ -120,19 +120,5 @@ class ExtendExpiryModel(
             reason = reason,
         )
         return ExtendWrite(current.id, body)
-    }
-
-    private suspend fun outcome(w: ExtendWrite, outcome: WriteOutcome) {
-        when (outcome) {
-            WriteOutcome.Success -> {
-                MemberChanges.changed(memberId)
-                Feedback.show(K.FEEDBACK_EXPIRY_EXTENDED)
-            }
-            is WriteOutcome.Failed -> _state.update { it.copy(error = errorRef(outcome.error)) }
-            is WriteOutcome.Conflict -> {
-                _state.update { it.copy(error = errorRef(outcome.error)) }
-                write.reloadAfterConflict(onConflict)
-            }
-        }
     }
 }

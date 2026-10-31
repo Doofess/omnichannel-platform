@@ -32,7 +32,7 @@ class StopSeriesModelTest {
     private var current: StandingSeries? = StandingFixtures.series()
     private var conflicts = 0
 
-    private fun model(role: ActingRole = ActingRole.trainer, onConflict: suspend () -> Unit = { conflicts++ }) =
+    private fun model(role: ActingRole = ActingRole.trainer, onConflict: suspend () -> Boolean = { conflicts++; true }) =
         StopSeriesModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "p-s1", { current }, onConflict)
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", stopPath)[i].body).jsonObject
@@ -73,6 +73,7 @@ class StopSeriesModelTest {
         val m = model(ActingRole.manager) {
             conflicts++
             current = StandingFixtures.series(StandingFixtures.seriesJson(version = 4))
+            true
         }
         m.setReason("Moved")
         assertFalse(m.confirm())
