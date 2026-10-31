@@ -160,6 +160,11 @@ class AuthRepository(
         _justConfirmed.value = false
         try {
             gateway.signOutLocal()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The gateway failed to end its own session (its logout request timed out, say): this app's session still
+            // ends below, and an exception here would crash the scope that launched the sign-out.
         } finally {
             store.deleteSession()
             for (callback in signedOutCallbacks) {

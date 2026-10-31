@@ -101,6 +101,16 @@ class AuthRepositoryTest {
         assertEquals(SessionStatus.NotAuthenticated, repo.session.value)
     }
 
+    @Test fun `a local sign-out that throws still returns, deletes the stored session and runs the callbacks`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(204).build())
+        store.saveSession(storedSession())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        gateway.signOutLocalError = java.io.IOException("logout timed out")
+        repo.signOut()
+        assertNull(store.loadSessionOrNull())
+        assertEquals(1, signedOutCallbacks)
+    }
+
     @Test fun `adoptVerified with tokens imports them and without tokens refreshes`() = runBlocking {
         repo.adoptVerified(SessionTokens(access_token = "acc", refresh_token = "ref", expires_in = 3600))
         repo.adoptVerified(null)

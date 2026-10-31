@@ -19,6 +19,9 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
     /** When set, [signOutLocal] suspends on it before the status flips, to hold a sign-out in flight. */
     var signOutGate: CompletableDeferred<Unit>? = null
 
+    /** When set, [signOutLocal] throws it (after recording the call), like a logout request that fails. */
+    var signOutLocalError: Throwable? = null
+
     override suspend fun signInWithPassword(email: String, password: String) {
         calls += "signIn:$email"
         signInError?.let { throw it }
@@ -55,6 +58,7 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
 
     override suspend fun signOutLocal() {
         calls += "signOutLocal"
+        signOutLocalError?.let { throw it }
         signOutGate?.await()
         status.value = SessionStatus.NotAuthenticated
     }

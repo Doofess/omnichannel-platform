@@ -73,8 +73,18 @@ class SupabaseAuthGateway(private val client: SupabaseClient) : AuthGateway {
         auth.updateUser { password = new }
     }
 
+    /**
+     * The kit's local sign-out still posts `/logout?scope=local` before it clears its stored session, so a slow or
+     * unreachable server throws and leaves the session in place. The session must end here either way.
+     */
     override suspend fun signOutLocal() {
-        auth.signOut(SignOutScope.LOCAL)
+        try {
+            auth.signOut(SignOutScope.LOCAL)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            auth.clearSession()
+        }
     }
 
     /**
