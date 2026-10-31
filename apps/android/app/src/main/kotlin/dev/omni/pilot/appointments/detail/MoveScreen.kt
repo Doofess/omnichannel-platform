@@ -125,8 +125,15 @@ private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
 @Composable
 private fun Trainers(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
     val c = LocalOmniColors.current
+    val ctx = LocalStrings.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(str(K.HANDOFF_CHOOSE), color = c.text)
+        // A failed trainers read says so and can be tried again; the appointment itself is already on show.
+        val failed = state.loadError
+        if (!state.trainersLoaded && failed != null) {
+            Banner(resolveError(failed, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("handoff-error"))
+            OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("handoff-retry"))
+        }
         ProviderChips(state.trainers, state.target?.id, onPick = { scope.launch { vm.pickTrainer(it) } }, tagPrefix = "trainer")
         if (state.targetMissing) Text(str(K.REASSIGN_PICK_REQUIRED), color = c.danger, modifier = Modifier.testTag("handoff-trainer-required"))
         if (state.trainersLoaded && state.trainers.isEmpty()) MutedText(str(K.HANDOFF_NONE), Modifier.testTag("handoff-none"))

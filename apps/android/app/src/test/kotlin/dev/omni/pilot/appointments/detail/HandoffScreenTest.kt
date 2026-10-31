@@ -111,4 +111,18 @@ class HandoffScreenTest {
         rule.waitUntil(5_000) { exists("time-$tue10Nov") }
         assertFalse(exists("week-none-soon"))
     }
+
+    @Test fun `a failed trainers read shows an error and retry reloads`() {
+        program()
+        fake.on("GET", "/branches/b1/providers", Answer.NetworkFailure, page(listOf(prov("s1", "Noa"), prov("s2", "Eli"))))
+        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("handoff-error") }
+        assertTrue(exists("handoff-retry"))
+        assertFalse("a failed read is not 'no other trainer'", exists("handoff-none"))
+        rule.onNodeWithTag("handoff-retry").performClick()
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        assertFalse(exists("handoff-error"))
+        assertFalse(exists("handoff-retry"))
+        assertFalse(exists("handoff-none"))
+    }
 }
