@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
  * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
  * `appt-partner-link` (staff only; both open the member page), `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
  * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
- * `move-open`, `handoff-open`, `cancel-open`.
+ * `move-open`, `handoff-open`, `duration-open`, `cancel-open`.
  */
 @Composable
 fun AppointmentDetailScreen(
@@ -95,6 +95,7 @@ fun AppointmentDetailScreen(
             onConfirm = { scope.launch { vm.confirmCancel() } }, onDismiss = vm::closeCancel,
         )
     }
+    extras.duration?.let { DurationDialog(it, onDismiss = vm::closeDuration) }
     if (loaded != null && extras.choosing && loaded.partner_member_id != null) {
         val language = ctx.lang.name
         OmniDialog(title = str(K.APPOINTMENTS_REMINDER), onDismiss = vm::dismissChoosing, testTag = "reminder-dialog") {
@@ -202,8 +203,10 @@ private fun Body(
                 str(K.HANDOFF_ACTION), onClick = { onHandoff(appt.id) }, variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("handoff-open"),
             )
-            // The length window comes with plan 28b task 4; until then the action has no button.
-            DetailAction.Duration -> Unit
+            DetailAction.Duration -> OmniButton(
+                str(K.DURATION_ACTION), onClick = vm::openDuration, variant = ButtonVariant.Secondary,
+                modifier = Modifier.testTag("duration-open"),
+            )
             DetailAction.Cancel -> OmniButton(
                 str(K.APPOINTMENTS_CANCEL_ACTION), onClick = vm::openCancel, variant = ButtonVariant.Danger,
                 modifier = Modifier.testTag("cancel-open"),

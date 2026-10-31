@@ -98,6 +98,8 @@ data class DetailExtras(
     val whatsappMissing: Boolean = false,
     val choosing: Boolean = false,
     val cancel: CancelForm? = null,
+    /** The length window, non-null while it is open. */
+    val duration: DurationModel? = null,
 )
 
 /** The longest cancel reason the server takes. */
@@ -172,7 +174,7 @@ class AppointmentDetailViewModel(
         } catch (e: ApiProblem) {
             if (e.code == "NOT_FOUND") {
                 _state.value = DetailState.Gone
-                _extras.update { it.copy(cancel = null) }
+                _extras.update { it.copy(cancel = null, duration = null) }
             } else if (_state.value !is DetailState.Loaded) {
                 _state.value = DetailState.Failed(errorRef(e))
             }
@@ -276,6 +278,26 @@ class AppointmentDetailViewModel(
     private fun updateForm(change: (CancelForm) -> CancelForm) {
         _extras.update { e -> e.cancel?.let { e.copy(cancel = change(it)) } ?: e }
     }
+
+    // ---- length
+
+    /** Opens the length window on the appointment as read now. */
+    fun openDuration() {
+        val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
+        val model = DurationModel(
+            api, acting, scope,
+            appt = { (_state.value as? DetailState.Loaded)?.appt ?: appt },
+            onConflict = { read() },
+            newKey = newKey,
+            onDone = { changed ->
+                changed?.let { _state.value = DetailState.Loaded(it, role) }
+                _extras.update { it.copy(duration = null) }
+            },
+        )
+        _extras.update { it.copy(duration = model, error = null) }
+    }
+
+    fun closeDuration() = _extras.update { it.copy(duration = null) }
 
     // ---- reminder and contact
 
