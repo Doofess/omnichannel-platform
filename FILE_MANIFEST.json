@@ -3627,6 +3627,11 @@
       "path": "docs/walkthroughs/plan28b/u20-couples-booked-en-dark.png",
       "bytes": 45331,
       "sha256": "5ae37234c0c6de55c3f0c85ab922fb4a105d66107cd834246e224640e03c5e1a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-31-followups-28.md",
+      "bytes": 23004,
+      "sha256": "682e3c47f7ea100b82aa2d2f02184690068b5febbe258b1778e0083fe8ce9cbe"
     }
   ]
 }
