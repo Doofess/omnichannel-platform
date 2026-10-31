@@ -232,4 +232,113 @@ class SelfBookingViewModelTest {
         assertEquals(1, fake.requestsTo("POST", book).size)
         assertEquals("the times are not asked again", 1, fake.requestsTo("GET", availability).size)
     }
+
+    // ---- couples (plan 28b task 7)
+
+    private fun programTypes(vararg types: String, member: String = MemberFixtures.member(credit = 3)) {
+        program()
+        fake.on("GET", "/branches/b1/appointment-types", page(types.toList()))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(member))
+    }
+
+    private val linkedMember get() = MemberFixtures.member(credit = 3, partner = "Eli", couplesCredit = 4)
+
+    @Test fun `two trainer-session types show a type step`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t2"), MemberFixtures.type("t9", "consultant_meeting"))
+        val vm = vm()
+        vm.load()
+        val s = vm.state.value
+        assertEquals(listOf("t1", "t2"), s.types.map { it.id })
+        assertNull(s.type)
+        assertTrue(s.loaded)
+        assertFalse(s.noTrainer)
+        assertTrue("no availability and no providers before a pick", fake.requestsTo("GET", availability).isEmpty())
+        assertTrue(fake.requestsTo("GET", "/branches/b1/providers").isEmpty())
+        vm.pickType("t2")
+        assertEquals("t2", vm.state.value.type?.id)
+        assertEquals("t2", query(fake.requestsTo("GET", "/branches/b1/providers").single().query)["appointment_type_id"])
+        assertEquals("t2", query(fake.requestsTo("GET", availability).single().query)["appointment_type_id"])
+        assertEquals(LocalDate.of(2026, 11, 2), vm.state.value.selectedDay)
+    }
+
+    @Test fun `a linked member is offered couples and sees both counts`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"), member = linkedMember)
+        fake.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = vm()
+        vm.load()
+        assertEquals(listOf("t1", "t3"), vm.state.value.types.map { it.id })
+        assertEquals(3, vm.state.value.workoutsLeft)
+        assertEquals(4, vm.state.value.couplesLeft)
+        assertTrue(fake.requestsTo("GET", availability).isEmpty())
+        vm.pickType("t3")
+        vm.choose(vm.state.value.starts.getValue(LocalDate.of(2026, 11, 2)).first())
+        vm.openConfirm()
+        vm.confirm()
+        val body = fake.requestsTo("POST", book).single().body
+        assertTrue(body, """"appointment_type_id":"t3"""" in body)
+        assertFalse(body, "member_id" in body || "partner" in body)
+    }
+
+    @Test fun `an unlinked member is not offered couples`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))
+        val vm = vm()
+        vm.load()
+        val s = vm.state.value
+        assertEquals(listOf("t1"), s.types.map { it.id })
+        assertEquals("t1", s.type?.id)
+        assertNull(s.couplesLeft)
+        assertEquals("t1", query(fake.requestsTo("GET", availability).single().query)["appointment_type_id"])
+    }
+
+    @Test fun `a failed own-member read treats the member as unlinked and is read again`() = runBlocking {
+        val f = FakeApi()
+        f.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))))
+        f.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+        f.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        f.on("GET", "/branches/b1/members/m1", Answer.problem(404, "NOT_FOUND"), Answer.ok(linkedMember))
+        val vm = SelfBookingViewModel(f.api, MemberFixtures.acting(f), today = { MemberFixtures.today })
+        vm.load()
+        assertEquals(listOf("t1"), vm.state.value.types.map { it.id })
+        assertNull(vm.state.value.workoutsLeft)
+        vm.load()
+        assertEquals(4, vm.state.value.couplesLeft)
+        assertEquals(listOf("t1", "t3"), vm.state.value.types.map { it.id })
+    }
+
+    @Test fun `PARTNER_OVERLAP and PARTNER_NO_CREDIT close the window and show on the page`() = runBlocking {
+        for (code in listOf("PARTNER_OVERLAP", "PARTNER_NO_CREDIT")) {
+            val f = FakeApi()
+            f.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))))
+            f.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+            f.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+            f.on("GET", "/branches/b1/members/m1", Answer.ok(linkedMember))
+            f.on("POST", book, Answer.problem(409, code))
+            val vm = SelfBookingViewModel(f.api, MemberFixtures.acting(f), today = { MemberFixtures.today })
+            vm.load()
+            vm.pickType("t3")
+            vm.choose(vm.state.value.starts.getValue(LocalDate.of(2026, 11, 2)).first())
+            vm.openConfirm()
+            vm.confirm()
+            assertEquals(code, vm.state.value.error)
+            assertFalse(code, vm.state.value.confirmOpen)
+            assertNull(code, vm.state.value.done)
+        }
+    }
+
+    @Test fun `self-booking reads only its own member`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"), member = linkedMember)
+        val vm = vm()
+        vm.load()
+        vm.pickType("t3")
+        assertTrue(fake.routes.toString(), fake.requests.all { it.method == "GET" })
+        assertEquals(1, fake.requestsTo("GET", "/branches/b1/members/m1").size)
+        for (r in fake.requests) {
+            assertFalse("${r.path}?${r.query}", r.path.endsWith("/members") || "search" in r.path || "search" in r.query)
+            assertFalse("${r.path}?${r.query}", "kind=consultant" in r.query)
+        }
+        assertEquals(
+            mapOf("kind" to "trainer", "appointment_type_id" to "t3"),
+            query(fake.requestsTo("GET", "/branches/b1/providers").single().query),
+        )
+    }
 }

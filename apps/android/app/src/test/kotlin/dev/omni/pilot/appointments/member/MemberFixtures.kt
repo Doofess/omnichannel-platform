@@ -20,12 +20,22 @@ object MemberFixtures {
     /** A Sunday; the week of 2026-11-01 is Jerusalem winter time (UTC+2). */
     val today: LocalDate = LocalDate.of(2026, 11, 1)
 
-    fun member(trainer: Boolean = true, bookable: Boolean = true, credit: Int = 5): String =
-        """{"id":"m1","branch_id":"b1","display_name":"Dana","form_of_address":null,"phone_e164":"+972501234567","active":true,
+    fun member(
+        trainer: Boolean = true,
+        bookable: Boolean = true,
+        credit: Int = 5,
+        id: String = "m1",
+        name: String = "Dana",
+        partner: String? = null,
+        couplesCredit: Int? = null,
+    ): String =
+        """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
         |"membership_expires_on":null,"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
         |"assigned_trainer":${if (trainer) """{"staff_id":"s1","display_name":"Noa"}""" else "null"},
-        |"credit":{"available":$credit,"expired_unused":0,"override_consumptions":0},"couples_credit":null,"counselling_credit":null,
-        |"assigned_consultant":null,"couple_id":null,"partner":null,"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
+        |"credit":{"available":$credit,"expired_unused":0,"override_consumptions":0},
+        |"couples_credit":${couplesCredit?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"},"counselling_credit":null,
+        |"assigned_consultant":null,"couple_id":${if (partner != null) "\"cp1\"" else "null"},
+        |"partner":${if (partner != null) """{"member_id":"p1","display_name":"$partner"}""" else "null"},"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
 
     fun branch(whatsappUrl: String?): String =
         """{"branch":{"branch_id":"b1","name_he":"x","name_en":"y","address_he":"a","address_en":"b","location":null,"map_links":null,

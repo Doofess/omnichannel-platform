@@ -28,6 +28,7 @@ import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.Segmented
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -51,6 +52,20 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
 
     Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), modifier = modifier.testTag("self-booking")) {
         state.workoutsLeft?.let { Banner(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-workouts")) }
+        state.couplesLeft?.let { Banner(str(K.MEMBER_COUPLES_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-couples")) }
+        // Several types: the member picks one first (a second pick is not offered once the times are on show).
+        if (state.types.size > 1 && (state.type == null || state.noTrainer)) {
+            val he = ctx.lang == Lang.he
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("type-step")) {
+                MutedText(str(K.APPOINTMENTS_CHOOSE_TYPE))
+                Segmented(
+                    options = state.types.map { it.id to if (he) it.name_he else (it.name_en ?: it.name_he) },
+                    selected = state.type?.id ?: "",
+                    onSelect = { id -> scope.launch { vm.pickType(id) } },
+                    testTag = "type",
+                )
+            }
+        }
         if (!state.confirmOpen) {
             state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-error")) }
         }

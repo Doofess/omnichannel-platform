@@ -55,14 +55,16 @@ class BookingViewModelTest {
         counselling: Int? = null,
         consultant: String? = null,
         bookable: Boolean = true,
+        partner: String? = null,
+        couplesCredit: Int? = null,
     ): String {
         fun credit(n: Int?) = n?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"
         return """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
             |"membership_expires_on":null,"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
             |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
-            |"credit":${credit(credit)},"couples_credit":null,"counselling_credit":${credit(counselling)},
+            |"credit":${credit(credit)},"couples_credit":${credit(couplesCredit)},"counselling_credit":${credit(counselling)},
             |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
-            |"couple_id":null,"partner":null,"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
+            |"couple_id":${partner?.let { "\"cp1\"" } ?: "null"},"partner":${partner?.let { """{"member_id":"m2","display_name":"$it"}""" } ?: "null"},"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
     }
 
     private fun member(
@@ -71,7 +73,9 @@ class BookingViewModelTest {
         credit: Int? = 3,
         counselling: Int? = null,
         consultant: String? = null,
-    ): Member = OmniJson.json.decodeFromString(Member.serializer(), memberJson(id, "Dana", trainer, credit, counselling, consultant))
+        partner: String? = null,
+        couplesCredit: Int? = null,
+    ): Member = OmniJson.json.decodeFromString(Member.serializer(), memberJson(id, "Dana", trainer, credit, counselling, consultant, partner = partner, couplesCredit = couplesCredit))
 
     /** Providers, types, members and the same two Monday starts for every availability question. */
     private fun program(f: FakeApi = fake, starts: List<String> = listOf(start(mon9), start(mon10))) {
@@ -125,7 +129,7 @@ class BookingViewModelTest {
         val s = vm.state.value
         assertEquals("s1", s.provider?.id)
         assertEquals("t1", s.type?.id)
-        assertEquals("couples sessions are never offered (D273)", listOf("t1"), s.types.map { it.id })
+        assertEquals("a trainer calendar offers the couples type too", listOf("t1", "t3"), s.types.map { it.id })
         vm.search("da")
         val q = query(fake.requestsTo("GET", members).last().query)
         assertEquals("s1", q["assigned_trainer_id"])
@@ -430,4 +434,133 @@ class BookingViewModelTest {
     }
 
     private fun kotlinx.coroutines.CoroutineScope.launchConfirm(vm: BookingViewModel) = launch(Dispatchers.Default) { vm.confirm() }
+
+    // ---- couples (plan 28b task 7)
+
+    /** Types where the couples type sorts first by name, so only the default rule keeps it from being the default. */
+    private fun programCouplesFirst(only: Boolean = false) {
+        program()
+        val couples = typeJson("t3", "couples_session").replace(""""name_he":"t3"""", """"name_he":"a-couples"""")
+        val list = if (only) listOf(couples) else listOf(typeJson("t1", "trainer_session"), typeJson("t2", "consultant_meeting"), couples)
+        fake.on("GET", "/branches/b1/appointment-types", page(list))
+    }
+
+    @Test fun `couples is never the default type`() = runBlocking {
+        programCouplesFirst()
+        val vm = vm()
+        vm.load()
+        assertEquals(listOf("t3", "t1"), vm.state.value.types.map { it.id })
+        assertEquals("t1", vm.state.value.type?.id)
+        vm.setType("t3")
+        vm.setProvider("s2")
+        assertEquals("a chosen couples type survives a provider change", "t3", vm.state.value.type?.id)
+        vm.setProvider("c1")
+        assertEquals("t2", vm.state.value.type?.id)
+        vm.setProvider("s1")
+        assertEquals("back on a trainer, the default is not couples", "t1", vm.state.value.type?.id)
+    }
+
+    @Test fun `couples is the default only when it is the only type`() = runBlocking {
+        programCouplesFirst(only = true)
+        val vm = vm()
+        vm.load()
+        assertEquals("t3", vm.state.value.type?.id)
+    }
+
+    @Test fun `the couples count and name come from the couple`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        assertEquals(3, vm.state.value.credit?.available)
+        assertEquals("Dana", vm.state.value.pickedName)
+        vm.setType("t3")
+        assertEquals(2, vm.state.value.credit?.available)
+        assertEquals("Dana + Eli", vm.state.value.pickedName)
+    }
+
+    @Test fun `couples searches the trainer's trainees and refuses an unlinked pick`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        assertEquals("s1", query(fake.requestsTo("GET", members).last().query)["assigned_trainer_id"])
+        vm.pickMember(member())
+        assertNull("an unlinked member cannot be picked for couples", vm.state.value.member)
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        assertEquals("m1", vm.state.value.member?.id)
+    }
+
+    @Test fun `switching to couples drops an unlinked pick and keeps a linked one`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        var s = vm.state.value
+        assertNull(s.member)
+        assertEquals("m1", s.dropped?.id)
+        vm.setType("t1")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        vm.setType("t3")
+        s = vm.state.value
+        assertEquals("m1", s.member?.id)
+        assertNull(s.dropped)
+        assertNull(s.droppedReason)
+    }
+
+    @Test fun `the dropped line says not a couple`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        assertEquals("booking.memberNotCouple", vm.state.value.droppedReason)
+        // Dropped for the trainer, not the couple: the trainee line.
+        vm.setType("t1")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        vm.setProvider("s2")
+        assertEquals("booking.memberNotTrainee", vm.state.value.droppedReason)
+    }
+
+    @Test fun `couples body sends one member_id`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        ready(vm, member(partner = "Eli", couplesCredit = 2))
+        vm.confirm()
+        val body = fake.requestsTo("POST", book).single().body
+        assertTrue(body, """"member_id":"m1"""" in body && """"appointment_type_id":"t3"""" in body)
+        assertFalse(body, "partner" in body || "m2" in body)
+    }
+
+    @Test fun `PARTNER_NO_CREDIT offers a manager the override`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "PARTNER_NO_CREDIT"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        ready(vm, member(partner = "Eli", couplesCredit = 2))
+        vm.confirm()
+        assertEquals(ConfirmStep.Override, vm.state.value.confirm)
+        assertEquals("PARTNER_NO_CREDIT", vm.state.value.error)
+        vm.setOverrideReason("goodwill")
+        vm.confirmOverride()
+        assertEquals("a9", vm.state.value.done?.id)
+        assertTrue(""""credit_override"""" in fake.requestsTo("POST", book).last().body)
+    }
+
+    @Test fun `PARTNER_NO_CREDIT is only an error for a trainer`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "PARTNER_NO_CREDIT"))
+        val vm = vm(role = ActingRole.trainer)
+        vm.load()
+        vm.setType("t3")
+        ready(vm, member(partner = "Eli", couplesCredit = 2))
+        vm.confirm()
+        assertEquals(ConfirmStep.Summary, vm.state.value.confirm)
+        assertEquals("PARTNER_NO_CREDIT", vm.state.value.error)
+    }
 }

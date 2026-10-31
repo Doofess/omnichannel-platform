@@ -196,7 +196,7 @@ class StaffCalendarViewModel(
             val kind = providerKindFor(acting.role, provider, ownStaffId)
             s.copy(
                 provider = provider,
-                bookable = if (provider == null) emptyList() else typesForRole(s.types, acting.role, kind),
+                bookable = if (provider == null) emptyList() else typesForRole(s.types, acting.role, kind, couples = false),
                 appts = emptyList(), free = emptyList(), offered = emptyList(), list = ListState(),
             )
         }

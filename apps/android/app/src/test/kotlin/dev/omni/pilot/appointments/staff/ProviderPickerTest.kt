@@ -75,12 +75,34 @@ class ProviderPickerTest {
         assertEquals(listOf("cm"), typeIds(ActingRole.manager, "consultant"))
     }
 
-    @Test fun `couples is never offered`() {
+    @Test fun `calendar types never include couples`() {
         for (role in ActingRole.entries) {
             for (kind in listOf("trainer", "consultant")) {
                 assertTrue("$role/$kind", typeIds(role, kind).none { it == "cs" })
+                assertTrue("$role/$kind explicit false", typesForRole(types, role, kind, couples = false).none { it.id == "cs" })
             }
         }
+    }
+
+    private fun coupleIds(role: ActingRole, kind: String) = typesForRole(types, role, kind, couples = true).map { it.id }
+
+    @Test fun `a trainer provider offers the couples type`() {
+        assertEquals(listOf("ts", "cs"), coupleIds(ActingRole.trainer, "trainer"))
+        assertEquals(listOf("ts", "cs"), coupleIds(ActingRole.consultant, "trainer"))
+        assertEquals(listOf("ts", "cs"), coupleIds(ActingRole.manager, "trainer"))
+    }
+
+    @Test fun `a consultant provider gets no couples type`() {
+        assertEquals(listOf("cm"), coupleIds(ActingRole.consultant, "consultant"))
+        assertEquals(listOf("cm"), coupleIds(ActingRole.manager, "consultant"))
+        assertEquals(listOf("cm"), coupleIds(ActingRole.receptionist, "consultant"))
+        assertTrue("a receptionist is never offered couples", coupleIds(ActingRole.receptionist, "trainer").none { it == "cs" })
+        assertTrue(coupleIds(ActingRole.member, "trainer").isEmpty())
+    }
+
+    @Test fun `a disabled couples type is not offered`() {
+        val off = type("csoff", "couples_session", enabled = false)
+        assertTrue(typesForRole(listOf(trainerSession, off), ActingRole.trainer, "trainer", couples = true).none { it.id == "csoff" })
     }
 
     @Test fun `a member books nothing from the staff calendar`() {

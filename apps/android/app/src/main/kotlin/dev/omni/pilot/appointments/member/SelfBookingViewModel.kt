@@ -37,10 +37,16 @@ const val SELF_BOOKING_DAYS = 14
 /** The time was taken, or is no longer offered: the choice goes, the times are read again (Review Focus 2). */
 private val TIME_GONE = setOf("SLOT_UNAVAILABLE", "OUTSIDE_AVAILABILITY", "PROVIDER_UNAVAILABLE")
 
-/** The member already has an appointment then: they must pick another time, so nothing is offered again. */
-private const val OVERLAP = "MEMBER_SELF_BOOKING_OVERLAP"
+/**
+ * The member already has an appointment then (or, for a couples session, their partner does): they must pick another
+ * time, so the window closes and the time goes. A partner without a couples workout closes the window too; the
+ * message shows on the page.
+ */
+private val PAGE_ERRORS = setOf("MEMBER_SELF_BOOKING_OVERLAP", "PARTNER_OVERLAP", "PARTNER_NO_CREDIT")
 
 /**
+ * [types] are the session types this member may book (trainer sessions, and couples sessions for a linked member); more
+ * than one means the member picks first. [couplesLeft] is shown only for a linked member.
  * [error] is an errorRef. [shown] is any day of the week on show in the strip; [jumped] says the first week with a
  * time is shown instead of the current one. [noTrainer] is a loaded answer with no provider (or booking type) to book.
  */
@@ -54,7 +60,9 @@ data class SelfBookingState(
     val eligibility: AvailabilityEligibility? = null,
     val provider: Provider? = null,
     val type: AppointmentType? = null,
+    val types: List<AppointmentType> = emptyList(),
     val workoutsLeft: Int? = null,
+    val couplesLeft: Int? = null,
     val loaded: Boolean = false,
     val noTrainer: Boolean = false,
     val confirmOpen: Boolean = false,
@@ -89,14 +97,27 @@ class SelfBookingViewModel(
     /** True once a load has succeeded: a second call (the screen is set again after a rotation) must not wipe the choices. */
     private var loadedOnce = false
 
+    private var allTypes: List<AppointmentType> = emptyList()
+
+    /** True once the member's own record has been read; [linked] is then whether it belongs to a couple. */
+    private var ownRead = false
+    private var linked = false
+
+    /** Trainer sessions, and couples sessions for a linked member (an unreadable record counts as unlinked). */
+    private fun offered(): List<AppointmentType> =
+        allTypes.filter { it.enabled && (it.kind == AppointmentTypeKind.TRAINER_SESSION || (linked && it.kind == AppointmentTypeKind.COUPLES_SESSION)) }
+
     /**
      * Reads the trainer, the booking type and the next 14 days of times. Runs to the end once: a call that is cancelled
      * (the screen left while it was out) or fails runs again next time, one after a success does nothing.
      */
     suspend fun load() {
         if (loadedOnce) {
-            // Keeps the choices; only a workouts read that was cut off is made again.
-            if (_state.value.workoutsLeft == null) readWorkouts()
+            // Keeps the choices; only an own-member read that was cut off or failed is made again.
+            if (!ownRead) {
+                readOwn()
+                _state.update { it.copy(types = offered()) }
+            }
             return
         }
         val first = today()
@@ -104,23 +125,64 @@ class SelfBookingViewModel(
         _state.value = SelfBookingState(days = days, shown = first)
         key = null
         try {
-            val type = api.appointmentTypes(acting.branchId, acting.role)
-                .firstOrNull { it.enabled && it.kind == AppointmentTypeKind.TRAINER_SESSION }
-            val provider = type?.let { api.providers(acting.branchId, acting.role, kind = "trainer", typeId = it.id).firstOrNull() }
-            if (type == null || provider == null) {
-                _state.update { it.copy(loaded = true, noTrainer = true) }
+            allTypes = api.appointmentTypes(acting.branchId, acting.role)
+            // A couples type is only offered to a linked member, so their own record is read first when one exists.
+            val readFirst = allTypes.any { it.enabled && it.kind == AppointmentTypeKind.COUPLES_SESSION }
+            if (readFirst) readOwn()
+            val types = offered()
+            _state.update { it.copy(types = types) }
+            if (types.size > 1) {
+                // The member picks a type first; nothing else is read until then.
+                _state.update { it.copy(loaded = true) }
                 loadedOnce = true
+                if (!readFirst) readOwn()
                 return
             }
-            _state.update { it.copy(provider = provider, type = type) }
+            if (!openType(types.firstOrNull())) return
             // The times are on show (and can be chosen) from here, so the latch closes before the workouts are read.
             loadedOnce = readTimes(jump = true)
-            readWorkouts()
+            if (!readFirst) readOwn()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _state.update { it.copy(loaded = true, error = errorRef(e)) }
         }
+    }
+
+    /**
+     * The member picks among several types: the trainer for that type and its times are read. A second pick starts over
+     * (the strip, the chosen time and the booking key are the new type's).
+     */
+    suspend fun pickType(id: String) {
+        val s = _state.value
+        val type = s.types.firstOrNull { it.id == id } ?: return
+        if (type.id == s.type?.id && !s.noTrainer) return
+        key = null
+        _state.update {
+            it.copy(
+                provider = null, type = null, starts = emptyMap(), eligibility = null, chosen = null, selectedDay = null,
+                shown = it.days.firstOrNull(), jumped = false, noTrainer = false, confirmOpen = false, error = null,
+            )
+        }
+        try {
+            if (openType(type)) loadedOnce = readTimes(jump = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(loaded = true, error = errorRef(e)) }
+        }
+    }
+
+    /** Reads the trainer for [type]; false (and the no-trainer answer) when there is no type or no trainer. */
+    private suspend fun openType(type: AppointmentType?): Boolean {
+        val provider = type?.let { api.providers(acting.branchId, acting.role, kind = "trainer", typeId = it.id).firstOrNull() }
+        if (type == null || provider == null) {
+            _state.update { it.copy(loaded = true, noTrainer = true) }
+            loadedOnce = true
+            return false
+        }
+        _state.update { it.copy(provider = provider, type = type) }
+        return true
     }
 
     fun selectDay(day: LocalDate) {
@@ -185,7 +247,7 @@ class SelfBookingViewModel(
                 key = newKey()
                 val code = (e as? ApiProblem)?.code
                 reload = code in TIME_GONE
-                val clears = reload || code == OVERLAP
+                val clears = reload || code in PAGE_ERRORS
                 _state.update { if (clears) it.copy(chosen = null, confirmOpen = false, error = errorRef(e)) else it.copy(error = errorRef(e)) }
             }
         } finally {
@@ -227,12 +289,17 @@ class SelfBookingViewModel(
         }
     }
 
-    /** Best effort: the workouts line is a courtesy, never a reason to fail the screen. */
-    private suspend fun readWorkouts() {
+    /**
+     * The member's own record, the only member read a member makes: the workouts lines and whether a couples type is
+     * offered. Best effort: a failure counts as unlinked, never a reason to fail the screen.
+     */
+    private suspend fun readOwn() {
         val id = acting.memberId ?: return
         try {
             val m = api.member(acting.branchId, acting.role, id)
-            _state.update { it.copy(workoutsLeft = m.credit?.available) }
+            linked = m.couple_id != null
+            ownRead = true
+            _state.update { it.copy(workoutsLeft = m.credit?.available, couplesLeft = if (linked) m.couples_credit?.available else null) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

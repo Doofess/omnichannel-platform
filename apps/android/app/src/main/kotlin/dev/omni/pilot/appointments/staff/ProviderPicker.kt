@@ -57,9 +57,11 @@ fun providerKindFor(role: ActingRole, provider: Provider?, ownStaffId: String?):
 /**
  * The enabled types [role] may book on a calendar of a [providerKind] provider: trainer sessions or consultant
  * meetings (a trainer only sessions, a receptionist only meetings, a consultant and a manager the kind that matches
- * the provider). Couples sessions are never offered here (plan 28).
+ * the provider). The staff calendar's free time keeps solo types (`couples = false`); the booking form passes
+ * `couples = true`, which adds the enabled couples sessions to a trainer provider's types. Consultant providers never
+ * get couples.
  */
-fun typesForRole(types: List<AppointmentType>, role: ActingRole, providerKind: String): List<AppointmentType> {
+fun typesForRole(types: List<AppointmentType>, role: ActingRole, providerKind: String, couples: Boolean = false): List<AppointmentType> {
     val kind = when (role) {
         ActingRole.trainer -> AppointmentTypeKind.TRAINER_SESSION
         ActingRole.receptionist -> AppointmentTypeKind.CONSULTANT_MEETING
@@ -67,7 +69,7 @@ fun typesForRole(types: List<AppointmentType>, role: ActingRole, providerKind: S
             if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
         ActingRole.member -> return emptyList()
     }
-    return types.filter { it.enabled && it.kind == kind }
+    return types.filter { it.enabled && (it.kind == kind || (couples && kind == AppointmentTypeKind.TRAINER_SESSION && it.kind == AppointmentTypeKind.COUPLES_SESSION)) }
 }
 
 /** A row of provider chips, one per choice; nothing for a locked role or an empty list. Tags: `provider-picker`, `provider-<id>`. */

@@ -115,8 +115,20 @@ data class BookingState(
         when (type?.kind) {
             AppointmentTypeKind.CONSULTANT_MEETING -> it.counselling_credit
             AppointmentTypeKind.TRAINER_SESSION -> it.credit
+            AppointmentTypeKind.COUPLES_SESSION -> it.couples_credit
             else -> null
         }
+    }
+
+    /** The picked member's name; both partners ("A + B") for a couples session. */
+    val pickedName: String? get() = member?.let {
+        val partner = it.partner
+        if (type?.kind == AppointmentTypeKind.COUPLES_SESSION && partner != null) "${it.display_name} + ${partner.display_name}" else it.display_name
+    }
+
+    /** Why [dropped] was dropped: not a couple (an unlinked member under a couples session), else not that trainer's trainee. */
+    val droppedReason: String? get() = dropped?.let {
+        if (type?.kind == AppointmentTypeKind.COUPLES_SESSION && it.couple_id == null) K.BOOKING_MEMBER_NOT_COUPLE else K.BOOKING_MEMBER_NOT_TRAINEE
     }
 
     /**
@@ -219,7 +231,7 @@ class BookingViewModel(
             val day = args.day ?: args.start?.let { runCatching { JerusalemTime.localDate(it) }.getOrNull() }
             _state.update {
                 val settled = it.copy(
-                    providers = choices, provider = provider, locked = locked, types = types, type = types.firstOrNull(),
+                    providers = choices, provider = provider, locked = locked, types = types, type = defaultType(types),
                     shown = day ?: it.today, day = day, loaded = true, error = null,
                 )
                 // Picked once the type and provider have settled, and only when bookable and fitting them (D098).
@@ -236,8 +248,12 @@ class BookingViewModel(
 
     /** The enabled types this role may book on [provider]'s calendar, in the order the calendar's free time uses. */
     private fun typesFor(provider: Provider?): List<AppointmentType> =
-        typesForRole(allTypes, role, providerKindFor(role, provider, ownStaffId))
+        typesForRole(allTypes, role, providerKindFor(role, provider, ownStaffId), couples = true)
             .sortedWith(compareBy({ it.name_he }, { it.id }))
+
+    /** A couples session is never the default: the first other type by name, couples only when it is the only one. */
+    private fun defaultType(types: List<AppointmentType>): AppointmentType? =
+        types.firstOrNull { it.kind != AppointmentTypeKind.COUPLES_SESSION } ?: types.firstOrNull()
 
     suspend fun setType(id: String) {
         val s = _state.value
@@ -252,7 +268,7 @@ class BookingViewModel(
         val provider = s.providers.firstOrNull { it.id == id } ?: return
         if (provider.id == s.provider?.id) return
         val types = typesFor(provider)
-        changed { it.copy(provider = provider, types = types, type = types.firstOrNull { t -> t.id == it.type?.id } ?: types.firstOrNull()) }
+        changed { it.copy(provider = provider, types = types, type = types.firstOrNull { t -> t.id == it.type?.id } ?: defaultType(types)) }
     }
 
     /** A type or provider change: the time goes, a member who no longer fits is dropped, the lists are read again. */
@@ -267,9 +283,12 @@ class BookingViewModel(
         readTimes()
     }
 
-    /** A trainer session is for the provider's own trainees; a consultant meeting takes any member. */
-    private fun fits(m: Member, s: BookingState): Boolean =
-        if (s.type?.kind == AppointmentTypeKind.TRAINER_SESSION) m.assigned_trainer?.staff_id == s.provider?.id else true
+    /** A trainer session is for the provider's own trainees, a couples session for a linked trainee; a consultant meeting takes any member. */
+    private fun fits(m: Member, s: BookingState): Boolean = when (s.type?.kind) {
+        AppointmentTypeKind.TRAINER_SESSION -> m.assigned_trainer?.staff_id == s.provider?.id
+        AppointmentTypeKind.COUPLES_SESSION -> m.couple_id != null && m.assigned_trainer?.staff_id == s.provider?.id
+        else -> true
+    }
 
     /** Types [text] into the search; the list follows 300 ms after the last key. A newer key supersedes this call. */
     suspend fun search(text: String) {
@@ -285,7 +304,7 @@ class BookingViewModel(
     private suspend fun queryMembers(mine: Int) {
         val s = _state.value
         val provider = s.provider ?: return
-        val trainerFilter = if (s.type?.kind == AppointmentTypeKind.TRAINER_SESSION) provider.id else null
+        val trainerFilter = if (s.type?.kind == AppointmentTypeKind.TRAINER_SESSION || s.type?.kind == AppointmentTypeKind.COUPLES_SESSION) provider.id else null
         val term = s.search.trim().ifEmpty { null }
         try {
             val page = api.members(acting.branchId, role, term, trainerFilter, null)
@@ -297,9 +316,10 @@ class BookingViewModel(
         }
     }
 
-    /** Picks the member to book for. An inactive member cannot be picked (D098). */
+    /** Picks the member to book for. An inactive member cannot be picked (D098), nor an unlinked one for a couples session. */
     suspend fun pickMember(m: Member) {
         if (!m.bookable) return
+        if (_state.value.type?.kind == AppointmentTypeKind.COUPLES_SESSION && m.couple_id == null) return
         resetExtras()
         _state.update { it.copy(member = m, dropped = null, confirm = null, error = null) }
         readTimes()
