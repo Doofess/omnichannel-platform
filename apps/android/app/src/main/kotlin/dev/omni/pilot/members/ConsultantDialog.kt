@@ -14,7 +14,7 @@ fun ConsultantDialog(model: ConsultantModel, onDone: () -> Unit, onDismiss: () -
         model = model,
         prefix = "consultant",
         chipPrefix = "consultant",
-        title = K.CONSULTANT_ACTION,
+        title = model.titleKey,
         choose = K.CONSULTANT_CHOOSE,
         pickRequired = K.CONSULTANT_PICK_REQUIRED,
         none = K.CONSULTANT_NONE,

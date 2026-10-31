@@ -5,7 +5,11 @@ import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -80,5 +84,36 @@ class AppointmentColoursViewModelTest {
     @Test fun `a pick with no window open does nothing`() {
         assertNull(vm.pick(Key.TEAL))
         assertTrue(fake.requestsTo("PUT", "/me/colours/types/t1").isEmpty())
+    }
+
+    @Test fun `busy stays true from the first pick to the end of the last queued write`() {
+        fake.on("GET", "/me/colours", colours("blue", "default"), colours("blue", "type"), colours("teal", "type"))
+        fake.on("PUT", "/me/colours/types/t1", Answer.ok("{}"))
+        val hold = fake.hold("PUT", "/me/colours/types/t1")
+        runBlocking { vm.load() }
+        val seen = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        val watch = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
+            vm.state.map { it.busy }.distinctUntilChanged().collect { seen += it }
+        }
+        vm.open("t1")
+        val first = vm.pick(Key.BLUE)
+        vm.open("t1")
+        val second = vm.pick(Key.TEAL)
+        hold.release()
+        runBlocking { first?.join(); second?.join() }
+        watch.cancel()
+        assertEquals("busy does not drop between the queued writes", listOf(false, true, false), seen.toList())
+    }
+
+    @Test fun `a failed reload after a good pick is a read failure`() {
+        fake.on("GET", "/me/colours", colours("blue", "default"), Answer.problem(500, "INTERNAL"))
+        fake.on("PUT", "/me/colours/types/t1", Answer.ok("{}"))
+        runBlocking { vm.load() }
+        assertTrue(!vm.state.value.readFailed)
+        vm.open("t1")
+        runBlocking { vm.pick(Key.ORANGE)!!.join() }
+        assertTrue(vm.state.value.readFailed)
+        assertNotNull(vm.state.value.error)
+        assertEquals("the old list stays", Key.BLUE, vm.state.value.types.single().colour.key)
     }
 }

@@ -8,6 +8,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.member.MemberFixtures.start
+import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
 import dev.omni.pilot.strings.Form
@@ -678,5 +679,65 @@ class BookingViewModelTest {
         vm.openConsultant()
         assertNull(vm.state.value.consultant)
         assertNotNull(vm.state.value.consultantError)
+    }
+
+    @Test fun `a double tap on choose consultant builds one window and the later answer does not replace it`() = runBlocking {
+        val vm = counselling()
+        val providers = "/branches/b1/providers"
+        // The first tap reader is held; the second tap comes after it, finishes and builds the window.
+        val hold = fake.hold("GET", providers)
+        val first = async(Dispatchers.Default) { vm.openConsultant() }
+        awaitUntil { hold.isReached }
+        fake.hold("GET", providers).release()
+        vm.openConsultant()
+        val built = vm.state.value.consultant
+        assertNotNull(built)
+        hold.release()
+        first.await()
+        assertTrue("the window that was built stays", vm.state.value.consultant === built)
+    }
+
+    @Test fun `a consultant read error goes when another type is chosen`() = runBlocking {
+        program()
+        fake.on(
+            "GET", "/branches/b1/appointment-types",
+            page(listOf(typeJson("t1", "trainer_session"), typeJson("t2", "consultant_meeting"), typeJson("t5", "consultant_meeting"))),
+        )
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        vm.pickMember(member(trainer = null, credit = null, counselling = 2))
+        fake.on("GET", "/branches/b1/providers", Answer.problem(500, "SERVER_ERROR"))
+        vm.openConsultant()
+        assertNotNull(vm.state.value.consultantError)
+        vm.setType("t5")
+        assertEquals("t5", vm.state.value.type?.id)
+        assertNull("the error belonged to the other pick", vm.state.value.consultantError)
+    }
+
+    @Test fun `the member list is read again after a consultant is assigned so a re-pick shows it`() = runBlocking {
+        val vm = counselling()
+        assertNull(vm.state.value.results.single().assigned_consultant)
+        vm.openConsultant()
+        val assigned = memberJson(trainer = null, credit = null, counselling = 2, consultant = "c1")
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(assigned))
+        fake.on("GET", members, page(listOf(assigned)))
+        vm.consultantDone()
+        assertEquals("c1", vm.state.value.results.single().assigned_consultant?.staff_id)
+        vm.changeMember()
+        vm.pickMember(vm.state.value.results.single())
+        assertFalse("a re-pick from the form's own list is the assigned copy", vm.state.value.needsConsultant)
+    }
+
+    @Test fun `a couple reads in the order the calendar list shows it`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        // The server stores the lower member id first and the calendar list prints them so; the form does the same.
+        vm.pickMember(member(id = "m9", partner = "Eli", couplesCredit = 2))
+        vm.setType("t3")
+        assertEquals("Eli + Dana", vm.state.value.pickedName)
+        vm.changeMember()
+        vm.pickMember(member(id = "m1", partner = "Eli", couplesCredit = 2))
+        assertEquals("Dana + Eli", vm.state.value.pickedName)
     }
 }

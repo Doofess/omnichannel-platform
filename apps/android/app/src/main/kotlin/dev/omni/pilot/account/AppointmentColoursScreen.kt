@@ -43,7 +43,7 @@ private fun typeName(t: TypeColour, lang: Lang): String = if (lang == Lang.en) t
 
 /**
  * One row per appointment type with the viewer's colour; a tap opens the colour window. Tags: `appointment-colours`,
- * `colours-back`, `colours-error`, `colours-retry`, `type-colour-<typeId>`, `type-colour-dot-<typeId>`.
+ * `colours-back`, `colours-error`, `colours-retry`, `colours-loading`, `type-colour-<typeId>`, `type-colour-dot-<typeId>`.
  */
 @Composable
 fun AppointmentColoursScreen(vm: AppointmentColoursViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -57,9 +57,11 @@ fun AppointmentColoursScreen(vm: AppointmentColoursViewModel, onBack: () -> Unit
         OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("colours-back"))
         MutedText(str(K.COLOURS_HINT))
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("colours-error")) }
-        if (!state.loaded && state.error != null) {
+        if (state.readFailed) {
+            // A failed read, the first or a reload after a pick, can be tried again; the list on show stays.
             OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("colours-retry"))
         }
+        if (!state.loaded && !state.readFailed) MutedText(str(K.COMMON_LOADING), Modifier.testTag("colours-loading"))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             for (t in state.types) {
                 val id = t.appointment_type_id

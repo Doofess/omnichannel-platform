@@ -3,6 +3,7 @@ package dev.omni.pilot.appointments.staff
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -275,6 +276,10 @@ class BookingScreenTest {
         rule.waitUntil(5_000) { exists("book-consultant-required") }
         rule.onNodeWithTag("book-choose-consultant").performClick()
         rule.waitUntil(5_000) { exists("consultant-dialog") }
+        // A first assignment is a choice, not a change (Expo always says "change", ConsultantSheet.tsx:83).
+        val inDialog = hasAnyAncestor(hasTestTag("consultant-dialog"))
+        assertTrue(rule.onAllNodes(hasText(hebrew(K.BOOKING_CHOOSE_CONSULTANT)) and inDialog).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodes(hasText(hebrew(K.CONSULTANT_ACTION)) and inDialog).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun `no banner when the member has a consultant`() {

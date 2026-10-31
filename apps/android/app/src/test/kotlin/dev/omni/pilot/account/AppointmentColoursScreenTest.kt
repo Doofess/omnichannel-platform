@@ -117,4 +117,31 @@ class AppointmentColoursScreenTest {
         rule.waitUntil(5_000) { exists("type-colour-t1") }
         assertTrue(!exists("colours-retry"))
     }
+
+    @Test fun `a failed reload after a good pick shows a banner with retry and the list stays`() {
+        fake.on("PUT", "/me/colours/types/t1", Answer.ok("{}"))
+        show(body("trainer_session", "blue", "default"), Answer.problem(500, "INTERNAL"), body("trainer_session", "orange", "type"))
+        rule.waitUntil(5_000) { exists("type-colour-t1") }
+        rule.onNodeWithTag("type-colour-t1").performClick()
+        rule.onNodeWithTag("colour-orange").performClick()
+        rule.waitUntil(5_000) { exists("colours-retry") }
+        assertTrue(exists("colours-error"))
+        assertTrue(exists("type-colour-t1"))
+        rule.onNodeWithTag("colours-retry").performClick()
+        rule.waitUntil(5_000) { !exists("colours-retry") }
+        assertTrue(!exists("colours-error"))
+        rule.onNodeWithTag("type-colour-t1").assertTextContains(hebrew(K.COLOUR_NAME_ORANGE), substring = true)
+    }
+
+    @Test fun `the first read shows a loading line until the list arrives`() {
+        val hold = fake.hold("GET", "/me/colours")
+        show(body("trainer_session", "teal", "type"))
+        rule.waitUntil(5_000) { hold.isReached }
+        rule.waitForIdle()
+        assertTrue(exists("colours-loading"))
+        assertTrue(!exists("colours-error"))
+        hold.release()
+        rule.waitUntil(5_000) { exists("type-colour-t1") }
+        assertTrue(!exists("colours-loading"))
+    }
 }

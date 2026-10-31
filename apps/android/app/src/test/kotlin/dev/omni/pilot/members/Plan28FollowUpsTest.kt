@@ -4,7 +4,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -163,6 +165,18 @@ class Plan28FollowUpsTest {
         rule.waitForIdle()
         rule.onNodeWithTag("consultant-reason").assertIsFocused()
     }
+
+    private fun consultantTitle(assigned: String?, key: String) {
+        showPage(MemberPageFixtures.json(consultant = assigned))
+        fake.on("GET", providersPath, page(listOf(StaffFixtures.providerJson("c9", "consultant", "Gal"))))
+        open("consultant-open", "consultant-dialog")
+        val inDialog = hasAnyAncestor(hasTestTag("consultant-dialog"))
+        assertTrue(rule.onAllNodes(hasText(hebrew(key)) and inDialog).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun `the consultant window is titled change when one is assigned`() = consultantTitle("c1", K.CONSULTANT_ACTION)
+
+    @Test fun `the consultant window is titled choose when none is assigned`() = consultantTitle(null, K.BOOKING_CHOOSE_CONSULTANT)
 
     @Test fun `unlink focuses the reason`() {
         fake.on("GET", couplePath, FakeAnswer.ok(couple))

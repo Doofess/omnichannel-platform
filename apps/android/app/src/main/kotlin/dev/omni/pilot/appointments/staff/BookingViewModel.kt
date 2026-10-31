@@ -130,10 +130,18 @@ data class BookingState(
         }
     }
 
-    /** The picked member's name; both partners ("A + B") for a couples session. */
+    /**
+     * The picked member's name; both partners ("A + B") for a couples session, in the order the calendar list prints them:
+     * the server stores the lower member id first, so the form reads the same whichever partner was picked.
+     */
     val pickedName: String? get() = member?.let {
         val partner = it.partner
-        if (type?.kind == AppointmentTypeKind.COUPLES_SESSION && partner != null) "${it.display_name} + ${partner.display_name}" else it.display_name
+        if (type?.kind == AppointmentTypeKind.COUPLES_SESSION && partner != null) {
+            listOf(it.id to it.display_name, partner.member_id to partner.display_name)
+                .sortedBy { (id, _) -> id.lowercase() }.joinToString(" + ") { (_, name) -> name }
+        } else {
+            it.display_name
+        }
     }
 
     /** Why [dropped] was dropped: not a couple (an unlinked member under a couples session), else not that trainer's trainee. */
@@ -286,7 +294,7 @@ class BookingViewModel(
     private suspend fun changed(update: (BookingState) -> BookingState) {
         resetExtras()
         _state.update { cur ->
-            val next = update(cur).copy(chosen = null, confirm = null, error = null)
+            val next = update(cur).copy(chosen = null, confirm = null, error = null, consultantError = null)
             // A pick that no longer fits is dropped; a dropped one that fits again is put back (BookingForm.tsx:179-180).
             val m = next.member ?: next.dropped
             when {
@@ -354,8 +362,16 @@ class BookingViewModel(
         if (picked == null || s.consultant != null) return
         try {
             val providers = api.providers(acting.branchId, role, kind = "consultant")
-            val model = ConsultantModel(api, acting, scope, { _state.value.member ?: picked }, providers, ::rereadMember, newKey)
-            _state.update { it.copy(consultant = model, consultantError = null) }
+            // Looked at again after the read: a second tap that came meanwhile may have built the window, or the pick changed.
+            var model: ConsultantModel? = null
+            _state.update { cur ->
+                if (cur.consultant != null || cur.member?.id != picked.id) {
+                    cur
+                } else {
+                    val built = model ?: ConsultantModel(api, acting, scope, { _state.value.member ?: picked }, providers, ::rereadMember, newKey).also { model = it }
+                    cur.copy(consultant = built, consultantError = null)
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -367,10 +383,14 @@ class BookingViewModel(
         _state.update { it.copy(consultant = null) }
     }
 
-    /** The consultant was assigned: the window closes, the member and the times are read again. The chosen provider does not change. */
+    /**
+     * The consultant was assigned: the window closes, the member, the form's own member list (so a re-pick shows the
+     * assignment) and the times are read again. The chosen provider does not change.
+     */
     suspend fun consultantDone() {
         closeConsultant()
         rereadMember()
+        refreshResults()
         readTimes()
     }
 
@@ -584,9 +604,9 @@ class BookingViewModel(
                 val name = problem?.assignedConsultant?.displayName ?: _state.value.member?.assigned_consultant?.display_name.orEmpty()
                 _state.update { it.copy(confirm = ConfirmStep.OtherConsultant(name), error = null) }
             }
-            code in FUNDING && role == ActingRole.manager -> {
+            code != null && code in FUNDING && role == ActingRole.manager -> {
                 // The override window replaces an Overlap one; the overlap token stays for the resend.
-                _state.update { it.copy(confirm = ConfirmStep.Override, reasonMissing = false, error = fundingRef(code!!, counselling)) }
+                _state.update { it.copy(confirm = ConfirmStep.Override, reasonMissing = false, error = fundingRef(code, counselling)) }
             }
             else -> _state.update { it.copy(error = if (code != null) fundingRef(code, counselling) else errorRef(e)) }
         }

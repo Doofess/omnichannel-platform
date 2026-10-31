@@ -31,6 +31,9 @@ class ConsultantModel(
 
     override val choices: List<Provider> get() = consultants
 
+    /** A first assignment is a choice; with one assigned it is a change (Expo's sheet always says change, `ConsultantSheet.tsx:83`). */
+    val titleKey: String get() = if (member().assigned_consultant == null) K.BOOKING_CHOOSE_CONSULTANT else K.CONSULTANT_ACTION
+
     override suspend fun send(current: Member, staffId: String, reason: String, key: String) {
         api.reassignConsultant(
             acting.branchId, acting.role, current.id,

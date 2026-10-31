@@ -99,6 +99,11 @@ class StaffCalendarViewModel(
     private var remembered: CalendarView = defaultView(acting.role)
     private var calendarKey: String? = null
     private var availabilityKey: String? = null
+
+    // What `appts` and `free`/`offered` hold, apart from whether it is still fresh: a forced reload in another view drops
+    // the freshness (calendarKey, availabilityKey) but the grid keeps its last appointments until the new read returns.
+    private var shownCalendar: String? = null
+    private var shownAvailability: String? = null
     private var listKey: String? = null
     private var nextCursor: String? = null
 
@@ -197,6 +202,8 @@ class StaffCalendarViewModel(
     private fun applyProvider(provider: Provider?) {
         calendarKey = null
         availabilityKey = null
+        shownCalendar = null
+        shownAvailability = null
         listKey = null
         _state.update { s ->
             val kind = providerKindFor(acting.role, provider, ownStaffId)
@@ -282,13 +289,14 @@ class StaffCalendarViewModel(
     private suspend fun readCalendar(provider: Provider, period: String, ranges: List<dev.omni.pilot.calendar.Range>, force: Boolean) {
         val key = "${provider.id}|$period"
         if (!force && key == calendarKey) return
-        if (key != calendarKey) _state.update { it.copy(appts = emptyList()) }
+        if (key != shownCalendar) _state.update { it.copy(appts = emptyList()) }
         try {
             val joined = ranges
                 .flatMap { r -> api.calendar(acting.branchId, acting.role, r.from, r.to, provider.id) }
                 .associateBy { it.id }.values
                 .sortedWith(compareBy<Appointment> { Instant.parse(it.starts_at) }.thenBy { it.id })
             calendarKey = key
+            shownCalendar = key
             _state.update { it.copy(appts = joined) }
         } catch (e: Exception) {
             calendarKey = null
@@ -300,16 +308,18 @@ class StaffCalendarViewModel(
         val type = _state.value.type
         if (type == null) {
             availabilityKey = null
+            shownAvailability = null
             _state.update { it.copy(free = emptyList(), offered = emptyList()) }
             return
         }
         val key = "${provider.id}|${type.id}|$day"
         if (!force && key == availabilityKey) return
-        if (key != availabilityKey) _state.update { it.copy(free = emptyList(), offered = emptyList()) }
+        if (key != shownAvailability) _state.update { it.copy(free = emptyList(), offered = emptyList()) }
         try {
             val r = JerusalemTime.dayRange(day)
             val a = api.availability(acting.branchId, acting.role, AvailabilityQuery(provider.id, type.id, r.from, r.to))
             availabilityKey = key
+            shownAvailability = key
             _state.update { it.copy(free = a.free_windows, offered = a.offered_starts.orEmpty()) }
         } catch (e: Exception) {
             availabilityKey = null
