@@ -217,4 +217,19 @@ class MoveViewModelTest {
         vm.prevWeek()
         assertEquals(today, vm.state.value.shown)
     }
+
+    @Test fun `move mode still sends exclude and no provider`() = runBlocking {
+        program()
+        fake.on("POST", move, Answer.ok(appt(version = 4)))
+        val vm = ready(vm())
+        vm.confirm()
+        val asked = query(fake.requestsTo("GET", availability).first().query)
+        assertEquals("s1", asked["provider_staff_id"])
+        assertEquals("a1", asked["exclude_appointment_id"])
+        assertTrue("both draft and published starts are offered", vm.state.value.starts.getValue(monday).size == 2)
+        assertTrue(fake.requestsTo("GET", "/branches/b1/providers").isEmpty())
+        val body = fake.requestsTo("POST", move).single().body
+        assertFalse(body, "provider_staff_id" in body)
+        assertEquals(K.FEEDBACK_MOVED, Feedback.message.value)
+    }
 }

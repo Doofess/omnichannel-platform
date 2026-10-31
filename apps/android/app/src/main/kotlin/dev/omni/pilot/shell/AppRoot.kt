@@ -20,6 +20,7 @@ import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.AppointmentDetailViewModel
 import dev.omni.pilot.appointments.detail.ExternalLinks
+import dev.omni.pilot.appointments.detail.MoveMode
 import dev.omni.pilot.appointments.detail.MoveViewModel
 import dev.omni.pilot.appointments.member.MemberAppointmentsViewModel
 import dev.omni.pilot.appointments.member.SelfBookingViewModel
@@ -106,9 +107,7 @@ class AppServices(
     fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args)
     fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external, scope)
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
-
-    /** Time mode until the hand-off mode exists (plan 28b task 3). */
-    fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
+    fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id, MoveMode.Handoff)
     fun members(acting: ActingContext) = MembersViewModel(api, acting)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)

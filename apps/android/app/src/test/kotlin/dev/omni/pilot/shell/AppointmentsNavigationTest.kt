@@ -399,7 +399,7 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("appt-block-a1").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("handoff-open") }
         rule.onNodeWithTag("handoff-open").performClick()
-        rule.waitUntil(5_000) { exists("move") }
+        rule.waitUntil(5_000) { exists("handoff") }
     }
 
     @Test fun `handoff opens the hand-off route, not an appointment called handoff`() {
@@ -407,6 +407,8 @@ class AppointmentsNavigationTest {
         openHandoff(e, s)
         assertTrue(!exists("placeholder"))
         assertTrue(!exists("appointment-detail"))
+        assertTrue("the hand-off mode, not the time move", !exists("move"))
+        assertTrue(exists("handoff-open"))
         assertTrue(e.fake.requestsTo("GET", "/branches/b1/appointments/handoff").isEmpty())
     }
 
@@ -418,9 +420,9 @@ class AppointmentsNavigationTest {
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
         rule.waitForIdle()
         rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("staff-calendar") || exists("move") }
+        rule.waitUntil(5_000) { exists("staff-calendar") || exists("handoff") }
         rule.waitForIdle()
-        assertTrue(!exists("move"))
+        assertTrue(!exists("handoff"))
         assertTrue(exists("staff-calendar"))
     }
 }

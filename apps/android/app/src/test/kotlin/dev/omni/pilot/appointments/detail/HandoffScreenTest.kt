@@ -1,0 +1,114 @@
+package dev.omni.pilot.appointments.detail
+
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
+import dev.omni.pilot.appointments.detail.DetailFixtures.appt
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.MemberFixtures.page
+import dev.omni.pilot.appointments.member.MemberFixtures.start
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h800dp")
+class HandoffScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeApi()
+    private val mon9 = "2026-11-02T07:00:00.000Z"
+    private val mon10 = "2026-11-02T08:00:00.000Z"
+
+    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    private fun prov(id: String, name: String) =
+        """{"id":"$id","display_name":"$name","provider_profiles":[{"id":"pp-$id","branch_id":"b1","kind":"trainer","enabled":true}]}"""
+
+    private fun vm() = MoveViewModel(
+        fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", MoveMode.Handoff,
+        today = { LocalDate.of(2026, 11, 1) },
+    )
+
+    private fun program(trainers: List<String> = listOf(prov("s1", "Noa"), prov("s2", "Eli"))) {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)))
+        fake.on("GET", "/branches/b1/providers", page(trainers))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9, "draft"), start(mon10)))))
+        fake.on("POST", "$PATH/move", Answer.ok(appt(version = 4)))
+    }
+
+    @Test fun `trainer first, then published times only, then the confirm window names both`() {
+        program()
+        var done = 0
+        rule.setOmni { MoveScreen(vm(), onDone = { done++ }, onBack = {}) }
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        assertTrue(exists("handoff"))
+        assertFalse("the current trainer is not offered", exists("trainer-s1"))
+        assertFalse("no times before a trainer is picked", exists("week-header"))
+        rule.onNodeWithTag("handoff-open").performClick()
+        rule.waitUntil(5_000) { exists("handoff-trainer-required") }
+        rule.onNodeWithTag("trainer-s2").performClick()
+        rule.waitUntil(5_000) { exists("time-$mon10") }
+        assertFalse("draft starts are not shown", exists("time-$mon9"))
+        rule.onNodeWithTag("handoff-open").performClick()
+        assertTrue(exists("handoff-time-required"))
+        rule.onNodeWithTag("time-$mon10").performClick()
+        rule.onNodeWithTag("handoff-open").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(hebrew(K.COMMON_REASON_REQUIRED)).fetchSemanticsNodes().isNotEmpty() }
+        assertFalse(exists("handoff-dialog"))
+        rule.onNodeWithTag("handoff-reason").performTextInput("covering a trip")
+        rule.onNodeWithTag("handoff-open").performClick()
+        rule.waitUntil(5_000) { exists("handoff-dialog") }
+        assertTrue(exists("handoff-summary"))
+        rule.onAllNodesWithText(hebrew(K.HANDOFF_NOTIFY)).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
+        rule.onNodeWithTag("handoff-confirm").performClick()
+        rule.waitUntil(5_000) { done == 1 }
+        val body = fake.requestsTo("POST", "$PATH/move").single().body
+        assertTrue(body, """"provider_staff_id":"s2"""" in body)
+        assertEquals(1, fake.requestsTo("POST", "$PATH/move").size)
+    }
+
+    @Test fun `says so when there is no other trainer`() {
+        program(listOf(prov("s1", "Noa")))
+        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("handoff-none") }
+    }
+
+    @Test fun `says so when nothing is free in the coming month`() {
+        program()
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9, "draft")))))
+        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        rule.onNodeWithTag("trainer-s2").performClick()
+        rule.waitUntil(5_000) { exists("week-none-soon") }
+        assertFalse(exists("week-jumped"))
+    }
+
+    @Test fun `opens on a later week with a banner when the first published time is not this week`() {
+        program()
+        val tue10Nov = "2026-11-10T07:00:00.000Z"
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(tue10Nov)))))
+        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        rule.onNodeWithTag("trainer-s2").performClick()
+        rule.waitUntil(5_000) { exists("week-jumped") }
+        rule.waitUntil(5_000) { exists("time-$tue10Nov") }
+        assertFalse(exists("week-none-soon"))
+    }
+}

@@ -86,8 +86,8 @@ class AppointmentDetailViewModelTest {
         fake.on("GET", PATH, Answer.ok(appt(version = 3)))
         val vm = vm()
         vm.load()
-        val watcher = async(Dispatchers.Default) { vm.watch() }
-        kotlinx.coroutines.delay(100)
+        // UNDISPATCHED: the collector has subscribed to the events (which have no replay) when async returns.
+        val watcher = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { vm.watch() }
         fake.on("GET", PATH, Answer.ok(appt(version = 4)))
         AppointmentChanges.changedAll()
         withTimeout(5_000) { while (loaded(vm).appt.version != 4) kotlinx.coroutines.delay(20) }
