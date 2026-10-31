@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import dev.omni.pilot.account.AccountViewModel
+import dev.omni.pilot.account.AppointmentColoursViewModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.Me
@@ -98,6 +99,7 @@ class AppServices(
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
     fun newPassword() = NewPasswordViewModel(auth)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
+    fun appointmentColours() = AppointmentColoursViewModel(api, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
     fun home(acting: ActingContext) = HomeViewModel(api, acting)
     fun coupleRequests(acting: ActingContext) = CoupleRequestsViewModel(api, acting)

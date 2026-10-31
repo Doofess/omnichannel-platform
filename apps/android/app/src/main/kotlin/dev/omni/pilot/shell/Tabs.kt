@@ -36,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.omni.pilot.account.AccountScreen
+import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.Mutation
@@ -91,6 +92,7 @@ private fun Tab.icon(): ImageVector = when (this) {
 private const val INBOX_DETAIL = "inbox/{id}"
 
 // The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
+const val COLOURS = "account/colours"
 const val APPOINTMENTS = "appointments"
 const val APPOINTMENT = "appointments/{id}"
 const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
@@ -247,7 +249,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
-                        tab == Tab.Account -> AccountScreen(account, me, roles)
+                        tab == Tab.Account -> AccountScreen(account, me, roles, onColours = { nav.navigate(COLOURS) { launchSingleTop = true } })
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
@@ -360,6 +362,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         shellScope.launch { calendar.select(day) }
                     })
                 }
+            }
+            composable(COLOURS) {
+                // Colours belong to the account, not to a role: the page survives a role switch.
+                val vm = services.retained("Home:colours") { services.appointmentColours() }
+                AppointmentColoursScreen(vm, onBack = { nav.popBackStack() })
             }
             composable(BOOK_SELF) { backStack ->
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
