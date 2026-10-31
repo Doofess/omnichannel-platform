@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.semantics.Role
@@ -29,7 +31,11 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentProviderKind
 import dev.omni.pilot.api.model.AppointmentCreditSource
+import dev.omni.pilot.api.model.AppointmentColourSource
 import dev.omni.pilot.appointments.ColourBar
+import dev.omni.pilot.appointments.ColourDot
+import dev.omni.pilot.appointments.ColourWindow
+import dev.omni.pilot.appointments.colourNameKey
 import dev.omni.pilot.appointments.blockLook
 import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
@@ -55,7 +61,7 @@ import kotlinx.coroutines.launch
  * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
  * `appt-partner-link` (staff only; both open the member page), `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
  * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
- * `move-open`, `handoff-open`, `duration-open`, `cancel-open`.
+ * `move-open`, `handoff-open`, `duration-open`, `cancel-open`, `colour-open` (every viewer, hidden once cancelled; the window is `ColourWindow`).
  */
 @Composable
 fun AppointmentDetailScreen(
@@ -96,6 +102,14 @@ fun AppointmentDetailScreen(
         )
     }
     extras.duration?.let { DurationDialog(it, onDismiss = vm::closeDuration) }
+    val colour = extras.colour
+    if (loaded != null && colour != null) {
+        ColourWindow(
+            title = str(K.COLOUR_SHEET_TITLE),
+            selected = loaded.colour.key.takeIf { loaded.colour.source == AppointmentColourSource.APPOINTMENT },
+            inherited = colour.inherited, onPick = { vm.pickColour(it) }, onDismiss = vm::closeColour,
+        )
+    }
     if (loaded != null && extras.choosing && loaded.partner_member_id != null) {
         val language = ctx.lang.name
         OmniDialog(title = str(K.APPOINTMENTS_REMINDER), onDismiss = vm::dismissChoosing, testTag = "reminder-dialog") {
@@ -124,6 +138,26 @@ private fun NameLink(name: String, tag: String, onClick: () -> Unit) {
     )
 }
 
+/** The viewer's private colour for this appointment: tap to change it. Every viewer has one. */
+@Composable
+private fun ColourOpenRow(appt: Appointment, onOpen: () -> Unit) {
+    val c = LocalOmniColors.current
+    val row = str(K.COLOUR_ROW)
+    val name = str(colourNameKey(appt.colour.key))
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = "$row: $name" }
+            .testTag("colour-open"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ColourDot(appt.colour.key)
+        Text(row, color = c.text)
+        Text(name, color = c.muted)
+    }
+}
+
 private val LtrStyle = TextStyle(textDirection = TextDirection.Ltr)
 
 @Composable
@@ -150,6 +184,7 @@ private fun Body(
             Text(JerusalemTime.formatRange(appt.starts_at, appt.ends_at), color = c.text, style = LtrStyle)
         }
     }
+    if (!look.cancelled) ColourOpenRow(appt, vm::openColour)
     if (look.cancelled) Text(str(K.APPOINTMENTS_CANCELLED), color = c.text, modifier = Modifier.testTag("appt-cancelled"))
     if (appt.history) MutedText(str(K.APPOINTMENTS_HISTORY_TAG))
     appt.provider.display_name?.takeIf { it.isNotEmpty() }?.let { Text(str(K.APPOINTMENTS_WITH, "name" to it), color = c.text) }
