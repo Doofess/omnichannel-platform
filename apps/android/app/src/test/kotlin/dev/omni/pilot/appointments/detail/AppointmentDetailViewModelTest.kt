@@ -95,6 +95,36 @@ class AppointmentDetailViewModelTest {
         assertEquals(4, loaded(vm).appt.version)
     }
 
+    @Test fun `a changed length writes the returned appointment and closes the window`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3, actions = """["duration"]""")))
+        fake.on("PATCH", "$PATH/duration", Answer.ok(appt(version = 4, actions = """["duration"]""")))
+        val vm = vm()
+        vm.load()
+        vm.openDuration()
+        val model = vm.extras.value.duration!!
+        model.more()
+        model.setReason("longer")
+        model.submit().join()
+        assertEquals(4, loaded(vm).appt.version)
+        assertNull(vm.extras.value.duration)
+    }
+
+    @Test fun `a length conflict reads the appointment again`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3, actions = """["duration"]""")), Answer.ok(appt(version = 5, actions = """["duration"]""")))
+        fake.on("PATCH", "$PATH/duration", Answer.problem(409, "VERSION_CONFLICT"))
+        val vm = vm()
+        vm.load()
+        vm.openDuration()
+        val model = vm.extras.value.duration!!
+        model.more()
+        model.setReason("longer")
+        model.submit().join()
+        assertEquals(2, fake.requestsTo("GET", PATH).size)
+        assertEquals(5, loaded(vm).appt.version)
+        assertNotNull(vm.extras.value.duration)
+        assertEquals("VERSION_CONFLICT", model.state.value.error)
+    }
+
     @Test fun `cancel sends version, confirmed and reason`() = runBlocking {
         fake.on("GET", PATH, Answer.ok(appt(version = 3)))
         fake.on("POST", cancel, Answer.ok(appt(version = 4, status = "cancelled", actions = "[]", cancelReason = "sick")))

@@ -64,6 +64,21 @@ class AppointmentDetailScreenTest {
         assertEquals(listOf(DetailFixtures.WHATSAPP), opened)
     }
 
+    @Test fun `the length button follows the actions and opens its window`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["duration"]""")))
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("duration-open") }
+        assertFalse(exists("duration-dialog"))
+        rule.onNodeWithTag("duration-open").performClick()
+        rule.waitUntil(5_000) { exists("duration-dialog") }
+    }
+
+    @Test fun `no length button without the action`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["move","cancel"]""")))
+        show(ActingRole.manager)
+        assertFalse(exists("duration-open"))
+    }
+
     @Test fun `the branch is messaged when the server says so`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["contact"]""")))
         fake.on("GET", "$PATH/contact", DetailFixtures.contact("branch"))

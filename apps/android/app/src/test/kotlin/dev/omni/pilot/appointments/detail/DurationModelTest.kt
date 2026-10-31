@@ -133,6 +133,22 @@ class DurationModelTest {
         assertNotEquals(keys()[0], keys()[1])
     }
 
+    @Test fun `a dropped overlap resend keeps its key for the next press`() = runBlocking {
+        fake.on(
+            "PATCH", path,
+            Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", overlapExtra), Answer.NetworkFailure, Answer.ok(appt(version = 4)),
+        )
+        val m = Run().ready()
+        m.submit().join()
+        m.confirmOverlap().join()
+        assertNotNull(m.state.value.overlap)
+        m.confirmOverlap().join()
+        assertTrue(m.state.value.done)
+        assertEquals(3, keys().size)
+        assertNotEquals(keys()[0], keys()[1])
+        assertEquals(keys()[1], keys()[2])
+    }
+
     @Test fun `a slot error keeps the window with the reason`() = runBlocking {
         fake.on("PATCH", path, Answer.problem(409, "SLOT_UNAVAILABLE"))
         val r = Run()

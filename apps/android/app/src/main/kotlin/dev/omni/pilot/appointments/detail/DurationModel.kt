@@ -100,7 +100,6 @@ class DurationModel(
     fun confirmOverlap(): Job = scope.launch {
         val step = _state.value.overlap ?: return@launch
         overlapToken = step.token
-        key = null
         send()
     }
 
