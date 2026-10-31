@@ -19,6 +19,7 @@ Never edit by hand; regenerate and commit:
 
 - `pnpm openapi:generate` (openapi.json), `pnpm openapi:kotlin` (`api/model/*.kt`), `pnpm strings:kotlin` (`strings/Generated.kt`) - added by plan 26 tasks 2-4.
 - The Kotlin emitter (`scripts/openapi/kotlin.mjs`) reads a tuple of one type as `List<T>`, and a top-level `anyOf` of object schemas with no shared `state` constant as one class carrying every member's fields (non-null only where every member requires it); a mixed tuple fails the generation (plan 28).
+- A manifest route with `response: { kind: 'none' }` documents a 204 with no body; the Kotlin client treats it as success with nothing to decode. The appointment and type-colour schemas share one `AppointmentColour` component, so `Appointment.colour` and `TypeColour.colour` are the same Kotlin class (plan 28b).
 - `npx tsx scripts/android/calendar-vectors.ts` (`app/src/test/resources/calendar-vectors.json`): the client-core calendar maths over fixed inputs, which the Kotlin calendar port must match (plan 27). The gate runs it with `--check` and fails on drift.
 
 ## Look
