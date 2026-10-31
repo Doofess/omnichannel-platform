@@ -303,9 +303,14 @@ class SelfBookingViewModelTest {
         vm.load()
         assertEquals(4, vm.state.value.couplesLeft)
         assertEquals(listOf("t1", "t3"), vm.state.value.types.map { it.id })
+        // The member picked nothing meanwhile (t1 is on show); couples is reachable without reopening.
+        assertEquals("t1", vm.state.value.type?.id)
+        vm.pickType("t3")
+        assertEquals("t3", vm.state.value.type?.id)
+        assertEquals("t3", query(f.requestsTo("GET", availability).last().query)["appointment_type_id"])
     }
 
-    @Test fun `PARTNER_OVERLAP and PARTNER_NO_CREDIT close the window and show on the page`() = runBlocking {
+    @Test fun `PARTNER_OVERLAP and PARTNER_NO_CREDIT keep the window open with the message`() = runBlocking {
         for (code in listOf("PARTNER_OVERLAP", "PARTNER_NO_CREDIT")) {
             val f = FakeApi()
             f.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))))
@@ -319,9 +324,18 @@ class SelfBookingViewModelTest {
             vm.choose(vm.state.value.starts.getValue(LocalDate.of(2026, 11, 2)).first())
             vm.openConfirm()
             vm.confirm()
+            // Expo (SelfBooking.tsx:121-125) closes the sheet only for a time that is gone; a partner refusal shows inside it.
             assertEquals(code, vm.state.value.error)
-            assertFalse(code, vm.state.value.confirmOpen)
+            assertTrue(code, vm.state.value.confirmOpen)
+            assertNotNull("the time stays chosen", vm.state.value.chosen)
             assertNull(code, vm.state.value.done)
+            assertEquals("the times are not asked again after the refusal", 1, f.requestsTo("GET", availability).size)
+            // A press again is a new booking with a key of its own.
+            f.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+            vm.confirm()
+            assertEquals("a9", vm.state.value.done?.id)
+            val keys = f.requestsTo("POST", book).map { it.headers["idempotency-key"] }
+            assertNotEquals(keys[0], keys[1])
         }
     }
 
@@ -340,5 +354,60 @@ class SelfBookingViewModelTest {
             mapOf("kind" to "trainer", "appointment_type_id" to "t3"),
             query(fake.requestsTo("GET", "/branches/b1/providers").single().query),
         )
+    }
+
+    @Test fun `quick taps on two types leave only the last type times`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t2"))
+        val providers = "/branches/b1/providers"
+        fake.on("GET", providers) { r ->
+            if (query(r.query)["appointment_type_id"] == "t1") page(listOf(MemberFixtures.provider("s1", "Noa"))) else page(listOf(MemberFixtures.provider("s2", "Ron")))
+        }
+        fake.on("GET", availability) { r ->
+            Answer.ok(MemberFixtures.availability(listOf(start(if (query(r.query)["appointment_type_id"] == "t1") mon9 else mon10))))
+        }
+        val vm = vm()
+        vm.load()
+        // The first tap trainer read is still out when the second tap comes and finishes.
+        val hold = fake.hold("GET", providers)
+        val first = async(Dispatchers.Default) { vm.pickType("t1") }
+        awaitUntil { hold.isReached }
+        fake.hold("GET", providers).release()
+        vm.pickType("t2")
+        hold.release()
+        first.await()
+        val s = vm.state.value
+        assertEquals("t2", s.type?.id)
+        assertEquals("s2", s.provider?.id)
+        assertEquals(listOf(mon10), s.starts.values.flatten().map { it.starts_at })
+        assertEquals(LocalDate.of(2026, 11, 2), s.selectedDay)
+    }
+
+    @Test fun `paging the strip selects the first day with times in that week and clears the chosen time`() = runBlocking {
+        program(starts = listOf(start(mon9), start(mon10), start(nextMon9)))
+        val vm = vm()
+        vm.load()
+        vm.choose(vm.state.value.starts.getValue(LocalDate.of(2026, 11, 2)).first())
+        vm.nextWeek()
+        var s = vm.state.value
+        assertEquals(LocalDate.of(2026, 11, 9), s.selectedDay)
+        assertNull("a time of the other week is not carried over", s.chosen)
+        assertEquals(LocalDate.of(2026, 11, 9), s.shown)
+        vm.prevWeek()
+        s = vm.state.value
+        assertEquals(LocalDate.of(2026, 11, 2), s.selectedDay)
+        assertEquals(LocalDate.of(2026, 11, 2), s.shown)
+    }
+
+    @Test fun `paging to a week with no times leaves no day selected`() = runBlocking {
+        program(starts = listOf(start(mon9)))
+        val vm = vm()
+        vm.load()
+        assertEquals(LocalDate.of(2026, 11, 2), vm.state.value.selectedDay)
+        vm.nextWeek()
+        assertNull(vm.state.value.selectedDay)
+        assertEquals(LocalDate.of(2026, 11, 9), vm.state.value.shown)
+        // A tap on a day of that week still works.
+        vm.selectDay(LocalDate.of(2026, 11, 10))
+        assertEquals(LocalDate.of(2026, 11, 10), vm.state.value.selectedDay)
     }
 }

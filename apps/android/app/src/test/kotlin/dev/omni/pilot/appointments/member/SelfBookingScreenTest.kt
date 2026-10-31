@@ -2,6 +2,7 @@ package dev.omni.pilot.appointments.member
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,6 +26,7 @@ import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.util.concurrent.CountDownLatch
@@ -196,7 +198,30 @@ class SelfBookingScreenTest {
         assertTrue(!exists("week-header"))
         rule.onNodeWithTag("type-t3").performClick()
         rule.waitUntil(5_000) { exists("time-$mon9") }
-        assertTrue("the step is replaced by the times", !exists("type-step"))
+        // Expo has no way back to the type step; here the choice stays above the times, with the picked type selected.
+        assertTrue("the type choice stays on show", exists("type-step"))
+        rule.onNodeWithTag("type-t3").assertIsSelected()
+        rule.onNodeWithTag("type-t1").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/availability").last().query.contains("appointment_type_id=t1") }
+        rule.onNodeWithTag("type-t1").assertIsSelected()
+    }
+
+    @Test fun `the type step appears when a failed own-member read is made good by a reload`() {
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))))
+        fake.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10)))))
+        fake.on(
+            "GET", "/branches/b1/members/m1",
+            Answer.problem(404, "NOT_FOUND"), Answer.ok(MemberFixtures.member(credit = 3, partner = "Eli", couplesCredit = 4)),
+        )
+        val vm = SelfBookingViewModel(fake.api, MemberFixtures.acting(fake), today = { MemberFixtures.today })
+        runBlocking { vm.load() }
+        assertTrue("the first load took the member as unlinked and put the times on show", vm.state.value.type != null)
+        // The screen loads again (it is set again after a rotation): the read now succeeds.
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("type-step") && exists("type-t3") }
+        rule.onNodeWithTag("type-t3").performClick()
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/availability").last().query.contains("appointment_type_id=t3") }
     }
 
     @Test fun `an unlinked member sees no type step and no couples line`() {
@@ -218,9 +243,10 @@ class SelfBookingScreenTest {
         rule.onNodeWithTag("time-$mon9").performClick()
         rule.onNodeWithTag("book-open").performClick()
         rule.onNodeWithTag("book-confirm").performClick()
-        rule.waitUntil(5_000) { exists("book-error") }
-        rule.onNodeWithTag("book-error").assertTextEquals(Strings.errorMessage(code, StringContext(Lang.he, Form.slash))!!)
-        assertTrue(!exists("book-dialog"))
+        rule.waitUntil(5_000) { exists("book-dialog-error") }
+        rule.onNodeWithTag("book-dialog-error").assertTextEquals(Strings.errorMessage(code, StringContext(Lang.he, Form.slash))!!)
+        assertTrue("the window stays for another try", exists("book-dialog"))
+        assertTrue(!exists("book-error"))
     }
 
     @Test fun `PARTNER_OVERLAP shows its copy`() = partnerErrorShows("PARTNER_OVERLAP")

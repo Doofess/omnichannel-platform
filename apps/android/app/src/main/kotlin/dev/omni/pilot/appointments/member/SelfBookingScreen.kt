@@ -53,8 +53,9 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
     Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), modifier = modifier.testTag("self-booking")) {
         state.workoutsLeft?.let { Banner(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-workouts")) }
         state.couplesLeft?.let { Banner(str(K.MEMBER_COUPLES_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-couples")) }
-        // Several types: the member picks one first (a second pick is not offered once the times are on show).
-        if (state.types.size > 1 && (state.type == null || state.noTrainer)) {
+        // Several types: the member picks one first, and the choice stays on show above the times so another can be picked
+        // (Expo hides it after a pick, `SelfBooking.tsx:153`, and has no way back).
+        if (state.types.size > 1) {
             val he = ctx.lang == Lang.he
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("type-step")) {
                 MutedText(str(K.APPOINTMENTS_CHOOSE_TYPE))

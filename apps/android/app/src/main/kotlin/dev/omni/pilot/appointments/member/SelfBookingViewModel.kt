@@ -24,6 +24,7 @@ import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.startsByDay
 import dev.omni.pilot.onboarding.errorRef
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,11 +39,11 @@ const val SELF_BOOKING_DAYS = 14
 private val TIME_GONE = setOf("SLOT_UNAVAILABLE", "OUTSIDE_AVAILABILITY", "PROVIDER_UNAVAILABLE")
 
 /**
- * The member already has an appointment then (or, for a couples session, their partner does): they must pick another
- * time, so the window closes and the time goes. A partner without a couples workout closes the window too; the
- * message shows on the page.
+ * The member already has an appointment then: they must pick another time, so the window closes and the time goes; the
+ * message shows on the page. A partner's overlap or missing couples workout (PARTNER_OVERLAP, PARTNER_NO_CREDIT) keeps the
+ * window open with the message, as Expo does (`SelfBooking.tsx:121-125` closes the sheet only for a time that is gone).
  */
-private val PAGE_ERRORS = setOf("MEMBER_SELF_BOOKING_OVERLAP", "PARTNER_OVERLAP", "PARTNER_NO_CREDIT")
+private val PAGE_ERRORS = setOf("MEMBER_SELF_BOOKING_OVERLAP")
 
 /**
  * [types] are the session types this member may book (trainer sessions, and couples sessions for a linked member); more
@@ -90,6 +91,9 @@ class SelfBookingViewModel(
     val state: StateFlow<SelfBookingState> = _state.asStateFlow()
 
     private val mutex = Mutex()
+
+    /** Counts type picks: a read that finds the count moved on belongs to a pick that was replaced and drops its answer. */
+    private val pickGen = AtomicInteger()
 
     /** The key of the booking the open confirm window stands for; kept for every retry of it. */
     private var key: String? = null
@@ -158,6 +162,7 @@ class SelfBookingViewModel(
         val type = s.types.firstOrNull { it.id == id } ?: return
         if (type.id == s.type?.id && !s.noTrainer) return
         key = null
+        val mine = pickGen.incrementAndGet()
         _state.update {
             it.copy(
                 provider = null, type = null, starts = emptyMap(), eligibility = null, chosen = null, selectedDay = null,
@@ -169,13 +174,18 @@ class SelfBookingViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.update { it.copy(loaded = true, error = errorRef(e)) }
+            if (mine == pickGen.get()) _state.update { it.copy(loaded = true, error = errorRef(e)) }
         }
     }
 
-    /** Reads the trainer for [type]; false (and the no-trainer answer) when there is no type or no trainer. */
+    /**
+     * Reads the trainer for [type]; false (and the no-trainer answer) when there is no type or no trainer, or when a newer
+     * pick took over while the trainer was read (then nothing is written).
+     */
     private suspend fun openType(type: AppointmentType?): Boolean {
+        val mine = pickGen.get()
         val provider = type?.let { api.providers(acting.branchId, acting.role, kind = "trainer", typeId = it.id).firstOrNull() }
+        if (mine != pickGen.get()) return false
         if (type == null || provider == null) {
             _state.update { it.copy(loaded = true, noTrainer = true) }
             loadedOnce = true
@@ -194,10 +204,15 @@ class SelfBookingViewModel(
 
     fun nextWeek() = page(7)
 
+    /**
+     * The new week opens on its first day with a time, or on no day; a time chosen in the other week is let go. (Expo keeps
+     * the old day selected, `SelfBooking.tsx:178-193`, which leaves the day's times under another week.)
+     */
     private fun page(delta: Long) {
         _state.update { s ->
             val shown = s.shown ?: return@update s
-            s.copy(shown = shown.plusDays(delta), jumped = false)
+            val moved = shown.plusDays(delta)
+            s.copy(shown = moved, selectedDay = JerusalemTime.weekOf(moved).firstOrNull { it in s.starts }, chosen = null, jumped = false)
         }
     }
 
@@ -262,12 +277,15 @@ class SelfBookingViewModel(
         val s = _state.value
         val provider = s.provider ?: return true
         val type = s.type ?: return true
+        val mine = pickGen.get()
         val range = JerusalemTime.rangeOf(s.days.first(), s.days.last())
         try {
             val answer = api.availability(
                 acting.branchId, acting.role,
                 AvailabilityQuery(providerStaffId = provider.id, appointmentTypeId = type.id, from = range.from, to = range.to),
             )
+            // Another type was picked while this was out: its times are not this type's.
+            if (mine != pickGen.get()) return true
             val byDay = if (answer.eligibility.bookable) startsByDay(answer.offered_starts.orEmpty()) else emptyMap()
             _state.update { cur ->
                 val selected = cur.selectedDay?.takeIf { it in byDay } ?: byDay.keys.minOrNull()
@@ -284,6 +302,7 @@ class SelfBookingViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (mine != pickGen.get()) return true
             _state.update { it.copy(loaded = true, error = it.error ?: errorRef(e)) }
             return false
         }
