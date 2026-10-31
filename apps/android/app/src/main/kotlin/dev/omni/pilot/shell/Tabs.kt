@@ -1,6 +1,10 @@
 package dev.omni.pilot.shell
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -281,7 +285,6 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     Scaffold(
         modifier = modifier.testTag("tabs-root"),
         containerColor = c.bg,
-        snackbarHost = { FeedbackHost() },
         bottomBar = {
             GlassNavigationBar {
                 for (tab in Tab.entries) {
@@ -306,6 +309,10 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
         },
     ) { padding ->
+        // A success note sits in the flow under the page, above the bar, so it never covers a button (it was a snackbar
+        // laid over the bottom of the page).
+        Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
         // The content runs under the glass bar so it blurs; screens pad their scrolling content by the bar's height.
         CompositionLocalProvider(LocalBottomInset provides padding.calculateBottomPadding()) {
         NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(top = padding.calculateTopPadding())) {
@@ -479,6 +486,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
         // A Back during the exit transition of the page being left would pop the page below it as well.
         val top by (entry?.lifecycle?.currentStateFlow ?: MutableStateFlow(Lifecycle.State.RESUMED)).collectAsState()
         BackHandler(enabled = top != Lifecycle.State.RESUMED && nav.previousBackStackEntry != null) {}
+        }
+        }
+        FeedbackHost(Modifier.padding(bottom = padding.calculateBottomPadding()))
         }
     }
     }

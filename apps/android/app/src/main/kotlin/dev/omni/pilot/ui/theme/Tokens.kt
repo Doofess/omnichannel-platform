@@ -15,6 +15,11 @@ data class OmniColors(
     val onAccent: Color,
     val danger: Color,
     val success: Color,
+    /**
+     * The tone of a raised panel (a centred window). Light: the page white, unchanged. Dark: one step above the page
+     * black, so a window stands apart from the scrim by tone and not only by its border.
+     */
+    val raised: Color,
 )
 
 /** D143/D144 tokens, mirrored from packages/client-core theme. */
@@ -23,11 +28,14 @@ object Tokens {
         bg = Color(0xFFFFFFFF), surface = Color(0xFFF5F5F3), text = Color(0xFF111111),
         muted = Color(0xFF595959), border = Color(0xFFE3E3E0), accent = Color(0xFFFFC800),
         onAccent = Color(0xFF111111), danger = Color(0xFFB42318), success = Color(0xFF067647),
+        raised = Color(0xFFFFFFFF),
     )
     val dark = OmniColors(
         bg = Color(0xFF0B0B0B), surface = Color(0xFF171717), text = Color(0xFFF5F5F5),
         muted = Color(0xFFA6A6A6), border = Color(0xFF2C2C2C), accent = Color(0xFFFFC800),
-        onAccent = Color(0xFF111111), danger = Color(0xFFF97066), success = Color(0xFF47CD89),
+        onAccent = Color(0xFF111111),
+        // Dark danger is a pink-leaning red (hue 353); the earlier F97066 (hue 4) read as orange on a phone screen.
+        danger = Color(0xFFFF7A8A), success = Color(0xFF47CD89), raised = Color(0xFF1E1E1E),
     )
 }
 

@@ -57,6 +57,13 @@ class AppointmentBlockTest {
         rule.onNodeWithText(english(K.APPOINTMENTS_HISTORY_TAG), substring = true).assertExists()
     }
 
+    @Test fun `a past appointment the server did not mark history carries no history tag`() {
+        rule.setOmni(Lang.en) {
+            AppointmentBlock(appointment("p1", startsAt = "2020-01-05T07:00:00.000Z", endsAt = "2020-01-05T08:00:00.000Z"), ActingRole.trainer, compact = false, onClick = {})
+        }
+        rule.onNodeWithText(english(K.APPOINTMENTS_HISTORY_TAG), substring = true).assertDoesNotExist()
+    }
+
     @Test fun `unknown colour and status draw safely`() {
         rule.setOmni(Lang.en) {
             AppointmentBlock(appointment("a1", colour = "pink", status = "no_show"), ActingRole.member, compact = false, onClick = {})

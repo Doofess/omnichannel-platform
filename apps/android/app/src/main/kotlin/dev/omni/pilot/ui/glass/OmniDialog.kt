@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -54,6 +56,12 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 private const val PANEL_BLUR_ALPHA = 0.82f
+
+/** A title longer than this many characters is set one type step smaller, so it stays on one line at phone width. */
+internal const val LONG_TITLE = 24
+
+/** The window title's type step: [Typography.titleLarge], one step down ([Typography.titleMedium]) for a long title. */
+internal fun dialogTitleStyle(title: String, t: Typography): TextStyle = if (title.length > LONG_TITLE) t.titleMedium else t.titleLarge
 
 /**
  * A pop-up window centred on the screen (D236): a 40% scrim that closes it, a panel at most 480 dp wide and 90% of the
@@ -98,7 +106,7 @@ fun OmniDialog(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss),
             )
             val shape = RoundedCornerShape(16.dp)
-            val panelColor = if (mode == GlassMode.Blur) c.bg.copy(alpha = PANEL_BLUR_ALPHA) else c.bg
+            val panelColor = if (mode == GlassMode.Blur) c.raised.copy(alpha = PANEL_BLUR_ALPHA) else c.raised
             Column(
                 modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)
                     .testTag(testTag).widthIn(max = 480.dp).fillMaxWidth().heightIn(max = maxHeight * 0.9f)
@@ -109,7 +117,7 @@ fun OmniDialog(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = dialogTitleStyle(title, MaterialTheme.typography),
                         color = c.text,
                         modifier = Modifier.weight(1f).semantics { heading() },
                     )

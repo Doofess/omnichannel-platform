@@ -83,6 +83,14 @@ internal fun otherParty(appt: Appointment, viewer: ActingRole): String =
         listOfNotNull(appt.member.display_name, appt.partner_display_name).filter { it.isNotEmpty() }.joinToString(" + ")
     }
 
+/**
+ * The tags under a block, in order: "cancelled", then "History".
+ *
+ * The "History" tag shows exactly when the server marks the appointment `history`, nothing is derived on the device
+ * (the rule is Expo's: `apps/mobile/src/appointments/AppointmentRow.tsx:51-54`, and `DayTimeline.tsx:138` for blocks).
+ * The server sets it (`apps/api/src/booking/project.ts:29`, D133) only for a trainer reading a session of their own whose
+ * member they no longer train: that session is kept read-only as history. A past date alone never shows it.
+ */
 @Composable
 internal fun tagsOf(appt: Appointment, look: BlockLook): List<String> =
     listOfNotNull(

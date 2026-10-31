@@ -30,6 +30,12 @@ class OmniDialogTest {
         rule.onNodeWithTag("dialog-close").assertIsDisplayed()
     }
 
+    @Test fun `a long title is set one type step smaller, a short one is not`() {
+        val t = androidx.compose.material3.Typography()
+        assertEquals(t.titleMedium, dialogTitleStyle("Colour for this appointment type", t))
+        assertEquals(t.titleLarge, dialogTitleStyle("Appointment colour", t))
+    }
+
     @Test fun `close and back call onDismiss`() {
         var dismissed = 0
         rule.setOmni { OmniDialog(title = "T", onDismiss = { dismissed++ }) { Text("body") } }

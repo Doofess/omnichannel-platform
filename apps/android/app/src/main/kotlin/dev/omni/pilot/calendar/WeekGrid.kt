@@ -83,7 +83,7 @@ fun WeekGrid(
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val animate = motionEnabled(LocalContext.current)
-    val firstTop = columns.mapNotNull { it.second.firstOrNull()?.item?.top }.minOrNull()
+    val firstTop = columns.flatMap { it.second }.filter { it.item.kind == LayoutItem.Kind.Appt }.minOfOrNull { it.item.top }
     val weekStart = week.firstOrNull()
 
     LaunchedEffect(weekStart, firstTop != null) {
@@ -93,8 +93,8 @@ fun WeekGrid(
         } else {
             null
         }
-        val target = nowTop ?: firstTop ?: return@LaunchedEffect
-        val y = with(density) { (target - pxPerHour / 2).coerceAtLeast(0f).dp.roundToPx() }
+        val target = gridScrollTarget(nowTop, firstTop, pxPerHour) ?: return@LaunchedEffect
+        val y = with(density) { target.dp.roundToPx() }
         if (animate) scroll.animateScrollTo(y) else scroll.scrollTo(y)
     }
 
