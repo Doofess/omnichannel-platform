@@ -27,12 +27,14 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.startsByDay
+import dev.omni.pilot.members.ConsultantModel
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -106,7 +108,15 @@ data class BookingState(
     val busy: Boolean = false,
     val error: String? = null,
     val done: Appointment? = null,
+    /** The change-consultant window, while open. */
+    val consultant: ConsultantModel? = null,
+    /** Why the consultants could not be read (an errorRef). */
+    val consultantError: String? = null,
 ) {
+    /** A counselling meeting for a member who has no consultant: one must be assigned first (D245). */
+    val needsConsultant: Boolean get() =
+        type?.kind == AppointmentTypeKind.CONSULTANT_MEETING && member != null && member.assigned_consultant == null
+
     /** A counselling meeting spends a counselling session; its refusals say so, never "workout". */
     val counselling: Boolean get() = type?.kind == AppointmentTypeKind.CONSULTANT_MEETING
 
@@ -164,6 +174,7 @@ class BookingViewModel(
     private val api: ApiClient,
     private val acting: ActingContext,
     private val args: BookArgs = BookArgs(),
+    private val scope: CoroutineScope,
     private val newKey: () -> String = ::newIdempotencyKey,
     private val today: () -> LocalDate = { JerusalemTime.today() },
     private val debounceMs: Long = 300,
@@ -333,7 +344,44 @@ class BookingViewModel(
     /** Back to the search; the list shows again. */
     fun changeMember() {
         resetExtras()
-        _state.update { it.copy(member = null, dropped = null, reasons = emptyList(), confirm = null) }
+        _state.update { it.copy(member = null, dropped = null, reasons = emptyList(), confirm = null, consultant = null, consultantError = null) }
+    }
+
+    /** Opens the change-consultant window with the consultant providers; a failed read shows the error and opens nothing. */
+    suspend fun openConsultant() {
+        val s = _state.value
+        if (s.member == null || s.consultant != null) return
+        try {
+            val providers = api.providers(acting.branchId, role, kind = "consultant")
+            val model = ConsultantModel(api, acting, scope, { _state.value.member!! }, providers, ::rereadMember, newKey)
+            _state.update { it.copy(consultant = model, consultantError = null) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(consultantError = errorRef(e)) }
+        }
+    }
+
+    fun closeConsultant() {
+        _state.update { it.copy(consultant = null) }
+    }
+
+    /** The consultant was assigned: the window closes and the member is read again. The chosen provider does not change. */
+    suspend fun consultantDone() {
+        closeConsultant()
+        rereadMember()
+    }
+
+    /** Replaces the pick with a fresh read (best effort: a failed read keeps the old one). */
+    private suspend fun rereadMember() {
+        val current = _state.value.member ?: return
+        try {
+            val fresh = api.member(acting.branchId, role, current.id)
+            _state.update { if (it.member?.id == fresh.id) it.copy(member = fresh) else it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     suspend fun selectDay(day: LocalDate) {

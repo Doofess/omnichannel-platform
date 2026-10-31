@@ -34,6 +34,7 @@ import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.weekTitle
+import dev.omni.pilot.members.ConsultantDialog
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -87,11 +88,27 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: M
         }
         ProviderPicker(state.providers, state.provider?.id, onChange = { id -> scope.launch { vm.setProvider(id) } }, locked = state.locked)
         if (state.provider != null && state.type != null) MemberPart(vm, state, scope)
+        if (state.needsConsultant) ConsultantPart(vm, state, scope)
         CreditPart(state)
         if (state.provider != null && state.type != null && state.timesLoaded) Times(vm, state, scope)
     }
 
     state.confirm?.let { Windows(vm, state, it, scope) }
+    state.consultant?.let { model ->
+        ConsultantDialog(model, onDone = { scope.launch { vm.consultantDone() } }, onDismiss = vm::closeConsultant)
+    }
+}
+
+/** A counselling meeting needs the member to have a consultant: the notice, and the button that assigns one. */
+@Composable
+private fun ConsultantPart(vm: BookingViewModel, state: BookingState, scope: CoroutineScope) {
+    val ctx = LocalStrings.current
+    Banner(resolveError("CONSULTANT_REQUIRED", ctx), modifier = Modifier.testTag("book-consultant-required"))
+    state.consultantError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-consultant-error")) }
+    OmniButton(
+        str(K.BOOKING_CHOOSE_CONSULTANT), onClick = { scope.launch { vm.openConsultant() } },
+        variant = ButtonVariant.Secondary, modifier = Modifier.testTag("book-choose-consultant"),
+    )
 }
 
 private val LRI = 0x2066.toChar().toString()

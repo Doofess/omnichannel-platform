@@ -106,7 +106,7 @@ class AppServices(
     fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)
-    fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args)
+    fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args, scope)
     fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external, scope)
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id, MoveMode.Handoff)

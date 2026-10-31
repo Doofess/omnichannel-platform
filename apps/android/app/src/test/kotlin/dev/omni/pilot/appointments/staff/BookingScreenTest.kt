@@ -23,6 +23,7 @@ import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
@@ -61,6 +62,7 @@ class BookingScreenTest {
             fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me),
             // The free-time tap passes the start as an ISO instant, without milliseconds.
             BookArgs(LocalDate.of(2026, 11, 2), "2026-11-02T07:30:00Z", "s2"),
+            appScope(),
             today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
         )
         rule.setOmni { BookingScreen(vm, onDone = {}) }
@@ -82,7 +84,7 @@ class BookingScreenTest {
 
     private fun manager(): BookingViewModel =
         BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(),
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(), appScope(),
             today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
         )
 
@@ -253,5 +255,35 @@ class BookingScreenTest {
         rule.waitUntil(5_000) { exists("member-picked") }
         assertTrue(!exists("booking-member-dropped"))
         rule.onNode(hasTestTag("member-picked-name") and hasAnyChild(hasText("Ron"))).assertExists()
+    }
+
+    private fun serveCounselling(consultant: String?) {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("c1", "consultant", "Gal"), providerJson("c2", "consultant", "Dor"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t2", "consultant_meeting"))))
+        val json = MemberFixtures.member().replace("\"assigned_consultant\":null", "\"assigned_consultant\":" + (consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"))
+        fake.on("GET", "/branches/b1/members", page(listOf(json)))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+    }
+
+    @Test fun `the banner shows for a member without a consultant and opens the window`() {
+        serveCounselling(null)
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        assertTrue(!exists("book-consultant-required"))
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("book-consultant-required") }
+        rule.onNodeWithTag("book-choose-consultant").performClick()
+        rule.waitUntil(5_000) { exists("consultant-dialog") }
+    }
+
+    @Test fun `no banner when the member has a consultant`() {
+        serveCounselling("c1")
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        assertTrue(!exists("book-consultant-required"))
     }
 }
