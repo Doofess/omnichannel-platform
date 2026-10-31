@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { COLOUR_KEYS } from '@omni/booking-domain';
-import { SetColourBodySchema as SetColourBody } from '../colours.js';
 import { FieldError, Page, Problem } from '../envelope.js';
 import {
   AdmissionCheckBody,
@@ -92,6 +91,7 @@ import {
 } from '../standing.js';
 import { BranchInfo, StaffCard } from '../profiles.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
+import { SetColourBodySchema as SetColourBody } from '../colours.js';
 
 // The foundation route manifest (plan 26): the routes the native Android app calls, with the contract schemas each one
 // reads and writes. `build.ts` turns it into the OpenAPI 3.1 document; the Android build generates its Kotlin client
