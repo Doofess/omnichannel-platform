@@ -76,4 +76,18 @@ class StringsTest {
         assertEquals("ל-⁦+972501234567⁩", h("ל{phone}", "phone", "+972501234567"))
         assertEquals("to Synthetic", Strings.fillTemplate("to {name}", false, mapOf("name" to "Synthetic")))
     }
+
+    @Test fun `negative prefix cases and two params`() {
+        fun f(tpl: String, vararg a: Pair<String, String>) = Strings.fillTemplate(tpl, true, mapOf(*a))
+        assertEquals("שלSynthetic", f("של{name}", "name" to "Synthetic"))
+        assertEquals("כמוSynthetic", f("כמו{x}", "x" to "Synthetic"))
+        assertEquals("ל-Synthetic Desk", f("ל{name} {x}", "name" to "Synthetic", "x" to "Desk"))
+    }
+
+    @Test fun `t applies the prefix hyphen for Hebrew only`() {
+        val args = mapOf<String, Any>("name" to "Synthetic Trainer")
+        assertEquals("התור הועבר ל-Synthetic Trainer", Strings.t(K.FEEDBACK_HANDED_OFF, he, args))
+        assertEquals("התור הועבר ל-Synthetic Trainer", Strings.tAbout(Form.slash, K.FEEDBACK_HANDED_OFF, he, args))
+        assertTrue(!Strings.t(K.FEEDBACK_HANDED_OFF, StringContext(Lang.en, Form.slash), args).contains("-"))
+    }
 }

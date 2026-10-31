@@ -34,7 +34,7 @@ function needsHyphen(template: string, offset: number, raw: string): boolean {
   return !/^[א-ת]/.test(raw);
 }
 
-export function fill(template: string, args: Record<string, string | number> | undefined, lang: Lang = 'en'): string {
+export function fill(template: string, args: Record<string, string | number> | undefined, lang: Lang): string {
   return template.replace(/\{(\w+)\}/g, (_m, name: string, offset: number) => {
     const value = args?.[name];
     if (value === undefined) {

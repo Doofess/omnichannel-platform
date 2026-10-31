@@ -203,6 +203,16 @@ describe('Hebrew prefix hyphen', () => {
     expect(h('של {name}', { name: 'Synthetic' })).toBe('של Synthetic');
     expect(h('ל{phone}', { phone: '+972501234567' })).toBe(`ל-${LRI}+972501234567${PDI}`);
   });
+  it('leaves non-prefix words and English untouched', () => {
+    expect(h('של{name}', { name: 'Synthetic' })).toBe('שלSynthetic');
+    expect(h('כמו{x}', { x: 'Synthetic' })).toBe('כמוSynthetic');
+    expect(h('ל{name} {x}', { name: 'Synthetic', x: 'Desk' })).toBe('ל-Synthetic Desk');
+  });
+  it('reaches the rule through t() for Hebrew only', () => {
+    const he = t('feedback.handedOff', { lang: 'he', form: 'slash' }, { name: 'Synthetic Trainer' });
+    expect(he).toBe('התור הועבר ל-Synthetic Trainer');
+    expect(t('feedback.handedOff', { lang: 'en', form: 'slash' }, { name: 'Synthetic Trainer' })).not.toContain('-');
+  });
   it('leaves English untouched', () => {
     expect(fill('to {name}', { name: 'Synthetic' }, 'en')).toBe('to Synthetic');
     expect(fill('ל{name}', { name: 'Synthetic' }, 'en')).toBe('ל{name}'.replace('{name}', 'Synthetic'));
