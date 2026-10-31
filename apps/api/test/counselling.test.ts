@@ -455,8 +455,8 @@ describe('counselling packages and the member card', () => {
     expect(await memberVersion(m.memberId)).toBe(version + 1);
     const again = await http('POST', `/members/${m.memberId}/packages`, w.receptionist, 'receptionist', body);
     expectProblem(again, 409, 'VERSION_CONFLICT');
-    const [{ n }] = await owner`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId} and kind = 'counselling'`;
-    expect(n).toBe(1);
+    const [row] = await owner<{ n: number }[]>`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId} and kind = 'counselling'`;
+    expect(row?.n).toBe(1);
   });
 
   it('a trainer cannot enter a counselling package; a consultant and a manager can', async () => {
