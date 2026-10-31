@@ -25,8 +25,17 @@ function pick(entry: HeEntry, form: Form): string {
   return typeof entry === 'string' ? entry : entry[form];
 }
 
-function fill(template: string, args: Record<string, string | number> | undefined): string {
-  return template.replace(/\{(\w+)\}/g, (_m, name: string) => {
+const HE_PREFIXES = 'בהוכלמש';
+
+/** Hebrew only: a one-letter prefix glued to a placeholder gets a hyphen when the value is not Hebrew ("ל-Synthetic"). */
+function needsHyphen(template: string, offset: number, raw: string): boolean {
+  if (offset < 1 || !HE_PREFIXES.includes(template[offset - 1]!)) return false;
+  if (offset >= 2 && /[א-ת]/.test(template[offset - 2]!)) return false;
+  return !/^[א-ת]/.test(raw);
+}
+
+export function fill(template: string, args: Record<string, string | number> | undefined, lang: Lang = 'en'): string {
+  return template.replace(/\{(\w+)\}/g, (_m, name: string, offset: number) => {
     const value = args?.[name];
     if (value === undefined) {
       // Development and tests fail loudly; a release build shows the placeholder rather than crashing a screen.
@@ -35,13 +44,14 @@ function fill(template: string, args: Record<string, string | number> | undefine
       }
       return `{${name}}`;
     }
-    return ISOLATED_ARGS.has(name) ? `${LRI}${value}${PDI}` : String(value);
+    const hyphen = lang === 'he' && needsHyphen(template, offset, String(value)) ? '-' : '';
+    return hyphen + (ISOLATED_ARGS.has(name) ? `${LRI}${value}${PDI}` : String(value));
   });
 }
 
 export function t(key: StringKey, ctx: StringContext, args?: Record<string, string | number>): string {
   const template = ctx.lang === 'he' ? pick(he[key], ctx.form) : en[key];
-  return fill(template, args);
+  return fill(template, args, ctx.lang);
 }
 
 export function errorMessage(code: ErrorCode, ctx: StringContext): string {

@@ -64,4 +64,16 @@ class StringsTest {
         val text = Strings.tAbout(Form.feminine, K.RESET_PASSWORD_LINK_INVALID, StringContext(Lang.he, Form.masculine))
         assertEquals("הקישור כבר אינו תקף. בקשי קישור חדש ממסך הכניסה.", text)
     }
+
+    @Test fun `hyphenates a Hebrew prefix before a non-Hebrew value`() {
+        fun h(tpl: String, name: String, v: String) = Strings.fillTemplate(tpl, true, mapOf(name to v))
+        assertEquals("ל-Synthetic Trainer Desk", h("ל{name}", "name", "Synthetic Trainer Desk"))
+        assertEquals("לנועה", h("ל{name}", "name", "נועה"))
+        assertEquals("גם ל-Synthetic", h("גם ל{name}", "name", "Synthetic"))
+        assertEquals("ב-18:00", h("ב{time}", "time", "18:00"))
+        assertEquals("ל-Synthetic", h("ל-{name}", "name", "Synthetic"))
+        assertEquals("של Synthetic", h("של {name}", "name", "Synthetic"))
+        assertEquals("ל-⁦+972501234567⁩", h("ל{phone}", "phone", "+972501234567"))
+        assertEquals("to Synthetic", Strings.fillTemplate("to {name}", false, mapOf("name" to "Synthetic")))
+    }
 }
