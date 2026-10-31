@@ -73,7 +73,7 @@ class StringsTest {
         assertEquals("ב-18:00", h("ב{time}", "time", "18:00"))
         assertEquals("ל-Synthetic", h("ל-{name}", "name", "Synthetic"))
         assertEquals("של Synthetic", h("של {name}", "name", "Synthetic"))
-        assertEquals("ל-⁦+972501234567⁩", h("ל{phone}", "phone", "+972501234567"))
+        assertEquals("ל-\u2066+972501234567\u2069", h("ל{phone}", "phone", "+972501234567"))
         assertEquals("to Synthetic", Strings.fillTemplate("to {name}", false, mapOf("name" to "Synthetic")))
     }
 
