@@ -1642,7 +1642,7 @@ internal object CatalogHe {
         "standing.stopped" to HeEntry.Plain("נעצר"),
         "standing.none" to HeEntry.Plain("אין תורים קבועים."),
         "standing.noAccess" to HeEntry.Forms("אין הרשאה לתורים קבועים של המתאמן הזה.", "אין הרשאה לתורים קבועים של המתאמנת הזאת.", "אין הרשאה לתורים קבועים של המתאמן/ת."),
-        "standing.noProfile" to HeEntry.Forms("למתאמן אין מאמן עם פרופיל מאמן פעיל, ולכן אי אפשר לשמור תור קבוע.", "למתאמנת אין מאמן עם פרופיל מאמן פעיל, ולכן אי אפשר לשמור תור קבוע.", "למתאמן/ת אין מאמן עם פרופיל מאמן פעיל, ולכן אי אפשר לשמור תור קבוע."),
+        "standing.noProfile" to HeEntry.Forms("למאמן של המתאמן אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע.", "למאמן של המתאמנת אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע.", "למאמן של המתאמן/ת אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע."),
         "standing.gone" to HeEntry.Plain("התור הקבוע הזה כבר לא זמין."),
         "standing.slotMinutes" to HeEntry.Plain("{n} דקות"),
         "standing.skipped" to HeEntry.Plain("דולג על {date}: {reason}"),

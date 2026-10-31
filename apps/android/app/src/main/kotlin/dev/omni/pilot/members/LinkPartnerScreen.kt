@@ -86,7 +86,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
         }
         val picked = state.picked
         if (member != null && picked != null) {
-            OmniDialog(title = str(K.PARTNER_LINK), onDismiss = vm::dismiss, dismissEnabled = !state.busy, testTag = "link-dialog") {
+            OmniDialog(title = str(K.PARTNER_LINK), onDismiss = vm::dismiss, dismissEnabled = !state.busy, canDismiss = { !vm.state.value.busy }, testTag = "link-dialog") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     state.windowError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("link-error")) }
                     Text(

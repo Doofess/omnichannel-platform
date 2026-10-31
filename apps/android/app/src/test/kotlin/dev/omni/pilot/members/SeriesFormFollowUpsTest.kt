@@ -84,13 +84,26 @@ class SeriesFormFollowUpsTest {
         rule.onNodeWithTag("series-save").performScrollTo().assertIsNotEnabled()
         val expected = Strings.tAbout(Form.feminine, K.STANDING_NO_PROFILE, StringContext(Lang.he, Form.slash))
         rule.onNodeWithTag("series-no-profile").assertTextEquals(expected)
-        assertTrue(expected.contains("למתאמנת"))
+        assertTrue(expected.contains("המתאמנת"))
     }
 
     @Test fun `a profile present shows no missing-profile line`() {
         show()
         rule.waitUntil(5_000) { exists("slot-0") }
         assertFalse(exists("series-no-profile"))
+    }
+
+    @Test fun `editing a series of a member whose trainer has no profile shows the no-profile line, not gone`() {
+        fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(MemberPageFixtures.json()))
+        StandingFixtures.program(fake)
+        fake.on("GET", StandingFixtures.PROVIDERS, page(listOf("""{"id":"s1","display_name":"Noa","provider_profiles":[]}""")))
+        val vm = SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.trainer, MemberFixtures.me), appScope(), "m1", "sr1")
+        rule.setOmni { SeriesFormScreen(vm, onDone = { done++ }) }
+        rule.waitUntil(5_000) { exists("series-no-profile") }
+        assertFalse(exists("series-gone"))
+        assertFalse(exists("series-save"))
+        rule.onNodeWithTag("series-gone-back").performClick()
+        assertEquals(1, done)
     }
 
     @Test fun `editing a series that is no longer listed says so and offers back, not a create form`() {

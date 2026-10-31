@@ -43,15 +43,12 @@ fun UnlinkDialog(model: UnlinkModel, member: Member, onDone: () -> Unit, onDismi
     val reasonAt = rememberFieldTarget()
     LaunchedEffect(model) { model.load() }
     LaunchedEffect(s.focusTick) { if (s.focusTick > 0 && s.reasonError) reasonAt.reveal(focusIt = true) }
-    OmniDialog(title = str(K.UNLINK_ACTION), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "unlink-dialog") {
+    OmniDialog(title = str(K.UNLINK_ACTION), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "unlink-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("unlink-error")) }
             s.loadError?.let {
                 Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("unlink-load-error"))
-                OmniButton(
-                    str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } },
-                    variant = ButtonVariant.Secondary, modifier = Modifier.testTag("unlink-retry"),
-                )
+                OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, modifier = Modifier.testTag("unlink-retry"))
             }
             member.partner?.let {
                 Text(

@@ -57,7 +57,7 @@ private const val PANEL_BLUR_ALPHA = 0.82f
 
 /**
  * A pop-up window centred on the screen (D236): a 40% scrim that closes it, a panel at most 480 dp wide and 90% of the
- * height, a title and a close button. While [dismissEnabled] is false (a write is out) the scrim, system Back and the close
+ * height, a title and a close button. While [dismissEnabled] is false, or [canDismiss] (asked at event time) returns false (a write is out) the scrim, system Back and the close
  * cross do nothing. In Blur mode the window blurs what is behind it (API 31+).
  */
 @Composable
@@ -67,12 +67,15 @@ fun OmniDialog(
     modifier: Modifier = Modifier,
     showClose: Boolean = true,
     dismissEnabled: Boolean = true,
+    canDismiss: () -> Boolean = { true },
     testTag: String = "dialog",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalOmniColors.current
     val mode = rememberGlassMode()
-    val dismiss = if (dismissEnabled) onDismiss else ({})
+    // [canDismiss] is asked when Back, the scrim or the cross is pressed, not at the last composition, so a write started a
+    // moment ago (before the window recomposed with its busy state) still blocks.
+    val dismiss = { if (dismissEnabled && canDismiss()) onDismiss() }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (mode == GlassMode.Blur && Build.VERSION.SDK_INT >= 31) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -114,7 +117,7 @@ fun OmniDialog(
                         val label = str(K.COMMON_CLOSE)
                         Box(
                             Modifier.size(48.dp).testTag("$testTag-close")
-                                .clickable(enabled = dismissEnabled, onClick = onDismiss)
+                                .clickable(enabled = dismissEnabled, onClick = dismiss)
                                 .semantics { contentDescription = label; role = Role.Button },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.Close, contentDescription = null, tint = c.text) }

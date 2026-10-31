@@ -75,7 +75,7 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
         }
     }
     LaunchedEffect(s.error) { if (s.error != null) bannerAt.reveal() }
-    OmniDialog(title = str(K.PACKAGES_ADD), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "package-dialog") {
+    OmniDialog(title = str(K.PACKAGES_ADD), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "package-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let {
                 Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("package-error"))

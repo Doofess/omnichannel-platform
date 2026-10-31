@@ -85,7 +85,7 @@ internal fun AssignDialog(
             }
         }
     }
-    OmniDialog(title = str(title), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "$prefix-dialog") {
+    OmniDialog(title = str(title), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "$prefix-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("$prefix-error")) }
             if (s.readFailed) {

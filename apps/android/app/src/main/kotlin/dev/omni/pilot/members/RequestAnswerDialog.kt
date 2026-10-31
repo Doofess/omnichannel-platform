@@ -41,7 +41,7 @@ fun RequestAnswerDialog(model: RequestAnswerModel, member: Member, onDone: () ->
         is RequestAction.Desk -> str(if (action.answer == "confirm") K.PARTNER_DESK_CONFIRM else K.PARTNER_DESK_DECLINE, "name" to action.name)
         RequestAction.Withdraw -> str(K.PARTNER_WITHDRAW)
     }
-    OmniDialog(title = label, onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "request-dialog") {
+    OmniDialog(title = label, onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "request-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("request-error")) }
             Text(

@@ -227,6 +227,26 @@ class Plan28FollowUpsTest {
         rule.waitUntil(5_000) { !exists("reassign-dialog") }
     }
 
+    @Test fun `back pressed in the same frame as the confirm does not close the window`() {
+        val vm = showPage()
+        fake.on("POST", "$memberPath/trainer-assignments", FakeAnswer.problem(409, "PROVIDER_UNAVAILABLE"))
+        val hold = fake.hold("POST", "$memberPath/trainer-assignments")
+        open("reassign-open", "reassign-dialog")
+        rule.onNodeWithTag("trainer-s2").performClick()
+        rule.onNodeWithTag("reassign-reason").performTextInput("Moved")
+        val model = (vm.packageWindow.value as PackageWindow.Reassign).model
+        // Submit and Back with no recomposition between them: the window has not yet seen its busy state.
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread {
+            model.submit()
+            ShadowDialog.getLatestDialog().onBackPressed()
+        }
+        rule.waitForIdle()
+        assertTrue(exists("reassign-dialog"))
+        hold.release()
+        rule.waitUntil(5_000) { exists("reassign-error") }
+    }
+
     // --- Reason field ------------------------------------------------------------------------------------------------
 
     @Test fun `the reason field takes several lines and stops at 500 characters`() {

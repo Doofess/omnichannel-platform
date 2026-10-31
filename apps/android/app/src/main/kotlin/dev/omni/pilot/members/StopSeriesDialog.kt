@@ -37,7 +37,7 @@ fun StopSeriesDialog(model: StopSeriesModel, onDone: () -> Unit, onDismiss: () -
     val s by model.state.collectAsState()
     val reasonAt = rememberFieldTarget()
     LaunchedEffect(s.focusTick) { if (s.focusTick > 0 && s.reasonError) reasonAt.reveal(focusIt = true) }
-    OmniDialog(title = str(K.STANDING_STOP_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "stop-dialog") {
+    OmniDialog(title = str(K.STANDING_STOP_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "stop-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val result = s.result
             if (result != null) {
