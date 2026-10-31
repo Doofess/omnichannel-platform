@@ -183,7 +183,13 @@ class StaffCalendarViewModel(
         // A load that is cancelled half way counts as failed. The version is read before the fetch: a write that lands
         // during it makes the next start() read again.
         lastOk = false
-        if (force) loadedVersion = AppointmentChanges.version.value
+        if (force) {
+            loadedVersion = AppointmentChanges.version.value
+            // Only the view on show reads now; what the other views keep is from before the write, so they read when shown.
+            val view = _state.value.view
+            if (view == CalendarView.list) calendarKey = null else listKey = null
+            if (view != CalendarView.day) availabilityKey = null
+        }
         if (!initialised) initialise()
         lastOk = initialised && load(force)
     }
