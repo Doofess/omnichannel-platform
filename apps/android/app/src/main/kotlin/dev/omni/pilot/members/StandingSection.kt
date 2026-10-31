@@ -36,7 +36,7 @@ private const val SKIPS_SHOWN = 5
  * member's own trainer ([MemberGates.canStand]). [onEdit] gets the series id (null for a new one); [onStop] opens the stop
  * window.
  * Tags: `section-standing`, `standing-error`, `standing-none`, `series-<id>`, `series-<id>-state`, `series-<id>-slot-<i>`,
- * `series-<id>-skip-<date>`, `series-edit-<id>`, `series-stop-<id>`, `standing-add`.
+ * `series-<id>-skip-<date>-<time>`, `series-edit-<id>`, `series-stop-<id>`, `standing-add`.
  */
 @Composable
 fun StandingSection(
@@ -80,7 +80,7 @@ private fun SeriesCard(member: Member, s: StandingSeries, onEdit: (String?) -> U
                 Text(Standing.formatSlot(sl.weekday, sl.local_time, sl.duration_minutes, ctx), color = c.text, modifier = Modifier.testTag("series-${s.id}-slot-$i"))
             }
             for (o in Standing.skipped(s.occurrences).take(SKIPS_SHOWN)) {
-                MutedText(Standing.skippedLine(o, member.form_of_address, ctx), Modifier.testTag("series-${s.id}-skip-${o.local_date}"))
+                MutedText(Standing.skippedLine(o, member.form_of_address, ctx), Modifier.testTag("series-${s.id}-skip-${o.local_date}-${o.local_time}"))
             }
             if (active) {
                 OmniButton(str(K.STANDING_EDIT), onClick = { onEdit(s.id) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-edit-${s.id}"))

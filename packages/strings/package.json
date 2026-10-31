@@ -2,6 +2,9 @@
   "name": "@omni/strings",
   "version": "0.0.0",
   "private": true,
+  "scripts": {
+    "test": "vitest run --root ../.. --project domain packages/strings/"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

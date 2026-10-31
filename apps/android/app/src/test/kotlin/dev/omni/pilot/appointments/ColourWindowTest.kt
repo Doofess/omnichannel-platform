@@ -53,9 +53,10 @@ class ColourWindowTest {
         rule.onNodeWithTag("colour-default-dot", useUnmergedTree = true).assertExists()
     }
 
-    @Test fun `an unknown inherited colour shows the plain default`() {
+    @Test fun `an unknown inherited colour shows the plain default and no dot`() {
         show(selected = null, inherited = null)
         rule.onNodeWithTag("colour-default").assertTextContains(hebrew(K.COLOUR_DEFAULT), substring = true)
+        rule.onNodeWithTag("colour-default-dot", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun `rows are radio buttons at least 48 dp`() {

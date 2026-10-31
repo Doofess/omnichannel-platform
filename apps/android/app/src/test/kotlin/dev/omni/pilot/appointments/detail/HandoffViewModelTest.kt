@@ -16,6 +16,9 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.ui.Feedback
 import java.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineStart
@@ -78,6 +81,10 @@ class HandoffViewModelTest {
     }
 
     private fun keys() = fake.requestsTo("POST", move).map { it.headers["idempotency-key"] }
+
+    /** The instant of a start object, read as JSON. */
+    private fun startOf(startJson: String): Instant =
+        Instant.parse(Json.parseToJsonElement(startJson).jsonObject.getValue("starts_at").jsonPrimitive.content)
 
     private fun days(q: Map<String, String>) = ChronoUnit.DAYS.between(Instant.parse(q.getValue("from")), Instant.parse(q.getValue("to")))
 
@@ -275,7 +282,7 @@ class HandoffViewModelTest {
             val all = listOf(start(mon9, "draft"), start(tue10Nov))
             val from = Instant.parse(q.getValue("from"))
             val to = Instant.parse(q.getValue("to"))
-            Answer.ok(MemberFixtures.availability(all.filter { s -> Instant.parse(s.substringAfter("\"starts_at\":\"").substringBefore('"')).let { it >= from && it < to } }))
+            Answer.ok(MemberFixtures.availability(all.filter { s -> startOf(s).let { it >= from && it < to } }))
         }
         val vm = vm()
         vm.load()

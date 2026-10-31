@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -189,6 +191,15 @@ class TabStackNavigationTest {
         assertTrue(!exists("booking"))
     }
 
+    @Test fun `Book on a member page opens the booking form with that member already picked`() {
+        staff("manager")
+        openMemberPage()
+        tap("member-book")
+        rule.waitUntil(5_000) { exists("booking") }
+        rule.waitUntil(5_000) { exists("member-picked") }
+        rule.onNode(hasTestTag("member-picked-name") and hasAnyChild(hasText("Dana"))).assertExists()
+    }
+
     @Test fun `in-app back from a detail opened from a member page returns to that member page`() {
         staff("manager")
         openMemberPage()
@@ -337,7 +348,8 @@ class TabStackNavigationTest {
     @Test fun `the inbox row shows read as soon as its detail marked it read`() {
         staff("manager")
         val fake = env!!.fake
-        fake.on("GET", "/branches/b1/me/notifications", list(notice("Moved", null)))
+        val listTitle = java.util.concurrent.atomic.AtomicReference("Moved")
+        fake.on("GET", "/branches/b1/me/notifications") { list(notice(listTitle.get(), null)) }
         fake.on("GET", "/branches/b1/me/notifications/n1", Answer.ok(notice("Moved", null)))
         fake.on("POST", "/branches/b1/me/notifications/n1/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
         tab("inbox")
@@ -347,6 +359,8 @@ class TabStackNavigationTest {
         rule.onNodeWithTag("inbox-item-n1").performClick()
         rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/me/notifications/n1/read").isNotEmpty() }
         // The refresh when the list comes back is still out, and the server's list is stale anyway.
+        // The stale copy is told apart by its title, so the test sees the moment it is applied.
+        listTitle.set("Moved later")
         val hold = fake.hold("GET", "/branches/b1/me/notifications")
         rule.waitForIdle()
         rule.onNodeWithTag("inbox-back").performClick()
@@ -354,8 +368,7 @@ class TabStackNavigationTest {
         assertTrue("read, before the list refreshes", !unread())
         hold.release()
         // The response was read before the mark (the server's copy is stale): the local mark wins.
-        Thread.sleep(500) // the released response is applied off the main thread
-        rule.waitForIdle()
+        rule.waitUntil(5_000) { rule.onNodeWithTag("inbox-item-n1").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].first().contains("Moved later") }
         assertTrue("still read after the stale response", !unread())
     }
 

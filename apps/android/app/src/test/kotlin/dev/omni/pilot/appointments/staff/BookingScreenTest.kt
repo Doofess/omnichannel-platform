@@ -2,6 +2,7 @@ package dev.omni.pilot.appointments.staff
 
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyChild
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -241,6 +243,21 @@ class BookingScreenTest {
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("book-sessions-left") && exists("member-picked") }
         rule.onNodeWithTag("book-sessions-left").assertTextEquals(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 2))
+    }
+
+    @Test fun `the confirm summary of a couples booking names both members`() {
+        serveCouples(linked)
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") && exists("book-type-t3") }
+        rule.onNodeWithTag("book-type-t3").performClick()
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
+        rule.onNodeWithTag("time-$mon9").performScrollTo().performClick()
+        rule.onNodeWithTag("book-open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("book-summary") }
+        rule.onNodeWithTag("book-summary").assertTextContains("Dana + Eli", substring = true)
     }
 
     @Test fun `going back to the solo type restores the dropped member and removes the line`() {

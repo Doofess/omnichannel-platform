@@ -299,6 +299,23 @@ class StaffCalendarViewModelTest {
         assertEquals(availabilityCalls + 1, fake.requestsTo("GET", availability).size)
     }
 
+    @Test fun `refresh in the week view makes the day view read only the free times`() = runBlocking {
+        serve()
+        val vm = vm()
+        vm.start()
+        vm.select(wed)
+        vm.setView(CalendarView.week)
+        AppointmentChanges.changed("a2")
+        vm.refresh()
+        val calendarCalls = fake.requestsTo("GET", calendar).size
+        val availabilityCalls = fake.requestsTo("GET", availability).size
+        vm.setView(CalendarView.day)
+        // The week's calendar was just read by the refresh, so the day view reuses it; only the free times were stale.
+        assertEquals(calendarCalls, fake.requestsTo("GET", calendar).size)
+        assertEquals(availabilityCalls + 1, fake.requestsTo("GET", availability).size)
+        assertEquals(1, vm.state.value.free.size)
+    }
+
     @Test fun `start after a change refreshes`() = runBlocking {
         serve()
         val vm = vm()

@@ -217,4 +217,24 @@ class DurationModelTest {
         assertEquals(1, r.reloads)
         assertEquals(60, r.model.state.value.base)
     }
+
+    @Test fun `after a dropped connection a changed length or a changed reason makes a new key and sends what is shown`() = runBlocking {
+        fake.on("PATCH", path, Answer.NetworkFailure, Answer.NetworkFailure, Answer.NetworkFailure, Answer.ok(appt(version = 4)))
+        val m = Run().ready()
+        m.submit().join()
+        m.more() // 90 minutes
+        m.submit().join()
+        m.setReason("a different reason")
+        m.submit().join()
+        // No edit before this press: the same key goes again.
+        m.submit().join()
+        val k = keys()
+        assertEquals(4, k.size)
+        assertNotEquals(k[0], k[1])
+        assertTrue(bodies()[1], """"duration_minutes":90""" in bodies()[1])
+        assertNotEquals(k[1], k[2])
+        assertTrue(bodies()[2], """"reason":"a different reason"""" in bodies()[2])
+        assertEquals(k[2], k[3])
+        assertTrue(m.state.value.done)
+    }
 }

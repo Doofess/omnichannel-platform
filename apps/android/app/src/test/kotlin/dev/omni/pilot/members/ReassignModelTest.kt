@@ -128,4 +128,23 @@ class ReassignModelTest {
             job.cancel()
         }
     }
+
+    @Test fun `after a dropped connection a changed reason or a changed pick makes a new key and sends the new input`() = runBlocking {
+        fake.on("POST", path, FakeAnswer.NetworkFailure, FakeAnswer.NetworkFailure, FakeAnswer.NetworkFailure, done())
+        val m = model { MemberPageFixtures.member(trainer = "s9") }
+        m.pick("s1")
+        m.setReason("Moved")
+        assertNull(m.confirm())
+        m.setReason("Moved, with a reason")
+        assertNull(m.confirm())
+        m.pick("s2")
+        assertNull(m.confirm())
+        // A retry with no edit between keeps the key.
+        assertEquals("Ron", m.confirm())
+        assertNotEquals(key(0), key(1))
+        assertEquals("the new reason went out", "Moved, with a reason", body(1)["reason"]!!.jsonPrimitive.content)
+        assertNotEquals(key(1), key(2))
+        assertEquals("s2", body(2)["trainer_staff_id"]!!.jsonPrimitive.content)
+        assertEquals(key(2), key(3))
+    }
 }

@@ -143,4 +143,43 @@ class CoupleRequestsViewModelTest {
         assertNull(Feedback.message.value)
         assertEquals(1, fake.requestsTo("GET", list).size)
     }
+
+    @Test fun `a decline that never arrived keeps the generic text, closes the window and reuses its key`() = runBlocking {
+        Feedback.clear()
+        fake.on("GET", list, requests("r1"))
+        fake.on("POST", declinePath, FakeAnswer.NetworkFailure, FakeAnswer.ok("""{"id":"r1","state":"declined","couple_id":null}"""))
+        val m = vm()
+        m.refresh()
+        m.askDecline("r1")
+        m.decline()
+        assertEquals(K.COMMON_NETWORK_ERROR, m.state.value.errors["r1"])
+        assertNull(m.state.value.declining)
+        assertNull(Feedback.message.value)
+        assertEquals(1, fake.requestsTo("GET", list).size)
+        // Asking again and confirming sends the same key: the server may have heard the first one.
+        m.askDecline("r1")
+        m.decline()
+        val keys = fake.requestsTo("POST", declinePath).map { it.headers["idempotency-key"] }
+        assertEquals(2, keys.size)
+        assertEquals(keys[0], keys[1])
+    }
+
+    @Test fun `sign-in, timeout and rate-limit refusals keep their generic text, not the reception copy`() = runBlocking {
+        for ((status, code) in listOf(401 to "UNAUTHENTICATED", 408 to "REQUEST_TIMEOUT", 429 to "RATE_LIMITED")) {
+            for (decline in listOf(false, true)) {
+                val f = FakeApi()
+                f.on("GET", list, requests("r1"))
+                f.on("POST", if (decline) declinePath else confirmPath, FakeAnswer.problem(status, code))
+                val m = CoupleRequestsViewModel(f.api, ActingContext(f.api, "b1", ActingRole.member, MemberFixtures.me))
+                m.refresh()
+                if (decline) {
+                    m.askDecline("r1")
+                    m.decline()
+                } else {
+                    m.confirm("r1")
+                }
+                assertEquals("$status decline=$decline", code, m.state.value.errors["r1"])
+            }
+        }
+    }
 }

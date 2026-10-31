@@ -13,7 +13,6 @@ import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -102,19 +101,19 @@ class MemberPageViewModelTest {
         val job = launch(Dispatchers.Default) { v.watch() }
         try {
             awaitUntil { MemberChanges.subscribers.value > 0 }
-            // Only the other member's event: a reload, if the filter let it through, lands well within the pause.
+            // The collector takes events in order. The other member's event comes first and this member's after it: if the
+            // filter let the first through, its reload would be the page's second read and this member's the third.
             MemberChanges.changed("m2")
-            delay(500)
-            assertEquals("another member's change reads nothing", 1, fake.requestsTo("GET", memberPath).size)
-            assertEquals(1, fake.requestsTo("GET", appointments).size)
-            // The same collector still hears this member.
             MemberChanges.changed("m1")
-            awaitUntil { fake.requestsTo("GET", appointments).size == 2 }
-            delay(200)
+            awaitUntil { fake.requestsTo("GET", appointments).size == 2 && fake.requestsTo("GET", memberPath).size == 2 }
+            // A second event for this member is a marker: its reload starts only after the first one has ended, so by the
+            // time it is in, a reload from the other member's event could no longer be on its way.
+            MemberChanges.changed("m1")
+            awaitUntil { fake.requestsTo("GET", appointments).size >= 3 }
         } finally {
             job.cancel()
         }
-        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+        assertEquals("the first read and one reload for each event of this member", 3, fake.requestsTo("GET", memberPath).size)
     }
 
     @Test fun `returning from a booking reloads upcoming`() = runBlocking {

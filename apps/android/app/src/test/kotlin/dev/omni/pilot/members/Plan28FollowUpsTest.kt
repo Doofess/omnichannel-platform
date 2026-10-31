@@ -136,6 +136,19 @@ class Plan28FollowUpsTest {
         assertFalse(exists("reassign-retry"))
     }
 
+    @Test fun `a failed providers read in the consultant window shows only the error and retry, not also none`() {
+        showPage(MemberPageFixtures.json(consultant = null))
+        fake.on("GET", providersPath, FakeAnswer.problem(500, "INTERNAL"), page(listOf(StaffFixtures.providerJson("c9", "consultant", "Gal"))))
+        open("consultant-open", "consultant-dialog")
+        assertTrue(exists("consultant-error"))
+        assertFalse("none is not shown beside the error", exists("consultant-none"))
+        assertTrue(exists("consultant-retry"))
+        rule.onNodeWithTag("consultant-retry").performClick()
+        rule.waitUntil(5_000) { exists("consultant-c9") }
+        assertFalse(exists("consultant-error"))
+        assertFalse(exists("consultant-retry"))
+    }
+
     // --- Error focus and system Back ---------------------------------------------------------------------------------
 
     @Test fun `reassign focuses the pick first, then the reason`() {
@@ -272,6 +285,17 @@ class Plan28FollowUpsTest {
         assertEquals("one\ntwo", rule.onNodeWithTag("reassign-reason").editableText())
         rule.onNodeWithTag("reassign-reason").performTextInput("x".repeat(600))
         assertEquals(500, rule.onNodeWithTag("reassign-reason").editableText().length)
+    }
+
+    @Test fun `the consultant window's reason field takes several lines and stops at 500 characters`() {
+        showPage(MemberPageFixtures.json(consultant = null))
+        fake.on("GET", providersPath, page(listOf(StaffFixtures.providerJson("c9", "consultant", "Gal"))))
+        open("consultant-open", "consultant-dialog")
+        rule.onNodeWithTag("consultant-reason").assertHeightIsAtLeast(100.dp)
+        rule.onNodeWithTag("consultant-reason").performTextInput("one\ntwo")
+        assertEquals("one\ntwo", rule.onNodeWithTag("consultant-reason").editableText())
+        rule.onNodeWithTag("consultant-reason").performTextInput("x".repeat(600))
+        assertEquals(500, rule.onNodeWithTag("consultant-reason").editableText().length)
     }
 
     // --- Inactive member (D098) --------------------------------------------------------------------------------------

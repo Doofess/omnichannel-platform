@@ -204,7 +204,7 @@ class PackagesSectionTest {
         show()
         openAdd("personal")
         rule.onNodeWithTag("package-confirm").performScrollTo().performClick()
-        rule.waitUntil(5_000) { exists("package-count-error") || rule.onAllNodes(hasText(hebrew(K.PACKAGES_COUNT_INVALID))).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText(hebrew(K.PACKAGES_COUNT_INVALID))).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(fake.requestsTo("POST", packagesPath).isEmpty())
     }
 
@@ -231,5 +231,20 @@ class PackagesSectionTest {
         assertTrue(exists("package-dialog"))
         assertNotNull(vm.packageWindow.value)
         assertEquals("7", window.model.state.value.count)
+    }
+
+    @Test fun `a failed refresh does not tear down an open extend window or its reason`() {
+        val vm = show(packages = listOf(MemberPageFixtures.packageJson("p1")))
+        click("package-extend-p1")
+        rule.waitUntil(5_000) { exists("extend-dialog") }
+        val window = vm.packageWindow.value as PackageWindow.Extend
+        window.model.setReason("Illness")
+        fake.on("GET", "/branches/b1/members/m1", Answer.problem(500, "INTERNAL"))
+        rule.waitUntil(5_000) { MemberChanges.subscribers.value > 0 }
+        MemberChanges.changed("m1")
+        rule.waitUntil(5_000) { exists("member-error") }
+        assertTrue(exists("extend-dialog"))
+        assertNotNull(vm.packageWindow.value)
+        assertEquals("Illness", window.model.state.value.reason)
     }
 }

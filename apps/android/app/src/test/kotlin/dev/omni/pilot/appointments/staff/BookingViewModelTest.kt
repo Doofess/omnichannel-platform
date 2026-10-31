@@ -594,6 +594,26 @@ class BookingViewModelTest {
         assertEquals("booking.memberNotCouple", s.droppedReason)
     }
 
+    @Test fun `a dropped member stays dropped on a solo type when the provider is not their trainer`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        vm.setProvider("s2")
+        vm.setType("t1")
+        val s = vm.state.value
+        assertEquals("t1", s.type?.id)
+        assertEquals("s2", s.provider?.id)
+        assertNull(s.member)
+        assertEquals("m1", s.dropped?.id)
+        assertEquals("booking.memberNotTrainee", s.droppedReason)
+        // Back on their own trainer the solo type takes them again.
+        vm.setProvider("s1")
+        assertEquals("m1", vm.state.value.member?.id)
+        assertNull(vm.state.value.dropped)
+    }
+
     // ---- consultant required
 
     private suspend fun counselling(m: Member = member(trainer = null, credit = null, counselling = 2)): BookingViewModel {
@@ -671,6 +691,32 @@ class BookingViewModelTest {
         assertTrue(vm.state.value.reasons.isEmpty())
         assertEquals("c1", vm.state.value.provider?.id)
         assertEquals(day, vm.state.value.day)
+    }
+
+    @Test fun `a failed member read after assigning is quiet, keeps the old pick and still reads the times`() = runBlocking {
+        val vm = counselling()
+        vm.openConsultant()
+        val timesBefore = fake.requestsTo("GET", availability).size
+        fake.on("GET", "/branches/b1/members/m1", Answer.problem(500, "SERVER_ERROR"))
+        vm.consultantDone()
+        val s = vm.state.value
+        assertNull(s.consultant)
+        assertNull("a failed re-read is not an error on the form", s.error)
+        assertNull(s.consultantError)
+        assertEquals("the old copy stays", "m1", s.member?.id)
+        assertNull(s.member?.assigned_consultant)
+        assertEquals(1, fake.requestsTo("GET", "/branches/b1/members/m1").size)
+        assertEquals(timesBefore + 1, fake.requestsTo("GET", availability).size)
+    }
+
+    @Test fun `changing the member closes the consultant window`() = runBlocking {
+        val vm = counselling()
+        vm.openConsultant()
+        assertNotNull(vm.state.value.consultant)
+        vm.changeMember()
+        assertNull(vm.state.value.consultant)
+        assertNull(vm.state.value.consultantError)
+        assertNull(vm.state.value.member)
     }
 
     @Test fun `a failed providers read shows the error and opens nothing`() = runBlocking {

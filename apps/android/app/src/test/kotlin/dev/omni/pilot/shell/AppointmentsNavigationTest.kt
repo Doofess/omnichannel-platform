@@ -318,6 +318,21 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("members") }
     }
 
+    private fun membersButtonOpensList(role: String, acting: ActingRole) {
+        val (_, s) = staffEnv(role)
+        runBlocking { s.prefs.setActingRole(acting) }
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("members-open") }
+        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("members") }
+    }
+
+    @Test fun `the members button opens the list for a trainer`() = membersButtonOpensList("trainer", ActingRole.trainer)
+
+    @Test fun `the members button opens the list for a receptionist`() = membersButtonOpensList("receptionist", ActingRole.receptionist)
+
     @Test fun `Account opens the colours screen and the Account tab stays selected`() {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
@@ -471,5 +486,33 @@ class AppointmentsNavigationTest {
         rule.waitForIdle()
         assertTrue(!exists("handoff"))
         assertTrue(exists("staff-calendar"))
+    }
+
+    private fun memberModels(s: AppServices) = s.retainedKeys().filter { ":memberPage:" in it }
+
+    @Test fun `a role switch releases the member page model of the saved Appointments stack by the time the tab shows its root`() {
+        val (_, s) = staffEnv("manager", "trainer")
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        openMemberPage(s)
+        assertEquals(memberModels(s).toString(), 1, memberModels(s).size)
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("sign-out") }
+        // The page is only saved now, so it keeps its model.
+        assertEquals("a saved entry keeps its model", 1, memberModels(s).size)
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        // The saved stack is cleared for good, but its models go only when the tab is next shown (observed: not at the switch).
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("staff-calendar") && !exists("member-page") }
+        rule.waitUntil(5_000) { memberModels(s).isEmpty() }
+    }
+
+    @Test fun `a role switch released while the member page is on show drops its model too`() {
+        val (_, s) = staffEnv("manager", "trainer")
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        openMemberPage(s)
+        assertEquals(memberModels(s).toString(), 1, memberModels(s).size)
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitUntil(5_000) { exists("staff-calendar") && !exists("member-page") }
+        rule.waitUntil(5_000) { memberModels(s).isEmpty() }
     }
 }

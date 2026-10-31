@@ -52,4 +52,18 @@ class ConsultantModelTest {
         assertEquals("1", b["expected_member_version"]!!.jsonPrimitive.content)
         assertEquals("Request", b["reason"]!!.jsonPrimitive.content)
     }
+
+    @Test fun `a pick that goes stale after a reload is cleared and sends nothing`() = runBlocking {
+        fake.on("POST", path, FakeAnswer.ok(MemberPageFixtures.json(consultant = "c2")))
+        var consultant: String? = "c1"
+        val m = model { MemberPageFixtures.member(consultant = consultant) }
+        m.pick("c2")
+        m.setReason("Request")
+        // A reload shows c2 as the current consultant, so c2 is no longer on offer.
+        consultant = "c2"
+        assertNull(m.confirm())
+        assertNull(m.state.value.picked)
+        assertTrue(m.state.value.pickError)
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+    }
 }
