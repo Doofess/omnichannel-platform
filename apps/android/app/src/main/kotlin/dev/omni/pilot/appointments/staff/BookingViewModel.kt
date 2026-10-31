@@ -367,10 +367,11 @@ class BookingViewModel(
         _state.update { it.copy(consultant = null) }
     }
 
-    /** The consultant was assigned: the window closes and the member is read again. The chosen provider does not change. */
+    /** The consultant was assigned: the window closes, the member and the times are read again. The chosen provider does not change. */
     suspend fun consultantDone() {
         closeConsultant()
         rereadMember()
+        readTimes()
     }
 
     /** Replaces the pick with a fresh read (best effort: a failed read keeps the old one). */

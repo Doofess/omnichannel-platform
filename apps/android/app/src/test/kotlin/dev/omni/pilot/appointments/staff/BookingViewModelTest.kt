@@ -655,6 +655,23 @@ class BookingViewModelTest {
         assertEquals("t2", vm.state.value.type?.id)
     }
 
+    @Test fun `after assigning the times are read again and the stale reason goes`() = runBlocking {
+        program()
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)), reasons = listOf("CONSULTANT_REQUIRED"))))
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        vm.pickMember(member(trainer = null, credit = null, counselling = 2))
+        assertEquals(listOf("CONSULTANT_REQUIRED"), vm.state.value.reasons)
+        val day = vm.state.value.day
+        vm.openConsultant()
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(memberJson(trainer = null, credit = null, counselling = 2, consultant = "c1")))
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        vm.consultantDone()
+        assertTrue(vm.state.value.reasons.isEmpty())
+        assertEquals("c1", vm.state.value.provider?.id)
+        assertEquals(day, vm.state.value.day)
+    }
+
     @Test fun `a failed providers read shows the error and opens nothing`() = runBlocking {
         val vm = counselling()
         fake.on("GET", "/branches/b1/providers", Answer.problem(500, "SERVER_ERROR"))
