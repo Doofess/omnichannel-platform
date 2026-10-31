@@ -40,6 +40,9 @@ class InboxViewModel(
     private val mutex = Mutex()
     private var nextCursor: String? = null
 
+    /** Items marked read from here: a response read before that mark must not show them unread again. */
+    private val readHere = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     /** Reads the newest page and replaces the list. */
     suspend fun refresh() = mutex.withLock { read(cursor = null) }
 
@@ -51,6 +54,7 @@ class InboxViewModel(
 
     /** Shows [id] as read now; the next refresh brings the server's own copy. */
     fun markRead(id: String, readAt: String) {
+        readHere[id] = readAt
         _state.update { s -> s.copy(items = s.items.map { if (it.id == id && it.read_at == null) it.copy(read_at = readAt) else it }) }
     }
 
@@ -60,7 +64,8 @@ class InboxViewModel(
             val page = api.notifications(branchId, role, InboxQuery(limit = INBOX_PAGE_SIZE, cursor = cursor))
             nextCursor = page.page?.next_cursor
             _state.update { s ->
-                val items = if (cursor == null) page.data else s.items + page.data.filter { n -> s.items.none { it.id == n.id } }
+                val fresh = page.data.map { n -> readHere[n.id]?.let { at -> if (n.read_at == null) n.copy(read_at = at) else n } ?: n }
+                val items = if (cursor == null) fresh else s.items + fresh.filter { n -> s.items.none { it.id == n.id } }
                 s.copy(items = items, hasMore = page.page?.has_more == true, loaded = true, error = null)
             }
         } catch (e: CancellationException) {

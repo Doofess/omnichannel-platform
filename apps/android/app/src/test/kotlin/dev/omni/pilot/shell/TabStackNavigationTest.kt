@@ -68,7 +68,7 @@ class TabStackNavigationTest {
         rule.waitForIdle()
     }
 
-    private fun staff(vararg roles: String): AppServices {
+    private fun staff(vararg roles: String, acting: ActingRole = ActingRole.manager): AppServices {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         val fake = e.fake
         val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
@@ -99,7 +99,7 @@ class TabStackNavigationTest {
             api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
             pilotBranchId = e.branchId, googleClientId = "", scope = e.scope, clock = { 0L },
         )
-        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        runBlocking { s.prefs.setActingRole(acting) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
         return s
@@ -237,14 +237,13 @@ class TabStackNavigationTest {
     }
 
     @Test fun `back targets from a detail opened on Home and its member link`() {
-        staff("manager")
-        // Home shows today's appointment; open it, then its member, then book.
-        rule.waitUntil(5_000) { exists("home") || exists("home-appt-a1") || exists("appt-row-a1") }
-        rule.onNodeWithTag("tab-appointments").performClick()
-        rule.waitUntil(5_000) { exists("appt-block-a1") }
-        tap("appt-block-a1")
-        rule.waitUntil(5_000) { exists("appt-member-link") }
-        rule.onNodeWithTag("appt-member-link").performClick()
+        staff("manager", "trainer", acting = ActingRole.trainer)
+        // Home (the trainer's next appointment) -> detail -> member page -> booking form, then Back all the way.
+        rule.waitUntil(5_000) { exists("next-appointment") }
+        rule.onNodeWithTag("next-appointment").performClick()
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+        assertTrue("opened the detail, not left on Home", !exists("home"))
+        tap("appt-member-link")
         rule.waitUntil(5_000) { exists("member-book") }
         tap("member-book")
         rule.waitUntil(5_000) { exists("booking") }
@@ -254,6 +253,54 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { exists("appointment-detail") }
         systemBack()
         rule.waitUntil(5_000) { exists("staff-calendar") }
+        systemBack()
+        rule.waitUntil(5_000) { exists("home") }
+    }
+
+    // Two Back events inside the exit transition of the first: the clock is held, so the second falls in it.
+    private fun twiceBackWithinTransition() {
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeByFrame() // one frame into the exit transition, which runs for a few hundred ms
+        rule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+    }
+
+    @Test fun `two system Backs in a row from the booking form land on the calendar, not Home`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("free-w1:0") }
+        rule.onNodeWithTag("free-w1:0").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("booking") }
+        twiceBackWithinTransition()
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue("not Home", !exists("home"))
+    }
+
+    @Test fun `two in-app Backs in a row from a detail land on the member page, not the members list`() {
+        staff("manager")
+        openMemberPage()
+        tap("appt-row-a1")
+        rule.waitUntil(5_000) { exists("appointment-detail") }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("appt-back").performClick()
+        rule.onNodeWithTag("appt-back").performClick()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { exists("member-page") }
+        assertTrue("not the members list", !exists("members"))
+    }
+
+    @Test fun `a tab tap that pops to root releases the popped member page`() {
+        val s = staff("manager")
+        openMemberPage()
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        rule.waitForIdle()
+        assertTrue(s.retainedKeys().toString(), s.retainedKeys().none { ":memberPage:" in it || it.startsWith("Home:members:") })
     }
 
     private fun notice(title: String, readAt: String?) =
@@ -306,6 +353,10 @@ class TabStackNavigationTest {
         rule.waitUntil(5_000) { hold.isReached }
         assertTrue("read, before the list refreshes", !unread())
         hold.release()
+        // The response was read before the mark (the server's copy is stale): the local mark wins.
+        Thread.sleep(500) // the released response is applied off the main thread
+        rule.waitForIdle()
+        assertTrue("still read after the stale response", !unread())
     }
 
     @Test fun `a fresh install's appearance is the device setting`() {
