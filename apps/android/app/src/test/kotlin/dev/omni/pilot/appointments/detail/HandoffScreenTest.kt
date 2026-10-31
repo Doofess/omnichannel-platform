@@ -1,12 +1,21 @@
 package dev.omni.pilot.appointments.detail
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
@@ -20,6 +29,8 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.FeedbackHost
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +98,34 @@ class HandoffScreenTest {
         val body = fake.requestsTo("POST", "$PATH/move").single().body
         assertTrue(body, """"provider_staff_id":"s2"""" in body)
         assertEquals(1, fake.requestsTo("POST", "$PATH/move").size)
+    }
+
+    @Config(sdk = [35], qualifiers = "w400dp-h360dp")
+    @Test fun `the success note sits clear of the open button once a hand-off is done`() {
+        program()
+        Feedback.clear()
+        rule.setOmni {
+            Scaffold(snackbarHost = { FeedbackHost() }) { pad ->
+                Box(Modifier.padding(pad)) { MoveScreen(vm(), onDone = {}, onBack = {}) }
+            }
+        }
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        rule.onNodeWithTag("trainer-s2").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("time-$mon10") }
+        rule.onNodeWithTag("time-$mon10").performScrollTo().performClick()
+        rule.onNodeWithTag("handoff-reason").performScrollTo().performTextInput("covering a trip")
+        rule.onNodeWithTag("handoff-open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("handoff-dialog") }
+        rule.onNodeWithTag("handoff-confirm").performClick()
+        rule.waitUntil(5_000) { exists("feedback") }
+        rule.waitForIdle()
+        // scroll to the very end, as a user would
+        rule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        rule.waitForIdle()
+        val note = rule.onNodeWithTag("feedback").getBoundsInRoot()
+        val open = rule.onNodeWithTag("handoff-open").getBoundsInRoot()
+        assertTrue("open button ends at ${open.bottom}, the note starts at ${note.top}", open.bottom <= note.top)
+        Feedback.clear()
     }
 
     @Test fun `says so when there is no other trainer`() {

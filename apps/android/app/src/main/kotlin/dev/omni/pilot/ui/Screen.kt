@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
@@ -30,6 +31,7 @@ import dev.omni.pilot.ui.glass.GlassTopBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.glass.TopBarHeight
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -50,10 +52,12 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
 
 /**
  * A full-screen page: themed background, safe-area padding, a 16 dp gutter and a scrolling column. A title is a floating
- * glass bar over the scrolling content, which is the bar's blur backdrop (D211).
+ * glass bar over the scrolling content, which is the bar's blur backdrop (D211). A page whose last item is an action
+ * passes [clearNote]: while a [Feedback] note shows, the content is padded by the note's height, so the note (drawn over
+ * the bottom of the page) never covers the action.
  */
 @Composable
-fun Screen(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
     // Under a bottom bar the bottom inset is content padding (below), not outer padding.
@@ -62,11 +66,12 @@ fun Screen(title: String?, modifier: Modifier = Modifier, content: @Composable C
     if (title == null) sides += WindowInsetsSides.Top
     if (!underBar) sides += WindowInsetsSides.Bottom
     val insets = WindowInsets.safeDrawing.only(sides)
+    val noteHeight = if (clearNote) with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() } else 0.dp
     val top = if (title == null) 24.dp else TopBarHeight + WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
         Column(
             Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding()),
+                .padding(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding(24.dp + noteHeight)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             content()

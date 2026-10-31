@@ -31,7 +31,7 @@ Mostly white with black and yellow accents. Dark mode swaps white and black, and
 | `--border` | `#E3E3E0` | `#2C2C2C` | Dividers and input borders |
 | `--accent` | `#FFC800` | `#FFC800` | Primary button fill, active tab marker, selected slot |
 | `--on-accent` | `#111111` | `#111111` | Text and icons on yellow |
-| `--danger` | `#B42318` | `#F97066` | Delete, blocked states |
+| `--danger` | `#B42318` | `#FF7A8A` | Delete, blocked states |
 | `--success` | `#067647` | `#47CD89` | Published, confirmed |
 
 Rules:

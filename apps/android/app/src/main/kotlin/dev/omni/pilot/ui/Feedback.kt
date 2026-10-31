@@ -1,11 +1,14 @@
 package dev.omni.pilot.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.LocalStrings
@@ -32,6 +35,19 @@ object Feedback {
     /** The string key of the note on show. */
     val message: StateFlow<String?> = _message
 
+    private val _heightPx = MutableStateFlow(0)
+
+    /**
+     * The height in px of the note on show, with its margins; 0 when none. A page with its own bottom action reads it
+     * (see `Screen(clearNote = true)`) and pads its bottom by it, so the note, which is drawn over the bottom of the
+     * page, never covers that action.
+     */
+    val heightPx: StateFlow<Int> = _heightPx
+
+    internal fun setHeight(px: Int) {
+        _heightPx.value = px
+    }
+
     /**
      * Shows [key] with its [args], then one [lines] row per extra line. Words are resolved when shown, so they follow
      * the language at that moment.
@@ -55,7 +71,10 @@ data class FeedbackNote(val key: String, val args: Map<String, Any>, val lines: 
 
 private const val SHOWN_MS = 4_000L
 
-/** Shows the current [Feedback] as a success banner for four seconds. Sits in the Scaffold's snackbar slot. */
+/**
+ * Shows the current [Feedback] as a success banner for four seconds. Sits in the Scaffold's snackbar slot, drawn over the
+ * bottom of the page; a page with its own bottom action keeps clear of it with `Screen(clearNote = true)`.
+ */
 @Composable
 fun FeedbackHost(modifier: Modifier = Modifier) {
     val note by Feedback.note.collectAsState()
@@ -66,8 +85,12 @@ fun FeedbackHost(modifier: Modifier = Modifier) {
             Feedback.clear()
         }
     }
+    DisposableEffect(Unit) { onDispose { Feedback.setHeight(0) } }
+    if (note == null) Feedback.setHeight(0)
     note?.let { n ->
         val text = (listOf(Strings.t(n.key, ctx, n.args)) + n.lines.map { Strings.t(it.key, ctx, it.args) }).joinToString("\n")
-        Banner(text, tone = BannerTone.Success, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
+        Box(Modifier.onSizeChanged { Feedback.setHeight(it.height) }) {
+            Banner(text, tone = BannerTone.Success, modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("feedback"))
+        }
     }
 }

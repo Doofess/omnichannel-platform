@@ -49,7 +49,7 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     border: '#2C2C2C',
     accent: '#FFC800',
     onAccent: '#111111',
-    danger: '#F97066',
+    danger: '#FF7A8A',
     success: '#47CD89',
     glassTint: 'rgba(11,11,11,0.72)',
     glassSolid: '#0B0B0B',

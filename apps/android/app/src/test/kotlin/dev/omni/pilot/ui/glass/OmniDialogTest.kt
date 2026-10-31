@@ -30,10 +30,16 @@ class OmniDialogTest {
         rule.onNodeWithTag("dialog-close").assertIsDisplayed()
     }
 
-    @Test fun `a long title is set one type step smaller, a short one is not`() {
-        val t = androidx.compose.material3.Typography()
-        assertEquals(t.titleMedium, dialogTitleStyle("Colour for this appointment type", t))
-        assertEquals(t.titleLarge, dialogTitleStyle("Appointment colour", t))
+    @Config(sdk = [35], qualifiers = "w360dp-h800dp")
+    @Test fun `a long English title shows in full and the close cross is level with its first line`() {
+        val title = "Colour for this appointment type"
+        rule.setOmni(dev.omni.pilot.strings.Lang.en) { OmniDialog(title = title, onDismiss = {}) { Text("body") } }
+        rule.onNodeWithText(title).assertIsDisplayed()
+        val t = rule.onNodeWithText(title).getBoundsInRoot()
+        val x = rule.onNodeWithTag("dialog-close").getBoundsInRoot()
+        // two lines at most; the cross is at the top of the row and the title starts within the cross's height
+        assertTrue("title is ${t.bottom - t.top} tall", (t.bottom - t.top) <= 73.dp)
+        assertTrue("cross top ${x.top} vs title top ${t.top}", t.top >= x.top && t.top < x.bottom)
     }
 
     @Test fun `close and back call onDismiss`() {

@@ -22,7 +22,7 @@ data class OmniColors(
     val raised: Color,
 )
 
-/** D143/D144 tokens, mirrored from packages/client-core theme. */
+/** D143/D144 tokens, mirrored from packages/client-core theme, plus [OmniColors.raised], which only Android has. */
 object Tokens {
     val light = OmniColors(
         bg = Color(0xFFFFFFFF), surface = Color(0xFFF5F5F3), text = Color(0xFF111111),
@@ -34,7 +34,7 @@ object Tokens {
         bg = Color(0xFF0B0B0B), surface = Color(0xFF171717), text = Color(0xFFF5F5F5),
         muted = Color(0xFFA6A6A6), border = Color(0xFF2C2C2C), accent = Color(0xFFFFC800),
         onAccent = Color(0xFF111111),
-        // Dark danger is a pink-leaning red (hue 353); the earlier F97066 (hue 4) read as orange on a phone screen.
+        // Dark danger is a pink-leaning red (hue 353, same in client-core); the earlier F97066 (hue 4) read as orange.
         danger = Color(0xFFFF7A8A), success = Color(0xFF47CD89), raised = Color(0xFF1E1E1E),
     )
 }

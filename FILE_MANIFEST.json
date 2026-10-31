@@ -661,7 +661,7 @@
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
       "bytes": 138855,
-      "sha256": "ed31a9420a45bbe07a364e7123a8b5e3ddd9204feebd35ee9d6db8c10ace490f"
+      "sha256": "4ca10d2ff528434e66446307b4e9ed6fa239f75095003c30abcacda2ad7ad86e"
     },
     {
       "path": "docs/pilot/QUALITY_PLAN.md",
@@ -686,7 +686,7 @@
     {
       "path": "docs/pilot/SCREEN_JOURNEYS.md",
       "bytes": 23606,
-      "sha256": "9bd0aeb7f1fbedc6b48f99348e2476ecd0a765062d61dbbf56a946e233e23c4d"
+      "sha256": "a5b7f10bc048a35133a64f688dc4aefa4a0c9f9d9886809bd26a4090c1be6d5a"
     },
     {
       "path": "docs/pilot/SMS_AND_SIGNIN_RESEARCH.md",

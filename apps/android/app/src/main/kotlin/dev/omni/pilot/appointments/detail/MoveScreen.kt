@@ -60,7 +60,7 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifi
     LaunchedEffect(state.done) { if (state.done != null) onDone() }
 
     val tag = vm.mode.tag
-    Screen(title = str(vm.mode.title()), modifier = modifier.testTag(tag)) {
+    Screen(title = str(vm.mode.title()), modifier = modifier.testTag(tag), clearNote = true) {
         OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("$tag-back"))
         when {
             state.gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("$tag-gone"))

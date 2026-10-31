@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -41,7 +40,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -57,14 +55,11 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 
 private const val PANEL_BLUR_ALPHA = 0.82f
 
-/** A title longer than this many characters is set one type step smaller, so it stays on one line at phone width. */
-internal const val LONG_TITLE = 24
-
-/** The window title's type step: [Typography.titleLarge], one step down ([Typography.titleMedium]) for a long title. */
-internal fun dialogTitleStyle(title: String, t: Typography): TextStyle = if (title.length > LONG_TITLE) t.titleMedium else t.titleLarge
+/** The share of black over the page behind a window (the scrim). */
+internal const val SCRIM_ALPHA = 0.4f
 
 /**
- * A pop-up window centred on the screen (D236): a 40% scrim that closes it, a panel at most 480 dp wide and 90% of the
+ * A pop-up window centred on the screen (D236): a scrim ([SCRIM_ALPHA]) that closes it, a panel at most 480 dp wide and 90% of the
  * height, a title and a close button. While [dismissEnabled] is false, or [canDismiss] (asked at event time) returns false (a write is out) the scrim, system Back and the close
  * cross do nothing. In Blur mode the window blurs what is behind it (API 31+).
  */
@@ -102,7 +97,7 @@ fun OmniDialog(
         ) {
             // The scrim is a sibling of the panel, not its parent, so a tap on the backdrop closes and the panel stays unmerged.
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).testTag("$testTag-scrim")
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = SCRIM_ALPHA)).testTag("$testTag-scrim")
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss),
             )
             val shape = RoundedCornerShape(16.dp)
@@ -114,13 +109,17 @@ fun OmniDialog(
                     .pointerInput(Unit) { detectTapGestures { } }
                     .padding(16.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = dialogTitleStyle(title, MaterialTheme.typography),
-                        color = c.text,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
+                // A long title wraps (at most two lines, never cut) and the close cross stays level with its first line.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = c.text,
+                            maxLines = 2,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
                     if (showClose) {
                         val label = str(K.COMMON_CLOSE)
                         Box(
