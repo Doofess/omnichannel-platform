@@ -354,7 +354,14 @@ class AppointmentsNavigationTest {
         rule.onNodeWithTag("colours-link").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("appointment-colours") }
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
-        rule.waitForIdle()
+        // Wait until the shell acts as the trainer (the Appointments tab asks for the calendar as one), then come back:
+        // the colours page must have outlived that change, not merely be there before it took effect.
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) {
+            e.fake.requests.any { it.path == "/branches/b1/calendar" && it.headers["x-acting-role"] == "trainer" }
+        }
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("appointment-colours") }
         assertTrue("the colours page is still open", exists("appointment-colours"))
     }
 

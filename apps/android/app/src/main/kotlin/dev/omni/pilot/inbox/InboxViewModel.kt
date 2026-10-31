@@ -49,6 +49,11 @@ class InboxViewModel(
         if (_state.value.hasMore && cursor != null) read(cursor)
     }
 
+    /** Shows [id] as read now; the next refresh brings the server's own copy. */
+    fun markRead(id: String, readAt: String) {
+        _state.update { s -> s.copy(items = s.items.map { if (it.id == id && it.read_at == null) it.copy(read_at = readAt) else it }) }
+    }
+
     private suspend fun read(cursor: String?) {
         _state.update { it.copy(busy = true) }
         try {
