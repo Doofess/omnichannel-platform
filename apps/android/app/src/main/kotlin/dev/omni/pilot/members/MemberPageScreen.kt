@@ -28,8 +28,6 @@ import dev.omni.pilot.calendar.groupByDay
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
-import dev.omni.pilot.strings.Strings
-import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -41,11 +39,6 @@ import dev.omni.pilot.ui.pressable
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 import kotlinx.coroutines.launch
-
-/** Copy about the member uses the member's own form of address (D149, D152). */
-@Composable
-private fun about(member: Member, key: String, vararg args: Pair<String, Any>): String =
-    Strings.tAbout(formFor(member.form_of_address), key, LocalStrings.current, mapOf(*args))
 
 /**
  * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,

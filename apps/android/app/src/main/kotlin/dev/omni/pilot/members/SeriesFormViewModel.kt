@@ -2,8 +2,6 @@ package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
-import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.appointmentTypes
 import dev.omni.pilot.api.changeSeries
@@ -24,13 +22,14 @@ import dev.omni.pilot.api.providers
 import dev.omni.pilot.api.standingSeries
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.ui.ConfirmedWrite
+import dev.omni.pilot.ui.WriteOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
 
 /** One slot of the form: a weekday (0 is Sunday), a start time on the grid and a length; null until chosen. */
 data class SlotRow(val weekday: Int?, val time: String?, val minutes: Int?)
@@ -70,9 +69,20 @@ data class SeriesFormState(
     val complete: Boolean get() = rows.isNotEmpty() && rows.all { it.weekday != null && it.time != null }
 }
 
-private const val VERSION_CONFLICT = "VERSION_CONFLICT"
 private const val MAX_SLOTS = 14
 private const val REASON_CHARS = 500
+
+/**
+ * What one send holds: the member, the trainer profile, and either the change of the stored series ([existing] is its id)
+ * or the new series. Its version is the one read at the press.
+ */
+private class SeriesWrite(
+    val member: Member,
+    val profileId: String,
+    val existingId: String?,
+    val change: ChangeSeriesBody?,
+    val create: CreateSeriesBody?,
+)
 
 /**
  * Adding or editing a member's standing weekly times (port of `SeriesForm.tsx`, D188-D191, D219): a type, 1 to 14 slots on
@@ -80,9 +90,10 @@ private const val REASON_CHARS = 500
  * the member, the access, the trainer's profile, the types and (for an edit) the stored series; an edit is [waiting]
  * until then and every input is ignored, so an early tap cannot be overwritten by the stored slots.
  *
- * One save is one intent: its key is made when the form opens and renewed by every edit and by any answer from the server;
- * only a dropped connection keeps it, so the retry is the same intent. After a `VERSION_CONFLICT` the series is read again
- * and the rows stay; the next press sends the new version.
+ * One save is one intent ([ConfirmedWrite]): its key is made when the form opens and renewed by every edit and by any answer
+ * from the server; only a dropped connection keeps it, with the same body, so the retry is the same intent. A new series
+ * sends no expected version: the database refuses a second identical active series. After a `VERSION_CONFLICT` the series
+ * is read again and the rows stay; once that read succeeded the next press sends the new version, otherwise it is blocked.
  */
 class SeriesFormViewModel(
     private val api: ApiClient,
@@ -90,7 +101,7 @@ class SeriesFormViewModel(
     scope: CoroutineScope,
     private val memberId: String,
     private val seriesId: String?,
-    private val newKey: () -> String = ::newIdempotencyKey,
+    newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val role: ActingRole = acting.role
 
@@ -98,15 +109,24 @@ class SeriesFormViewModel(
     val editing: Boolean = seriesId != null
     private val _state = MutableStateFlow(SeriesFormState(manager = role == ActingRole.manager, waiting = seriesId != null))
     val state: StateFlow<SeriesFormState> = _state.asStateFlow()
-    private val sending = Mutex()
-    private val submission = Submission(scope) { save() }
 
-    /** Starts [save] on the app scope, so the write is announced even if the screen has gone. */
-    fun submit() = submission.submit()
-    private var key: String = newKey()
-    private var profileId: String? = null
-    private var allTypes: List<AppointmentType> = emptyList()
-    private var seeded = false
+    private val write = ConfirmedWrite<SeriesWrite>(
+        scope,
+        send = { w, key -> send(w, key) },
+        newKey = newKey,
+        onBusy = ::showBusy,
+        onOutcome = ::outcome,
+    )
+
+    /** Checks the form and starts the save on the app scope, so the write is announced even if the screen has gone. */
+    fun submit() {
+        prepare()?.let(write::submit)
+    }
+
+    // Written by [load] on main, read by a save on the app scope.
+    @Volatile private var profileId: String? = null
+    @Volatile private var allTypes: List<AppointmentType> = emptyList()
+    @Volatile private var seeded = false
 
     /** Reads everything the form needs. A failure shows [SeriesFormState.loadError]; the next [load] tries again. */
     suspend fun load() {
@@ -155,7 +175,7 @@ class SeriesFormViewModel(
             val next = change(s)
             next.copy(rowsError = next.rowsError && !next.complete)
         }
-        key = newKey()
+        write.inputsChanged()
     }
 
     private fun patch(i: Int, change: (SlotRow) -> SlotRow) = edit { s ->
@@ -186,71 +206,73 @@ class SeriesFormViewModel(
     }
 
     /** Saves. True once the server has written it. An incomplete row or a missing manager reason sends nothing. */
-    suspend fun save(): Boolean {
-        if (!sending.tryLock()) return false
-        try {
-            val s = _state.value
-            val member = s.member ?: return false
-            val profile = profileId ?: return false
-            val typeId = s.chosenType?.id ?: return false
-            if (s.allowed != true || s.waiting) return false
-            if (seriesId != null && s.existing == null) return false
-            if (!s.complete) {
-                _state.update { it.copy(rowsError = true, focusTick = it.focusTick + 1) }
-                return false
-            }
-            val reason = s.reason.trim()
-            if (role == ActingRole.manager && reason.isEmpty()) {
-                _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
-                return false
-            }
-            val slots = s.rows.map { StandingSlotBody(weekday = it.weekday!!, local_time = it.time!!, duration_minutes = s.minutesOf(it)) }
-            _state.update { it.copy(busy = true, error = null) }
-            try {
-                val existing = s.existing
-                val result = if (existing != null) {
-                    val body = ChangeSeriesBody(
-                        expected_version = existing.version, slots = slots,
-                        booked_future = if (s.booked == "cancel") SeriesBookedFuture.cancel else SeriesBookedFuture.keep,
-                        reason = reason.ifEmpty { null },
-                    )
-                    api.changeSeries(acting.branchId, role, profile, existing.id, body, Mutation(key))
-                } else {
-                    val body = CreateSeriesBody(member_id = member.id, appointment_type_id = typeId, slots = slots, reason = reason.ifEmpty { null })
-                    api.createSeries(acting.branchId, role, profile, body, Mutation(key))
-                }
-                key = newKey()
-                _state.update { it.copy(result = result) }
-                Standing.announce(listOfNotNull(member.id, member.partner?.member_id, result.series.partner_member_id), result.series.id, result)
-                return true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                _state.update { it.copy(error = errorRef(e)) }
-                if ((e as? ApiProblem)?.code == VERSION_CONFLICT) refreshSeries()
-            }
-            return false
-        } finally {
-            _state.update { it.copy(busy = false) }
-            sending.unlock()
+    suspend fun save(): Boolean = prepare()?.let { write.run(it) } == WriteOutcome.Success
+
+    private fun showBusy(busy: Boolean) = _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) }
+
+    /** The write to send, or null when one is out, the form is not ready or a row or the manager's reason is missing. */
+    private fun prepare(): SeriesWrite? {
+        if (!write.ready) return null
+        val s = _state.value
+        val member = s.member ?: return null
+        val profile = profileId ?: return null
+        val typeId = s.chosenType?.id ?: return null
+        if (s.allowed != true || s.waiting) return null
+        if (seriesId != null && s.existing == null) return null
+        if (!s.complete) {
+            _state.update { it.copy(rowsError = true, focusTick = it.focusTick + 1) }
+            return null
+        }
+        val reason = s.reason.trim()
+        if (role == ActingRole.manager && reason.isEmpty()) {
+            _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
+            return null
+        }
+        val slots = s.rows.map { StandingSlotBody(weekday = it.weekday!!, local_time = it.time!!, duration_minutes = s.minutesOf(it)) }
+        val existing = s.existing
+        return if (existing != null) {
+            val body = ChangeSeriesBody(
+                expected_version = existing.version, slots = slots,
+                booked_future = if (s.booked == "cancel") SeriesBookedFuture.cancel else SeriesBookedFuture.keep,
+                reason = reason.ifEmpty { null },
+            )
+            SeriesWrite(member, profile, existing.id, body, null)
+        } else {
+            val body = CreateSeriesBody(member_id = member.id, appointment_type_id = typeId, slots = slots, reason = reason.ifEmpty { null })
+            SeriesWrite(member, profile, null, null, body)
         }
     }
 
-    /** Reads the series list again after a conflict so the next press sends the new version; the rows stay as typed. */
+    private suspend fun send(w: SeriesWrite, key: String) {
+        val result = if (w.existingId != null && w.change != null) {
+            api.changeSeries(acting.branchId, role, w.profileId, w.existingId, w.change, Mutation(key))
+        } else {
+            api.createSeries(acting.branchId, role, w.profileId, w.create!!, Mutation(key))
+        }
+        _state.update { it.copy(result = result) }
+    }
+
+    private suspend fun outcome(w: SeriesWrite, outcome: WriteOutcome) {
+        when (outcome) {
+            WriteOutcome.Success -> _state.value.result?.let {
+                Standing.announce(listOfNotNull(w.member.id, w.member.partner?.member_id, it.series.partner_member_id), it.series.id, it)
+            }
+            is WriteOutcome.Failed -> _state.update { it.copy(error = errorRef(outcome.error)) }
+            is WriteOutcome.Conflict -> {
+                _state.update { it.copy(error = errorRef(outcome.error)) }
+                write.reloadAfterConflict(::refreshSeries)
+            }
+        }
+    }
+
+    /**
+     * Reads the series list again after a conflict so the next press sends the new version; the rows stay as typed. A failed
+     * read throws, and the write stays blocked.
+     */
     private suspend fun refreshSeries() {
         val profile = profileId ?: return
-        try {
-            val list = api.standingSeries(acting.branchId, role, profile)
-            val existing = seriesId?.let { id -> list.firstOrNull { it.id == id } }
-            _state.update { s -> if (existing != null) derive(s.copy(existing = existing), s.member ?: return@update s) else s }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // The conflict message stays; the next save sends the old version and is refused again.
-        }
+        val list = api.standingSeries(acting.branchId, role, profile)
+        val existing = seriesId?.let { id -> list.firstOrNull { it.id == id } }
+        _state.update { s -> if (existing != null) derive(s.copy(existing = existing), s.member ?: return@update s) else s }
     }
 }

@@ -143,42 +143,41 @@ private fun PackageRow(p: Package, canExtend: Boolean, onExtend: (String) -> Uni
 fun PackageWindows(vm: MemberPageViewModel) {
     val window by vm.packageWindow.collectAsState()
     val state by vm.state.collectAsState()
+    val close = vm::closePackageWindow
     when (val w = window) {
         is PackageWindow.Add -> {
             val member = state.member
-            if (member != null) AddPackageDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+            if (member != null) AddPackageDialog(w.model, member, onDone = close, onDismiss = close)
         }
         is PackageWindow.Extend -> {
             // Reading state.packages here is what makes this recompose on every reload; the model finds its package by id.
-            val gone = state.packages == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone) ExtendExpiryDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+            ClosesWhenGone(state.packages == null || w.model.gone, close) { ExtendExpiryDialog(w.model, onDone = close, onDismiss = close) }
         }
         is PackageWindow.Reassign -> {
             val member = state.member
-            if (member != null) ReassignDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+            if (member != null) ReassignDialog(w.model, member, onDone = close, onDismiss = close)
         }
-        is PackageWindow.Consultant -> ConsultantDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+        is PackageWindow.Consultant -> ConsultantDialog(w.model, onDone = close, onDismiss = close)
         is PackageWindow.Answer -> {
             // The model reads the page's member, so reading state.member here recomposes on every reload.
             val member = state.member
-            val gone = member == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone && member != null) RequestAnswerDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) RequestAnswerDialog(w.model, member, onDone = close, onDismiss = close) }
         }
         is PackageWindow.Unlink -> {
             val member = state.member
-            val gone = member == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone && member != null) UnlinkDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) UnlinkDialog(w.model, member, onDone = close, onDismiss = close) }
         }
         is PackageWindow.Stop -> {
             // The model reads the page's series list, so reading state.standing here recomposes on every reload.
-            val standing = state.standing
-            val gone = standing == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone) StopSeriesDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
+            ClosesWhenGone(state.standing == null || w.model.gone, close) { StopSeriesDialog(w.model, onDone = close, onDismiss = close) }
         }
         null -> {}
     }
+}
+
+/** Shows [content] unless [gone], and calls [close] once it is: a window whose subject the page no longer has closes itself. */
+@Composable
+private fun ClosesWhenGone(gone: Boolean, close: () -> Unit, content: @Composable () -> Unit) {
+    LaunchedEffect(gone) { if (gone) close() }
+    if (!gone) content()
 }

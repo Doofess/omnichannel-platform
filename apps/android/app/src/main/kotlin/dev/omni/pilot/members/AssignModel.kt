@@ -1,19 +1,17 @@
 package dev.omni.pilot.members
 
-import dev.omni.pilot.api.ApiNetworkError
-import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.api.model.ProviderProviderProfileKind
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.onboarding.errorRef
-import kotlinx.coroutines.CancellationException
+import dev.omni.pilot.ui.ConfirmedWrite
+import dev.omni.pilot.ui.WriteOutcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
 
 /**
  * What a pick-and-reason window holds. [error] is an errorRef. [focusTick] grows each time a press found the reason
@@ -29,8 +27,10 @@ data class AssignState(
     val focusTick: Int = 0,
 )
 
-private const val VERSION_CONFLICT = "VERSION_CONFLICT"
 private const val REASON_CHARS = 500
+
+/** What one send holds: the member as it was at the press, the pick (and its name for the note) and the reason. */
+private class AssignWrite(val member: Member, val staffId: String, val name: String, val reason: String)
 
 /** The enabled providers of [kind] other than [currentId], in the order given. */
 internal fun candidates(all: List<Provider>, kind: ProviderProviderProfileKind, currentId: String?): List<Provider> =
@@ -40,28 +40,36 @@ internal val defaultKey: () -> String = ::newIdempotencyKey
 
 /**
  * The shared part of the trainer and consultant windows (ports of `ReassignSheet.tsx` and `ConsultantSheet.tsx`): one pick
- * and a required reason. The window is one intent: its key is made when it opens and reused for every retry after a
- * dropped connection; another pick or reason, or any answer from the server, makes a new one. After a `VERSION_CONFLICT`
- * [onConflict] reloads the page, the input stays, and the next press sends the version [member] then returns. A press
- * without a pick or a reason shows a red line and sends nothing.
+ * and a required reason. The window is one intent ([ConfirmedWrite]): its key is made when it opens and reused, with the
+ * same body, for every retry after a dropped connection; another pick or reason, or any answer from the server, makes a new
+ * one. After a `VERSION_CONFLICT` [onConflict] reloads the page, the input stays, and once it returned the next press sends
+ * the version [member] then returns (one that threw leaves the write blocked). A press without a pick or a reason shows a
+ * red line and sends nothing.
  */
 abstract class AssignModel(
     scope: CoroutineScope,
     protected val member: () -> Member,
     private val onConflict: suspend () -> Unit,
-    private val newKey: () -> String,
+    newKey: () -> String,
 ) {
     private val _state = MutableStateFlow(AssignState())
     val state: StateFlow<AssignState> = _state.asStateFlow()
-    private val sending = Mutex()
-    private val submission = Submission(scope) { confirm() != null }
+
+    private val write = ConfirmedWrite<AssignWrite>(
+        scope,
+        send = { w, key -> send(w.member, w.staffId, w.reason, key) },
+        newKey = newKey,
+        onBusy = ::showBusy,
+        onOutcome = ::outcome,
+    )
 
     /** True once the write is done; the window closes from it. */
-    val done: StateFlow<Boolean> get() = submission.done
+    val done: StateFlow<Boolean> get() = write.done
 
-    /** Starts [confirm] on the app scope, so the write is announced even if the window has gone. */
-    fun submit() = submission.submit()
-    private var key: String = newKey()
+    /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
+    fun submit() {
+        prepare()?.let(write::submit)
+    }
 
     /** The choices on offer. */
     protected abstract val choices: List<Provider>
@@ -74,7 +82,7 @@ abstract class AssignModel(
 
     private fun edit(change: (AssignState) -> AssignState) {
         _state.update(change)
-        key = newKey()
+        write.inputsChanged()
     }
 
     fun pick(id: String) = edit { it.copy(picked = id, pickError = false) }
@@ -89,37 +97,36 @@ abstract class AssignModel(
      * nothing.
      */
     suspend fun confirm(): String? {
-        if (!sending.tryLock()) return null
-        try {
-            val s = _state.value
-            val reason = s.reason.trim()
-            val picked = s.picked
-            if (picked == null || reason.isEmpty()) {
-                _state.update { it.copy(pickError = picked == null, reasonError = reason.isEmpty(), focusTick = it.focusTick + 1) }
-                return null
-            }
-            val current = member()
-            val name = choices.firstOrNull { it.id == picked }?.display_name ?: ""
-            _state.update { it.copy(busy = true, error = null, pickError = false, reasonError = false) }
-            try {
-                send(current, picked, reason, key)
-                key = newKey()
-                afterSuccess(current, name)
-                return name
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                _state.update { it.copy(error = errorRef(e)) }
-                if ((e as? ApiProblem)?.code == VERSION_CONFLICT) onConflict()
-            }
+        val w = prepare() ?: return null
+        return if (write.run(w) == WriteOutcome.Success) w.name else null
+    }
+
+    private fun showBusy(busy: Boolean) = _state.update {
+        if (busy) it.copy(busy = true, error = null, pickError = false, reasonError = false) else it.copy(busy = false)
+    }
+
+    /** The write to send, or null when one is out or the pick or the reason is missing (which then shows its red line). */
+    private fun prepare(): AssignWrite? {
+        if (!write.ready) return null
+        val s = _state.value
+        val reason = s.reason.trim()
+        val picked = s.picked
+        if (picked == null || reason.isEmpty()) {
+            _state.update { it.copy(pickError = picked == null, reasonError = reason.isEmpty(), focusTick = it.focusTick + 1) }
             return null
-        } finally {
-            _state.update { it.copy(busy = false) }
-            sending.unlock()
+        }
+        val name = choices.firstOrNull { it.id == picked }?.display_name ?: ""
+        return AssignWrite(member(), picked, name, reason)
+    }
+
+    private suspend fun outcome(w: AssignWrite, outcome: WriteOutcome) {
+        when (outcome) {
+            WriteOutcome.Success -> afterSuccess(w.member, w.name)
+            is WriteOutcome.Failed -> _state.update { it.copy(error = errorRef(outcome.error)) }
+            is WriteOutcome.Conflict -> {
+                _state.update { it.copy(error = errorRef(outcome.error)) }
+                write.reloadAfterConflict(onConflict)
+            }
         }
     }
 }
