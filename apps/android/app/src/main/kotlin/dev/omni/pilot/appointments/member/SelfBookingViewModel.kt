@@ -39,13 +39,6 @@ const val SELF_BOOKING_DAYS = 14
 private val TIME_GONE = setOf("SLOT_UNAVAILABLE", "OUTSIDE_AVAILABILITY", "PROVIDER_UNAVAILABLE")
 
 /**
- * The member already has an appointment then: they must pick another time, so the window closes and the time goes; the
- * message shows on the page. A partner's overlap or missing couples workout (PARTNER_OVERLAP, PARTNER_NO_CREDIT) keeps the
- * window open with the message, as Expo does (`SelfBooking.tsx:121-125` closes the sheet only for a time that is gone).
- */
-private val PAGE_ERRORS = setOf("MEMBER_SELF_BOOKING_OVERLAP")
-
-/**
  * [types] are the session types this member may book (trainer sessions, and couples sessions for a linked member); more
  * than one means the member picks first. [couplesLeft] is shown only for a linked member.
  * [error] is an errorRef. [shown] is any day of the week on show in the strip; [jumped] says the first week with a
@@ -160,7 +153,9 @@ class SelfBookingViewModel(
     suspend fun pickType(id: String) {
         val s = _state.value
         val type = s.types.firstOrNull { it.id == id } ?: return
-        if (type.id == s.type?.id && !s.noTrainer) return
+        // The same chip again is a no-op while its times are on show; after a failed times read (no eligibility yet) or with no
+        // trainer it reads again.
+        if (type.id == s.type?.id && !s.noTrainer && s.eligibility != null) return
         key = null
         val mine = pickGen.incrementAndGet()
         _state.update {
@@ -262,8 +257,9 @@ class SelfBookingViewModel(
                 key = newKey()
                 val code = (e as? ApiProblem)?.code
                 reload = code in TIME_GONE
-                val clears = reload || code in PAGE_ERRORS
-                _state.update { if (clears) it.copy(chosen = null, confirmOpen = false, error = errorRef(e)) else it.copy(error = errorRef(e)) }
+                // Only a time that is gone closes the window; every other refusal (the member's own overlap, a partner's overlap or
+                // missing couples workout) shows inside it, as Expo does (`SelfBooking.tsx:121-125`).
+                _state.update { if (reload) it.copy(chosen = null, confirmOpen = false, error = errorRef(e)) else it.copy(error = errorRef(e)) }
             }
         } finally {
             _state.update { it.copy(busy = false) }

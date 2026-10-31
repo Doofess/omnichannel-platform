@@ -289,7 +289,10 @@ class StaffCalendarViewModel(
     private suspend fun readCalendar(provider: Provider, period: String, ranges: List<dev.omni.pilot.calendar.Range>, force: Boolean) {
         val key = "${provider.id}|$period"
         if (!force && key == calendarKey) return
-        if (key != shownCalendar) _state.update { it.copy(appts = emptyList()) }
+        if (key != shownCalendar) {
+            shownCalendar = null
+            _state.update { it.copy(appts = emptyList()) }
+        }
         try {
             val joined = ranges
                 .flatMap { r -> api.calendar(acting.branchId, acting.role, r.from, r.to, provider.id) }

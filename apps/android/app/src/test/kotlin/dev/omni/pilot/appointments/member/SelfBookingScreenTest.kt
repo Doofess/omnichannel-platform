@@ -252,4 +252,20 @@ class SelfBookingScreenTest {
     @Test fun `PARTNER_OVERLAP shows its copy`() = partnerErrorShows("PARTNER_OVERLAP")
 
     @Test fun `PARTNER_NO_CREDIT shows its copy`() = partnerErrorShows("PARTNER_NO_CREDIT")
+
+    @Test fun `MEMBER_SELF_BOOKING_OVERLAP shows its copy`() = partnerErrorShows("MEMBER_SELF_BOOKING_OVERLAP")
+
+    @Test fun `a week with no times says so under the strip`() {
+        val vm = screenVm()
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        assertTrue(!exists("week-no-times"))
+        rule.runOnIdle { vm.nextWeek() }
+        rule.waitUntil(5_000) { exists("week-no-times") }
+        rule.onNodeWithTag("week-no-times").assertTextEquals(hebrew(K.APPOINTMENTS_NO_TIMES))
+        assertTrue(!exists("time-$mon9"))
+        rule.runOnIdle { vm.prevWeek() }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        assertTrue(!exists("week-no-times"))
+    }
 }

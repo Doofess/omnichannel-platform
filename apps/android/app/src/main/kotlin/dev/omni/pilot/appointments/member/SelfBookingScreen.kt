@@ -131,6 +131,7 @@ private fun Times(vm: SelfBookingViewModel, state: SelfBookingState) {
         )
         if (state.jumped) Banner(str(K.BOOKING_JUMPED), modifier = Modifier.testTag("week-jumped"))
         WeekStrip(week, state.selectedDay, onSelect = vm::selectDay, none = none)
+        if (none.size == week.size) MutedText(str(K.APPOINTMENTS_NO_TIMES), Modifier.testTag("week-no-times"))
         val day = state.selectedDay
         if (day != null) {
             MutedText(str(K.APPOINTMENTS_CHOOSE_TIME))

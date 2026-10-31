@@ -220,17 +220,38 @@ class SelfBookingViewModelTest {
         }
     }
 
-    @Test fun `self-booking overlap shows the message`() = runBlocking {
+    @Test fun `self-booking overlap keeps the window open with the message`() = runBlocking {
         program()
         fake.on("POST", book, Answer.problem(409, "MEMBER_SELF_BOOKING_OVERLAP"))
         val vm = ready(vm())
         vm.confirm()
+        // Expo (SelfBooking.tsx:121-125) closes the sheet only for a time that is gone; the overlap shows inside it.
         val s = vm.state.value
         assertEquals("MEMBER_SELF_BOOKING_OVERLAP", s.error)
-        assertFalse("no retry is offered", s.confirmOpen)
-        assertNull(s.chosen)
+        assertTrue("the window stays", s.confirmOpen)
+        assertNotNull("the time stays chosen", s.chosen)
         assertEquals(1, fake.requestsTo("POST", book).size)
         assertEquals("the times are not asked again", 1, fake.requestsTo("GET", availability).size)
+    }
+
+    // ---- fix round 1: retry from the chip
+
+    @Test fun `tapping the picked type chip after a failed times read reads the times again`() = runBlocking {
+        programTypes(MemberFixtures.type("t1"), MemberFixtures.type("t2"))
+        fake.on("GET", availability, Answer.problem(500, "SERVER_ERROR"), Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        val vm = vm()
+        vm.load()
+        vm.pickType("t2")
+        assertEquals("t2", vm.state.value.type?.id)
+        assertNotNull(vm.state.value.error)
+        assertNull(vm.state.value.eligibility)
+        vm.pickType("t2")
+        assertNull(vm.state.value.error)
+        assertEquals(listOf(mon9), vm.state.value.starts.values.flatten().map { it.starts_at })
+        assertEquals(2, fake.requestsTo("GET", availability).size)
+        // With the times on show the same chip is still a no-op.
+        vm.pickType("t2")
+        assertEquals(2, fake.requestsTo("GET", availability).size)
     }
 
     // ---- couples (plan 28b task 7)

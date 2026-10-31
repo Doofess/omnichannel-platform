@@ -150,7 +150,11 @@ class MoveViewModel(
             val all = api.providers(branchId, role, kind = "trainer")
             val trainers = candidates(all, ProviderProviderProfileKind.TRAINER, appt.provider.staff_id)
             val dropped = _state.value.target?.let { t -> trainers.none { it.id == t.id } } == true
-            if (dropped) reset()
+            if (dropped) {
+                reset()
+                // A times read for him that is still out must not write after the drop.
+                timesGen.incrementAndGet()
+            }
             _state.update { cur ->
                 val next = cur.copy(trainers = trainers, trainersLoaded = true, loadError = null)
                 if (dropped) {

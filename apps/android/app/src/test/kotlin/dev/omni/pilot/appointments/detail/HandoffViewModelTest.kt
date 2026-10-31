@@ -9,6 +9,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.member.MemberFixtures.start
+import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
@@ -18,6 +19,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -366,5 +368,25 @@ class HandoffViewModelTest {
         assertTrue(vm.state.value.noneSoon)
         vm.nextWeek()
         assertFalse(vm.state.value.noneSoon)
+    }
+
+    @Test fun `a trainer dropped while his times are being read gets no times written`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickTrainer("s2")
+        // The next week of Eli's times is out when the list is read again and no longer has him.
+        val hold = fake.hold("GET", availability)
+        val paging = async(Dispatchers.Default) { vm.nextWeek() }
+        awaitUntil { hold.isReached }
+        fake.on("GET", providers, page(listOf(prov("s1", "Noa"))))
+        vm.load()
+        assertNull(vm.state.value.target)
+        hold.release()
+        paging.await()
+        val s = vm.state.value
+        assertNull("the dropped trainer stays dropped", s.target)
+        assertTrue("his late times were not written", s.starts.isEmpty())
+        assertFalse(s.timesLoaded)
     }
 }
