@@ -1,8 +1,8 @@
 package dev.omni.pilot.members
 
-import dev.omni.pilot.api.model.Outcome
 import dev.omni.pilot.api.model.SeriesWriteResult
 import dev.omni.pilot.api.model.StandingOccurrence
+import dev.omni.pilot.api.model.StandingOccurrenceOutcome
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
@@ -66,11 +66,11 @@ object Standing {
     }
 
     /** The occurrences of [list] that were skipped, in order. */
-    fun skipped(list: List<StandingOccurrence>?): List<StandingOccurrence> = list.orEmpty().filter { it.outcome == Outcome.SKIPPED }
+    fun skipped(list: List<StandingOccurrence>?): List<StandingOccurrence> = list.orEmpty().filter { it.outcome == StandingOccurrenceOutcome.SKIPPED }
 
     /** How many sessions the write booked, as a line: one has its own wording. */
     fun bookedLine(result: SeriesWriteResult, ctx: StringContext): String {
-        val n = result.occurrences.orEmpty().count { it.outcome == Outcome.BOOKED }
+        val n = result.occurrences.orEmpty().count { it.outcome == StandingOccurrenceOutcome.BOOKED }
         return if (n == 1) Strings.t(K.STANDING_SUMMARY_BOOKED_ONE, ctx) else Strings.t(K.STANDING_SUMMARY_BOOKED, ctx, mapOf("n" to n))
     }
 
@@ -92,7 +92,7 @@ object Standing {
      * id when there are none, so the calendar and Home still look again).
      */
     internal fun announce(memberIds: List<String>, seriesId: String, result: SeriesWriteResult) {
-        val ids = result.occurrences.orEmpty().filter { it.outcome == Outcome.BOOKED }.mapNotNull { it.appointment_id } +
+        val ids = result.occurrences.orEmpty().filter { it.outcome == StandingOccurrenceOutcome.BOOKED }.mapNotNull { it.appointment_id } +
             result.cancelled.orEmpty()
         MemberChanges.changed(*memberIds.distinct().toTypedArray())
         for (id in ids.ifEmpty { listOf(seriesId) }) AppointmentChanges.changed(id)

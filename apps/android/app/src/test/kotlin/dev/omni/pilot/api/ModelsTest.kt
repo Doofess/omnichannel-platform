@@ -4,10 +4,10 @@ import dev.omni.pilot.api.model.Admission
 import dev.omni.pilot.api.model.CoupleResult
 import dev.omni.pilot.api.model.CreateCoupleRequestBody
 import dev.omni.pilot.api.model.DurationBody
-import dev.omni.pilot.api.model.Kind
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MeDeskVerificationState
 import dev.omni.pilot.api.model.Package
+import dev.omni.pilot.api.model.PackageKind
 import dev.omni.pilot.api.model.PermissionState
 import dev.omni.pilot.api.model.Platform
 import dev.omni.pilot.api.model.RegisterDeviceBody
@@ -80,7 +80,7 @@ class ModelsTest {
             Package.serializer(),
             """{"id":"p","member_id":"m","count":1,"used":0,"remaining":1,"expires_on":null,"expired_now":false,"price_per_workout_minor":null,"kind":"counselling","couple_purchase_id":null,"purchased_at":null,"version":1}""",
         )
-        assertEquals(Kind.counselling, pkg.kind)
+        assertEquals(PackageKind.COUNSELLING, pkg.kind)
         assertEquals("paused", StandingSeriesState("paused").value)
         assertFalse(StandingSeriesState("paused") == StandingSeriesState.ACTIVE)
     }

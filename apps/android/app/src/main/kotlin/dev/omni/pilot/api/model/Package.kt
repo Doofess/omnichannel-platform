@@ -13,7 +13,7 @@ data class Package(
     val expires_on: String?,
     val expired_now: Boolean,
     val price_per_workout_minor: Int?,
-    val kind: Kind,
+    val kind: PackageKind,
     val couple_purchase_id: String?,
     val purchased_at: String?,
     val version: Int,

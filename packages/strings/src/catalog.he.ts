@@ -357,6 +357,7 @@ export const he: Record<StringKey, HeEntry> = {
   'package.kind.personal': 'אימונים אישיים',
   'package.kind.couples': 'אימוני זוגות',
   'package.kind.counselling': 'ייעוץ כושר',
+  'package.kind.other': 'חבילות אחרות',
   'packages.left': 'נשארו {n}',
   'packages.expiredUnused': '{n} שתוקפם פג ולא נוצלו',
   'packages.row': '{used} מתוך {count} נוצלו · בתוקף עד {date}',

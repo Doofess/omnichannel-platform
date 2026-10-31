@@ -127,6 +127,24 @@ class PackagesSectionTest {
         assertFalse(exists("package-extend-p2"))
     }
 
+    @Test fun `an unknown package kind still lists the member's packages`() {
+        // A newer server may add a kind this app does not know (an installed app is older than the API, D119): the read must
+        // not fail, the known rows stay under their kind, and the unknown one shows under the generic label.
+        val rows = listOf(MemberPageFixtures.packageJson("p1"), MemberPageFixtures.packageJson("p9", kind = "yoga_pack"))
+        val vm = show(ActingRole.manager, packages = rows)
+        assertFalse(exists("member-error"))
+        assertEquals(listOf("p1", "p9"), vm.state.value.packages!!.map { it.id })
+        assertTrue(exists("package-row-p1"))
+        assertTrue(exists("package-row-p9"))
+        assertTrue(exists("package-block-other"))
+        assertEquals(hebrew(K.PACKAGE_KIND_OTHER), texts(rule.onNodeWithTag("package-other-title")))
+    }
+
+    @Test fun `no unknown kind, no generic block`() {
+        show(ActingRole.manager, packages = listOf(MemberPageFixtures.packageJson("p1")))
+        assertFalse(exists("package-block-other"))
+    }
+
     @Test fun `a consultant does not see extend expiry`() {
         show(ActingRole.consultant, packages = listOf(MemberPageFixtures.packageJson("p1")))
         assertTrue(exists("package-row-p1"))

@@ -5,8 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class Kind {
-    @SerialName("personal") personal,
-    @SerialName("couples") couples,
-    @SerialName("counselling") counselling,
+enum class SeriesBookedFuture {
+    @SerialName("keep") keep,
+    @SerialName("cancel") cancel,
 }

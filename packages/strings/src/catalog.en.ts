@@ -309,6 +309,7 @@ export const en = {
   'package.kind.personal': 'Personal workouts',
   'package.kind.couples': 'Couples workouts',
   'package.kind.counselling': 'Fitness counselling',
+  'package.kind.other': 'Other packages',
   'packages.left': 'Left: {n}',
   'packages.expiredUnused': '{n} expired and unused',
   'packages.row': '{used} of {count} used · valid until {date}',

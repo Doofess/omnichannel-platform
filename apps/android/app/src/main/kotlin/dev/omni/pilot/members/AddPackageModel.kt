@@ -7,8 +7,8 @@ import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.createPackage
 import dev.omni.pilot.api.model.CreatePackageBody
-import dev.omni.pilot.api.model.Kind
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.PackageKindInput
 import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.appointments.ActingContext
@@ -135,7 +135,7 @@ class AddPackageModel(
             }
             val current = member()
             val body = CreatePackageBody(
-                kind = Kind.valueOf(s.kind),
+                kind = PackageKindInput.valueOf(s.kind),
                 count = n,
                 expires_on = if (s.noExpiry) null else s.expiry.toString(),
                 price_per_workout_minor = minor?.toInt(),

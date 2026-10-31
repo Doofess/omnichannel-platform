@@ -6,6 +6,6 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class StopSeriesBody(
     val expected_version: Int,
-    val booked_future: BookedFuture? = null,
+    val booked_future: SeriesBookedFuture? = null,
     val reason: String? = null,
 )

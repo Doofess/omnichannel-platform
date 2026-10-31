@@ -96,6 +96,8 @@ export type MemberListQuery = z.output<typeof MemberListQuery>;
 
 /** One workout or counselling package of a member. `expired_now` is the inclusive local-date expiry rule (D135). */
 export const PACKAGE_KINDS = ['personal', 'couples', 'counselling'] as const;
+/** The kind a request names. The OpenAPI document keeps this closed enum for requests and opens the response side. */
+export const PackageKindInput = z.enum(PACKAGE_KINDS);
 
 export const Package = z.object({
   id: z.string(),
@@ -150,7 +152,7 @@ const REASON = z.string().trim().min(1).max(500);
  * member alone; it takes no first trainer, and receptionists may enter it.
  */
 export const CreatePackageBody = z.strictObject({
-  kind: z.enum(PACKAGE_KINDS).optional(),
+  kind: PackageKindInput.optional(),
   count: z.number().int().min(1).max(500),
   expires_on: LOCAL_DATE.optional(),
   price_per_workout_minor: z.number().int().min(0).max(10_000_000).optional(),
@@ -161,10 +163,9 @@ export const CreatePackageBody = z.strictObject({
 export type CreatePackageBody = z.output<typeof CreatePackageBody>;
 
 /** A personal entry returns `package`; a couples entry returns `packages`: the requested member's row, then the partner's. */
-export const CreatePackageResult = z.union([
-  z.object({ package: Package, member: Member }),
-  z.object({ packages: z.tuple([Package, Package]), member: Member }),
-]);
+export const createPackageResultOf = <P extends z.ZodType>(pkg: P) =>
+  z.union([z.object({ package: pkg, member: Member }), z.object({ packages: z.tuple([pkg, pkg]), member: Member })]);
+export const CreatePackageResult = createPackageResultOf(Package);
 export type CreatePackageResult = z.output<typeof CreatePackageResult>;
 
 /** A manager moves a package's expiry later, or removes it with null (D115, D222); the reason is always required. */

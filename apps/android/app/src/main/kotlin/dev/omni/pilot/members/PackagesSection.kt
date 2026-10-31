@@ -50,7 +50,7 @@ private fun kindTitle(kind: String) = when (kind) {
  * in [MemberGates.canAdd]; the couples block has none (couples are added from the personal one); "Extend" is the manager's.
  * Tags: `section-credit`, `package-block-<kind>`, `package-left-<kind>`, `package-expired-unused-<kind>`,
  * `package-empty-<kind>`, `package-row-<id>`, `package-row-text-<id>`, `package-expired-<id>`, `package-extend-<id>`,
- * `package-add-<kind>`.
+ * `package-add-<kind>`; `package-block-other` and `package-other-title` list a kind the app does not know.
  */
 @Composable
 fun PackagesSection(
@@ -66,7 +66,24 @@ fun PackagesSection(
     Column(modifier.fillMaxWidth().testTag("section-credit"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (kind in shown) {
             val credit = creditOf(member, kind) ?: continue
-            Block(kind, credit, packages?.filter { it.kind.name == kind }, gates, onAdd, onExtend)
+            Block(kind, credit, packages?.filter { it.kind.value == kind }, gates, onAdd, onExtend)
+        }
+        // A kind this app does not know yet (an installed app is older than the API, D119) is listed, not dropped.
+        val other = packages?.filter { it.kind.value !in KINDS }.orEmpty()
+        if (other.isNotEmpty()) OtherBlock(other, gates, onExtend)
+    }
+}
+
+@Composable
+private fun OtherBlock(rows: List<Package>, gates: MemberGates, onExtend: (String) -> Unit) {
+    val c = LocalOmniColors.current
+    OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("package-block-other")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                str(K.PACKAGE_KIND_OTHER), color = c.text, style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }.testTag("package-other-title"),
+            )
+            for (p in rows) PackageRow(p, gates.canExtend, onExtend)
         }
     }
 }

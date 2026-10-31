@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class CreatePackageBody(
-    val kind: Kind? = null,
+    val kind: PackageKindInput? = null,
     val count: Int,
     val expires_on: String? = null,
     val price_per_workout_minor: Int? = null,

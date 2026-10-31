@@ -51,13 +51,15 @@ import {
   Assignment,
   CouplePartner,
   CreatePackageBody,
-  CreatePackageResult,
+  createPackageResultOf,
   ExtendExpiryBody,
   Member,
   MemberCredit,
   MemberListQuery,
   MemberPageQuery,
-  Package,
+  PACKAGE_KINDS,
+  Package as PackageWire,
+  PackageKindInput,
   ReassignBody,
   ReassignConsultantBody,
   ReassignResult,
@@ -65,6 +67,7 @@ import {
 import {
   Couple,
   CoupleRequest,
+  CoupleRequestAnswer,
   CoupleRequestAnswered,
   CoupleRequestParty,
   CoupleResult,
@@ -77,9 +80,11 @@ import {
 import {
   ChangeSeriesBody,
   CreateSeriesBody,
+  SeriesBookedFuture,
   SeriesList,
   SeriesWriteResult,
   StandingOccurrence,
+  StandingOccurrenceOutcome,
   StandingSeries,
   StandingSlot,
   StandingSlotBody,
@@ -137,6 +142,14 @@ const TypeColour = z.object({
 });
 /** `GET /me/colours`, with the open colour key a client must tolerate. */
 const MyColours = z.object({ types: z.array(TypeColour) });
+
+/**
+ * A package as a client must read it. A newer server may add a package kind (an installed app is older than the API,
+ * D119), so the document types the response kind as an open enum; `PackageKindInput` (requests) stays closed.
+ */
+const PackageKind = openString(PACKAGE_KINDS);
+const Package = PackageWire.extend({ kind: PackageKind });
+const CreatePackageResult = createPackageResultOf(Package);
 
 // Query strings. They stay inline as parameters (never components); every value is text on the wire.
 const CalendarQuery = z.strictObject({
@@ -226,6 +239,7 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   BranchEnvelope,
   // The member page (plan 28).
   Package,
+  PackageKind,
   CreatePackageResult,
   Assignment,
   ReassignResult,
@@ -238,6 +252,7 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   CoupleRequestAnswered,
   StandingSlot,
   StandingOccurrence,
+  StandingOccurrenceOutcome,
   StandingSeries,
   SeriesList,
   SeriesWriteResult,
@@ -260,13 +275,16 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   DurationBody,
   SetColourBody,
   CreatePackageBody,
+  PackageKindInput,
   ExtendExpiryBody,
   ReassignBody,
   ReassignConsultantBody,
   CreateCoupleRequestBody,
   WithdrawCoupleRequestBody,
+  CoupleRequestAnswer,
   DeskAnswerCoupleRequestBody,
   UnlinkCoupleBody,
+  SeriesBookedFuture,
   CreateSeriesBody,
   ChangeSeriesBody,
   StopSeriesBody,
@@ -276,7 +294,11 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
 const mutate = { auth: 'bearer', actingRole: false, idempotent: true } as const;
 const read = { auth: 'bearer', actingRole: false, idempotent: false } as const;
 const branchRead = { auth: 'bearer', actingRole: true, idempotent: false } as const;
-/** Personal colour writes: bearer only, no acting role, and no idempotency key requirement. */
+/**
+ * Personal colour writes: bearer only, no acting role. The routes are last-write-wins on a private row and never read an
+ * Idempotency-Key, so the document lists none. The key is neither required nor used: the Android client still sends one
+ * on every non-GET request and the server ignores it; the Expo client sends none.
+ */
 const meWrite = { auth: 'bearer', actingRole: false, idempotent: false } as const;
 const branchMutate = { auth: 'bearer', actingRole: true, idempotent: true } as const;
 

@@ -5,7 +5,7 @@ import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.deskAnswerCoupleRequest
-import dev.omni.pilot.api.model.Answer
+import dev.omni.pilot.api.model.CoupleRequestAnswer
 import dev.omni.pilot.api.model.DeskAnswerCoupleRequestBody
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.MemberOpenCoupleRequest
@@ -96,7 +96,7 @@ class RequestAnswerModel(
                 when (val a = action) {
                     is RequestAction.Desk -> api.deskAnswerCoupleRequest(
                         acting.branchId, acting.role, req.id,
-                        DeskAnswerCoupleRequestBody(member_id = a.memberId, answer = Answer.valueOf(a.answer)), Mutation(key),
+                        DeskAnswerCoupleRequestBody(member_id = a.memberId, answer = CoupleRequestAnswer.valueOf(a.answer)), Mutation(key),
                     )
                     RequestAction.Withdraw -> api.withdrawCoupleRequest(
                         acting.branchId, acting.role, req.id, WithdrawCoupleRequestBody(expected_version = req.version), Mutation(key),

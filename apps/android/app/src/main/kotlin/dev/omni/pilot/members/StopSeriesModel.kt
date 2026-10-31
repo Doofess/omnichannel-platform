@@ -4,7 +4,7 @@ import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
-import dev.omni.pilot.api.model.BookedFuture
+import dev.omni.pilot.api.model.SeriesBookedFuture
 import dev.omni.pilot.api.model.SeriesWriteResult
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StandingSeriesState
@@ -105,7 +105,7 @@ class StopSeriesModel(
             try {
                 val body = StopSeriesBody(
                     expected_version = current.version,
-                    booked_future = if (s.booked == "cancel") BookedFuture.cancel else BookedFuture.keep,
+                    booked_future = if (s.booked == "cancel") SeriesBookedFuture.cancel else SeriesBookedFuture.keep,
                     reason = reason.ifEmpty { null },
                 )
                 val result = api.stopSeries(acting.branchId, acting.role, profileId, current.id, body, Mutation(key))

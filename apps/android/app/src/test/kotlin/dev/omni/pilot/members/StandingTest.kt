@@ -1,7 +1,7 @@
 package dev.omni.pilot.members
 
-import dev.omni.pilot.api.model.Outcome
 import dev.omni.pilot.api.model.StandingOccurrence
+import dev.omni.pilot.api.model.StandingOccurrenceOutcome
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -49,7 +49,7 @@ class StandingTest {
     }
 
     @Test fun `a skipped line names the date with its year, in both languages`() {
-        val o = StandingOccurrence("2027-10-30", "19:00", Outcome.SKIPPED, "MEMBER_OVERLAP", null, null)
+        val o = StandingOccurrence("2027-10-30", "19:00", StandingOccurrenceOutcome.SKIPPED, "MEMBER_OVERLAP", null, null)
         assertTrue(Standing.skippedLine(o, null, he).contains(longDateWords(Lang.he, 2027, 10, 30)))
         assertTrue(Standing.skippedLine(o, null, en).contains(longDateWords(Lang.en, 2027, 10, 30)))
     }

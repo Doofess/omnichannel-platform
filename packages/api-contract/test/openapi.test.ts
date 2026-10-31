@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ROUTES } from '../src/openapi/manifest.js';
 import { buildOpenApi } from '../src/openapi/build.js';
+import { MyColoursResponseSchema } from '../src/colours.js';
+import { z } from 'zod';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const doc: any = buildOpenApi(ROUTES);
@@ -140,7 +142,7 @@ describe('generated OpenAPI document', () => {
     }
     expect(doc.components.schemas.CreateCoupleRequestBody.properties.member_ids.prefixItems).toHaveLength(2);
     expect(doc.components.schemas.StandingSeries.properties.state['x-open-enum']).toBe(true);
-    expect(doc.components.schemas.StandingOccurrence.properties.outcome['x-open-enum']).toBe(true);
+    expect(doc.components.schemas.StandingOccurrenceOutcome['x-open-enum']).toBe(true);
     const mine = doc.paths[`${B}/me/couple-requests`].get.responses['200'].content['application/json'].schema;
     expect(mine.properties.data).toEqual({ type: 'array', items: { $ref: '#/components/schemas/MemberCoupleRequest' } });
     expect(mine.required).not.toContain('page');
@@ -181,6 +183,46 @@ describe('generated OpenAPI document', () => {
     const prop = doc.components.schemas.SetColourBody.properties.colour_key;
     expect(JSON.stringify(prop)).toContain('"null"');
     expect(doc.components.schemas.SetColourBody.required).toContain('colour_key');
+  });
+  it('names the package kind, answer, outcome and booked-future enums', () => {
+    const S = doc.components.schemas;
+    // The response side is open (an installed app is older than the API, D119); a request keeps the closed enum.
+    expect(S.PackageKind).toEqual({ type: 'string', enum: ['personal', 'couples', 'counselling'], 'x-open-enum': true });
+    expect(S.PackageKindInput).toEqual({ type: 'string', enum: ['personal', 'couples', 'counselling'] });
+    expect(S.Package.properties.kind).toEqual({ $ref: '#/components/schemas/PackageKind' });
+    expect(S.CreatePackageBody.properties.kind).toEqual({ $ref: '#/components/schemas/PackageKindInput' });
+    expect(S.CoupleRequestAnswer).toEqual({ type: 'string', enum: ['confirm', 'decline'] });
+    expect(S.DeskAnswerCoupleRequestBody.properties.answer).toEqual({ $ref: '#/components/schemas/CoupleRequestAnswer' });
+    expect(S.StandingOccurrenceOutcome).toEqual({ type: 'string', enum: ['booked', 'skipped'], 'x-open-enum': true });
+    expect(S.StandingOccurrence.properties.outcome).toEqual({ $ref: '#/components/schemas/StandingOccurrenceOutcome' });
+    expect(S.SeriesBookedFuture).toEqual({ type: 'string', enum: ['keep', 'cancel'] });
+    for (const body of ['ChangeSeriesBody', 'StopSeriesBody']) {
+      expect(S[body].properties.booked_future, body).toEqual({ $ref: '#/components/schemas/SeriesBookedFuture' });
+    }
+  });
+  it('MyColours and TypeColour match the colours route schema', () => {
+    // The document widens `kind` and the colour `key`/`source` to open enums; every key, type, format and nullability
+    // must equal what the route returns (MyColoursResponseSchema), and the open enums keep the closed values.
+    const route: any = z.toJSONSchema(MyColoursResponseSchema, { target: 'draft-2020-12', io: 'output', unrepresentable: 'any' });
+    const S = doc.components.schemas;
+    const resolve = (n: any): any => (n.$ref ? S[n.$ref.slice(n.$ref.lastIndexOf('/') + 1)] : n);
+    const shape = (n: any): any => {
+      n = resolve(n);
+      if (n.type === 'array') return { array: shape(n.items) };
+      if (n.type === 'object') {
+        const props: Record<string, any> = {};
+        for (const [k, v] of Object.entries<any>(n.properties)) props[k] = shape(v);
+        return { object: props, required: [...(n.required ?? [])].sort() };
+      }
+      return { types: ([] as string[]).concat(n.type).sort(), format: n.format ?? null };
+    };
+    expect(shape({ $ref: '#/components/schemas/MyColours' })).toEqual(shape(route));
+    const docColour = resolve(S.TypeColour.properties.colour);
+    const routeColour = route.properties.types.items.properties.colour;
+    expect(docColour.properties.key.enum).toEqual(routeColour.properties.key.enum);
+    expect(docColour.properties.source.enum).toEqual(routeColour.properties.source.enum);
+    expect(docColour.properties.key['x-open-enum']).toBe(true);
+    expect(resolve(S.TypeColour.properties.kind)['x-open-enum']).toBe(true);
   });
   it('the committed openapi.json is current', () => {
     const committed = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));

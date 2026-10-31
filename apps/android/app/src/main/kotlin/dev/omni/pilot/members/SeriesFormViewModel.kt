@@ -11,11 +11,11 @@ import dev.omni.pilot.api.createSeries
 import dev.omni.pilot.api.member
 import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
-import dev.omni.pilot.api.model.BookedFuture
 import dev.omni.pilot.api.model.ChangeSeriesBody
 import dev.omni.pilot.api.model.CreateSeriesBody
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.ProviderProviderProfileKind
+import dev.omni.pilot.api.model.SeriesBookedFuture
 import dev.omni.pilot.api.model.SeriesWriteResult
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StandingSlotBody
@@ -211,7 +211,7 @@ class SeriesFormViewModel(
                 val result = if (existing != null) {
                     val body = ChangeSeriesBody(
                         expected_version = existing.version, slots = slots,
-                        booked_future = if (s.booked == "cancel") BookedFuture.cancel else BookedFuture.keep,
+                        booked_future = if (s.booked == "cancel") SeriesBookedFuture.cancel else SeriesBookedFuture.keep,
                         reason = reason.ifEmpty { null },
                     )
                     api.changeSeries(acting.branchId, role, profile, existing.id, body, Mutation(key))
