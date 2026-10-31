@@ -445,6 +445,20 @@ describe('counselling packages and the member card', () => {
     expect(tooMany.status).toBe(400);
   });
 
+  it('counselling add bumps the member version', async () => {
+    const m = await newMember({ count: null });
+    const version = await memberVersion(m.memberId);
+    const body = { kind: 'counselling', count: 3, expected_member_version: version };
+    const res = await http('POST', `/members/${m.memberId}/packages`, w.receptionist, 'receptionist', body);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']['member']['version']).toBe(version + 1);
+    expect(await memberVersion(m.memberId)).toBe(version + 1);
+    const again = await http('POST', `/members/${m.memberId}/packages`, w.receptionist, 'receptionist', body);
+    expectProblem(again, 409, 'VERSION_CONFLICT');
+    const [{ n }] = await owner`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId} and kind = 'counselling'`;
+    expect(n).toBe(1);
+  });
+
   it('a trainer cannot enter a counselling package; a consultant and a manager can', async () => {
     const m = await newMember({ count: null });
     for (const [who, role, status] of [
