@@ -21,6 +21,7 @@ object DetailFixtures {
         startsAt: String = "2026-11-02T07:00:00.000Z",
         endsAt: String = "2026-11-02T08:00:00.000Z",
         colour: String = """{"key":"blue","source":"default"}""",
+        duration: Int = 60,
     ): String {
         fun s(v: String?) = v?.let { "\"$it\"" } ?: "null"
         val extras = listOfNotNull(
@@ -32,7 +33,7 @@ object DetailFixtures {
             """"partner_member_id":${s(partnerId)},"partner_display_name":${s(partner)},""" +
             """"provider":{"staff_id":"s1","display_name":"Noa","kind":"$kind"},""" +
             """"type":{"id":"t1","name_he":"אימון","name_en":"Session","color":"blue"},"colour":$colour,""" +
-            """"starts_at":"$startsAt","ends_at":"$endsAt","duration_minutes":60,"status":"$status","version":$version,"history":false,""" +
+            """"starts_at":"$startsAt","ends_at":"$endsAt","duration_minutes":$duration,"status":"$status","version":$version,"history":false,""" +
             """"unfunded_legacy":$legacy,"allowed_actions":$actions$extras}"""
     }
 

@@ -139,17 +139,47 @@ class MoveViewModel(
         }
     }
 
-    /** Hand-off: the enabled trainers other than the current provider. No times are read until one is picked. */
-    private suspend fun readTrainers() {
-        val appt = _state.value.appt ?: return
+    /**
+     * Hand-off: the enabled trainers other than the current provider. No times are read until one is picked. A trainer
+     * picked earlier who is no longer on the list (he got the session meanwhile, or was switched off) is dropped with his
+     * times and the window. True when the list was read.
+     */
+    private suspend fun readTrainers(): Boolean {
+        val appt = _state.value.appt ?: return false
         try {
             val all = api.providers(branchId, role, kind = "trainer")
-            _state.update { it.copy(trainers = candidates(all, ProviderProviderProfileKind.TRAINER, appt.provider.staff_id), trainersLoaded = true, loadError = null) }
+            val trainers = candidates(all, ProviderProviderProfileKind.TRAINER, appt.provider.staff_id)
+            val dropped = _state.value.target?.let { t -> trainers.none { it.id == t.id } } == true
+            if (dropped) reset()
+            _state.update { cur ->
+                val next = cur.copy(trainers = trainers, trainersLoaded = true, loadError = null)
+                if (dropped) {
+                    next.copy(
+                        target = null, chosen = null, day = null, starts = emptyMap(), timesLoaded = false, timeMissing = false,
+                        confirm = null, jumped = false, noneSoon = false,
+                    )
+                } else {
+                    next
+                }
+            }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _state.update { it.copy(loadError = errorRef(e)) }
+            return false
         }
+    }
+
+    /**
+     * After a version conflict the server's answer decides: the appointment, and for a hand-off the trainers too, are read
+     * again. True when everything arrived; only then may the next press send.
+     */
+    private suspend fun refreshAfterConflict(): Boolean {
+        if (!readAppointment()) return false
+        if (mode == MoveMode.Handoff && !readTrainers()) return false
+        stale = false
+        return true
     }
 
     /**
@@ -200,7 +230,6 @@ class MoveViewModel(
         try {
             val appt = api.appointment(branchId, role, id)
             _state.update { it.copy(appt = appt, loadError = null) }
-            stale = false
             return true
         } catch (e: CancellationException) {
             throw e
@@ -226,7 +255,7 @@ class MoveViewModel(
     private suspend fun page(delta: Long) {
         val shown = _state.value.shown ?: return
         reset()
-        _state.update { it.copy(shown = shown.plusDays(delta), day = null, chosen = null, starts = emptyMap(), timesLoaded = false, jumped = false) }
+        _state.update { it.copy(shown = shown.plusDays(delta), day = null, chosen = null, starts = emptyMap(), timesLoaded = false, jumped = false, noneSoon = false) }
         readTimes()
     }
 
@@ -334,7 +363,7 @@ class MoveViewModel(
         if (!mutex.tryLock()) return
         var again = false
         try {
-            if (stale && !readAppointment()) {
+            if (stale && !refreshAfterConflict()) {
                 // The version we hold is known to be old and the new one could not be read: do not send.
                 _state.update { it.copy(error = it.loadError ?: K.COMMON_NETWORK_ERROR) }
                 return
@@ -394,7 +423,7 @@ class MoveViewModel(
                 overlapToken = null
                 stale = true
                 _state.update { it.copy(error = errorRef(e), confirm = if (it.confirm == null) null else MoveStep.Summary) }
-                if (readAppointment()) {
+                if (refreshAfterConflict()) {
                     val appt = _state.value.appt
                     if (appt == null || mode.action !in appt.detailActions(acting.role)) _state.update { it.copy(confirm = null) }
                     return true

@@ -311,4 +311,60 @@ class HandoffViewModelTest {
         assertTrue(s.timesLoaded)
         assertTrue(s.starts.isEmpty())
     }
+
+    @Test fun `a conflict reads the trainers again and drops a pick who is no longer on offer`() = runBlocking {
+        program()
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4)))
+        // Meanwhile Eli was switched off: the second read of the trainers no longer lists him.
+        fake.on(
+            "GET", providers,
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli"), prov("s3", "Off", enabled = false))),
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli", enabled = false))),
+        )
+        fake.on("POST", move, Answer.problem(409, "VERSION_CONFLICT"))
+        val vm = ready(vm())
+        vm.confirm()
+        val s = vm.state.value
+        assertEquals("the trainer list is read again with the appointment", 2, fake.requestsTo("GET", providers).size)
+        assertEquals(4, s.appt?.version)
+        assertTrue(s.trainers.isEmpty())
+        assertNull("the pick is gone with its place on the list", s.target)
+        assertNull("so is the window", s.confirm)
+        vm.pickTrainer("s2")
+        assertNull("he cannot be picked again", vm.state.value.target)
+        assertEquals(1, fake.requestsTo("POST", move).size)
+    }
+
+    @Test fun `a conflict whose trainer read fails sends nothing until both are read`() = runBlocking {
+        program()
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4)))
+        fake.on(
+            "GET", providers,
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli"))),
+            Answer.problem(500, "INTERNAL"),
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli"))),
+        )
+        fake.on("POST", move, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok(appt(version = 5)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertEquals("the window stays", MoveStep.Summary, vm.state.value.confirm)
+        vm.confirm()
+        // The second press read both again first (the trainers now answered) and then sent.
+        assertEquals(3, fake.requestsTo("GET", providers).size)
+        val posts = fake.requestsTo("POST", move)
+        assertEquals(2, posts.size)
+        assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)
+    }
+
+    @Test fun `paging the week takes the none-soon line away`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)))
+        fake.on("GET", providers, page(listOf(prov("s2", "Eli"))))
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(emptyList())))
+        val vm = vm()
+        vm.load()
+        vm.pickTrainer("s2")
+        assertTrue(vm.state.value.noneSoon)
+        vm.nextWeek()
+        assertFalse(vm.state.value.noneSoon)
+    }
 }

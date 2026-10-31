@@ -56,7 +56,7 @@ fun DurationDialog(model: DurationModel, onDismiss: () -> Unit) {
     val end = LRI + JerusalemTime.formatTime(Instant.parse(model.startsAt).plusSeconds(state.minutes * 60L).toString()) + PDI
     val step = state.overlap
     if (step == null) {
-        OmniDialog(title = str(K.DURATION_ACTION), onDismiss = onDismiss, dismissEnabled = !state.busy, testTag = "duration-dialog") {
+        OmniDialog(title = str(K.DURATION_ACTION), onDismiss = onDismiss, dismissEnabled = !state.busy, canDismiss = { !model.state.value.busy }, testTag = "duration-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("duration-error")) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -79,7 +79,7 @@ fun DurationDialog(model: DurationModel, onDismiss: () -> Unit) {
             }
         }
     } else {
-        OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = model::dismissOverlap, dismissEnabled = !state.busy, testTag = "duration-overlap-dialog") {
+        OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = model::dismissOverlap, dismissEnabled = !state.busy, canDismiss = { !model.state.value.busy }, testTag = "duration-overlap-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("duration-overlap-error")) }
                 Text(str(K.APPOINTMENTS_OVERLAP_BODY), color = c.text)

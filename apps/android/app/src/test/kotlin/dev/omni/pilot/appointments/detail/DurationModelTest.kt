@@ -194,4 +194,27 @@ class DurationModelTest {
         assertEquals(4, r.done.single()?.version)
         assertEquals(4, r.shown.version)
     }
+
+    @Test fun `a conflict takes the new server length as the base`() = runBlocking {
+        fake.on("PATCH", path, Answer.problem(409, "VERSION_CONFLICT"))
+        // Someone made it 90 minutes meanwhile; this window had stepped from 60 to 75.
+        val r = Run(reload = { parse(appt(version = 5, actions = """["duration","cancel"]""", startsAt = start, duration = 90)) })
+        r.ready().submit().join()
+        assertEquals(90, r.model.state.value.base)
+        assertEquals(75, r.model.state.value.minutes)
+        assertTrue("75 is now a change from 90", r.model.state.value.changed)
+        r.model.more()
+        assertEquals(90, r.model.state.value.minutes)
+        assertFalse("stepping back to the new length is no change", r.model.state.value.changed)
+        r.model.less()
+        assertTrue("stepping away enables confirm again", r.model.state.value.changed)
+    }
+
+    @Test fun `a conflict whose reload failed keeps the old base`() = runBlocking {
+        fake.on("PATCH", path, Answer.problem(409, "VERSION_CONFLICT"))
+        val r = Run()
+        r.ready().submit().join()
+        assertEquals(1, r.reloads)
+        assertEquals(60, r.model.state.value.base)
+    }
 }

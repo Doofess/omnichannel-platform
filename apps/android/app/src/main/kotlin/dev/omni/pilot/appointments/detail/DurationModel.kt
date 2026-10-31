@@ -154,6 +154,8 @@ class DurationModel(
                 overlapToken = null
                 _state.update { it.copy(error = errorRef(e), overlap = null) }
                 onConflict()
+                // The input stays; what it is measured against is the length the server has now.
+                _state.update { it.copy(base = appt().duration_minutes) }
                 if (DetailAction.Duration !in appt().detailActions(acting.role)) close()
             }
             code in SLOT_GONE -> {

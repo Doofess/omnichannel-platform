@@ -28,6 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h800dp")
@@ -110,6 +111,26 @@ class DurationDialogTest {
         rule.onNodeWithTag("duration-more").performClick()
         rule.onNodeWithTag("duration-reason").performTextInput("longer")
         rule.onNodeWithTag("duration-confirm").performClick()
+        rule.waitUntil(5_000) { exists("duration-error") }
+    }
+
+    @Test fun `back pressed in the same frame as the confirm does not close the window`() {
+        fake.on("PATCH", path, Answer.problem(409, "SLOT_UNAVAILABLE"))
+        val hold = fake.hold("PATCH", path)
+        val m = model()
+        var dismissed = false
+        rule.setOmni { DurationDialog(m, onDismiss = { dismissed = true }) }
+        rule.onNodeWithTag("duration-more").performClick()
+        rule.onNodeWithTag("duration-reason").performTextInput("longer")
+        // Submit and Back with no recomposition between them: the window has not yet seen its busy state.
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread {
+            m.submit()
+            ShadowDialog.getLatestDialog().onBackPressed()
+        }
+        rule.waitForIdle()
+        assertFalse(dismissed)
+        hold.release()
         rule.waitUntil(5_000) { exists("duration-error") }
     }
 }
