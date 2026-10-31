@@ -340,6 +340,24 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("colours-link") }
     }
 
+    @Test fun `the colours screen survives a switch of the acting role`() {
+        val (e, s) = staffEnv("manager", "trainer")
+        e.fake.on(
+            "GET", "/me/colours",
+            Answer.ok("""{"types":[{"appointment_type_id":"t1","kind":"trainer_session","name_he":"x","name_en":"Session","colour":{"key":"blue","source":"default"}}]}"""),
+        )
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-account") }
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("colours-link") }
+        rule.onNodeWithTag("colours-link").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("appointment-colours") }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitForIdle()
+        assertTrue("the colours page is still open", exists("appointment-colours"))
+    }
+
     @Test fun `a member has no members button`() {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))

@@ -134,17 +134,18 @@ class AppointmentDetailColourTest {
         assertNull(Feedback.message.value)
     }
 
-    @Test fun `a second pick while one is out sends nothing`() {
+    @Test fun `a second pick while one is out waits and is sent after it`() {
         fake.on("PUT", put, Answer.Reply(204, ""))
         val hold = fake.hold("PUT", put)
         val v = read(vm(), appt())
         val first = v.pickColour(Key.ORANGE)
         val second = v.pickColour(Key.TEAL)
-        assertNull(second)
+        assertNotNull(second)
         waitFor { hold.isReached }
+        assertEquals(1, fake.requestsTo("PUT", put).size)
         hold.release()
-        runBlocking { first?.join() }
-        assertEquals(listOf("""{"colour_key":"orange"}"""), fake.requestsTo("PUT", put).map { it.body })
+        runBlocking { first?.join(); second?.join() }
+        assertEquals(listOf("""{"colour_key":"orange"}""", """{"colour_key":"teal"}"""), fake.requestsTo("PUT", put).map { it.body })
     }
 
     @Test fun `no colour row on a cancelled appointment`() {

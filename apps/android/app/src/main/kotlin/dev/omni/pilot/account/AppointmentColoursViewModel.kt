@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** [open] is the type whose colour window is showing; [error] is an errorRef; [loaded] is false until a read has answered. */
 data class ColoursState(
@@ -52,24 +53,26 @@ class AppointmentColoursViewModel(private val api: ApiClient, private val scope:
 
     fun close() = _state.update { it.copy(open = null) }
 
-    /** Closes the window and sends the pick ([key] null = the default). A pick while one is out does nothing (null). */
+    /** Closes the window and sends the pick ([key] null = the default). A pick while one is out waits for it, then is sent. */
     fun pick(key: Key?): Job? {
         val typeId = _state.value.open?.appointment_type_id
         close()
-        if (typeId == null || !out.tryLock()) return null
+        if (typeId == null) return null
         return scope.launch {
-            _state.update { it.copy(busy = true, error = null) }
-            try {
-                api.setTypeColour(typeId, key)
-                load()
-                AppointmentChanges.changedAll()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(error = errorRef(e)) }
-            } finally {
-                _state.update { it.copy(busy = false) }
-                out.unlock()
+            // A pick while one is out waits its turn, so the last pick is the one the server ends on.
+            out.withLock {
+                _state.update { it.copy(busy = true, error = null) }
+                try {
+                    api.setTypeColour(typeId, key)
+                    load()
+                    AppointmentChanges.changedAll()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.update { it.copy(error = errorRef(e)) }
+                } finally {
+                    _state.update { it.copy(busy = false) }
+                }
             }
         }
     }

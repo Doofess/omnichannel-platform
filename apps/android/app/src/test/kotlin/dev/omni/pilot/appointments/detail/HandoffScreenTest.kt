@@ -1,5 +1,7 @@
 package dev.omni.pilot.appointments.detail
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -76,6 +78,9 @@ class HandoffScreenTest {
         rule.onNodeWithTag("handoff-open").performClick()
         rule.waitUntil(5_000) { exists("handoff-dialog") }
         assertTrue(exists("handoff-summary"))
+        val summaryText = rule.onNodeWithTag("handoff-summary").fetchSemanticsNode().config
+            .getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+        assertTrue("the confirm names the new trainer: $summaryText", "Eli" in summaryText)
         rule.onAllNodesWithText(hebrew(K.HANDOFF_NOTIFY)).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty()) }
         rule.onNodeWithTag("handoff-confirm").performClick()
         rule.waitUntil(5_000) { done == 1 }

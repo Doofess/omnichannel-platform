@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface DetailState {
     data object Loading : DetailState
@@ -338,21 +339,21 @@ class AppointmentDetailViewModel(
     /**
      * Closes the window and sends the pick ([key] null = back to the default) on [scope], which outlives the screen. Colours
      * are private, so there is no branch, no acting role and no feedback; the appointment is read again on success and a
-     * failure is the error banner. A pick while one is out does nothing (null).
+     * failure is the error banner. A pick while one is out waits for it, then is sent.
      */
     fun pickColour(key: Key?): Job? {
         _extras.update { it.copy(colour = null) }
-        if (!colourOut.tryLock()) return null
         return scope.launch {
-            try {
-                api.setAppointmentColour(id, key)
-                AppointmentChanges.changed(id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _extras.update { it.copy(error = errorRef(e)) }
-            } finally {
-                colourOut.unlock()
+            // A pick while one is out waits its turn, so the last pick is the one the server ends on.
+            colourOut.withLock {
+                try {
+                    api.setAppointmentColour(id, key)
+                    AppointmentChanges.changed(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _extras.update { it.copy(error = errorRef(e)) }
+                }
             }
         }
     }

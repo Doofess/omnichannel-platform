@@ -350,10 +350,11 @@ class BookingViewModel(
     /** Opens the change-consultant window with the consultant providers; a failed read shows the error and opens nothing. */
     suspend fun openConsultant() {
         val s = _state.value
-        if (s.member == null || s.consultant != null) return
+        val picked = s.member
+        if (picked == null || s.consultant != null) return
         try {
             val providers = api.providers(acting.branchId, role, kind = "consultant")
-            val model = ConsultantModel(api, acting, scope, { _state.value.member!! }, providers, ::rereadMember, newKey)
+            val model = ConsultantModel(api, acting, scope, { _state.value.member ?: picked }, providers, ::rereadMember, newKey)
             _state.update { it.copy(consultant = model, consultantError = null) }
         } catch (e: CancellationException) {
             throw e

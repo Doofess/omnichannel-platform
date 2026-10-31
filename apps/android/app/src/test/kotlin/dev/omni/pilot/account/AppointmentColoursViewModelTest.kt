@@ -38,6 +38,25 @@ class AppointmentColoursViewModelTest {
         assertEquals(2, fake.requestsTo("GET", "/me/colours").size)
     }
 
+    @Test fun `a second pick while one is out waits, is sent after it and ends as the colour shown`() {
+        fake.on("GET", "/me/colours", colours("blue", "default"), colours("blue", "type"), colours("teal", "type"))
+        fake.on("PUT", "/me/colours/types/t1", Answer.ok("{}"))
+        val hold = fake.hold("PUT", "/me/colours/types/t1")
+        runBlocking { vm.load() }
+        vm.open("t1")
+        val first = vm.pick(Key.BLUE)
+        vm.open("t1")
+        val second = vm.pick(Key.TEAL)
+        assertNotNull(second)
+        hold.release()
+        runBlocking { first?.join(); second?.join() }
+        assertEquals(
+            listOf("""{"colour_key":"blue"}""", """{"colour_key":"teal"}"""),
+            fake.requestsTo("PUT", "/me/colours/types/t1").map { it.body },
+        )
+        assertEquals(Key.TEAL, vm.state.value.types.single().colour.key)
+    }
+
     @Test fun `a failed pick keeps the old list and shows the error`() {
         fake.on("GET", "/me/colours", colours("blue", "default"))
         fake.on("PUT", "/me/colours/types/t1", Answer.problem(500, "INTERNAL"))
