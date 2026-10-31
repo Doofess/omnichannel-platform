@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.staff
 
+import org.robolectric.shadows.ShadowDialog
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -307,5 +308,28 @@ class BookingScreenTest {
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") }
         assertTrue(!exists("book-consultant-required"))
+    }
+
+    @Test fun `Back while the booking is out does not close the window`() {
+        serveLists()
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        fake.on("POST", "/branches/b1/appointments", Answer.problem(409, "SLOT_GONE"))
+        val hold = fake.hold("POST", "/branches/b1/appointments")
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("book-open").performClick()
+        rule.waitUntil(5_000) { exists("book-dialog") }
+        rule.onNodeWithTag("book-confirm").performClick()
+        rule.waitUntil(5_000) { hold.isReached }
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitForIdle()
+        assertTrue("the window stays while the write is out", exists("book-dialog"))
+        hold.release()
+        rule.waitUntil(5_000) { !exists("book-dialog") }
     }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -110,7 +111,7 @@ fun OmniDialog(
                     .pointerInput(Unit) { detectTapGestures { } }
                     .padding(16.dp),
             ) {
-                // A long title wraps (at most two lines, never cut) and the close cross stays level with its first line.
+                // A long title wraps to two lines and ends in an ellipsis after that; the close cross stays level with its first line.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
                         Text(
@@ -118,6 +119,7 @@ fun OmniDialog(
                             style = MaterialTheme.typography.titleLarge,
                             color = c.text,
                             maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() },
                         )
                     }

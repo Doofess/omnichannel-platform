@@ -60,7 +60,10 @@ class ConfirmedWrite<B : Any>(
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
     private val _done = MutableStateFlow(false)
 
-    /** True once a write sent through [submit] was done; the window closes from it. */
+    /**
+     * True once a write sent through [submit] was done; the window closes from it. It rises before [busy] drops and stays
+     * up: a press in the frame between the answer and the window closing finds the write finished and sends nothing.
+     */
     val done: StateFlow<Boolean> = _done.asStateFlow()
     private val blocked = AtomicBoolean(false)
     private val intent = AtomicReference(Intent<B>(newKey(), null))
@@ -71,17 +74,17 @@ class ConfirmedWrite<B : Any>(
     /** Starts a press on [scope] and returns at once; [done] turns true when the write succeeds. */
     fun submit() {
         val press = begin() ?: return
-        scope.launch { if (execute(press)) _done.value = true }
+        scope.launch { execute(press, markDone = true) }
     }
 
     /** As [submit], but waits for the outcome (after the handlers ran) and leaves [done] alone. True once it is written. */
     suspend fun confirm(): Boolean {
         val press = begin() ?: return false
-        return execute(press)
+        return execute(press, markDone = false)
     }
 
     private fun begin(): Press<B>? {
-        if (_busy.value) return null
+        if (_busy.value || _done.value) return null
         val start = intent.get()
         val body = if (blocked.get()) null else start.body ?: prepare() ?: return null
         if (!_busy.compareAndSet(false, true)) return null
@@ -89,7 +92,7 @@ class ConfirmedWrite<B : Any>(
         return Press(start, body)
     }
 
-    private suspend fun execute(press: Press<B>): Boolean {
+    private suspend fun execute(press: Press<B>, markDone: Boolean): Boolean {
         try {
             val body = press.body
             if (body == null) {
@@ -115,6 +118,7 @@ class ConfirmedWrite<B : Any>(
             }
             intent.compareAndSet(start, Intent(newKey(), null))
             onSuccess(body)
+            if (markDone) _done.value = true
             return true
         } finally {
             onBusy(false)

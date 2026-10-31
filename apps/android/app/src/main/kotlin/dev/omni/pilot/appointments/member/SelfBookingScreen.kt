@@ -32,6 +32,7 @@ import dev.omni.pilot.ui.Segmented
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
 
 /**
  * A member books their trainer: a week strip of the next 14 days, the published times of the chosen day, and a centred
@@ -86,7 +87,7 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
         val provider = state.provider
         val type = state.type
         val chosen = state.chosen
-        OmniDialog(title = str(K.APPOINTMENTS_BOOK_TITLE), onDismiss = vm::dismissConfirm, testTag = "book-dialog") {
+        OmniDialog(title = str(K.APPOINTMENTS_BOOK_TITLE), onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy }, testTag = "book-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (provider != null && type != null && chosen != null) {
                     Text(
@@ -104,7 +105,7 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
                 state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-dialog-error")) }
                 OmniButton(
                     str(K.APPOINTMENTS_BOOK_CONFIRM),
-                    onClick = { scope.launch { vm.confirm() } },
+                    onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirm() } },
                     busy = state.busy,
                     modifier = Modifier.testTag("book-confirm"),
                 )

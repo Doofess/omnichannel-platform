@@ -29,11 +29,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 /** The pop-up window the move is in, if any. */
 sealed interface MoveStep {
@@ -396,25 +398,29 @@ class MoveViewModel(
                 overlap_confirmation = overlapToken,
             )
             _state.update { it.copy(busy = true, error = null) }
-            try {
-                val moved = api.moveAppointment(branchId, role, id, body, Mutation(intent))
-                key = null
-                overlapToken = null
-                _state.update { it.copy(done = moved, appt = moved, confirm = null) }
-                if (mode == MoveMode.Handoff) {
-                    Feedback.show(K.FEEDBACK_HANDED_OFF, mapOf("name" to target?.display_name.orEmpty()))
-                } else {
-                    Feedback.show(K.FEEDBACK_MOVED)
+            // The request is out: it runs to its answer even if the screen (and the scope it was launched from) is gone, so the
+            // move and its note are announced either way.
+            withContext(NonCancellable) {
+                try {
+                    val moved = api.moveAppointment(branchId, role, id, body, Mutation(intent))
+                    key = null
+                    overlapToken = null
+                    _state.update { it.copy(done = moved, appt = moved, confirm = null) }
+                    if (mode == MoveMode.Handoff) {
+                        Feedback.show(K.FEEDBACK_HANDED_OFF, mapOf("name" to target?.display_name.orEmpty()))
+                    } else {
+                        Feedback.show(K.FEEDBACK_MOVED)
+                    }
+                    AppointmentChanges.changed(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiNetworkError) {
+                    // The server may not have heard: the same key goes again and it answers once.
+                    _state.update { it.copy(error = errorRef(e)) }
+                } catch (e: Exception) {
+                    key = newKey()
+                    again = answered(e)
                 }
-                AppointmentChanges.changed(id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                again = answered(e)
             }
         } finally {
             _state.update { it.copy(busy = false) }

@@ -69,7 +69,7 @@ fun MemberPageScreen(
     LaunchedEffect(vm) { vm.watch() }
 
     val scope = rememberCoroutineScope()
-    Screen(title = str(K.MEMBERS_TITLE), modifier = modifier.testTag("member-page")) {
+    Screen(title = str(K.MEMBERS_TITLE), modifier = modifier.testTag("member-page"), clearNote = true) {
         val error = state.error
         val member = state.member
         val gates = state.gates

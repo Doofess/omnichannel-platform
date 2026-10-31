@@ -3,6 +3,7 @@ package dev.omni.pilot.appointments.detail
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
 import dev.omni.pilot.appointments.detail.DetailFixtures.WHATSAPP
@@ -104,7 +105,8 @@ class AppointmentDetailViewModelTest {
         val model = vm.extras.value.duration!!
         model.more()
         model.setReason("longer")
-        model.submit().join()
+        model.submit()
+        awaitUntil { !model.state.value.busy }
         assertEquals(4, loaded(vm).appt.version)
         assertNull(vm.extras.value.duration)
     }
@@ -118,7 +120,8 @@ class AppointmentDetailViewModelTest {
         val model = vm.extras.value.duration!!
         model.more()
         model.setReason("longer")
-        model.submit().join()
+        model.submit()
+        awaitUntil { !model.state.value.busy }
         assertEquals(2, fake.requestsTo("GET", PATH).size)
         assertEquals(5, loaded(vm).appt.version)
         assertNotNull(vm.extras.value.duration)

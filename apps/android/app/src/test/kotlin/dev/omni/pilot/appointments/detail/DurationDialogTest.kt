@@ -46,7 +46,7 @@ class DurationDialogTest {
         )
         return DurationModel(
             fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), CoroutineScope(Dispatchers.Unconfined),
-            appt = { shown }, onConflict = {},
+            appt = { shown }, onConflict = { true },
         )
     }
 

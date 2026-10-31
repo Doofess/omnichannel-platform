@@ -34,6 +34,7 @@ import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -144,7 +145,7 @@ private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: 
     val tag = vm.mode.tag
     val handoff = vm.mode == MoveMode.Handoff
     when (step) {
-        MoveStep.Summary -> OmniDialog(title = str(vm.mode.title), onDismiss = vm::dismissConfirm, testTag = "$tag-dialog") {
+        MoveStep.Summary -> OmniDialog(title = str(vm.mode.title), onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy }, testTag = "$tag-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("$tag-dialog-error")) }
                 val appt = state.appt
@@ -170,12 +171,12 @@ private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: 
                 }
                 OmniButton(
                     str(if (handoff) K.HANDOFF_CONFIRM else K.APPOINTMENTS_MOVE_CONFIRM),
-                    onClick = { scope.launch { vm.confirm() } }, busy = state.busy, modifier = Modifier.testTag("$tag-confirm"),
+                    onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirm() } }, busy = state.busy, modifier = Modifier.testTag("$tag-confirm"),
                 )
             }
         }
 
-        is MoveStep.Overlap -> OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = vm::dismissConfirm, testTag = "$tag-overlap-dialog") {
+        is MoveStep.Overlap -> OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy }, testTag = "$tag-overlap-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("$tag-overlap-error")) }
                 Text(str(K.APPOINTMENTS_OVERLAP_BODY), color = c.text)
@@ -188,7 +189,7 @@ private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: 
                         )
                     }
                 }
-                OmniButton(str(K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("$tag-overlap-confirm"))
+                OmniButton(str(K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("$tag-overlap-confirm"))
             }
         }
     }

@@ -24,6 +24,7 @@ class ConfirmedWriteTest {
     private val errors = mutableListOf<Exception>()
     private val busyCalls = mutableListOf<Boolean>()
     private val busyDuringRelease = mutableListOf<Boolean>()
+    private val doneDuringRelease = mutableListOf<Boolean>()
     private var counter = 0
     private var next: String? = "v1"
     private var failWith: Exception? = null
@@ -49,7 +50,10 @@ class ConfirmedWriteTest {
             },
             onBusy = {
                 busyCalls += it
-                if (!it) busyDuringRelease += w.busy.value
+                if (!it) {
+                    busyDuringRelease += w.busy.value
+                    doneDuringRelease += w.done.value
+                }
             },
             newKey = { "k${counter++}" },
         )
@@ -137,10 +141,6 @@ class ConfirmedWriteTest {
         settle()
         assertEquals(listOf("v1" to "k0", "v1" to "k0"), sent)
         assertTrue(w.done.value)
-        // The answer ended that intent: the next write is a new one.
-        w.submit()
-        settle()
-        assertEquals("v2" to "k1", sent[2])
     }
 
     @Test fun `changed inputs renew the key`() {
@@ -249,6 +249,21 @@ class ConfirmedWriteTest {
         settle()
         assertEquals(listOf(true), busyDuringRelease)
         assertFalse(w.busy.value)
+    }
+
+    @Test fun `done is up before busy drops, so a press right after a success sends nothing`() {
+        val w = write()
+        w.submit()
+        settle()
+        assertEquals("done was already set when the mirror was told busy is over", listOf(true), doneDuringRelease)
+        assertTrue(w.done.value)
+        // The window has not closed yet; the next press lands in that frame with a changed input.
+        next = "v2"
+        w.inputsChanged()
+        w.submit()
+        settle()
+        assertEquals(listOf("v1"), sent.map { it.first })
+        assertEquals(listOf(true, false), busyCalls)
     }
 
     @Test fun `confirm waits for the outcome and leaves done alone`() {

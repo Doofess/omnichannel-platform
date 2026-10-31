@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.member
 
+import org.robolectric.shadows.ShadowDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
@@ -267,5 +268,23 @@ class SelfBookingScreenTest {
         rule.runOnIdle { vm.prevWeek() }
         rule.waitUntil(5_000) { exists("time-$mon9") }
         assertTrue(!exists("week-no-times"))
+    }
+
+    @Test fun `Back while the booking is out does not close the window`() {
+        val vm = screenVm()
+        fake.on("POST", "/branches/b1/appointments", Answer.problem(409, "SLOT_UNAVAILABLE"))
+        val hold = fake.hold("POST", "/branches/b1/appointments")
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("time-$mon9")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("book-open").performClick()
+        rule.onNodeWithTag("book-confirm").performClick()
+        rule.waitUntil(5_000) { hold.isReached }
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitForIdle()
+        assertTrue("the window stays while the write is out", rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isNotEmpty())
+        hold.release()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("book-dialog")).fetchSemanticsNodes().isEmpty() }
     }
 }

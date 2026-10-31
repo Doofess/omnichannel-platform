@@ -161,6 +161,14 @@ fun NavController.popResumed(): Boolean {
     return top.lifecycle.currentState == Lifecycle.State.RESUMED && popBackStack()
 }
 
+/**
+ * Leaves [entry] once its work is finished (a booking, move, hand-off, link or series saved). The write ends whenever the
+ * server answers, so unlike a Back press this must not wait for the entry to be RESUMED: with the activity paused but
+ * still drawing (a system sheet over it) the entry is only STARTED, and the effect that calls this runs once. It pops only
+ * while [entry] is the top one, which also keeps it from popping the entry below during the exit transition.
+ */
+fun NavController.popEntry(entry: NavBackStackEntry): Boolean = currentBackStackEntry?.id == entry.id && popBackStack()
+
 /** Back to the root of [tab], under the same rule as [popResumed]. */
 private fun NavController.popToRoot(tab: Tab): Boolean {
     val top = currentBackStackEntry ?: return false
@@ -403,7 +411,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old row, reason or key.
                     val vm = backStack.retainedModel(services, "Home:seriesForm:${role.wire}:${backStack.id}") { services.seriesForm(acting, id, seriesId) }
-                    SeriesFormScreen(vm, onDone = { nav.popResumed() })
+                    SeriesFormScreen(vm, onDone = { nav.popEntry(backStack) })
                 }
             }
             composable(LINK, arguments = listOf(navArgument("memberId") { type = NavType.StringType })) { backStack ->
@@ -413,7 +421,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old pick or key.
                     val vm = backStack.retainedModel(services, "Home:linkPartner:${role.wire}:${backStack.id}") { services.linkPartner(acting, id) }
-                    LinkPartnerScreen(vm, onDone = { nav.popResumed() })
+                    LinkPartnerScreen(vm, onDone = { nav.popEntry(backStack) })
                 }
             }
             composable(
@@ -436,7 +444,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val vm = backStack.retainedModel(services, "Home:booking:${role.wire}:${backStack.id}") { services.booking(acting, args) }
                     BookingScreen(vm, onDone = { day ->
                         // Back to the calendar, on the day just booked.
-                        nav.popResumed()
+                        nav.popEntry(backStack)
                         shellScope.launch { calendar.select(day) }
                     })
                 }
@@ -450,7 +458,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                 val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }
                 val vm = backStack.retainedModel(services, "Home:selfBooking:${backStack.id}") { services.selfBooking(acting) }
-                SelfBookingScreen(vm, onDone = { nav.popResumed() })
+                SelfBookingScreen(vm, onDone = { nav.popEntry(backStack) })
             }
             composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
@@ -459,7 +467,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
                     val vm = backStack.retainedModel(services, "Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
-                    MoveScreen(vm, onDone = { nav.popResumed() }, onBack = { nav.popResumed() })
+                    MoveScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
                 }
             }
             composable(HANDOFF, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
@@ -470,7 +478,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                         // One model per visit (keyed by the back stack entry), like the move page.
                         val vm = backStack.retainedModel(services, "Home:handoff:${role.wire}:${backStack.id}") { services.handoff(acting, id) }
-                        MoveScreen(vm, onDone = { nav.popResumed() }, onBack = { nav.popResumed() })
+                        MoveScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
                     }
                 }
             }

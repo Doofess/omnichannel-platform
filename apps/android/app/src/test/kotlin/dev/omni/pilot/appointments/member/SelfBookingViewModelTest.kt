@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.member
 
+import kotlinx.coroutines.launch
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.member.MemberFixtures.start
@@ -430,5 +431,18 @@ class SelfBookingViewModelTest {
         // A tap on a day of that week still works.
         vm.selectDay(LocalDate.of(2026, 11, 10))
         assertEquals(LocalDate.of(2026, 11, 10), vm.state.value.selectedDay)
+    }
+
+    @Test fun `a booking that is out finishes when the scope that launched it is cancelled`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        val hold = fake.hold("POST", book)
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { vm.confirm() }
+        awaitUntil { hold.isReached }
+        job.cancel()
+        hold.release()
+        awaitUntil { vm.state.value.done != null && !vm.state.value.busy }
+        assertEquals("a9", vm.state.value.done?.id)
     }
 }

@@ -35,12 +35,14 @@ import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 /**
  * What the booking page opens with: the free-time tap's day, start (an ISO instant) and provider, or the member whose
@@ -565,19 +567,23 @@ class BookingViewModel(
                 other_consultant_confirmed = if (otherConfirmed) true else null,
             )
             _state.update { it.copy(busy = true, error = null) }
-            try {
-                val booked = api.book(acting.branchId, role, body, Mutation(intent))
-                key = null
-                _state.update { it.copy(done = booked, confirm = null) }
-                AppointmentChanges.changed(booked.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                reload = answered(e)
+            // The request is out: it runs to its answer even if the screen (and the scope it was launched from) is gone, so the
+            // booking is announced either way.
+            withContext(NonCancellable) {
+                try {
+                    val booked = api.book(acting.branchId, role, body, Mutation(intent))
+                    key = null
+                    _state.update { it.copy(done = booked, confirm = null) }
+                    AppointmentChanges.changed(booked.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiNetworkError) {
+                    // The server may not have heard: the same key goes again and it answers once.
+                    _state.update { it.copy(error = errorRef(e)) }
+                } catch (e: Exception) {
+                    key = newKey()
+                    reload = answered(e)
+                }
             }
         } finally {
             _state.update { it.copy(busy = false) }

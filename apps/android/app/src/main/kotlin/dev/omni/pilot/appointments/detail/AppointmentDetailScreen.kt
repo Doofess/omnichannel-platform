@@ -79,7 +79,7 @@ fun AppointmentDetailScreen(
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(vm) { vm.watch() }
 
-    Screen(title = str(K.APPOINTMENTS_DETAIL), modifier = modifier.testTag("appointment-detail")) {
+    Screen(title = str(K.APPOINTMENTS_DETAIL), modifier = modifier.testTag("appointment-detail"), clearNote = true) {
         OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("appt-back"))
         when (val s = state) {
             DetailState.Loading -> Unit

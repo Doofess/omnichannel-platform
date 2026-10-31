@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.detail
 
+import org.robolectric.shadows.ShadowDialog
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -99,5 +100,30 @@ class MoveScreenTest {
         release.countDown()
         rule.waitUntil(5_000) { !exists("time-$mon9") && exists("time-$mon9half") }
         assertFalse(exists("move-dialog"))
+    }
+
+    @Test fun `Back while the move is out does not close the window`() {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        fake.on("POST", "$PATH/move", Answer.problem(409, "SLOT_GONE"))
+        val hold = fake.hold("POST", "$PATH/move")
+        val vm = MoveViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
+            today = { LocalDate.of(2026, 11, 1) },
+        )
+        rule.setOmni { MoveScreen(vm, onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("move-reason").performTextInput("room closed")
+        rule.onNodeWithTag("move-open").performClick()
+        rule.waitUntil(5_000) { exists("move-dialog") }
+        rule.onNodeWithTag("move-confirm").performClick()
+        rule.waitUntil(5_000) { hold.isReached }
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitForIdle()
+        assertTrue("the window stays while the write is out", exists("move-dialog"))
+        hold.release()
+        rule.waitUntil(5_000) { !exists("move-dialog") }
     }
 }

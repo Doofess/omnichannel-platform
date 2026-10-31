@@ -26,11 +26,13 @@ import dev.omni.pilot.onboarding.errorRef
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 /** Today and the 13 days after it: the 14 local days a member can book into. */
 const val SELF_BOOKING_DAYS = 14
@@ -240,26 +242,30 @@ class SelfBookingViewModel(
             val chosen = s.chosen ?: return
             val intent = key ?: newKey().also { key = it }
             _state.update { it.copy(busy = true, error = null) }
-            try {
-                val booked = api.book(
-                    acting.branchId, acting.role,
-                    BookBody(provider_staff_id = provider.id, appointment_type_id = type.id, starts_at = chosen.starts_at),
-                    Mutation(intent),
-                )
-                key = null
-                _state.update { it.copy(done = booked, confirmOpen = false) }
-                AppointmentChanges.changed(booked.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                val code = (e as? ApiProblem)?.code
-                reload = code in TIME_GONE
-                // Only a time that is gone closes the window; every other refusal (the member's own overlap, a partner's overlap or
-                // missing couples workout) shows inside it, as Expo does (`SelfBooking.tsx:121-125`).
-                _state.update { if (reload) it.copy(chosen = null, confirmOpen = false, error = errorRef(e)) else it.copy(error = errorRef(e)) }
+            // The request is out: it runs to its answer even if the screen (and the scope it was launched from) is gone, so the
+            // booking is announced either way.
+            withContext(NonCancellable) {
+                try {
+                    val booked = api.book(
+                        acting.branchId, acting.role,
+                        BookBody(provider_staff_id = provider.id, appointment_type_id = type.id, starts_at = chosen.starts_at),
+                        Mutation(intent),
+                    )
+                    key = null
+                    _state.update { it.copy(done = booked, confirmOpen = false) }
+                    AppointmentChanges.changed(booked.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiNetworkError) {
+                    _state.update { it.copy(error = errorRef(e)) }
+                } catch (e: Exception) {
+                    key = newKey()
+                    val code = (e as? ApiProblem)?.code
+                    reload = code in TIME_GONE
+                    // Only a time that is gone closes the window; every other refusal (the member's own overlap, a partner's overlap or
+                    // missing couples workout) shows inside it, as Expo does (`SelfBooking.tsx:121-125`).
+                    _state.update { if (reload) it.copy(chosen = null, confirmOpen = false, error = errorRef(e)) else it.copy(error = errorRef(e)) }
+                }
             }
         } finally {
             _state.update { it.copy(busy = false) }

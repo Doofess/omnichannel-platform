@@ -786,4 +786,17 @@ class BookingViewModelTest {
         vm.pickMember(member(id = "m1", partner = "Eli", couplesCredit = 2))
         assertEquals("Dana + Eli", vm.state.value.pickedName)
     }
+
+    @Test fun `a booking that is out finishes when the scope that launched it is cancelled`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        val hold = fake.hold("POST", book)
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { vm.confirm() }
+        awaitUntil { hold.isReached }
+        job.cancel()
+        hold.release()
+        awaitUntil { vm.state.value.done != null && !vm.state.value.busy }
+        assertEquals("a9", vm.state.value.done?.id)
+    }
 }

@@ -1,5 +1,8 @@
 package dev.omni.pilot.appointments.detail
 
+import dev.omni.pilot.appointments.member.awaitUntil
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
@@ -230,6 +233,20 @@ class MoveViewModelTest {
         assertTrue(fake.requestsTo("GET", "/branches/b1/providers").isEmpty())
         val body = fake.requestsTo("POST", move).single().body
         assertFalse(body, "provider_staff_id" in body)
+        assertEquals(K.FEEDBACK_MOVED, Feedback.message.value)
+    }
+
+    @Test fun `a move that is out finishes, and shows its note, when the scope that launched it is cancelled`() = runBlocking {
+        program()
+        fake.on("POST", move, Answer.ok(appt(version = 4, startsAt = mon9, endsAt = mon10)))
+        val vm = ready(vm())
+        val hold = fake.hold("POST", move)
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { vm.confirm() }
+        awaitUntil { hold.isReached }
+        job.cancel()
+        hold.release()
+        awaitUntil { vm.state.value.done != null && !vm.state.value.busy }
+        assertEquals(4, vm.state.value.done?.version)
         assertEquals(K.FEEDBACK_MOVED, Feedback.message.value)
     }
 }
