@@ -12,7 +12,6 @@ import dev.omni.pilot.strings.K
 fun ConsultantDialog(model: ConsultantModel, onDone: () -> Unit, onDismiss: () -> Unit) {
     AssignDialog(
         model = model,
-        choices = model.consultants,
         prefix = "consultant",
         chipPrefix = "consultant",
         title = K.CONSULTANT_ACTION,

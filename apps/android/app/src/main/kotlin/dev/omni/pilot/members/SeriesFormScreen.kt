@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -45,11 +46,14 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.launch
 
 /**
  * Add or edit a member's standing weekly times (port of `SeriesForm.tsx`, a full screen, D277). Without access it shows the
  * no-access line in the member's form and nothing else; an edit shows `common.loading` until the stored series is read.
  * After a save it shows the summary; [onDone] leaves the screen.
+ * A failed read keeps what was loaded and shows `series-load-error` with Retry (`series-retry`); a series that is no longer listed
+ * shows `series-gone` and Back (`series-gone-back`); a trainer without an enabled profile shows `series-no-profile`.
  * Tags: `series-form`, `series-loading`, `series-load-error`, `series-noaccess`, `series-error`, `series-type-fixed`,
  * `series-type-<id>`, `slot-<i>`, `slot-<i>-day-<d>`, `slot-<i>-time` (see [TimeField]), `slot-<i>-minus`, `slot-<i>-plus`,
  * `slot-<i>-minutes`, `slot-<i>-remove`, `slot-add`, `series-rows-error`, `series-booked-keep`, `series-booked-cancel`,
@@ -64,6 +68,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
     val rowsAt = rememberFieldTarget()
     val reasonAt = rememberFieldTarget()
     val bannerAt = rememberFieldTarget()
+    val scope = rememberCoroutineScope()
     // Leaving mid-save would drop the screen (and a fresh visit would send a second series with a new key).
     BackHandler(enabled = s.busy) {}
     LaunchedEffect(vm) { vm.load() }
@@ -81,9 +86,13 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
         val member = s.member
         val loadError = s.loadError
         val result = s.result
+        // A failed read, the first or a later one, shows its error with Retry above whatever was already loaded.
+        if (loadError != null) {
+            Banner(resolveError(loadError, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("series-load-error"))
+            OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("series-retry"))
+        }
         when {
-            loadError != null -> Banner(resolveError(loadError, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("series-load-error"))
-            member == null || s.allowed == null || s.waiting -> MutedText(str(K.COMMON_LOADING), Modifier.testTag("series-loading"))
+            member == null || s.allowed == null || s.waiting -> if (loadError == null) MutedText(str(K.COMMON_LOADING), Modifier.testTag("series-loading"))
             s.allowed == false -> Banner(
                 Strings.tAbout(formFor(member.form_of_address), K.STANDING_NO_ACCESS, ctx),
                 tone = BannerTone.Danger, modifier = Modifier.testTag("series-noaccess"),
@@ -99,6 +108,11 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                     }
                     OmniButton(str(K.STANDING_DONE), onClick = onDone, modifier = Modifier.testTag("series-done"))
                 }
+            }
+            // The series being edited is no longer in the trainer's list (stopped or removed elsewhere): nothing to edit.
+            vm.editing && s.existing == null -> if (loadError == null) {
+                Banner(str(K.STANDING_GONE), tone = BannerTone.Danger, modifier = Modifier.testTag("series-gone"))
+                OmniButton(str(K.COMMON_BACK), onClick = onDone, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("series-gone-back"))
             }
             else -> {
                 s.error?.let {
@@ -136,9 +150,12 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                     onValueChange = vm::setReason,
                     label = str(K.APPOINTMENTS_REASON),
                     error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
+                    multiline = true, maxLength = 500,
                     modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("series-reason"),
                 )
                 if (s.manager) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("series-manager-hint"))
+                // Save stays disabled without the trainer's enabled profile (D237): one muted line says why.
+                if (!s.hasProfile) MutedText(about(member, K.STANDING_NO_PROFILE), Modifier.testTag("series-no-profile"))
                 OmniButton(
                     str(K.STANDING_SAVE),
                     onClick = vm::submit,

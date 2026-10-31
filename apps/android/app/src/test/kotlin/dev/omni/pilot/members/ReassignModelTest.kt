@@ -89,6 +89,20 @@ class ReassignModelTest {
         assertNotEquals(key(0), key(1))
     }
 
+    @Test fun `a pick that goes stale after a reload is cleared and sends nothing`() = runBlocking {
+        fake.on("POST", path, done())
+        var trainer: String? = "s1"
+        val m = model { MemberPageFixtures.member(trainer = trainer) }
+        m.pick("s2")
+        m.setReason("Moved")
+        // A reload shows s2 as the current trainer, so s2 is no longer on offer.
+        trainer = "s2"
+        assertNull(m.confirm())
+        assertNull(m.state.value.picked)
+        assertTrue(m.state.value.pickError)
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+    }
+
     @Test fun `a retried reassign reuses its key`() = runBlocking {
         fake.on("POST", path, FakeAnswer.NetworkFailure, done())
         val m = model()

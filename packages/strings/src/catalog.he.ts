@@ -459,6 +459,12 @@ export const he: Record<StringKey, HeEntry> = {
     'אין הרשאה לתורים קבועים של המתאמנת הזאת.',
     'אין הרשאה לתורים קבועים של המתאמן/ת.',
   ), // about the member
+  'standing.noProfile': g(
+    'למתאמן אין מאמן עם פרופיל מאמן פעיל, ולכן אי אפשר לשמור תור קבוע.',
+    'למתאמנת אין מאמן עם פרופיל מאמן פעיל, ולכן אי אפשר לשמור תור קבוע.',
+    'למתאמן/ת אין מאמן עם פרופיל מאמן פעיל, ולכן אי אפשר לשמור תור קבוע.',
+  ), // about the member
+  'standing.gone': 'התור הקבוע הזה כבר לא זמין.',
   'standing.slotMinutes': '{n} דקות',
   'standing.skipped': 'דולג על {date}: {reason}',
   'standing.skip.MEMBER_OVERLAP': g(

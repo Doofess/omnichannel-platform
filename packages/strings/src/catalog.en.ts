@@ -403,6 +403,8 @@ export const en = {
   'standing.stopped': 'Stopped',
   'standing.none': 'No standing times yet.',
   'standing.noAccess': "You cannot manage this member's standing times.",
+  'standing.noProfile': "This member's trainer has no active trainer profile, so standing times cannot be saved.",
+  'standing.gone': 'This standing time is no longer available.',
   'standing.slotMinutes': '{n} min',
   'standing.skipped': 'Skipped {date}: {reason}',
   'standing.skip.MEMBER_OVERLAP': 'The member has another appointment at that time.',

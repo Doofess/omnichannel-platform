@@ -42,12 +42,13 @@ import kotlinx.coroutines.launch
 
 /**
  * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
- * upcoming appointments, then Book. A failed read shows [Banner] `member-error` and nothing else. The credit section
+ * upcoming appointments, then Book. A failed read shows [Banner] `member-error` with Retry (`member-retry`); the sections of
+ * the last good read stay below it, and a first read that failed shows the banner alone. The credit section
  * (packages, with the add and extend windows), the trainer and consultant windows and the partner windows (the request
  * row's answer and withdraw questions, and unlink) are here, and so are the standing times and their stop window (shown
  * only when [MemberGates.canStand]). [onLink] opens the link screen; [onStanding] opens the series form for a series id
  * (null: a new series).
- * Tags: `member-page`, `member-error`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
+ * Tags: `member-page`, `member-error`, `member-retry`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
  * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
  * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-standing` (see [StandingSection]), `section-upcoming`,
  * `upcoming-day-<date>`, `upcoming-empty`, `appt-row-<id>`, `member-book`.
@@ -73,8 +74,11 @@ fun MemberPageScreen(
         val member = state.member
         val gates = state.gates
         if (error != null) {
+            // A failed read after a good one keeps the sections below; the banner offers another try.
             Banner(resolveError(error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error"))
-        } else if (member != null && gates != null) {
+            OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.reload() } }, modifier = Modifier.testTag("member-retry"))
+        }
+        if (member != null && gates != null) {
             StateSection(member)
             PackagesSection(
                 member, state.packages, gates,

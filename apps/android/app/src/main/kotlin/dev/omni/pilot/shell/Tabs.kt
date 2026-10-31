@@ -123,6 +123,14 @@ fun NavController.openAppointment(id: String) {
  */
 fun NavController.openMember(id: String) {
     openTab(Tab.Appointments)
+    pushMember(id)
+}
+
+/**
+ * Pushes one member's page on top of the stack. A second call for the page already on top (a double tap on the partner
+ * link) does nothing.
+ */
+fun NavController.pushMember(id: String) {
     val top = currentBackStackEntry
     if (top?.destination?.route == MEMBER && top.arguments?.getString("id") == id) return
     navigate("appointments/member/${android.net.Uri.encode(id)}")
@@ -301,7 +309,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     MemberPageScreen(
                         vm,
                         onOpenAppointment = { apptId -> nav.navigate("appointments/${android.net.Uri.encode(apptId)}") },
-                        onOpenMember = { memberId -> nav.navigate("appointments/member/${android.net.Uri.encode(memberId)}") },
+                        onOpenMember = { memberId -> nav.pushMember(memberId) },
                         onBook = { nav.navigate(bookForMember(id)) },
                         onLink = { nav.navigate("appointments/link/${android.net.Uri.encode(id)}") },
                         onStanding = { seriesId ->

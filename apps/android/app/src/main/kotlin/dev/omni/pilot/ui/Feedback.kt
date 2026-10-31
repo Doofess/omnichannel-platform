@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.Strings
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
  * it returns to). Holds a string key, so the words follow the language when shown.
  */
 object Feedback {
+    // A note equal to the one on show must still be a new value, or a StateFlow drops it and the timer does not restart.
+    private val seq = AtomicLong()
     private val _note = MutableStateFlow<FeedbackNote?>(null)
 
     /** The note on show, with its arguments and lines. */
@@ -34,7 +37,7 @@ object Feedback {
      * the language at that moment.
      */
     fun show(key: String, args: Map<String, Any> = emptyMap(), lines: List<FeedbackLine> = emptyList()) {
-        _note.value = FeedbackNote(key, args, lines)
+        _note.value = FeedbackNote(key, args, lines, seq.incrementAndGet())
         _message.value = key
     }
 
@@ -47,7 +50,8 @@ object Feedback {
 /** One extra line under the note: a string key and its arguments. */
 data class FeedbackLine(val key: String, val args: Map<String, Any> = emptyMap())
 
-data class FeedbackNote(val key: String, val args: Map<String, Any>, val lines: List<FeedbackLine>)
+/** [seq] is different for every [Feedback.show], so two equal notes in a row are two events. */
+data class FeedbackNote(val key: String, val args: Map<String, Any>, val lines: List<FeedbackLine>, val seq: Long = 0)
 
 private const val SHOWN_MS = 4_000L
 

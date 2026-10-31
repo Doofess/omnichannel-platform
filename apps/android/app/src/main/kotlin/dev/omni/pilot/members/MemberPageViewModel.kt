@@ -224,7 +224,7 @@ class MemberPageViewModel(
         val member = _state.value.member ?: return
         val (providers, failure) = readProviders("trainer")
         if (_window.value != null) return
-        val model = ReassignModel(api, acting, scope, { _state.value.member ?: member }, providers, ::reload)
+        val model = ReassignModel(api, acting, scope, { _state.value.member ?: member }, providers, ::reload, readProviders = { providersOf("trainer") })
         failure?.let(model::showError)
         _window.value = PackageWindow.Reassign(model)
     }
@@ -235,7 +235,7 @@ class MemberPageViewModel(
         val member = _state.value.member ?: return
         val (providers, failure) = readProviders("consultant")
         if (_window.value != null) return
-        val model = ConsultantModel(api, acting, scope, { _state.value.member ?: member }, providers, ::reload)
+        val model = ConsultantModel(api, acting, scope, { _state.value.member ?: member }, providers, ::reload, readProviders = { providersOf("consultant") })
         failure?.let(model::showError)
         _window.value = PackageWindow.Consultant(model)
     }
@@ -265,9 +265,11 @@ class MemberPageViewModel(
         _window.value = PackageWindow.Stop(model)
     }
 
+    private suspend fun providersOf(kind: String): List<Provider> = api.providers(acting.branchId, role, kind = kind)
+
     private suspend fun readProviders(kind: String): Pair<List<Provider>, String?> =
         try {
-            api.providers(acting.branchId, role, kind = kind) to null
+            providersOf(kind) to null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

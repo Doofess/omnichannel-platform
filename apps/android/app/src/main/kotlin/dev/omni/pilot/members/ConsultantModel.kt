@@ -21,10 +21,11 @@ class ConsultantModel(
     private val acting: ActingContext,
     scope: CoroutineScope,
     member: () -> Member,
-    private val providers: List<Provider>,
+    providers: List<Provider>,
     onConflict: suspend () -> Boolean,
     newKey: () -> String = defaultKey,
-) : AssignModel(scope, member, onConflict, newKey) {
+    readProviders: (suspend () -> List<Provider>)? = null,
+) : AssignModel(scope, member, providers, onConflict, newKey, readProviders) {
     val consultants: List<Provider>
         get() = candidates(providers, ProviderProviderProfileKind.CONSULTANT, member().assigned_consultant?.staff_id)
 

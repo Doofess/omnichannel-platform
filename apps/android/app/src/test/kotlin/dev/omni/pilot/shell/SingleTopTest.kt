@@ -66,8 +66,16 @@ class SingleTopTest {
 
     @Test fun `a partner link still pushes the other member's page`() {
         val nav = host()
-        rule.runOnUiThread { nav.openMember("m1"); nav.navigate("appointments/member/m2") }
+        rule.runOnUiThread { nav.openMember("m1"); nav.pushMember("m2") }
         rule.waitForIdle()
         assertEquals(2, nav.count(MEMBER))
+    }
+
+    @Test fun `a double tap on the partner link pushes the partner page once`() {
+        val nav = host()
+        rule.runOnUiThread { nav.openMember("m1"); nav.pushMember("m2"); nav.pushMember("m2") }
+        rule.waitForIdle()
+        assertEquals(2, nav.count(MEMBER))
+        assertEquals("m2", nav.currentBackStackEntry!!.arguments?.getString("id"))
     }
 }

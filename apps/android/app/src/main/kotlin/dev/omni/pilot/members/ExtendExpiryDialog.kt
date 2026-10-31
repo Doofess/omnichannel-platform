@@ -60,6 +60,7 @@ fun ExtendExpiryDialog(model: ExtendExpiryModel, onDone: () -> Unit, onDismiss: 
                 onValueChange = model::setReason,
                 label = str(K.APPOINTMENTS_REASON),
                 error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
+                multiline = true, maxLength = 500,
                 modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("extend-reason"),
             )
             OmniButton(
