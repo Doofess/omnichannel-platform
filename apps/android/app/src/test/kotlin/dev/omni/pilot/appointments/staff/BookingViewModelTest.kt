@@ -563,4 +563,32 @@ class BookingViewModelTest {
         assertEquals(ConfirmStep.Summary, vm.state.value.confirm)
         assertEquals("PARTNER_NO_CREDIT", vm.state.value.error)
     }
+
+    @Test fun `a dropped member who fits again is restored with no dropped line`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        assertNull(vm.state.value.member)
+        assertEquals("booking.memberNotCouple", vm.state.value.droppedReason)
+        vm.setType("t1")
+        val s = vm.state.value
+        assertEquals("m1", s.member?.id)
+        assertNull(s.dropped)
+        assertNull(s.droppedReason)
+    }
+
+    @Test fun `a dropped member stays dropped while they still do not fit`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        vm.setProvider("s2")
+        val s = vm.state.value
+        assertNull(s.member)
+        assertEquals("m1", s.dropped?.id)
+        assertEquals("booking.memberNotCouple", s.droppedReason)
+    }
 }

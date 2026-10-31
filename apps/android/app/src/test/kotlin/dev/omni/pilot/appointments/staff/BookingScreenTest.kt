@@ -239,4 +239,19 @@ class BookingScreenTest {
         rule.waitUntil(5_000) { exists("book-sessions-left") && exists("member-picked") }
         rule.onNodeWithTag("book-sessions-left").assertTextEquals(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 2))
     }
+
+    @Test fun `going back to the solo type restores the dropped member and removes the line`() {
+        serveCouples(unlinked, linked)
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m2") }
+        rule.onNodeWithTag("member-m2").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        rule.onNodeWithTag("book-type-t3").performClick()
+        rule.waitUntil(5_000) { exists("booking-member-dropped") }
+        rule.onNodeWithTag("book-type-t1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        assertTrue(!exists("booking-member-dropped"))
+        rule.onNode(hasTestTag("member-picked-name") and hasAnyChild(hasText("Ron"))).assertExists()
+    }
 }

@@ -276,8 +276,13 @@ class BookingViewModel(
         resetExtras()
         _state.update { cur ->
             val next = update(cur).copy(chosen = null, confirm = null, error = null)
-            val m = next.member
-            if (m != null && !fits(m, next)) next.copy(member = null, dropped = m) else next
+            // A pick that no longer fits is dropped; a dropped one that fits again is put back (BookingForm.tsx:179-180).
+            val m = next.member ?: next.dropped
+            when {
+                m == null -> next
+                fits(m, next) -> next.copy(member = m, dropped = null)
+                else -> next.copy(member = null, dropped = m)
+            }
         }
         refreshResults()
         readTimes()
