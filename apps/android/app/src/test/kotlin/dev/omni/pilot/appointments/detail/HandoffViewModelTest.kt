@@ -16,9 +16,6 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.ui.Feedback
 import java.time.Instant
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineStart
@@ -26,6 +23,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals

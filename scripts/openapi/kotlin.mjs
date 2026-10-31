@@ -98,8 +98,18 @@ export function generate(spec) {
     files.set(name, header(body) + body);
   };
 
-  const emitEnum = (name, values, open) => {
-    if (files.has(name)) return name;
+  // Where each emitted enum came from, so a second enum under the same name is compared, not skipped.
+  const enumSources = new Map();
+  const emitEnum = (name, values, open, source) => {
+    const seen = enumSources.get(name);
+    if (seen) {
+      if (seen.open !== open || JSON.stringify(seen.values) !== JSON.stringify(values)) {
+        throw new Error(`enum name clash: ${name} from ${seen.source} (${seen.values.join(', ')}) and from ${source} (${values.join(', ')}) differ`);
+      }
+      return name;
+    }
+    if (files.has(name)) throw new Error(`Kotlin name collision: ${name} (enum from ${source})`);
+    enumSources.set(name, { values, open, source });
     if (open) {
       const consts = values.map((v) => `        val ${upperSnake(v)} = ${name}("${v}")`).join('\n');
       add(
@@ -135,7 +145,7 @@ export function generate(spec) {
     if (schema.enum && schema.type === 'string') {
       const name = enumNames.get(`${parent}|${prop}`);
       if (!name) throw new Error(`no enum name for ${parent}.${prop}`);
-      return { type: emitEnum(name, schema.enum, schema['x-open-enum'] === true), nullable: false };
+      return { type: emitEnum(name, schema.enum, schema['x-open-enum'] === true, `${parent}.${prop}`), nullable: false };
     }
     switch (schema.type) {
       case 'string':
@@ -201,7 +211,7 @@ export function generate(spec) {
       const discriminator = having.length === members.length && consts.length === members.length;
       const everywhere = discriminator || (having.length === members.length && members.every((m) => (m.required ?? []).includes(p)));
       let type = 'String';
-      if (consts.length === having.length && consts.length > 0) type = emitEnum(enumNames.get(`${name}|${p}`), consts, true);
+      if (consts.length === having.length && consts.length > 0) type = emitEnum(enumNames.get(`${name}|${p}`), consts, true, `${name}.${p}`);
       return { name: p, type, nullable: !everywhere, optional: !everywhere };
     });
     add(name, classSource(name, fields));
@@ -224,7 +234,7 @@ export function generate(spec) {
 
   for (const n of names) {
     const s = schemas[n];
-    if (isEnumComponent(s)) emitEnum(n, s.enum, s['x-open-enum'] === true);
+    if (isEnumComponent(s)) emitEnum(n, s.enum, s['x-open-enum'] === true, `component ${n}`);
     else if (mergedUnions.has(n)) emitMerged(n, mergedUnions.get(n));
     else if (objectUnions.has(n)) emitObjectUnion(n, objectUnions.get(n));
     else if (s.type === 'object') emitClass(n, s);

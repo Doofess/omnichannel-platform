@@ -59,9 +59,10 @@ private const val PANEL_BLUR_ALPHA = 0.82f
 internal const val SCRIM_ALPHA = 0.4f
 
 /**
- * A pop-up window centred on the screen (D236): a scrim ([SCRIM_ALPHA]) that closes it, a panel at most 480 dp wide and 90% of the
- * height, a title and a close button. While [dismissEnabled] is false, or [canDismiss] (asked at event time) returns false (a write is out) the scrim, system Back and the close
- * cross do nothing. In Blur mode the window blurs what is behind it (API 31+).
+ * A pop-up window centred on the screen (D236): a scrim ([SCRIM_ALPHA]) that closes it, a panel at most 480 dp wide
+ * and 90% of the height, a title and a close button. While [dismissEnabled] is false, or [canDismiss] (asked at event
+ * time) returns false (a write is out), the scrim, system Back and the close cross do nothing. In Blur mode the window
+ * blurs what is behind it (API 31+).
  */
 @Composable
 fun OmniDialog(

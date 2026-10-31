@@ -490,7 +490,7 @@ class AppointmentsNavigationTest {
 
     private fun memberModels(s: AppServices) = s.retainedKeys().filter { ":memberPage:" in it }
 
-    @Test fun `a role switch releases the member page model of the saved Appointments stack by the time the tab shows its root`() {
+    @Test fun `a role switch releases the member page model of the saved Appointments stack at the switch`() {
         val (_, s) = staffEnv("manager", "trainer")
         runBlocking { s.prefs.setActingRole(ActingRole.manager) }
         openMemberPage(s)
@@ -500,10 +500,11 @@ class AppointmentsNavigationTest {
         // The page is only saved now, so it keeps its model.
         assertEquals("a saved entry keeps its model", 1, memberModels(s).size)
         runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
-        // The saved stack is cleared for good, but its models go only when the tab is next shown (observed: not at the switch).
+        // The saved stack is cleared for good, and its models go at the switch, while the Account tab is still on show.
+        rule.waitUntil(5_000) { memberModels(s).isEmpty() }
+        assertTrue("the Account tab stays on show", exists("sign-out"))
         rule.onNodeWithTag("tab-appointments").performClick()
         rule.waitUntil(5_000) { exists("staff-calendar") && !exists("member-page") }
-        rule.waitUntil(5_000) { memberModels(s).isEmpty() }
     }
 
     @Test fun `a role switch released while the member page is on show drops its model too`() {

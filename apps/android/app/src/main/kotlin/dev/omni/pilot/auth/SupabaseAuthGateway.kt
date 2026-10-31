@@ -9,11 +9,11 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.status.SessionSource
 import io.github.jan.supabase.auth.status.SessionStatus as KitStatus
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
 
 /** [AuthGateway] over supabase-kt 3.8.0. Links are parsed here (the kit serves one host only) and then exchanged or imported. */
 class SupabaseAuthGateway(private val client: SupabaseClient) : AuthGateway {

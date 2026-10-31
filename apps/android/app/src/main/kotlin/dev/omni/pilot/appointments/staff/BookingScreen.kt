@@ -30,6 +30,7 @@ import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
@@ -37,7 +38,6 @@ import dev.omni.pilot.calendar.weekTitle
 import dev.omni.pilot.members.ConsultantDialog
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.formFor
@@ -51,6 +51,7 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
@@ -111,15 +112,10 @@ private fun ConsultantPart(vm: BookingViewModel, state: BookingState, scope: Cor
     )
 }
 
-private val LRI = 0x2066.toChar().toString()
-private val PDI = 0x2069.toChar().toString()
-
-private fun AppointmentType.label(he: Boolean): String = if (he) name_he else (name_en ?: name_he)
-
 @Composable
 private fun TypeChips(types: List<AppointmentType>, selected: String?, onPick: (String) -> Unit) {
     val c = LocalOmniColors.current
-    val he = LocalStrings.current.lang == Lang.he
+    val lang = LocalStrings.current.lang
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         for (t in types) {
             val on = t.id == selected
@@ -132,7 +128,7 @@ private fun TypeChips(types: List<AppointmentType>, selected: String?, onPick: (
                 border = BorderStroke(2.dp, if (on) c.text else c.border),
             ) {
                 Text(
-                    (if (on) "✓ " else "") + t.label(he),
+                    (if (on) "✓ " else "") + typeName(lang, t.name_he, t.name_en),
                     color = if (on) c.onAccent else c.text,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -242,7 +238,7 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
                     Text(
                         str(
                             K.APPOINTMENTS_BOOK_SUMMARY_STAFF,
-                            "type" to type.label(ctx.lang == Lang.he),
+                            "type" to typeName(ctx.lang, type.name_he, type.name_en),
                             "name" to (state.pickedName ?: member.display_name),
                             "trainer" to (state.provider?.display_name ?: ""),
                             "day" to dateText(JerusalemTime.localDate(chosen.starts_at)),
@@ -264,7 +260,7 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (x in step.conflicts) {
                         Text(
-                            dateText(JerusalemTime.localDate(x.starts_at)) + " " + LRI + JerusalemTime.formatRange(x.starts_at, x.ends_at) + PDI,
+                            dateText(JerusalemTime.localDate(x.starts_at)) + " " + isolate(JerusalemTime.formatRange(x.starts_at, x.ends_at)),
                             color = c.text,
                             modifier = Modifier.testTag("overlap-conflict"),
                         )

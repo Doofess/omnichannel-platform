@@ -178,6 +178,7 @@ class CoupleRequestsViewModelTest {
                 } else {
                     m.confirm("r1")
                 }
+                // The raw code, not a reception key: the card maps a code to its text, and these three must not map to the reception copy.
                 assertEquals("$status decline=$decline", code, m.state.value.errors["r1"])
             }
         }

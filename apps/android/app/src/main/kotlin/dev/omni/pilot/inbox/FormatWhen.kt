@@ -1,14 +1,13 @@
 package dev.omni.pilot.inbox
 
 import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.ui.isolate
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val BRANCH_ZONE: ZoneId = ZoneId.of("Asia/Jerusalem")
-private val LRI = 0x2066.toChar().toString()
-private val PDI = 0x2069.toChar().toString()
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
 
 /**
@@ -19,7 +18,7 @@ fun formatWhen(iso: String, lang: Lang): String =
     try {
         val at = Instant.parse(iso).atZone(BRANCH_ZONE)
         val day = DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag(if (lang == Lang.he) "he-IL" else "en-GB")).format(at)
-        "$day, $LRI${TIME.format(at)}$PDI"
+        "$day, ${isolate(TIME.format(at))}"
     } catch (_: java.time.format.DateTimeParseException) {
         iso
     }

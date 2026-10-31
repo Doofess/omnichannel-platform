@@ -1,0 +1,54 @@
+package dev.omni.pilot.members
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+
+/**
+ * The add or extend window that [vm] holds open, shown over the page whatever the page itself shows: a refresh that fails
+ * and swaps the page for its error banner leaves the window and its input alone. The extend window closes once a reload
+ * no longer has its package.
+ */
+@Composable
+fun PackageWindows(vm: MemberPageViewModel) {
+    val window by vm.packageWindow.collectAsState()
+    val state by vm.state.collectAsState()
+    val close = vm::closePackageWindow
+    when (val w = window) {
+        is PackageWindow.Add -> {
+            val member = state.member
+            if (member != null) AddPackageDialog(w.model, member, onDone = close, onDismiss = close)
+        }
+        is PackageWindow.Extend -> {
+            // Reading state.packages here is what makes this recompose on every reload; the model finds its package by id.
+            ClosesWhenGone(state.packages == null || w.model.gone, close) { ExtendExpiryDialog(w.model, onDone = close, onDismiss = close) }
+        }
+        is PackageWindow.Reassign -> {
+            val member = state.member
+            if (member != null) ReassignDialog(w.model, member, onDone = close, onDismiss = close)
+        }
+        is PackageWindow.Consultant -> ConsultantDialog(w.model, onDone = close, onDismiss = close)
+        is PackageWindow.Answer -> {
+            // The model reads the page's member, so reading state.member here recomposes on every reload.
+            val member = state.member
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) RequestAnswerDialog(w.model, member, onDone = close, onDismiss = close) }
+        }
+        is PackageWindow.Unlink -> {
+            val member = state.member
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) UnlinkDialog(w.model, member, onDone = close, onDismiss = close) }
+        }
+        is PackageWindow.Stop -> {
+            // The model reads the page's series list, so reading state.standing here recomposes on every reload.
+            ClosesWhenGone(state.standing == null || w.model.gone, close) { StopSeriesDialog(w.model, onDone = close, onDismiss = close) }
+        }
+        null -> {}
+    }
+}
+
+/** Shows [content] unless [gone], and calls [close] once it is: a window whose subject the page no longer has closes itself. */
+@Composable
+private fun ClosesWhenGone(gone: Boolean, close: () -> Unit, content: @Composable () -> Unit) {
+    LaunchedEffect(gone) { if (gone) close() }
+    if (!gone) content()
+}

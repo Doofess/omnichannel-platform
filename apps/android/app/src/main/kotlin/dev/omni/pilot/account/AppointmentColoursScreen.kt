@@ -2,11 +2,11 @@ package dev.omni.pilot.account
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,14 +20,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.AppointmentColourSource
 import dev.omni.pilot.api.model.AppointmentTypeKind
-import dev.omni.pilot.api.model.TypeColour
 import dev.omni.pilot.appointments.ColourDot
 import dev.omni.pilot.appointments.ColourWindow
 import dev.omni.pilot.appointments.colourNameKey
 import dev.omni.pilot.appointments.defaultColourKey
+import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
@@ -38,8 +37,6 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
-
-private fun typeName(t: TypeColour, lang: Lang): String = if (lang == Lang.en) t.name_en ?: t.name_he else t.name_he
 
 /**
  * One row per appointment type with the viewer's colour; a tap opens the colour window. Tags: `appointment-colours`,
@@ -72,7 +69,7 @@ fun AppointmentColoursScreen(vm: AppointmentColoursViewModel, onBack: () -> Unit
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ColourDot(t.colour.key, "type-colour-dot-$id")
-                    Text(typeName(t, ctx.lang), color = c.text, modifier = Modifier.weight(1f))
+                    Text(typeName(ctx.lang, t.name_he, t.name_en), color = c.text, modifier = Modifier.weight(1f))
                     MutedText(str(colourNameKey(t.colour.key)))
                 }
             }

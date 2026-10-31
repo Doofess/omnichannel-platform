@@ -133,4 +133,20 @@ class DurationDialogTest {
         hold.release()
         rule.waitUntil(5_000) { exists("duration-error") }
     }
+
+    @Test fun `the steppers are disabled while the change is out`() {
+        fake.on("PATCH", path, Answer.ok(appt(version = 4)))
+        val hold = fake.hold("PATCH", path)
+        val m = model()
+        rule.setOmni { DurationDialog(m, onDismiss = {}) }
+        rule.onNodeWithTag("duration-more").performClick()
+        rule.onNodeWithTag("duration-reason").performTextInput("longer")
+        rule.onNodeWithTag("duration-confirm").performClick()
+        rule.waitUntil(5_000) { m.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("duration-more").assertIsNotEnabled()
+        rule.onNodeWithTag("duration-less").assertIsNotEnabled()
+        hold.release()
+        rule.waitUntil(5_000) { m.state.value.done }
+    }
 }

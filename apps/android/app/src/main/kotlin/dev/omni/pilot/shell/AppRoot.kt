@@ -33,10 +33,10 @@ import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
-import dev.omni.pilot.inbox.InboxDetailViewModel
-import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.home.CoupleRequestsViewModel
 import dev.omni.pilot.home.HomeViewModel
+import dev.omni.pilot.inbox.InboxDetailViewModel
+import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.members.LinkPartnerViewModel
 import dev.omni.pilot.members.MemberPageViewModel

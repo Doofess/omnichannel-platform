@@ -58,3 +58,14 @@ test('the package kind, answer, outcome and booked-future enums have specific na
   assert.match(files.get('StopSeriesBody'), /val booked_future: SeriesBookedFuture\? = null,/);
   assert.match(files.get('ChangeSeriesBody'), /val booked_future: SeriesBookedFuture\? = null,/);
 });
+
+test('an inline enum that clashes by name with a component enum throws, naming both, unless the values are identical', () => {
+  const clash = (inline) =>
+    spec({
+      Widget: obj({ mode: { $ref: '#/components/schemas/Mode' } }),
+      Mode: { type: 'string', enum: ['a', 'b'] },
+      Gadget: obj({ mode: { type: 'string', enum: inline } }),
+    });
+  assert.throws(() => generate(clash(['a', 'c'])), /enum name clash: Mode from component Mode \(a, b\) and from Gadget\.mode \(a, c\)/);
+  assert.equal(generate(clash(['a', 'b'])).has('Mode'), true);
+});

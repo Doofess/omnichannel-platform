@@ -3,10 +3,11 @@ package dev.omni.pilot.calendar
 import androidx.compose.runtime.Composable
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.isolate
 import java.time.LocalDate
 
 /** Numbers stay left to right inside right-to-left text. */
-private fun ltr(n: Int) = "\u2066$n\u2069"
+private fun ltr(n: Int) = isolate(n.toString())
 
 /** A date as words ("יום שני, 3 בנובמבר"), never `YYYY-MM-DD` (D237). */
 @Composable

@@ -13,13 +13,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.weekTitle
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
@@ -56,11 +56,10 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
         // Several types: the member picks one first, and the choice stays on show above the times so another can be picked
         // (Expo hides it after a pick, `SelfBooking.tsx:153`, and has no way back).
         if (state.types.size > 1) {
-            val he = ctx.lang == Lang.he
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("type-step")) {
                 MutedText(str(K.APPOINTMENTS_CHOOSE_TYPE))
                 Segmented(
-                    options = state.types.map { it.id to if (he) it.name_he else (it.name_en ?: it.name_he) },
+                    options = state.types.map { it.id to typeName(ctx.lang, it.name_he, it.name_en) },
                     selected = state.type?.id ?: "",
                     onSelect = { id -> scope.launch { vm.pickType(id) } },
                     testTag = "type",
@@ -93,7 +92,7 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
                     Text(
                         str(
                             K.APPOINTMENTS_BOOK_SUMMARY,
-                            "type" to if (ctx.lang == Lang.he) type.name_he else (type.name_en ?: type.name_he),
+                            "type" to typeName(ctx.lang, type.name_he, type.name_en),
                             "trainer" to provider.display_name,
                             "day" to dateText(JerusalemTime.localDate(chosen.starts_at)),
                             "time" to JerusalemTime.formatTime(chosen.starts_at),

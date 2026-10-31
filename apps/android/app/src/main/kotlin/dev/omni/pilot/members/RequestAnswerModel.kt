@@ -57,7 +57,7 @@ class RequestAnswerModel(
     newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val openedId: String? = member().open_couple_request?.id
-    private var lastKnown: MemberOpenCoupleRequest? = member().open_couple_request
+    @Volatile private var lastKnown: MemberOpenCoupleRequest? = member().open_couple_request
 
     private val _state = MutableStateFlow(RequestAnswerState())
     val state: StateFlow<RequestAnswerState> = _state.asStateFlow()
@@ -85,8 +85,11 @@ class RequestAnswerModel(
     /** The member's open request as the page has it now, or null when it is not that request any more. */
     val request: MemberOpenCoupleRequest? get() = member().open_couple_request?.takeIf { it.id == openedId }
 
-    /** The request as last seen: the window keeps naming it after a reload drops it, while it shows why. */
-    val shown: MemberOpenCoupleRequest? get() = (request ?: lastKnown).also { lastKnown = it }
+    /**
+     * The request as last seen: the window keeps naming it after a reload drops it, while it shows why. Reading it writes
+     * nothing (it is read during composition); the copy is kept when the window opens and at each press.
+     */
+    val shown: MemberOpenCoupleRequest? get() = request ?: lastKnown
 
     /**
      * True once the page no longer has the request this window opened on, after a version conflict or a change made
@@ -114,6 +117,7 @@ class RequestAnswerModel(
     private fun prepare(): RequestWrite? {
         val current = member()
         if (_state.value.closed) return null
+        request?.let { lastKnown = it }
         return RequestWrite(current.id, request ?: return null)
     }
 

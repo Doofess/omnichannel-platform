@@ -31,9 +31,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.formFor
@@ -126,12 +126,12 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                 Text(str(K.STANDING_TYPE), color = c.text)
                 if (s.existing != null) {
                     val type = s.chosenType
-                    val name = if (type == null) "" else if (ctx.lang == Lang.he) type.name_he else type.name_en ?: type.name_he
+                    val name = if (type == null) "" else typeName(ctx.lang, type.name_he, type.name_en)
                     Text(name, color = c.text, modifier = Modifier.testTag("series-type-fixed"))
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (t in s.types) {
-                            val name = if (ctx.lang == Lang.he) t.name_he else t.name_en ?: t.name_he
+                            val name = typeName(ctx.lang, t.name_he, t.name_en)
                             ChoiceChip(name, t.id == s.chosenType?.id, "series-type-${t.id}") { vm.setType(t.id) }
                         }
                     }

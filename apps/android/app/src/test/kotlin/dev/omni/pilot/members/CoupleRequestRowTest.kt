@@ -13,11 +13,12 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.calendar.longDate
+import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
-import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.testing.Answer as FakeAnswer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
@@ -32,7 +33,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import dev.omni.pilot.testing.Answer as FakeAnswer
 import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)

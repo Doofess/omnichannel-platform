@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
@@ -20,7 +21,6 @@ import dev.omni.pilot.calendar.weekTitle
 import dev.omni.pilot.members.ProviderChips
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
@@ -31,14 +31,10 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
-private fun MoveMode.title() = if (this == MoveMode.Handoff) K.HANDOFF_ACTION else K.APPOINTMENTS_MOVE_ACTION
-
-private val LRI = 0x2066.toChar().toString()
-private val PDI = 0x2069.toChar().toString()
 
 /**
  * Moves an appointment to another time with the same provider, type and length (port of `MoveForm.tsx`): a week strip, the
@@ -60,7 +56,7 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifi
     LaunchedEffect(state.done) { if (state.done != null) onDone() }
 
     val tag = vm.mode.tag
-    Screen(title = str(vm.mode.title()), modifier = modifier.testTag(tag), clearNote = true) {
+    Screen(title = str(vm.mode.title), modifier = modifier.testTag(tag), clearNote = true) {
         OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("$tag-back"))
         when {
             state.gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("$tag-gone"))
@@ -118,7 +114,7 @@ private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
         error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
         modifier = Modifier.testTag("$tag-reason"),
     )
-    OmniButton(str(vm.mode.title()), onClick = vm::openConfirm, modifier = Modifier.testTag("$tag-open"))
+    OmniButton(str(vm.mode.title), onClick = vm::openConfirm, modifier = Modifier.testTag(vm.mode.openTag))
 }
 
 /** The hand-off's first step: the enabled trainers other than the current one, as radio chips. */
@@ -148,15 +144,15 @@ private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: 
     val tag = vm.mode.tag
     val handoff = vm.mode == MoveMode.Handoff
     when (step) {
-        MoveStep.Summary -> OmniDialog(title = str(vm.mode.title()), onDismiss = vm::dismissConfirm, testTag = "$tag-dialog") {
+        MoveStep.Summary -> OmniDialog(title = str(vm.mode.title), onDismiss = vm::dismissConfirm, testTag = "$tag-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("$tag-dialog-error")) }
                 val appt = state.appt
                 val chosen = state.chosen
                 if (appt != null && chosen != null) {
-                    val type = if (ctx.lang == Lang.en) appt.type.name_en ?: appt.type.name_he else appt.type.name_he
+                    val type = typeName(ctx.lang, appt.type.name_he, appt.type.name_en)
                     val day = dateText(JerusalemTime.localDate(chosen.starts_at))
-                    val time = LRI + JerusalemTime.formatTime(chosen.starts_at) + PDI
+                    val time = isolate(JerusalemTime.formatTime(chosen.starts_at))
                     val summary = if (handoff) {
                         str(
                             K.HANDOFF_SUMMARY,
@@ -186,7 +182,7 @@ private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (x in step.conflicts) {
                         Text(
-                            dateText(JerusalemTime.localDate(x.starts_at)) + " " + LRI + JerusalemTime.formatRange(x.starts_at, x.ends_at) + PDI,
+                            dateText(JerusalemTime.localDate(x.starts_at)) + " " + isolate(JerusalemTime.formatRange(x.starts_at, x.ends_at)),
                             color = c.text,
                             modifier = Modifier.testTag("$tag-overlap-conflict"),
                         )

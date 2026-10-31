@@ -24,6 +24,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
 import java.time.ZoneId
@@ -36,13 +37,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-// Built from code points: lint reads a literal bidi control character in source as spoofing.
-private val LRI = 0x2066.toChar().toString()
-private val PDI = 0x2069.toChar().toString()
-
-/** Text that keeps its left-to-right order inside a right-to-left line (references, numbers, times). */
-private fun isolate(text: String): String = LRI + text + PDI
 
 /** [error] is an [errorRef]. */
 data class DeskPendingState(val busy: Boolean = false, val error: String? = null)

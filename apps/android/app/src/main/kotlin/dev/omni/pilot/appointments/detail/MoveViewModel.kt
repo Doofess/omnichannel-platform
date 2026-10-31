@@ -44,10 +44,17 @@ sealed interface MoveStep {
     data class Overlap(val conflicts: List<OverlapConflict>, val token: String) : MoveStep
 }
 
-/** What the page changes: the time with the same provider, or the provider (a trainer hand-off, D136) at a new time. */
-enum class MoveMode(val tag: String, val action: DetailAction) {
-    Time("move", DetailAction.Move),
-    Handoff("handoff", DetailAction.Handoff),
+/**
+ * What the page changes: the time with the same provider, or the provider (a trainer hand-off, D136) at a new time.
+ * [title] is the string key of the page's title and of its button.
+ */
+enum class MoveMode(val tag: String, val action: DetailAction, val title: String) {
+    Time("move", DetailAction.Move, K.APPOINTMENTS_MOVE_ACTION),
+    Handoff("handoff", DetailAction.Handoff, K.HANDOFF_ACTION),
+    ;
+
+    /** The tag of the button that opens the page (on the appointment) and of the one that opens its confirm window. */
+    val openTag: String get() = "$tag-open"
 }
 
 /**

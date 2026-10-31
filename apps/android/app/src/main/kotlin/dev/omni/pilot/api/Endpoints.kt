@@ -30,8 +30,8 @@ import dev.omni.pilot.api.model.DeviceRegistered
 import dev.omni.pilot.api.model.DeviceRevoked
 import dev.omni.pilot.api.model.DurationBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
-import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.Key
+import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.MemberCoupleRequest
 import dev.omni.pilot.api.model.MoveBody

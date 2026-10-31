@@ -35,11 +35,9 @@ import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.Instant
-
-private val LRI = 0x2066.toChar().toString()
-private val PDI = 0x2069.toChar().toString()
 
 /**
  * The length window (port of `DurationSheet.tsx`, as a centred pop-up): − and + in 15-minute steps between 15 and 240,
@@ -53,16 +51,16 @@ fun DurationDialog(model: DurationModel, onDismiss: () -> Unit) {
     val state by model.state.collectAsState()
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
-    val end = LRI + JerusalemTime.formatTime(Instant.parse(model.startsAt).plusSeconds(state.minutes * 60L).toString()) + PDI
+    val end = isolate(JerusalemTime.formatTime(Instant.parse(model.startsAt).plusSeconds(state.minutes * 60L).toString()))
     val step = state.overlap
     if (step == null) {
         OmniDialog(title = str(K.DURATION_ACTION), onDismiss = onDismiss, dismissEnabled = !state.busy, canDismiss = { !model.state.value.busy }, testTag = "duration-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("duration-error")) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Stepper("−", str(K.STANDING_MINUTES_LESS), state.minutes > Standing.MIN_MINUTES, "duration-less", model::less)
+                    Stepper("−", str(K.STANDING_MINUTES_LESS), state.minutes > Standing.MIN_MINUTES && !state.busy, "duration-less", model::less)
                     Text(str(K.STANDING_SLOT_MINUTES, "n" to state.minutes), color = c.text, modifier = Modifier.testTag("duration-value"))
-                    Stepper("+", str(K.STANDING_MINUTES_MORE), state.minutes < Standing.MAX_MINUTES, "duration-more", model::more)
+                    Stepper("+", str(K.STANDING_MINUTES_MORE), state.minutes < Standing.MAX_MINUTES && !state.busy, "duration-more", model::more)
                 }
                 Text(str(K.DURATION_NEW_END, "time" to end), color = c.text, modifier = Modifier.testTag("duration-end"))
                 OmniTextField(
@@ -85,7 +83,7 @@ fun DurationDialog(model: DurationModel, onDismiss: () -> Unit) {
                 Text(str(K.APPOINTMENTS_OVERLAP_BODY), color = c.text)
                 for (x in step.conflicts) {
                     Text(
-                        dateText(JerusalemTime.localDate(x.starts_at)) + " " + LRI + JerusalemTime.formatRange(x.starts_at, x.ends_at) + PDI,
+                        dateText(JerusalemTime.localDate(x.starts_at)) + " " + isolate(JerusalemTime.formatRange(x.starts_at, x.ends_at)),
                         color = c.text, modifier = Modifier.testTag("duration-overlap-conflict"),
                     )
                 }

@@ -150,7 +150,6 @@ class MemberPageViewModel(
         }
     }
 
-
     /**
      * Reads the assigned trainer's enabled trainer profile and its standing series. A failure does not fail the page: it is
      * kept in [StandingState.error] and the last good list stays.

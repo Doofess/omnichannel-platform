@@ -1,16 +1,14 @@
 package dev.omni.pilot.appointments.detail
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +19,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -29,14 +29,14 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Appointment
-import dev.omni.pilot.api.model.AppointmentProviderKind
-import dev.omni.pilot.api.model.AppointmentCreditSource
 import dev.omni.pilot.api.model.AppointmentColourSource
+import dev.omni.pilot.api.model.AppointmentCreditSource
+import dev.omni.pilot.api.model.AppointmentProviderKind
 import dev.omni.pilot.appointments.ColourBar
 import dev.omni.pilot.appointments.ColourDot
 import dev.omni.pilot.appointments.ColourWindow
-import dev.omni.pilot.appointments.colourNameKey
 import dev.omni.pilot.appointments.blockLook
+import dev.omni.pilot.appointments.colourNameKey
 import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.dateText
@@ -68,9 +68,9 @@ fun AppointmentDetailScreen(
     vm: AppointmentDetailViewModel,
     onMove: (String) -> Unit,
     onBack: () -> Unit,
+    onHandoff: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenMember: (String) -> Unit = {},
-    onHandoff: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val extras by vm.extras.collectAsState()
@@ -232,11 +232,11 @@ private fun Body(
             }
             DetailAction.Move -> OmniButton(
                 str(K.APPOINTMENTS_MOVE_ACTION), onClick = { onMove(appt.id) }, variant = ButtonVariant.Secondary,
-                modifier = Modifier.testTag("move-open"),
+                modifier = Modifier.testTag(MoveMode.Time.openTag),
             )
             DetailAction.Handoff -> OmniButton(
                 str(K.HANDOFF_ACTION), onClick = { onHandoff(appt.id) }, variant = ButtonVariant.Secondary,
-                modifier = Modifier.testTag("handoff-open"),
+                modifier = Modifier.testTag(MoveMode.Handoff.openTag),
             )
             DetailAction.Duration -> OmniButton(
                 str(K.DURATION_ACTION), onClick = vm::openDuration, variant = ButtonVariant.Secondary,

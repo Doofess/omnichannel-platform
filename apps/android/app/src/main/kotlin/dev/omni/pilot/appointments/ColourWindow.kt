@@ -30,11 +30,11 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.Palette
-import dev.omni.pilot.ui.theme.Tokens
+import dev.omni.pilot.ui.theme.isDarkTheme
 
 /** The swatch of [key] for the current light or dark theme. */
 @Composable
-internal fun swatchOf(key: Key): Color = Palette.swatch(key.value, dark = LocalOmniColors.current.bg == Tokens.dark.bg)
+internal fun swatchOf(key: Key): Color = Palette.swatch(key.value, dark = isDarkTheme())
 
 /**
  * The private colour window (port of `ColourSheet.tsx`, as a centred pop-up). [selected] is the viewer's own pick, null

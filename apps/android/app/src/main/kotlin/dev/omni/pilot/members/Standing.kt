@@ -9,6 +9,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.formFor
+import dev.omni.pilot.ui.isolate
 import java.time.LocalDate
 
 /**
@@ -53,9 +54,9 @@ object Standing {
     private fun dateWords(d: LocalDate, ctx: StringContext): String = Strings.t(
         K.CALENDAR_LONG_DATE, ctx,
         mapOf(
-            "day" to "\u2066${d.dayOfMonth}\u2069",
+            "day" to isolate(d.dayOfMonth.toString()),
             "month" to Strings.t("calendar.month.${d.monthValue}", ctx),
-            "year" to "\u2066${d.year}\u2069",
+            "year" to isolate(d.year.toString()),
         ),
     )
 

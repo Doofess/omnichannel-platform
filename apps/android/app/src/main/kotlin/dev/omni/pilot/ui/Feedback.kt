@@ -83,10 +83,12 @@ fun FeedbackHost(modifier: Modifier = Modifier) {
         if (note != null) {
             delay(SHOWN_MS)
             Feedback.clear()
+        } else {
+            // No note: nothing is drawn, so nothing is to be kept clear of (an effect, not composition, writes the height).
+            Feedback.setHeight(0)
         }
     }
     DisposableEffect(Unit) { onDispose { Feedback.setHeight(0) } }
-    if (note == null) Feedback.setHeight(0)
     note?.let { n ->
         val text = (listOf(Strings.t(n.key, ctx, n.args)) + n.lines.map { Strings.t(it.key, ctx, it.args) }).joinToString("\n")
         Box(Modifier.onSizeChanged { Feedback.setHeight(it.height) }) {

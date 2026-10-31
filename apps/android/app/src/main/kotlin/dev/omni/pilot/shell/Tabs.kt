@@ -101,8 +101,10 @@ private fun Tab.icon(): ImageVector = when (this) {
 
 private const val INBOX_DETAIL = "inbox/{id}"
 
-// The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
+// The Account tab's page.
 const val COLOURS = "account/colours"
+
+// The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
 const val APPOINTMENTS = "appointments"
 const val APPOINTMENT = "appointments/{id}"
 const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
@@ -139,6 +141,15 @@ private class EntryModels(private val services: AppServices) : ViewModel() {
 private fun <T : Any> NavBackStackEntry.retainedModel(services: AppServices, key: String, make: () -> T): T {
     val owner = viewModel<EntryModels>(this, factory = viewModelFactory { initializer { EntryModels(services) } })
     return remember(key) { owner.hold(key, make) }
+}
+
+/** The names of the models that a back stack entry of the Appointments tab holds (see [retainedModel]). */
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "seriesForm", "linkPartner", "booking", "move", "handoff")
+
+/** The keys among [keys] that the Appointments tab's entries built while [old] was the acting role. */
+private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
+    STACK_MODELS.any { key.startsWith("Home:$it:${old.wire}:") || key == "Home:$it:${old.wire}" } ||
+        (old == ActingRole.member && key.startsWith("Home:selfBooking:"))
 }
 
 /**
@@ -248,12 +259,16 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     LaunchedEffect(account) {
         var previous: ActingRole? = null
         account.role.map { resolveActingRole(currentRoles, it) }.distinctUntilChanged().collect { next ->
-            if (previous != null && next != previous) {
+            val old = previous
+            if (old != null && next != old) {
                 // The saved stack of the tab, and, should the tab be on show, its pages above the root.
                 nav.clearBackStack(Tab.Appointments.key)
                 if (nav.currentDestination?.route?.startsWith("appointments") == true) {
                     nav.popBackStack(Tab.Appointments.key, inclusive = false)
                 }
+                // The cleared entries never clear their own stores (their tab is not on show), so release their models now,
+                // not when the tab is next shown.
+                services.release(stackKeysOf(services.retainedKeys(), old))
             }
             previous = next
         }

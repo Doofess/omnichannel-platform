@@ -19,12 +19,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.appointments.AppointmentRow
-import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.calendar.dateText
-import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.calendar.groupByDay
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
@@ -41,17 +41,17 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 /**
- * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
- * upcoming appointments, then Book. A failed read shows [Banner] `member-error` with Retry (`member-retry`); the sections of
- * the last good read stay below it, and a first read that failed shows the banner alone. The credit section
- * (packages, with the add and extend windows), the trainer and consultant windows and the partner windows (the request
- * row's answer and withdraw questions, and unlink) are here, and so are the standing times and their stop window (shown
- * only when [MemberGates.canStand]). [onLink] opens the link screen; [onStanding] opens the series form for a series id
- * (null: a new series).
- * Tags: `member-page`, `member-error`, `member-retry`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
- * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
- * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-standing` (see [StandingSection]), `section-upcoming`,
- * `upcoming-day-<date>`, `upcoming-empty`, `appt-row-<id>`, `member-book`.
+ * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, packages, trainer (and consultant), partner,
+ * standing times (only when [MemberGates.canStand]), upcoming appointments, then Book. A failed read shows [Banner]
+ * `member-error` with Retry (`member-retry`); the sections of the last good read stay below it, and a first read that
+ * failed shows the banner alone. Every window the page opens (add and extend package, change trainer, change consultant,
+ * answer a partner request, unlink, stop a series) is shown by [PackageWindows]. [onLink] opens the link screen;
+ * [onStanding] opens the series form for a series id (null: a new series).
+ * Tags: `member-page`, `member-error`, `member-retry`, `section-state`, `member-phone`, `member-inactive`,
+ * `member-expires`, `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`,
+ * `section-partner`, `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`,
+ * `section-standing` (see [StandingSection]), `section-upcoming`, `upcoming-day-<date>`, `upcoming-empty`,
+ * `appt-row-<id>`, `member-book`.
  */
 @Composable
 fun MemberPageScreen(
