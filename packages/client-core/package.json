@@ -12,6 +12,8 @@
     "./group": "./src/group.ts",
     "./month": "./src/month.ts",
     "./slots": "./src/slots.ts",
+    "./standing": "./src/standing.ts",
+    "./parseMapsLink": "./src/parseMapsLink.ts",
     "./theme": "./src/theme.ts"
   },
   "dependencies": {

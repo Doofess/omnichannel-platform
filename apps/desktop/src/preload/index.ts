@@ -61,6 +61,19 @@ const bridge: DesktopBridge = {
     onOpen: (cb) => subscribe(CHANNELS.inboxOpen, (p): p is string | null => p === null || typeof p === 'string', cb),
     unreadCount: () => invoke(CHANNELS.inboxUnreadCount),
   },
+  media: {
+    image: (url) => invoke(CHANNELS.mediaImage, url),
+    file: (url) => invoke(CHANNELS.mediaFile, url),
+    choose: (kind) => invoke(CHANNELS.mediaChoose, kind),
+    fromBytes: (kind, bytes) => invoke(CHANNELS.mediaFromBytes, kind, bytes),
+    upload: (token, purpose, role) => invoke(CHANNELS.mediaUpload, token, purpose, role),
+    discard: async (token) => {
+      await invoke(CHANNELS.mediaDiscard, token).catch(() => {});
+    },
+  },
+  map: {
+    tile: (z, x, y) => invoke(CHANNELS.mapTile, z, x, y),
+  },
   activity: () => {
     const now = Date.now();
     if (now - lastActivityPing < ACTIVITY_THROTTLE_MS) return;

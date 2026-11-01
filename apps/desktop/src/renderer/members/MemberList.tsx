@@ -1,0 +1,173 @@
+import type { Member } from '@omni/api-contract';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { failureOf, useFailureText, type Failure } from '../app/failure';
+import { useT } from '../app/Providers';
+import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
+import { Spinner } from '../ui/Spinner';
+import { fetchMembers } from '../appointments/api';
+import type { ActingRole } from './api';
+
+const DEBOUNCE_MS = 250;
+
+/**
+ * The members list (phone `MembersScreen`). A trainer's list opens narrowed to their own trainees with a switch for
+ * everyone; every other role lists everyone. The typed text is sent 250 ms after the last key. Arrow keys move,
+ * Enter opens; an inactive member is listed and marked (D098) and can still be opened.
+ */
+export function MemberList({
+  branchId,
+  role,
+  ownStaffId,
+  selectedId,
+  fresh,
+  onPick,
+}: {
+  branchId: string;
+  role: ActingRole;
+  ownStaffId: string | null | undefined;
+  selectedId: string | null;
+  /** The member as the page beside the list last read it; its row is replaced so a write shows at once. */
+  fresh?: Member | null | undefined;
+  onPick: (member: Member) => void;
+}) {
+  const t = useT();
+  const failureText = useFailureText();
+  const listId = useId();
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  const [all, setAll] = useState(false);
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [paging, setPaging] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const [active, setActive] = useState(-1);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(text.trim()), DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [text]);
+
+  // A trainer sees their trainees until All is on; with no own staff id yet there is nothing to ask for.
+  const narrowed = role === 'trainer' && !all;
+  const trainerId = narrowed ? (ownStaffId ?? null) : null;
+  const waiting = narrowed && trainerId === null;
+
+  const query = { ...(trainerId ? { assigned_trainer_id: trainerId } : {}), ...(search ? { search } : {}) };
+  const queryKey = JSON.stringify(query);
+
+  useEffect(() => {
+    if (waiting) return;
+    const mine = ++seq.current;
+    setFailure(null);
+    setPaging(false);
+    void fetchMembers(branchId, role, query).then((r) => {
+      if (mine !== seq.current) return;
+      setFailure(failureOf(r));
+      setMembers(r.ok ? r.data.data : []);
+      setNext(r.ok && r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
+      setActive(-1);
+    });
+    return () => {
+      seq.current += 1;
+    };
+  }, [branchId, role, queryKey, waiting]);
+
+  // A newer read of one member replaces its row; whether it still belongs in the query is settled by the next read.
+  useEffect(() => {
+    if (!fresh) return;
+    setMembers((prev) => (prev?.some((m) => m.id === fresh.id) ? prev.map((m) => (m.id === fresh.id ? fresh : m)) : prev));
+  }, [fresh]);
+
+  // The next page of the same query; a changed query bumps seq, so a late page is dropped.
+  const loadMore = async () => {
+    if (!next) return;
+    const mine = ++seq.current;
+    setPaging(true);
+    const r = await fetchMembers(branchId, role, { ...query, cursor: next });
+    if (mine !== seq.current) return;
+    setPaging(false);
+    setFailure(failureOf(r));
+    if (r.ok) {
+      setMembers((prev) => [...(prev ?? []), ...r.data.data]);
+      setNext(r.data.page?.has_more ? (r.data.page.next_cursor ?? null) : null);
+    }
+  };
+
+  const list = waiting ? [] : (members ?? []);
+  const optionId = (i: number) => `${listId}-${i}`;
+  const onKey = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (list.length === 0) return;
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((a) => (a < 0 ? (step === 1 ? 0 : list.length - 1) : (a + step + list.length) % list.length));
+    } else if (e.key === 'Enter') {
+      const m = list[active];
+      if (m) {
+        e.preventDefault();
+        onPick(m);
+      }
+    }
+  };
+
+  return (
+    <div className="ml">
+      <div className="ml-tools">
+        <input
+          type="search"
+          className="field-input"
+          aria-label={t('appointments.memberSearch')}
+          placeholder={t('appointments.memberSearch')}
+          autoComplete="off"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKey}
+        />
+        {role === 'trainer' ? (
+          <label className="ml-all">
+            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
+            <span>{t('members.allMembers')}</span>
+          </label>
+        ) : null}
+      </div>
+      {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      {members === null && !waiting && !failure ? <Spinner /> : null}
+      {members !== null && list.length === 0 && !failure ? <p className="appt-note">{t('appointments.noMembers')}</p> : null}
+      <ul
+        role="listbox"
+        className="ml-list"
+        tabIndex={0}
+        aria-label={t('members.title')}
+        aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+        onKeyDown={onKey}
+      >
+        {list.map((m, i) => (
+          <li
+            key={m.id}
+            id={optionId(i)}
+            role="option"
+            aria-selected={m.id === selectedId}
+            data-active={i === active || undefined}
+            data-inactive={!m.active || undefined}
+            className="ml-option"
+            onClick={() => onPick(m)}
+          >
+            <span className="ml-name">{m.display_name}</span>
+            <bdi dir="ltr" className="ml-phone">
+              {m.phone_e164}
+            </bdi>
+            {!m.active ? <span className="ml-tag">{t('appointments.memberInactive')}</span> : null}
+            {m.credit ? <span className="ml-meta">{t('appointments.workoutsLeft', { n: m.credit.available })}</span> : null}
+          </li>
+        ))}
+      </ul>
+      {next ? (
+        <Button variant="secondary" busy={paging} onClick={() => void loadMore()}>
+          {t('appointments.loadMore')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}

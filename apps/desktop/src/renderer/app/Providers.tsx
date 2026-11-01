@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ThemeName } from '@omni/client-core/theme';
 import { formFor, t, type FormOfAddress, type Lang, type StringContext, type StringKey } from '@omni/strings';
 import type { DesktopBridge } from '../../shared/bridge';
 import { FeedbackProvider } from '../ui/FeedbackDialog';
+import { clearImageCache } from '../ui/imageCache';
 import { applyThemeVars } from '../ui/tokens.css';
 import '../ui/base.css';
 
@@ -103,10 +104,16 @@ export function Providers({
 }: {
   me?: LocaleSource | null | undefined;
   themePreference?: ThemePreference | undefined;
-  /** The signed-in account id, or null: a change closes the summary window. */
+  /** The signed-in account id, or null: a change closes the summary window and empties the image cache. */
   sessionKey?: string | null | undefined;
   children: ReactNode;
 }) {
+  // Emptied while rendering, not in an effect: a picture that remounts under the new key must not find the old one.
+  const imagesOf = useRef(sessionKey);
+  if (imagesOf.current !== sessionKey) {
+    imagesOf.current = sessionKey;
+    clearImageCache();
+  }
   return (
     <ThemeProvider preference={themePreference}>
       <LocaleProvider me={me}>

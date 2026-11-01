@@ -60,6 +60,8 @@ export function BookDialog(props: {
   role: StaffRole;
   ownStaffId: string | undefined;
   initial?: BookInitial | undefined;
+  /** The member is already chosen (the member page's Book button). */
+  member?: Member | undefined;
   onBooked: (appt: Appointment) => void;
   onClose: () => void;
 }) {
@@ -72,6 +74,7 @@ function BookForm({
   role,
   ownStaffId: ownStaffParam,
   initial,
+  member: presetMember,
   onBooked,
   onClose,
 }: {
@@ -79,6 +82,7 @@ function BookForm({
   role: StaffRole;
   ownStaffId: string | undefined;
   initial?: BookInitial | undefined;
+  member?: Member | undefined;
   onBooked: (appt: Appointment) => void;
   onClose: () => void;
 }) {
@@ -149,7 +153,7 @@ function BookForm({
     [locked, providers, wantedKind],
   );
   const [pickedProvider, setPickedProvider] = useState<string | null>(initial?.providerId ?? null);
-  const [pickedMember, setPickedMember] = useState<Member | null>(null);
+  const [pickedMember, setPickedMember] = useState<Member | null>(presetMember ?? null);
   const listed = (id: string | null | undefined) => id != null && candidates.some((p) => p.id === id);
   // A counselling meeting goes to the member's assigned consultant, unless a provider was named (plan 21, ruling 6).
   const memberConsultant = counselling ? (pickedMember?.assigned_consultant?.staff_id ?? null) : null;

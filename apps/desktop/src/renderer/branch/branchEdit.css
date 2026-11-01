@@ -1,0 +1,105 @@
+/* Branch editors (D264): the info, gallery and location dialogs. Logical properties only, so the dialogs flip with the
+   language. The map itself stays left-to-right (Leaflet positions its panes with physical offsets). Yellow is a fill
+   with a black rim (the pin), never text (D143). */
+.be-form {
+  display: grid;
+  gap: var(--space-l);
+}
+.be-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-m);
+}
+.be-hint {
+  margin: 0;
+  color: var(--muted);
+}
+.be-check {
+  justify-self: start;
+  text-decoration: none;
+}
+.be-inline {
+  justify-self: start;
+}
+/* The Remove pin button sits at the start edge of the footer, apart from Cancel and Save. */
+.be-remove {
+  margin-inline-end: auto;
+}
+.be-thumb {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 360px;
+  aspect-ratio: 16 / 5;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+}
+
+.be-gallery {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-m);
+}
+.be-item {
+  display: grid;
+  gap: var(--space-s);
+  align-content: start;
+}
+.be-photo {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  overflow: hidden;
+}
+.be-photo img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.be-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+/* The map. The credit sits under it as a link, outside Leaflet's own attribution control. */
+.mp {
+  display: grid;
+  gap: var(--space-xs);
+}
+.mp-stage {
+  direction: ltr;
+  isolation: isolate;
+  inline-size: 100%;
+  block-size: 320px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  cursor: crosshair;
+}
+.mp-stage:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.mp-credit {
+  justify-self: end;
+  color: var(--muted);
+  font-size: 0.8em;
+}
+.map-pin {
+  background: none;
+  border: 0;
+}
+.map-pin span {
+  display: block;
+  inline-size: 24px;
+  block-size: 24px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 3px solid #000;
+  box-shadow: 0 0 0 2px #fff;
+}

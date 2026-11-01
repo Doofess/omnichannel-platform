@@ -187,7 +187,7 @@ export const BranchInfo = z.object({
   name_en: z.string(),
   address_he: z.string(),
   address_en: z.string(),
-  location: z.object({ lat: z.number(), lng: z.number() }).nullable(),
+  location: z.object({ lat: z.number(), lng: z.number(), google_place_id: z.string().nullable() }).nullable(),
   map_links: z.object({ google: z.string(), waze: z.string(), apple: z.string() }).nullable(),
   phones: z.object({
     reception: BranchPhone.nullable(),

@@ -460,6 +460,17 @@
   border-inline-start: 3px solid var(--danger);
   font-weight: 600;
 }
+.detail-member {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .detail-range {
   display: block;
   font-variant-numeric: tabular-nums;

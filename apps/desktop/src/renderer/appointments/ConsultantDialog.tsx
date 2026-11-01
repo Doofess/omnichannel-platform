@@ -23,6 +23,7 @@ export function ConsultantDialog({
   providers,
   onClose,
   onDone,
+  onConflict,
 }: {
   open: boolean;
   branchId: string;
@@ -32,6 +33,8 @@ export function ConsultantDialog({
   providers: readonly Provider[];
   onClose: () => void;
   onDone: (member: Member) => void;
+  /** A VERSION_CONFLICT: the page that shows the member reads it again too. */
+  onConflict?: (() => void) | undefined;
 }) {
   const t = useT();
   const failureText = useFailureText();
@@ -51,6 +54,7 @@ export function ConsultantDialog({
     if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
       const fresh = await fetchMember(branchId, member.id, role);
       if (fresh.ok) setVersion(fresh.data.version);
+      onConflict?.();
     }
     return r;
   });

@@ -1,5 +1,6 @@
+import { googleMapsCheckHref } from '@omni/client-core';
 import { describe, expect, it } from 'vitest';
-import { isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
+import { externalTarget, isExternalHref, isWhatsAppChatUrl, whatsAppChatHref } from '../../src/main/links';
 
 describe('isWhatsAppChatUrl', () => {
   it('accepts a wa.me chat link, with or without a text parameter', () => {
@@ -54,5 +55,74 @@ describe('isWhatsAppChatUrl', () => {
   it('rejects non-strings', () => {
     expect(isWhatsAppChatUrl(undefined as never)).toBe(false);
     expect(isWhatsAppChatUrl(42 as never)).toBe(false);
+  });
+});
+
+describe('isExternalHref', () => {
+  it('accepts the Google Maps check link', () => {
+    const href = googleMapsCheckHref(32.0717, 34.7865);
+    expect(isExternalHref(href)).toBe(href);
+  });
+
+  it('accepts the Google place link by CID and refuses a look-alike host', () => {
+    expect(isExternalHref('https://maps.google.com/?cid=12055265098142397743')).toBe('https://maps.google.com/?cid=12055265098142397743');
+    expect(isExternalHref('https://maps.google.com.evil/?cid=12055265098142397743')).toBeNull();
+  });
+
+  it('accepts a social profile, the map apps and the OpenStreetMap copyright page', () => {
+    expect(isExternalHref('https://instagram.com/dana')).toBe('https://instagram.com/dana');
+    expect(isExternalHref('https://www.instagram.com/dana')).toBe('https://www.instagram.com/dana');
+    expect(isExternalHref('https://waze.com/ul?ll=32.07,34.78&navigate=yes')).toBe('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
+    expect(isExternalHref('https://www.google.com/maps/search/?api=1&query=32.07,34.78')).not.toBeNull();
+    expect(isExternalHref('https://maps.apple.com/?ll=32.07,34.78&q=x')).not.toBeNull();
+    expect(isExternalHref('https://www.openstreetmap.org/copyright')).toBe('https://www.openstreetmap.org/copyright');
+  });
+
+  it('refuses everything else', () => {
+    const bad = [
+      'javascript:alert(1)',
+      'http://instagram.com/x',
+      'https://instagram.com.evil/x',
+      'file:///C:/x',
+      'tel:+972501234567',
+      'https://evil.com/?https://instagram.com/x',
+      'https://user:pw@www.google.com/maps',
+      'https://www.google.com:444/maps',
+      'https://google.com/maps',
+      'https://www.openstreetmap.org/',
+      'https://www.openstreetmap.org/copyright/x',
+      'https://waze.com.evil.com/ul',
+      ' https://waze.com/ul',
+      '',
+      'x'.repeat(5000),
+    ];
+    for (const url of bad) expect(isExternalHref(url), url).toBeNull();
+  });
+
+  it('hands the browser the parsed address, not the raw text', () => {
+    expect(isExternalHref('HTTPS://WAZE.COM/ul?ll=1,2')).toBe('https://waze.com/ul?ll=1,2');
+  });
+});
+
+describe('externalTarget (what the window open handler opens)', () => {
+  const branchChat = 'https://wa.me/97235550101';
+
+  it('opens the branch chat and wa.me chats', () => {
+    expect(externalTarget(branchChat, branchChat)).toBe(branchChat);
+    expect(externalTarget('https://wa.me/972501234567?text=hi', branchChat)).toBe('https://wa.me/972501234567?text=hi');
+  });
+
+  it('a Waze link from the renderer opens in the browser with the parsed href', () => {
+    expect(externalTarget('HTTPS://WAZE.COM/ul?ll=32.07,34.78&navigate=yes', branchChat)).toBe('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
+  });
+
+  it('an instagram profile opens', () => {
+    expect(externalTarget('https://www.instagram.com/dana', branchChat)).toBe('https://www.instagram.com/dana');
+  });
+
+  it('https://instagram.com.evil/x and javascript: are not opened', () => {
+    expect(externalTarget('https://instagram.com.evil/x', branchChat)).toBeNull();
+    expect(externalTarget('javascript:alert(1)', branchChat)).toBeNull();
+    expect(externalTarget('tel:+972501234567', branchChat)).toBeNull();
   });
 });

@@ -190,4 +190,19 @@ describe('api bridge: phone verification session', () => {
     expect(await bridge.call('desktopIssueDevice', [])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
     expect(desktopIssueDevice).not.toHaveBeenCalled();
   });
+
+  it('reserveUpload is refused through api.call', async () => {
+    const reserveUpload = vi.fn();
+    const bridge = createApiBridge(() => ({ reserveUpload }));
+    expect(await bridge.call('reserveUpload', ['b1', {}, 'manager'])).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(reserveUpload).not.toHaveBeenCalled();
+  });
+
+  it('standingSeries and saveBranchGallery are allowed', async () => {
+    const standingSeries = vi.fn(async () => []);
+    const saveBranchGallery = vi.fn(async () => ({ id: 'b1' }));
+    const bridge = createApiBridge(() => ({ standingSeries, saveBranchGallery }));
+    expect(await bridge.call('standingSeries', ['b1', 'p1', 'manager'])).toEqual({ ok: true, data: [] });
+    expect(await bridge.call('saveBranchGallery', ['b1', {}, 'manager'])).toEqual({ ok: true, data: { id: 'b1' } });
+  });
 });

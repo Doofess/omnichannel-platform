@@ -50,6 +50,8 @@ Store branch address separately from verified coordinates/provider place IDs and
 
 Google Maps search/directions URLs require api=1 and encoded query/destination. Place IDs improve establishment precision. Apple has current unified URLs with OS-version considerations and legacy map links; test supported devices/browser fallback. Waze HTTPS deep links support web/app behavior; avoid assuming a waze:// app is installed. Search-by-address drafts are not proof of the correct destination. Three provider buttons stay explicit rather than launching one automatically.
 
+User-supplied place link (2026-10-29, D266), the destination the Google Maps button must open: https://www.google.com/maps/place/Gold's+Gym+Landmark/@32.0707627,34.7749377,15z/data=!3m1!4b1!4m6!3m5!1s0x151d4b006353851b:0xa74ce7bc37f1352f!8m2!3d32.0707449!4d34.7852374!16s%2Fg%2F11xf_m5btf — place coordinates 32.0707449, 34.7852374 (the `@` part is only the viewport), Google CID `0xa74ce7bc37f1352f` = 12055265098142397743, so the place opens at https://maps.google.com/?cid=12055265098142397743. A manager pastes this link into the branch location editor; the pin still needs the staff entrance check above before activation.
+
 Example URL shapes for later implementation, not tested pins:
 
 - Google: https://www.google.com/maps/search/?api=1&query=Gold%27s%20Gym%20Landmark%2C%20HaArba%27a%20St%2013%2C%20Tel%20Aviv-Yafo

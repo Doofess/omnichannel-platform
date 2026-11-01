@@ -444,7 +444,8 @@ describe('details pane actions', () => {
       await press(pane, 'WhatsApp reminder');
       expect(callsOf(call, 'preparedReminder')).toHaveLength(0);
       expect(open).not.toHaveBeenCalled();
-      await press(pane, 'Noa Cohen');
+      // The partner's name is also a link to their page (D261): the chooser's button is the one inside .detail-choose.
+      await press(must(pane.querySelector<HTMLElement>('.detail-choose'), 'reminder chooser'), 'Noa Cohen');
       expect(callsOf(call, 'preparedReminder')[0]!.slice(1)).toEqual(['b1', 'A1', 'manager', { language: 'en', member_id: 'M2' }]);
       expect(open).toHaveBeenCalledWith('https://wa.me/972500000002');
     });

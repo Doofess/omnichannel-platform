@@ -1,0 +1,248 @@
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Appointment, Member } from '@omni/api-contract';
+import { OpenMemberContext } from '../../../src/renderer/app/openMember';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { DetailPane } from '../../../src/renderer/calendar/DetailPane';
+import { MembersPage } from '../../../src/renderer/members/MembersPage';
+import { booked, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
+import { appt, flush, installApi, type Handler } from '../calendar/fakeApi';
+import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
+
+beforeEach(() => stubMatchMedia(() => false));
+afterEach(cleanup);
+
+const dana = member({ id: 'M1', display_name: 'Dana Levi' });
+const omer = member({ id: 'M2', display_name: 'Omer Bar', phone_e164: '+972501111111', active: false, bookable: false });
+
+function mount(role: 'trainer' | 'manager' | 'receptionist' | 'consultant', handlers: Record<string, Handler> = {}, props: { selectedId?: string; onOpenAppointment?: (a: Appointment) => void } = {}) {
+  const call = installApi({
+    members: () => ({ data: [dana, omer], next_cursor: null }),
+    member: (_b, id) => [dana, omer].find((m) => m.id === id) as Member,
+    listPackages: () => [],
+    providers: () => PROVIDERS,
+    standingSeries: () => [],
+    appointments: () => ({ data: [], next_cursor: null }),
+    appointmentTypes: () => TYPES,
+    ...handlers,
+  });
+  const host = render(
+    <Providers me={en}>
+      <MembersPage branchId="b1" role={role} ownStaffId="S1" {...props} />
+    </Providers>,
+  );
+  return { host, call };
+}
+const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
+const wait = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
+const option = (host: ParentNode, name: string) =>
+  must([...host.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent?.includes(name)), `option ${name}`);
+
+describe('members section', () => {
+  it('a trainer sees only their trainees until All is on', async () => {
+    const { host, call } = mount('trainer');
+    await flush();
+    expect(calls(call, 'members')[0]).toEqual(['members', 'b1', 'trainer', { assigned_trainer_id: 'S1' }]);
+    await click(must(host.querySelector('input[type="checkbox"]'), 'All switch'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'trainer', {}]);
+    await click(host.querySelector('input[type="checkbox"]'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'trainer', { assigned_trainer_id: 'S1' }]);
+  });
+
+  it('other roles have no All switch and list everyone', async () => {
+    const { host, call } = mount('manager');
+    await flush();
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(calls(call, 'members')[0]).toEqual(['members', 'b1', 'manager', {}]);
+  });
+
+  it('search after 250 ms', async () => {
+    const { host, call } = mount('manager');
+    await flush();
+    const before = calls(call, 'members').length;
+    await typeInto(host.querySelector('input[type="search"], input[role="searchbox"]'), 'da');
+    await wait(100);
+    expect(calls(call, 'members').length).toBe(before);
+    await wait(220);
+    await flush();
+    expect(calls(call, 'members').length).toBe(before + 1);
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { search: 'da' }]);
+  });
+
+  it('a list with a next cursor shows Load more and appends the next page', async () => {
+    const third = member({ id: 'M3', display_name: 'Noa Katz', phone_e164: '+972502222222' });
+    const members = (_b: unknown, _r: unknown, q?: unknown) =>
+      (q as { cursor?: string } | undefined)?.cursor === 'c1' ? { data: [third], page: { has_more: false, next_cursor: null } } : { data: [dana, omer], page: { has_more: true, next_cursor: 'c1' } };
+    const { host, call } = mount('manager', { members });
+    await flush();
+    expect(host.querySelectorAll('[role="option"]').length).toBe(2);
+    await click(must(buttonByText(host, 'Load more'), 'Load more'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { cursor: 'c1' }]);
+    expect(host.querySelectorAll('[role="option"]').length).toBe(3);
+    option(host, 'Dana Levi');
+    option(host, 'Noa Katz');
+    expect(buttonByText(host, 'Load more')).toBeNull();
+  });
+
+  it('a search resets the cursor', async () => {
+    const members = (_b: unknown, _r: unknown, q?: unknown) =>
+      (q as { search?: string } | undefined)?.search ? { data: [dana], page: { has_more: false, next_cursor: null } } : { data: [dana, omer], page: { has_more: true, next_cursor: 'c1' } };
+    const { host, call } = mount('manager', { members });
+    await flush();
+    await typeInto(host.querySelector('input[type="search"], input[role="searchbox"]'), 'da');
+    await wait(320);
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { search: 'da' }]);
+    expect(host.querySelectorAll('[role="option"]').length).toBe(1);
+    expect(buttonByText(host, 'Load more')).toBeNull();
+  });
+
+  it('picking a member shows their page beside the list', async () => {
+    const { host, call } = mount('manager');
+    await flush();
+    await click(option(host, 'Dana Levi'));
+    await flush();
+    expect(calls(call, 'member')[0]).toEqual(['member', 'b1', 'M1', 'manager']);
+    const pane = must(host.querySelector<HTMLElement>('[data-testid="member-pane"]'), 'member pane');
+    expect(pane.querySelector('h2')?.textContent).toBe('Dana Levi');
+    expect(pane.textContent).toContain('+972501234567');
+    expect(host.querySelectorAll('[role="option"]').length).toBe(2);
+  });
+
+  it('the list row takes the count the member page reads, so a package write is not stale in the list', async () => {
+    // The list was read before the change (a write in this window or another desk PC); the page's read is newer.
+    const fresh = member({ id: 'M1', display_name: 'Dana Levi', credit: { available: 6, expired_unused: 0, override_consumptions: 0 } });
+    const { host } = mount('manager', { member: () => fresh });
+    await flush();
+    expect(option(host, 'Dana Levi').textContent).toContain('Workouts left: 5');
+    await click(option(host, 'Dana Levi'));
+    await flush();
+    expect(option(host, 'Dana Levi').textContent).toContain('Workouts left: 6');
+    expect(host.querySelectorAll('[role="option"]').length).toBe(2);
+  });
+
+  it('opens the member given by selectedId', async () => {
+    const { host } = mount('manager', {}, { selectedId: 'M2' });
+    await flush();
+    expect(host.querySelector('[data-testid="member-pane"] h2')?.textContent).toBe('Omer Bar');
+  });
+
+  it('arrow keys move in the list, Enter opens', async () => {
+    const { host, call } = mount('manager');
+    await flush();
+    const list = must(host.querySelector<HTMLElement>('[role="listbox"]'), 'list');
+    const key = (k: string) => act(async () => void list.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })));
+    await key('ArrowDown');
+    await key('ArrowDown');
+    expect(option(host, 'Omer Bar').dataset.active).toBeDefined();
+    await key('ArrowUp');
+    expect(option(host, 'Dana Levi').dataset.active).toBeDefined();
+    await key('Enter');
+    await flush();
+    expect(calls(call, 'member')[0]).toEqual(['member', 'b1', 'M1', 'manager']);
+  });
+
+  it('an inactive member is marked', async () => {
+    const { host } = mount('manager');
+    await flush();
+    expect(option(host, 'Omer Bar').textContent).toContain('Inactive');
+    expect(option(host, 'Dana Levi').textContent).not.toContain('Inactive');
+    await click(option(host, 'Omer Bar'));
+    await flush();
+    expect(host.querySelector('[data-testid="member-pane"]')?.textContent).toContain('Inactive');
+  });
+
+  it('a receptionist sees no Change trainer button, a manager does', async () => {
+    const r = mount('receptionist', {}, { selectedId: 'M1' });
+    await flush();
+    expect(buttonByText(r.host, 'Change trainer')).toBeNull();
+    expect(buttonByText(r.host, 'Change assigned consultant')).not.toBeNull();
+    cleanup();
+    const m = mount('manager', {}, { selectedId: 'M1' });
+    await flush();
+    expect(buttonByText(m.host, 'Change trainer')).not.toBeNull();
+    expect(m.host.textContent).toContain('Standing weekly times');
+  });
+
+  it('a failed read shows a banner and Retry reads again', async () => {
+    let n = 0;
+    const { host, call } = mount('manager', {
+      member: () => (n++ === 0 ? { ok: false, network: true } : dana),
+    }, { selectedId: 'M1' });
+    await flush();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    await click(buttonByText(host, 'Try again'));
+    await flush();
+    expect(calls(call, 'member').length).toBe(2);
+    expect(host.querySelector('[data-testid="member-pane"] h2')?.textContent).toBe('Dana Levi');
+  });
+});
+
+describe('member page: upcoming and Book', () => {
+  const upcoming = booked('U1', { starts_at: '2026-10-26T07:00:00Z', ends_at: '2026-10-26T08:00:00Z' });
+
+  it('the member page lists their upcoming appointments', async () => {
+    const onOpen = vi.fn();
+    const { host, call } = mount('manager', { appointments: () => ({ data: [upcoming], next_cursor: null }) }, { selectedId: 'M1', onOpenAppointment: onOpen });
+    await flush();
+    expect(calls(call, 'appointments')[0]).toEqual(['appointments', 'b1', 'manager', { member_id: 'M1', view: 'upcoming', limit: 20 }]);
+    const section = must(host.querySelector<HTMLElement>('[data-testid="section-upcoming"]'), 'upcoming');
+    expect(section.textContent).toContain('Upcoming appointments');
+    await click(must(section.querySelector('button.mp-appt'), 'row'));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 'U1' }));
+  });
+
+  it('says so when there are none', async () => {
+    const { host } = mount('manager', {}, { selectedId: 'M1' });
+    await flush();
+    expect(host.querySelector('[data-testid="section-upcoming"]')?.textContent).toContain('There are no upc');
+  });
+
+  it('Book opens the booking dialog with the member filled in', async () => {
+    const { host, call } = mount('manager', {}, { selectedId: 'M1' });
+    await flush();
+    await click(buttonByText(host, 'Book an appointment'));
+    await flush();
+    const dlg = must(host.querySelector<HTMLDialogElement>('dialog[aria-label="Book an appointment"]'), 'book dialog');
+    expect((dlg.querySelector('[role="combobox"]') as HTMLInputElement).value).toBe('Dana Levi');
+    expect(calls(call, 'book')).toHaveLength(0);
+  });
+
+  it('an inactive member has no Book button', async () => {
+    const { host } = mount('manager', {}, { selectedId: 'M2' });
+    await flush();
+    expect(buttonByText(host, 'Book an appointment')).toBeNull();
+  });
+
+  it('a trainer books only for their own trainee', async () => {
+    const mine = mount('trainer', {}, { selectedId: 'M1' }); // assigned trainer S1 = ownStaffId
+    await flush();
+    expect(buttonByText(mine.host, 'Book an appointment')).not.toBeNull();
+    cleanup();
+    const other = mount('trainer', { member: () => member({ assigned_trainer: { staff_id: 'S2', display_name: 'Eli' } }) }, { selectedId: 'M1' });
+    await flush();
+    expect(buttonByText(other.host, 'Book an appointment')).toBeNull();
+  });
+});
+
+describe('detail pane links to the member page', () => {
+  it("DetailPane's member name opens the member page", async () => {
+    installApi({ appointment: () => booked('A1', { partner_member_id: 'M7', partner_display_name: 'Partner P' }) });
+    const open = vi.fn();
+    const host = render(
+      <Providers me={en}>
+        <OpenMemberContext.Provider value={open}>
+          <DetailPane appt={appt('2026-10-26T07:00:00Z', '2026-10-26T08:00:00Z', { id: 'A1', member: { id: 'M1', display_name: 'Dana Levi' } })} branchId="b1" role="manager" onClose={() => {}} />
+        </OpenMemberContext.Provider>
+      </Providers>,
+    );
+    await flush();
+    await click(buttonByText(host, 'Dana Levi'));
+    expect(open).toHaveBeenCalledWith('M1');
+    await click(buttonByText(host, 'Partner P'));
+    expect(open).toHaveBeenLastCalledWith('M7');
+  });
+});

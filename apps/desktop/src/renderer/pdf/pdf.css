@@ -1,0 +1,40 @@
+/* PDF viewer and zoomable certificate image. Logical properties only (the window flips with the language). The page
+   itself is always white paper, so the canvas keeps a white background in both themes. */
+.pdfv,
+.zoomimg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  min-block-size: 0;
+}
+.pdfv-bar,
+.zoombar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+.pdfv-page {
+  min-inline-size: 7ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.pdfv-stage,
+.zoomimg-stage {
+  max-block-size: 68dvh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.pdfv-stage canvas {
+  display: block;
+  background: #fff;
+}
+/* 100% of the stage is "fit to width"; --zoom multiplies it and the stage scrolls beyond it. */
+.zoomimg-stage img {
+  display: block;
+  inline-size: calc(var(--zoom, 1) * 100%);
+  max-inline-size: none;
+  block-size: auto;
+}

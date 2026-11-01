@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import type { BranchInfo, MediaRef, StaffCard, TeamMember } from '@omni/api-contract';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Providers } from '../../../src/renderer/app/Providers';
+import type { StaffRole } from '../../../src/renderer/app/actingRole';
+import { BranchPage } from '../../../src/renderer/branch/BranchPage';
+import { clearImageCache } from '../../../src/renderer/ui/imageCache';
+import { en } from '../appointments/bookFixtures';
+import { flush, installApi, type Handler } from '../calendar/fakeApi';
+import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
+
+beforeEach(() => {
+  stubMatchMedia(() => false);
+  clearImageCache();
+});
+afterEach(cleanup);
+
+const ref = (media_id: string, url: string): MediaRef => ({
+  media_id,
+  url,
+  expires_at: '2026-10-28T12:15:00.000Z',
+  content_type: 'image/jpeg',
+  byte_size: 10,
+});
+
+const info = (over: Partial<BranchInfo> = {}): BranchInfo => ({
+  branch_id: 'b1',
+  name_he: 'גולדס',
+  name_en: 'Gold Landmark',
+  address_he: 'כתובת',
+  address_en: '1 Example St',
+  location: { lat: 32.07, lng: 34.78, google_place_id: null },
+  map_links: {
+    google: 'https://www.google.com/maps/search/?api=1&query=32.07,34.78',
+    waze: 'https://waze.com/ul?ll=32.07,34.78&navigate=yes',
+    apple: 'https://maps.apple.com/?ll=32.07,34.78&q=x',
+  },
+  phones: {
+    reception: { e164: '+97235550101', tel_url: 'tel:+97235550101' },
+    customer_service: null,
+    whatsapp: null,
+  },
+  whatsapp_url: 'https://wa.me/97235550101',
+  background: null,
+  gallery: [],
+  hours: { timezone: 'Asia/Jerusalem', days: [] },
+  version: 3,
+  media_complete: true,
+  ...over,
+});
+
+const TEAM: TeamMember[] = [
+  { staff_id: 'S2', display_name: 'Eli Cohen', roles: ['consultant'], photo: null },
+  { staff_id: 'S1', display_name: 'Dana Levi', roles: ['trainer'], photo: null },
+];
+
+const card = (staff_id: string, over: Partial<StaffCard> = {}): StaffCard => ({
+  staff_id,
+  display_name: staff_id === 'S1' ? 'Dana Levi' : 'Eli Cohen',
+  roles: [staff_id === 'S1' ? 'trainer' : 'consultant'],
+  bio: `About ${staff_id}`,
+  photo: null,
+  background: null,
+  certificates: [],
+  social_links: [],
+  phone: null,
+  version: 1,
+  media_complete: true,
+  ...over,
+});
+
+const expired = { ok: false, problem: { status: 410, code: 'MEDIA_EXPIRED', fieldErrors: [] } };
+
+type Mount = {
+  branch?: () => BranchInfo;
+  own?: string | null;
+  image?: (url: string) => unknown;
+  handlers?: Record<string, Handler>;
+};
+
+function mount(role: StaffRole, o: Mount = {}) {
+  const call = installApi({
+    publicBranch: () => (o.branch ?? info)(),
+    team: () => TEAM,
+    card: (_b, id) =>
+      card(
+        String(id),
+        id === 'S1'
+          ? {
+              phone: { e164: '+972501234567', whatsapp_url: 'https://wa.me/972501234567' },
+              social_links: [{ platform: 'instagram', url: 'https://instagram.com/dana' }],
+            }
+          : {},
+      ),
+    myCard: () => (o.own ? card(o.own) : { ok: false, problem: { status: 404, code: 'NOT_FOUND', fieldErrors: [] } }),
+    ...o.handlers,
+  });
+  const image = vi.fn(async (url: string) => (o.image ? o.image(url) : { ok: true, data: 'data:image/jpeg;base64,AAA' }));
+  (window as unknown as { desktop: Record<string, unknown> }).desktop.media = { image };
+  const host = render(
+    <Providers me={en}>
+      <BranchPage branchId="b1" role={role} />
+    </Providers>,
+  );
+  return { host, call, image };
+}
+const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
+const row = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid="team-row-${id}"]`);
+
+describe('branch section', () => {
+  it("the team list shows each person's role and photo fallback initials", async () => {
+    const { host } = mount('receptionist');
+    await flush();
+    const rows = [...host.querySelectorAll('[data-testid^="team-row-"]')];
+    // Sorted by name; the role in words; a missing photo shows initials, not a broken image.
+    expect(rows.map((r) => r.textContent)).toEqual(['DLDana LeviTraining', 'ECEli CohenConsulting']);
+    expect(rows.every((r) => r.querySelector('img') === null)).toBe(true);
+  });
+
+  it('shows the branch name, address, phones as text with Copy and no tel link', async () => {
+    const { host } = mount('receptionist');
+    await flush();
+    expect(host.textContent).toContain('Gold Landmark');
+    expect(host.textContent).toContain('1 Example St');
+    expect(host.textContent).toContain('+97235550101');
+    expect(host.querySelector('a[href^="tel:"]')).toBeNull();
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: write }, configurable: true });
+    await click(buttonByText(host, 'Copy'));
+    expect(write).toHaveBeenCalledWith('+97235550101');
+    // Maps and WhatsApp are links the main process opens in the browser; Apple Maps is the iPhone's, not shown here.
+    const hrefs = [...host.querySelectorAll<HTMLAnchorElement>('a[target="_blank"]')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toContain('https://waze.com/ul?ll=32.07,34.78&navigate=yes');
+    expect(hrefs).toContain('https://www.google.com/maps/search/?api=1&query=32.07,34.78');
+    expect(hrefs).toContain('https://wa.me/97235550101');
+    expect(hrefs.some((h) => h?.includes('apple'))).toBe(false);
+  });
+
+  it('choosing a person shows their card beside the list', async () => {
+    const { host, call } = mount('receptionist');
+    await flush();
+    await click(row(host, 'S1'));
+    await flush();
+    expect(calls(call, 'card')[0]).toEqual(['card', 'b1', 'S1', 'receptionist']);
+    const pane = host.querySelector('[data-testid="staff-card"]')!;
+    expect(pane.textContent).toContain('About S1');
+    expect(pane.querySelector('h2')?.textContent).toBe('Dana Levi');
+    expect(row(host, 'S2')).not.toBeNull(); // the list stays
+    expect(pane.textContent).toContain('+972501234567');
+    expect(pane.querySelector('a[href="https://instagram.com/dana"]')).not.toBeNull();
+    expect(pane.querySelector('a[href^="tel:"]')).toBeNull();
+    // Back to the branch page.
+    await click(buttonByText(host, 'Branch'));
+    expect(host.querySelector('[data-testid="staff-card"]')).toBeNull();
+    expect(host.textContent).toContain('Gold Landmark');
+  });
+
+  it('a hidden photo shows initials', async () => {
+    const { host } = mount('manager', {
+      handlers: { card: () => card('S1', { photo: null, photo_hidden: true, hidden: true }) },
+    });
+    await flush();
+    await click(row(host, 'S1'));
+    await flush();
+    const pane = host.querySelector('[data-testid="staff-card"]')!;
+    expect(pane.querySelector('.sc-photo img')).toBeNull();
+    expect(pane.querySelector('.sc-photo')?.textContent).toBe('DL');
+    // A manager also sees which items are hidden.
+    expect(pane.querySelectorAll('[data-testid="hidden-badge"]').length).toBe(2);
+  });
+
+  it('the manager sees Edit on the branch and on every card; a trainer only on their own', async () => {
+    const m = mount('manager');
+    await flush();
+    expect(buttonByText(m.host, 'Edit branch page')).not.toBeNull();
+    expect(buttonByText(m.host, 'Gallery')).not.toBeNull();
+    expect(buttonByText(m.host, 'Map location')).not.toBeNull();
+    for (const id of ['S1', 'S2']) {
+      await click(row(m.host, id));
+      await flush();
+      expect(buttonByText(m.host, 'Edit card'), `manager card ${id}`).not.toBeNull();
+      expect(buttonByText(m.host, 'Manage visibility'), `manager visibility ${id}`).not.toBeNull();
+    }
+    cleanup();
+
+    const t = mount('trainer', { own: 'S1' });
+    await flush();
+    expect(buttonByText(t.host, 'Edit branch page')).toBeNull();
+    await click(row(t.host, 'S1'));
+    await flush();
+    expect(buttonByText(t.host, 'Edit card')).not.toBeNull();
+    expect(buttonByText(t.host, 'Manage visibility')).toBeNull();
+    await click(row(t.host, 'S2'));
+    await flush();
+    expect(t.host.querySelector('[data-testid="staff-card"]')?.textContent).toContain('About S2');
+    expect(buttonByText(t.host, 'Edit card')).toBeNull();
+  });
+
+  it('an expired gallery image reloads the branch once', async () => {
+    let reads = 0;
+    const { host, image } = mount('receptionist', {
+      branch: () => {
+        reads += 1;
+        return info({ gallery: [ref('g1', reads === 1 ? 'https://s/old' : 'https://s/new')] });
+      },
+      image: (url) => (url === 'https://s/old' ? expired : { ok: true, data: 'data:image/jpeg;base64,NEW' }),
+    });
+    for (let i = 0; i < 4; i += 1) await flush();
+    expect(reads).toBe(2);
+    expect(image).toHaveBeenCalledWith('https://s/old');
+    expect(image).toHaveBeenCalledWith('https://s/new');
+    expect(host.querySelector('.gallery img')?.getAttribute('src')).toBe('data:image/jpeg;base64,NEW');
+  });
+
+  it('a second expiry right after the reload does not read again', async () => {
+    let reads = 0;
+    mount('receptionist', {
+      branch: () => {
+        reads += 1;
+        return info({ gallery: [ref('g1', `https://s/link${reads}`)], background: ref('bg', `https://s/bg${reads}`) });
+      },
+      image: () => expired,
+    });
+    for (let i = 0; i < 6; i += 1) await flush();
+    expect(reads).toBe(2);
+  });
+});

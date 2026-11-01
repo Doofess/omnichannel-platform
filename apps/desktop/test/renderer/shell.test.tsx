@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../src/renderer/app/Providers';
 import { Shell } from '../../src/renderer/app/Shell';
+import { useOpenMember } from '../../src/renderer/app/openMember';
 import { cleanup, installBridge, render, setNavigatorLanguage, stubMatchMedia } from './helpers';
 
 const he = { language: 'he' as const, form_of_address: 'feminine' as const };
@@ -92,6 +93,37 @@ describe('desk section', () => {
     expect(navLabels('trainer')).not.toContain('Home');
     expect(navLabels('consultant')).not.toContain('Home');
     expect(navLabels(undefined)).not.toContain('Home');
+  });
+
+  it("every role's sidebar lists Members and Branch in that order", () => {
+    for (const role of ['receptionist', 'manager', 'trainer', 'consultant'] as const) {
+      const labels = navLabels(role);
+      expect(labels.indexOf('Members')).toBeGreaterThan(labels.indexOf('Calendar'));
+      expect(labels.indexOf('Branch')).toBe(labels.indexOf('Members') + 1);
+    }
+  });
+
+  it('the receptionist still has the desk first', () => {
+    expect(navLabels('receptionist')[0]).toBe('Home');
+  });
+
+  it('openMember switches to the Members section with that member', () => {
+    const onSection = vi.fn();
+    const onOpenMember = vi.fn();
+    function Opener() {
+      const open = useOpenMember();
+      return <button onClick={() => open('m1')}>go</button>;
+    }
+    const host = render(
+      <Providers me={en}>
+        <Shell section="calendar" onSection={onSection} onOpenMember={onOpenMember}>
+          <Opener />
+        </Shell>
+      </Providers>,
+    );
+    host.querySelector<HTMLButtonElement>('main button')!.click();
+    expect(onSection).toHaveBeenCalledWith('members');
+    expect(onOpenMember).toHaveBeenCalledWith('m1');
   });
 });
 
