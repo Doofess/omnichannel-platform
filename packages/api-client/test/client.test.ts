@@ -453,3 +453,117 @@ describe('api client', () => {
     });
   });
 });
+
+describe('appointment client (plan 18)', () => {
+  const ID = '3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+  const appt = (n: number) => ({
+    id: `a${n}`,
+    branch_id: 'b1',
+    member: { id: ID },
+    couple_id: null,
+    partner_member_id: null,
+    partner_display_name: null,
+    provider: { staff_id: ID, kind: 'trainer' },
+    type: { id: ID, name_he: 'x', name_en: null, color: '#ffd400' },
+    starts_at: '2026-11-01T07:00:00Z',
+    ends_at: '2026-11-01T08:00:00Z',
+    duration_minutes: 60,
+    status: 'confirmed',
+    version: 1,
+    history: false,
+    allowed_actions: [],
+  });
+  const problemBody = (extra: Record<string, unknown>) => ({
+    type: 't',
+    title: 'x',
+    status: 409,
+    code: 'X',
+    detail: 'd',
+    request_id: 'r',
+    ...extra,
+  });
+
+  it('calendar follows next_cursor until has_more is false', async () => {
+    const pages = [
+      { data: [appt(1), appt(2)], page: { next_cursor: 'c1', has_more: true, as_of: 'a' }, request_id: 'r' },
+      { data: [appt(3)], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' },
+    ];
+    let i = 0;
+    const { client, calls } = setup(() => json(pages[i++]));
+    const out = await client.calendar('b1', 'manager', { from: '2026-11-01T00:00:00Z', to: '2026-11-02T00:00:00Z' });
+    expect(out).toHaveLength(3);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]!.url).toContain('limit=100');
+    expect(calls[1]!.url).toContain('cursor=c1');
+  });
+
+  it('book sends idempotency-key from the given mutation', async () => {
+    const { client, calls } = setup(() => json({ data: appt(1), request_id: 'r' }, 201));
+    await client.book(
+      'b1',
+      { provider_staff_id: ID, appointment_type_id: ID, starts_at: '2026-11-01T07:00:00Z' },
+      'manager',
+      { idempotencyKey: 'k1' },
+    );
+    expect(headers(calls[0]!).get('idempotency-key')).toBe('k1');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/appointments');
+  });
+
+  it('book problem carries overlapConfirmation and conflicts', async () => {
+    const { client } = setup(() =>
+      json(
+        problemBody({
+          code: 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED',
+          overlap_confirmation: 'tok',
+          conflicts: [{ starts_at: '2026-11-01T07:00:00Z', ends_at: '2026-11-01T08:00:00Z' }],
+        }),
+        409,
+      ),
+    );
+    const e = await client
+      .book('b1', { provider_staff_id: ID, appointment_type_id: ID, starts_at: '2026-11-01T07:00:00Z' }, 'receptionist')
+      .catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiProblem);
+    expect((e as ApiProblem).overlapConfirmation).toBe('tok');
+    expect((e as ApiProblem).conflicts.length).toBe(1);
+  });
+
+  it('cancel VERSION_CONFLICT carries currentVersion', async () => {
+    const { client } = setup(() => json(problemBody({ code: 'VERSION_CONFLICT', current_version: 4 }), 409));
+    const e = await client
+      .cancelAppointment('b1', 'a1', { expected_version: 3, confirmed: true, reason: 'r' }, 'manager')
+      .catch((x: unknown) => x);
+    expect((e as ApiProblem).currentVersion).toBe(4);
+    expect((e as ApiProblem).conflicts).toEqual([]);
+  });
+
+  it('availability encodes from/to and member_id in the query', async () => {
+    const body = {
+      data: {
+        provider_staff_id: ID,
+        appointment_type_id: ID,
+        duration_minutes: 60,
+        timezone: 'Asia/Jerusalem',
+        from: 'f',
+        to: 't',
+        free_windows: [],
+        eligibility: { bookable: true, reason_codes: [] },
+      },
+      request_id: 'r',
+    };
+    const { client, calls } = setup(() => json(body));
+    await client.availability('b1', 'receptionist', {
+      provider_staff_id: ID,
+      appointment_type_id: ID,
+      from: '2026-11-01T00:00:00+02:00',
+      to: '2026-11-02T00:00:00Z',
+      member_id: ID,
+    });
+    const u = new URL(calls[0]!.url);
+    expect(u.pathname).toBe('/api/v1/branches/b1/availability');
+    expect(u.searchParams.get('from')).toBe('2026-11-01T00:00:00+02:00');
+    expect(u.searchParams.get('to')).toBe('2026-11-02T00:00:00Z');
+    expect(u.searchParams.get('member_id')).toBe(ID);
+    expect(calls[0]!.url).toContain('from=2026-11-01T00%3A00%3A00%2B02%3A00');
+  });
+});

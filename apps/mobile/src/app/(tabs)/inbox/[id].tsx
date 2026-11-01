@@ -55,6 +55,13 @@ export default function InboxItem() {
           <Text variant="title">{item.data.title}</Text>
           <Text>{item.data.body}</Text>
           <Text variant="muted">{formatWhen(item.data.created_at, lang)}</Text>
+          {item.data.target.kind === 'appointment' ? (
+            <Button
+              title={t('appointments.openFromInbox')}
+              onPress={() => router.push(`/(tabs)/appointments/${item.data.target.id}` as never, { withAnchor: true })}
+              testID="inbox-open-appointment"
+            />
+          ) : null}
         </>
       ) : null}
     </Screen>

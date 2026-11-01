@@ -74,8 +74,9 @@ beforeEach(() => {
 });
 
 async function openHomeAndCall() {
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
   await fireEvent.press(screen.getByTestId('call'));
 }

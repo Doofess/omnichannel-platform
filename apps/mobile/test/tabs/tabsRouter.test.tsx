@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent } from '@testing-library/react-native';
+import { fireEvent, within } from '@testing-library/react-native';
 import { renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { I18nManager, Text } from 'react-native';
 import RootLayout from '../../src/app/_layout';
@@ -50,15 +50,17 @@ beforeEach(async () => {
   mockApi.notifications.mockResolvedValue(page([note('n1', '2026-10-21T08:00:00Z')]));
   mockApi.notification.mockResolvedValue(note('n1', '2026-10-21T08:00:00Z'));
   mockApi.markNotificationRead.mockResolvedValue({ id: 'n1', read_at: '2026-10-22T08:00:00Z' });
+  mockApi.appointments.mockResolvedValue(page([]));
 });
 afterEach(() => jest.restoreAllMocks());
 
-it('tabs: the gate lands on home with the role placeholder, and the active tab carries the accent bar', async () => {
+it('tabs: the gate lands on home with no next appointment, and the active tab carries the accent bar', async () => {
   mockApi.me.mockResolvedValue(memberMe);
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
-  expect(await screen.findByText(he('home.placeholder.member'))).toBeTruthy();
+  expect(await screen.findByText(he('appointments.empty.upcoming'))).toBeTruthy();
   expect(screen.getByTestId('tab-active-home')).toBeTruthy();
   expect(screen.queryByTestId('tab-active-account')).toBeNull();
   expect(screen.getByText(he('tabs.inbox'))).toBeTruthy();
@@ -68,18 +70,33 @@ it('tabs: the gate lands on home with the role placeholder, and the active tab c
 
 it('tab bar renders a GlassSurface background', async () => {
   mockApi.me.mockResolvedValue(memberMe);
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
   expect(screen.getByTestId('glass-surface')).toBeTruthy();
+});
+
+it('tab labels stay on one line and shrink to fit, so English labels never break mid-word', async () => {
+  mockApi.me.mockResolvedValue(memberMe);
+  const rendered = renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await rendered;
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  for (const name of ['home', 'branch', 'inbox', 'account'] as const) {
+    const label = within(screen.getByTestId(`tab-${name}`)).getByText(he(`tabs.${name}`));
+    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
+  }
 });
 
 it('tabs: an English account on a Hebrew device keeps the layout left-to-right', async () => {
   const force = jest.spyOn(I18nManager, 'forceRTL').mockImplementation(() => {});
   jest.spyOn(I18nManager, 'allowRTL').mockImplementation(() => {});
   mockApi.me.mockResolvedValue({ ...memberMe, language: 'en' });
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
   await waitFor(() => expect(force).toHaveBeenCalledWith(false));
   expect(force).not.toHaveBeenCalledWith(true);
@@ -87,8 +104,9 @@ it('tabs: an English account on a Hebrew device keeps the layout left-to-right',
 
 it('tabs: an admitted user can move to the inbox and account without the gate sending them back', async () => {
   mockApi.me.mockResolvedValue(memberMe);
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
   await fireEvent.press(screen.getByTestId('tab-account'));
   await waitFor(() => expect(screen).toHavePathname('/account'));
@@ -105,8 +123,9 @@ it('tabs: an admitted user can move to the inbox and account without the gate se
 it('tabs: choosing the trainer role keeps the user on the app (D202)', async () => {
   await AsyncStorage.setItem('acting-role', 'member');
   mockApi.me.mockResolvedValue(memberTrainerMe);
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
   await fireEvent.press(screen.getByTestId('tab-account'));
   await waitFor(() => expect(screen).toHavePathname('/account'));
@@ -120,8 +139,9 @@ it('four tabs in order home, branch, inbox, account', async () => {
   mockApi.me.mockResolvedValue(memberMe);
   mockApi.publicBranch.mockResolvedValue(branchInfo());
   mockApi.team.mockResolvedValue([]);
-  renderRouter(routes, { initialUrl: '/' });
+  const rendered = renderRouter(routes, { initialUrl: '/' });
   jest.useRealTimers();
+  await rendered;
   await waitFor(() => expect(screen).toHavePathname('/home'));
   const labels = screen.getAllByTestId(/^tab-(home|branch|inbox|account)$/).map((n) => n.props.testID);
   expect(labels).toEqual(['tab-home', 'tab-branch', 'tab-inbox', 'tab-account']);

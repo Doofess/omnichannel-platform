@@ -752,3 +752,35 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** stacked PR against `feat/profile-cards-branch-page`; after 2026-11-01, CI on #29, merge, retarget this PR to `main`.
 
 **Branch:** `feat/card-branch-screens` (worktree C:\dev\omni-wt-plan17), pushed.
+
+## 2026-10-26 — Claude: plan 18 built (phone appointment screens)
+
+**Changed:** `packages/api-contract/src/appointments.ts` (+ `Problem` conflict fields), `packages/api-client` (13 booking/availability/member methods), `apps/mobile/src/appointments/` (time/slot/layout helpers, member list and self-booking, staff day timeline and provider picker, booking form with overlap and override sheets, detail, move, cancel, next-appointment card), `apps/mobile/src/app/(tabs)/appointments/` routes, Home and inbox links, `packages/strings` catalogs, `apps/mobile/README.md` (walkthrough notes), docs: DECISIONS (D234), STATUS, FRONTEND_PLAN, LAUNCH_READINESS (O21 iOS checks), the plan.
+
+**Decision source:** D234, explicit user answers of 2026-10-25 (two plans; staff day timeline; "+" and free-gap booking; tab named תורים; one provider at a time with a picker). Rulings 1-13 in the plan and the execution rulings are Claude's, not user-confirmed; they are listed in the PR body. No API change.
+
+**Walkthrough (Android emulator, local stack, `VERIFY_MODE=dev`, synthetic users, stub push transport):** member list both segments PASS; member self-booking (credit 4→3) and the no-credit member PASS; message trainer opens a `wa.me` intent, nothing sent PASS; trainer timeline with week, draft gap "פנוי · טיוטה" and booking from a gap PASS; receptionist books a consultant meeting from "+" and lands on the booked day PASS; staff overlap sheet PASS; manager override PASS after a fix; move, then cancel with the workout returned (used 5→4) PASS; inbox notification opens the appointment PASS; dark, English LTR and reduce motion PASS (reduce motion on Home and detail only). **iOS not run** (O21). Fixed test-first during the walkthrough: content under the glass header, unique free-gap keys, the provider chip row stretching, tab labels breaking in English, the list missing under a detail opened from Home or the inbox, and the manager override being unreachable (availability with `member_id` hides every time an unfunded member cannot pay, so a manager now picks from the provider's free time).
+
+**Verification:** full gate at 59cc534 + docs, every stage passed: typecheck ok, db 861, api 1146 + 3 skipped, domain 339, mobile 54 suites / 354 tests, hooks 191 fail 0. One earlier gate run had seven mobile suites time out under load; they passed alone (333/333) and on every rerun.
+
+**Open:** deferred minors in the PR body (staff see the member wording "פנה לקבלה" on no-credit errors; a member without credit still sees the book button; the move screen opens on the current week; the back label stays Hebrew in English; the translucent override sheet; one unexplained timeline error after an override). A move overlapping the appointment's own current time is not offered (availability counts it busy; an API change for plan 19). Plan 19 per D234.
+
+**Next:** whole-branch Opus review and fixes; stacked PR against `feat/card-branch-screens`; after 2026-11-01, merge #29 and #30, retarget, merge.
+
+**Branch:** `feat/appointment-screens` (worktree C:\dev\omni-wt-plan18).
+
+## 2026-10-26 — Claude: plan 18 review fixes and gate
+
+**Changed:** `apps/mobile/src/appointments/{MoveForm,StaffCalendar,DayTimeline}.tsx`, `apps/mobile/src/ui/Sheet.tsx`, `apps/mobile/test/appointments/{move,staffCalendar}.test.tsx`, `apps/mobile/test/ui.test.tsx` (4a67531); `apps/mobile/test/{session,apiSessionEnd}.test.tsx`, `apps/mobile/test/tabs/tabsRouter.test.tsx` (9d6071c); `FILE_MANIFEST.json`.
+
+**Decision source:** fixes for the Opus whole-branch review; the rulings and 13 deferred minors are listed in PR #31's body (Claude's, not user-confirmed).
+
+**Fixes:** move availability is fetched without `member_id`, so a manager can move an unfunded member's session; a consultant's own calendar no longer opens the trainer booking form; the sheet wraps its content in `KeyboardAvoidingView`. The "load flake" in the session and tabs router tests was a test bug: `renderRouter` is async in expo-router 58, and 14 calls weren't awaited. The tests now start the render, switch to real timers, then await.
+
+**Verification:** full gate at 9d6071c after a Docker Desktop restart (`npx supabase db reset && bash scripts/gate.sh`, exit 0): typecheck ok, db 861, api 1146 + 3 skipped, domain 339, mobile 54 suites / 356 tests, hooks 191 fail 0. The on-screen keyboard in the cancel and override sheets has not been checked on a device yet.
+
+**Open:** deferred minors in PR #31; keyboard and certificate-hiding checks at the next emulator walkthrough; plan 19 per D234 (plus an API exclude parameter for moves).
+
+**Next:** after 2026-11-01, CI on #29 and merge; retarget #30 then #31 to `main` in order.
+
+**Branch:** `feat/appointment-screens` (worktree C:\dev\omni-wt-plan18), PR #31 stacked on #30.

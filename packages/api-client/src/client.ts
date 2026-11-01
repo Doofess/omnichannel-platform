@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import {
   AdmissionResult,
+  Appointment,
+  AppointmentContact,
+  AppointmentType,
+  Availability,
   AuthConfiguration,
   BranchInfo,
   Certificate,
@@ -9,18 +13,27 @@ import {
   DeskRequestOpened,
   DeskRequestWithdrawn,
   Me,
+  Member,
   Notification,
   NotificationRead,
   Ok,
   OkList,
   PhoneChallengeIssued,
+  OverlapConflict as OverlapConflictSchema,
   PhoneVerified,
+  PreparedReminder,
   Preferences,
+  Provider,
   Problem,
   StaffCard,
   TeamMember,
   UploadResult,
   type AdmissionCheckBody,
+  type AppointmentListQuery,
+  type BookBody,
+  type CancelBody,
+  type MoveBody,
+  type OverlapConflict,
   type BranchGalleryBody,
   type BranchInfoBody,
   type BranchLocationBody,
@@ -65,12 +78,24 @@ export interface Mutation {
   idempotencyKey?: string;
 }
 
+const conflictsOf = (raw: unknown[]): OverlapConflict[] =>
+  raw.flatMap((c) => {
+    const r = OverlapConflictSchema.safeParse(c);
+    return r.success ? [r.data] : [];
+  });
+
 export class ApiProblem extends Error {
   status: number;
   code: ProblemCode;
   retryAfterSeconds?: number;
   fieldErrors: { field: string; message: string }[];
   requestId?: string;
+  /** MEMBER_OVERLAP_CONFIRMATION_REQUIRED: the clashing appointments the staff actor may see. */
+  conflicts: OverlapConflict[];
+  /** MEMBER_OVERLAP_CONFIRMATION_REQUIRED: send back as overlap_confirmation to book anyway. */
+  overlapConfirmation?: string;
+  /** VERSION_CONFLICT: the stored version. */
+  currentVersion?: number;
   constructor(init: {
     status: number;
     code: string;
@@ -78,6 +103,9 @@ export class ApiProblem extends Error {
     retryAfterSeconds?: number;
     fieldErrors?: { field: string; message: string }[];
     requestId?: string;
+    conflicts?: OverlapConflict[];
+    overlapConfirmation?: string;
+    currentVersion?: number;
   }) {
     super(init.message);
     this.name = 'ApiProblem';
@@ -86,6 +114,9 @@ export class ApiProblem extends Error {
     if (init.retryAfterSeconds !== undefined) this.retryAfterSeconds = init.retryAfterSeconds;
     this.fieldErrors = init.fieldErrors ?? [];
     if (init.requestId !== undefined) this.requestId = init.requestId;
+    this.conflicts = init.conflicts ?? [];
+    if (init.overlapConfirmation !== undefined) this.overlapConfirmation = init.overlapConfirmation;
+    if (init.currentVersion !== undefined) this.currentVersion = init.currentVersion;
   }
 }
 
@@ -165,6 +196,9 @@ export function createApiClient(o: ApiClientOptions) {
           ...(p.data.retry_after_seconds !== undefined && { retryAfterSeconds: p.data.retry_after_seconds }),
           fieldErrors: p.data.field_errors ?? [],
           requestId: p.data.request_id,
+          ...(p.data.conflicts !== undefined && { conflicts: conflictsOf(p.data.conflicts) }),
+          ...(p.data.overlap_confirmation !== undefined && { overlapConfirmation: p.data.overlap_confirmation }),
+          ...(p.data.current_version !== undefined && { currentVersion: p.data.current_version }),
         });
       }
       throw problem({
@@ -194,6 +228,29 @@ export function createApiClient(o: ApiClientOptions) {
   const infoPath = (b: string, rest = '') => `/branches/${e(b)}/branch-info${rest}`;
   const write = <S extends z.ZodType>(method: string, path: string, schema: S, body: unknown, role: ActingRole, m?: Mutation) =>
     one(method, path, schema, { body, mutation: m, mutating: true, role });
+  const apptPath = (b: string, id: string, rest = '') => `/branches/${e(b)}/appointments/${e(id)}${rest}`;
+  /** `?a=1&b=2` from the defined values of q, or an empty string. */
+  const qs = (q?: object): string => {
+    const entries = Object.entries(q ?? {})
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, String(v)] as [string, string]);
+    const out = new URLSearchParams(entries).toString();
+    return out ? `?${out}` : '';
+  };
+  /** Reads a cursor-paged list to its end, 100 per page. */
+  async function allPages<S extends z.ZodType>(path: string, item: S, role: ActingRole, q: object): Promise<z.output<S>[]> {
+    const out: z.output<S>[] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const page = (await call('GET', path, OkList(item), {
+        role,
+        query: qs({ ...q, limit: 100, ...(cursor !== undefined && { cursor }) }),
+      })) as OkList<z.output<S>>;
+      out.push(...page.data);
+      if (!page.page.has_more || page.page.next_cursor === null) return out;
+      cursor = page.page.next_cursor;
+    }
+  }
   const CardOnly = z.object({ card: StaffCard });
   const BranchOnly = z.object({ branch: BranchInfo });
 
@@ -293,5 +350,50 @@ export function createApiClient(o: ApiClientOptions) {
       (await write('PUT', infoPath(branchId, '/location'), BranchOnly, b, role, m)).branch,
     saveBranchGallery: async (branchId: string, b: BranchGalleryBody, role: ActingRole, m?: Mutation): Promise<BranchInfo> =>
       (await write('PUT', infoPath(branchId, '/gallery'), BranchOnly, b, role, m)).branch,
+
+    // Appointments, types, providers, availability and members (plan 18). Reads unwrap their envelope; lists the screens
+    // need whole follow next_cursor to the end.
+    appointmentTypes: (branchId: string, role: ActingRole): Promise<AppointmentType[]> =>
+      allPages(`/branches/${e(branchId)}/appointment-types`, AppointmentType, role, {}),
+    providers: async (
+      branchId: string,
+      role: ActingRole,
+      q?: { kind?: string; appointment_type_id?: string; member_id?: string },
+    ): Promise<Provider[]> =>
+      ((await call('GET', `/branches/${e(branchId)}/providers`, OkList(Provider), { role, query: qs(q) })) as OkList<Provider>).data,
+    availability: (
+      branchId: string,
+      role: ActingRole,
+      q: { provider_staff_id: string; appointment_type_id: string; from: string; to: string; member_id?: string; duration_minutes?: number },
+    ): Promise<Availability> => one('GET', `/branches/${e(branchId)}/availability`, Availability, { role, query: qs(q) }),
+    appointments: async (branchId: string, role: ActingRole, q?: AppointmentListQuery): Promise<OkList<Appointment>> =>
+      (await call('GET', `/branches/${e(branchId)}/appointments`, OkList(Appointment), { role, query: qs(q) })) as OkList<Appointment>,
+    calendar: (branchId: string, role: ActingRole, q: { from: string; to: string; provider_staff_id?: string }): Promise<Appointment[]> =>
+      allPages(`/branches/${e(branchId)}/calendar`, Appointment, role, q),
+    appointment: (branchId: string, id: string, role: ActingRole): Promise<Appointment> =>
+      one('GET', apptPath(branchId, id), Appointment, { role }),
+    appointmentContact: (branchId: string, id: string, role: ActingRole): Promise<AppointmentContact> =>
+      one('GET', apptPath(branchId, id, '/contact'), AppointmentContact, { role }),
+    preparedReminder: (
+      branchId: string,
+      id: string,
+      role: ActingRole,
+      q?: { language?: string; member_id?: string },
+    ): Promise<PreparedReminder> =>
+      one('GET', apptPath(branchId, id, '/prepared-whatsapp-reminder'), PreparedReminder, { role, query: qs(q) }),
+    members: async (
+      branchId: string,
+      role: ActingRole,
+      q?: { search?: string; assigned_trainer_id?: string; active?: boolean; limit?: number; cursor?: string },
+    ): Promise<OkList<Member>> =>
+      (await call('GET', `/branches/${e(branchId)}/members`, OkList(Member), { role, query: qs(q) })) as OkList<Member>,
+    member: (branchId: string, id: string, role: ActingRole): Promise<Member> =>
+      one('GET', `/branches/${e(branchId)}/members/${e(id)}`, Member, { role }),
+    book: (branchId: string, b: BookBody, role: ActingRole, m?: Mutation): Promise<Appointment> =>
+      write('POST', `/branches/${e(branchId)}/appointments`, Appointment, b, role, m),
+    moveAppointment: (branchId: string, id: string, b: MoveBody, role: ActingRole, m?: Mutation): Promise<Appointment> =>
+      write('POST', apptPath(branchId, id, '/move'), Appointment, b, role, m),
+    cancelAppointment: (branchId: string, id: string, b: CancelBody, role: ActingRole, m?: Mutation): Promise<Appointment> =>
+      write('POST', apptPath(branchId, id, '/cancel'), Appointment, b, role, m),
   };
 }
