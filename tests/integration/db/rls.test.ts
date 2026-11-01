@@ -70,9 +70,9 @@ const WORKER_WRITTEN = [
   'standing_series_slots',
 ] as const;
 
-// D201: reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
+// D201 (and D287's org_counters): reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
 // (desk-verification.test.ts asserts it).
-const FUNCTION_ONLY = ['desk_verification_requests', 'desktop_devices'] as const;
+const FUNCTION_ONLY = ['desk_verification_requests', 'desktop_devices', 'org_counters'] as const;
 
 // Shared reference data, readable by every app_api session, written by nobody (observances.test.ts and
 // roles-permissions.test.ts cover them).
