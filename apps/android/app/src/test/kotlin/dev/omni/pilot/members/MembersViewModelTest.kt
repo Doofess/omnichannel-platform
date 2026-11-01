@@ -1,0 +1,92 @@
+package dev.omni.pilot.members
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.MemberFixtures.page
+import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.appointments.staff.StaffFixtures
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MembersViewModelTest {
+    private val fake = FakeApi()
+    private val members = "/branches/b1/members"
+
+    private fun vm(role: ActingRole, debounceMs: Long = 0) =
+        MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), debounceMs)
+
+    private fun asked() = fake.requestsTo("GET", members).map { query(it.query) }
+
+    @Test fun `a trainer starts on their own trainees`() = runBlocking {
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+        fake.on("GET", members, page(listOf(MemberFixtures.member())))
+        val v = vm(ActingRole.trainer)
+        v.load()
+        assertEquals("s1", asked().single()["assigned_trainer_id"])
+        assertEquals(1, v.state.value.results.size)
+    }
+
+    @Test fun `all members drops the trainer filter`() = runBlocking {
+        fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
+        fake.on("GET", members, page(listOf(MemberFixtures.member())))
+        val v = vm(ActingRole.trainer)
+        v.load()
+        v.setAll(true)
+        assertNull(asked().last()["assigned_trainer_id"])
+    }
+
+    @Test fun `a trainer with no card sees no list`() = runBlocking {
+        fake.on("GET", "/branches/b1/me/card", Answer.problem(404, "NOT_FOUND"))
+        val v = vm(ActingRole.trainer)
+        v.load()
+        assertTrue(!v.state.value.listed)
+        assertTrue(asked().isEmpty())
+    }
+
+    @Test fun `a receptionist searches everyone`() = runBlocking {
+        fake.on("GET", members, page(listOf(MemberFixtures.member())))
+        val v = vm(ActingRole.receptionist)
+        v.load()
+        assertNull(asked().single()["assigned_trainer_id"])
+        assertTrue(fake.requestsTo("GET", "/branches/b1/me/card").isEmpty())
+    }
+
+    @Test fun `typing waits 300 ms and sends search`() = runBlocking {
+        fake.on("GET", members, page(emptyList()))
+        val v = vm(ActingRole.manager, debounceMs = 300)
+        val t0 = System.currentTimeMillis()
+        v.search("da")
+        assertTrue(System.currentTimeMillis() - t0 >= 290)
+        assertEquals("da", asked().single()["search"])
+    }
+
+    @Test fun `a member change refreshes the list`() = runBlocking {
+        fake.on("GET", members, page(emptyList()))
+        val v = vm(ActingRole.manager)
+        v.load()
+        val before = MemberChanges.subscribers.value
+        val job = launch(Dispatchers.Default) { v.watch() }
+        try {
+            withTimeout(5_000) {
+                // The event has no replay: send it only once the collector has subscribed.
+                MemberChanges.subscribers.first { it > before }
+                MemberChanges.changed("m1")
+                while (asked().size < 2) delay(10)
+            }
+        } finally {
+            job.cancel()
+        }
+        assertEquals(2, asked().size)
+    }
+}

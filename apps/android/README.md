@@ -18,6 +18,7 @@ The debug build defaults the two URLs to the emulator host (`10.0.2.2`) and need
 Never edit by hand; regenerate and commit:
 
 - `pnpm openapi:generate` (openapi.json), `pnpm openapi:kotlin` (`api/model/*.kt`), `pnpm strings:kotlin` (`strings/Generated.kt`) - added by plan 26 tasks 2-4.
+- The Kotlin emitter (`scripts/openapi/kotlin.mjs`) reads a tuple of one type as `List<T>`, and a top-level `anyOf` of object schemas with no shared `state` constant as one class carrying every member's fields (non-null only where every member requires it); a mixed tuple fails the generation (plan 28).
 - `npx tsx scripts/android/calendar-vectors.ts` (`app/src/test/resources/calendar-vectors.json`): the client-core calendar maths over fixed inputs, which the Kotlin calendar port must match (plan 27). The gate runs it with `--check` and fails on drift.
 
 ## Look

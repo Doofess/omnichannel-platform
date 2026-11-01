@@ -1,11 +1,16 @@
 package dev.omni.pilot.api
 
 import dev.omni.pilot.api.model.Admission
+import dev.omni.pilot.api.model.CoupleResult
+import dev.omni.pilot.api.model.CreateCoupleRequestBody
+import dev.omni.pilot.api.model.Kind
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MeDeskVerificationState
+import dev.omni.pilot.api.model.Package
 import dev.omni.pilot.api.model.PermissionState
 import dev.omni.pilot.api.model.Platform
 import dev.omni.pilot.api.model.RegisterDeviceBody
+import dev.omni.pilot.api.model.StandingSeriesState
 import dev.omni.pilot.api.model.Transport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,4 +62,28 @@ class ModelsTest {
         assertFalse(body.toString().contains("super-secret-token"))
         assertTrue(body.toString().contains("redacted"))
     }
+
+    @Test fun `a tuple reads as a list and an object union as one class`() {
+        val ids = OmniJson.json.encodeToString(CreateCoupleRequestBody.serializer(), CreateCoupleRequestBody(member_ids = listOf("m1", "m2")))
+        assertEquals("""{"member_ids":["m1","m2"]}""", ids)
+        val result = OmniJson.json.decodeFromString(
+            CoupleResult.serializer(),
+            """{"couple":{"id":"c1","member_a":{"member_id":"m1","display_name":"A"},"member_b":{"member_id":"m2","display_name":"B"},"linked_at":"t","unlinked_at":null,"version":1},"members":[${member("m1")},${member("m2")}]}""",
+        )
+        assertEquals(listOf("m1", "m2"), result.members.map { it.id })
+        assertEquals("A", result.couple.member_a.display_name)
+    }
+
+    @Test fun `a closed package kind and an open series state`() {
+        val pkg = OmniJson.json.decodeFromString(
+            Package.serializer(),
+            """{"id":"p","member_id":"m","count":1,"used":0,"remaining":1,"expires_on":null,"expired_now":false,"price_per_workout_minor":null,"kind":"counselling","couple_purchase_id":null,"purchased_at":null,"version":1}""",
+        )
+        assertEquals(Kind.counselling, pkg.kind)
+        assertEquals("paused", StandingSeriesState("paused").value)
+        assertFalse(StandingSeriesState("paused") == StandingSeriesState.ACTIVE)
+    }
+
+    private fun member(id: String) =
+        """{"id":"$id","branch_id":"b","display_name":"D","form_of_address":null,"phone_e164":"+972501234567","active":true,"membership_expires_on":null,"membership_current":true,"bookable":true,"admission_state":"registered","assigned_trainer":null,"credit":null,"couples_credit":null,"counselling_credit":null,"assigned_consultant":null,"couple_id":null,"partner":{"member_id":"m9","display_name":"P"},"open_couple_request":null,"version":1}"""
 }

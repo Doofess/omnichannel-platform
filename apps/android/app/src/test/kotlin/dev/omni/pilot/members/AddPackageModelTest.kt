@@ -1,0 +1,179 @@
+package dev.omni.pilot.members
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.OmniJson
+import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.awaitUntil
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AddPackageModelTest {
+    private val fake = FakeApi()
+    private val path = "/branches/b1/members/m1/packages"
+    private val today = LocalDate.of(2026, 10, 30)
+    private var conflicts = 0
+
+    private fun created(member: String = MemberPageFixtures.json()) =
+        Answer.ok("""{"package":${MemberPageFixtures.packageJson()},"member":$member}""")
+
+    private fun model(
+        member: () -> Member = { MemberPageFixtures.member() },
+        kind: String = "personal",
+        trainers: List<Provider> = emptyList(),
+        role: ActingRole = ActingRole.manager,
+    ) = AddPackageModel(
+        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), member, kind, trainers, { conflicts++ }, today = today,
+    )
+
+    private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
+
+    private fun key(i: Int) = fake.requestsTo("POST", path)[i].headers["idempotency-key"]
+
+    private fun trainer(id: String) = OmniJson.json.decodeFromString(
+        Provider.serializer(),
+        """{"id":"$id","display_name":"T$id","provider_profiles":[{"id":"pp$id","branch_id":"b1","kind":"trainer","enabled":true}]}""",
+    )
+
+    @Test fun `add package sends agorot and the default expiry`() = runBlocking {
+        fake.on("POST", path, created())
+        val m = model()
+        assertEquals(LocalDate.of(2027, 10, 30), m.state.value.expiry)
+        m.setCount("12")
+        m.setPrice("99,5")
+        assertTrue(m.confirm())
+        val b = body()
+        assertEquals("personal", b["kind"]!!.jsonPrimitive.content)
+        assertEquals("12", b["count"]!!.jsonPrimitive.content)
+        assertEquals("2027-10-30", b["expires_on"]!!.jsonPrimitive.content)
+        assertEquals("9950", b["price_per_workout_minor"]!!.jsonPrimitive.content)
+        assertEquals("1", b["expected_member_version"]!!.jsonPrimitive.content)
+        assertFalse(b.containsKey("first_trainer_staff_id"))
+    }
+
+    @Test fun `no expiry leaves the date out`() = runBlocking {
+        fake.on("POST", path, created())
+        val m = model()
+        m.setCount("5")
+        m.setNoExpiry(true)
+        assertTrue(m.confirm())
+        assertFalse(body().containsKey("expires_on"))
+        assertFalse(body().containsKey("price_per_workout_minor"))
+    }
+
+    @Test fun `a missing count shows the line and sends nothing`() = runBlocking {
+        val m = model()
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.countError)
+        m.setCount("201")
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.countError)
+        m.setCount("5")
+        assertFalse(m.state.value.countError)
+        m.setPrice("1.234")
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.priceError)
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+    }
+
+    @Test fun `count keeps digits only and four characters`() {
+        val m = model()
+        m.setCount("1a2b3c4d5")
+        assertEquals("1234", m.state.value.count)
+    }
+
+    @Test fun `a member without a trainer must pick one, which is sent as first_trainer_staff_id`() = runBlocking {
+        fake.on("POST", path, created())
+        val m = model(member = { MemberPageFixtures.member(trainer = null) }, trainers = listOf(trainer("s9")))
+        m.setCount("5")
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.trainerError)
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+        m.pickTrainer("s9")
+        assertFalse(m.state.value.trainerError)
+        assertTrue(m.confirm())
+        assertEquals("s9", body()["first_trainer_staff_id"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a trainer is not sent for counselling`() = runBlocking {
+        fake.on("POST", path, created())
+        val m = model(kind = "counselling", member = { MemberPageFixtures.member(trainer = null) })
+        m.setCount("2")
+        m.pickTrainer("s9")
+        assertTrue(m.confirm())
+        assertFalse(body().containsKey("first_trainer_staff_id"))
+        assertEquals("counselling", body()["kind"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a couples package sends the couples kind and marks both members changed`() = runBlocking {
+        fake.on("POST", path, created())
+        val heard = mutableListOf<String>()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { MemberChanges.events.collect { heard += it } }
+        try {
+            val m = model(member = { MemberPageFixtures.member(partner = "m2" to "Lior") })
+            m.setKind("couples")
+            m.setCount("10")
+            assertTrue(m.confirm())
+            awaitUntil { heard.size >= 2 }
+            assertEquals("couples", body()["kind"]!!.jsonPrimitive.content)
+            assertEquals(setOf("m1", "m2"), heard.toSet())
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test fun `version conflict reloads and keeps the input`() = runBlocking {
+        var version = 1
+        fake.on("POST", path, Answer.problem(409, "VERSION_CONFLICT"), created())
+        val m = model(member = { MemberPageFixtures.member(version = version) })
+        m.setCount("7")
+        m.setPrice("50")
+        assertFalse(m.confirm())
+        assertEquals(1, conflicts)
+        assertEquals("VERSION_CONFLICT", m.state.value.error)
+        assertEquals("7", m.state.value.count)
+        assertEquals("50", m.state.value.price)
+        version = 2
+        assertTrue(m.confirm())
+        assertEquals("2", body(1)["expected_member_version"]!!.jsonPrimitive.content)
+        assertNotEquals(key(0), key(1))
+        assertNull(m.state.value.error)
+    }
+
+    @Test fun `a dropped connection retries with the same key, a changed count with a new one`() = runBlocking {
+        fake.on("POST", path, Answer.NetworkFailure, Answer.NetworkFailure, created())
+        val m = model()
+        m.setCount("7")
+        assertFalse(m.confirm())
+        assertFalse(m.confirm())
+        assertEquals(key(0), key(1))
+        m.setCount("8")
+        assertTrue(m.confirm())
+        assertNotEquals(key(0), key(2))
+    }
+
+    @Test fun `expiry steps stay on or after today`() {
+        val m = model()
+        repeat(40) { m.stepExpiry(0, -1) }
+        assertEquals(today, m.state.value.expiry)
+        m.stepExpiry(1, 0)
+        assertEquals(today.plusWeeks(1), m.state.value.expiry)
+    }
+}

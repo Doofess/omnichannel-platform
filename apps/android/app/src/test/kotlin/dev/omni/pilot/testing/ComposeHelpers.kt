@@ -58,6 +58,15 @@ fun ComposeContentTestRule.setOmni(lang: Lang = Lang.he, form: Form = Form.slash
 fun hebrew(key: String, vararg args: Pair<String, Any>): String =
     Strings.t(key, StringContext(Lang.he, Form.slash), mapOf(*args))
 
+/** The long date with its year ("30 באוקטובר 2027"), as the catalog template with the day and year isolated left to right. */
+fun longDateWords(lang: Lang, year: Int, month: Int, day: Int): String {
+    val ctx = StringContext(lang, Form.slash)
+    return Strings.t(
+        "calendar.longDate", ctx,
+        mapOf("day" to "\u2066$day\u2069", "month" to Strings.t("calendar.month.$month", ctx), "year" to "\u2066$year\u2069"),
+    )
+}
+
 fun english(key: String, vararg args: Pair<String, Any>): String =
     Strings.t(key, StringContext(Lang.en, Form.slash), mapOf(*args))
 

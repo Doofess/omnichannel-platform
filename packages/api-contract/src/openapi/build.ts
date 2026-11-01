@@ -127,13 +127,16 @@ export function buildOpenApi(routes: Route[]): OpenApiDocument {
 
     const name = nameOf.get(r.response.schema);
     if (name === undefined) throw new Error(`${r.operationId}: the response schema is not in COMPONENT_SCHEMAS`);
+    // 'one' is a single object, 'list' a cursor page, 'array' a bare array with no `page` (`ok(c, rows)`).
     const properties: Json =
       r.response.kind === 'one'
         ? { data: ref(name), operation_id: { type: 'string' }, request_id: { type: 'string' } }
-        : { data: { type: 'array', items: ref(name) }, page: ref('Page'), request_id: { type: 'string' } };
+        : r.response.kind === 'array'
+          ? { data: { type: 'array', items: ref(name) }, request_id: { type: 'string' } }
+          : { data: { type: 'array', items: ref(name) }, page: ref('Page'), request_id: { type: 'string' } };
     const envelope: Json = {
       type: 'object',
-      required: r.response.kind === 'one' ? ['data', 'request_id'] : ['data', 'page', 'request_id'],
+      required: r.response.kind === 'list' ? ['data', 'page', 'request_id'] : ['data', 'request_id'],
       properties,
     };
 

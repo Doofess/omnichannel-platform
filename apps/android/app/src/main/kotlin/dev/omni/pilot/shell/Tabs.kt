@@ -50,6 +50,11 @@ import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
+import dev.omni.pilot.members.LinkPartnerScreen
+import dev.omni.pilot.members.MemberPageScreen
+import dev.omni.pilot.members.MembersScreen
+import dev.omni.pilot.members.SeriesFormScreen
+import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.inbox.InboxDetailScreen
 import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.inbox.InboxScreen
@@ -62,6 +67,7 @@ import dev.omni.pilot.ui.glass.GlassNavigationBar
 import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -87,9 +93,13 @@ private const val INBOX_DETAIL = "inbox/{id}"
 // The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
 const val APPOINTMENTS = "appointments"
 const val APPOINTMENT = "appointments/{id}"
-const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}"
+const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
 const val BOOK_SELF = "appointments/book-self"
 const val MOVE = "appointments/{id}/move"
+const val MEMBERS = "appointments/members"
+const val MEMBER = "appointments/member/{id}"
+const val LINK = "appointments/link/{memberId}"
+const val STANDING = "appointments/standing/{memberId}?series={series}"
 
 private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -102,6 +112,24 @@ fun NavController.openAppointment(id: String) {
     openTab(Tab.Appointments)
     navigate("appointments/${android.net.Uri.encode(id)}")
 }
+
+/**
+ * Switches to the Appointments tab and opens one member's page on top of it. A second call for the page already on top
+ * (a double tap) does nothing. It is not `launchSingleTop`: for another member that reuses the top entry, and with it the
+ * retained page model keyed by the entry id, so the new member would show the old member's page.
+ */
+fun NavController.openMember(id: String) {
+    openTab(Tab.Appointments)
+    val top = currentBackStackEntry
+    if (top?.destination?.route == MEMBER && top.arguments?.getString("id") == id) return
+    navigate("appointments/member/${android.net.Uri.encode(id)}")
+}
+
+/** Opens the members list; a second tap while it is open does not push another. */
+fun NavController.openMembers() = navigate(MEMBERS) { launchSingleTop = true }
+
+/** The booking page with [memberId] already chosen. */
+fun bookForMember(memberId: String): String = "appointments/book?member=${android.net.Uri.encode(memberId)}"
 
 /** The Appointments tab: a member's calendar and self-booking, or the staff calendar. */
 @Composable
@@ -121,6 +149,7 @@ fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavCon
             vm,
             onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
             onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
+            onMembers = { nav.openMembers() },
         )
     }
 }
@@ -169,8 +198,9 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     LaunchedEffect(tap, role, graphReady) {
         val t = tap ?: return@LaunchedEffect
         if (!graphReady || role == null || !services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
-        // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way.
-        shellScope.launch {
+        // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way. On the main
+        // thread: the read returns on whatever thread resumed it, and navigation must not run there.
+        shellScope.launch(Dispatchers.Main.immediate) {
             routeTap(
                 t,
                 markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
@@ -220,7 +250,12 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) })
+                            val requests = if (role == ActingRole.member) {
+                                services.retained("Home:coupleRequests:${role.wire}") { services.coupleRequests(acting) }
+                            } else {
+                                null
+                            }
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, requests = requests)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -241,12 +276,67 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         vm,
                         onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
                         onBack = { nav.popBackStack() },
+                        onOpenMember = { memberId -> nav.openMember(memberId) },
+                    )
+                }
+            }
+            composable(MEMBERS) {
+                // The list is staff-only: it renders nothing under the member role. One model per role.
+                if (role != null && role != ActingRole.member) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val vm = services.retained("Home:members:${role.wire}") { services.members(acting) }
+                    MembersScreen(vm, role, onOpen = { m -> nav.openMember(m.id) })
+                }
+            }
+            composable(MEMBER, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old page.
+                    val vm = services.retained("Home:memberPage:${role.wire}:${backStack.id}") { services.memberPage(acting, id) }
+                    MemberPageScreen(
+                        vm,
+                        onOpenAppointment = { apptId -> nav.navigate("appointments/${android.net.Uri.encode(apptId)}") },
+                        onOpenMember = { memberId -> nav.navigate("appointments/member/${android.net.Uri.encode(memberId)}") },
+                        onBook = { nav.navigate(bookForMember(id)) },
+                        onLink = { nav.navigate("appointments/link/${android.net.Uri.encode(id)}") },
+                        onStanding = { seriesId ->
+                            val base = "appointments/standing/${android.net.Uri.encode(id)}"
+                            nav.navigate(if (seriesId == null) base else "$base?series=${android.net.Uri.encode(seriesId)}")
+                        },
                     )
                 }
             }
             composable(
+                STANDING,
+                arguments = listOf(
+                    navArgument("memberId") { type = NavType.StringType },
+                    navArgument("series") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { backStack ->
+                val id = backStack.arguments?.getString("memberId")
+                val seriesId = backStack.arguments?.getString("series")
+                // Staff-only: it renders nothing under the member role.
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it never carries an old row, reason or key.
+                    val vm = services.retained("Home:seriesForm:${role.wire}:${backStack.id}") { services.seriesForm(acting, id, seriesId) }
+                    SeriesFormScreen(vm, onDone = { nav.popBackStack() })
+                }
+            }
+            composable(LINK, arguments = listOf(navArgument("memberId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("memberId")
+                // Staff-only: it renders nothing under the member role.
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it never carries an old pick or key.
+                    val vm = services.retained("Home:linkPartner:${role.wire}:${backStack.id}") { services.linkPartner(acting, id) }
+                    LinkPartnerScreen(vm, onDone = { nav.popBackStack() })
+                }
+            }
+            composable(
                 BOOK,
-                arguments = listOf("day", "start", "provider").map { name ->
+                arguments = listOf("day", "start", "provider", "member").map { name ->
                     navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
                 },
             ) { backStack ->
@@ -258,6 +348,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         day = given?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                         start = given?.getString("start"),
                         provider = given?.getString("provider"),
+                        member = given?.getString("member"),
                     )
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                     val vm = services.retained("Home:booking:${role.wire}:${backStack.id}") { services.booking(acting, args) }
@@ -288,7 +379,10 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
                     val vm = services.retained("Home:inboxDetail:${role.wire}:$id") { services.inboxDetail(role, id) }
-                    InboxDetailScreen(vm, onBack = { nav.popBackStack() }, onOpenAppointment = { appt -> nav.openAppointment(appt) })
+                    InboxDetailScreen(vm, onBack = { nav.popBackStack() }, onOpenAppointment = { appt -> nav.openAppointment(appt) },
+                        onOpenHome = { nav.openTab(Tab.Home) },
+                        onOpenMember = { m -> nav.openMember(m) },
+                    )
                 }
             }
         }

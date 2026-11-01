@@ -37,6 +37,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
  * Finds the member to book for: the typed text goes to [onSearch] (the model waits 300 ms after the last key). A member
  * who cannot be booked is listed but cannot be picked, and the reason shows as a word. Tags: `member-search` (the field),
  * `member-<id>`, `member-error`, `member-none`.
+ * A couple's member also lists the couples workouts left.
  */
 @Composable
 fun MemberSearch(
@@ -47,6 +48,10 @@ fun MemberSearch(
     onSearch: (String) -> Unit,
     onPick: (Member) -> Unit,
     modifier: Modifier = Modifier,
+    /** The word shown under a row that cannot be picked, or null when it can. The booking form keeps the inactive rule. */
+    disabledReason: @Composable (Member) -> String? = { if (it.bookable) null else str(K.APPOINTMENTS_MEMBER_INACTIVE) },
+    /** The row drawn as picked. */
+    selectedId: String? = null,
 ) {
     val c = LocalOmniColors.current
     var typed by rememberSaveable { mutableStateOf(text) }
@@ -63,20 +68,24 @@ fun MemberSearch(
         error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error")) }
         if (searched && error == null && results.isEmpty()) MutedText(str(K.APPOINTMENTS_NO_MEMBERS), Modifier.testTag("member-none"))
         for (m in results) {
-            val blocked = !m.bookable
+            val reason = disabledReason(m)
+            val blocked = reason != null
+            val selected = m.id == selectedId
             Surface(
                 modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp).alpha(if (blocked) 0.6f else 1f)
-                    .selectable(selected = false, enabled = !blocked, role = Role.Button, onClick = { onPick(m) })
+                    .selectable(selected = selected, enabled = !blocked, role = Role.Button, onClick = { onPick(m) })
                     .testTag("member-${m.id}"),
                 shape = RoundedCornerShape(12.dp),
                 color = c.surface,
-                border = BorderStroke(2.dp, c.border),
+                border = BorderStroke(2.dp, if (selected) c.accent else c.border),
             ) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(m.display_name, color = c.text)
                     Text(m.phone_e164, color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
-                    if (blocked) Text(str(K.APPOINTMENTS_MEMBER_INACTIVE), color = c.muted)
+                    if (reason != null) Text(reason, color = c.muted)
                     m.credit?.let { Text(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it.available), color = c.muted) }
+                    val couples = m.couples_credit
+                    if (m.couple_id != null && couples != null) Text(str(K.MEMBER_COUPLES_LEFT, "n" to couples.available), color = c.muted)
                 }
             }
         }

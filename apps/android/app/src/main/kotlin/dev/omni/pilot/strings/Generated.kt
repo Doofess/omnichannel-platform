@@ -406,6 +406,7 @@ object K {
     const val STANDING_SLOT_TITLE = "standing.slotTitle"
     const val STANDING_ADD_SLOT = "standing.addSlot"
     const val STANDING_REMOVE_SLOT = "standing.removeSlot"
+    const val STANDING_START_TIME = "standing.startTime"
     const val STANDING_MINUTES = "standing.minutes"
     const val STANDING_MINUTES_MORE = "standing.minutesMore"
     const val STANDING_MINUTES_LESS = "standing.minutesLess"
@@ -1018,10 +1019,11 @@ internal object CatalogEn {
         "standing.slotTitle" to "Time {n}",
         "standing.addSlot" to "Add a time",
         "standing.removeSlot" to "Remove this time",
-        "standing.minutes" to "Length in minutes",
+        "standing.startTime" to "Start time",
     )
 
     private fun part5(): Map<String, String> = mapOf(
+        "standing.minutes" to "Length in minutes",
         "standing.minutesMore" to "Add 15 minutes",
         "standing.minutesLess" to "Remove 15 minutes",
         "standing.managerReason" to "A manager must give a reason.",
@@ -1101,10 +1103,10 @@ internal object CatalogEn {
         "branchEdit.whatsappPhone" to "WhatsApp number (required)",
         "branchEdit.phoneInvalid" to "Enter a valid phone number, for example 050-1234567.",
         "branchEdit.background" to "Background photo",
-        "branchEdit.gallery" to "Gallery",
     )
 
     private fun part6(): Map<String, String> = mapOf(
+        "branchEdit.gallery" to "Gallery",
         "branchEdit.location" to "Map location",
         "branchEdit.save" to "Save",
         "branchEdit.saved" to "The branch page was saved",
@@ -1184,10 +1186,10 @@ internal object CatalogEn {
         "auth.sessionEnded.idle" to "You were signed out because there was no activity.",
         "auth.sessionEnded.revoked" to "The connection to your account ended. You can sign in again.",
         "auth.code.title" to "WhatsApp verification",
-        "auth.code.sent" to "We sent a verification code on WhatsApp to the number registered on the account.",
     )
 
     private fun part7(): Map<String, String> = mapOf(
+        "auth.code.sent" to "We sent a verification code on WhatsApp to the number registered on the account.",
         "auth.code.box" to "Digit {n}",
         "auth.code.resendIn" to "You can ask for a new code in {seconds} s",
         "auth.code.rateLimited" to "Too many attempts. You can try again in {count} min.",
@@ -1642,10 +1644,11 @@ internal object CatalogHe {
         "standing.slotTitle" to HeEntry.Plain("זמן {n}"),
         "standing.addSlot" to HeEntry.Plain("הוספת זמן"),
         "standing.removeSlot" to HeEntry.Plain("הסרת הזמן"),
-        "standing.minutes" to HeEntry.Plain("משך בדקות"),
+        "standing.startTime" to HeEntry.Plain("שעת התחלה"),
     )
 
     private fun part5(): Map<String, HeEntry> = mapOf(
+        "standing.minutes" to HeEntry.Plain("משך בדקות"),
         "standing.minutesMore" to HeEntry.Plain("הוספת 15 דקות"),
         "standing.minutesLess" to HeEntry.Plain("הפחתת 15 דקות"),
         "standing.managerReason" to HeEntry.Forms("כמנהל צריך לציין סיבה.", "כמנהלת צריך לציין סיבה.", "כמנהל/ת צריך לציין סיבה."),
@@ -1725,10 +1728,10 @@ internal object CatalogHe {
         "branchEdit.whatsappPhone" to HeEntry.Plain("מספר וואטסאפ (חובה)"),
         "branchEdit.phoneInvalid" to HeEntry.Plain("אפשר להזין מספר טלפון תקין, למשל 050-1234567."),
         "branchEdit.background" to HeEntry.Plain("תמונת רקע"),
-        "branchEdit.gallery" to HeEntry.Plain("גלריה"),
     )
 
     private fun part6(): Map<String, HeEntry> = mapOf(
+        "branchEdit.gallery" to HeEntry.Plain("גלריה"),
         "branchEdit.location" to HeEntry.Plain("מיקום במפה"),
         "branchEdit.save" to HeEntry.Plain("שמירה"),
         "branchEdit.saved" to HeEntry.Plain("דף הסניף נשמר"),
@@ -1808,10 +1811,10 @@ internal object CatalogHe {
         "auth.sessionEnded.idle" to HeEntry.Plain("החשבון התנתק כי לא הייתה פעילות."),
         "auth.sessionEnded.revoked" to HeEntry.Plain("החיבור לחשבון הסתיים. אפשר להיכנס שוב."),
         "auth.code.title" to HeEntry.Plain("אימות בוואטסאפ"),
-        "auth.code.sent" to HeEntry.Plain("שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון."),
     )
 
     private fun part7(): Map<String, HeEntry> = mapOf(
+        "auth.code.sent" to HeEntry.Plain("שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון."),
         "auth.code.box" to HeEntry.Plain("ספרה {n}"),
         "auth.code.resendIn" to HeEntry.Plain("אפשר לבקש קוד חדש בעוד {seconds} שנ׳"),
         "auth.code.rateLimited" to HeEntry.Plain("בוצעו יותר מדי ניסיונות. אפשר לנסות שוב בעוד {count} דק׳."),

@@ -1,0 +1,215 @@
+package dev.omni.pilot.members
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.appointments.AppointmentRow
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.longDate
+import dev.omni.pilot.calendar.groupByDay
+import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.strings.formFor
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.pressable
+import dev.omni.pilot.ui.theme.LocalOmniColors
+import java.time.LocalDate
+import kotlinx.coroutines.launch
+
+/** Copy about the member uses the member's own form of address (D149, D152). */
+@Composable
+private fun about(member: Member, key: String, vararg args: Pair<String, Any>): String =
+    Strings.tAbout(formFor(member.form_of_address), key, LocalStrings.current, mapOf(*args))
+
+/**
+ * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
+ * upcoming appointments, then Book. A failed read shows [Banner] `member-error` and nothing else. The credit section
+ * (packages, with the add and extend windows), the trainer and consultant windows and the partner windows (the request
+ * row's answer and withdraw questions, and unlink) are here, and so are the standing times and their stop window (shown
+ * only when [MemberGates.canStand]). [onLink] opens the link screen; [onStanding] opens the series form for a series id
+ * (null: a new series).
+ * Tags: `member-page`, `member-error`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
+ * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
+ * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-standing` (see [StandingSection]), `section-upcoming`,
+ * `upcoming-day-<date>`, `upcoming-empty`, `appt-row-<id>`, `member-book`.
+ */
+@Composable
+fun MemberPageScreen(
+    vm: MemberPageViewModel,
+    onOpenAppointment: (String) -> Unit,
+    onOpenMember: (String) -> Unit,
+    onBook: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLink: () -> Unit = {},
+    onStanding: (String?) -> Unit = {},
+) {
+    val state by vm.state.collectAsState()
+    val ctx = LocalStrings.current
+    LaunchedEffect(vm) { vm.load() }
+    LaunchedEffect(vm) { vm.watch() }
+
+    val scope = rememberCoroutineScope()
+    Screen(title = str(K.MEMBERS_TITLE), modifier = modifier.testTag("member-page")) {
+        val error = state.error
+        val member = state.member
+        val gates = state.gates
+        if (error != null) {
+            Banner(resolveError(error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error"))
+        } else if (member != null && gates != null) {
+            StateSection(member)
+            PackagesSection(
+                member, state.packages, gates,
+                onAdd = { kind -> scope.launch { vm.openAddPackage(kind) } },
+                onExtend = vm::openExtendExpiry,
+            )
+            TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
+            PartnerSection(member, gates, onOpenMember, onLink, onAsk = vm::openRequestAnswer, onUnlink = vm::openUnlink)
+            state.standing?.let { StandingSection(member, it, onEdit = onStanding, onStop = vm::openStop) }
+            UpcomingSection(state.upcoming, onOpenAppointment)
+            if (gates.canBook) {
+                OmniButton(str(K.APPOINTMENTS_BOOK_TITLE), onClick = onBook, modifier = Modifier.testTag("member-book"))
+            }
+        }
+        // Outside the branches above: a refresh that fails must not tear down an open window or what was typed in it.
+        PackageWindows(vm)
+    }
+}
+
+@Composable
+private fun StateSection(member: Member) {
+    val c = LocalOmniColors.current
+    Column(Modifier.fillMaxWidth().testTag("section-state"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            member.display_name, color = c.text, style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            member.phone_e164, color = c.text,
+            style = MaterialTheme.typography.bodyMedium.merge(TextStyle(textDirection = TextDirection.Ltr)),
+            modifier = Modifier.testTag("member-phone"),
+        )
+        if (!member.active) {
+            Text(str(K.APPOINTMENTS_MEMBER_INACTIVE), color = c.danger, modifier = Modifier.testTag("member-inactive"))
+        }
+        member.membership_expires_on?.let { iso ->
+            val date = runCatching { LocalDate.parse(iso) }.getOrNull()
+            if (date != null) MutedText(about(member, K.MEMBER_EXPIRES, "date" to longDate(date)), Modifier.testTag("member-expires"))
+        }
+    }
+}
+
+@Composable
+private fun TrainerSection(member: Member, gates: MemberGates, onReassign: () -> Unit, onConsultant: () -> Unit) {
+    val c = LocalOmniColors.current
+    Column(Modifier.fillMaxWidth().testTag("section-trainer"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val trainer = member.assigned_trainer
+        Text(
+            if (trainer != null) about(member, K.MEMBER_TRAINER, "name" to trainer.display_name) else about(member, K.MEMBER_NO_TRAINER),
+            color = c.text, modifier = Modifier.testTag("member-trainer"),
+        )
+        if (gates.canReassign) {
+            OmniButton(str(K.REASSIGN_ACTION), onClick = onReassign, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reassign-open"))
+        }
+        if (gates.canSeeConsultant) {
+            val consultant = member.assigned_consultant
+            Text(
+                if (consultant != null) about(member, K.MEMBER_CONSULTANT, "name" to consultant.display_name) else about(member, K.MEMBER_NO_CONSULTANT),
+                color = c.text, modifier = Modifier.testTag("member-consultant"),
+            )
+            if (gates.canChangeConsultant) {
+                OmniButton(str(K.CONSULTANT_ACTION), onClick = onConsultant, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("consultant-open"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PartnerSection(
+    member: Member,
+    gates: MemberGates,
+    onOpenMember: (String) -> Unit,
+    onLink: () -> Unit,
+    onAsk: (RequestAction) -> Unit,
+    onUnlink: () -> Unit,
+) {
+    val c = LocalOmniColors.current
+    val partner = member.partner
+    val request = member.open_couple_request
+    Column(Modifier.fillMaxWidth().testTag("section-partner"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (partner != null) {
+            Column(
+                Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                    .pressable({ onOpenMember(partner.member_id) })
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("member-partner"),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(about(member, K.MEMBER_PARTNER, "name" to partner.display_name), color = c.text)
+            }
+        } else if (request != null) {
+            CoupleRequestRow(member, request, gates, onAsk)
+        } else {
+            Text(about(member, K.MEMBER_NO_PARTNER), color = c.text, modifier = Modifier.testTag("member-no-partner"))
+        }
+        if (gates.canLink && partner == null && member.open_couple_request == null) {
+            if (member.assigned_trainer != null) {
+                OmniButton(str(K.PARTNER_LINK), onClick = onLink, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("partner-link"))
+            } else {
+                MutedText(about(member, K.PARTNER_NEED_TRAINER), Modifier.testTag("partner-need-trainer"))
+            }
+        }
+        if (gates.canUnlink && partner != null) {
+            OmniButton(str(K.UNLINK_ACTION), onClick = onUnlink, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("partner-unlink"))
+        }
+    }
+}
+
+@Composable
+private fun UpcomingSection(upcoming: List<dev.omni.pilot.api.model.Appointment>?, onOpen: (String) -> Unit) {
+    val c = LocalOmniColors.current
+    Column(Modifier.fillMaxWidth().testTag("section-upcoming"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            str(K.MEMBER_UPCOMING), color = c.text, style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (upcoming != null && upcoming.isEmpty()) {
+            MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("upcoming-empty"))
+        }
+        for (group in groupByDay(upcoming.orEmpty())) {
+            Text(
+                dateText(group.day), color = c.text, style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp).semantics { heading() }.testTag("upcoming-day-${group.day}"),
+            )
+            for (appt in group.items) {
+                // The viewer is the member, so each row names the provider, not the member (Expo F10).
+                AppointmentRow(appt, ActingRole.member, onClick = { onOpen(appt.id) })
+            }
+        }
+    }
+}

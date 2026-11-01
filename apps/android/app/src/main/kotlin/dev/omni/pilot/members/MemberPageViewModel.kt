@@ -1,0 +1,275 @@
+package dev.omni.pilot.members
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.AppointmentQuery
+import dev.omni.pilot.api.appointments
+import dev.omni.pilot.api.member
+import dev.omni.pilot.api.model.Appointment
+import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.Package
+import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.api.model.ProviderProviderProfileKind
+import dev.omni.pilot.api.model.StandingSeries
+import dev.omni.pilot.api.packages
+import dev.omni.pilot.api.providers
+import dev.omni.pilot.api.standingSeries
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.AppointmentChanges
+import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.onboarding.errorRef
+import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.update
+
+/** How many upcoming appointments the page lists. */
+private const val UPCOMING_LIMIT = 20
+
+/**
+ * What a member's page shows. [packages] is null until read, and stays null for a member whose credits are all null (the
+ * route is then never called). [error] is an errorRef; the page then shows the banner and nothing else.
+ * [standing] is null unless the role may see the member's standing times ([MemberGates.canStand]).
+ */
+data class MemberPageState(
+    val member: Member? = null,
+    val ownStaffId: String? = null,
+    val gates: MemberGates? = null,
+    val packages: List<Package>? = null,
+    val upcoming: List<Appointment>? = null,
+    val standing: StandingState? = null,
+    val loading: Boolean = true,
+    val error: String? = null,
+)
+
+/**
+ * The member's standing weekly times. [allowed] is always true when this exists (the role may see them). [profileId] is the
+ * assigned trainer's enabled trainer profile, null when there is none (then [series] is empty). [series] is the trainer's
+ * whole list; after a failed read it keeps the last good one, so an open stop window does not lose its series, and [fresh]
+ * says whether the list is from the latest read. [error] is an errorRef.
+ */
+data class StandingState(
+    val allowed: Boolean,
+    val profileId: String?,
+    val series: List<StandingSeries>?,
+    val fresh: Boolean,
+    val error: String?,
+)
+
+/** The centred window open over the page, with the model that holds its input (so a refresh of the page cannot drop it). */
+sealed interface PackageWindow {
+    data class Add(val model: AddPackageModel) : PackageWindow
+
+    data class Extend(val model: ExtendExpiryModel) : PackageWindow
+
+    data class Reassign(val model: ReassignModel) : PackageWindow
+
+    data class Consultant(val model: ConsultantModel) : PackageWindow
+
+    data class Answer(val model: RequestAnswerModel) : PackageWindow
+
+    data class Unlink(val model: UnlinkModel) : PackageWindow
+
+    data class Stop(val model: StopSeriesModel) : PackageWindow
+}
+
+/**
+ * Port of `MemberPage.tsx` and `useMember.ts`: the member, the packages (only when a credit is set) and the next twenty
+ * appointments. Reads run in that order; a failure anywhere shows the error and leaves the next [load] to try again.
+ */
+class MemberPageViewModel(
+    private val api: ApiClient,
+    private val acting: ActingContext,
+    private val scope: CoroutineScope,
+    private val memberId: String,
+    private val today: () -> LocalDate = { JerusalemTime.today() },
+) {
+    private val role: ActingRole = acting.role
+    private val _state = MutableStateFlow(MemberPageState())
+    val state: StateFlow<MemberPageState> = _state.asStateFlow()
+    private val gen = AtomicInteger()
+
+    // What the last good read saw: a write announced since (while this page was not listening) makes [load] read again.
+    private var readOk = false
+    private var seenMembers = 0L
+    private var seenAppointments = 0L
+
+    /**
+     * Reads the page once. A later call (the page is composed again, on a rotation or on the return from a booking) reads
+     * only when a member or an appointment write was announced since the last good read, or when that read failed.
+     */
+    suspend fun load() {
+        if (readOk && seenMembers == MemberChanges.version.value && seenAppointments == AppointmentChanges.version.value) return
+        reload()
+    }
+
+    /** Reads the member, then the packages, then the upcoming appointments. The newest call wins. */
+    suspend fun reload() {
+        val mine = gen.incrementAndGet()
+        // The counts before the reads: a write that lands during them is read again next time.
+        val members = MemberChanges.version.value
+        val appointments = AppointmentChanges.version.value
+        try {
+            val own = acting.ownStaffId()
+            val member = api.member(acting.branchId, role, memberId)
+            val packages = if (hasCredit(member)) api.packages(acting.branchId, role, memberId) else null
+            val upcoming = api.appointments(
+                acting.branchId, role,
+                AppointmentQuery(view = "upcoming", memberId = memberId, limit = UPCOMING_LIMIT),
+            ).data
+            val gates = memberGates(role, member, own)
+            val standing = if (gates.canStand) readStanding(member) else null
+            if (mine != gen.get()) return
+            _state.update {
+                MemberPageState(
+                    member = member, ownStaffId = own, gates = gates,
+                    packages = packages, upcoming = upcoming, standing = standing, loading = false, error = null,
+                )
+            }
+            readOk = true
+            seenMembers = members
+            seenAppointments = appointments
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (mine != gen.get()) return
+            readOk = false
+            _state.update { it.copy(loading = false, error = errorRef(e)) }
+        }
+    }
+
+    /**
+     * Reads the assigned trainer's enabled trainer profile and its standing series. A failure does not fail the page: it is
+     * kept in [StandingState.error] and the last good list stays.
+     */
+    private suspend fun readStanding(member: Member): StandingState {
+        val before = _state.value.standing
+        try {
+            val trainerId = member.assigned_trainer?.staff_id
+            val profileId = api.providers(acting.branchId, role, kind = "trainer")
+                .firstOrNull { it.id == trainerId }
+                ?.provider_profiles?.firstOrNull { it.kind == ProviderProviderProfileKind.TRAINER && it.enabled }?.id
+            val series = if (profileId != null) api.standingSeries(acting.branchId, role, profileId) else emptyList()
+            return StandingState(allowed = true, profileId = profileId, series = series, fresh = true, error = null)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return StandingState(allowed = true, profileId = before?.profileId, series = before?.series, fresh = false, error = errorRef(e))
+        }
+    }
+
+    /** Reads again whenever this member changes. Runs until cancelled. */
+    suspend fun watch() {
+        MemberChanges.events.filter { it == memberId }.collect { reload() }
+    }
+
+    private val _window = MutableStateFlow<PackageWindow?>(null)
+
+    /**
+     * The add or extend window that is open, if any. The page holds it here and not in a composable, so a refresh that
+     * fails and swaps the page for the error banner does not lose what was typed.
+     */
+    val packageWindow: StateFlow<PackageWindow?> = _window.asStateFlow()
+
+    /**
+     * Opens the add-package window for [kind]. A personal package for a member with no trainer first reads the enabled
+     * trainers; if that read fails the window still opens and shows the failure.
+     */
+    suspend fun openAddPackage(kind: String) {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        var trainers: List<Provider> = emptyList()
+        var failure: String? = null
+        if (kind == "personal" && member.assigned_trainer == null) {
+            try {
+                trainers = api.providers(acting.branchId, role, kind = "trainer").filter { p ->
+                    p.provider_profiles.any { it.kind == ProviderProviderProfileKind.TRAINER && it.enabled }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failure = errorRef(e)
+            }
+        }
+        if (_window.value != null) return
+        val model = AddPackageModel(api, acting, scope, { _state.value.member ?: member }, kind, trainers, { reload() }, today = today())
+        failure?.let(model::showError)
+        _window.value = PackageWindow.Add(model)
+    }
+
+    /** Opens the extend-expiry window for the package [packageId] of this page's list. */
+    fun openExtendExpiry(packageId: String) {
+        if (_window.value != null) return
+        val model = ExtendExpiryModel(api, acting, scope, memberId, { _state.value.packages?.firstOrNull { it.id == packageId } }, { reload() })
+        if (model.gone) return
+        _window.value = PackageWindow.Extend(model)
+    }
+
+    /** Opens the change-trainer window. The enabled trainers are read first; if that fails the window opens and shows it. */
+    suspend fun openReassign() {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        val (providers, failure) = readProviders("trainer")
+        if (_window.value != null) return
+        val model = ReassignModel(api, acting, scope, { _state.value.member ?: member }, providers, { reload() })
+        failure?.let(model::showError)
+        _window.value = PackageWindow.Reassign(model)
+    }
+
+    /** Opens the change-consultant window, the same way. */
+    suspend fun openConsultant() {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        val (providers, failure) = readProviders("consultant")
+        if (_window.value != null) return
+        val model = ConsultantModel(api, acting, scope, { _state.value.member ?: member }, providers, { reload() })
+        failure?.let(model::showError)
+        _window.value = PackageWindow.Consultant(model)
+    }
+
+    /** Opens the question before a desk answer or a withdraw (D278). Nothing is sent until the window is confirmed. */
+    fun openRequestAnswer(action: RequestAction) {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        if (member.open_couple_request == null) return
+        _window.value = PackageWindow.Answer(RequestAnswerModel(api, acting, scope, { _state.value.member ?: member }, action, { reload() }))
+    }
+
+    /** Opens the unlink window. The couple is read by the window itself, for its version. */
+    fun openUnlink() {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        if (member.couple_id == null) return
+        _window.value = PackageWindow.Unlink(UnlinkModel(api, acting, scope, { _state.value.member ?: member }, { reload() }))
+    }
+
+    /** Opens the stop window for the active series [seriesId] of this page's list. */
+    fun openStop(seriesId: String) {
+        if (_window.value != null) return
+        val profileId = _state.value.standing?.profileId ?: return
+        val model = StopSeriesModel(api, acting, scope, profileId, { _state.value.standing?.series?.firstOrNull { it.id == seriesId } }, { reload() })
+        if (model.gone) return
+        _window.value = PackageWindow.Stop(model)
+    }
+
+    private suspend fun readProviders(kind: String): Pair<List<Provider>, String?> =
+        try {
+            api.providers(acting.branchId, role, kind = kind) to null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList<Provider>() to errorRef(e)
+        }
+
+    fun closePackageWindow() {
+        _window.value = null
+    }
+
+    private fun hasCredit(m: Member) = m.credit != null || m.couples_credit != null || m.counselling_credit != null
+}

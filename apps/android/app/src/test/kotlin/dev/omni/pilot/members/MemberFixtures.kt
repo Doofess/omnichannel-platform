@@ -1,0 +1,79 @@
+package dev.omni.pilot.members
+
+import dev.omni.pilot.api.OmniJson
+import dev.omni.pilot.api.model.Member
+
+/** Member bodies for the member page tests (the list tests use `appointments.member.MemberFixtures`). */
+object MemberPageFixtures {
+    private fun credit(n: Int?, expiredUnused: Int = 0) =
+        n?.let { """{"available":$it,"expired_unused":$expiredUnused,"override_consumptions":0}""" } ?: "null"
+
+    /** A package row as the packages route returns it. */
+    fun packageJson(
+        id: String = "p1",
+        kind: String = "personal",
+        count: Int = 10,
+        used: Int = 3,
+        expires: String? = "2026-12-15",
+        expiredNow: Boolean = false,
+        version: Int = 4,
+    ): String =
+        """{"id":"$id","member_id":"m1","count":$count,"used":$used,"remaining":${count - used},
+        |"expires_on":${expires?.let { "\"$it\"" } ?: "null"},"expired_now":$expiredNow,"price_per_workout_minor":null,
+        |"kind":"$kind","couple_purchase_id":null,"purchased_at":"2026-01-01T08:00:00Z","version":$version}""".trimMargin().replace("\n", "")
+
+    fun json(
+        id: String = "m1",
+        name: String = "Dana",
+        trainer: String? = "s1",
+        consultant: String? = null,
+        active: Boolean = true,
+        bookable: Boolean = active,
+        expires: String? = null,
+        credit: Int? = 5,
+        counselling: Int? = null,
+        expiredUnused: Int = 0,
+        partner: Pair<String, String>? = null,
+        form: String? = null,
+        request: String? = null,
+        version: Int = 1,
+    ): String =
+        """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":${form?.let { "\"$it\"" } ?: "null"},
+        |"phone_e164":"+972501234567","active":$active,"membership_expires_on":${expires?.let { "\"$it\"" } ?: "null"},
+        |"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
+        |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
+        |"credit":${credit(credit, expiredUnused)},"couples_credit":null,"counselling_credit":${credit(counselling)},
+        |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
+        |"couple_id":${partner?.let { "\"c1\"" } ?: "null"},
+        |"partner":${partner?.let { """{"member_id":"${it.first}","display_name":"${it.second}"}""" } ?: "null"},
+        |"open_couple_request":${request ?: "null"},"version":$version}""".trimMargin().replace("\n", "")
+
+    /** A member's open link request (`MemberOpenCoupleRequest`); the expiry is 00:30 on 2027-11-09 in Jerusalem (still 2027-11-08 in UTC). */
+    fun requestJson(
+        id: String = "r1",
+        other: String = "m2",
+        otherName: String = "Lior",
+        thisAnswer: String? = null,
+        otherAnswer: String? = null,
+        otherForm: String? = null,
+        version: Int = 2,
+    ): String =
+        """{"id":"$id","other_member_id":"$other","other_display_name":"$otherName",
+        |"other_form_of_address":${otherForm?.let { "\"$it\"" } ?: "null"},
+        |"this_answer":${thisAnswer?.let { "\"$it\"" } ?: "null"},"other_answer":${otherAnswer?.let { "\"$it\"" } ?: "null"},
+        |"expires_at":"2027-11-08T22:30:00.000Z","version":$version}""".trimMargin().replace("\n", "")
+
+    fun member(
+        trainer: String? = "s1",
+        consultant: String? = null,
+        active: Boolean = true,
+        bookable: Boolean = active,
+        partner: Pair<String, String>? = null,
+        request: String? = null,
+        form: String? = null,
+        version: Int = 1,
+    ): Member = OmniJson.json.decodeFromString(
+        Member.serializer(),
+        json(trainer = trainer, consultant = consultant, active = active, bookable = bookable, partner = partner, request = request, form = form, version = version),
+    )
+}

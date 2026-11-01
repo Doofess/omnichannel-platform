@@ -33,8 +33,13 @@ import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
 import dev.omni.pilot.inbox.InboxDetailViewModel
 import dev.omni.pilot.inbox.InboxViewModel
+import dev.omni.pilot.home.CoupleRequestsViewModel
 import dev.omni.pilot.home.HomeViewModel
 import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.members.LinkPartnerViewModel
+import dev.omni.pilot.members.MemberPageViewModel
+import dev.omni.pilot.members.MembersViewModel
+import dev.omni.pilot.members.SeriesFormViewModel
 import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskPendingScreen
 import dev.omni.pilot.onboarding.DeskPendingViewModel
@@ -94,12 +99,17 @@ class AppServices(
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
     fun home(acting: ActingContext) = HomeViewModel(api, acting)
+    fun coupleRequests(acting: ActingContext) = CoupleRequestsViewModel(api, acting)
     fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)
     fun booking(acting: ActingContext, args: BookArgs) = BookingViewModel(api, acting, args)
     fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external)
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
+    fun members(acting: ActingContext) = MembersViewModel(api, acting)
+    fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
+    fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
+    fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
 

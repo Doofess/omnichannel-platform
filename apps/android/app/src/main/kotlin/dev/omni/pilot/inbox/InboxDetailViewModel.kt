@@ -4,6 +4,7 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.couple
 import dev.omni.pilot.api.markNotificationRead
 import dev.omni.pilot.api.model.Notification
 import dev.omni.pilot.api.newIdempotencyKey
@@ -38,6 +39,9 @@ class InboxDetailViewModel(
     private val _state = MutableStateFlow<InboxDetailState>(InboxDetailState.Loading)
     val state: StateFlow<InboxDetailState> = _state.asStateFlow()
 
+    /** True for the member role. */
+    val isMember: Boolean get() = role == ActingRole.member
+
     private val mutex = Mutex()
     private var markAttempted = false
 
@@ -60,6 +64,25 @@ class InboxDetailViewModel(
         }
         _state.value = InboxDetailState.Loaded(item)
         markRead(item)
+    }
+
+    /**
+     * The member page a staff notice leads to: the member id of a `member` target, or the first partner of a `couple`
+     * target. Null for other targets and when the couple cannot be read.
+     */
+    suspend fun memberTarget(): String? {
+        val target = (state.value as? InboxDetailState.Loaded)?.notification?.target ?: return null
+        return when (target.kind) {
+            "member" -> target.id
+            "couple" -> try {
+                api.couple(branchId, role, target.id).member_a.member_id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            else -> null
+        }
     }
 
     /** One attempt per item; a call cut off by the screen leaving does not count, so the next open tries again. */

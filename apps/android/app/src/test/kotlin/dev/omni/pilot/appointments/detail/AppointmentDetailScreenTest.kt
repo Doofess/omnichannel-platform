@@ -1,11 +1,13 @@
 package dev.omni.pilot.appointments.detail
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
@@ -100,8 +102,8 @@ class AppointmentDetailScreenTest {
             ),
         )
         show(ActingRole.manager)
-        rule.onNodeWithTag("appt-member").assertTextContains("Dana")
-        rule.onNodeWithTag("appt-partner").assertTextContains("Gal")
+        rule.onNodeWithTag("appt-member-link").assertTextContains("Dana")
+        rule.onNodeWithTag("appt-partner-link").assertTextContains("Gal")
         rule.onNodeWithTag("appt-credit").assertTextContains(hebrew(K.APPOINTMENTS_CREDIT_OVERRIDE))
         assertTrue(exists("appt-credit-expired"))
         assertTrue(exists("appt-outside-hours"))
@@ -143,5 +145,29 @@ class AppointmentDetailScreenTest {
         fake.on("GET", PATH, Answer.problem(404, "NOT_FOUND"))
         show(ActingRole.manager)
         rule.onNodeWithTag("appt-gone").assertTextContains(hebrew(K.INBOX_GONE))
+    }
+
+    @Test fun `a member sees the name as plain text`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
+        show(ActingRole.member)
+        assertFalse(exists("appt-member-link"))
+        assertFalse(exists("appt-partner-link"))
+    }
+
+    @Test fun `staff names open the member page`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
+        val vm = AppointmentDetailViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", external = { false })
+        rule.setOmni { AppointmentDetailScreen(vm, onMove = {}, onBack = {}, onOpenMember = { opened += it }) }
+        rule.waitUntil(5_000) { exists("appt-member-link") }
+        rule.onNodeWithTag("appt-member-link").performClick()
+        rule.onNodeWithTag("appt-partner-link").performClick()
+        assertEquals(listOf("m1", "m2"), opened)
+    }
+
+    @Test fun `the name links keep a 48 dp tap area`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = "[]", partnerId = "m2", partner = "Gal")))
+        show(ActingRole.manager)
+        rule.onNodeWithTag("appt-member-link").assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("appt-partner-link").assertHeightIsAtLeast(48.dp)
     }
 }

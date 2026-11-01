@@ -4,7 +4,6 @@ package dev.omni.pilot.api.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class MemberPartner(
-    val member_id: String,
-    val display_name: String,
+data class WithdrawCoupleRequestBody(
+    val expected_version: Int,
 )

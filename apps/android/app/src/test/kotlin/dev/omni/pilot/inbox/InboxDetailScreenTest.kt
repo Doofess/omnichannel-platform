@@ -107,4 +107,47 @@ class InboxDetailScreenTest {
         assertTrue(rule.onAllNodes(hasTestTag("inbox-open")).fetchSemanticsNodes().isEmpty())
         assertTrue(!shown(hebrew(K.APPOINTMENTS_OPEN_FROM_INBOX)))
     }
+
+    private fun shownTag(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun `a couple request notice opens Home for a member`() {
+        fake.on("GET", path, item("couple_request", "r1"))
+        var opened = 0
+        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = { opened++ }, onOpenMember = {}) }
+        rule.waitUntil(5_000) { shownTag("inbox-open-home") }
+        assertTrue(!shownTag("inbox-open-member"))
+        rule.onNodeWithText(hebrew(K.INBOX_OPEN_HOME)).assertExists()
+        rule.onNodeWithTag("inbox-open-home").performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun `a member notice opens the member page for staff`() {
+        fake.on("GET", path, item("member", "m1"))
+        var opened: String? = null
+        val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.manager, "n1")
+        rule.setOmni { InboxDetailScreen(staff, onBack = {}, onOpenHome = {}, onOpenMember = { opened = it }) }
+        rule.waitUntil(5_000) { shownTag("inbox-open-member") }
+        assertTrue(!shownTag("inbox-open-home"))
+        rule.onNodeWithTag("inbox-open-member").performClick()
+        rule.waitUntil(5_000) { opened != null }
+        assertEquals("m1", opened)
+    }
+
+    @Test fun `a couple notice opens the first member for staff`() {
+        fake.on("GET", path, item("couple", "c1"))
+        fake.on(
+            "GET", "/branches/b1/couples/c1",
+            Answer.ok(
+                """{"id":"c1","member_a":{"member_id":"m7","display_name":"Dana"},"member_b":{"member_id":"m8","display_name":"Lior"},""" +
+                    """"linked_at":"2026-10-01T08:00:00.000Z","unlinked_at":null,"version":4}""",
+            ),
+        )
+        var opened: String? = null
+        val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.receptionist, "n1")
+        rule.setOmni { InboxDetailScreen(staff, onBack = {}, onOpenHome = {}, onOpenMember = { opened = it }) }
+        rule.waitUntil(5_000) { shownTag("inbox-open-member") }
+        rule.onNodeWithTag("inbox-open-member").performClick()
+        rule.waitUntil(5_000) { opened != null }
+        assertEquals("m7", opened)
+    }
 }

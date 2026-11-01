@@ -46,7 +46,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
  * such card (receptionist, manager) keeps the "coming soon" line. Tags: `home`, `next-appointment`, `home-empty`, `home-error`.
  */
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, modifier: Modifier = Modifier, requests: CoupleRequestsViewModel? = null) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     LaunchedEffect(vm) { vm.refresh() }
@@ -56,6 +56,8 @@ fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, modifier: Modifier =
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
+        // A member's link requests come first (D243).
+        if (requests != null) CoupleRequestCards(requests)
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("home-error")) }
         val next = state.next
         when {

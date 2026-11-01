@@ -26,7 +26,8 @@ import kotlinx.coroutines.launch
 
 /**
  * One notification. An appointment target shows a button that runs [onOpenAppointment] with its id (tag `inbox-open`);
- * the member and Home targets are left out until the screens they lead to exist.
+ * a member's couple notice shows `inbox-open-home` ([onOpenHome]); staff get `inbox-open-member` for a member or couple
+ * notice ([onOpenMember] with the member id; a failed couple read does nothing).
  */
 @Composable
 fun InboxDetailScreen(
@@ -34,6 +35,8 @@ fun InboxDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenAppointment: (String) -> Unit = {},
+    onOpenHome: () -> Unit = {},
+    onOpenMember: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
@@ -57,6 +60,17 @@ fun InboxDetailScreen(
                 MutedText(formatWhen(n.created_at, ctx.lang))
                 if (n.target.kind == "appointment") {
                     OmniButton(str(K.APPOINTMENTS_OPEN_FROM_INBOX), onClick = { onOpenAppointment(n.target.id) }, modifier = Modifier.testTag("inbox-open"))
+                }
+                val kind = n.target.kind
+                if (vm.isMember && (kind == "couple_request" || kind == "couple")) {
+                    OmniButton(str(K.INBOX_OPEN_HOME), onClick = onOpenHome, modifier = Modifier.testTag("inbox-open-home"))
+                }
+                if (!vm.isMember && (kind == "member" || kind == "couple")) {
+                    OmniButton(
+                        str(K.INBOX_OPEN_MEMBER),
+                        onClick = { scope.launch { vm.memberTarget()?.let(onOpenMember) } },
+                        modifier = Modifier.testTag("inbox-open-member"),
+                    )
                 }
             }
         }

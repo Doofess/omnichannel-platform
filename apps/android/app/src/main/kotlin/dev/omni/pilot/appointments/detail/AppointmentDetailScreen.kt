@@ -3,7 +3,11 @@ package dev.omni.pilot.appointments.detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,13 +52,19 @@ import kotlinx.coroutines.launch
  * One appointment, with only the buttons the server allows this viewer (port of `AppointmentDetail.tsx`). Move leaves
  * through [onMove]; cancel and a couple's which-member question are centred pop-ups (D236). Opening WhatsApp is not
  * delivery, so the page only ever says it was opened.
- * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member`,
- * `appt-partner`, `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
+ * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
+ * `appt-partner-link` (staff only; both open the member page), `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
  * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
  * `move-open`, `cancel-open`.
  */
 @Composable
-fun AppointmentDetailScreen(vm: AppointmentDetailViewModel, onMove: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun AppointmentDetailScreen(
+    vm: AppointmentDetailViewModel,
+    onMove: (String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenMember: (String) -> Unit = {},
+) {
     val state by vm.state.collectAsState()
     val extras by vm.extras.collectAsState()
     val ctx = LocalStrings.current
@@ -71,7 +81,7 @@ fun AppointmentDetailScreen(vm: AppointmentDetailViewModel, onMove: (String) -> 
                 Banner(resolveError(s.error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error"))
                 OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("appt-retry"))
             }
-            is DetailState.Loaded -> Body(vm, s.appt, s.viewer, extras, onMove)
+            is DetailState.Loaded -> Body(vm, s.appt, s.viewer, extras, onMove, onOpenMember)
         }
     }
 
@@ -102,10 +112,23 @@ fun AppointmentDetailScreen(vm: AppointmentDetailViewModel, onMove: (String) -> 
     }
 }
 
+/** A member's name that opens their page: underlined, at least 48 dp tall, announced as a button. */
+@Composable
+private fun NameLink(name: String, tag: String, onClick: () -> Unit) {
+    Text(
+        name, color = LocalOmniColors.current.text, textDecoration = TextDecoration.Underline,
+        modifier = Modifier.testTag(tag).clickable(role = Role.Button, onClick = onClick)
+            .defaultMinSize(minHeight = 48.dp).wrapContentHeight(Alignment.CenterVertically),
+    )
+}
+
 private val LtrStyle = TextStyle(textDirection = TextDirection.Ltr)
 
 @Composable
-private fun Body(vm: AppointmentDetailViewModel, appt: Appointment, viewer: ActingRole, extras: DetailExtras, onMove: (String) -> Unit) {
+private fun Body(
+    vm: AppointmentDetailViewModel, appt: Appointment, viewer: ActingRole, extras: DetailExtras, onMove: (String) -> Unit,
+    onOpenMember: (String) -> Unit,
+) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
@@ -131,10 +154,10 @@ private fun Body(vm: AppointmentDetailViewModel, appt: Appointment, viewer: Acti
 
     if (staff) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(appt.member.display_name.orEmpty(), color = c.text, modifier = Modifier.testTag("appt-member"))
+            NameLink(appt.member.display_name.orEmpty(), "appt-member-link") { onOpenMember(appt.member.id) }
             if (appt.partner_member_id != null) {
                 Text("+", color = c.text)
-                Text(appt.partner_display_name.orEmpty(), color = c.text, modifier = Modifier.testTag("appt-partner"))
+                NameLink(appt.partner_display_name.orEmpty(), "appt-partner-link") { onOpenMember(appt.partner_member_id) }
             }
         }
         val credit = appt.credit

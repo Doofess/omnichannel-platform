@@ -9,6 +9,7 @@ import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.appointmentTypes
 import dev.omni.pilot.api.availability
 import dev.omni.pilot.api.book
+import dev.omni.pilot.api.member
 import dev.omni.pilot.api.members
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentType
@@ -39,8 +40,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 
-/** What the booking page opens with: the free-time tap's day, start (an ISO instant) and provider; each may be absent. */
-data class BookArgs(val day: LocalDate? = null, val start: String? = null, val provider: String? = null)
+/**
+ * What the booking page opens with: the free-time tap's day, start (an ISO instant) and provider, or the member whose
+ * page the Book button was pressed on ([member], an id); each may be absent.
+ */
+data class BookArgs(val day: LocalDate? = null, val start: String? = null, val provider: String? = null, val member: String? = null)
 
 /** The pop-up window the booking is in, if any. */
 sealed interface ConfirmStep {
@@ -199,18 +203,27 @@ class BookingViewModel(
                 api.providers(acting.branchId, role, kind = if (role == ActingRole.receptionist) "consultant" else null)
             }
             val choices = providerChoices(role, all, ownStaffId, acting.branchId)
+            // The member page's Book button (BookingForm.tsx:146-197): the member is read, and their own trainer, then their
+            // consultant (D245, the receptionist case), is the provider when this role may book on that calendar.
+            val preset = args.member?.let { api.member(acting.branchId, role, it) }
             val provider = if (locked) {
                 choices.firstOrNull()
             } else {
-                choices.firstOrNull { it.id == args.provider } ?: choices.firstOrNull { it.id == ownStaffId } ?: choices.firstOrNull()
+                choices.firstOrNull { it.id == args.provider }
+                    ?: preset?.assigned_trainer?.let { t -> choices.firstOrNull { it.id == t.staff_id } }
+                    ?: preset?.assigned_consultant?.let { c -> choices.firstOrNull { it.id == c.staff_id } }
+                    ?: choices.firstOrNull { it.id == ownStaffId }
+                    ?: choices.firstOrNull()
             }
             val types = typesFor(provider)
             val day = args.day ?: args.start?.let { runCatching { JerusalemTime.localDate(it) }.getOrNull() }
             _state.update {
-                it.copy(
+                val settled = it.copy(
                     providers = choices, provider = provider, locked = locked, types = types, type = types.firstOrNull(),
                     shown = day ?: it.today, day = day, loaded = true, error = null,
                 )
+                // Picked once the type and provider have settled, and only when bookable and fitting them (D098).
+                if (preset != null && preset.bookable && fits(preset, settled)) settled.copy(member = preset) else settled
             }
             refreshResults()
             loadedOnce = readTimes()

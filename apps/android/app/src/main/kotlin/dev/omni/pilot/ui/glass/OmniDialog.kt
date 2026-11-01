@@ -57,7 +57,8 @@ private const val PANEL_BLUR_ALPHA = 0.82f
 
 /**
  * A pop-up window centred on the screen (D236): a 40% scrim that closes it, a panel at most 480 dp wide and 90% of the
- * height, a title and a close button. In Blur mode the window blurs what is behind it (API 31+).
+ * height, a title and a close button. While [dismissEnabled] is false (a write is out) the scrim, system Back and the close
+ * cross do nothing. In Blur mode the window blurs what is behind it (API 31+).
  */
 @Composable
 fun OmniDialog(
@@ -65,12 +66,14 @@ fun OmniDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     showClose: Boolean = true,
+    dismissEnabled: Boolean = true,
     testTag: String = "dialog",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalOmniColors.current
     val mode = rememberGlassMode()
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    val dismiss = if (dismissEnabled) onDismiss else ({})
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (mode == GlassMode.Blur && Build.VERSION.SDK_INT >= 31) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             val radius = with(LocalDensity.current) { 24.dp.roundToPx() }
@@ -88,8 +91,8 @@ fun OmniDialog(
         ) {
             // The scrim is a sibling of the panel, not its parent, so a tap on the backdrop closes and the panel stays unmerged.
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).testTag("$testTag-scrim")
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss),
             )
             val shape = RoundedCornerShape(16.dp)
             val panelColor = if (mode == GlassMode.Blur) c.bg.copy(alpha = PANEL_BLUR_ALPHA) else c.bg
@@ -111,7 +114,7 @@ fun OmniDialog(
                         val label = str(K.COMMON_CLOSE)
                         Box(
                             Modifier.size(48.dp).testTag("$testTag-close")
-                                .clickable(onClick = onDismiss)
+                                .clickable(enabled = dismissEnabled, onClick = onDismiss)
                                 .semantics { contentDescription = label; role = Role.Button },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.Close, contentDescription = null, tint = c.text) }

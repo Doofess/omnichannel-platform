@@ -87,6 +87,7 @@ fun StaffCalendarScreen(
     onOpen: (String) -> Unit,
     onBook: (day: LocalDate, start: String?, provider: String) -> Unit,
     modifier: Modifier = Modifier,
+    onMembers: () -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val c = LocalOmniColors.current
@@ -104,6 +105,10 @@ fun StaffCalendarScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 color = c.text,
                 modifier = Modifier.padding(top = 24.dp).semantics { heading() },
+            )
+            OmniButton(
+                str(K.MEMBERS_TITLE), onClick = onMembers, variant = ButtonVariant.Secondary,
+                modifier = Modifier.testTag("members-open"),
             )
             ProviderPicker(
                 providers = state.providers,

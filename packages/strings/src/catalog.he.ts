@@ -471,6 +471,7 @@ export const he: Record<StringKey, HeEntry> = {
   'standing.slotTitle': 'זמן {n}',
   'standing.addSlot': 'הוספת זמן',
   'standing.removeSlot': 'הסרת הזמן',
+  'standing.startTime': 'שעת התחלה',
   'standing.minutes': 'משך בדקות',
   'standing.minutesMore': 'הוספת 15 דקות',
   'standing.minutesLess': 'הפחתת 15 דקות',

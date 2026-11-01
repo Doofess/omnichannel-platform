@@ -1111,3 +1111,34 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** the stacked PRs below #41 still carry the old test, so their CI fails on a Friday or Saturday; merge them from Sunday to Thursday.
 
 **Branch/commit state:** `feat/android-appointments`, pushed, PR #41.
+
+## 2026-10-30 — Claude: plan 28, native Android members and the member page
+
+**Changed:** `apps/android` (members list and entry points, member page with packages, trainer and consultant windows, partner link screen, request row and unlink, member Home link-request card and inbox targets, standing weekly times with the half-hour start-time list), `packages/api-contract` and the Kotlin generator (member, couple and standing routes), `docs/DECISIONS.md` (D276-D278), `docs/STATUS.md`, `apps/android/README.md`, `docs/walkthroughs/plan28/` (124 downscaled screenshots). Commits `f13ff21..11edea8` plus this docs commit.
+
+**Source and status of decisions:** D276-D278 are assistant rulings recorded in the ledger while building, open to the user's change. Walkthrough rulings below are assistant rulings.
+
+**Review:** per-task spec and quality reviews (Sonnet/Haiku), a fresh Opus final review "with fixes" (C1: a dismiss or leave during a send cancelled the announce, so counselling add and series create could duplicate; I1: the first field in error could stay out of view), one fix wave (`d91c1af`, `def9731`) and an inline residual fix (`e6a7aac`), re-reviewed. Codex helped read-only twice during the walkthrough; its claims were checked in the files.
+
+**Verification:** full gate at `11edea8` (`GATE_ANDROID=1 bash scripts/gate.sh`, exit 0): typecheck ok; db 955/955 (50 files); api 1285 passed, 6 skipped; domain 456/456; mobile 75 suites, 654 tests; hooks 207; android 585 tests, debug APK, drift, Kotlin models, strings, calendar vectors ok.
+
+**Walkthrough (emulator `omni_pixel` API 36, local stack, API in `VERIFY_MODE=dev`, synthetic accounts, debug APK built with the walkthrough branch id; every role in Hebrew RTL light and English LTR dark):**
+- PASS member: the staff-sent link request shows as a Home card; Decline opens the confirm window and Back sends nothing; confirm shows "הבקשה נדחתה"; the inbox notice's "Go to Home" opens Home.
+- PASS trainer: the Members button ("מתאמנים") lists their trainees, "All members" adds a member who has an appointment with them (the server shows a trainer only trainees and such members, by design; the fixture first lacked one); own trainee's page has Book and standing times and no counselling; Mon 10:00 standing time through the half-hour list booked 3, the calendar showed them; edit to 11:00 with "cancel booked" ("נקבעו 3 תורים. בוטלו 3 תורים."), stop with "keep" kept them; another trainer's trainee has no Book and no standing times; the appointment detail's member name opens the page.
+- PASS consultant: personal package 10 at ₪150 with the default expiry; couples package shown on both partners; trainer reassignment of a linked member shows on the partner's page; consultant change; link request sent, pending row, withdrawn through the window; unlink with a future couples session keeps "אי אפשר לבטל את הקישור כשיש אימונים זוגיים עתידיים." inside the window.
+- PASS receptionist: counselling block only; counselling added and consultant changed; desk confirm and desk decline windows name both members; counselling booked from the page with the consultant preset; Home shows the coming-soon line.
+- PASS manager: extend an expiry (empty reason shows "צריך לכתוב סיבה"), then remove it (row "ללא תוקף"); stop a series with a required reason; book a workout from the page with the trainer preset; an inactive member's page has no Book and no add-standing.
+- FIXED during the walkthrough: member-page dates had no year while Expo's `long()` always shows it, so a one-year default expiry read "יום שבת, 30 באוקטובר" like a date this year (`11edea8`: `longDate` at six sites, 7 tests seen failing first; the manager pass re-checked it on the device).
+- Not bugs, ruled: consultants and receptionists see no trainer or couples sessions in a member's upcoming list (appointments RLS, `20261019001600`); a no-expiry package offers no Extend and no price shows on a package row (both as Expo); the two "Consultation" chips are two same-named types on the walkthrough branch; an extra booking and theme or language jumps came from the user using the emulator window during the trainer pass.
+- Push dispatch was not run (live synthetic Expo tokens in the local database); the outbox step ran for the walkthrough branch only.
+
+**Open items:**
+- (a) Hebrew review: plan 28 strings with the earlier plan 22-27 ones, including "גם ל{name}" before a Latin name.
+- (b) The follow-up GitHub issue (residual minors, plan 26 inbox language and read state, tab state on re-entry, inactive-member line, appearance preselection, API: counselling add bumps no member version and series create has no duplicate guard).
+- (c) The user actions from plan 26 still stand (Firebase values, Google OAuth client ids, the Supabase redirect URLs).
+
+**Unresolved questions:** none that block.
+
+**Next action:** plan 28b (trainer hand-off, length change, couples booking, colour picker, consultant-required banner), then plan 29. Merge the stack #29-#39, #41 and this PR in order after 2026-11-01, Sunday to Thursday.
+
+**Branch/commit state:** `feat/android-members` at this docs commit, pushed, PR against `feat/android-appointments` (#41).

@@ -21,7 +21,7 @@ data class Member(
     val counselling_credit: MemberCredit?,
     val assigned_consultant: MemberAssignedConsultant?,
     val couple_id: String?,
-    val partner: MemberPartner?,
+    val partner: CouplePartner?,
     val open_couple_request: MemberOpenCoupleRequest?,
     val version: Int,
 )
