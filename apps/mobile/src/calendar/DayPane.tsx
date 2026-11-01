@@ -10,6 +10,8 @@ import { Banner } from '../ui/Banner';
 import { PeriodHeader } from '../ui/PeriodHeader';
 import { Text } from '../ui/Text';
 import { useDateText } from './dates';
+import { ObservanceRow } from './ObservanceRow';
+import { useObservances } from './useObservances';
 
 const NO_FREE: readonly FreeWindow[] = [];
 
@@ -42,6 +44,7 @@ export function DayPane({
   const dateText = useDateText();
   const today = todayLocal();
   const days = weekOf(selected);
+  const { byDay } = useObservances(days[0]!.toString(), days[6]!.toString());
 
   const layout = useMemo(
     () =>
@@ -62,6 +65,7 @@ export function DayPane({
         onToday={days.some((d) => d.equals(today)) ? undefined : () => onSelect(today)}
       />
       <WeekStrip days={days} selected={selected} onSelect={onSelect} />
+      <ObservanceRow day={selected} observances={byDay.get(selected.toString())} />
       {error ? <Banner kind="error" message={errorText(error)} testID="calendar-error" /> : null}
       {emptyDay ? (
         <Text variant="muted" testID="day-empty">

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ERROR_HTTP_STATUS, type ErrorCode, type Form } from '@omni/booking-domain';
+import { COLOUR_KEYS, ERROR_HTTP_STATUS, type ErrorCode, type Form } from '@omni/booking-domain';
 import { en, he, errorMessage, formFor, t, type StringKey } from '../src/index.js';
 
 const FORMS: Form[] = ['masculine', 'feminine', 'slash'];
@@ -165,5 +165,29 @@ describe('copy about a member (D149, D152)', () => {
 
   it('reassign.noteCouple has a singular subject for its verb', () => {
     expect(t('reassign.noteCouple', { lang: 'he', form: 'slash' })).not.toContain('יעברו');
+  });
+});
+
+describe('colour and observance copy (plan 22)', () => {
+  const OBSERVANCE_KEYS = ['rosh_hashana_eve', 'rosh_hashana', 'tzom_gedaliah', 'yom_kippur_eve', 'yom_kippur', 'sukkot_eve', 'sukkot', 'sukkot_chol_hamoed', 'simchat_torah', 'chanukah', 'asara_betevet', 'tu_bishvat', 'taanit_esther', 'purim', 'shushan_purim', 'pesach_eve', 'pesach', 'pesach_chol_hamoed', 'pesach_seventh', 'yom_hashoah', 'yom_hazikaron', 'yom_haatzmaut', 'lag_baomer', 'yom_yerushalayim', 'shavuot_eve', 'shavuot', 'tzom_tammuz', 'tisha_bav_eve', 'tisha_bav', 'tu_bav', 'rabin_day', 'oct7_memorial'];
+
+  it('names every palette colour in both languages', () => {
+    for (const key of COLOUR_KEYS) {
+      expect(he[('colour.name.' + key) as StringKey], key).toBeTruthy();
+      expect(en[('colour.name.' + key) as StringKey], key).toBeTruthy();
+    }
+  });
+
+  it('names every observance in both languages', () => {
+    for (const key of OBSERVANCE_KEYS) {
+      expect(he[('observance.' + key) as StringKey], key).toBeTruthy();
+      expect(en[('observance.' + key) as StringKey], key).toBeTruthy();
+    }
+  });
+
+  it('reads the final copy', () => {
+    expect(t('observance.tisha_bav', { lang: 'he', form: 'slash' })).toBe('תשעה באב');
+    expect(t('colours.hint', { lang: 'he', form: 'slash' })).toBe('הצבעים נראים רק לך.');
+    expect(t('observance.shift.later', { lang: 'he', form: 'slash' })).toBe(' (נדחה)');
   });
 });

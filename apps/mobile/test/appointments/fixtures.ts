@@ -22,6 +22,7 @@ export const appt = (id: string, startsAt: string, over: Record<string, unknown>
   partner_display_name: null,
   provider: { staff_id: 's1', display_name: 'Noa', kind: 'trainer' },
   type: { id: 't1', name_he: 'אימון אישי', name_en: 'Personal session', color: '#3B82F6' },
+  colour: { key: 'blue' as const, source: 'default' as const },
   starts_at: startsAt,
   ends_at: new Date(Date.parse(startsAt) + 3_600_000).toISOString(),
   duration_minutes: 60,

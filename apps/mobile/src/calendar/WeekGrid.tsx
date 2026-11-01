@@ -1,9 +1,10 @@
-import type { Appointment } from '@omni/api-contract';
+import type { Appointment, Observance } from '@omni/api-contract';
 import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { PILOT_TIME_ZONE } from '@omni/booking-domain';
 import { END_HOUR, START_HOUR } from '../appointments/DayTimeline';
+import { look } from '../appointments/colour';
 import { layoutDay } from '../appointments/layout';
 import { formatRange, formatTime, todayLocal, type PlainDate } from '../appointments/time';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -14,6 +15,8 @@ import { Ltr } from '../ui/Ltr';
 import { Text } from '../ui/Text';
 import { useDateText } from './dates';
 import { lanesOf } from './lanes';
+import { observanceLabel } from './observanceText';
+import { useObservances } from './useObservances';
 
 const PX_PER_HOUR = 48;
 const HOUR_WIDTH = 32;
@@ -23,9 +26,11 @@ const TIME_MIN_HEIGHT = 24;
 const NAME_MIN_HEIGHT = 40;
 const MIN_BLOCK = 32; // the shortest a block is drawn, so a half-hour session is a target a finger can find (D237)
 const TOUCH_TARGET = 44;
+// One all-day observance bar: one line for a span, two for a single day ("ערב יום כיפור" is wider than a column).
+const BAR_ROW_ONE = 20;
+const BAR_ROW_TWO = 32;
 
 /** The type colour as a 16% tint; anything that is not #RRGGBB falls back to the surface. */
-const tint16 = (color: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(color) ? `${color}29` : fallback);
 
 function currentTop(): number {
   const now = Temporal.Now.instant().toZonedDateTimeISO(PILOT_TIME_ZONE);
@@ -56,6 +61,7 @@ export function WeekGrid({
   const { colors } = useTheme();
   const { reduceMotion } = useMotionPrefs();
   const dateText = useDateText();
+  const { byDay } = useObservances(days[0]?.toString() ?? '', days[days.length - 1]?.toString() ?? '', days.length > 0);
   const today = todayLocal();
   const scroller = useRef<ScrollViewInstance>(null);
   const scrolledFor = useRef<string | null>(null);
@@ -68,6 +74,30 @@ export function WeekGrid({
       }),
     [days, appts],
   );
+  // One bar per observance, clipped to the visible week; overlapping bars take the next row down.
+  const bars = useMemo(() => {
+    const seen = new Map<string, { o: Observance; from: number; to: number }>();
+    days.forEach((d, i) => {
+      for (const o of byDay.get(d.toString()) ?? []) {
+        const id = `${o.key}-${o.starts_on}`;
+        const hit = seen.get(id);
+        if (hit) hit.to = i;
+        else seen.set(id, { o, from: i, to: i });
+      }
+    });
+    const rowEnds: number[] = [];
+    return [...seen.entries()]
+      .sort(([, a], [, b]) => a.from - b.from || b.to - a.to)
+      .map(([id, b]) => {
+        let row = rowEnds.findIndex((end) => end < b.from);
+        if (row < 0) row = rowEnds.length;
+        rowEnds[row] = b.to;
+        return { id, ...b, row };
+      });
+  }, [days, byDay]);
+  const bandRows = bars.reduce((n, b) => Math.max(n, b.row + 1), 0);
+  const barRow = bars.some((b) => b.from === b.to) ? BAR_ROW_TWO : BAR_ROW_ONE;
+
   const hiddenBefore = columns.reduce((n, c) => n + c.before, 0);
   const hiddenAfter = columns.reduce((n, c) => n + c.after, 0);
   const firstTop = columns.reduce<number | null>((m, c) => {
@@ -97,12 +127,13 @@ export function WeekGrid({
           const key = d.toString();
           const isToday = d.equals(today);
           const letter = t(`appointments.weekdayLetter.${d.dayOfWeek % 7}` as 'appointments.weekdayLetter.0');
+          const names = (byDay.get(key) ?? []).map((o) => observanceLabel(o, lang));
           return (
             <Pressable
               key={key}
               testID={`week-col-${key}`}
               accessibilityRole="button"
-              accessibilityLabel={`${dateText.day(d)}${isToday ? `, ${t('appointments.today')}` : ''}`}
+              accessibilityLabel={`${dateText.day(d)}${names.length ? `, ${names.join(', ')}` : ''}${isToday ? `, ${t('appointments.today')}` : ''}`}
               onPress={() => onDay(d)}
               style={styles.head}
             >
@@ -116,6 +147,36 @@ export function WeekGrid({
           );
         })}
       </View>
+      {bars.length > 0 ? (
+        <View testID="week-allday" style={styles.bandRow}>
+          <View style={styles.hourCol} />
+          <View style={[styles.band, { height: bandRows * barRow }]}>
+            {bars.map((b) => (
+              <View
+                key={b.id}
+                testID={`week-obs-${b.id}`}
+                accessible
+                accessibilityLabel={observanceLabel(b.o, lang)}
+                style={[
+                  styles.bar,
+                  {
+                    top: b.row * barRow,
+                    height: barRow - 2,
+                    start: `${(b.from / days.length) * 100}%`,
+                    width: `${((b.to - b.from + 1) / days.length) * 100}%`,
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text numberOfLines={b.from === b.to ? 2 : 1} style={[styles.barText, { color: colors.muted }]}>
+                  {observanceLabel(b.o, lang)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
       {hiddenBefore > 0 ? (
         <Text variant="muted" testID="week-hidden-before">
           {t('appointments.hiddenBefore', { n: hiddenBefore })}
@@ -156,6 +217,7 @@ export function WeekGrid({
                   viewer === 'member'
                     ? (a.provider.display_name ?? '')
                     : [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ');
+                const { cancelled, fill, bar } = look(colors, a);
                 const height = Math.max(item.height, MIN_BLOCK);
                 // The block grows down from its start time; the touch area reaches 44 px for a short one.
                 const slop = Math.max(0, Math.ceil((TOUCH_TARGET - height) / 2));
@@ -164,7 +226,9 @@ export function WeekGrid({
                     key={item.id}
                     testID={`week-appt-${item.id}`}
                     accessibilityRole="button"
-                    accessibilityLabel={[typeName, formatRange(a.starts_at, a.ends_at), who].filter(Boolean).join(', ')}
+                    accessibilityLabel={[typeName, formatRange(a.starts_at, a.ends_at), who, cancelled ? t('appointments.cancelled') : null]
+                      .filter(Boolean)
+                      .join(', ')}
                     onPress={() => onAppt(item.id)}
                     hitSlop={{ top: slop, bottom: slop }}
                     style={[
@@ -174,13 +238,14 @@ export function WeekGrid({
                         height,
                         start: `${(lane / lanes) * 100}%`,
                         width: `${100 / lanes}%`,
-                        backgroundColor: tint16(a.type.color, colors.surface),
-                        borderStartColor: a.type.color,
+                        backgroundColor: fill,
+                        borderStartColor: bar,
+                        borderStyle: cancelled ? 'dashed' : 'solid',
                       },
                     ]}
                   >
                     {item.height >= TIME_MIN_HEIGHT ? (
-                      <Text style={styles.time} numberOfLines={1}>
+                      <Text style={[styles.time, cancelled && styles.struck]} numberOfLines={1}>
                         <Ltr>{formatTime(a.starts_at)}</Ltr>
                       </Text>
                     ) : null}
@@ -211,6 +276,17 @@ const styles = StyleSheet.create({
   grid: { flex: 1, marginHorizontal: -12 },
   headRow: { flexDirection: 'row', alignItems: 'center' },
   bodyRow: { flexDirection: 'row' },
+  bandRow: { flexDirection: 'row' },
+  band: { flex: 1, position: 'relative' },
+  bar: {
+    position: 'absolute',
+    borderRadius: radius.s,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 4,
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  barText: { fontSize: 11, lineHeight: 14 },
   hourCol: { width: HOUR_WIDTH },
   hourLabel: { position: 'absolute', start: 0, end: 4, textAlign: 'center', fontSize: 11, lineHeight: 14, marginTop: -7 },
   head: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 },
@@ -220,10 +296,11 @@ const styles = StyleSheet.create({
   block: {
     position: 'absolute',
     borderRadius: radius.s,
-    borderStartWidth: 3,
+    borderStartWidth: 4,
     paddingHorizontal: 2,
     overflow: 'hidden',
   },
   time: { fontWeight: '700', fontSize: 11, lineHeight: 14 },
+  struck: { textDecorationLine: 'line-through' },
   who: { fontSize: 10, lineHeight: 13 },
 });

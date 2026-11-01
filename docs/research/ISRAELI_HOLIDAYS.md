@@ -211,3 +211,45 @@ General rules:
 - w3.org/TR/WCAG22; reactnative.dev/docs/accessibility
 - akhlah.com / jewishlink.news / etzion.org.il via search (Shushan Purim cities; secondary)
 - Local computation: @hebcal/core 6.14.6, Node 26.8.2 Intl (ICU 78), date-holidays 3.37.0, scratchpad folder `hc/` and `alt/`.
+
+---
+
+## 4. Generated table 2026-2029 (plan 22, Task 3)
+
+The reviewed per-year table of section 1.6 is `app.observances`, created by `supabase/migrations/20261027000800_observances.sql`. It holds civil dates only: a key, the first and last day of the span, the shift (`none`, `later`, `earlier`), whether a Hebrew date is shown (only `tisha_bav` with `shift = 'none'`) and the scope (`israel`, or `walled_cities` for Shushan Purim, stored and never returned until a branch setting exists). Names live in the strings catalog by key. Display only: nothing here changes hours, availability or booking.
+
+**Command.** The generator uses only `Intl`'s Hebrew calendar and the rules below, no third-party calendar code:
+
+```
+node scripts/observances/generate.mjs 2026 2029 > rows.sql
+```
+
+It walks every civil day of Asia/Jerusalem, reads the Hebrew month and day with `new Intl.DateTimeFormat('en-u-ca-hebrew', { month: 'long', day: 'numeric', year: 'numeric' }).formatToParts`, applies the Israel (one-day Yom Tov) calendar and the shift rules, and merges consecutive days of one key into one span. `scripts/observances/generate.test.mjs` pins the ICU month names (`Tishri`, `Heshvan`, `Kislev`, `Tevet`, `Shevat`, `Adar I`, `Adar II`, `Adar`, `Nisan`, `Iyar`, `Sivan`, `Tamuz`, `Av`, `Elul`) and every verification date; `tests/integration/db/observances.test.ts` pins the same dates in the database. Regenerate before 2029-06 with a new migration for the later years.
+
+**Legal sources (research of 2026-10-27).**
+- Swords of Iron memorial day: the law of 22.7.2026, section 3(a). The day is 24 Tishrei. If it falls on a holiday, a rest day or the day before a rest day, it moves to the first weekday after. The 2024 government decision used the same date, so the law's commencement changes nothing in the table.
+- Rabin Memorial Day: the law of 1997, section 1(b). 12 Heshvan; if it is a Friday or Shabbat, the Thursday before.
+- Yom HaShoah, Yom HaZikaron and Yom Ha'atzmaut: their laws as amended (the Independence Day law and the Holocaust and Heroism Remembrance Day law).
+- Fasts: halakhic custom, as in Hebcal (section 1.3).
+
+**Shift rules** (the weekday is that of the nominal Hebrew date):
+
+| Day | Nominal date | Rule | Shift |
+| --- | --- | --- | --- |
+| Fast of Gedaliah, 17 Tammuz, Tisha B'Av | 3 Tishrei, 17 Tammuz, 9 Av | Shabbat to Sunday | `later` |
+| Erev Tisha B'Av | 8 Av | when 9 Av is Shabbat (8 Av is Friday), the day before the observed fast: Shabbat | `later` |
+| Fast of Esther | 13 Adar (Adar II in a leap year) | Shabbat to the Thursday before | `earlier` |
+| Asara BeTevet | 10 Tevet | never on Shabbat, no shift | |
+| Yom HaShoah | 27 Nisan | Friday to Thursday; Sunday to Monday | `earlier`; `later` |
+| Yom HaZikaron and Yom Ha'atzmaut | 4 and 5 Iyar | by the weekday of 5 Iyar: Friday or Saturday, Independence Day on the Thursday before and Zikaron the day before it; Monday, Zikaron on Monday and Independence Day on Tuesday | `earlier`; `later` |
+| Rabin Memorial Day | 12 Heshvan | Friday or Shabbat to the Thursday before | `earlier` |
+| 7 October memorial day | 24 Tishrei | Shabbat, or the Friday before it, to the Sunday after | `later` |
+
+A shifted day keeps its key, is shown with " (נדחה)" / " (observed)" or " (הוקדם)" / " (observed)", and shows no Hebrew date. Spans: Rosh Hashana 1-2 Tishrei, Sukkot Chol HaMoed 16-21 Tishrei (Hoshana Rabba is the sixth day), Chanukah 25 Kislev for eight days (it ends on 2 or 3 Tevet), Pesach Chol HaMoed 16-20 Nisan.
+
+**Judgement calls.**
+- For the 7 October day only Shabbat counts as the "rest day". The law's wording leaves open whether Friday is also one; in 2026-2029 the date falls on Monday, Monday, Shabbat and Wednesday, so the table does not depend on it. Revisit before generating a year where 24 Tishrei falls on a Thursday. The generator throws for such a year (the first is 2045) so it cannot be skipped by accident; the Friday case of the law's wording cannot occur, because 24 Tishrei is only ever a Monday, Wednesday, Thursday or Shabbat.
+- Sukkot Chol HaMoed is 16-21 Tishrei, six days, as Hebcal and the research table of section 2.4 have it; the plan text said 16-20.
+- Erev Tisha B'Av follows the observed fast (see the table above), as Hebcal does.
+
+**Hebcal cross-check (2026-10-27).** `@hebcal/core` 6.14.6 in Israel mode (`il: true`, modern holidays on), installed in a scratch folder outside the repository and never added to a `package.json`, was run over 2026-2029 and compared day by day with the generated rows for every key it knows: 32 keys, 196 dates, 0 differences. A run over 2026-2045 (980 dates) also has 0 differences. Hebcal knows the new 7 October day and its Shabbat shift (2028-10-15). The one difference found on the first run, Erev Tisha B'Av 2029 (nominal Friday 2029-07-20 against Hebcal's Shabbat 2029-07-21), was settled by adopting Hebcal's rule above. Hebcal days left out on purpose (not in D212): Rosh Chodesh, the Omer, Erev Purim as its own day, Sigd, Yom HaAliyah, Ben-Gurion, Herzl and Jabotinsky days, Family Day, Hebrew Language Day, Pesach Sheni, Purim Katan, Leil Selichot, Rosh Hashana LaBehemot, Ta'anit Bechorot, Chag HaBanot, Birkat Hachamah and the single Chanukah candle days.

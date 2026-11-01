@@ -16,3 +16,4 @@ export * from './permissions.js';
 export * from './standing.js';
 export * from './membership.js';
 export * from './profile.js';
+export * from './colours.js';

@@ -6,7 +6,8 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Text } from '../ui/Text';
 import { DayHeading } from '../calendar/DayHeading';
-import { groupByDay } from '../calendar/group';
+import { groupByDay, groupSpan } from '../calendar/group';
+import { useObservances } from '../calendar/useObservances';
 import { AppointmentRow } from './AppointmentRow';
 import { useAppointmentList, type ListView } from './queries';
 
@@ -27,13 +28,15 @@ export function AppointmentList({
   const list = useAppointmentList(view, providerId);
   const rows = list.data?.pages.flatMap((p) => p.data) ?? [];
   const sections = groupByDay(rows);
+  const span = groupSpan(sections);
+  const { byDay } = useObservances(span?.from ?? '', span?.to ?? '', span !== null);
   return (
     <View style={styles.list}>
       {list.isError ? <Banner kind="error" message={errorText(list.error)} /> : null}
       {list.isSuccess && rows.length === 0 ? <Text variant="muted">{t(`appointments.empty.${view}`)}</Text> : null}
       {sections.map((s) => (
         <View key={s.day.toString()} style={styles.section}>
-          <DayHeading day={s.day} />
+          <DayHeading day={s.day} observances={byDay.get(s.day.toString())} />
           {s.items.map((a) => (
             <AppointmentRow key={a.id} appt={a} viewer={viewer} onPress={() => router.push(`/appointments/${a.id}`)} />
           ))}

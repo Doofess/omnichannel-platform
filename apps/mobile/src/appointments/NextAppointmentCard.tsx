@@ -6,7 +6,8 @@ import { useActingRole } from '../session/SessionProvider';
 import { useTheme } from '../theme/ThemeProvider';
 import { Ltr } from '../ui/Ltr';
 import { Text } from '../ui/Text';
-import { tint } from './AppointmentRow';
+import { ColourBar } from './ColourBar';
+import { look } from './colour';
 import { useDateText } from '../calendar/dates';
 import { formatRange, localDate } from './time';
 
@@ -17,6 +18,7 @@ export function NextAppointmentCard({ appt }: { appt: Appointment }) {
   const { t, lang } = useLocale();
   const dates = useDateText();
   const { colors } = useTheme();
+  const { cancelled, fill, bar } = look(colors, appt);
   const typeName = lang === 'en' ? (appt.type.name_en ?? appt.type.name_he) : appt.type.name_he;
   const who =
     role === 'member'
@@ -27,16 +29,16 @@ export function NextAppointmentCard({ appt }: { appt: Appointment }) {
       testID="next-appointment"
       accessibilityRole="button"
       onPress={() => router.push(`/(tabs)/appointments/${appt.id}`, { withAnchor: true })}
-      style={[styles.card, { backgroundColor: tint(appt.type.color, colors.surface), borderColor: colors.border }]}
+      style={[styles.card, { backgroundColor: fill, borderColor: colors.border }]}
     >
-      <View style={[styles.bar, { backgroundColor: appt.type.color }]} />
+      <ColourBar color={bar} cancelled={cancelled} />
       <View style={styles.body}>
         <Text variant="muted">{t('home.nextTitle')}</Text>
         <Text style={styles.strong}>{dates.day(localDate(appt.starts_at))}</Text>
         <Text style={styles.strong}>
           <Ltr>{formatRange(appt.starts_at, appt.ends_at)}</Ltr>
         </Text>
-        <Text>{typeName}</Text>
+        <Text style={cancelled ? styles.struck : undefined}>{typeName}</Text>
         {who ? <Text variant="muted">{who}</Text> : null}
       </View>
     </Pressable>
@@ -45,7 +47,7 @@ export function NextAppointmentCard({ appt }: { appt: Appointment }) {
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, overflow: 'hidden', minHeight: 64 },
-  bar: { width: 6 },
+  struck: { textDecorationLine: 'line-through' },
   body: { flex: 1, padding: 12, gap: 2 },
   strong: { fontWeight: '700' },
 });

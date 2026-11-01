@@ -1,3 +1,5 @@
+import type { ColourKey } from '@omni/booking-domain';
+
 export type ThemeName = 'light' | 'dark';
 
 export type ThemeColors = {
@@ -14,6 +16,8 @@ export type ThemeColors = {
   glassSolid: string;
   shadow: string;
   highlight: string;
+  /** The six appointment colours (plan 22, D246), keyed as on the wire. */
+  palette: Record<ColourKey, string>;
 };
 
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 24 } as const;
@@ -35,6 +39,7 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     glassSolid: '#FFFFFF',
     shadow: 'rgba(0,0,0,0.12)',
     highlight: 'rgba(255,255,255,0.9)',
+    palette: { blue: '#2B8FD0', teal: '#00856A', violet: '#6A4BB5', orange: '#D55E00', berry: '#8E3A7E', graphite: '#5F6368' },
   },
   dark: {
     bg: '#0B0B0B',
@@ -50,5 +55,6 @@ export const tokens: Record<ThemeName, ThemeColors> = {
     glassSolid: '#0B0B0B',
     shadow: 'rgba(0,0,0,0.6)',
     highlight: 'rgba(255,255,255,0.08)',
+    palette: { blue: '#8FD0F5', teal: '#2FC9A0', violet: '#B39CF0', orange: '#F08A4B', berry: '#D38BC6', graphite: '#A8ADB3' },
   },
 };
