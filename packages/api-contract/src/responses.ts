@@ -29,6 +29,8 @@ export const MeBranch = z.object({
   // Present exactly when staff_roles is not empty; optional so an older server still parses.
   staff_id: z.string().optional(),
   staff_display_name: z.string().optional(),
+  // The permissions of each live grant role in this branch (plan 30); absent from an older server.
+  role_permissions: z.array(z.object({ role: z.string(), permissions: z.array(z.string()) })).optional(),
 });
 export type MeBranch = z.output<typeof MeBranch>;
 

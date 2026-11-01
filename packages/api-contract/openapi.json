@@ -5512,6 +5512,27 @@
           },
           "staff_display_name": {
             "type": "string"
+          },
+          "role_permissions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "permissions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "role",
+                "permissions"
+              ]
+            }
           }
         },
         "required": [

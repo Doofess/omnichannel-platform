@@ -4,6 +4,7 @@ import { Temporal } from 'temporal-polyfill';
 import { periodKindFor, periodSchedule, type PeriodKind } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
 import type { ActingRole } from '../../../../apps/api/src/db/client.js';
+import type { StaffRole } from '../../../../packages/booking-domain/src/roles.js';
 import { owner } from './db.js';
 
 export type Branch = { orgId: string; branchId: string };
@@ -537,7 +538,7 @@ export async function seedImportRow(
 // Actors (plan 2): a verified account, its Supabase Auth session and the staff or member record behind it.
 
 /** The roles an actor can act as. `operator` is test-only: the API never uses it. */
-export type TestRole = ActingRole | 'operator';
+export type TestRole = ActingRole | StaffRole | 'operator';
 
 export type Actor = {
   accountId: string;
@@ -579,7 +580,7 @@ export async function seedSession(accountId: string): Promise<string> {
  */
 export async function seedStaffActor(
   b: Branch,
-  role: 'trainer' | 'consultant' | 'receptionist' | 'manager',
+  role: StaffRole,
   opts: { write?: boolean; phone?: string | null; staffPhone?: string | null } = {},
 ): Promise<Actor & { phone: string | null }> {
   const accountId = await seedAccount();

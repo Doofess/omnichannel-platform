@@ -74,8 +74,9 @@ const WORKER_WRITTEN = [
 // (desk-verification.test.ts asserts it).
 const FUNCTION_ONLY = ['desk_verification_requests', 'desktop_devices'] as const;
 
-// plan 22: shared reference data, readable by every app_api session, written by nobody (observances.test.ts covers it).
-const GLOBAL_READ_ONLY = ['observances'] as const;
+// Shared reference data, readable by every app_api session, written by nobody (observances.test.ts and
+// roles-permissions.test.ts cover them).
+const GLOBAL_READ_ONLY = ['observances', 'role_permissions'] as const;
 
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [

@@ -671,7 +671,7 @@ describe('standing series: table constraints', () => {
       '23514',
       'standing_series_stop_reason_check',
     );
-    await expectSqlState(owner`update app.standing_series set created_by_role = 'receptionist' where id = ${seriesId}`, '23514', 'standing_series_created_by_role_check');
+    await expectSqlState(owner`update app.standing_series set created_by_role = 'member' where id = ${seriesId}`, '23514', 'standing_series_created_by_role_check');
     await owner`update app.standing_series set state = 'stopped', stopped_at = now(), stop_reason = 'trainee_reassigned' where id = ${seriesId}`;
   });
 
