@@ -37,7 +37,7 @@ private fun Provider.hasProfile(kind: String, branchId: String? = null): Boolean
  */
 fun providerChoices(role: ActingRole, providers: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> = when (role) {
     ActingRole.trainer -> providers.filter { ownStaffId != null && it.id == ownStaffId }
-    ActingRole.consultant -> providers.filter { (ownStaffId != null && it.id == ownStaffId) || it.hasProfile("trainer", branchId) }
+    ActingRole.consultant, ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin -> providers.filter { (ownStaffId != null && it.id == ownStaffId) || it.hasProfile("trainer", branchId) }
     ActingRole.receptionist, ActingRole.manager ->
         providers.filter { p -> p.provider_profiles.any { it.enabled && it.branch_id == branchId } }
     ActingRole.member -> emptyList()
@@ -50,7 +50,7 @@ fun providerChoices(role: ActingRole, providers: List<Provider>, ownStaffId: Str
 fun providerKindFor(role: ActingRole, provider: Provider?, ownStaffId: String?): String = when (role) {
     ActingRole.trainer, ActingRole.member -> "trainer"
     ActingRole.receptionist -> "consultant"
-    ActingRole.consultant -> if (provider != null && provider.id == ownStaffId) "consultant" else "trainer"
+    ActingRole.consultant, ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin -> if (provider != null && provider.id == ownStaffId) "consultant" else "trainer"
     ActingRole.manager -> if (provider != null && !provider.hasProfile("trainer") && provider.hasProfile("consultant")) "consultant" else "trainer"
 }
 
@@ -65,7 +65,8 @@ fun typesForRole(types: List<AppointmentType>, role: ActingRole, providerKind: S
     val kind = when (role) {
         ActingRole.trainer -> AppointmentTypeKind.TRAINER_SESSION
         ActingRole.receptionist -> AppointmentTypeKind.CONSULTANT_MEETING
-        ActingRole.consultant, ActingRole.manager ->
+        ActingRole.consultant, ActingRole.manager,
+        ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin ->
             if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
         ActingRole.member -> return emptyList()
     }

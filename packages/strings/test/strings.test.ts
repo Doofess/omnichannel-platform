@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { COLOUR_KEYS, ERROR_HTTP_STATUS, type ErrorCode, type Form } from '@omni/booking-domain';
+import { COLOUR_KEYS, STAFF_ROLES, ERROR_HTTP_STATUS, type ErrorCode, type Form } from '@omni/booking-domain';
 import { en, he, errorMessage, fill, formFor, t, type StringKey } from '../src/index.js';
 
 const FORMS: Form[] = ['masculine', 'feminine', 'slash'];
@@ -21,6 +21,14 @@ describe('catalogs', () => {
       }
     }
     for (const [key, value] of Object.entries(en)) expect(value.length, key).toBeGreaterThan(0);
+  });
+
+  it('every staff role has an account.role label in en and he', () => {
+    for (const r of STAFF_ROLES) {
+      expect(en[`account.role.${r}` as StringKey], r).toBeTruthy();
+      expect(he[`account.role.${r}` as StringKey], r).toBeTruthy();
+    }
+    expect(en['account.role.manager']).toBe('Branch manager');
   });
 
   it('a closed desk request reads neutrally, for members and staff', () => {

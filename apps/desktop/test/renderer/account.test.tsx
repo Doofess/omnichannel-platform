@@ -108,6 +108,16 @@ describe('account page', () => {
     expect(signOut).toHaveBeenCalled();
   });
 
+  it('shows the label of a new staff role', async () => {
+    install();
+    const host = mount('fitness_manager', {
+      acting: { role: 'fitness_manager', staffRoles: ['fitness_manager', 'trainer'], setRole: () => {} },
+    });
+    await flush();
+    const chips = [...host.querySelectorAll<HTMLElement>('[data-acting-role]')];
+    expect(chips.map((c) => c.textContent)).toEqual(['Fitness manager', 'Trainer']);
+  });
+
   it('role chips show only with two or more staff roles', async () => {
     install();
     const one = mount('trainer');

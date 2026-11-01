@@ -7,4 +7,8 @@ enum class ActingRole(val wire: String) {
     consultant("consultant"),
     receptionist("receptionist"),
     manager("manager"),
+    vice_manager("vice_manager"),
+    fitness_manager("fitness_manager"),
+    area_manager("area_manager"),
+    chain_admin("chain_admin"),
 }
