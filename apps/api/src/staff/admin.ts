@@ -171,6 +171,16 @@ async function audit(
 const snapshot = (row: StaffRow) => ({ state: row.state, roles: row.roles });
 
 /**
+ * D306: an account that has already verified the phone is linked to the staff row now (the row turns `active`). Runs after
+ * the grants are written, in the same transaction. The database function checks staff.admin, limits the link to this
+ * organization's `invited` rows and raises STAFF_PHONE_TAKEN, which rolls the whole create back, when a row with the phone
+ * belongs to another account.
+ */
+async function linkVerifiedAccount(tx: Tx, phone: string): Promise<void> {
+  await tx.execute(sql`select app.link_staff_for_phone(${phone}) as linked`);
+}
+
+/**
  * Invites a person, or, when the organization already has a staff member with that phone, adds the requested grants to
  * them in this branch and returns them as they are (their name and form of address stay). The caller has checked
  * staff.admin and mayGrant for every role. Status 201 for a new person, 200 for an existing one.
@@ -184,6 +194,11 @@ export async function createStaff(
   const who = await whoIs(tx, actor, 'staff.admin');
   const roles = unique(body.roles);
 
+  // The per-phone advisory lock comes first, before any staff row is locked: a concurrent phone attach takes it, then the
+  // staff rows, and a create that locked the row first would wait for that lock the other way round (deadlock). With it
+  // held, an attach of this phone commits wholly before or after this create, so the link is never missed (D306).
+  await tx.execute(sql`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${body.phone_e164}::text, 0))`);
+
   const found = await tx.execute<StaffRecord>(sql`
     select id::text as id, state, account_id::text as account_id, version::int as version
     from app.staff_members where organization_id = ${who.org}::uuid and phone_e164 = ${body.phone_e164} for update`);
@@ -196,6 +211,7 @@ export async function createStaff(
     const before = snapshot(await loadRow(tx, existing.id));
     await insertGrants(tx, who, existing.id, missing);
     await bumpAndRevive(tx, existing.id);
+    await linkVerifiedAccount(tx, body.phone_e164);
     const data = await loadRow(tx, existing.id);
     await audit(tx, actor, who, {
       staffId: existing.id,
@@ -222,6 +238,7 @@ export async function createStaff(
     throw err;
   }
   await insertGrants(tx, who, id, roles);
+  await linkVerifiedAccount(tx, body.phone_e164);
   const data = await loadRow(tx, id);
   await audit(tx, actor, who, {
     staffId: id,

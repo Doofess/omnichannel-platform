@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { randomPhone, seedBranchIn, seedStaffActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
+import { randomPhone, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
 import { testApp, tokenFor } from './support/harness.js';
 
@@ -476,5 +476,81 @@ describe('POST /staff/{id}/deactivate', () => {
     const again = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: off.body['data']['version'] });
     expect(again.status, JSON.stringify(again.body)).toBe(200);
     expect(again.body['data']).toEqual(off.body['data']);
+  });
+});
+
+// Plan 30, Task 8 (D306): the staff row is linked to the account that holds its phone.
+describe('linking the account at create (D306)', () => {
+  const meOf = async (actor: Actor): Promise<Json> => {
+    const res = await app.request('/api/v1/me', { headers: { authorization: `Bearer ${await tokenFor(actor)}` } });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as Json)['data'];
+  };
+
+  it('a new person whose phone an account already verified is created active and linked; /me lists the role and its permissions', async () => {
+    const holder = await seedVerifiedActor();
+    const res = await create(w.manager, 'manager', ['trainer', 'consultant'], { phone_e164: holder.phone });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']).toMatchObject({ state: 'active', roles: ['trainer', 'consultant'] });
+    const id = res.body['data']['staff_id'] as string;
+    expect((await staffRow(id))['account_id']).toBe(holder.accountId);
+    expect((await auditRows(id)).map((r) => r['action']).sort()).toEqual(['staff.create', 'staff.linked']);
+
+    const branches = (await meOf(holder))['branches'] as Json[];
+    const mine = branches.find((br) => br['branch_id'] === w.b.branchId);
+    expect(mine).toMatchObject({ staff_id: id });
+    expect([...(mine!['staff_roles'] as string[])].sort()).toEqual(['consultant', 'trainer']);
+    expect((mine!['role_permissions'] as Json[]).map((r) => r['role']).sort()).toEqual(['consultant', 'trainer']);
+    for (const r of mine!['role_permissions'] as Json[]) expect((r['permissions'] as string[]).length).toBeGreaterThan(0);
+  });
+
+  it('a phone nobody verified stays invited and unlinked', async () => {
+    const person = await invitedTrainer();
+    expect(person['state']).toBe('invited');
+    expect((await staffRow(person['staff_id']))['account_id']).toBeNull();
+    expect((await auditRows(person['staff_id'])).map((r) => r['action'])).toEqual(['staff.create']);
+  });
+
+  it('a person brought back from disabled is linked when an account holds the phone', async () => {
+    const person = await invitedTrainer();
+    const off = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] });
+    expect(off.body['data']['state']).toBe('disabled');
+    const holder = await seedVerifiedActor(person['phone_e164']);
+    const back = await create(w.manager, 'manager', ['receptionist'], { phone_e164: person['phone_e164'] });
+    expect(back.status, JSON.stringify(back.body)).toBe(200);
+    expect(back.body['data']).toMatchObject({ staff_id: person['staff_id'], state: 'active', roles: ['receptionist'] });
+    expect((await staffRow(person['staff_id']))['account_id']).toBe(holder.accountId);
+  });
+
+  it('adding a role to a person already linked changes no link and writes no staff.linked row', async () => {
+    const linked = await create(w.manager, 'manager', ['trainer'], { phone_e164: (await seedVerifiedActor()).phone });
+    const id = linked.body['data']['staff_id'] as string;
+    const more = await create(w.manager, 'manager', ['consultant'], { phone_e164: linked.body['data']['phone_e164'] });
+    expect(more.status, JSON.stringify(more.body)).toBe(200);
+    expect((await auditRows(id)).filter((r) => r['action'] === 'staff.linked')).toHaveLength(1);
+  });
+
+  it('a row of the organization linked to another account than the phone holder: 409 STAFF_PHONE_TAKEN, nothing granted', async () => {
+    const phone = randomPhone();
+    // the linked row records `phone`, while its own account verified another number (operator SQL)
+    const owning = await seedStaffActor(b2, 'trainer', { write: true, phone: randomPhone(), staffPhone: phone });
+    const holder = await seedVerifiedActor(phone);
+    const before = await liveRoles(owning.staffId!);
+    expectProblem(await create(w.manager, 'manager', ['consultant'], { phone_e164: phone }), 409, 'STAFF_PHONE_TAKEN');
+    expect(await liveRoles(owning.staffId!)).toEqual(before);
+    expect(holder.phone).toBe(phone);
+    expect((await staffRow(owning.staffId!))['account_id']).toBe(owning.accountId);
+  });
+
+  it('two creates of one phone while its account verifies it concurrently never leave an unlinked row', async () => {
+    const holder = await seedVerifiedActor();
+    const results = await Promise.all([
+      create(w.manager, 'manager', ['trainer'], { phone_e164: holder.phone }),
+      create(w.manager, 'manager', ['consultant'], { phone_e164: holder.phone }),
+    ]);
+    for (const r of results) expect([200, 201, 409], JSON.stringify(r.body)).toContain(r.status);
+    const rows = await owner`select state, account_id from app.staff_members where organization_id = ${w.b.orgId} and phone_e164 = ${holder.phone}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ state: 'active', account_id: holder.accountId });
   });
 });

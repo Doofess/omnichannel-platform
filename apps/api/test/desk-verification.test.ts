@@ -154,6 +154,41 @@ describe('desk verification over the API (D201)', () => {
     expect(after.data).toMatchObject({ phone_verification_required: false, desk_verification: null });
   });
 
+  it('approval links the invited staff row of the phone; a row of another account answers 409 STAFF_PHONE_TAKEN (D306)', async () => {
+    const b = await seedBranch();
+    const rec = await staff(b, 'receptionist');
+    const approveFor = async (phone: string, memberId: string) => {
+      const member = await waiting();
+      expect((await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: phone })).status).toBe(201);
+      const items = await listItems(b, rec.token, 'receptionist');
+      const id = items.find((i) => i['phone_e164'] === phone)?.['id'] as string;
+      const res = await send('POST', `${listPath(b)}/${id}/approve`, rec.token, { member_id: memberId, staff_id: null }, { role: 'receptionist' });
+      return { member, res };
+    };
+    const invite = async (phone: string) => {
+      const id = randomUUID();
+      await owner`insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+        values (${id}, ${b.orgId}, 'invited', 'invited', ${phone})`;
+      return id;
+    };
+
+    const ok = await registered(b);
+    const invited = await invite(ok.phone);
+    const done = await approveFor(ok.phone, ok.memberId);
+    expect(done.res.status).toBe(200);
+    const [linked] = await owner`select state, account_id from app.staff_members where id = ${invited}`;
+    expect(linked).toMatchObject({ state: 'active', account_id: done.member.accountId });
+
+    const taken = await registered(b);
+    const row = await invite(taken.phone);
+    await owner`update app.staff_members set account_id = ${await seedAccount()} where id = ${row}`;
+    const refused = await approveFor(taken.phone, taken.memberId);
+    expect(refused.res.status).toBe(409);
+    expect((await json(refused.res)).code).toBe('STAFF_PHONE_TAKEN');
+    const [still] = await owner`select verified_phone_e164 from app.app_accounts where id = ${refused.member.accountId}`;
+    expect(still?.['verified_phone_e164']).toBeNull();
+  });
+
   it('the approve body needs at least one subject and rejects unknown fields (INVALID_REQUEST)', async () => {
     const b = await seedBranch();
     const rec = await staff(b, 'receptionist');

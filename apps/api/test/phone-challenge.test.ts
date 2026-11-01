@@ -105,6 +105,13 @@ async function account(id: string) {
   return r as { phone_verified_at: Date | null; verified_phone_e164: string | null; phone_proof_revision: string };
 }
 const sentCount = () => fake.sent.length;
+/** An invited staff row (a manager recorded the number) in an organization of its own, with no account. */
+async function seedInvitedStaff(phone: string): Promise<string> {
+  const id = randomUUID();
+  await owner`insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+    values (${id}, ${await seedOrg()}, 'invited', 'invited', ${phone})`;
+  return id;
+}
 async function aged(accountId: string, sessionId: string, phone: string, minutes: number, attempts = 0) {
   await owner`
     insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after, created_at)
@@ -186,6 +193,26 @@ describe('POST /auth/phone-challenges', () => {
     await expectProblem(await issue(u, randomPhone()), 409, 'PHONE_CHANGE_NOT_ALLOWED');
     expect(fake.sent).toHaveLength(sent);
     expect((await issue(u, first.phone)).status).toBe(201);
+  });
+
+  it('a correct code links the invited staff rows that recorded the number, in any organization (D306)', async () => {
+    const u = await newUser();
+    const { id, phone } = await issued(u);
+    const invited = await seedInvitedStaff(phone);
+    expect((await verify(u, id, '123456')).status).toBe(200);
+    const [row] = await owner`select state, account_id from app.staff_members where id = ${invited}`;
+    expect(row).toMatchObject({ state: 'active', account_id: u.userId });
+  });
+
+  it('a number whose staff row belongs to another account answers 409 STAFF_PHONE_TAKEN and verifies nothing (D306)', async () => {
+    const u = await newUser();
+    const { id, phone } = await issued(u);
+    const invited = await seedInvitedStaff(phone);
+    await owner`update app.staff_members set account_id = ${await seedAccount()} where phone_e164 = ${phone} and state = 'active'`;
+    await expectProblem(await verify(u, id, '123456'), 409, 'STAFF_PHONE_TAKEN');
+    expect((await account(u.userId)).verified_phone_e164).toBeNull();
+    const [row] = await owner`select state, account_id from app.staff_members where id = ${invited}`;
+    expect(row).toMatchObject({ state: 'invited', account_id: null });
   });
 
   it('verify refuses a change when the account gained a different verified number meanwhile', async () => {
