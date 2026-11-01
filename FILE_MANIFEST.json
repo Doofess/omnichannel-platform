@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 21500,
-      "sha256": "97838d1d190a48e0571287035dd0bd90c1e62aeba85e4e8a402b5fc8772fb0e3"
+      "bytes": 21495,
+      "sha256": "a271d51e1eb3bcc1e62b6f9645db52688123101d7d7447305dc0ce6c98464b6f"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -2025,8 +2025,8 @@
     },
     {
       "path": "apps/api/.env.op",
-      "bytes": 739,
-      "sha256": "086138e126d758e8a6bb72a7200d522357d0e8174a0e9439419b7044dbf4e921"
+      "bytes": 785,
+      "sha256": "528eb8aadb14748825203c28ca9833643a7e86f41f0c246d8025c472b293e663"
     },
     {
       "path": "apps/api/src/routes/desk-verification.ts",
