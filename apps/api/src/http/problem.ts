@@ -162,6 +162,17 @@ export class OverlapConfirmationRequiredError extends DomainError {
   }
 }
 
+/** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant, whom the chosen provider is not (plan 21, ruling 6). */
+export class ConsultantConfirmationRequiredError extends DomainError {
+  readonly assignedConsultant: { staff_id: string; display_name: string };
+
+  constructor(assignedConsultant: { staff_id: string; display_name: string }) {
+    super('CONSULTANT_CONFIRMATION_REQUIRED');
+    this.name = 'ConsultantConfirmationRequiredError';
+    this.assignedConsultant = assignedConsultant;
+  }
+}
+
 export interface ProblemOptions {
   operationId?: string;
   retryAfterSeconds?: number;
@@ -211,6 +222,12 @@ function toProblemBody(err: unknown, requestId: string, extra: Record<string, un
       ...extra,
       conflicts: err.conflicts,
       overlap_confirmation: err.token,
+    });
+  }
+  if (err instanceof ConsultantConfirmationRequiredError) {
+    return problem(err.code, "The member's regular consultant is someone else; confirm to book anyway.", requestId, {
+      ...extra,
+      assigned_consultant: err.assignedConsultant,
     });
   }
   if (err instanceof LinkInvalidError) {

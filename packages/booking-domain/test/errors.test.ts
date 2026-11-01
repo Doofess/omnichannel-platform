@@ -14,7 +14,7 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.STAFF_PHONE_MISMATCH).toBe(403);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(87);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(92);
   });
   it('couples codes take their counterpart statuses', () => {
     expect(ERROR_HTTP_STATUS.PARTNER_INACTIVE).toBe(ERROR_HTTP_STATUS.MEMBER_INACTIVE);
@@ -22,6 +22,17 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.PARTNER_PACKAGE_EXPIRED).toBe(ERROR_HTTP_STATUS.PACKAGE_EXPIRED);
     expect(ERROR_HTTP_STATUS.PARTNER_OVERLAP).toBe(ERROR_HTTP_STATUS.MEMBER_SELF_BOOKING_OVERLAP);
     for (const c of ['COUPLE_REQUIRED', 'MEMBER_ALREADY_LINKED', 'COUPLE_TRAINER_MISMATCH', 'COUPLE_HAS_FUTURE_SESSIONS'] as const) {
+      expect(ERROR_HTTP_STATUS[c]).toBe(409);
+    }
+  });
+  it('counselling and couple-request codes are 409', () => {
+    for (const c of [
+      'CONSULTANT_REQUIRED',
+      'CONSULTANT_CONFIRMATION_REQUIRED',
+      'COUPLE_REQUEST_OPEN',
+      'COUPLE_REQUEST_CLOSED',
+      'COUPLE_REQUEST_ANSWERED',
+    ] as const) {
       expect(ERROR_HTTP_STATUS[c]).toBe(409);
     }
   });

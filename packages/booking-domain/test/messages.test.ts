@@ -27,6 +27,13 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   trainee_reassigned_from_you: { member_name: 'Avi', new_trainer_name: 'Noa' },
   couples_booked_by_partner: { partner_name: 'Dana', starts_at: T },
   couples_workouts_low: { usable: 1 },
+  counselling_low: { usable: 1 },
+  counselling_member_assigned_to_you: { member_name: 'Avi' },
+  counselling_member_reassigned_from_you: { member_name: 'Avi' },
+  couple_link_request: { partner_name: 'Dana' },
+  couple_link_declined: { member_name: 'Avi' },
+  couple_linked: { partner_name: 'Dana' },
+  couple_link_done: { member_a_name: 'Avi', member_b_name: 'Dana' },
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
@@ -78,7 +85,7 @@ describe('assignment notices (D124)', () => {
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(20);
+    expect(TEMPLATE_KEYS).toHaveLength(27);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {
@@ -291,14 +298,25 @@ describe('render', () => {
       expect(call('reminder_2h', he, meetingArgs('reminder_2h')).title).toBe('הפגישה מתקרבת');
     });
 
-    it('consultant_meeting_with_a_credit_outcome_other_than_none_throws', () => {
+    it('a_funded_meeting_cancel_names_the_meeting_not_the_workout_for_every_credit_outcome', () => {
       for (const credit_outcome of ['returned', 'kept', 'override_reversed']) {
         for (const locale of locales) {
-          expect(() =>
-            call('appointment_cancelled', locale, { ...meetingArgs('appointment_cancelled'), credit_outcome }),
-          ).toThrowError(expect.objectContaining({ code: 'INVALID_REQUEST' }));
+          const r = call('appointment_cancelled', locale, { ...meetingArgs('appointment_cancelled'), credit_outcome });
+          const text = r.title + ' ' + r.body;
+          if (locale.language === 'he') {
+            expect(text).toContain('פגישה');
+            expect(text).not.toContain('אימון');
+          } else {
+            expect(text.toLowerCase()).toContain('meeting');
+            expect(text.toLowerCase()).not.toContain('workout');
+          }
         }
+        // the three outcomes read differently
       }
+      const bodies = ['returned', 'kept', 'override_reversed', 'none'].map(
+        (credit_outcome) => call('appointment_cancelled', EN, { ...meetingArgs('appointment_cancelled'), credit_outcome }).body,
+      );
+      expect(new Set(bodies).size).toBe(4);
     });
 
     it('missing_or_bad_appointment_kind_throws', () => {
@@ -336,5 +354,56 @@ describe('provider_lock_reminder', () => {
   });
   it('key_listed', () => {
     expect(TEMPLATE_KEYS).toContain('provider_lock_reminder');
+  });
+});
+
+describe('counselling and couple-link notices (plan 21)', () => {
+  const NEW_KEYS = [
+    'counselling_low',
+    'counselling_member_assigned_to_you',
+    'counselling_member_reassigned_from_you',
+    'couple_link_request',
+    'couple_link_declined',
+    'couple_linked',
+    'couple_link_done',
+  ] as const;
+  it('every_new_key_renders_he_and_en_without_placeholders', () => {
+    for (const key of NEW_KEYS) {
+      expect(TEMPLATE_KEYS).toContain(key);
+      for (const locale of [
+        { language: 'he', form: 'masculine' },
+        { language: 'he', form: 'feminine' },
+        { language: 'he', form: 'slash' },
+        EN,
+      ] as Locale[]) {
+        for (const subject of ['masculine', 'feminine', 'slash'] as const) {
+          const r = call(key, locale, ARGS[key], subject);
+          expect(r.title.length).toBeGreaterThan(0);
+          expect(r.body.length).toBeGreaterThan(0);
+          expect(`${r.title} ${r.body}`).not.toMatch(/undefined|[{}]/);
+        }
+      }
+    }
+  });
+  it('params_appear_in_the_text', () => {
+    const he: Locale = { language: 'he', form: 'slash' };
+    expect(call('counselling_member_assigned_to_you', he).body).toContain('Avi');
+    expect(call('counselling_member_reassigned_from_you', EN).body).toContain('Avi');
+    expect(call('couple_link_request', he).body).toContain('Dana');
+    expect(call('couple_link_declined', EN).body).toContain('Avi');
+    expect(call('couple_linked', EN).body).toContain('Dana');
+    const done = call('couple_link_done', he);
+    expect(done.body).toContain('Avi');
+    expect(done.body).toContain('Dana');
+  });
+  it('counselling_low_differs_for_1_and_0', () => {
+    const he: Locale = { language: 'he', form: 'feminine' };
+    expect(call('counselling_low', he, { usable: 1 })).not.toEqual(call('counselling_low', he, { usable: 0 }));
+    expect(call('counselling_low', EN, { usable: 1 }).title).not.toEqual(call('counselling_low', EN, { usable: 0 }).title);
+    expect(call('counselling_low', EN, { usable: 1 }).body).toMatch(/1 .*session/);
+    expect(call('counselling_low', EN, { usable: 0 }).body).toMatch(/counselling/i);
+  });
+  it('missing_args_throw', () => {
+    expect(() => call('couple_link_done', EN, { member_a_name: 'Avi' })).toThrow();
   });
 });

@@ -1,4 +1,4 @@
-import { DomainError, assertCan, isWorkoutKind, type Actor, type ApptFacts } from '@omni/booking-domain';
+import { DomainError, assertCan, isFundedKind, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
@@ -17,6 +17,10 @@ import { getAppointment, loadViewer, type AppointmentRow, type Viewer } from './
 // is the actor's one choice: with true each package-funded side goes back to its own source package, even if that package
 // has expired since (D148); with false neither does. An override-funded side is always reversed, without adding a workout
 // (D142), whatever the choice. cancel_return_credit stores the actor's choice for a couples session.
+//
+// A counselling meeting (plan 21) is funded like a trainer session and cancels the same way, with one exception: a
+// meeting booked before counselling packages (unfunded_legacy) used no session, takes no return choice and writes no
+// ledger row.
 
 export type CancelBody = {
   expected_version: number;
@@ -85,13 +89,21 @@ export async function cancelAppointment(
   const lockedNow = await clock(); // after the locks: time that passed while waiting for them counts (D141)
   check(row, viewer, lockedNow);
 
-  const isWorkout = isWorkoutKind(row.kind);
+  // funded: a workout, or a counselling meeting that is not legacy; only those have a ledger entry and a return choice
+  const isWorkout = isFundedKind(row.kind) && !row.unfunded_legacy;
   const isCouples = row.kind === 'couples_session';
   if (!isWorkout && body.return_credit !== undefined) {
-    invalid('return_credit', 'Not allowed for a consultant meeting.');
+    invalid('return_credit', 'Not allowed for a meeting that used no session.');
   }
   if (isWorkout && body.return_credit === undefined) {
-    invalid('return_credit', isCouples ? 'Required for a couples session.' : 'Required for a trainer session.');
+    invalid(
+      'return_credit',
+      isCouples
+        ? 'Required for a couples session.'
+        : row.kind === 'consultant_meeting'
+          ? 'Required for a counselling meeting.'
+          : 'Required for a trainer session.',
+    );
   }
   if (body.expected_version !== row.version) throw new VersionConflictError(row.version);
 

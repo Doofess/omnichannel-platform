@@ -1,6 +1,8 @@
 import type { Notification } from '@omni/api-contract';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { NavigationContext } from 'expo-router/react-navigation';
+import { useContext, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useErrorText } from '../../../auth/errors';
 import { pilotBranchId } from '../../../env';
@@ -33,12 +35,22 @@ export default function Inbox() {
     getNextPageParam: (last) => (last.page.has_more ? (last.page.next_cursor ?? undefined) : undefined),
   });
 
+  // The list is current whenever the tab is shown again, and on a pull down (it used to stay as first loaded).
+  const nav = useContext(NavigationContext);
+  const { refetch } = list;
+  useEffect(() => nav?.addListener('focus', () => void refetch({ cancelRefetch: false })), [nav, refetch]);
+  const [pulling, setPulling] = useState(false);
+  const pull = () => {
+    setPulling(true);
+    void refetch().finally(() => setPulling(false));
+  };
+
   const items: Notification[] = (list.data?.pages.flatMap((p) => p.data) ?? [])
     .slice()
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
   return (
-    <Screen>
+    <Screen onRefresh={pull} refreshing={pulling}>
       <Text variant="title">{t('inbox.title')}</Text>
       {list.isError ? <Banner kind="error" message={errorText(list.error)} /> : null}
       {list.isSuccess && items.length === 0 ? <Text variant="muted">{t('inbox.empty')}</Text> : null}

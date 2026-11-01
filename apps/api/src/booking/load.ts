@@ -173,6 +173,11 @@ export async function currentTrainer(tx: Tx, memberId: string): Promise<string |
   return rows[0]?.trainer ?? null;
 }
 
+/** The package kind of a database value; anything unknown is personal. */
+export function packageKindOf(kind: string): PackageKind {
+  return kind === 'couples' ? 'couples' : kind === 'counselling' ? 'counselling' : 'personal';
+}
+
 /** The member's packages (of one kind when given, otherwise all) in the shape the funding rule takes. */
 export async function memberPackages(tx: Tx, memberId: string, kind?: PackageKind): Promise<FundingPackage[]> {
   const rows = await tx.execute<{ id: string; kind: string; count: number; used: number; expires_on: string | null; purchased_at: string | null }>(sql`
@@ -182,7 +187,7 @@ export async function memberPackages(tx: Tx, memberId: string, kind?: PackageKin
       ${kind === undefined ? sql`` : sql`and p.kind = ${kind}`}`);
   return rows.map((r) => ({
     id: r.id,
-    kind: r.kind === 'couples' ? 'couples' : 'personal',
+    kind: packageKindOf(r.kind),
     count: r.count,
     used: r.used,
     expiresOn: r.expires_on === null ? null : Temporal.PlainDate.from(r.expires_on),
@@ -544,6 +549,8 @@ export type AppointmentRow = {
   duration_minutes: number;
   status: 'confirmed' | 'cancelled';
   version: number;
+  /** A consultant meeting booked before counselling packages (plan 21): no funding, no return choice. */
+  unfunded_legacy: boolean;
   cancel_reason: string | null;
   created_by_actor_id: string | null;
   created_by_role: string | null;
@@ -593,7 +600,7 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       a.type_name_he_snapshot as type_name_he, a.type_name_en_snapshot as type_name_en, a.color_snapshot as color,
       to_char(a.starts_at at time zone 'UTC', ${TS}) as starts_at,
       to_char(a.ends_at at time zone 'UTC', ${TS}) as ends_at,
-      a.duration_minutes::int as duration_minutes, a.status, a.version::int as version, a.cancel_reason,
+      a.duration_minutes::int as duration_minutes, a.status, a.version::int as version, a.unfunded_legacy, a.cancel_reason,
       coalesce(a.created_by_staff_id, a.created_by_account_id)::text as created_by_actor_id,
       a.created_by_role,
       case when app.ctx_role() = 'trainer'

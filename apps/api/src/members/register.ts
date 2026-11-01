@@ -73,16 +73,21 @@ export async function registerMember(
       version: 1,
       trainer_id: null,
       trainer_name: null,
+      consultant_id: null,
+      consultant_name: null,
       couple_id: null,
     },
     today,
-    // a new member has no packages; a receptionist and a trainer who is not their trainer never see credit (D133)
-    actor.role === 'consultant' || actor.role === 'manager'
-      ? {
-          credit: { available: 0, expired_unused: 0, override_consumptions: 0 },
-          couplesCredit: { available: 0, expired_unused: 0, override_consumptions: 0 },
-        }
-      : { credit: null, couplesCredit: null },
+    // a new member has no packages; a receptionist and a trainer who is not their trainer never see workout credit
+    // (D133); a receptionist sees counselling credit and a trainer does not (plan 21, ruling 4)
+    {
+      credit: actor.role === 'consultant' || actor.role === 'manager' ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      couplesCredit: actor.role === 'consultant' || actor.role === 'manager' ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      counsellingCredit:
+        actor.role === 'consultant' || actor.role === 'manager' || actor.role === 'receptionist'
+          ? { available: 0, expired_unused: 0, override_consumptions: 0 }
+          : null,
+    },
     null,
   );
 }

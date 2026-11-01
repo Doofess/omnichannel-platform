@@ -5,6 +5,7 @@ import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
+  assignConsultant,
   seedMemberActor,
   seedPackage,
   seedStaffActor,
@@ -24,6 +25,7 @@ import {
   type MemberPerson,
   type Person,
 } from './support/booking.js';
+import { linkViaRequest } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 4, Task 3: the outbox worker and the appointment event handlers, against the real database. Bookings, moves and
@@ -296,8 +298,10 @@ describe('appointment.created', () => {
     await trainerCancel(w, id, 1, false); // frees the draft slot for the next test
   });
 
-  it('a consultant meeting is staff-booked: payload funded_by null, member notice names the meeting kind', async () => {
+  it('a consultant meeting is staff-booked: payload funded_by package, member notice names the meeting kind', async () => {
     const m = await newMember(w, null);
+    await seedPackage(w.b, m.memberId, { count: 3, kind: 'counselling' });
+    await assignConsultant(w.b, m.memberId, w.consultant.staffId);
     const res = await http(w, 'POST', '/appointments', w.receptionist, 'receptionist', {
       member_id: m.memberId,
       provider_staff_id: w.consultant.staffId,
@@ -306,7 +310,7 @@ describe('appointment.created', () => {
     });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     const id = res.body['data']['id'] as string;
-    expect((await eventsOf(id))[0]!['payload']).toMatchObject({ funded_by: null, usable_after: null });
+    expect((await eventsOf(id))[0]!['payload']).toMatchObject({ funded_by: 'package', usable_after: 2 });
     await run(w);
     const inbox = await inboxOf(id);
     expect(inbox).toHaveLength(1);
@@ -314,15 +318,15 @@ describe('appointment.created', () => {
       template_key: 'appointment_booked_by_staff',
       template_args: { appointment_kind: 'consultant_meeting', provider_name: staffName(w.consultant) },
     });
-    // the cancel of a meeting carries no credit
+    // the cancel of a funded meeting carries the credit outcome, like a trainer session
     const cancel = await http(w, 'POST', `/appointments/${id}/cancel`, w.receptionist, 'receptionist', {
-      expected_version: 1, confirmed: true, reason: 'moved to another day',
+      expected_version: 1, confirmed: true, reason: 'moved to another day', return_credit: true,
     });
     expect(cancel.status, JSON.stringify(cancel.body)).toBe(200);
     await run(w);
     const rows = (await inboxOf(id)).filter((r) => r['template_key'] === 'appointment_cancelled');
     expect(rows).toHaveLength(1);
-    expect(rows[0]!['template_args']).toMatchObject({ appointment_kind: 'consultant_meeting', credit_outcome: 'none' });
+    expect(rows[0]!['template_args']).toMatchObject({ appointment_kind: 'consultant_meeting', credit_outcome: 'returned' });
   });
 });
 
@@ -776,13 +780,7 @@ describe('member.trainer_reassigned (D124)', () => {
   it('a linked pair moves together: each trainer gets one notice per trainee (plan 15, D224)', async () => {
     const a = await newMember(w);
     const b = await newMember(w);
-    const versions = await owner`select id::text as id, version::int as v from app.member_records where id in (${a.memberId}, ${b.memberId})`;
-    const v = (id: string): number => versions.find((r) => r['id'] === id)!['v'] as number;
-    const linked = await http(w, 'POST', '/couples', w.consultant, 'consultant', {
-      member_ids: [a.memberId, b.memberId],
-      expected_member_versions: [v(a.memberId), v(b.memberId)],
-    });
-    expect(linked.status, JSON.stringify(linked.body)).toBe(201);
+    await linkViaRequest(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
     await reassignTo(a, w.trainerB);
     expect(await run(w)).toMatchObject({ failed: 0 });
     for (const m of [a, b]) {
@@ -803,6 +801,37 @@ describe('member.trainer_reassigned (D124)', () => {
     const inbox = await inboxOf(m.memberId);
     expect(keys(inbox)).toEqual(['trainee_assigned_to_you']);
     expect(inbox[0]).toMatchObject({ staff: w.trainerB.staffId, template_args: { member_name: memberName(m) } });
+  });
+
+  it('member.consultant_reassigned: counselling_member_assigned_to_you for the new consultant, reassigned_from_you for the old', async () => {
+    const m = await newMember(w, null);
+    const other = (await seedStaffActor(w.b, 'consultant', { write: true })) as Person;
+    for (const [to, role, actor] of [
+      [w.consultant, 'receptionist', w.receptionist],
+      [other, 'manager', w.manager],
+    ] as const) {
+      const [v] = await owner`select version::int as v from app.member_records where id = ${m.memberId}`;
+      const res = await http(w, 'POST', `/members/${m.memberId}/consultant-assignments`, actor, role, {
+        consultant_staff_id: to.staffId,
+        expected_member_version: v!['v'],
+        reason: 'regular counselling slot',
+      });
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+    }
+    expect(await run(w)).toMatchObject({ failed: 0 });
+    const inbox = await inboxOf(m.memberId);
+    const mine = inbox.filter((r) => String(r['template_key']).startsWith('counselling_member_'));
+    expect(mine).toHaveLength(3);
+    expect(
+      mine.map((r) => `${r['template_key']}:${r['staff']}`).sort(),
+    ).toEqual(
+      [
+        `counselling_member_assigned_to_you:${w.consultant.staffId}`,
+        `counselling_member_assigned_to_you:${other.staffId}`,
+        `counselling_member_reassigned_from_you:${w.consultant.staffId}`,
+      ].sort(),
+    );
+    expect(mine[0]).toMatchObject({ member: null, kind: 'assignment', target_kind: 'member', template_args: { member_name: memberName(m) } });
   });
 
   it('a former trainer whose grant is revoked gets no notice (put skips recipients who may not receive)', async () => {

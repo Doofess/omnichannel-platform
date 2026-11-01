@@ -47,6 +47,21 @@ it('member home shows the next appointment and workouts left', async () => {
   expect(screen.queryByTestId('home-placeholder')).toBeNull();
 });
 
+it('member home shows the counselling count when sessions are left', async () => {
+  await asRole('member');
+  mockApi.member.mockResolvedValue(memberRecord({ counselling_credit: { available: 2, expired_unused: 0, override_consumptions: 0 } }));
+  await renderScreen(<Home />, memberWithId);
+  expect(await screen.findByText(he('member.counsellingLeft', { n: 2 }))).toBeTruthy();
+});
+
+it('member home hides the counselling line when there is nothing to show', async () => {
+  await asRole('member');
+  mockApi.member.mockResolvedValue(memberRecord({ counselling_credit: { available: 0, expired_unused: 0, override_consumptions: 0 } }));
+  await renderScreen(<Home />, memberWithId);
+  await screen.findByText(he('appointments.workoutsLeft', { n: 3 }));
+  expect(screen.queryByText(he('member.counsellingLeft', { n: 0 }))).toBeNull();
+});
+
 // Home is another tab: without the anchor the Appointments stack would hold the detail alone and lose its list.
 it('the next appointment opens with the appointments list beneath it', async () => {
   await asRole('member');

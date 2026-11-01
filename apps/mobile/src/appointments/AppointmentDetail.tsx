@@ -82,11 +82,12 @@ export function AppointmentDetail({ id }: { id: string }) {
   const handoff =
     (role === 'trainer' || role === 'manager') && appt.provider.kind === 'trainer' && allowed.includes('move');
   const credit = appt.credit;
+  const counselling = appt.provider.kind === 'consultant';
   const creditLine = credit
     ? credit.returned
-      ? t('appointments.credit.returned')
+      ? t(counselling ? 'appointments.credit.returnedCounselling' : 'appointments.credit.returned')
       : credit.source === 'manager_override'
-        ? t('appointments.credit.override')
+        ? t(counselling ? 'appointments.credit.overrideCounselling' : 'appointments.credit.override')
         : t('appointments.credit.package')
     : null;
 

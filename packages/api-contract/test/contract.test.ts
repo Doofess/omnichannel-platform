@@ -262,6 +262,7 @@ describe('appointment contract (plan 18)', () => {
     status: 'confirmed',
     version: 1,
     history: false,
+    unfunded_legacy: false,
     allowed_actions: ['contact'],
   };
   it('Appointment parses a member projection and a staff projection with credit and created_by', () => {

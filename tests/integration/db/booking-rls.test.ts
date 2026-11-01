@@ -95,17 +95,21 @@ type RawAppt = {
 async function rawInsert(sql: postgres.Sql | Tx, b: Branch, a: RawAppt): Promise<string> {
   const id = a.id ?? randomUUID();
   const minutes = a.minutes ?? 60;
+  // plan 21: outside an API context a consultant meeting is seeded as a legacy row (no funding)
+  const [ctx] = await sql`select app.ctx_role() as role`;
+  const legacy = !ctx || ctx['role'] === null;
   await sql`
     insert into app.appointments
       (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id,
        appointment_type_id, kind, starts_at, ends_at, availability_period_id, availability_window_id,
        type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
-       created_by_account_id, created_by_staff_id, created_by_role)
+       created_by_account_id, created_by_staff_id, created_by_role, unfunded_legacy)
     select ${id}, ${b.orgId}, ${b.branchId}, ${a.memberId}, ${a.providerStaffId}, ${a.profileId},
            t.id, t.kind, ${a.startsAt}::timestamptz,
            ${a.startsAt}::timestamptz + ${minutes}::int * interval '1 minute',
            ${a.periodId}, null, t.name_he, t.name_en, t.color, ${minutes}::int,
-           ${a.accountId}, ${a.createdByStaffId}, ${a.role}
+           ${a.accountId}, ${a.createdByStaffId}, ${a.role},
+           (t.kind = 'consultant_meeting' and ${legacy})
     from app.appointment_types t
     where t.organization_id = ${b.orgId} and t.branch_id = ${b.branchId} and t.id = ${a.typeId}`;
   return id;
@@ -346,19 +350,18 @@ describe('booking RLS: appointments insert', () => {
     expect(id).toBeTruthy();
   });
 
-  it('consultant cannot insert a consultant meeting', async () => {
+  // plan 21 (D240): a consultant books consultant meetings now (counselling.test.ts covers the funding).
+  it('consultant inserts a consultant meeting', async () => {
     const w = await world();
     const cons = await seedStaffActor(w.b, 'consultant', { write: true });
     const c = await consultantSetup(w.b, cons.staffId!);
-    await expectSqlState(
-      dry(w.b, cons, (tx) =>
-        rawInsert(tx, w.b, sessionAs(w, {
-          providerStaffId: c.staffId, profileId: c.profileId, periodId: c.periodId, typeId: c.meetingTypeId,
-          accountId: cons.accountId, createdByStaffId: cons.staffId!, role: 'consultant',
-        })),
-      ),
-      '42501',
+    const id = await dry(w.b, cons, (tx) =>
+      rawInsert(tx, w.b, sessionAs(w, {
+        providerStaffId: c.staffId, profileId: c.profileId, periodId: c.periodId, typeId: c.meetingTypeId,
+        accountId: cons.accountId, createdByStaffId: cons.staffId!, role: 'consultant',
+      })),
     );
+    expect(id).toBeTruthy();
   });
 
   it('consultant inserts a trainer session for a member', async () => {

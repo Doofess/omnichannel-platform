@@ -123,7 +123,7 @@ const problem = (code: string, extra: Record<string, unknown> = {}) =>
 it('typesForRole offers each role its own kinds; couples types go to trainer, consultant and manager only', () => {
   const ids = (role: Parameters<typeof typesForRole>[1]) => typesForRole(TYPES as never, role).map((x) => x.id);
   expect(ids('trainer')).toEqual([T_PERSONAL, T_STRENGTH, T_COUPLES]);
-  expect(ids('consultant')).toEqual([T_PERSONAL, T_STRENGTH, T_COUPLES]);
+  expect(ids('consultant')).toEqual([T_PERSONAL, T_STRENGTH, T_CONSULT, T_COUPLES]);
   expect(ids('receptionist')).toEqual([T_CONSULT]);
   expect(ids('manager')).toEqual([T_PERSONAL, T_STRENGTH, T_CONSULT, T_COUPLES]);
   expect(ids('member')).toEqual([]);
@@ -783,4 +783,159 @@ it('a member row shows the couples count beside the workouts left', async () => 
   await screen.findByTestId(`member-${M1}`);
   expect(screen.getByText(he('appointments.workoutsLeft', { n: 3 }))).toBeTruthy();
   expect(screen.getByText(he('member.couplesLeft', { n: 2 }))).toBeTruthy();
+});
+
+describe('counselling (plan 21)', () => {
+  const C2 = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const credit = (n: number, over: Record<string, unknown> = {}) => ({ available: n, expired_unused: 0, override_consumptions: 0, ...over });
+  const staff = async (role: string) => {
+    await asRole(role);
+    mockApi.providers.mockResolvedValue([prov(CONSULTANT, 'Avi', 'consultant'), prov(C2, 'Rina', 'consultant'), prov(TRAINER_2, 'Gil', 'trainer')]);
+    mockApi.myCard.mockResolvedValue(staffCard({ staff_id: role === 'consultant' ? CONSULTANT : OWN }));
+  };
+  const withMember = (over: Record<string, unknown>) =>
+    mockApi.members.mockResolvedValue(apptPage([memberRecord({ id: M1, display_name: 'Dana', ...over })]));
+  const bodyC = (provider: string) => ({ member_id: M1, provider_staff_id: provider, appointment_type_id: T_CONSULT, starts_at: at(10) });
+
+  it('a consultant is offered the consultant meeting type', async () => {
+    await staff('consultant');
+    await renderScreen(<BookingForm />, meWith('consultant'));
+    expect(await screen.findByTestId(`book-type-${T_CONSULT}`)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId(`book-type-${T_CONSULT}`));
+    expect(await screen.findByTestId(`provider-${C2}`)).toBeTruthy();
+  });
+
+  it('choosing the counselling type preselects the assigned consultant', async () => {
+    await staff('receptionist');
+    withMember({ assigned_consultant: { staff_id: C2, display_name: 'Rina' }, counselling_credit: credit(3) });
+    await renderScreen(<BookingForm />, meWith('receptionist'));
+    await pickMember();
+    await waitFor(() => expect(mockApi.availability.mock.calls.at(-1)![2].provider_staff_id).toBe(C2));
+    expect(screen.getByTestId(`provider-${C2}`).props.accessibilityState?.selected).toBe(true);
+  });
+
+  it('no assigned consultant shows CONSULTANT_REQUIRED and a button that opens the consultant sheet', async () => {
+    await staff('receptionist');
+    withMember({ assigned_consultant: null, counselling_credit: credit(3) });
+    await renderScreen(<BookingForm />, meWith('receptionist'));
+    await pickMember();
+    expect(await screen.findByText(errorMessage('CONSULTANT_REQUIRED', { lang: 'he', form: 'slash' }))).toBeTruthy();
+    await fireEvent.press(screen.getByText(he('booking.chooseConsultant')));
+    expect(await screen.findByTestId('consultant-sheet')).toBeTruthy();
+  });
+
+  it('another consultant: the warning window names both, and booking anyway resends with other_consultant_confirmed', async () => {
+    await staff('receptionist');
+    withMember({ assigned_consultant: { staff_id: C2, display_name: 'Rina' }, counselling_credit: credit(3) });
+    mockApi.book
+      .mockRejectedValueOnce(problem('CONSULTANT_CONFIRMATION_REQUIRED', { assignedConsultant: { staff_id: C2, display_name: 'Rina' } }))
+      .mockResolvedValue({ id: 'new' });
+    await renderScreen(<BookingForm />, meWith('receptionist'));
+    await pickMember();
+    await fireEvent.press(await screen.findByTestId(`provider-${CONSULTANT}`));
+    await pickTime();
+    await fireEvent.press(screen.getByTestId('book-open'));
+    await fireEvent.press(screen.getByTestId('book-confirm'));
+    const sheet = await screen.findByTestId('other-consultant-sheet');
+    expect(within(sheet).getByText(he('booking.otherConsultantBody', { member: 'Dana', assigned: 'Rina', chosen: 'Avi' }))).toBeTruthy();
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('other-consultant-confirm'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalled());
+    expect(mockApi.book.mock.calls[0]![1]).toEqual(bodyC(CONSULTANT));
+    expect(mockApi.book.mock.calls[1]![1]).toEqual({ ...bodyC(CONSULTANT), other_consultant_confirmed: true });
+  });
+
+  it('the back button of the warning window sends nothing more', async () => {
+    await staff('receptionist');
+    withMember({ assigned_consultant: { staff_id: C2, display_name: 'Rina' }, counselling_credit: credit(3) });
+    mockApi.book.mockRejectedValueOnce(problem('CONSULTANT_CONFIRMATION_REQUIRED', { assignedConsultant: { staff_id: C2, display_name: 'Rina' } }));
+    await renderScreen(<BookingForm />, meWith('receptionist'));
+    await pickMember();
+    await fireEvent.press(await screen.findByTestId(`provider-${CONSULTANT}`));
+    await pickTime();
+    await fireEvent.press(screen.getByTestId('book-open'));
+    await fireEvent.press(screen.getByTestId('book-confirm'));
+    await screen.findByTestId('other-consultant-sheet');
+    await fireEvent.press(screen.getByTestId('other-consultant-back'));
+    await waitFor(() => expect(screen.queryByTestId('other-consultant-sheet')).toBeNull());
+    expect(mockApi.book).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the sessions left of the chosen kind', async () => {
+    await staff('manager');
+    withMember({
+      assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' },
+      counselling_credit: credit(2),
+      credit: credit(5),
+      assigned_trainer: { staff_id: TRAINER_2, display_name: 'Gil' },
+    });
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('manager'));
+    await pickMember();
+    expect(await screen.findByTestId('book-sessions-left')).toHaveTextContent(he('member.counsellingLeft', { n: 2 }));
+    await fireEvent.press(screen.getByTestId(`book-type-${T_PERSONAL}`));
+    await waitFor(() => expect(screen.getByTestId('book-sessions-left')).toHaveTextContent(he('appointments.workoutsLeft', { n: 5 })));
+  });
+
+  const NO_COUNSELLING = 'לא נשארו פגישות ייעוץ בחבילה. אפשר להוסיף חבילה בכרטיס המנוי.';
+  it('at zero a receptionist sees counselling copy before sending, not the workout copy', async () => {
+    await staff('receptionist');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(0) });
+    await renderScreen(<BookingForm />, meWith('receptionist'));
+    await pickMember();
+    expect(await screen.findByTestId('book-no-credit')).toHaveTextContent(NO_COUNSELLING);
+    expect(screen.queryByText(errorMessage('NO_CREDIT', { lang: 'he', form: 'slash' }))).toBeNull();
+    expect(mockApi.book).not.toHaveBeenCalled();
+  });
+
+  it('a manager told NO_CREDIT for counselling reads counselling copy that does not send them to reception', async () => {
+    await staff('manager');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(0) });
+    mockApi.availability.mockResolvedValue(avail([], { eligibility: { bookable: false, reason_codes: ['NO_CREDIT'] } }));
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('manager'));
+    await pickMember();
+    expect(await screen.findByTestId('book-ineligible')).toHaveTextContent(NO_COUNSELLING);
+    expect(screen.queryByText(/אימונים/)).toBeNull();
+    expect(screen.queryByText(/לקבלה/)).toBeNull();
+  });
+
+  it('a booking refused with NO_CREDIT for counselling shows counselling copy, and the override reads counselling', async () => {
+    await staff('manager');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(1) });
+    mockApi.book.mockRejectedValueOnce(problem('NO_CREDIT'));
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('manager'));
+    await pickMember();
+    await pickTime();
+    await fireEvent.press(screen.getByTestId('book-open'));
+    await fireEvent.press(screen.getByTestId('book-confirm'));
+    expect((await screen.findAllByText(NO_COUNSELLING)).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('override-open')).toHaveTextContent('לקבוע בלי ייעוץ מהחבילה');
+    await fireEvent.press(screen.getByTestId('override-open'));
+    expect(screen.getByText('הייעוץ לא יירשם בחבילה. צריך לכתוב סיבה.')).toBeTruthy();
+    expect(screen.queryByText(he('appointments.overrideHelp'))).toBeNull();
+  });
+
+  it('an expired counselling package reads counselling copy', async () => {
+    await staff('receptionist');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(1) });
+    mockApi.availability.mockResolvedValue(avail([], { eligibility: { bookable: false, reason_codes: ['PACKAGE_EXPIRED'] } }));
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('receptionist'));
+    await pickMember();
+    expect(await screen.findByTestId('book-ineligible')).toHaveTextContent('תוקף חבילת הייעוץ פג, ולכן אי אפשר לקבוע פגישת ייעוץ חדשה.');
+  });
+
+  it('at zero a manager gets the override reason field in the confirm window', async () => {
+    await staff('manager');
+    withMember({ assigned_consultant: { staff_id: CONSULTANT, display_name: 'Avi' }, counselling_credit: credit(0) });
+    mockApi.book.mockResolvedValue({ id: 'new' });
+    await renderScreen(<BookingForm typeId={T_CONSULT} />, meWith('manager'));
+    await pickMember();
+    await pickTime();
+    await fireEvent.press(screen.getByTestId('book-open'));
+    expect(screen.queryByTestId('book-no-credit')).toBeNull();
+    await fireEvent.press(await screen.findByTestId('override-open'));
+    await fireEvent.changeText(screen.getByTestId('override-reason'), 'חבילה בדרך');
+    await fireEvent.press(screen.getByTestId('override-confirm'));
+    await waitFor(() => expect(mockApi.book).toHaveBeenCalled());
+    expect(mockApi.book.mock.calls[0]![1]).toEqual({ ...bodyC(CONSULTANT), credit_override: { reason: 'חבילה בדרך' } });
+  });
 });

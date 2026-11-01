@@ -9,15 +9,20 @@ import {
   BranchInfo,
   Certificate,
   Couple,
+  CoupleRequest,
+  CoupleRequestAnswered,
   CoupleResult,
+  CreatePackageResult,
   DeskDecision,
   DeskRequestList,
   DeskRequestOpened,
   DeskRequestWithdrawn,
   Me,
   Member,
+  MemberCoupleRequest,
   Notification,
   NotificationRead,
+  Package,
   Ok,
   OkList,
   PhoneChallengeIssued,
@@ -27,6 +32,7 @@ import {
   Preferences,
   Provider,
   Problem,
+  ConsultantAssignment,
   ReassignResult,
   SeriesList,
   SeriesWriteResult,
@@ -38,11 +44,16 @@ import {
   type BookBody,
   type CancelBody,
   type ChangeSeriesBody,
+  type CreatePackageBody,
   type CreateSeriesBody,
   type DurationBody,
-  type LinkCoupleBody,
+  type ExtendExpiryBody,
+  type CreateCoupleRequestBody,
+  type DeskAnswerCoupleRequestBody,
+  type WithdrawCoupleRequestBody,
   type MoveBody,
   type ReassignBody,
+  type ReassignConsultantBody,
   type StandingSeries,
   type StopSeriesBody,
   type UnlinkCoupleBody,
@@ -109,6 +120,8 @@ export class ApiProblem extends Error {
   overlapConfirmation?: string;
   /** VERSION_CONFLICT: the stored version. */
   currentVersion?: number;
+  /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant; book again with other_consultant_confirmed to go on. */
+  assignedConsultant?: { staff_id: string; display_name: string };
   constructor(init: {
     status: number;
     code: string;
@@ -119,6 +132,7 @@ export class ApiProblem extends Error {
     conflicts?: OverlapConflict[];
     overlapConfirmation?: string;
     currentVersion?: number;
+    assignedConsultant?: { staff_id: string; display_name: string };
   }) {
     super(init.message);
     this.name = 'ApiProblem';
@@ -130,6 +144,7 @@ export class ApiProblem extends Error {
     this.conflicts = init.conflicts ?? [];
     if (init.overlapConfirmation !== undefined) this.overlapConfirmation = init.overlapConfirmation;
     if (init.currentVersion !== undefined) this.currentVersion = init.currentVersion;
+    if (init.assignedConsultant !== undefined) this.assignedConsultant = init.assignedConsultant;
   }
 }
 
@@ -212,6 +227,7 @@ export function createApiClient(o: ApiClientOptions) {
           ...(p.data.conflicts !== undefined && { conflicts: conflictsOf(p.data.conflicts) }),
           ...(p.data.overlap_confirmation !== undefined && { overlapConfirmation: p.data.overlap_confirmation }),
           ...(p.data.current_version !== undefined && { currentVersion: p.data.current_version }),
+          ...(p.data.assigned_consultant !== undefined && { assignedConsultant: p.data.assigned_consultant }),
         });
       }
       throw problem({
@@ -421,12 +437,47 @@ export function createApiClient(o: ApiClientOptions) {
       write('PATCH', apptPath(branchId, id, '/duration'), Appointment, b, role, m),
     couple: (branchId: string, coupleId: string, role: ActingRole): Promise<Couple> =>
       one('GET', `/branches/${e(branchId)}/couples/${e(coupleId)}`, Couple, { role }),
-    linkCouple: (branchId: string, b: LinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
-      write('POST', `/branches/${e(branchId)}/couples`, CoupleResult, b, role, m),
+    // Couples link requests (plan 21): staff ask, each member confirms, the second confirmation links the pair.
+    createCoupleRequest: (branchId: string, b: CreateCoupleRequestBody, role: ActingRole, m?: Mutation): Promise<CoupleRequest> =>
+      write('POST', `/branches/${e(branchId)}/couple-requests`, CoupleRequest, b, role, m),
+    withdrawCoupleRequest: (branchId: string, id: string, b: WithdrawCoupleRequestBody, role: ActingRole, m?: Mutation): Promise<CoupleRequest> =>
+      write('POST', `/branches/${e(branchId)}/couple-requests/${e(id)}/withdraw`, CoupleRequest, b, role, m),
+    deskAnswerCoupleRequest: (branchId: string, id: string, b: DeskAnswerCoupleRequestBody, role: ActingRole, m?: Mutation): Promise<CoupleRequest> =>
+      write('POST', `/branches/${e(branchId)}/couple-requests/${e(id)}/desk-answer`, CoupleRequest, b, role, m),
+    myCoupleRequests: (branchId: string): Promise<MemberCoupleRequest[]> =>
+      one('GET', `/branches/${e(branchId)}/me/couple-requests`, z.array(MemberCoupleRequest), { role: 'member' }),
+    confirmCoupleRequest: (branchId: string, id: string, m?: Mutation): Promise<CoupleRequestAnswered> =>
+      write('POST', `/branches/${e(branchId)}/me/couple-requests/${e(id)}/confirm`, CoupleRequestAnswered, undefined, 'member', m),
+    declineCoupleRequest: (branchId: string, id: string, m?: Mutation): Promise<CoupleRequestAnswered> =>
+      write('POST', `/branches/${e(branchId)}/me/couple-requests/${e(id)}/decline`, CoupleRequestAnswered, undefined, 'member', m),
     unlinkCouple: (branchId: string, coupleId: string, b: UnlinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
       write('POST', `/branches/${e(branchId)}/couples/${e(coupleId)}/unlink`, CoupleResult, b, role, m),
+    // Packages (plan 14, plan 21): every package of the member, newest first; a counselling entry may come from a receptionist.
+    listPackages: (branchId: string, memberId: string, role: ActingRole): Promise<Package[]> =>
+      allPages(`/branches/${e(branchId)}/members/${e(memberId)}/packages`, Package, role, {}),
+    createPackage: (branchId: string, memberId: string, b: CreatePackageBody, role: ActingRole, m?: Mutation): Promise<CreatePackageResult> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/packages`, CreatePackageResult, b, role, m),
+    extendPackageExpiry: (
+      branchId: string,
+      memberId: string,
+      packageId: string,
+      b: ExtendExpiryBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<Package> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/packages/${e(packageId)}/extend-expiry`, Package, b, role, m),
     reassignTrainer: (branchId: string, memberId: string, b: ReassignBody, role: ActingRole, m?: Mutation): Promise<ReassignResult> =>
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/trainer-assignments`, ReassignResult, b, role, m),
+    consultantAssignments: (branchId: string, memberId: string, role: ActingRole): Promise<ConsultantAssignment[]> =>
+      allPages(`/branches/${e(branchId)}/members/${e(memberId)}/consultant-assignments`, ConsultantAssignment, role, {}),
+    reassignConsultant: (
+      branchId: string,
+      memberId: string,
+      b: ReassignConsultantBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<Member> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/consultant-assignments`, Member, b, role, m),
     standingSeries: async (branchId: string, profileId: string, role: ActingRole): Promise<StandingSeries[]> =>
       (await one('GET', seriesPath(branchId, profileId), SeriesList, { role })).series,
     createSeries: (branchId: string, profileId: string, b: CreateSeriesBody, role: ActingRole, m?: Mutation): Promise<SeriesWriteResult> =>

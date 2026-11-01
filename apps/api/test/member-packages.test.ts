@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { seedMemberActor, seedStaffActor, seedPackage, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { addWindow, assignTrainer, at, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
+import { linkViaRequest } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 14, Task 5: package entry, package expiry extension and the package and credit reads over HTTP, against the
@@ -412,7 +413,7 @@ describe('reads', () => {
     }
   });
 
-  it('a former trainer and a receptionist get FORBIDDEN (D133); a trainer who never had the member gets NOT_FOUND', async () => {
+  it('a former trainer gets FORBIDDEN (D133) and a receptionist sees no workout entries; a trainer who never had the member gets NOT_FOUND', async () => {
     // mB's first trainer (trainerB) still has an appointment with them, so the member stays visible after the hand-over.
     const mb = w.mB.memberId;
     await owner`update app.trainer_assignments set valid_until = now() - interval '1 minute' where member_id = ${mb} and valid_until is null`;
@@ -422,7 +423,10 @@ describe('reads', () => {
       values (${w.b.orgId}, ${w.b.branchId}, ${mb}, ${w.trainerA.staffId}, now() - interval '1 minute', 'hand-over', 'manager')`;
     for (const path of ['packages', 'credits']) {
       expectProblem(await send('GET', w.trainerB, 'trainer', `members/${mb}/${path}`), 403, 'FORBIDDEN');
-      expectProblem(await send('GET', w.receptionist, 'receptionist', `members/${mb}/${path}`), 403, 'FORBIDDEN');
+      // a receptionist may read the list (plan 21, ruling 4) but sees counselling only: no personal workout entry (D133)
+      const rec = await send('GET', w.receptionist, 'receptionist', `members/${mb}/${path}`);
+      expect(rec.status).toBe(200);
+      expect(rec.body['data']).toEqual([]);
       expect((await send('GET', w.trainerA, 'trainer', `members/${mb}/${path}`)).status).toBe(200);
     }
     const stranger = await newMember({ trainer: w.trainerA.staffId });
@@ -466,12 +470,7 @@ describe('reads', () => {
 // price and expiry; the personal credit is untouched.
 describe('couples packages', () => {
   const linkPair = async (a: MemberPerson, b: MemberPerson): Promise<Json> => {
-    const res = await send('POST', w.consultant, 'consultant', 'couples', {
-      member_ids: [a.memberId, b.memberId],
-      expected_member_versions: [await versionOf(a.memberId), await versionOf(b.memberId)],
-    });
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    return res.body['data']['couple'] as Json;
+    return (await linkViaRequest(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b)).couple;
   };
   const newPair = async (): Promise<{ a: MemberPerson; b: MemberPerson; couple: Json }> => {
     const a = await newMember({ trainer: w.trainerA.staffId });

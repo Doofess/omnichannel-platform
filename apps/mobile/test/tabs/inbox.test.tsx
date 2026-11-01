@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { NavigationContext } from 'expo-router/react-navigation';
 import Inbox from '../../src/app/(tabs)/inbox/index';
 import { he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
@@ -53,4 +54,49 @@ it('tabs: load more follows the cursor', async () => {
   await waitFor(() => expect(screen.getByTestId('inbox-item-a')).toBeTruthy());
   expect(mockApi.notifications).toHaveBeenLastCalledWith(PILOT_BRANCH, 'member', { limit: '30', cursor: 'cur-1' });
   expect(screen.queryByTestId('inbox-load-more')).toBeNull();
+});
+
+describe('staying current', () => {
+  const nav = () => {
+    const handlers: Record<string, (() => void)[]> = {};
+    return {
+      handlers,
+      value: {
+        addListener: (name: string, cb: () => void) => {
+          (handlers[name] ??= []).push(cb);
+          return () => {
+            handlers[name] = (handlers[name] ?? []).filter((h) => h !== cb);
+          };
+        },
+      },
+    };
+  };
+
+  it('tabs: coming back to the tab refetches the list', async () => {
+    mockApi.notifications.mockResolvedValueOnce(page([note('a', '2026-10-20T08:00:00Z')]));
+    const n = nav();
+    await renderScreen(
+      <NavigationContext.Provider value={n.value as never}>
+        <Inbox />
+      </NavigationContext.Provider>,
+      memberMe,
+    );
+    await screen.findByTestId('inbox-item-a');
+    mockApi.notifications.mockResolvedValue(page([note('b', '2026-10-21T08:00:00Z'), note('a', '2026-10-20T08:00:00Z')]));
+    await act(async () => {
+      n.handlers['focus']?.forEach((h) => h());
+    });
+    expect(await screen.findByTestId('inbox-item-b')).toBeTruthy();
+  });
+
+  it('tabs: pulling down refetches the list', async () => {
+    mockApi.notifications.mockResolvedValueOnce(page([note('a', '2026-10-20T08:00:00Z')]));
+    await renderScreen(<Inbox />, memberMe);
+    await screen.findByTestId('inbox-item-a');
+    mockApi.notifications.mockResolvedValue(page([note('c', '2026-10-22T08:00:00Z'), note('a', '2026-10-20T08:00:00Z')]));
+    await act(async () => {
+      fireEvent(screen.getByTestId('screen-ready').children[0] as never, 'refresh');
+    });
+    expect(await screen.findByTestId('inbox-item-c')).toBeTruthy();
+  });
 });

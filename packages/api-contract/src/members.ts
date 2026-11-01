@@ -22,7 +22,8 @@ export type CouplePartner = z.output<typeof CouplePartner>;
 
 /**
  * A member as the actor may see them. `credit` is null for a receptionist and for a trainer who is not the member's
- * current trainer (D133). `bookable` is the active switch and the membership expiry on the request's local date
+ * current trainer (D133). `counselling_credit` (plan 21) is shown to receptionists, consultants, managers and the member
+ * themself, and is null for trainers. `bookable` is the active switch and the membership expiry on the request's local date
  * (D213, D221); `membership_current` is the expiry alone.
  */
 export const Member = z.object({
@@ -40,10 +41,31 @@ export const Member = z.object({
   credit: MemberCredit.nullable(),
   /** The same figures over the member's couples packages (plan 15); null where `credit` is. */
   couples_credit: MemberCredit.nullable(),
+  /** The same figures over the member's counselling packages (plan 21); null for a trainer. */
+  counselling_credit: MemberCredit.nullable(),
+  /** The member's current consultant (plan 21); null when none is assigned. */
+  assigned_consultant: z.object({ staff_id: z.string(), display_name: z.string() }).nullable(),
   /** The live couple's id; null when the member has no partner. */
   couple_id: z.string().nullable(),
   /** The live partner; null when the member has none. */
   partner: CouplePartner.nullable(),
+  /**
+   * The open, unexpired link request naming this member (plan 21), as staff see it; null when there is none and always
+   * null for a member reader (their requests come from `GET /me/couple-requests`).
+   */
+  open_couple_request: z
+    .object({
+      id: z.string(),
+      other_member_id: z.string(),
+      other_display_name: z.string(),
+      /** The other member's form of address, for Hebrew copy about them; null when none is recorded. */
+      other_form_of_address: z.string().nullable(),
+      this_answer: z.string().nullable(),
+      other_answer: z.string().nullable(),
+      expires_at: z.string(),
+      version: z.number().int(),
+    })
+    .nullable(),
   version: z.number().int(),
 });
 export type Member = z.output<typeof Member>;
@@ -72,8 +94,8 @@ export type MemberListQuery = z.output<typeof MemberListQuery>;
 
 // Packages and credit (plan 14, Task 5). The price is informational only: never summed or charged (D217).
 
-/** One workout package of a member. `expired_now` is the inclusive local-date expiry rule (D135). */
-export const PACKAGE_KINDS = ['personal', 'couples'] as const;
+/** One workout or counselling package of a member. `expired_now` is the inclusive local-date expiry rule (D135). */
+export const PACKAGE_KINDS = ['personal', 'couples', 'counselling'] as const;
 
 export const Package = z.object({
   id: z.string(),
@@ -124,7 +146,8 @@ const REASON = z.string().trim().min(1).max(500);
 /**
  * Enter a purchased package (D101). `first_trainer_staff_id` is required exactly when the member has no current trainer.
  * A `couples` entry (plan 15) credits both partners of the member's couple with the same count, price and expiry; it
- * needs a partner and takes no first trainer.
+ * needs a partner and takes no first trainer. A `counselling` entry (plan 21) credits fitness counselling sessions to the
+ * member alone; it takes no first trainer, and receptionists may enter it.
  */
 export const CreatePackageBody = z.strictObject({
   kind: z.enum(PACKAGE_KINDS).optional(),
@@ -185,6 +208,30 @@ export type ReassignBody = z.output<typeof ReassignBody>;
 
 export const ReassignResult = z.object({ assignment: Assignment, member: Member });
 export type ReassignResult = z.output<typeof ReassignResult>;
+
+// Assigned consultant (plan 21, Task 6; ruling 6). Same shape as the trainer assignment, with the consultant's id and name.
+
+/** One consultant assignment of a member; `valid_until` is null on the current one. */
+export const ConsultantAssignment = z.object({
+  id: z.string(),
+  member_id: z.string(),
+  consultant_staff_id: z.string(),
+  consultant_display_name: z.string(),
+  valid_from: z.string(),
+  valid_until: z.string().nullable(),
+  reason: z.string(),
+});
+export type ConsultantAssignment = z.output<typeof ConsultantAssignment>;
+
+export const ConsultantAssignmentList = OkList(ConsultantAssignment);
+
+/** A receptionist, consultant or manager (re)assigns the member's consultant; the reason is always required. */
+export const ReassignConsultantBody = z.strictObject({
+  consultant_staff_id: z.guid(),
+  expected_member_version: z.number().int().min(1),
+  reason: REASON,
+});
+export type ReassignConsultantBody = z.output<typeof ReassignConsultantBody>;
 
 // Activity, membership expiry and admission revocation (plan 14, Task 7). Manager only; the reason is always required.
 

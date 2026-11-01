@@ -51,6 +51,7 @@ import {
 import { INSTANT, assembleWindows } from '../booking/assemble.js';
 import { toAppointment } from '../booking/project.js';
 import { waUrl } from '../booking/whatsapp.js';
+import { currentConsultantCard } from '../members/consultants.js';
 import { withActor, type Tx } from '../db/client.js';
 import { UUID, idParam } from '../http/body.js';
 import { InvalidRequestError } from '../http/problem.js';
@@ -345,6 +346,12 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         if (member === undefined) throw new DomainError('NOT_FOUND');
         if (!memberBookableOn(member, localDateOf(now, PILOT_TIME_ZONE))) reasons.push('MEMBER_INACTIVE');
         membershipEnds = membershipExpiry(member);
+        if (type.kind === 'consultant_meeting') {
+          // as booking does (plan 21, ruling 6): a counselling meeting needs an assigned consultant and a counselling
+          // package (expiry and balance are judged below, per start, by the same funding rules)
+          if ((await currentConsultantCard(tx, targetMemberId)) === null) reasons.push('CONSULTANT_REQUIRED');
+          packages = await memberPackages(tx, targetMemberId, packageKindFor(type.kind)!);
+        }
         if (isWorkoutKind(type.kind)) {
           if (!isMember && (await currentTrainer(tx, targetMemberId)) !== providerId) reasons.push('TRAINER_NOT_ASSIGNED');
           const packageKind = packageKindFor(type.kind)!;
@@ -389,7 +396,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       // PARTNER_* codes. The first failing side is reported (the requested member first).
       const fundingAt = (date: Temporal.PlainDate): FundingResult | { ok: false; code: string } => {
         if (packages === null) return { ok: true, packageId: '' };
-        if (partnerPackages === null || couplePair === null) return selectFundingPackage(packages, date);
+        if (partnerPackages === null || couplePair === null) return selectFundingPackage(packages, date, packageKindFor(type.kind)!);
         const requestedIsA = couplePair.memberA === targetMemberId;
         const both = selectCouplesFunding(
           requestedIsA ? packages : partnerPackages,

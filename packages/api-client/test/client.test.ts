@@ -470,6 +470,7 @@ describe('appointment client (plan 18)', () => {
     duration_minutes: 60,
     status: 'confirmed',
     version: 1,
+    unfunded_legacy: false,
     history: false,
     allowed_actions: [],
   });
@@ -546,6 +547,27 @@ describe('appointment client (plan 18)', () => {
     expect((e as ApiProblem).conflicts.length).toBe(1);
   });
 
+  it('book problem carries the assigned consultant of CONSULTANT_CONFIRMATION_REQUIRED', async () => {
+    const { client } = setup(() =>
+      json(problemBody({ code: 'CONSULTANT_CONFIRMATION_REQUIRED', assigned_consultant: { staff_id: ID, display_name: 'Noa' } }), 409),
+    );
+    const e = await client
+      .book('b1', { provider_staff_id: ID, appointment_type_id: ID, starts_at: '2026-11-01T07:00:00Z' }, 'receptionist')
+      .catch((x: unknown) => x);
+    expect((e as ApiProblem).code).toBe('CONSULTANT_CONFIRMATION_REQUIRED');
+    expect((e as ApiProblem).assignedConsultant).toEqual({ staff_id: ID, display_name: 'Noa' });
+  });
+
+  it('book sends other_consultant_confirmed', async () => {
+    const { client, calls } = setup(() => json({ data: appt(1), request_id: 'r' }, 201));
+    await client.book(
+      'b1',
+      { provider_staff_id: ID, appointment_type_id: ID, starts_at: '2026-11-01T07:00:00Z', other_consultant_confirmed: true },
+      'receptionist',
+    );
+    expect(JSON.parse(String(calls[0]!.init.body))).toMatchObject({ other_consultant_confirmed: true });
+  });
+
   it('cancel VERSION_CONFLICT carries currentVersion', async () => {
     const { client } = setup(() => json(problemBody({ code: 'VERSION_CONFLICT', current_version: 4 }), 409));
     const e = await client
@@ -609,7 +631,8 @@ describe('appointment action client (plan 19)', () => {
   const memberCard = {
     id: ID, branch_id: 'b1', display_name: 'Dana', form_of_address: null, phone_e164: '+972501234567', active: true,
     membership_expires_on: null, membership_current: true, bookable: true, admission_state: 'registered',
-    assigned_trainer: null, credit: null, couples_credit: null, couple_id: null, partner: null, version: 1,
+    assigned_trainer: null, credit: null, couples_credit: null, counselling_credit: null, assigned_consultant: null, open_couple_request: null,
+    couple_id: null, partner: null, version: 1,
   };
   const wrap = (data: unknown, status = 200) => json({ data, request_id: 'r' }, status);
 
@@ -642,7 +665,7 @@ describe('appointment action client (plan 19)', () => {
       id: 'a1', branch_id: 'b1', member: { id: ID }, couple_id: null, partner_member_id: null, partner_display_name: null,
       provider: { staff_id: ID, kind: 'trainer' }, type: { id: ID, name_he: 'x', name_en: null, color: '#ffd400' },
       starts_at: '2026-11-01T07:00:00Z', ends_at: '2026-11-01T08:30:00Z', duration_minutes: 90, status: 'confirmed',
-      version: 2, history: false, allowed_actions: [],
+      version: 2, unfunded_legacy: false, history: false, allowed_actions: [],
     };
     const { client, calls } = setup(() => wrap(appt));
     const out = await client.changeDuration('b1', 'a1', { duration_minutes: 90, expected_version: 1, confirmed: true, reason: 'r' }, 'trainer', { idempotencyKey: 'k' });
@@ -652,20 +675,91 @@ describe('appointment action client (plan 19)', () => {
     expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
   });
 
-  it('couple, linkCouple and unlinkCouple', async () => {
+  it('couple and unlinkCouple', async () => {
     const { client, calls } = setup(() => wrap(couple));
     expect((await client.couple('b1', 'c1', 'consultant')).id).toBe(ID);
-    const { client: c2, calls: calls2 } = setup(() => wrap({ couple, members: [memberCard, memberCard] }, 201));
-    const r = await c2.linkCouple('b1', { member_ids: [ID, ID], expected_member_versions: [1, 1] }, 'consultant', { idempotencyKey: 'k1' });
-    expect(r.members).toHaveLength(2);
+    const { client: c2, calls: calls2 } = setup(() => wrap({ couple, members: [memberCard, memberCard] }));
     await c2.unlinkCouple('b1', 'c1', { reason: 'r', expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
     expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/couples/c1');
-    expect(calls2.map((c) => [c.init.method, new URL(c.url).pathname])).toEqual([
-      ['POST', '/api/v1/branches/b1/couples'],
-      ['POST', '/api/v1/branches/b1/couples/c1/unlink'],
+    expect(calls2.map((c) => [c.init.method, new URL(c.url).pathname])).toEqual([['POST', '/api/v1/branches/b1/couples/c1/unlink']]);
+    expect(headers(calls2[0]!).get('idempotency-key')).toBe('k2');
+    expect(headers(calls2[0]!).get('x-acting-role')).toBe('manager');
+  });
+
+  it('couple link requests: staff create, withdraw and desk-answer; the member lists, confirms and declines (plan 21)', async () => {
+    const party = { member_id: ID, display_name: 'x', answer: null, via: null };
+    const request = {
+      id: ID, state: 'open', member_a: party, member_b: party, requested_by_staff_id: ID,
+      requested_at: '2026-11-01T07:00:00Z', expires_at: '2026-11-08T07:00:00Z', couple_id: null, version: 1,
+    };
+    const answered = { id: ID, state: 'linked', couple_id: ID };
+    const mine = [{ id: ID, partner_name: 'y', expires_at: '2026-11-08T07:00:00Z' }];
+    const replies = [wrap(request, 201), wrap(request), wrap(request), wrap(mine), wrap(answered), wrap(answered)];
+    let n = 0;
+    const { client, calls } = setup(() => replies[n++]!);
+    expect((await client.createCoupleRequest('b1', { member_ids: [ID, ID] }, 'consultant', { idempotencyKey: 'k1' })).state).toBe('open');
+    await client.withdrawCoupleRequest('b1', 'r1', { expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
+    await client.deskAnswerCoupleRequest('b1', 'r1', { member_id: ID, answer: 'confirm' }, 'receptionist', { idempotencyKey: 'k3' });
+    expect(await client.myCoupleRequests('b1')).toEqual(mine);
+    expect((await client.confirmCoupleRequest('b1', 'r1', { idempotencyKey: 'k4' })).couple_id).toBe(ID);
+    await client.declineCoupleRequest('b1', 'r1', { idempotencyKey: 'k5' });
+    expect(calls.map((c) => [c.init.method, new URL(c.url).pathname])).toEqual([
+      ['POST', '/api/v1/branches/b1/couple-requests'],
+      ['POST', '/api/v1/branches/b1/couple-requests/r1/withdraw'],
+      ['POST', '/api/v1/branches/b1/couple-requests/r1/desk-answer'],
+      ['GET', '/api/v1/branches/b1/me/couple-requests'],
+      ['POST', '/api/v1/branches/b1/me/couple-requests/r1/confirm'],
+      ['POST', '/api/v1/branches/b1/me/couple-requests/r1/decline'],
     ]);
-    expect(headers(calls2[1]!).get('idempotency-key')).toBe('k2');
-    expect(headers(calls2[1]!).get('x-acting-role')).toBe('manager');
+    expect(headers(calls[3]!).get('x-acting-role')).toBe('member');
+    expect(headers(calls[4]!).get('x-acting-role')).toBe('member');
+    expect(calls[4]!.init.body).toBeUndefined();
+  });
+
+  it('listPackages, createPackage and extendPackageExpiry (plan 21)', async () => {
+    const pkg = {
+      id: ID, member_id: ID, count: 5, used: 1, remaining: 4, expires_on: null, expired_now: false, price_per_workout_minor: null,
+      kind: 'counselling', couple_purchase_id: null, purchased_at: null, version: 1,
+    };
+    const page = { data: [pkg], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' };
+    let n = 0;
+    const { client, calls } = setup(() => (n++ === 0 ? json(page) : wrap({ package: pkg, member: memberCard }, 201)));
+    const listed = await client.listPackages('b1', 'm1', 'receptionist');
+    expect(listed.map((p) => p.kind)).toEqual(['counselling']);
+    expect(new URL(calls[0]!.url).pathname).toBe('/api/v1/branches/b1/members/m1/packages');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('receptionist');
+    const created = await client.createPackage('b1', 'm1', { kind: 'counselling', count: 5, expected_member_version: 1 }, 'receptionist', {
+      idempotencyKey: 'k1',
+    });
+    expect('package' in created && created.package.kind).toBe('counselling');
+    expect(calls[1]!.init.method).toBe('POST');
+    expect(headers(calls[1]!).get('idempotency-key')).toBe('k1');
+    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ kind: 'counselling', count: 5, expected_member_version: 1 });
+    const { client: c2, calls: calls2 } = setup(() => wrap(pkg));
+    const extended = await c2.extendPackageExpiry('b1', 'm1', 'p1', { expires_on: '2027-06-01', expected_version: 1, reason: 'r' }, 'manager', {
+      idempotencyKey: 'k2',
+    });
+    expect(extended.id).toBe(ID);
+    expect(new URL(calls2[0]!.url).pathname).toBe('/api/v1/branches/b1/members/m1/packages/p1/extend-expiry');
+    expect(headers(calls2[0]!).get('x-acting-role')).toBe('manager');
+  });
+
+  it('consultantAssignments GETs the list and reassignConsultant POSTs consultant-assignments', async () => {
+    const row = {
+      id: ID, member_id: ID, consultant_staff_id: ID, consultant_display_name: 'C', valid_from: '2027-01-03', valid_until: null, reason: 'r',
+    };
+    const { client, calls } = setup(() => json({ data: [row], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
+    const list = await client.consultantAssignments('b1', 'm1', 'receptionist');
+    expect(list[0]!.consultant_staff_id).toBe(ID);
+    expect(new URL(calls[0]!.url).pathname).toBe('/api/v1/branches/b1/members/m1/consultant-assignments');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('receptionist');
+
+    const { client: c2, calls: calls2 } = setup(() => wrap(memberCard));
+    const out = await c2.reassignConsultant('b1', 'm1', { consultant_staff_id: ID, expected_member_version: 1, reason: 'r' }, 'receptionist', { idempotencyKey: 'k' });
+    expect(out.id).toBe(memberCard.id);
+    expect(calls2[0]!.init.method).toBe('POST');
+    expect(calls2[0]!.url).toBe('http://x:1/api/v1/branches/b1/members/m1/consultant-assignments');
+    expect(headers(calls2[0]!).get('idempotency-key')).toBe('k');
   });
 
   it('reassignTrainer POSTs trainer-assignments', async () => {

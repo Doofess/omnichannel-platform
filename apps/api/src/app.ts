@@ -15,6 +15,7 @@ import { deskRequestRoutes, deskStaffRoutes } from './routes/desk-verification.j
 import { deviceRoutes } from './routes/devices.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
+import { coupleRequestRoutes } from './routes/couple-requests.js';
 import { coupleRoutes } from './routes/couples.js';
 import { mediaRoutes } from './routes/media.js';
 import { memberRoutes } from './routes/members.js';
@@ -124,6 +125,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', standingSeriesRoutes(deps));
   app.route('/api/v1', memberRoutes(deps));
   app.route('/api/v1', coupleRoutes(deps));
+  app.route('/api/v1', coupleRequestRoutes(deps));
   app.route('/api/v1', mediaRoutes(deps));
   app.route('/api/v1', cardRoutes(deps));
   app.route('/api/v1', branchInfoRoutes(deps));

@@ -18,6 +18,9 @@ import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
 import { useMember, useMemberUpcoming } from './queries';
 import { ReassignSheet } from './ReassignSheet';
+import { ConsultantSheet } from './ConsultantSheet';
+import { CoupleRequestRow } from './CoupleRequestRow';
+import { PackagesSection } from './PackagesSection';
 import { StandingSection } from './StandingSection';
 import { UnlinkSheet } from './UnlinkSheet';
 
@@ -34,6 +37,7 @@ export function MemberPage({ id }: { id: string }) {
   const upcoming = useMemberUpcoming(id);
   const [reassignOpen, setReassignOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [consultantOpen, setConsultantOpen] = useState(false);
   const member = query.data;
   const ownStaffId = useMyCard(pilotBranchId(), role === 'trainer' ? role : null).data?.staff_id ?? null;
 
@@ -44,7 +48,10 @@ export function MemberPage({ id }: { id: string }) {
   }
 
   const canReassign = role === 'consultant' || role === 'manager';
+  const canSeeConsultant = role === 'receptionist' || canReassign;
+  const consultant = member.assigned_consultant;
   const trainer = member.assigned_trainer;
+  const request = member.open_couple_request;
   const rows = upcoming.data?.data ?? [];
   return (
     <Screen>
@@ -59,12 +66,7 @@ export function MemberPage({ id }: { id: string }) {
         ) : null}
       </View>
 
-      {member.credit || member.couples_credit ? (
-        <View testID="section-credit" style={styles.gap}>
-          {member.credit ? <Text>{t('appointments.workoutsLeft', { n: member.credit.available })}</Text> : null}
-          {member.couples_credit ? <Text>{t('member.couplesLeft', { n: member.couples_credit.available })}</Text> : null}
-        </View>
-      ) : null}
+      <PackagesSection member={member} />
 
       <View testID="section-trainer" style={styles.gap}>
         <Text>{trainer ? t('member.trainer', { name: trainer.display_name }) : t('member.noTrainer')}</Text>
@@ -84,6 +86,25 @@ export function MemberPage({ id }: { id: string }) {
             />
           </>
         ) : null}
+        {canSeeConsultant ? (
+          <>
+            <Text testID="member-consultant">
+              {consultant ? t('member.consultant', { name: consultant.display_name }) : t('member.noConsultant')}
+            </Text>
+            <Button
+              title={t('consultant.action')}
+              variant="secondary"
+              onPress={() => setConsultantOpen(true)}
+              testID="consultant-open"
+            />
+            <ConsultantSheet
+              member={member}
+              visible={consultantOpen}
+              onClose={() => setConsultantOpen(false)}
+              onDone={() => setConsultantOpen(false)}
+            />
+          </>
+        ) : null}
       </View>
 
       <View testID="section-partner" style={styles.gap}>
@@ -93,10 +114,12 @@ export function MemberPage({ id }: { id: string }) {
             title={t('member.partner', { name: member.partner.display_name })}
             onPress={() => router.push(`${APPOINTMENTS}/member/${member.partner!.member_id}`)}
           />
+        ) : request ? (
+          <CoupleRequestRow member={member} request={request} />
         ) : (
           <Text variant="muted">{t('member.noPartner')}</Text>
         )}
-        {canReassign && !member.partner && trainer ? (
+        {canReassign && !member.partner && !request && trainer ? (
           <Button
             title={t('partner.link')}
             variant="secondary"
@@ -104,7 +127,7 @@ export function MemberPage({ id }: { id: string }) {
             testID="partner-link"
           />
         ) : null}
-        {canReassign && !member.partner && !trainer ? <Text variant="muted">{t('partner.needTrainer')}</Text> : null}
+        {canReassign && !member.partner && !request && !trainer ? <Text variant="muted">{t('partner.needTrainer')}</Text> : null}
         {canReassign && member.partner ? (
           <>
             <Button

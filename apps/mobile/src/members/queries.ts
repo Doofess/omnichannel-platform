@@ -1,5 +1,6 @@
 import type { ActingRole } from '@omni/api-client';
 import type { Member } from '@omni/api-contract';
+import { isApiProblem } from '../auth/errors';
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { useMyCard } from '../cards/queries';
 import { pilotBranchId } from '../env';
@@ -109,4 +110,32 @@ export function useStandingAccess(member: Member | undefined): { allowed: boolea
   const profileId = useTrainerProfile(trainerId);
   const allowed = trainerId !== null && (role === 'manager' || (role === 'trainer' && own === trainerId));
   return { allowed, profileId };
+}
+
+/** Every provider with an enabled consultant profile, from the provider list. */
+export function useConsultants() {
+  const providers = useProviders();
+  return {
+    ...providers,
+    consultants: (providers.data ?? []).filter((p) => p.provider_profiles.some((x) => x.kind === 'consultant' && x.enabled)),
+  };
+}
+
+/** After a VERSION_CONFLICT the member is refetched, so the next press sends the new version; the sheet keeps its input. */
+export async function refetchMemberOnConflict(
+  qc: QueryClient,
+  api: ReturnType<typeof useApi>,
+  branchId: string,
+  memberId: string,
+  role: ActingRole,
+  e: unknown,
+): Promise<void> {
+  if (!isApiProblem(e) || e.code !== 'VERSION_CONFLICT') return;
+  await qc
+    .fetchQuery({
+      queryKey: memberKeys.one(branchId, memberId, role),
+      queryFn: () => api.member(branchId, memberId, role),
+      staleTime: 0,
+    })
+    .catch(() => undefined);
 }

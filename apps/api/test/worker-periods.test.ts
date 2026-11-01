@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyApiContext, connect, owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
   bookConsultantMeeting,
+  fundByOverride,
   insertAppointment,
   managerActor,
   seedAccount,
@@ -466,6 +467,8 @@ describe('publishDuePeriods', () => {
         memberId, staffId: w.consultant.staffId, profileId: w.consultantProfile, typeId, periodId: p,
         startsAt: '2026-01-04T10:00:00+02:00', minutes: 60, accountId: manager.accountId, role: 'consultant',
       });
+      // plan 21: a consultant meeting that is not legacy needs one debit; a manager override is the simplest
+      await fundByOverride(tx, w.b, memberId, apptId, manager);
       held();
       await gate;
     });

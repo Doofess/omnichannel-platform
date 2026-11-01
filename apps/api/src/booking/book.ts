@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  isFundedKind,
   isWorkoutKind,
   localDateOf,
   localInstant,
   meetsMemberNotice,
   memberConflicts,
+  packageKindFor,
   selectCouplesFunding,
   selectFundingPackage,
   type FundingPackage,
@@ -15,7 +17,8 @@ import {
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { ActorContext, Tx } from '../db/client.js';
-import { InvalidRequestError, OverlapConfirmationRequiredError } from '../http/problem.js';
+import { ConsultantConfirmationRequiredError, InvalidRequestError, OverlapConfirmationRequiredError } from '../http/problem.js';
+import { currentConsultantCard } from '../members/consultants.js';
 import { compareIds, containingWindow, lockScope } from './containment.js';
 import {
   currentTrainer,
@@ -51,6 +54,8 @@ export type CreateAppointmentBody = {
   duration_minutes?: number | undefined;
   credit_override?: { reason: string } | undefined;
   overlap_confirmation?: string | undefined;
+  /** Counselling only: book with a consultant other than the member's assigned one (ruling 6). */
+  other_consultant_confirmed?: true | undefined;
 };
 
 const GRID_MINUTES = 30;
@@ -59,7 +64,7 @@ const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
 const MAY_BOOK = {
   trainer_session: ['member', 'trainer', 'consultant', 'manager'],
   couples_session: ['member', 'trainer', 'consultant', 'manager'],
-  consultant_meeting: ['receptionist', 'manager'],
+  consultant_meeting: ['receptionist', 'consultant', 'manager'],
 } as const;
 
 function invalid(field: string, message: string): never {
@@ -147,6 +152,7 @@ export async function bookAppointment(
   if (type === undefined || !type.enabled) throw new DomainError('NOT_FOUND');
   if (!(MAY_BOOK[type.kind] as readonly string[]).includes(viewer.role)) throw new DomainError('FORBIDDEN');
   const workout = isWorkoutKind(type.kind);
+  const funded = isFundedKind(type.kind); // a workout, or a counselling meeting (plan 21)
   const providerKind = workout ? 'trainer' : 'consultant';
 
   // ---- provider
@@ -173,6 +179,16 @@ export async function bookAppointment(
     const profile = await loadProfile(tx, branchId, body.provider_staff_id, providerKind);
     if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) throw new DomainError('PROVIDER_UNAVAILABLE');
     profileId = profile.profile_id;
+  }
+
+  // ---- the assigned consultant (plan 21, ruling 6): a counselling meeting needs one, and another provider needs the
+  // staff member's say-so. Judged under the member lock, after the member and provider checks and before funding.
+  if (type.kind === 'consultant_meeting') {
+    const assigned = await currentConsultantCard(tx, memberId);
+    if (assigned === null) throw new DomainError('CONSULTANT_REQUIRED');
+    if (assigned.staff_id !== body.provider_staff_id && body.other_consultant_confirmed !== true) {
+      throw new ConsultantConfirmationRequiredError(assigned);
+    }
   }
 
   // ---- the range
@@ -263,7 +279,7 @@ export async function bookAppointment(
     throw new DomainError('PARTNER_OVERLAP');
   }
 
-  // ---- funding (workout kinds only): select under a lock on the packages, then the guarded debits.
+  // ---- funding (workouts and counselling): select under a lock on the packages, then the guarded debits.
   // A couples booking locks every package of both partners in one ascending id order (staff directly; a member through
   // the definer, which also returns the partner's couples packages): one global order keeps it deadlock-free against a
   // personal booking, which holds its member row first.
@@ -271,11 +287,12 @@ export async function bookAppointment(
   type Side = { memberId: string; packageId: string | null; overrideId: string | null; partnerSide: boolean };
   const sides: Side[] = [];
   const packagesOf = new Map<string, FundingPackage[]>();
-  if (workout && couple === null) {
+  if (funded && couple === null) {
+    const packageKind = packageKindFor(type.kind)!;
     await tx.execute(sql`select p.id from app.workout_packages p where p.member_id = ${memberId}::uuid order by p.id for update`);
-    const pkgs = await memberPackages(tx, memberId, 'personal');
+    const pkgs = await memberPackages(tx, memberId, packageKind);
     packagesOf.set(memberId, pkgs);
-    const funding = selectFundingPackage(pkgs, startDate);
+    const funding = selectFundingPackage(pkgs, startDate, packageKind);
     if (funding.ok) {
       sides.push({ memberId, packageId: funding.packageId, overrideId: null, partnerSide: false });
     } else if (funding.code === 'NO_CREDIT' && viewer.role === 'manager' && body.credit_override !== undefined) {
@@ -368,7 +385,7 @@ export async function bookAppointment(
     starts_at: startsAt.toString(),
     ends_at: endsAt.toString(),
     duration_minutes: duration,
-    funding: workout ? (anyOverride ? 'manager_override' : 'package') : 'none',
+    funding: funded ? (anyOverride ? 'manager_override' : 'package') : 'none',
     ...(couple === null ? {} : { couple_id: couple.coupleId, partner_member_id: storedPartnerId }),
   });
   await tx.execute(sql`
@@ -379,7 +396,8 @@ export async function bookAppointment(
             app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${operationId}::uuid)`);
 
   // No RETURNING here: the outbox is readable by the operator only, so a member's insert could not return the row.
-  // payload v2 (X12): how the booking was funded and what the member can still use afterwards (null for a meeting).
+  // payload v2 (X12): how the booking was funded and what the member can still use afterwards (a counselling meeting
+  // counts counselling sessions; null only where nothing funds the appointment).
   // `usable_after` counts the packages that can fund a session on this start's local date, after the debits above; a
   // couples session also carries the second member and what that member can still use (null for other kinds).
   const usableAfter = (member: string): number =>
@@ -396,8 +414,8 @@ export async function bookAppointment(
   const payload = JSON.stringify({
     appointment_id: appointmentId,
     member_id: storedMemberId,
-    funded_by: workout ? (anyOverride ? 'override' : 'package') : null,
-    usable_after: workout ? usableAfter(storedMemberId) : null,
+    funded_by: funded ? (anyOverride ? 'override' : 'package') : null,
+    usable_after: funded ? usableAfter(storedMemberId) : null,
     partner_member_id: storedPartnerId,
     partner_usable_after: storedPartnerId === null ? null : usableAfter(storedPartnerId),
     // A couples session is funded per side and booked by one partner; the worker needs both to tell each partner the

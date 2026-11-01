@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
+  assignConsultant,
   bookConsultantMeeting,
   insertAppointment,
   seedBranch,
   seedMemberActor,
+  seedPackage,
   seedPeriod,
   seedProviderProfile,
   seedRegularHours,
@@ -111,6 +113,9 @@ async function auditRows(subjectId: string) {
 async function bookedConsultant() {
   const { person, prof } = await newProvider('consultant');
   const booker = await seedMemberActor(b); // a member books one meeting at a time
+  // a meeting is funded by a counselling package and booked with the member's assigned consultant (plan 21)
+  await seedPackage(b, booker.memberId, { count: 3, kind: 'counselling' });
+  await assignConsultant(b, booker.memberId, person.staffId);
   await addTemplate(b, prof, 'weekly_ahead', [[1, '10:00', '12:00']]);
   const periodId = await seedPeriod(b, prof, DRAFT);
   const booked = await send('POST', receptionist, 'receptionist', 'appointments', {

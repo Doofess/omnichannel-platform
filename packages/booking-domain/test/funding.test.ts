@@ -121,3 +121,14 @@ describe('couples packages', () => {
     });
   });
 });
+
+describe('counselling funding', () => {
+  it('selectFundingPackage_counselling_ignores_personal_packages', () => {
+    const pk = [pkg('P', { kind: 'personal' }), pkg('C', { kind: 'counselling', count: 3 })];
+    expect(selectFundingPackage(pk, SESSION, 'counselling')).toEqual({ ok: true, packageId: 'C' });
+    expect(selectFundingPackage([pkg('P', { kind: 'personal' })], SESSION, 'counselling')).toEqual({
+      ok: false,
+      code: 'NO_CREDIT',
+    });
+  });
+});

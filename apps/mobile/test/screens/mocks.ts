@@ -63,9 +63,19 @@ export const mockApi = {
   cancelAppointment: jest.fn(),
   changeDuration: jest.fn(),
   couple: jest.fn(),
-  linkCouple: jest.fn(),
+  createCoupleRequest: jest.fn(),
+  withdrawCoupleRequest: jest.fn(),
+  deskAnswerCoupleRequest: jest.fn(),
+  myCoupleRequests: jest.fn(),
+  confirmCoupleRequest: jest.fn(),
+  declineCoupleRequest: jest.fn(),
   unlinkCouple: jest.fn(),
   reassignTrainer: jest.fn(),
+  listPackages: jest.fn(),
+  createPackage: jest.fn(),
+  extendPackageExpiry: jest.fn(),
+  consultantAssignments: jest.fn(),
+  reassignConsultant: jest.fn(),
   standingSeries: jest.fn(),
   createSeries: jest.fn(),
   changeSeries: jest.fn(),
@@ -91,6 +101,8 @@ export function resetMocks() {
     data: { subscription: { unsubscribe: jest.fn() } },
   }));
   mockSupabase.auth.signOut.mockImplementation(async () => ({ error: null }));
+  mockApi.listPackages.mockResolvedValue([]);
+  mockApi.myCoupleRequests.mockResolvedValue([]);
   mockApi.authConfiguration.mockResolvedValue({
     signup_methods: ['google', 'email_password'],
     passkey_supported: false,

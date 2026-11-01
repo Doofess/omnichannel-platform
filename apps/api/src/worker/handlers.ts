@@ -128,7 +128,7 @@ async function subjectNames(
 }
 
 type To = { memberId: string } | { staffId: string };
-type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member'; id: string };
+type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member' | 'couple' | 'couple_request'; id: string };
 
 /**
  * One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. No row
@@ -139,7 +139,7 @@ async function put<K extends TemplateKey>(
   to: To,
   key: K,
   args: TemplateArgs[K],
-  category: 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment',
+  category: 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment' | 'couple',
   target: Target,
 ): Promise<void> {
   if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId))) return;
@@ -228,23 +228,39 @@ const created: Handler = async (ctx) => {
   // D175: a package-funded booking that leaves 1 or 0 usable workouts; payload version 2 carries the facts.
   if (event.payloadVersion >= 2) {
     if (appt.partner_member_id === null) {
-      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['funded_by'] === 'package', false);
+      // a counselling meeting counts the member's counselling sessions and has its own wording (plan 21)
+      const own = appt.kind === 'consultant_meeting' ? 'counselling' : 'personal';
+      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['funded_by'] === 'package', own);
     } else {
       // a couples session: each partner's own couples count and own funding (an override for one side tells the other's
       // package nothing wrong), and a separate event per partner
-      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['member_funded_by'] === 'package', true);
-      await creditThresholdEvent(ctx, appt.partner_member_id, event.payload['partner_usable_after'], event.payload['partner_funded_by'] === 'package', true);
+      await creditThresholdEvent(ctx, appt.member_id, event.payload['usable_after'], event.payload['member_funded_by'] === 'package', 'couples');
+      await creditThresholdEvent(ctx, appt.partner_member_id, event.payload['partner_usable_after'], event.payload['partner_funded_by'] === 'package', 'couples');
     }
   }
 };
 
 /** Writes the derived credit.threshold event when a package-funded booking left `memberId` with 1 or 0 usable workouts. */
-async function creditThresholdEvent(ctx: HandlerCtx, memberId: string, usable: unknown, byPackage: boolean, couples: boolean): Promise<void> {
+async function creditThresholdEvent(
+  ctx: HandlerCtx,
+  memberId: string,
+  usable: unknown,
+  byPackage: boolean,
+  kind: 'personal' | 'couples' | 'counselling',
+): Promise<void> {
   const { tx, event } = ctx;
   if (typeof usable !== 'number') return;
   const threshold = thresholdCrossed(usable, byPackage);
   if (threshold === null) return;
-  const payload = { appointment_id: event.aggregateId, member_id: memberId, threshold, usable, ...(couples ? { couples: true } : {}) };
+  const couples = kind === 'couples';
+  const payload = {
+    appointment_id: event.aggregateId,
+    member_id: memberId,
+    threshold,
+    usable,
+    ...(couples ? { couples: true } : {}),
+    ...(kind === 'counselling' ? { counselling: true } : {}),
+  };
   await tx.execute(sql`
     insert into app.outbox_events
       (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
@@ -351,6 +367,8 @@ const creditThreshold: Handler = async (ctx) => {
   const target: Target = { kind: 'appointment', id: str(event.payload['appointment_id'], 'appointment_id') };
   // a couples count has its own wording (and its own two thresholds), computed from the member's couples packages
   if (event.payload['couples'] === true) return put(ctx, { memberId }, 'couples_workouts_low', { usable }, 'credit', target);
+  // fitness counselling sessions have their own wording too (plan 21)
+  if (event.payload['counselling'] === true) return put(ctx, { memberId }, 'counselling_low', { usable }, 'credit', target);
   await put(ctx, { memberId }, event.payload['threshold'] === 0 ? 'credit_low_0' : 'credit_low_1', { usable }, 'credit', target);
 };
 
@@ -573,10 +591,83 @@ const trainerReassigned: Handler = async (ctx) => {
 };
 
 /**
- * couple.linked / couple.unlinked (plan 15): recorded for the audit trail and later consumers; nothing is sent. Without a
- * handler the worker would fail the event as UNKNOWN_EVENT_KIND and retry it.
+ * member.consultant_reassigned (plan 21, ruling 6): the new consultant hears about the member, the old one that the member
+ * moved on. Like trainerReassigned, the member is told nothing; booked meetings stay with the old consultant.
+ */
+const consultantReassigned: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const memberId = str(event.payload['member_id'], 'member_id');
+  const toId = str(event.payload['to_staff_id'], 'to_staff_id');
+  const fromRaw = event.payload['from_staff_id'];
+  const fromId = fromRaw === null || fromRaw === undefined ? null : str(fromRaw, 'from_staff_id');
+  const member = await resolveRecipient(tx, { memberId }, event.branchId);
+  if (member === null) return;
+  const target: Target = { kind: 'member', id: memberId };
+  await put(ctx, { staffId: toId }, 'counselling_member_assigned_to_you', { member_name: member.displayName }, 'assignment', target);
+  if (fromId !== null) {
+    await put(ctx, { staffId: fromId }, 'counselling_member_reassigned_from_you', { member_name: member.displayName }, 'assignment', target);
+  }
+};
+
+/**
+ * couple.unlinked (plan 15): recorded for the audit trail and later consumers; nothing is sent. Without a handler the worker
+ * would fail the event as UNKNOWN_EVENT_KIND and retry it.
  */
 const coupleRecorded: Handler = async () => {};
+
+/** A request's two members, by the ids the event payload names. */
+async function requestMembers(ctx: HandlerCtx, aKey: string, bKey: string) {
+  const { tx, event } = ctx;
+  const a = await resolveRecipient(tx, { memberId: str(event.payload[aKey], aKey) }, event.branchId);
+  const b = await resolveRecipient(tx, { memberId: str(event.payload[bKey], bKey) }, event.branchId);
+  return a === null || b === null ? null : { a, b };
+}
+
+/**
+ * couple_request.created (plan 21, ruling 10): each member is told the staff asked to link them with the other. The Home
+ * card they answer on comes from GET /me/couple-requests; this is the notice.
+ */
+const coupleRequestCreated: Handler = async (ctx) => {
+  const pair = await requestMembers(ctx, 'member_a', 'member_b');
+  if (pair === null) return;
+  const { a, b } = pair;
+  const target: Target = { kind: 'couple_request', id: str(ctx.event.payload['request_id'], 'request_id') };
+  await put(ctx, { memberId: a.id }, 'couple_link_request', { partner_name: b.displayName }, 'couple', target);
+  await put(ctx, { memberId: b.id }, 'couple_link_request', { partner_name: a.displayName }, 'couple', target);
+};
+
+/**
+ * couple_request.declined: the member who did not decline and the staff member who asked hear who declined. The requester's
+ * notice targets the declining member, so its Hebrew words follow that member's form (D149).
+ */
+const coupleRequestDeclined: Handler = async (ctx) => {
+  const { event } = ctx;
+  const pair = await requestMembers(ctx, 'declined_by_member_id', 'other_member_id');
+  if (pair === null) return;
+  const { a: decliner, b: other } = pair;
+  const staffId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
+  const args = { member_name: decliner.displayName };
+  const request: Target = { kind: 'couple_request', id: str(event.payload['request_id'], 'request_id') };
+  await put(ctx, { memberId: other.id }, 'couple_link_declined', args, 'couple', request);
+  await put(ctx, { staffId }, 'couple_link_declined', args, 'couple', { kind: 'member', id: decliner.id });
+};
+
+/**
+ * couple.linked (plan 15; plan 21, ruling 10): when a request linked them, both members hear it (couple_linked) and so does
+ * the staff member who asked (couple_link_done). An event with no request_id predates requests and sends nothing.
+ */
+const coupleLinked: Handler = async (ctx) => {
+  const { event } = ctx;
+  if (typeof event.payload['request_id'] !== 'string') return;
+  const pair = await requestMembers(ctx, 'member_a', 'member_b');
+  if (pair === null) return;
+  const { a, b } = pair;
+  const staffId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
+  const target: Target = { kind: 'couple', id: str(event.payload['couple_id'], 'couple_id') };
+  await put(ctx, { memberId: a.id }, 'couple_linked', { partner_name: b.displayName }, 'couple', target);
+  await put(ctx, { memberId: b.id }, 'couple_linked', { partner_name: a.displayName }, 'couple', target);
+  await put(ctx, { staffId }, 'couple_link_done', { member_a_name: a.displayName, member_b_name: b.displayName }, 'couple', target);
+};
 
 export const HANDLERS: Handlers = {
   'appointment.created': created,
@@ -589,6 +680,9 @@ export const HANDLERS: Handlers = {
   'standing.occurrence_skipped': standingSkipped,
   'standing.occurrence_outside_hours': standingOutsideHours,
   'member.trainer_reassigned': trainerReassigned,
-  'couple.linked': coupleRecorded,
+  'member.consultant_reassigned': consultantReassigned,
+  'couple.linked': coupleLinked,
+  'couple_request.created': coupleRequestCreated,
+  'couple_request.declined': coupleRequestDeclined,
   'couple.unlinked': coupleRecorded,
 };

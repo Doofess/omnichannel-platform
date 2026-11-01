@@ -14,11 +14,14 @@ export function OverrideSheet({
   onClose,
   pending = false,
   banner,
+  counselling = false,
 }: {
   onConfirm: (reason: string) => void;
   onClose: () => void;
   pending?: boolean;
   banner?: ReactNode;
+  /** A counselling meeting: the copy names the counselling session, not a workout. */
+  counselling?: boolean;
 }) {
   const { t } = useLocale();
   const [reason, setReason] = useState('');
@@ -34,10 +37,10 @@ export function OverrideSheet({
     onConfirm(trimmed);
   };
   return (
-    <Sheet visible onClose={onClose} title={t('appointments.overrideOffer')} testID="override-sheet">
+    <Sheet visible onClose={onClose} title={t(counselling ? 'appointments.overrideOfferCounselling' : 'appointments.overrideOffer')} testID="override-sheet">
       {banner}
       <View style={styles.gap}>
-        <Text>{t('appointments.overrideHelp')}</Text>
+        <Text>{t(counselling ? 'appointments.overrideHelpCounselling' : 'appointments.overrideHelp')}</Text>
         <TextField
           label={t('appointments.reason')}
           value={reason}

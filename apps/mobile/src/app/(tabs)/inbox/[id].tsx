@@ -44,6 +44,16 @@ export default function InboxItem() {
       });
   }, [unread, role, id, api, branchId, queryClient]);
 
+  const kind = item.data?.target.kind;
+  const isMember = role === 'member';
+  const openMember = async () => {
+    const target = item.data?.target;
+    if (!target || !role) return;
+    if (target.kind === 'member') return router.push(`/(tabs)/appointments/member/${target.id}` as never);
+    // A couple notice for staff: the page of the first partner.
+    const couple = await api.couple(branchId, target.id, role).catch(() => null);
+    if (couple) router.push(`/(tabs)/appointments/member/${couple.member_a.member_id}` as never);
+  };
   const gone = item.isError && isApiProblem(item.error) && item.error.code === 'NOT_FOUND';
   return (
     <Screen>
@@ -61,6 +71,12 @@ export default function InboxItem() {
               onPress={() => router.push(`/(tabs)/appointments/${item.data.target.id}` as never, { withAnchor: true })}
               testID="inbox-open-appointment"
             />
+          ) : null}
+          {isMember && (kind === 'couple_request' || kind === 'couple') ? (
+            <Button title={t('inbox.openHome')} onPress={() => router.push('/(tabs)/home')} testID="inbox-open-home" />
+          ) : null}
+          {!isMember && (kind === 'member' || kind === 'couple') ? (
+            <Button title={t('inbox.openMember')} onPress={() => void openMember()} testID="inbox-open-member" />
           ) : null}
         </>
       ) : null}

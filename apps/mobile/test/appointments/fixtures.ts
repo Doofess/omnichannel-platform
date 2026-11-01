@@ -28,6 +28,7 @@ export const appt = (id: string, startsAt: string, over: Record<string, unknown>
   status: 'confirmed',
   version: 1,
   history: false,
+  unfunded_legacy: false,
   allowed_actions: [],
   ...over,
 });
@@ -52,8 +53,11 @@ export const memberRecord = (over: Record<string, unknown> = {}) => ({
   assigned_trainer: { staff_id: 's1', display_name: 'Noa' },
   credit: { available: 3, expired_unused: 0, override_consumptions: 0 },
   couples_credit: null,
+  counselling_credit: null,
+  assigned_consultant: null,
   couple_id: null,
   partner: null,
+  open_couple_request: null,
   version: 1,
   ...over,
 });
