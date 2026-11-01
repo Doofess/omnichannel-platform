@@ -1237,3 +1237,40 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** merge the stack (#30 to #44) and this PR through CI, then native Android plan 29 (branch tab).
 
 **Branch/commit state:** `feat/followups-28` at this docs commit, pushed, PR against `feat/android-members-2` (#44).
+
+## 2026-11-01 — Claude: plan 29, Expo app retired (D296)
+
+**Changed files:**
+- Removed `apps/mobile` and its root script, typecheck entry, CI step and gate stage.
+- `pnpm-workspace.yaml` and `.gitignore`: dropped the Expo-only settings and release-age exceptions. Regenerated `pnpm-lock.yaml`; a frozen install passes.
+- `FILE_MANIFEST.json`: pruned the `apps/mobile` entries.
+- Docs and agent config now name native Android (iOS later) as the phone app: README, AGENTS.md, CLAUDE.md, `.claude/settings.json`, `.claude/rules/strings.md`, the ARCHITECTURE, PROJECT, INFRASTRUCTURE, FRONTEND_PLAN and STATUS docs, the pilot docs and the specs. `.claude/rules/mobile.md` is deleted. `apps/android/README.md` now carries its own setup.
+- Desktop typecheck: `tsconfig.node.json` had DOM types only through `@types/jsdom`, which Expo's Jest had pulled in. Fixed:
+  - `media-upload.ts`, `protocol.ts` and `test/main/auth.test.ts` now use explicit fetch types.
+  - New `apps/desktop/tsconfig.e2e.json` (ES2023 + DOM) for `e2e/` and `playwright.config.ts`, added to the root typecheck.
+- CI and `scripts/gate.sh` now run the desktop vitest suite (`pnpm test:desktop`), which neither ran before.
+
+**Decisions:** D296 (user, 2026-11-01). No new decisions.
+
+**Verification (local, this branch):**
+
+| Check | Result |
+|---|---|
+| typecheck | exit 0 |
+| domain tests | 466 passed |
+| test:hooks | 212 passed |
+| test:desktop | 582 passed |
+| openapi check | exit 0 |
+| db and api suites | not run; this branch doesn't touch them, so CI is the check |
+
+**Left on purpose:**
+- Historical docs.
+- The backend Expo push transport (`apps/api/src/notify/expo.ts`); retiring it is a follow-up.
+- Android Kotlin comments that cite old `apps/mobile` paths.
+- Six stale `sms/` manifest entries that predate this change.
+
+**Unresolved questions:** none.
+
+**Next action:** plan 30 (roles and permissions, staff serial, staff admin API, client ID).
+
+**Branch/commit state:** `chore/retire-expo`, pushed, PR against `main`.
