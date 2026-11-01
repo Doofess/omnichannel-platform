@@ -61,6 +61,8 @@ const COLUMN_GRANTED_UPDATE = [
   'availability_templates',
   'availability_template_windows',
   'availability_override_windows',
+  // D286: only client_number is updatable (members.edit_client_number)
+  'customer_numbers',
 ] as const;
 
 // Worker-owned or written only through SECURITY DEFINER functions: app_api may only read these, never write.
@@ -95,6 +97,8 @@ const CONFIG_DELETABLE = [
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
 const SCOPE_SELF_BRANCH = ['branches'] as const; // organization_id = ctx_org and id = ctx_branch
 const SCOPE_ORG = ['customers', 'staff_members', 'trainer_settings'] as const;
+// D286: written org-wide (register, edit), read only for a member record in the acting branch, so ctx_branch may appear
+const SCOPE_ORG_READ_BY_BRANCH = ['customer_numbers'] as const;
 const SCOPE_ACCOUNT = [
   'app_accounts',
   'session_access',
@@ -301,6 +305,7 @@ describe('rls structure: every app table', () => {
       ...SCOPE_SELF_ORG,
       ...SCOPE_SELF_BRANCH,
       ...SCOPE_ORG,
+      ...SCOPE_ORG_READ_BY_BRANCH,
       ...SCOPE_ACCOUNT,
       ...SCOPE_BRANCH,
       ...FUNCTION_ONLY,
@@ -325,6 +330,7 @@ describe('rls structure: every app table', () => {
       if ((SCOPE_SELF_ORG as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_branch', 'ctx_account']];
       if ((SCOPE_SELF_BRANCH as readonly string[]).includes(t)) return [['ctx_org', 'ctx_branch'], ['ctx_account']];
       if ((SCOPE_ORG as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_branch', 'ctx_account']];
+      if ((SCOPE_ORG_READ_BY_BRANCH as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_account']];
       if ((SCOPE_ACCOUNT as readonly string[]).includes(t)) return [['ctx_account'], ['ctx_org', 'ctx_branch']];
       return [['ctx_org', 'ctx_branch'], ['ctx_account']];
     };
@@ -756,7 +762,7 @@ describe('roles and grants', () => {
             or has_table_privilege('service_role', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))`,
     );
     expect(tables.map((r) => r['t'])).toEqual([]);
-    // no column-level grants except the two preference columns of app_accounts, notification_inbox.read_at, the one column of a period and the three of a template the API sets (they would sidestep the
+    // no column-level grants except the two preference columns of app_accounts, notification_inbox.read_at, customer_numbers.client_number (D286), the one column of a period and the three of a template the API sets (they would sidestep the
     // table-level matrix); security state is written by SECURITY DEFINER functions only
     const cols = await asApiRaw(
       (tx) => tx`select c.relname::text || '.' || a.attname::text as col
@@ -774,6 +780,7 @@ describe('roles and grants', () => {
       'availability_templates.explicitly_cleared',
       'availability_templates.initialized_from_hours_revision',
       'availability_templates.revision',
+      'customer_numbers.client_number',
       'notification_inbox.read_at',
     ]);
     // the Data API is configured without the app schema
