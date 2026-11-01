@@ -637,6 +637,23 @@ describe('phone step session', () => {
     expect(h.net.calls.find((c) => c.key === 'POST /auth/desktop/devices')?.headers.get('authorization')).toBe(`Bearer ${NEW_ACCESS}`);
   });
 
+  it('profileOf uses the branch staff_display_name when the card read fails', async () => {
+    const withName = {
+      ...me(['manager']),
+      branches: [{ branch_id: BRANCH, admission: 'admitted', staff_roles: ['manager'], staff_id: 's1', staff_display_name: 'Dana Manager' }],
+    };
+    const routes = {
+      ...baseRoutes(),
+      [verifyKey]: withSession,
+      'GET /me': () => ok(200, withName),
+      [`GET /branches/${BRANCH}/me/card`]: () => problem(500, 'INTERNAL'),
+    };
+    const h = harness(routes);
+    await h.auth.signIn('a@b.c', 'pw');
+    await h.api.call('verifyPhoneChallenge', [PHONE_CHALLENGE, { code: '123456' }, { idempotencyKey: 'k1' }]);
+    expect(await remembered.list()).toMatchObject([{ accountId: ACCOUNT, displayName: 'Dana Manager' }]);
+  });
+
   it('a failed remember still answers the phone step as ok (no staff grant yet, or the server is down)', async () => {
     const routes = { ...baseRoutes(), [verifyKey]: withSession, 'POST /auth/desktop/devices': () => problem(403, 'STAFF_GRANT_REQUIRED') };
     const onSignedIn = vi.fn();

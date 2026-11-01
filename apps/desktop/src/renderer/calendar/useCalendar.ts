@@ -1,53 +1,47 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, Observance, Provider } from '@omni/api-contract';
-import { rangeOf, weekOf, type PlainDate } from '@omni/client-core';
-import { errorMessage, formFor } from '@omni/strings';
-import { useLocale } from '../app/Providers';
-import { fetchCalendar, fetchMyCard, fetchObservances, fetchProviders, type ActingRole, type BridgeResult } from './api';
+import { capRange, rangeOf, weekOf, weeksOfMonth, type PlainDate } from '@omni/client-core';
+import { failureOf, type Failure } from '../app/failure';
+import { fetchCalendar, fetchMyCard, fetchObservances, fetchProviders, type ActingRole } from './api';
 
-export type Failure = { kind: 'network' } | { kind: 'problem'; code: string } | { kind: 'other' };
-
-/** What a non-ok bridge result means for the screen; null for an ok one. */
-export function failureOf(r: BridgeResult<unknown>): Failure | null {
-  if (r.ok) return null;
-  if ('network' in r) return { kind: 'network' };
-  if ('problem' in r) return { kind: 'problem', code: r.problem.code };
-  return { kind: 'other' };
-}
-
-/** The user-facing sentence for a failure, in the user's language. Never shows server text or codes. */
-export function useFailureText(): (f: Failure) => string {
-  const { lang, t } = useLocale();
-  return (f) => {
-    if (f.kind === 'network') return t('common.networkError');
-    if (f.kind === 'problem') {
-      try {
-        const text = errorMessage(f.code as Parameters<typeof errorMessage>[0], { lang, form: formFor(null) });
-        if (typeof text === 'string' && text.length > 0) return text;
-      } catch {
-        // A code this build has no copy for falls through to the generic message.
-      }
-    }
-    return t('common.unexpectedError');
-  };
-}
+export { failureOf, useFailureText, type Failure } from '../app/failure';
 
 /** Trainers and consultants see their own appointments; receptionists and managers see everyone's. */
 export const isScoped = (role: ActingRole | null): boolean => role === 'trainer' || role === 'consultant';
 
 type Loaded<T> = { key: string; value: T } | null;
 
+/** What the calendar reads: a week, the month grid (whole weeks, Sunday first), or nothing (the list reads for itself). */
+export type Span = 'week' | 'month' | 'list';
+
+const byStart = (a: Appointment, b: Appointment) => Date.parse(a.starts_at) - Date.parse(b.starts_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** One calendar read of a period. A long period (the 35 to 42 day month grid) goes in requests inside the server's cap, joined here. */
+async function fetchPeriod(branchId: string, role: ActingRole, range: { from: string; to: string }, staffId: string | null) {
+  const parts = await Promise.all(
+    capRange(range).map((r) => fetchCalendar(branchId, role, { ...r, ...(staffId ? { provider_staff_id: staffId } : {}) })),
+  );
+  const failed = parts.find((p) => !p.ok);
+  if (failed) return failed;
+  const byId = new Map(parts.flatMap((p) => (p.ok ? p.data : [])).map((a) => [a.id, a]));
+  return { ok: true as const, data: [...byId.values()].sort(byStart) };
+}
+
 /**
- * Loads one week of the company calendar (both views draw from it), the providers for the filter and the week's
- * holidays. `providerId` null means all providers. A scoped role is held back until its own staff id is known, so it
+ * Loads the company calendar for the visible period (`span`: a week for day and week views, the whole month grid for
+ * the month view, none for the list), the providers for the filter and the period's holidays. `providerId` null means all providers. A scoped role is held back until its own staff id is known, so it
  * never briefly shows other people's appointments.
  */
-export function useCalendar(opts: { branchId: string; role: ActingRole | null; day: PlainDate; providerId: string | null }) {
-  const { branchId, role, day, providerId } = opts;
+export function useCalendar(opts: { branchId: string; role: ActingRole | null; day: PlainDate; providerId: string | null; ownStaffId?: string | undefined; span?: Span }) {
+  const { branchId, role, day, providerId, ownStaffId, span = 'week' } = opts;
   const scoped = isScoped(role);
-  const days = useMemo(() => weekOf(day), [day.toString()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const monthKey = `${day.year}-${day.month}`;
+  const days = useMemo(
+    () => (span === 'month' ? weeksOfMonth(day.year, day.month).flat() : weekOf(day)),
+    [span, span === 'month' ? monthKey : day.toString()], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const first = days[0]!.toString();
-  const last = days[6]!.toString();
+  const last = days[days.length - 1]!.toString();
 
   const [ownId, setOwnId] = useState<Loaded<string>>(null);
   const [calendar, setCalendar] = useState<Loaded<Appointment[]>>(null);
@@ -55,32 +49,33 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
   const [observances, setObservances] = useState<Loaded<Observance[]>>(null);
   const [failures, setFailures] = useState<Record<string, Failure | null>>({});
   const setFailure = (source: string, f: Failure | null) => setFailures((cur) => ({ ...cur, [source]: f }));
+  const [reloadTick, setReloadTick] = useState(0);
+  const reload = useCallback(() => setReloadTick((n) => n + 1), []);
   const seq = useRef({ card: 0, calendar: 0, providers: 0, observances: 0 });
 
   const cardKey = `${branchId}|${role}`;
   useEffect(() => {
-    if (!role || !scoped) return;
+    if (!role || !scoped || ownStaffId) return;
     const n = ++seq.current.card;
     void fetchMyCard(branchId, role).then((r) => {
       if (n !== seq.current.card) return;
       setFailure('card', failureOf(r));
       if (r.ok) setOwnId({ key: cardKey, value: r.data.staff_id });
     });
-  }, [cardKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cardKey, ownStaffId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const staffId = scoped ? (ownId?.key === cardKey ? ownId.value : null) : providerId;
-  const calendarKey = `${branchId}|${role}|${first}|${staffId ?? ''}`;
-  const ready = role !== null && (!scoped || staffId !== null);
+  const staffId = scoped ? (ownStaffId ?? (ownId?.key === cardKey ? ownId.value : null)) : providerId;
+  const calendarKey = `${branchId}|${role}|${span}|${first}|${staffId ?? ''}`;
+  const ready = role !== null && span !== 'list' && (!scoped || staffId !== null);
   useEffect(() => {
     if (!role || !ready) return;
     const n = ++seq.current.calendar;
-    const range = rangeOf(days[0]!, days[6]!);
-    void fetchCalendar(branchId, role, { ...range, ...(staffId ? { provider_staff_id: staffId } : {}) }).then((r) => {
+    void fetchPeriod(branchId, role, rangeOf(days[0]!, days[days.length - 1]!), staffId).then((r) => {
       if (n !== seq.current.calendar) return;
       setFailure('calendar', failureOf(r));
       if (r.ok) setCalendar({ key: calendarKey, value: r.data });
     });
-  }, [calendarKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [calendarKey, ready, reloadTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const providersKey = `${branchId}|${role}`;
   const wantsProviders = role !== null && !scoped;
@@ -108,10 +103,16 @@ export function useCalendar(opts: { branchId: string; role: ActingRole | null; d
   return {
     days,
     scoped,
+    /** The caller's own staff id: from `me` or, when that is absent, read from the card; null until known. */
+    ownStaffId: ownStaffId ?? (ownId?.key === cardKey ? ownId.value : null),
     /** null while the week is loading (also when the filter or week changed and the new answer is not in yet). */
     appts: calendar?.key === calendarKey ? calendar.value : null,
     providers: providers?.key === providersKey ? providers.value : [],
     observances: observances?.key === observancesKey ? observances.value : [],
     failures: Object.values(failures).filter((f): f is Failure => f !== null),
+    /** Counts the reads asked for so far: the list reads again when it changes. */
+    refresh: reloadTick,
+    /** Reads the visible period again (after a write). The old week stays on screen until the answer arrives. */
+    reload,
   };
 }

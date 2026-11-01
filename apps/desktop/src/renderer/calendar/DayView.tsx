@@ -11,6 +11,9 @@ export function DayView(props: {
   nowIso: string;
   selectedId: string | null;
   onOpen: (id: string) => void;
+  onSlot?: ((day: PlainDate, minutes: number) => void) | undefined;
+  onMove?: ((a: Appointment, startsAt: string) => void) | undefined;
+  canDrag?: ((a: Appointment) => boolean) | undefined;
 }) {
   const { day, ...rest } = props;
   return <TimeGrid days={[day]} {...rest} />;

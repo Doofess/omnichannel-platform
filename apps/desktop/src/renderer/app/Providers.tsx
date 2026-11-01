@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useStat
 import type { ThemeName } from '@omni/client-core/theme';
 import { formFor, t, type FormOfAddress, type Lang, type StringContext, type StringKey } from '@omni/strings';
 import type { DesktopBridge } from '../../shared/bridge';
+import { FeedbackProvider } from '../ui/FeedbackDialog';
 import { applyThemeVars } from '../ui/tokens.css';
 import '../ui/base.css';
 
@@ -18,6 +19,8 @@ type LocaleValue = {
   dir: 'rtl' | 'ltr';
   form: StringContext['form'];
   t: (key: StringKey, args?: Record<string, string | number>) => string;
+  /** Copy about another person in their own form of address (a member's `form_of_address`), as the phone's `tAbout`. */
+  tAbout: (form: string | null | undefined, key: StringKey, args?: Record<string, string | number>) => string;
 };
 const LocaleContext = createContext<LocaleValue | null>(null);
 
@@ -44,7 +47,13 @@ export function LocaleProvider({ me, children }: { me?: LocaleSource | null | un
     document.documentElement.dir = dir;
   }, [lang, dir]);
   const value = useMemo<LocaleValue>(
-    () => ({ lang, dir, form, t: (key, args) => t(key, { lang, form }, args) }),
+    () => ({
+      lang,
+      dir,
+      form,
+      t: (key, args) => t(key, { lang, form }, args),
+      tAbout: (about, key, args) => t(key, { lang, form: formFor(about as FormOfAddress | null | undefined) }, args),
+    }),
     [lang, dir, form],
   );
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
@@ -89,15 +98,20 @@ export function ThemeProvider({
 export function Providers({
   me,
   themePreference,
+  sessionKey,
   children,
 }: {
   me?: LocaleSource | null | undefined;
   themePreference?: ThemePreference | undefined;
+  /** The signed-in account id, or null: a change closes the summary window. */
+  sessionKey?: string | null | undefined;
   children: ReactNode;
 }) {
   return (
     <ThemeProvider preference={themePreference}>
-      <LocaleProvider me={me}>{children}</LocaleProvider>
+      <LocaleProvider me={me}>
+        <FeedbackProvider sessionKey={sessionKey}>{children}</FeedbackProvider>
+      </LocaleProvider>
     </ThemeProvider>
   );
 }

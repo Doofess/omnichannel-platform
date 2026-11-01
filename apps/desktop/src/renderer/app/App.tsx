@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import type { Me } from '@omni/api-contract';
-import { defaultRole, rolesAt } from '@omni/client-core/roles';
+import type { Appointment, Me } from '@omni/api-contract';
+import { rolesAt } from '@omni/client-core/roles';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
 import { CodeEntry } from '../auth/CodeEntry';
@@ -16,14 +16,16 @@ import { StaffOnly } from '../auth/StaffOnly';
 import { isFailure } from '../auth/support';
 import { AccountPage } from '../account/AccountPage';
 import { readThemePreference } from '../account/themePreference';
+import { DeskPage } from '../desk/DeskPage';
 import { CalendarPage } from '../calendar/CalendarPage';
 import { InboxPage } from '../inbox/InboxPage';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { Providers, useBridge, useLocale, type ThemePreference } from './Providers';
+import { useActingRole } from './actingRole';
 import { Shell } from './Shell';
-import type { Section } from './routes';
+import { hasDesk, type Section } from './routes';
 
 /** The signed-in account, read through the bridge and kept per account id. Refetches when the window regains focus. */
 function useMe(accountId: string | null) {
@@ -51,10 +53,15 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const bridge = useBridge();
   const [section, setSection] = useState<Section>('calendar');
   const [openId, setOpenId] = useState<string | null>(null);
+  // An appointment picked on the desk: the calendar opens on it, and is remounted for each pick.
+  const [toOpen, setToOpen] = useState<Appointment | null>(null);
   const [unread, setUnread] = useState(0);
   const branchId = bridge.branch.pilotBranchId;
   const roles = rolesAt(me, branchId);
-  const role = defaultRole(roles);
+  const acting = useActingRole(roles, me.account_id);
+  const role = acting.role;
+  // The desk belongs to receptionists and managers: acting as anything else leaves it for the calendar.
+  const shown: Section = section === 'desk' && !hasDesk(role) ? 'calendar' : section;
 
   useEffect(() => {
     let alive = true;
@@ -78,13 +85,38 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   }, [bridge]);
 
   let page: ReactNode = null;
-  if (section === 'calendar') page = <CalendarPage branchId={branchId} roles={roles} />;
-  else if (section === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
-  else if (section === 'account')
+  const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
+  if (shown === 'desk' && role)
+    page = (
+      <DeskPage
+        branchId={branchId}
+        role={role}
+        ownStaffId={ownStaffId}
+        onOpenAppointment={(a) => {
+          setToOpen(a);
+          setSection('calendar');
+        }}
+      />
+    );
+  else if (shown === 'calendar')
+    page = (
+      <CalendarPage
+        key={toOpen?.id ?? 'none'}
+        branchId={branchId}
+        roles={roles}
+        role={role}
+        ownStaffId={ownStaffId}
+        accountId={me.account_id}
+        openAppointment={toOpen}
+      />
+    );
+  else if (shown === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
+  else if (shown === 'account')
     page = (
       <AccountPage
         me={me}
         branchId={branchId}
+        acting={acting}
         themePreference={theme.preference}
         onThemePreferenceChange={theme.change}
         onMeChanged={onMeChanged}
@@ -92,7 +124,15 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
     );
 
   return (
-    <Shell section={section} onSection={setSection} unread={unread}>
+    <Shell
+      section={shown}
+      onSection={(s) => {
+        if (s === 'calendar') setToOpen(null);
+        setSection(s);
+      }}
+      unread={unread}
+      role={role}
+    >
       {page}
     </Shell>
   );
@@ -227,6 +267,7 @@ function Root() {
     <Providers
       me={me ? { language: me.language, form_of_address: me.form_of_address ?? null } : null}
       themePreference={themePreference}
+      sessionKey={accountId}
     >
       <Gate
         g={{

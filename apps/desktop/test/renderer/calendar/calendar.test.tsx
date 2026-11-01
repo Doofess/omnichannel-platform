@@ -148,6 +148,14 @@ describe('staff calendar', () => {
     expect(host.querySelector('[data-testid="provider-filter"]')).toBeNull();
   });
 
+  it("a trainer's calendar uses me's staff_id without reading the card", async () => {
+    const call = installApi({ myCard: () => ({ staff_id: 'S9' }), calendar: () => [], observances: NO_OBS });
+    mount({ roles: ['trainer'], ownStaffId: 's-own' });
+    await flush();
+    expect(call.mock.calls.some(([m]) => m === 'myCard')).toBe(false);
+    expect(call).toHaveBeenCalledWith('calendar', 'b1', 'trainer', expect.objectContaining({ provider_staff_id: 's-own' }));
+  });
+
   it('clicking a block opens details with member and time', async () => {
     const a = appt('2026-10-26T07:00:00Z', '2026-10-26T08:30:00Z', {
       member: { id: 'm1', display_name: 'Noa Levi' },

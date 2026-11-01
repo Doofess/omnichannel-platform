@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react';
+import { useFailureText, type Failure } from '../app/failure';
+import { useT } from '../app/Providers';
+import { Banner } from './Banner';
+import { Button } from './Button';
+import { Dialog } from './Dialog';
+
+/** A yes/no question before a write. Confirm is disabled and busy while the write is pending; a failure shows inside. */
+export function ConfirmDialog({
+  open,
+  title,
+  body,
+  confirmLabel,
+  confirmDisabled = false,
+  tone,
+  onConfirm,
+  pending,
+  failure,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  body: ReactNode;
+  confirmLabel: string;
+  /** The question can no longer be answered (it went stale): Confirm stays off. */
+  confirmDisabled?: boolean;
+  tone?: 'danger';
+  onConfirm: () => void;
+  pending: boolean;
+  failure: Failure | null;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const failureText = useFailureText();
+  return (
+    <Dialog
+      open={open}
+      title={title}
+      onClose={onClose}
+      closeDisabled={pending}
+      actions={
+        <>
+          <Button variant="quiet" onClick={onClose} disabled={pending}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant={tone === 'danger' ? 'danger' : 'primary'} busy={pending} disabled={confirmDisabled} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <p className="confirm-body">{body}</p>
+      {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+    </Dialog>
+  );
+}

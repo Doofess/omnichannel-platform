@@ -1,18 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { Appointment } from '@omni/api-contract';
 import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
+import { BookDialog, type BookInitial } from '../appointments/BookDialog';
+import { MoveDialog } from '../appointments/MoveDialog';
+import { useWhenLines } from '../appointments/useWhen';
 import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
+import { useFeedback } from '../ui/FeedbackDialog';
 import { Spinner } from '../ui/Spinner';
 import type { ActingRole } from './api';
 import { DayView } from './DayView';
 import { useDateText } from './dates';
 import { DetailPane } from './DetailPane';
+import { ListView } from './ListView';
+import { MonthView } from './MonthView';
 import { ProviderFilter } from './ProviderFilter';
+import { TypeFilter, useTypeChips } from './TypeFilter';
+import { useTypeFilter } from './typeFilterPref';
 import { useCalendar, useFailureText } from './useCalendar';
+import { useCalendarView, type View } from './viewPref';
 import { WeekView } from './WeekView';
 import './calendar.css';
-
-type View = 'day' | 'week';
 
 /** `YYYY-MM-DD` to a civil date. Noon UTC is the same date in Asia/Jerusalem all year, so no zone maths is needed. */
 const parseDay = (iso: string): PlainDate => localDate(`${iso}T12:00:00Z`);
@@ -36,36 +45,78 @@ function useNowIso(): string {
 }
 
 /**
- * The staff calendar (day and week). Mount it inside `Shell` once a staff member is signed in:
+ * The staff calendar (day, week, month and list). Mount it inside `Shell` once a staff member is signed in:
  * `<CalendarPage branchId={pilotBranchId} roles={rolesAt(me, branchId)} />`. `initialDay` (YYYY-MM-DD) is for tests.
- * The acting role is `defaultRole(roles)`; a member-only account gets nothing here.
+ * The acting role is `role` when given, else `defaultRole(roles)`; a member-only account gets nothing here.
  */
 export function CalendarPage({
   branchId,
   roles,
+  role: actingRole,
   initialDay,
+  ownStaffId,
+  accountId,
+  openAppointment,
 }: {
   branchId: string;
   roles: readonly ActingRole[];
+  /** The role the user chose to act as (Account); the default of `roles` when absent. */
+  role?: ActingRole | null | undefined;
   initialDay?: string;
+  /** The caller's staff id at this branch, from `me`; the calendar reads the card for it only when absent. */
+  ownStaffId?: string | undefined;
+  /** The signed-in account: the chosen view is remembered per account on this PC. Nothing is stored without it. */
+  accountId?: string | undefined;
+  /** An appointment to open on first show (from the desk's today list): its day, in the day view, with its details. */
+  openAppointment?: Appointment | null | undefined;
 }) {
   const { t, dir } = useLocale();
   const dateText = useDateText();
   const failureText = useFailureText();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const nowIso = useNowIso();
-  const role = defaultRole(roles);
+  const role = actingRole === undefined ? defaultRole(roles) : actingRole;
   const staffRole = role === 'member' ? null : role;
 
-  const [view, setView] = useState<View>('week');
-  const [day, setDay] = useState<PlainDate>(() => (initialDay ? parseDay(initialDay) : todayLocal()));
+  // The view the person chose is remembered; opening a day from the week or the month shows the day view without
+  // replacing that choice (as on the phone).
+  const [remembered, remember] = useCalendarView(accountId);
+  const [drilled, setDrilled] = useState(openAppointment != null);
+  const view: View = drilled ? 'day' : remembered;
+  const choose = (v: View) => {
+    setDrilled(false);
+    remember(v);
+  };
+  const [day, setDay] = useState<PlainDate>(() => (openAppointment ? localDate(openAppointment.starts_at) : initialDay ? parseDay(initialDay) : todayLocal()));
   const [providerId, setProviderId] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const { days, scoped, appts, providers, observances, failures } = useCalendar({ branchId, role: staffRole, day, providerId });
+  const [openId, setOpenId] = useState<string | null>(openAppointment?.id ?? null);
+  const [booking, setBooking] = useState<{ initial?: BookInitial } | null>(null);
+  const [booked, setBooked] = useState<Appointment | null>(openAppointment ?? null);
+  // A block dropped on another start: the MoveDialog opens on it and re-reads the appointment before anything is sent.
+  // The details pane's latest re-read: it overrides the row's claim of what the open block may do.
+  const [paneFresh, setPaneFresh] = useState<Appointment | null>(null);
+  const [moving, setMoving] = useState<{ appt: Appointment; startsAt: string } | null>(null);
+  const span = view === 'month' ? 'month' : view === 'list' ? 'list' : 'week';
+  const { days, scoped, ownStaffId: ownId, appts, providers, observances, failures, refresh, reload } = useCalendar({ branchId, role: staffRole, day, providerId, ownStaffId, span });
   const today = localDate(nowIso);
+  // The type filter (D260): the chips show when the role sees two or more types. It narrows what the views draw, not
+  // the booking dialog, slot clicks or free times, and not the details pane's lookup.
+  const typeChips = useTypeChips(branchId, staffRole);
+  const typeList = useMemo(() => typeChips.map((c) => c.type), [typeChips]);
+  const typeFilter = useTypeFilter(accountId, typeList);
+  const filtering = typeChips.length >= 2 && typeFilter.hidden.size > 0;
+  const shownAppts = useMemo(() => (appts && filtering ? appts.filter((a) => !typeFilter.hidden.has(a.type.id)) : appts), [appts, filtering, typeFilter.hidden]);
 
-  const step = view === 'day' ? 1 : 7;
+  // One step back or forward: a day, a week or a month (the list has no period).
+  const shift = (d: PlainDate, n: 1 | -1) => (view === 'month' ? d.add({ months: n }) : addDays(d, n * (view === 'day' ? 1 : 7)));
   const go = (d: PlainDate) => {
     setDay(d);
+    setOpenId(null);
+  };
+  const drill = (d: PlainDate) => {
+    setDay(d);
+    setDrilled(true);
     setOpenId(null);
   };
 
@@ -75,11 +126,13 @@ export function CalendarPage({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (booking || moving) return; // a dialog is open: the keys belong to it
       const el = e.target;
+      if (el instanceof HTMLElement && el.closest('dialog')) return; // a dialog of the details pane owns its keys
       if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
-      if (e.key === forward) go(addDays(day, step));
-      else if (e.key === back) go(addDays(day, -step));
-      else if (e.key === 't' || e.key === 'T' || e.code === 'KeyT') go(todayLocal());
+      if (view !== 'list' && e.key === forward) go(shift(day, 1));
+      else if (view !== 'list' && e.key === back) go(shift(day, -1));
+      else if (view !== 'list' && (e.key === 't' || e.key === 'T' || e.code === 'KeyT')) go(todayLocal());
       else if (e.key === 'Escape' && openId) setOpenId(null);
       else return;
       e.preventDefault();
@@ -89,35 +142,89 @@ export function CalendarPage({
   }); // re-bound each render: the handler closes over the current day, view and open appointment
 
   if (!staffRole) return null;
-  const open = appts?.find((a) => a.id === openId) ?? null;
-  const title = view === 'day' ? dateText.day(day) : dateText.week(days);
-  const prevLabel = view === 'day' ? t('calendar.prevDay') : t('appointments.prevWeek');
-  const nextLabel = view === 'day' ? t('calendar.nextDay') : t('appointments.nextWeek');
-  const gridProps = { appts: appts ?? [], observances, today, nowIso, selectedId: open?.id ?? null, onOpen: setOpenId };
+  const open = appts?.find((a) => a.id === openId) ?? (booked?.id === openId ? booked : null);
+  const title = { day: dateText.day(day), week: dateText.week(days), month: dateText.month(day.year, day.month), list: t('appointments.upcoming') }[view];
+  const prevLabel = { day: t('calendar.prevDay'), week: t('appointments.prevWeek'), month: t('calendar.prevMonth'), list: '' }[view];
+  const nextLabel = { day: t('calendar.nextDay'), week: t('appointments.nextWeek'), month: t('calendar.nextMonth'), list: '' }[view];
+  const loading = view === 'list' ? false : appts === null;
+  // The list reads its own pages: a trainer or consultant waits for their staff id so it never shows other people's rows.
+  const listProvider = scoped ? ownId : providerId;
+  const gridProps = {
+    appts: shownAppts ?? [],
+    observances,
+    today,
+    nowIso,
+    selectedId: open?.id ?? null,
+    onOpen: setOpenId,
+    onMove: (a: Appointment, startsAt: string) => setMoving({ appt: a, startsAt }),
+    // A drag starts only for a block that can move now (Review Focus 3), so a drop never opens a dialog that cannot
+    // send. After the start only a manager moves (D141). The pane's fresh read, when it is this block's, wins.
+    canDrag: (a: Appointment) => {
+      const now = paneFresh?.id === a.id ? paneFresh : a;
+      return now.allowed_actions.includes('move') && (staffRole === 'manager' || Date.parse(now.starts_at) > Date.parse(nowIso));
+    },
+    onSlot: (d: PlainDate, minutes: number) => setBooking({ initial: { date: d, minutes, ...(providerId ? { providerId } : {}) } }),
+  };
+  // The appointment just booked: show its day, keep it in the details, and read the calendar again.
+  // A row of the list opens its details; the list's own row stands in until the pane's fresh read answers.
+  const onOpenRow = (id: string, a: Appointment) => {
+    setBooked(a);
+    setOpenId(id);
+  };
+  const onBooked = (a: Appointment) => {
+    setBooking(null);
+    success(t('feedback.booked'), whenLines(a, { provider: true }));
+    setBooked(a);
+    setDay(localDate(a.starts_at));
+    setOpenId(a.id);
+    reload();
+  };
+
+  // An action in the details pane changed the appointment (moved, handed off, cancelled, recoloured): read the calendar
+  // again, and follow the appointment to its week when it left this one.
+  const onChanged = (a?: Appointment) => {
+    if (a) {
+      setBooked(a);
+      const d = localDate(a.starts_at);
+      if (view !== 'list' && !days.some((x) => x.equals(d))) setDay(d);
+    }
+    reload();
+  };
+  const onMoved = (a: Appointment) => {
+    setMoving(null);
+    success(t('feedback.moved'), whenLines(a, { provider: true }));
+    onChanged(a);
+  };
 
   return (
-    <section className="cal" data-selected-day={day.toString()} data-cal-view={view} aria-busy={appts === null}>
+    <section className="cal" data-selected-day={day.toString()} data-cal-view={view} aria-busy={loading}>
       <header className="cal-bar">
-        <div className="cal-nav">
-          <button type="button" className="cal-iconbtn" aria-label={prevLabel} onClick={() => go(addDays(day, -step))}>
-            <Chevron />
-          </button>
-          <button type="button" className="cal-iconbtn cal-iconbtn-next" aria-label={nextLabel} onClick={() => go(addDays(day, step))}>
-            <Chevron />
-          </button>
-          <button type="button" className="cal-today" onClick={() => go(todayLocal())}>
-            {t('appointments.today')}
-          </button>
-        </div>
+        {view !== 'list' ? (
+          <div className="cal-nav">
+            <button type="button" className="cal-iconbtn" aria-label={prevLabel} onClick={() => go(shift(day, -1))}>
+              <Chevron />
+            </button>
+            <button type="button" className="cal-iconbtn cal-iconbtn-next" aria-label={nextLabel} onClick={() => go(shift(day, 1))}>
+              <Chevron />
+            </button>
+            <button type="button" className="cal-today" onClick={() => go(todayLocal())}>
+              {t('appointments.today')}
+            </button>
+          </div>
+        ) : null}
         <h2 className="cal-title" aria-live="polite">
           {title}
         </h2>
-        {appts === null && failures.length === 0 ? <Spinner /> : null}
+        {loading && failures.length === 0 ? <Spinner /> : null}
         <div className="cal-tools">
+          <Button variant="primary" onClick={() => setBooking({})}>
+            {t('calendar.newAppointment')}
+          </Button>
+          {typeChips.length >= 2 ? <TypeFilter types={typeChips} hidden={typeFilter.hidden} onChange={typeFilter.toggle} /> : null}
           {!scoped ? <ProviderFilter providers={providers} value={providerId} onChange={(id) => { setProviderId(id); setOpenId(null); }} /> : null}
           <div className="cal-seg" role="group" aria-label={t('calendar.view.label')}>
-            {(['day', 'week'] as const).map((v) => (
-              <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => setView(v)}>
+            {(['day', 'week', 'month', 'list'] as const).map((v) => (
+              <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => choose(v)}>
                 {t(`calendar.view.${v}`)}
               </button>
             ))}
@@ -133,12 +240,47 @@ export function CalendarPage({
         <div className="cal-grid">
           {view === 'day' ? (
             <DayView day={day} {...gridProps} />
-          ) : (
-            <WeekView days={days} {...gridProps} onDay={(d) => { setDay(d); setView('day'); setOpenId(null); }} />
-          )}
+          ) : view === 'week' ? (
+            <WeekView days={days} {...gridProps} onDay={drill} />
+          ) : view === 'month' ? (
+            <MonthView
+              month={day.toPlainYearMonth()}
+              appts={shownAppts ?? []}
+              observances={observances}
+              today={today}
+              selectedId={open?.id ?? null}
+              onOpen={setOpenId}
+              onDay={drill}
+            />
+          ) : listProvider !== null || !scoped ? (
+            <ListView hiddenTypes={filtering ? typeFilter.hidden : undefined} branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
+          ) : null}
         </div>
-        {open ? <DetailPane appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} /> : null}
+        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
       </div>
+      {moving ? (
+        <MoveDialog
+          open
+          branchId={branchId}
+          role={staffRole}
+          appt={moving.appt}
+          initialStartsAt={moving.startsAt}
+          onMoved={onMoved}
+          onConflict={reload}
+          onClose={() => setMoving(null)}
+        />
+      ) : null}
+      {booking ? (
+        <BookDialog
+          open
+          branchId={branchId}
+          role={staffRole}
+          ownStaffId={ownId ?? undefined}
+          initial={booking.initial}
+          onBooked={onBooked}
+          onClose={() => setBooking(null)}
+        />
+      ) : null}
     </section>
   );
 }

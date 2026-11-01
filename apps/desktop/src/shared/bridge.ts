@@ -53,6 +53,24 @@ export const ALLOWED_METHODS = [
   'providers',
   'myCard',
   'publicBranch',
+  'appointmentTypes',
+  'availability',
+  'appointments',
+  'member',
+  'members',
+  'couple',
+  'book',
+  'moveAppointment',
+  'cancelAppointment',
+  'changeDuration',
+  'preparedReminder',
+  'consultantAssignments',
+  'reassignConsultant',
+  'setTypeColour',
+  'setAppointmentColour',
+  'listDeskRequests',
+  'approveDeskRequest',
+  'declineDeskRequest',
 ] as const satisfies readonly (keyof ApiClient)[];
 export type AllowedMethod = (typeof ALLOWED_METHODS)[number];
 
@@ -64,6 +82,12 @@ export type BridgeProblem = {
   fieldErrors: { field: string; message: string }[];
   requestId?: string;
   conflicts?: unknown[];
+  /** MEMBER_OVERLAP_CONFIRMATION_REQUIRED: send back as overlap_confirmation to book anyway. */
+  overlapConfirmation?: string;
+  /** VERSION_CONFLICT: the stored version. */
+  currentVersion?: number;
+  /** CONSULTANT_CONFIRMATION_REQUIRED: the member's assigned consultant. */
+  assignedConsultant?: { staff_id: string; display_name: string };
 };
 
 /**

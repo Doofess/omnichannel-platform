@@ -1,0 +1,316 @@
+/* Form pieces for the appointment dialogs. Yellow only as a fill under --on-accent text (D143); logical properties. */
+.appt-lead {
+  margin: 0 0 var(--space-m);
+}
+.appt-note {
+  margin: 0;
+  padding-block: var(--space-xs);
+  color: var(--muted);
+}
+.overlap-list {
+  margin: 0;
+  padding-inline-start: var(--space-xl);
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.time-picker {
+  display: grid;
+  gap: var(--space-m);
+}
+.week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+.week-title {
+  font-weight: 600;
+}
+.week-nav {
+  inline-size: 36px;
+  block-size: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.week-nav:active {
+  transform: scale(0.95);
+}
+/* The arrows point along the reading direction, so they mirror in RTL. */
+:dir(rtl) .week-nav span {
+  display: inline-block;
+  transform: scaleX(-1);
+}
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-xs);
+}
+.week-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-block-size: 60px;
+  padding: var(--space-xs);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  cursor: pointer;
+}
+.week-day:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.week-day[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--text);
+  color: var(--on-accent);
+}
+.week-day-letter,
+.week-day-today {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.week-day[aria-pressed='true'] .week-day-letter,
+.week-day[aria-pressed='true'] .week-day-today {
+  color: var(--on-accent);
+}
+.week-day-num {
+  font-weight: 700;
+}
+.time-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  min-block-size: 44px;
+}
+.time-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 40px;
+  min-inline-size: 72px;
+  padding-inline: var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  cursor: pointer;
+}
+.time-chip[aria-pressed='true'] {
+  background: var(--accent);
+  border: 2px solid var(--text);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+.time-chip-tag {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.time-chip[aria-pressed='true'] .time-chip-tag {
+  color: var(--on-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .week-day:hover:not(:disabled):not([aria-pressed='true']),
+  .time-chip:hover:not([aria-pressed='true']),
+  .week-nav:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}
+
+.member-search {
+  position: relative;
+}
+.member-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-block-size: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.member-list[hidden] {
+  display: none;
+}
+.member-empty {
+  padding: var(--space-m);
+  color: var(--muted);
+}
+.member-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-m);
+  cursor: pointer;
+}
+.member-option + .member-option {
+  border-block-start: 1px solid var(--border);
+}
+.member-option[data-active] {
+  background: color-mix(in oklch, var(--text) 8%, transparent);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+.member-option[aria-selected='true'] {
+  font-weight: 600;
+}
+.member-option[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.member-name {
+  flex: 1;
+}
+.member-phone,
+.member-tag {
+  color: var(--muted);
+}
+
+/* Book dialog: one column of labelled groups; chips are the same pill as the time chips. */
+.book-form {
+  display: grid;
+  gap: var(--space-l);
+}
+.book-group {
+  display: grid;
+  gap: var(--space-s);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.book-group > legend,
+.book-label {
+  padding: 0;
+  font-weight: 600;
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.chip {
+  min-block-size: 36px;
+  padding-inline: var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border: 2px solid var(--text);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover:not([aria-pressed='true']) {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}
+.book-summary {
+  margin: 0;
+  padding: var(--space-m);
+  border-inline-start: 4px solid var(--accent);
+  background: var(--surface);
+  border-radius: var(--radius-s);
+}
+.book-meta {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Length stepper (Change duration): the steps are the same pill as the chips; the figure sits between them. */
+.length-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-l);
+}
+.length-step {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.length-step:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.length-value {
+  font-size: var(--step-1);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cancel: the return-the-workout choice is a plain checkbox row with a 44 px target. */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.check-row input {
+  inline-size: 20px;
+  block-size: 20px;
+  accent-color: var(--text);
+}
+
+/* Colour choices (appointment and type level): "default" first, then the six colours in a grid. A choice is a radio;
+   the checked one has a heavier border and a tick, so the state is never only a colour. */
+.colour-group {
+  display: grid;
+  gap: var(--space-s);
+}
+.colour-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-s);
+}
+.colour-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: 44px;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+}
+.colour-choice:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.colour-choice[aria-checked='true'] {
+  border: 2px solid var(--text);
+  padding-inline: calc(var(--space-m) - 1px);
+  font-weight: 700;
+}
+.colour-choice[aria-checked='true']::after {
+  content: '✓';
+  margin-inline-start: auto;
+}
+.colour-dot {
+  flex: none;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+}
+@media (hover: hover) and (pointer: fine) {
+  .colour-choice:hover:not(:disabled):not([aria-checked='true']) {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}

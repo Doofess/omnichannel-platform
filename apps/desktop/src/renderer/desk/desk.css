@@ -1,0 +1,106 @@
+/* Desk Home: today's list beside the approvals. Logical properties only, so Hebrew mirrors on its own.
+   The colour bar is the appointment hue; yellow is never text on white (D143). */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(320px, 3fr) minmax(300px, 2fr);
+  gap: var(--space-xxl);
+  align-items: start;
+}
+.desk-col,
+.desk-approvals,
+.desk-today {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+.desk-heading {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.desk-empty {
+  margin: 0;
+  color: var(--muted);
+}
+.desk-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.desk-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 1fr) minmax(0, 8rem) auto;
+  align-items: baseline;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border: 0;
+  border-inline-start: 3px solid var(--hue);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--hue) 14%, var(--bg));
+  color: var(--text);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.desk-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.desk-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.desk-who {
+  color: var(--muted);
+}
+.desk-row-cancelled .desk-what {
+  text-decoration: line-through;
+}
+.desk-tag {
+  justify-self: start;
+  padding-inline: var(--space-s);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  font-weight: 600;
+}
+.desk-shortcuts {
+  display: flex;
+  gap: var(--space-m);
+}
+.desk-requests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.desk-request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.desk-request-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+.desk-request-name {
+  font-weight: 600;
+}
+.desk-request-meta {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.desk-request-actions {
+  display: flex;
+  gap: var(--space-s);
+}
+@media (hover: hover) and (pointer: fine) {
+  .desk-row:hover {
+    background: color-mix(in oklch, var(--hue) 24%, var(--bg));
+  }
+}

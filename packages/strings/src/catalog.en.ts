@@ -236,6 +236,7 @@ export const en = {
   'appointments.chooseTime': 'Choose a time.',
   'appointments.timeRequired': 'Please choose a time',
   'appointments.noTimes': 'No times',
+  'appointments.notFreeNote': 'This time is no longer free. Pick another time.',
   'appointments.noTimesAny': 'No free times in the next two weeks.',
   'appointments.today': 'Today',
   'appointments.draftTag': 'Draft',
@@ -567,6 +568,8 @@ export const en = {
 
   // Staff desktop calendar (plan 23).
   'calendar.view.label': 'Calendar view',
+  'calendar.moreCount': '+{n} more',
+  'calendar.typeFilter': 'Appointment types',
   'calendar.provider': 'Provider',
   'calendar.allProviders': 'All providers',
   'calendar.detail.member': 'Member',
@@ -583,4 +586,7 @@ export const en = {
   'account.idle.minutes': '{minutes} minutes',
   'account.idle.managersOnly': 'Only a manager can change this setting.',
   'account.idle.saved': 'Saved',
+  // Desktop booking from the calendar (plan 24).
+  'calendar.newAppointment': 'New appointment',
+  'calendar.slotLayer': '{day}. Up and Down arrows choose a time, Enter opens a new appointment.',
 } as const satisfies Record<string, string>;

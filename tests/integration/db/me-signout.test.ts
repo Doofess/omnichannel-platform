@@ -42,7 +42,12 @@ describe('app.me_branches()', () => {
     ]);
     const s = await seedStaffActor(b, 'manager');
     expect(await branches(s)).toEqual([
-      { branch_id: b.branchId, staff_roles: ['manager'] },
+      {
+        branch_id: b.branchId,
+        staff_roles: ['manager'],
+        staff_id: s.staffId,
+        staff_display_name: 'staff-' + s.staffId,
+      },
     ]);
   });
 

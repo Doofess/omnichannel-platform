@@ -103,10 +103,57 @@
   min-inline-size: 180px;
 }
 
+/* The appointment-type filter (D260): a swatch in the type's colour, the name in normal text (yellow is never text on white). */
+.cal-types {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.cal-type {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: 36px;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+.cal-type-swatch {
+  flex: none;
+  inline-size: 10px;
+  block-size: 10px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.cal-type[aria-pressed='true'] {
+  border-color: var(--text);
+  font-weight: 600;
+}
+/* Off: the swatch is hollow and the name muted, so the state does not rest on colour alone. */
+.cal-type[aria-pressed='false'] {
+  color: var(--muted);
+}
+.cal-type[aria-pressed='false'] .cal-type-swatch {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--swatch);
+}
+.cal-type[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+.cal-type:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .cal-iconbtn:hover,
   .cal-today:hover,
   .cal-select:hover,
+  .cal-type:hover,
   .cal-seg button[aria-pressed='false']:hover {
     background: color-mix(in oklch, var(--text) 8%, var(--bg));
   }
@@ -396,7 +443,340 @@
   margin: 0;
   font-weight: 600;
 }
+.detail-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.detail-notes:empty {
+  display: none;
+}
+/* A state that needs a decision (an expired package, hours the appointment no longer fits) keeps a mark beside it. */
+.detail-note-warn {
+  padding-inline-start: var(--space-s);
+  border-inline-start: 3px solid var(--danger);
+  font-weight: 600;
+}
 .detail-range {
   display: block;
   font-variant-numeric: tabular-nums;
+}
+
+/* Empty-time layer (new appointment). Under the blocks (z-index 1). The pointer picks the half hour under it; the
+   keyboard cursor shows only while the layer has keyboard focus. Yellow is a fill under --on-accent text (D143). */
+.tg-slots {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  cursor: cell;
+  outline: none;
+}
+.tg-cursor {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: var(--top);
+  block-size: calc(var(--px-hour) / 2);
+  padding-inline: var(--space-s);
+  align-items: center;
+  background: var(--accent);
+  color: var(--on-accent);
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.tg-slots:focus-visible .tg-cursor {
+  display: flex;
+}
+
+/* Detail pane actions: the colour row (a personal choice, D246), then the actions the server allows, one per line. */
+.detail-colour {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: 40px;
+  padding-inline: var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+}
+.detail-colour-dot {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+}
+.detail-colour-name {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.detail-actions,
+.detail-choose {
+  display: grid;
+  gap: var(--space-s);
+}
+@media (hover: hover) and (pointer: fine) {
+  .detail-colour:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}
+
+/* Drag to move. Only a block the row allows to move (data-draggable) shows the grab cursor. While a drag runs the
+   block stays put, faded, and the ghost outlines the target in the accent colour: a fill and an outline, with the
+   day and time in --on-accent on a yellow chip (yellow is never text on a light surface, D143). */
+.ab[data-draggable] {
+  cursor: grab;
+  touch-action: none;
+}
+.tg-dragging,
+.tg-dragging .ab {
+  cursor: grabbing;
+  user-select: none;
+}
+.ab-dragging {
+  opacity: 0.45;
+}
+.tg-ghost {
+  position: absolute;
+  inset-inline: 2px;
+  inset-block-start: var(--top);
+  block-size: var(--h);
+  z-index: 3;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--accent) 22%, transparent);
+  pointer-events: none;
+  overflow: visible;
+}
+.tg-ghost-chip {
+  position: absolute;
+  inset-inline-start: -2px;
+  inset-block-start: -2px;
+  display: flex;
+  gap: var(--space-s);
+  padding: 1px var(--space-s);
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Month view: weeks of seven cells, Sunday first. Chips lead with a start edge in the appointment's colour and keep
+   normal text colour (yellow is never text). The neighbouring months' days recede by tint, not by fading their text. */
+.mv {
+  display: grid;
+  grid-template-rows: auto repeat(var(--weeks), minmax(104px, 1fr));
+  block-size: 100%;
+  min-inline-size: 760px;
+}
+.mv-head,
+.mv-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.mv-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--bg);
+  border-block-end: 1px solid var(--border);
+}
+.mv-weekday {
+  padding: var(--space-s) var(--space-m);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.mv-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  padding: var(--space-xs);
+  border-inline-start: 1px solid var(--border);
+  border-block-end: 1px solid var(--border);
+}
+.mv-cell:first-child {
+  border-inline-start: 0;
+}
+.mv-cell[data-outside] {
+  background: var(--surface);
+}
+.mv-cell[data-outside] .mv-daybtn {
+  color: var(--muted);
+}
+.mv-cell[data-outside] .mv-chip {
+  opacity: 0.7;
+}
+.mv-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+.mv-daybtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 28px;
+  block-size: 28px;
+  padding-inline: 4px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+/* Today is a yellow fill under dark text, as in the week header. */
+.mv-cell[data-today] .mv-daybtn {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.mv-obs {
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 1px var(--space-s);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-chip,
+.lv-row {
+  border: 0;
+  border-inline-start: 3px solid var(--hue);
+  border-radius: var(--radius-s);
+  background: color-mix(in oklch, var(--hue) 14%, var(--bg));
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.mv-chip {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+  padding: 1px var(--space-s);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.mv-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.mv-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-chip[aria-pressed='true'],
+.lv-row[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.mv-chip-cancelled .mv-name,
+.lv-row.mv-chip-cancelled .lv-name {
+  text-decoration: line-through;
+}
+.mv-more {
+  align-self: flex-start;
+  padding: 1px var(--space-s);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.mv-daybtn:focus-visible,
+.mv-chip:focus-visible,
+.mv-more:focus-visible,
+.lv-row:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mv-daybtn:hover,
+  .mv-more:hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+  .mv-chip:hover,
+  .lv-row:hover {
+    background: color-mix(in oklch, var(--hue) 24%, var(--bg));
+  }
+}
+
+/* List view: upcoming appointments under a heading per day. */
+.lv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  max-inline-size: 720px;
+  padding: var(--space-l);
+}
+.lv-empty {
+  margin: 0;
+  color: var(--muted);
+}
+.lv-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.lv-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin: 0;
+  font-size: var(--step-0);
+  font-weight: 600;
+}
+.lv-row {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  font-size: 0.875rem;
+}
+.lv-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.lv-name,
+.lv-meta {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-meta {
+  color: var(--muted);
 }

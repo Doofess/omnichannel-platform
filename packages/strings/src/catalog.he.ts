@@ -280,6 +280,7 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.chooseTime': 'אפשר לבחור שעה.',
   'appointments.timeRequired': 'צריך לבחור שעה',
   'appointments.noTimes': 'אין זמנים',
+  'appointments.notFreeNote': 'השעה הזו כבר לא פנויה. אפשר לבחור שעה אחרת.',
   'appointments.noTimesAny': 'אין זמנים פנויים בשבועיים הקרובים.',
   'appointments.today': 'היום',
   'appointments.draftTag': 'טיוטה',
@@ -623,6 +624,8 @@ export const he: Record<StringKey, HeEntry> = {
 
   // Staff desktop calendar (plan 23).
   'calendar.view.label': 'תצוגת יומן',
+  'calendar.moreCount': '+{n} נוספים',
+  'calendar.typeFilter': 'סוגי פגישות',
   'calendar.provider': 'נותן שירות',
   'calendar.allProviders': 'כל נותני השירות',
   'calendar.detail.member': 'מתאמן/ת',
@@ -639,4 +642,7 @@ export const he: Record<StringKey, HeEntry> = {
   'account.idle.minutes': '{minutes} דקות',
   'account.idle.managersOnly': 'רק מנהלים יכולים לשנות את ההגדרה הזאת.',
   'account.idle.saved': 'נשמר',
+  // Desktop booking from the calendar (plan 24).
+  'calendar.newAppointment': 'תור חדש',
+  'calendar.slotLayer': '{day}. החצים למעלה ולמטה בוחרים שעה, Enter פותח תור חדש.',
 };
