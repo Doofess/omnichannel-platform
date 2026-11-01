@@ -7,7 +7,7 @@ const OLD = /sms|step.?up/i;
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 
 function srcRoots(): string[] {
-  const roots = [join(ROOT, 'apps', 'api', 'src'), join(ROOT, 'apps', 'mobile', 'src')];
+  const roots = [join(ROOT, 'apps', 'api', 'src'), join(ROOT, 'apps', 'desktop', 'src')];
   for (const p of readdirSync(join(ROOT, 'packages'))) {
     const s = join(ROOT, 'packages', p, 'src');
     try {

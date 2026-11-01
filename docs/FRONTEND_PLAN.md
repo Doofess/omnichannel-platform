@@ -101,7 +101,7 @@ Pilot navigation adds Book trainer to member appointments, My availability for t
 
 ## Phone card and branch screens (plan 17) — D207, D208, D211, D232, D233
 
-Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146); iOS has not been run on a device yet.
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile`, the Expo app, for iOS/Android only (D146); retired and deleted by D296; iOS has not been run on a device yet.
 
 - **Tabs:** home, branch, inbox, account. The glass tab bar and stack headers are floating parts; lists and cards stay solid.
 - **Public branch page:** `/branch-public`, reachable from the sign-in and pending screens before sign-in. The gate never redirects away from it, even for a signed-in user.
@@ -115,7 +115,7 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 
 ## Phone appointment screens (plan 18) — D234, D098–D105, D116, D122–D123, D141
 
-Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146); iOS has not been run on a device yet. D234 records the user's answers (two plans, staff day timeline, "+" and free-gap booking, the tab name תורים, one provider at a time with a picker). Everything else below is a Claude ruling from [plan 18](superpowers/plans/2026-10-25-appointment-screens.md), not user-confirmed:
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile`, the Expo app, for iOS/Android only (D146); retired and deleted by D296; iOS has not been run on a device yet. D234 records the user's answers (two plans, staff day timeline, "+" and free-gap booking, the tab name תורים, one provider at a time with a picker). Everything else below is a Claude ruling from [plan 18](superpowers/plans/2026-10-25-appointment-screens.md), not user-confirmed:
 
 - **Tabs (ruling 1):** בית, תורים, הסניף, התראות, חשבון. The תורים tab shows the member screen for the member role and the staff timeline for every staff role.
 - **Member list (ruling 2):** קרובים / היסטוריה segments, "אימונים שנותרו: N", a "קביעת תור" button with the assigned trainer when bookable, a no-trainer note with the branch WhatsApp link, and the rejoin banner for inactive members (D098).
@@ -129,7 +129,7 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 
 ## Phone appointment actions and the member page (plan 19) — D235, D236, D237, D124, D136, D168, D188–D191, D205, D215, D224
 
-Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146); iOS has not been run on a device yet. D235 records the user's answers (plan 19 = existing-API screens, plan 20 = colours and holidays, a staff member page, standing times on that page). The 12 numbered rulings in the plan are Claude rulings, not user-confirmed.
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile`, the Expo app, for iOS/Android only (D146); retired and deleted by D296; iOS has not been run on a device yet. D235 records the user's answers (plan 19 = existing-API screens, plan 20 = colours and holidays, a staff member page, standing times on that page). The 12 numbered rulings in the plan are Claude rulings, not user-confirmed.
 
 - **Members screen (ruling 1):** "מתאמנים" from the תורים tab header (staff only) and from the member's name on an appointment detail; a trainer's list opens narrowed to their trainees with a switch for everyone.
 - **Member page (ruling 2):** name and state, workouts left (personal and couples), assigned trainer, partner, standing weekly times (that member's trainer and managers), upcoming appointments.
@@ -143,7 +143,7 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 
 ## Usability pass and calendar views (plan 20) — D237, D238, D239, D236
 
-Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146). It was walked through on the Android emulator; iOS has not been run on a device yet. D238 records the user's answers to the usability questions and the renumbering, and D239 records the calendar views. The 13 numbered rulings in the plan are Claude rulings, not user-confirmed.
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile`, the Expo app, for iOS/Android only (D146); retired and deleted by D296. It was walked through on the Android emulator; iOS has not been run on a device yet. D238 records the user's answers to the usability questions and the renumbering, and D239 records the calendar views. The 13 numbered rulings in the plan are Claude rulings, not user-confirmed.
 
 - **A confirmation after every action (rulings 2–3):** a feedback window, mounted once at the app root, confirms each booking, move, cancel, hand-off, reassignment and link with the day and time in words. A refused write shows the error and never the confirmation. Reason and pick buttons stay active: tapping one with the field empty shows a red line, and focus moves to the field.
 - **Booking opens on the first free week (rulings 4–5, 10):** booking, move and hand-off jump to the first week with open times within 30 days and say so. The week header names the month, and the week buttons are words. After a type or provider switch, a still-valid member stays picked; otherwise the member is dropped with an explanation.
@@ -186,10 +186,10 @@ Draft: layout and wording are proposals. Built to the [desktop plan 2b](superpow
 
 ## Native Android plan 1 (plan 26) — D253, D267–D272
 
-Draft: layout and wording are proposals. Built in `apps/android` (Kotlin, Jetpack Compose, Material 3 with the D143/D144 tokens; package `dev.omni.pilot`, `.dev` on debug), to the [Android foundation plan](superpowers/plans/2026-10-29-android-foundation.md). Foundation only; the Expo app stays the fallback until native parity (D253).
+Draft: layout and wording are proposals. Built in `apps/android` (Kotlin, Jetpack Compose, Material 3 with the D143/D144 tokens; package `dev.omni.pilot`, `.dev` on debug), to the [Android foundation plan](superpowers/plans/2026-10-29-android-foundation.md). Foundation only; the Expo app was the fallback until D296 retired it.
 
 - **Layers:** `api` (OkHttp client with idempotency keys and expected versions, hand-written `Endpoints`, generated `api/model`), `auth` (supabase-kt behind `AuthGateway`, PKCE, encrypted session store, Credential Manager Google sign-in), `gate` (sign-in, phone, pending, desk and form-of-address routing from `GET /me`), `onboarding`, `shell` (five tabs, theme and language prefs), `account`, `strings`, `push` and `inbox`.
-- **Sign-in (D269, D272):** email and password or Google; a recovery or confirmation link returns through `omnipilot://reset-password` and `omnipilot://confirm`. Links are PKCE only: the app exchanges `?code=` and never adopts tokens carried in a link (session fixation); a failed recovery link keeps the new-password screen with `resetPassword.linkInvalid`. Then the WhatsApp phone step, pending, desk and form-of-address screens as in the Expo app. `/me/preferences` is `PATCH` (`patchPreferences`).
+- **Sign-in (D269, D272):** email and password or Google; a recovery or confirmation link returns through `omnipilot://reset-password` and `omnipilot://confirm`. Links are PKCE only: the app exchanges `?code=` and never adopts tokens carried in a link (session fixation); a failed recovery link keeps the new-password screen with `resetPassword.linkInvalid`. Then the WhatsApp phone step, pending, desk and form-of-address screens as in the retired Expo app (D296). `/me/preferences` is `PATCH` (`patchPreferences`).
 - **Shell:** five tabs; Appointments and Branch show `tabs.comingSoon`. Account has theme (light, dark, system), live Hebrew/English with the RTL/LTR flip, role chips and sign-out.
 - **Push and inbox (D268):** the app registers an FCM registration token (transport `fcm`); messages are data-only and the app builds the notification on the `notices` channel with private lock-screen visibility. The inbox tab pages 30 at a time with mark-read; the detail view has no target buttons yet.
 - **Generated files (never edit; the Android gate checks all three):** `packages/api-contract/openapi.json` from the Zod contract (`npx -y pnpm@12.4.1 openapi:generate`; routes come from `packages/api-contract/src/openapi/manifest.ts`); Kotlin models in `api/model/` (`npx -y pnpm@12.4.1 openapi:kotlin`, the custom emitter `scripts/openapi/kotlin.mjs`; openapi-generator was rejected because its Kotlin target emits an empty class for enum-or-string unions); Kotlin strings (`npx -y pnpm@12.4.1 strings:kotlin`). The Android gate is `bash scripts/android-gate.sh` (unit tests, lint, debug APK, three drift checks); `GATE_ANDROID=1 bash scripts/gate.sh` adds it to the full gate.
@@ -228,7 +228,7 @@ Before implementation, walk through representative member/staff/teacher/manager 
 
 Common branch-information menu proposal: small destination map, supplied address, Google Maps/Apple Maps/Waze links and member WhatsApp contact; see [BRANCH_INFORMATION.md](BRANCH_INFORMATION.md). Common-info pilot placement remains open; pending and appointment-detail WhatsApp actions are already required by D093/D104. Use Hebrew-first labels with text beside icons and external-app/browser fallbacks. Member-initiated WhatsApp contact is distinct from staff reminder actions.
 
-Existing component/icon/font assets are compared in [UI_LIBRARIES_AND_ASSETS.md](research/UI_LIBRARIES_AND_ASSETS.md); for the phone app D194 chooses in-house React Native components with the D143/D144 tokens and Expo Router (Expo SDK 58), not React Native Paper or Tamagui; the desktop component stack is not chosen. Future workout-manager and weekly-layout screens are documented in [research](research/README.md), outside the appointment-only pilot. Do not add a full-program generator to the explicitly requested layout suggestion.
+Existing component/icon/font assets are compared in [UI_LIBRARIES_AND_ASSETS.md](research/UI_LIBRARIES_AND_ASSETS.md); D194 chose in-house React Native components with Expo Router for the Expo phone app, now retired (D296); the native phone apps use the D143/D144 tokens in Jetpack Compose and SwiftUI; the desktop component stack is not chosen. Future workout-manager and weekly-layout screens are documented in [research](research/README.md), outside the appointment-only pilot. Do not add a full-program generator to the explicitly requested layout suggestion.
 
 ## D117–D128 pilot screen and release additions
 

@@ -37,7 +37,7 @@ Payment design is retained even though payments are deferred. The user explicitl
 1. Foundation: monorepo, development environment, migrations, authentication, organization/branch schema, access policies.
 2. Booking engine: offerings, providers, schedules, availability, transactional creation/cancellation/rescheduling, audit events.
 3. Earlier website customer flows/login/history/staff calendars: revised by D146; store apps cover members, Windows Electron covers all staff roles (D145).
-4. Mobile: iOS/Android with Expo and the same API/shared validation.
+4. Mobile: native Android (Kotlin) now and native iOS (SwiftUI) later (D253 as revised by D296; the Expo app was retired), on the same API.
 5. Branch pilot: real schedules, edge cases, permission checks, notifications, operational reliability, support workflows.
 6. Later: central omnichannel backend, memberships, payments, POS, catalog, inventory, CRM, reporting; subsequent chain and multi-chain rollout.
 

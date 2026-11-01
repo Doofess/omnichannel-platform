@@ -12,7 +12,7 @@ Annotations are in English. All on-screen copy is Hebrew and is a draft for a na
 
 | Client | Who | Notes |
 |---|---|---|
-| iOS / Android app (Expo) | Everyone: member, trainer, consultant, receptionist, manager | Every feature is available on the phone (D145). One app, and the role decides the tabs. |
+| iOS / Android app (native: Android now, iOS later; D296) | Everyone: member, trainer, consultant, receptionist, manager | Every feature is available on the phone (D145). One app, and the role decides the tabs. |
 | Windows desktop app (Electron) | Staff in any role (D145) | Pilot-only app in its own monorepo folder. It shares the booking domain, API client and Hebrew strings with the phone app. Members cannot sign in to it: after admission a member account sees "האפליקציה הזו מיועדת לצוות בלבד" and a link to the store apps. |
 | Public web app | — | None in the pilot (D146). |
 

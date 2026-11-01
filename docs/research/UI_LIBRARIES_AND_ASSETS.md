@@ -4,7 +4,7 @@ October 11, 2026. User preference: use high-quality existing free-to-use interne
 
 ## Proposed comparison
 
-Evaluate **React Aria for the Electron renderer + React Native Paper for native** (earlier public web evaluation revised by D146), with shared design tokens, icons and fonts, against **Tamagui** if sharing components adds value. shadcn/Radix is a web alternative when editable styled component source is preferred. Choose one coherent component/overlay system per platform instead of combining every attractive library. These are recommendations to test after readiness, not final stack decisions.
+Note (D296): the native phone apps replaced the React Native/Expo app, so the React Native recommendations below (Paper, Tamagui, gluestack) no longer apply to phones; the Electron renderer evaluation still does. Evaluate **React Aria for the Electron renderer + React Native Paper for native** (earlier public web evaluation revised by D146), with shared design tokens, icons and fonts, against **Tamagui** if sharing components adds value. shadcn/Radix is a web alternative when editable styled component source is preferred. Choose one coherent component/overlay system per platform instead of combining every attractive library. These are recommendations to test after readiness, not final stack decisions.
 
 | Candidate | Inspected license / useful capability | Limit to verify |
 |---|---|---|

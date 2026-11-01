@@ -54,7 +54,7 @@ Promotions are assumed to be gym-owned content (image/text/link), with basic bra
 
 ## Architecture and boundaries
 
-Recommended infrastructure approach: managed Next.js + Expo + Supabase. Compare alternatives and current costs in [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+Recommended infrastructure approach: managed Next.js + Expo + Supabase (Expo retired by D296; phones are native). Compare alternatives and current costs in [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
 
 ```mermaid
 flowchart LR

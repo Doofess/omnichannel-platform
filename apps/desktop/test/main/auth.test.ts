@@ -62,7 +62,7 @@ const card = (photoUrl: string | null = null) => ({
 type Handler = (req: { url: string; method: string; headers: Headers; body: unknown }) => Response | Promise<Response>;
 function fakeNetwork(routes: Record<string, Handler>) {
   const calls: { key: string; headers: Headers; body: unknown }[] = [];
-  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? 'GET';
     const path = url.replace(API, '').replace('/api/v1', '').split('?')[0];
