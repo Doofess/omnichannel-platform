@@ -174,7 +174,7 @@ export async function renderCard(store: ObjectStore, data: CardData, now: Date =
       { id: c.preview_id, object_path: c.preview_path, content_type: c.preview_type, byte_size: c.preview_size },
     );
   }
-  const refs = await toMediaRefs(store, toSign, now);
+  const { refs, complete } = await toMediaRefs(store, toSign, now);
 
   const certificates: Certificate[] = [];
   for (const c of data.certificates) {
@@ -204,6 +204,7 @@ export async function renderCard(store: ObjectStore, data: CardData, now: Date =
     social_links: row?.social_links ?? [],
     phone: data.phone === null ? null : { e164: data.phone, whatsapp_url: whatsappUrl(data.phone) },
     version: row?.version ?? 0,
+    media_complete: complete,
   };
   if (data.access.privileged) {
     card.phone_visible = row?.phone_visible ?? false;
@@ -272,7 +273,7 @@ export async function readTeam(tx: Tx, actor: ActorContext): Promise<TeamData> {
 }
 
 export async function renderTeam(store: ObjectStore, data: TeamData, now: Date = new Date()): Promise<TeamMember[]> {
-  const refs: Map<string, MediaRef> = await toMediaRefs(
+  const { refs }: { refs: Map<string, MediaRef> } = await toMediaRefs(
     store,
     data.rows.flatMap((r) => (r.photo === null ? [] : [r.photo])),
     now,

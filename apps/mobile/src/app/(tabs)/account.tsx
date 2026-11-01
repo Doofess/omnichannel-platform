@@ -1,9 +1,11 @@
 import type { ActingRole } from '@omni/api-client';
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../../auth/errors';
 import { useIdempotentCall, useSingleFlight } from '../../auth/useActions';
+import { useMyCard } from '../../cards/queries';
 import { useSignOutAction } from '../../auth/useSignOutAction';
 import { pilotBranchId } from '../../env';
 import { rolesAt } from '../../gate';
@@ -15,6 +17,7 @@ import { type ThemePreference, useTheme } from '../../theme/ThemeProvider';
 import { Banner } from '../../ui/Banner';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
+import { ListRow } from '../../ui/ListRow';
 import { Ltr } from '../../ui/Ltr';
 import { Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
@@ -35,6 +38,8 @@ export default function Account() {
   const acting = useActingRole();
   const call = useIdempotentCall();
   const { pending, run } = useSingleFlight();
+  const router = useRouter();
+  const myCard = useMyCard(pilotBranchId(), acting.role);
   const [error, setError] = useState<string | null>(null);
 
   // D197: the API records the verified phone; Supabase Auth holds none.
@@ -166,6 +171,14 @@ export default function Account() {
             ))}
           </View>
         </View>
+      ) : null}
+
+      {myCard.data ? (
+        <ListRow
+          title={t('account.myCard')}
+          onPress={() => router.push(`/branch/team/${myCard.data!.staff_id}`)}
+          testID="my-card"
+        />
       ) : null}
 
       <Button

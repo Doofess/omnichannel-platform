@@ -45,6 +45,13 @@ describe.each(['light', 'dark'] as const)('primary Button in %s', (scheme) => {
   });
 });
 
+it('Button keeps primary yellow fill with onAccent text', async () => {
+  await withTheme('light', <Button title="Go" onPress={() => {}} />);
+  const label = screen.getByText('Go') as unknown as Node;
+  expect(flat(label.props.style).color).toBe(tokens.light.onAccent);
+  expect(fillBehind(label)).toBe(tokens.light.accent);
+});
+
 it('never renders yellow text on a white or surface background (light theme)', async () => {
   await withTheme(
     'light',

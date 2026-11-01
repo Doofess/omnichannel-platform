@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   AdmissionResult,
   AuthConfiguration,
+  BranchInfo,
+  Certificate,
   DeskDecision,
   DeskRequestList,
   DeskRequestOpened,
@@ -15,7 +17,17 @@ import {
   PhoneVerified,
   Preferences,
   Problem,
+  StaffCard,
+  TeamMember,
+  UploadResult,
   type AdmissionCheckBody,
+  type BranchGalleryBody,
+  type BranchInfoBody,
+  type BranchLocationBody,
+  type CardBody,
+  type CertificateBody,
+  type CertificateDeleteBody,
+  type CertificatePatchBody,
   type DeskApproveBody,
   type DeskRequestBody,
   type InboxQuery,
@@ -25,6 +37,8 @@ import {
   type ProblemCode,
   type SignoutBody,
   type SignupProfileBody,
+  type UploadBody,
+  type VisibilityBody,
 } from '@omni/api-contract';
 import { newIdempotencyKey as defaultKey } from './idempotency.js';
 
@@ -175,6 +189,13 @@ export function createApiClient(o: ApiClientOptions) {
     one('POST', path, schema, { body, mutation: m, mutating: true, ...(role && { role }) });
 
   const inboxPath = (b: string, rest: string) => `/branches/${encodeURIComponent(b)}/me/notifications${rest}`;
+  const e = encodeURIComponent;
+  const cardPath = (b: string, s: string, rest = '') => `/branches/${e(b)}/staff/${e(s)}/card${rest}`;
+  const infoPath = (b: string, rest = '') => `/branches/${e(b)}/branch-info${rest}`;
+  const write = <S extends z.ZodType>(method: string, path: string, schema: S, body: unknown, role: ActingRole, m?: Mutation) =>
+    one(method, path, schema, { body, mutation: m, mutating: true, role });
+  const CardOnly = z.object({ card: StaffCard });
+  const BranchOnly = z.object({ branch: BranchInfo });
 
   return {
     authConfiguration: () => one('GET', '/auth/configuration', AuthConfiguration),
@@ -223,5 +244,54 @@ export function createApiClient(o: ApiClientOptions) {
       one('GET', inboxPath(branchId, `/${encodeURIComponent(id)}`), Notification, { role }),
     markNotificationRead: (branchId: string, role: ActingRole, id: string, m?: Mutation) =>
       post(inboxPath(branchId, `/${encodeURIComponent(id)}/read`), NotificationRead, undefined, m, role),
+
+    // Staff cards, the team list and the branch page (plan 16 routes; plan 17 screens). Each unwraps its envelope.
+    // The branch page is readable before sign-in, so publicBranch sends no acting role.
+    publicBranch: async (branchId: string): Promise<BranchInfo> =>
+      (await one('GET', `/public/branches/${e(branchId)}`, BranchOnly)).branch,
+    team: async (branchId: string, role: ActingRole): Promise<TeamMember[]> =>
+      ((await call('GET', `/branches/${e(branchId)}/team`, OkList(TeamMember), { role })) as OkList<TeamMember>).data,
+    card: async (branchId: string, staffId: string, role: ActingRole): Promise<StaffCard> =>
+      (await one('GET', cardPath(branchId, staffId), CardOnly, { role })).card,
+    myCard: async (branchId: string, role: ActingRole): Promise<StaffCard> =>
+      (await one('GET', `/branches/${e(branchId)}/me/card`, CardOnly, { role })).card,
+    saveCard: async (branchId: string, staffId: string, b: CardBody, role: ActingRole, m?: Mutation): Promise<StaffCard> =>
+      (await write('PATCH', cardPath(branchId, staffId), CardOnly, b, role, m)).card,
+    addCertificate: async (
+      branchId: string,
+      staffId: string,
+      b: CertificateBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<{ certificate: Certificate; card: StaffCard }> =>
+      write('POST', cardPath(branchId, staffId, '/certificates'), z.object({ certificate: Certificate, card: StaffCard }), b, role, m),
+    patchCertificate: async (
+      branchId: string,
+      staffId: string,
+      certificateId: string,
+      b: CertificatePatchBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<StaffCard> =>
+      (await write('PATCH', cardPath(branchId, staffId, `/certificates/${e(certificateId)}`), CardOnly, b, role, m)).card,
+    removeCertificate: async (
+      branchId: string,
+      staffId: string,
+      certificateId: string,
+      b: CertificateDeleteBody,
+      role: ActingRole,
+      m?: Mutation,
+    ): Promise<StaffCard> =>
+      (await write('POST', cardPath(branchId, staffId, `/certificates/${e(certificateId)}/remove`), CardOnly, b, role, m)).card,
+    setVisibility: async (branchId: string, staffId: string, b: VisibilityBody, role: ActingRole, m?: Mutation): Promise<StaffCard> =>
+      (await write('POST', cardPath(branchId, staffId, '/visibility'), CardOnly, b, role, m)).card,
+    reserveUpload: (branchId: string, b: UploadBody, role: ActingRole, m?: Mutation): Promise<UploadResult> =>
+      write('POST', `/branches/${e(branchId)}/media-uploads`, UploadResult, b, role, m),
+    saveBranchInfo: async (branchId: string, b: BranchInfoBody, role: ActingRole, m?: Mutation): Promise<BranchInfo> =>
+      (await write('PUT', infoPath(branchId), BranchOnly, b, role, m)).branch,
+    saveBranchLocation: async (branchId: string, b: BranchLocationBody, role: ActingRole, m?: Mutation): Promise<BranchInfo> =>
+      (await write('PUT', infoPath(branchId, '/location'), BranchOnly, b, role, m)).branch,
+    saveBranchGallery: async (branchId: string, b: BranchGalleryBody, role: ActingRole, m?: Mutation): Promise<BranchInfo> =>
+      (await write('PUT', infoPath(branchId, '/gallery'), BranchOnly, b, role, m)).branch,
   };
 }

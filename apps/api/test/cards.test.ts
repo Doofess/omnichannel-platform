@@ -530,6 +530,31 @@ describe('hiding (Review Focus 1)', () => {
   });
 });
 
+describe('GET /me/card (plan 17, ruling 1)', () => {
+  it('GET /me/card returns the owner view for a trainer acting as manager', async () => {
+    const t = await trainer();
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${t.staffId}, 'manager', true, true)`;
+    const saved = await patchCard(t, 'trainer', t.staffId, { bio: 'mine', expected_version: 0 });
+    expect(saved.status).toBe(200);
+    const res = await call(t, 'manager', 'GET', '/me/card');
+    expect(res.status).toBe(200);
+    const card = res.body['data'].card as Json;
+    expect(card.staff_id).toBe(t.staffId);
+    expect(card.phone_visible).toBeDefined();
+    expect(card.bio).toBe('mine');
+    // a trainer acting as trainer reads the same card
+    expect((await call(t, 'trainer', 'GET', '/me/card')).body['data'].card.staff_id).toBe(t.staffId);
+  });
+
+  it('GET /me/card is NOT_FOUND for a receptionist-only account and for a member', async () => {
+    expectProblem(await call(receptionist, 'receptionist', 'GET', '/me/card'), 404, 'NOT_FOUND');
+    expectProblem(await call(manager, 'manager', 'GET', '/me/card'), 404, 'NOT_FOUND');
+    expectProblem(await call(member, 'member', 'GET', '/me/card'), 404, 'NOT_FOUND');
+  });
+});
+
 describe('GET /team and a revoked grant (Review Focus 5)', () => {
   it('lists trainers and consultants by display name with roles and photo; not receptionists or managers', async () => {
     const t = await trainer();
@@ -622,6 +647,19 @@ describe('Storage unavailable for signed links (I1, I3)', () => {
     const healthy = await getCard(member, 'member', t.staffId);
     expect(healthy.body['data'].card.photo.url).toContain('memory://');
     expect(healthy.body['data'].card.certificates).toHaveLength(1);
+  });
+
+  it('card reports media_complete false when signing fails', async () => {
+    const t = await cardWithPhoto();
+    const res = await call(member, 'member', 'GET', cardPath(t.staffId), undefined, undefined, down.app);
+    expect(res.status).toBe(200);
+    expect(res.body['data'].card).toMatchObject({ photo: null, media_complete: false });
+    const healthy = await getCard(member, 'member', t.staffId);
+    expect(healthy.body['data'].card.media_complete).toBe(true);
+    // a card with no files is complete even when signing is down: nothing was left out
+    const bare = await trainer();
+    const none = await call(member, 'member', 'GET', cardPath(bare.staffId), undefined, undefined, down.app);
+    expect(none.body['data'].card.media_complete).toBe(true);
   });
 
   it('GET team answers 200 with the names and no photos when signing is down', async () => {

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 import { isRateLimited, retryAfter, useErrorText } from '../../auth/errors';
@@ -14,6 +15,7 @@ import { useCountdown } from '../../ui/useCountdown';
 /** S-03. The verified phone is not registered at the branch yet: wait, message the branch, or check again. */
 export default function Pending() {
   const { t } = useLocale();
+  const router = useRouter();
   const errorText = useErrorText();
   const checkAdmission = useAdmissionCheck();
   const admission = useLastAdmission();
@@ -57,6 +59,7 @@ export default function Pending() {
         disabled={countdown.running}
         testID="check-again"
       />
+      <Button title={t('branch.open')} variant="secondary" onPress={() => router.push('/branch-public')} testID="branch-link" />
       <Button
         title={t('account.signOut')}
         variant="secondary"

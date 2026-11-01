@@ -395,6 +395,41 @@ describe('PUT /branches/:branch_id/branch-info', () => {
   });
 });
 
+describe('PUT /branches/:branch_id/branch-info without background_media_id (plan 17, ruling 2)', () => {
+  it('PUT branch-info without background_media_id keeps the background', async () => {
+    const wb = await seedBranch();
+    const wm = (await seedStaffActor(wb, 'manager', { write: true })) as Manager;
+    const bg = await upload(wb, wm, 'branch_background');
+    expect((await put(wb, wm, 'manager', '', { ...INFO, background_media_id: bg.id, expected_version: 0 })).status).toBe(200);
+    const profile = (await profileOf(wb.branchId))['id'] as string;
+
+    const saved = await put(wb, wm, 'manager', '', { ...INFO, address_en: 'Changed Street 1', expected_version: 1 });
+    expect(saved.status).toBe(200);
+    expect(saved.body['data'].branch).toMatchObject({ address_en: 'Changed Street 1', version: 2 });
+    expect(saved.body['data'].branch.background.media_id).toBe(bg.id);
+    expect(await profileOf(wb.branchId)).toMatchObject({ version: 2, background: bg.id });
+    expect(await stateOf(bg.id)).toBe('attached');
+    // the audit rows name the background only as it was stored, and the omitted field did not change
+    const rows = await auditOf(profile, 'branch_info.update');
+    const last = rows[rows.length - 1]!;
+    expect(last['before_redacted'].background_media_id).toBe(bg.id);
+    expect(last['after_redacted'].background_media_id).toBe(bg.id);
+
+    // an explicit null still clears it
+    const cleared = await put(wb, wm, 'manager', '', { ...INFO, address_en: 'Changed Street 1', background_media_id: null, expected_version: 2 });
+    expect(cleared.body['data'].branch.background).toBeNull();
+    expect(await stateOf(bg.id)).toBe('retired');
+  });
+
+  it('omitting background_media_id on the first save creates the page with no background', async () => {
+    const wb = await seedBranch();
+    const wm = (await seedStaffActor(wb, 'manager', { write: true })) as Manager;
+    const created = await put(wb, wm, 'manager', '', { ...INFO, expected_version: 0 });
+    expect(created.status).toBe(200);
+    expect(created.body['data'].branch.background).toBeNull();
+  });
+});
+
 describe('PUT /branches/:branch_id/branch-info/gallery', () => {
   let gb: Branch;
   let gm: Manager;
@@ -524,6 +559,15 @@ describe('Storage unavailable for signed links (I1, I3)', () => {
     const healthy = await pub(`/branches/${pb.branchId}`);
     expect(healthy.body['data'].branch.background.url).toContain('memory://');
     expect(healthy.body['data'].branch.gallery).toHaveLength(1);
+  });
+
+  it('public branch reports media_complete false when signing fails', async () => {
+    const { pb } = await pageWithFiles();
+    const res = await pub(`/branches/${pb.branchId}`, { on: down.app });
+    expect(res.status).toBe(200);
+    expect(res.body['data'].branch).toMatchObject({ background: null, gallery: [], media_complete: false });
+    const healthy = await pub(`/branches/${pb.branchId}`);
+    expect(healthy.body['data'].branch.media_complete).toBe(true);
   });
 
   it('an address edit succeeds when signing is down: saved, version bumped', async () => {

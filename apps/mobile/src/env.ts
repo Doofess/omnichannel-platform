@@ -25,5 +25,8 @@ export const pilotBranchId = () =>
 
 // Native sign-in needs a store-registered client (Google OAuth client, Apple capability). None exists in the
 // foundation plan, so these read an optional `extra` flag that nothing sets; a later plan turns them on per build.
+// True when the build carries a Google Maps key, so the Android pin picker can draw its map. Set in app.config.ts.
+export const mapsPickerAvailable = (): boolean => (extra() as Record<string, unknown>).mapsPickerAvailable === true;
+
 export const googleSignInEnabled = (): boolean => extra().googleSignInEnabled === 'true';
 export const appleSignInEnabled = (): boolean => extra().appleSignInEnabled === 'true';

@@ -6,11 +6,14 @@ import RootLayout from '../../src/app/_layout';
 import Account from '../../src/app/(tabs)/account';
 import TabsLayout from '../../src/app/(tabs)/_layout';
 import Home from '../../src/app/(tabs)/home';
+import BranchLayout from '../../src/app/(tabs)/branch/_layout';
+import BranchIndex from '../../src/app/(tabs)/branch/index';
 import InboxLayout from '../../src/app/(tabs)/inbox/_layout';
 import Inbox from '../../src/app/(tabs)/inbox/index';
 import InboxItem from '../../src/app/(tabs)/inbox/[id]';
 import { he } from '../screens/helpers';
 import { mockApi, resetMocks } from '../screens/mocks';
+import { branchInfo } from '../branch/fixtures';
 import { memberMe, memberTrainerMe, note, page } from './fixtures';
 
 jest.mock('../../src/i18n/reload', () => ({ reloadApp: jest.fn(async () => {}) }));
@@ -20,6 +23,10 @@ jest.mock('../../src/session/api', () => ({
   useApi: () => require('../screens/mocks').mockApi,
   newIdempotencyKey: () => require('../screens/mocks').nextKey(),
 }));
+jest.mock('expo-image', () => {
+  const { View } = require('react-native');
+  return { Image: (props: object) => <View {...props} /> };
+});
 jest.mock('../../src/env', () => require('../screens/mocks').envMock);
 
 const routes = {
@@ -29,6 +36,8 @@ const routes = {
   '(tabs)/_layout': TabsLayout,
   '(tabs)/home': Home,
   '(tabs)/account': Account,
+  '(tabs)/branch/_layout': BranchLayout,
+  '(tabs)/branch/index': BranchIndex,
   '(tabs)/inbox/_layout': InboxLayout,
   '(tabs)/inbox/index': Inbox,
   '(tabs)/inbox/[id]': InboxItem,
@@ -55,6 +64,14 @@ it('tabs: the gate lands on home with the role placeholder, and the active tab c
   expect(screen.getByText(he('tabs.inbox'))).toBeTruthy();
   // The tabs are labels only: React Navigation's missing-icon placeholder must not render (it shows as a box).
   expect(screen.queryAllByText(String.fromCodePoint(0x23f7))).toHaveLength(0);
+});
+
+it('tab bar renders a GlassSurface background', async () => {
+  mockApi.me.mockResolvedValue(memberMe);
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  expect(screen.getByTestId('glass-surface')).toBeTruthy();
 });
 
 it('tabs: an English account on a Hebrew device keeps the layout left-to-right', async () => {
@@ -97,4 +114,15 @@ it('tabs: choosing the trainer role keeps the user on the app (D202)', async () 
   await waitFor(() => expect(AsyncStorage.getItem('acting-role')).resolves.toBe('trainer'));
   expect(screen).toHavePathname('/account');
   expect(await AsyncStorage.getItem('acting-role')).toBe('trainer');
+});
+
+it('four tabs in order home, branch, inbox, account', async () => {
+  mockApi.me.mockResolvedValue(memberMe);
+  mockApi.publicBranch.mockResolvedValue(branchInfo());
+  mockApi.team.mockResolvedValue([]);
+  renderRouter(routes, { initialUrl: '/' });
+  jest.useRealTimers();
+  await waitFor(() => expect(screen).toHavePathname('/home'));
+  const labels = screen.getAllByTestId(/^tab-(home|branch|inbox|account)$/).map((n) => n.props.testID);
+  expect(labels).toEqual(['tab-home', 'tab-branch', 'tab-inbox', 'tab-account']);
 });

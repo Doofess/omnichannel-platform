@@ -252,4 +252,204 @@ describe('api client', () => {
       expect(vi.getTimerCount()).toBe(0);
     });
   });
+
+  describe('card and branch page calls (plan 17)', () => {
+    const media = { media_id: 'm1', url: 'https://x/y', expires_at: '2026-10-25T00:15:00Z', content_type: 'image/png', byte_size: 5 };
+    const card = {
+      staff_id: 's1',
+      display_name: 'Dana',
+      roles: ['trainer'],
+      bio: null,
+      photo: media,
+      background: null,
+      certificates: [],
+      social_links: [],
+      phone: null,
+      version: 2,
+      media_complete: true,
+    };
+    const day = {
+      local_date: '2026-10-25',
+      weekday: 0,
+      closed: false,
+      windows: [{ local_start: '06:00', local_end: '23:00' }],
+      special: false,
+    };
+    const branch = {
+      branch_id: 'b1',
+      name_he: 'a',
+      name_en: 'a',
+      address_he: 'x',
+      address_en: 'x',
+      location: null,
+      map_links: null,
+      phones: { reception: null, customer_service: null, whatsapp: null },
+      whatsapp_url: null,
+      background: null,
+      gallery: [],
+      hours: { timezone: 'Asia/Jerusalem', days: [day] },
+      version: 3,
+      media_complete: true,
+    };
+    const certificate = { id: 'c1', title: 'T', file: media, preview: media, position: 1, version: 1 };
+    const teamMember = { staff_id: 's1', display_name: 'Dana', roles: ['trainer'], photo: null };
+    const page = { next_cursor: null, has_more: false, as_of: 'a' };
+    const KEY = /^[0-9a-f]{32}$/;
+
+    const read = async (call: (c: ReturnType<typeof createApiClient>) => Promise<unknown>, data: unknown, list = false) => {
+      const { client, calls } = setup(() => json(list ? { data, page, request_id: 'r' } : { data, request_id: 'r' }));
+      const out = await call(client);
+      const h = headers(calls[0]!);
+      return { out, call: calls[0]!, role: h.get('x-acting-role'), key: h.get('idempotency-key') };
+    };
+
+    it('publicBranch is GET /public/branches/:id with no acting role and no key, and unwraps the branch', async () => {
+      const r = await read((c) => c.publicBranch('b1'), { branch });
+      expect(r.call.init.method).toBe('GET');
+      expect(r.call.url).toBe('http://x:1/api/v1/public/branches/b1');
+      expect(r.role).toBeNull();
+      expect(r.key).toBeNull();
+      expect(r.out).toEqual(branch);
+    });
+
+    it('team is GET /branches/:id/team with the role, and unwraps the list', async () => {
+      const r = await read((c) => c.team('b1', 'member'), [teamMember], true);
+      expect(r.call.init.method).toBe('GET');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/team');
+      expect(r.role).toBe('member');
+      expect(r.key).toBeNull();
+      expect(r.out).toEqual([teamMember]);
+    });
+
+    it('card is GET /branches/:id/staff/:staff/card and unwraps the card', async () => {
+      const r = await read((c) => c.card('b1', 's1', 'manager'), { card });
+      expect(r.call.init.method).toBe('GET');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/staff/s1/card');
+      expect(r.role).toBe('manager');
+      expect(r.key).toBeNull();
+      expect(r.out).toEqual(card);
+    });
+
+    it('myCard is GET /branches/:id/me/card', async () => {
+      const r = await read((c) => c.myCard('b1', 'trainer'), { card });
+      expect(r.call.init.method).toBe('GET');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/me/card');
+      expect(r.role).toBe('trainer');
+      expect(r.key).toBeNull();
+      expect(r.out).toEqual(card);
+    });
+
+    it('saveCard is PATCH .../card with the body, the role and a key (the given one when passed)', async () => {
+      const body = { bio: 'hi', expected_version: 2 };
+      const r = await read((c) => c.saveCard('b1', 's1', body, 'trainer', { idempotencyKey: 'k'.repeat(20) }), { card });
+      expect(r.call.init.method).toBe('PATCH');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/staff/s1/card');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('trainer');
+      expect(r.key).toBe('k'.repeat(20));
+      expect(r.out).toEqual(card);
+    });
+
+    it('addCertificate is POST .../certificates and returns the certificate with the card', async () => {
+      const body = { title: 'T', file_media_id: 'f', preview_media_id: 'p' };
+      const r = await read((c) => c.addCertificate('b1', 's1', body, 'trainer'), { certificate, card });
+      expect(r.call.init.method).toBe('POST');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/staff/s1/card/certificates');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('trainer');
+      expect(r.key).toMatch(KEY);
+      expect(r.out).toEqual({ certificate, card });
+    });
+
+    it('patchCertificate is PATCH .../certificates/:id and unwraps the card', async () => {
+      const body = { title: 'New', expected_version: 1 };
+      const r = await read((c) => c.patchCertificate('b1', 's1', 'c1', body, 'manager'), { card });
+      expect(r.call.init.method).toBe('PATCH');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/staff/s1/card/certificates/c1');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('manager');
+      expect(r.key).toMatch(KEY);
+      expect(r.out).toEqual(card);
+    });
+
+    it('removeCertificate is POST .../certificates/:id/remove and unwraps the card', async () => {
+      const body = { expected_version: 1, reason: 'wrong file' };
+      const r = await read((c) => c.removeCertificate('b1', 's1', 'c1', body, 'manager'), { card });
+      expect(r.call.init.method).toBe('POST');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/staff/s1/card/certificates/c1/remove');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('manager');
+      expect(r.key).toMatch(KEY);
+      expect(r.out).toEqual(card);
+    });
+
+    it('setVisibility is POST .../visibility and unwraps the card', async () => {
+      const body = { target: 'photo' as const, hidden: true, reason: 'blurry', expected_version: 2 };
+      const r = await read((c) => c.setVisibility('b1', 's1', body, 'manager'), { card });
+      expect(r.call.init.method).toBe('POST');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/staff/s1/card/visibility');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('manager');
+      expect(r.key).toMatch(KEY);
+      expect(r.out).toEqual(card);
+    });
+
+    it('reserveUpload is POST /branches/:id/media-uploads and returns the upload', async () => {
+      const body = { purpose: 'staff_photo' as const, content_type: 'image/png' as const, byte_size: 100 };
+      const upload = { media_id: 'm9', upload_url: 'https://up/x', expires_at: '2026-10-25T00:15:00Z' };
+      const r = await read((c) => c.reserveUpload('b1', body, 'trainer'), upload);
+      expect(r.call.init.method).toBe('POST');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/media-uploads');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('trainer');
+      expect(r.key).toMatch(KEY);
+      expect(r.out).toEqual(upload);
+    });
+
+    it('saveBranchInfo is PUT .../branch-info; an omitted background_media_id stays off the wire', async () => {
+      const body = {
+        address_he: 'x',
+        address_en: 'x',
+        reception_phone_e164: null,
+        customer_service_phone_e164: null,
+        whatsapp_phone_e164: '+972500000009',
+        expected_version: 3,
+      };
+      const r = await read((c) => c.saveBranchInfo('b1', body, 'manager', { idempotencyKey: 'k'.repeat(20) }), { branch });
+      expect(r.call.init.method).toBe('PUT');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/branch-info');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('manager');
+      expect(r.key).toBe('k'.repeat(20));
+      expect(r.out).toEqual(branch);
+    });
+
+    it('saveBranchLocation is PUT .../branch-info/location and unwraps the branch', async () => {
+      const body = { location: { lat: 32.07, lng: 34.78 }, expected_version: 3 };
+      const r = await read((c) => c.saveBranchLocation('b1', body, 'manager'), { branch });
+      expect(r.call.init.method).toBe('PUT');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/branch-info/location');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('manager');
+      expect(r.key).toMatch(KEY);
+      expect(r.out).toEqual(branch);
+    });
+
+    it('saveBranchGallery is PUT .../branch-info/gallery and unwraps the branch', async () => {
+      const body = { media_ids: ['3f2c1d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f'], expected_version: 3 };
+      const r = await read((c) => c.saveBranchGallery('b1', body, 'manager'), { branch });
+      expect(r.call.init.method).toBe('PUT');
+      expect(r.call.url).toBe('http://x:1/api/v1/branches/b1/branch-info/gallery');
+      expect(JSON.parse(String(r.call.init.body))).toEqual(body);
+      expect(r.role).toBe('manager');
+      expect(r.key).toMatch(KEY);
+      expect(r.out).toEqual(branch);
+    });
+
+    it('a card from an older server without media_complete reads as complete', async () => {
+      const { media_complete: _drop, ...older } = card;
+      const r = await read((c) => c.card('b1', 's1', 'member'), { card: older });
+      expect((r.out as { media_complete: boolean }).media_complete).toBe(true);
+    });
+  });
 });

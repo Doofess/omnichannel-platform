@@ -720,3 +720,35 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** PR with auto-merge; after merge remove worktree C:\dev\omni-wt-plan16 and the branch.
 
 **Branch:** `feat/profile-cards-branch-page`, pushed for the PR.
+
+## 2026-10-25 — Claude: plan 17 built (card and branch screens)
+
+**Changed:** `apps/mobile/src/branch/*` (branch page, hours week, contacts, map buttons, gallery, team list, the three branch editors via `EditShell`/`useBranchSave`), `apps/mobile/src/maps/*` (`PinPicker` with `react-native-maps`, Maps link parser), `apps/mobile/src/cards/*` (card view, brand links, certificate tiles, card and certificate editors, visibility sheet, `useCardSave`), `apps/mobile/src/media/*`, `apps/mobile/src/pdf/*` and `scripts/build-pdfjs.mjs` (pdf.js engine and viewer), `apps/mobile/src/ui/*` (glass surfaces and headers, `Pressable3D`, `BrandIcon` and generated icons, image viewer), `apps/mobile/src/theme/*`, `apps/mobile/src/app/**` (Branch tab routes, card, card-edit, visibility, certificate and public branch routes), `packages/strings`, API additions in `apps/api/src/{cards,branch-info,media,routes}` with tests (own-card route, `media_complete`, saving branch details keeps the background) and the matching `api-client` methods, `apps/mobile/package.json` (`react-native-svg` 15.16.0, `react-native-maps` 1.29.11, `simple-icons` dev), `apps/mobile/.env.op` (Maps key reference only), tests under `apps/mobile/test/`, `apps/mobile/README.md`, `docs/FRONTEND_PLAN.md`, `docs/pilot/LAUNCH_READINESS.md` (O20-O24), `docs/STATUS.md`, the plan, `FILE_MANIFEST.json`.
+
+**Decision source:** D232/D233 are the user's answers of 2026-10-25; D211 glass is the user's earlier decision. The implementation rulings are Claude's, not user-confirmed, and are listed in the PR body.
+
+**Walkthrough (Android emulator, local stack, `VERIFY_MODE=dev`, `STORAGE_MODE=supabase`, synthetic users, images and PDFs):** branch page before sign-in PASS; Branch tab as active member, inactive member, trainer and manager PASS; trainer photo, background, JPEG certificate and 2-page PDF certificate PASS; PDF viewer shows both pages PASS; manager hides the photo with a reason (card v5, marked "מוסתר") PASS, with member redaction covered by the API tests; manager gallery add, reorder and save PASS; pin long-press drag fills 32.072922, 34.788432, and Check in Maps, Google Maps and Waze open at the pin PASS; dark, light, English LTR and animations off PASS. **iOS not run** (no Mac; O21). Three bugs found and fixed test-first: bare `<Ltr>` text black on dark, glass header title dark on dark, and an Android SIGSEGV when a glass button blurred its own screen. A Save "ignoring taps" turned out to be the dev-only LogBox toast covering the button (README note).
+
+**Verification:** full gate exit 0 at 46e1457 (after the walkthrough fixes; this commit adds docs only): typecheck ok, db 861, api 1146 + 3 skipped, domain 330, mobile 38 suites / 250 tests, hooks 191 fail 0.
+
+**Open:** CI cannot run until Actions minutes reset on 2026-11-01. Merge #29 first, then retarget this PR to `main`. Restrict the Google Maps key (O20). iOS checks on a Mac (O21). TikTok/X guidelines (O22). LinkedIn mark (O23). Fresh native build for release (O24). Deferred minors are in the PR body. Pre-existing: a signed-in launch while offline shows a blank index screen.
+
+**Next:** whole-branch Opus review and its fix pass, then the stacked PR.
+
+**Branch:** `feat/card-branch-screens` (worktree C:\dev\omni-wt-plan17), stacked on `feat/profile-cards-branch-page`, pushed.
+
+## 2026-10-25 — Claude: plan 17 final review and fixes
+
+**Changed:** `apps/mobile/src/cards/{VisibilitySheet.tsx,queries.ts,useCardSave.ts}`, `apps/mobile/src/app/(tabs)/branch/{team,card-edit}/[staffId].tsx`, tests in `apps/mobile/test/cards/`, the plan.
+
+**Decision source:** fixes for an Opus whole-branch review (1 Critical, 2 Important, 7 Minor). Claude's rulings and the deferred minors are listed in the plan 17 PR body.
+
+**Fixes:** hiding or unhiding a certificate sends the certificate's own version (it always failed with VERSION_CONFLICT before), and a conflict retry starts from the refetched card; card, team and own-card queries key on the acting role, so a manager who is also a trainer never sees the other role's privacy view after switching; a failed own-card check shows a retry instead of guessing the manager view or editor mode.
+
+**Verification:** full gate exit 0 at 46efb51: typecheck ok, db 861, api 1146 + 3 skipped, domain 330, mobile 38 suites / 254 tests, hooks 191 fail 0. Hiding a certificate was not rerun on the emulator (unit tests against the server's rule only).
+
+**Open:** as in the previous entry, plus hiding a certificate on a device during the next walkthrough.
+
+**Next:** stacked PR against `feat/profile-cards-branch-page`; after 2026-11-01, CI on #29, merge, retarget this PR to `main`.
+
+**Branch:** `feat/card-branch-screens` (worktree C:\dev\omni-wt-plan17), pushed.

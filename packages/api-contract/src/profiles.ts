@@ -95,6 +95,8 @@ export const StaffCard = z.object({
   social_links: z.array(SocialLink),
   phone: CardPhone.nullable(),
   version: z.number().int(),
+  /** False when Storage could not sign some files: editors then lock their photo and file controls (plan 17, ruling 2). */
+  media_complete: z.boolean().default(true),
   phone_visible: z.boolean().optional(),
   hidden: z.boolean().optional(),
   photo_hidden: z.boolean().optional(),
@@ -197,17 +199,22 @@ export const BranchInfo = z.object({
   gallery: z.array(MediaRef),
   hours: z.object({ timezone: z.literal('Asia/Jerusalem'), days: z.array(HoursDay) }),
   version: z.number().int(),
+  /** False when Storage could not sign some files; the editor then locks the background and gallery (plan 17, ruling 2). */
+  media_complete: z.boolean().default(true),
 });
 export type BranchInfo = z.output<typeof BranchInfo>;
 
-/** A manager saves address, the three numbers and the background; `expected_version: 0` creates the page. */
+/**
+ * A manager saves address, the three numbers and the background; `expected_version: 0` creates the page. Leaving
+ * `background_media_id` out keeps the stored background; `null` removes it.
+ */
 export const BranchInfoBody = z.strictObject({
   address_he: z.string().trim().min(1).max(300),
   address_en: z.string().trim().min(1).max(300),
   reception_phone_e164: PHONE.nullable(),
   customer_service_phone_e164: PHONE.nullable(),
   whatsapp_phone_e164: PHONE.nullable(),
-  background_media_id: z.guid().nullable(),
+  background_media_id: z.guid().nullable().optional(),
   expected_version: VERSION,
 });
 export type BranchInfoBody = z.output<typeof BranchInfoBody>;

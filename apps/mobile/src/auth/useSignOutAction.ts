@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { newIdempotencyKey, useApi } from '../session/api';
 import { useSession } from '../session/SessionProvider';
 import { useSingleFlight } from './useActions';
@@ -19,6 +20,8 @@ export function useSignOutAction(): { pending: boolean; signOut: () => Promise<v
         } catch {
           // The server may be unreachable or already have ended the session; this device signs out either way.
         }
+        // Pictures of staff cards and the branch page must not outlive the session on a shared device.
+        await Promise.allSettled([Image.clearDiskCache(), Image.clearMemoryCache()]);
         await signOut();
       }),
   };

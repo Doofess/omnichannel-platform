@@ -3,6 +3,11 @@ import SignIn from '../../src/app/(auth)/sign-in';
 import { he, isolated, renderScreen } from './helpers';
 import { mockApi, mockSupabase, resetMocks } from './mocks';
 
+const mockRouterPush = jest.fn();
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: mockRouterPush, back: jest.fn() }),
+}));
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'he' }] }));
 jest.mock('../../src/session/supabase', () => ({ supabase: require('./mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
@@ -17,6 +22,12 @@ async function fill(email: string, password: string) {
   await fireEvent.changeText(screen.getByTestId('email'), email);
   await fireEvent.changeText(screen.getByTestId('password'), password);
 }
+
+it('branch link navigates to /branch-public', async () => {
+  await renderScreen(<SignIn />, null);
+  await fireEvent.press(screen.getByText(he('branch.open')));
+  expect(mockRouterPush).toHaveBeenCalledWith('/branch-public');
+});
 
 it('a valid email and password call signInWithPassword once', async () => {
   mockSupabase.auth.signInWithPassword.mockResolvedValue({ data: { session: {} }, error: null });

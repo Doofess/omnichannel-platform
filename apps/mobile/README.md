@@ -17,6 +17,10 @@ Copy `.env.example` to `.env.local` (gitignored). The app only ever holds the Su
 3. Start the emulator, then from this folder run `APP_VARIANT=development npx expo run:android`. This generates `android/` (gitignored, never committed).
 4. Local Supabase and the API must be running on the host (`pnpm db:start`).
 
+## Map pin picker (Android)
+
+The branch-page editor places the map pin with Google Maps on Android, which needs an API key. The key lives only in 1Password; `.env.op` holds its `op://` reference. Build with `op run --env-file .env.op -- npx expo run:android` (add `APP_VARIANT=development` as above). Without the key the build still works, but the pin picker is hidden on Android; pasting a Google Maps link and entering latitude/longitude keep working. iOS uses Apple Maps and needs no key.
+
 ## Local walkthrough
 
 The local stack only; no cloud resources.
@@ -51,4 +55,7 @@ The local stack only; no cloud resources.
 - Metro resolution: the shared packages import siblings as `./x.js` pointing at `./x.ts`. `metro.config.js` retries those as `.ts`/`.tsx`. Workspace packages resolve under pnpm's isolated install, so `nodeLinker: hoisted` was not needed.
 - `@react-native-async-storage/async-storage` is pinned to 2.2.0, the version Expo SDK 58 bundles.
 - Direction: Hebrew is RTL. A change of direction needs one app reload (`src/i18n/reload.ts`).
+- Emulator offline: if the emulator cannot resolve hosts (`unknown host google.com`), NetInfo reports offline, React Query pauses and a signed-in launch stays on a blank index screen. Start the emulator with `-dns-server 8.8.8.8,1.1.1.1 -no-snapshot-load`.
+- Install failure: if `expo run:android` builds but its install step fails with adb exit `0xC0000142`, install the APK yourself with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+- Dev toast: opening the system photo or file picker drops the Metro socket and raises a LogBox toast ("Cannot connect to Expo CLI") at the bottom of the screen. It swallows taps on buttons under it, such as the card editor's Save. Dismiss it before pressing. Release builds have no LogBox.
 - Account deletion (S-06) is not in this plan: the API has no route for it yet. Sign-out ends the server session and clears this device.

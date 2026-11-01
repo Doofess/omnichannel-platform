@@ -34,6 +34,19 @@ export const mockApi = {
   markNotificationRead: jest.fn(),
   patchPreferences: jest.fn(),
   signOut: jest.fn(),
+  publicBranch: jest.fn(),
+  team: jest.fn(),
+  card: jest.fn(),
+  myCard: jest.fn(),
+  saveCard: jest.fn(),
+  addCertificate: jest.fn(),
+  patchCertificate: jest.fn(),
+  removeCertificate: jest.fn(),
+  setVisibility: jest.fn(),
+  reserveUpload: jest.fn(),
+  saveBranchInfo: jest.fn(),
+  saveBranchLocation: jest.fn(),
+  saveBranchGallery: jest.fn(),
 };
 
 let keyCounter = 0;

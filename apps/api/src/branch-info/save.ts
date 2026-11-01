@@ -104,9 +104,10 @@ const infoFields = (p: Profile, whatsapp: string | null) => ({
 /** Looks at the new background (before the write transaction). */
 export async function prepareInfo(tx: Tx, actor: ActorContext, store: ObjectStore, body: BranchInfoBody): Promise<Prepared> {
   await requireManager(tx, actor);
-  const next = body.background_media_id === null ? null : lower(body.background_media_id);
+  if (body.background_media_id === undefined || body.background_media_id === null) return { bytes: new Map() };
+  const next = lower(body.background_media_id);
   const current = await profileRow(tx, actor, false);
-  if (next === null || next === (current?.background ?? null)) return { bytes: new Map() };
+  if (next === (current?.background ?? null)) return { bytes: new Map() };
   return prepareMedia(tx, actor, store, [{ id: next, purpose: 'branch_background' }]);
 }
 
@@ -129,7 +130,13 @@ export async function saveInfo(
   const whatsapp = body.whatsapp_phone_e164;
   if (whatsapp === null) throw new DomainError('INVALID_REQUEST'); // the route rejects it first, with a field error
   const wasWhatsapp = await branchWhatsapp(tx, actor);
-  const nextBackground = body.background_media_id === null ? null : lower(body.background_media_id);
+  // an omitted background keeps the stored one (plan 17, ruling 2); null removes it
+  const nextBackground =
+    body.background_media_id === undefined
+      ? (current?.background ?? null)
+      : body.background_media_id === null
+        ? null
+        : lower(body.background_media_id);
 
   const next = {
     address_he: body.address_he,

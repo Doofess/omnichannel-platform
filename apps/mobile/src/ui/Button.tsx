@@ -1,5 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text as RNText } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text as RNText } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
+import { useDepth } from './Card';
+import { Pressable3D } from './Pressable3D';
 
 export type ButtonProps = {
   title: string;
@@ -10,8 +12,16 @@ export type ButtonProps = {
   testID?: string;
 };
 
-export function Button({ title, onPress, variant = 'primary', disabled = false, loading = false, testID }: ButtonProps) {
+export function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  disabled = false,
+  loading = false,
+  testID,
+}: ButtonProps) {
   const { colors } = useTheme();
+  const depth = useDepth();
   const blocked = disabled || loading;
   const look =
     variant === 'primary'
@@ -20,7 +30,7 @@ export function Button({ title, onPress, variant = 'primary', disabled = false, 
         ? { bg: colors.bg, fg: colors.danger, border: colors.danger }
         : { bg: colors.bg, fg: colors.text, border: colors.border };
   return (
-    <Pressable
+    <Pressable3D
       testID={testID}
       accessibilityRole="button"
       // Without an explicit label Android keeps announcing "busy" after loading ends.
@@ -30,14 +40,14 @@ export function Button({ title, onPress, variant = 'primary', disabled = false, 
       onPress={() => {
         if (!blocked) onPress();
       }}
-      style={[styles.base, { backgroundColor: look.bg, borderColor: look.border }, blocked && styles.blocked]}
+      style={[styles.base, { backgroundColor: look.bg, borderColor: look.border }, depth, blocked && styles.blocked]}
     >
       {loading ? (
         <ActivityIndicator color={look.fg} />
       ) : (
         <RNText style={[styles.label, { color: look.fg }]}>{title}</RNText>
       )}
-    </Pressable>
+    </Pressable3D>
   );
 }
 

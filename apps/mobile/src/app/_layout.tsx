@@ -2,6 +2,7 @@ import { Redirect, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
@@ -11,6 +12,7 @@ import { reloadApp } from '../i18n/reload';
 import { SessionProvider, useActingRole, useMe, useSession } from '../session/SessionProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { Button } from '../ui/Button';
+import { useGlassHeaderOptions } from '../ui/GlassHeader';
 import { Text } from '../ui/Text';
 
 /** Sends the user to the screen the session state calls for, whenever they are somewhere else. */
@@ -43,6 +45,30 @@ function GateRedirect() {
   return <Redirect href={target} />;
 }
 
+/** The stack: the branch page keeps a floating glass header with a back button; every other screen has none. */
+function AppStack() {
+  const { t } = useLocale();
+  const glass = useGlassHeaderOptions();
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="branch-public"
+        options={{
+          ...glass,
+          title: t('branch.title'),
+        }}
+      />
+      <Stack.Screen
+        name="certificate/[staffId]/[certificateId]"
+        options={{
+          ...glass,
+          title: t('certificate.title'),
+        }}
+      />
+    </Stack>
+  );
+}
+
 function Shell() {
   const { name } = useTheme();
   const { session, ready } = useSession();
@@ -55,7 +81,7 @@ function Shell() {
   return (
     <LocaleProvider me={me.data ?? null}>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }} />
+      <AppStack />
       <GateRedirect />
     </LocaleProvider>
   );
@@ -63,16 +89,19 @@ function Shell() {
 
 export default function RootLayout() {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <SessionProvider>
-          <Shell />
-        </SessionProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <SessionProvider>
+            <Shell />
+          </SessionProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   retry: { alignItems: 'stretch', justifyContent: 'center', gap: 16, padding: 24 },
 });

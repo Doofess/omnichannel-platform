@@ -99,6 +99,20 @@ Pilot notifications: Members receive reminders 24 h and 2 h before an appointmen
 
 Pilot navigation adds Book trainer to member appointments, My availability for trainers/consultants, and member count/assignment forms for consultants/managers. Broader navigation/layout sketches above include deferred features and are not pilot tabs. Member detail uses “Message your trainer”/branch contact; the common branch map placement remains open separately.
 
+## Phone card and branch screens (plan 17) — D207, D208, D211, D232, D233
+
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146); iOS has not been run on a device yet.
+
+- **Tabs:** home, branch, inbox, account. The glass tab bar and stack headers are floating parts; lists and cards stay solid.
+- **Public branch page:** `/branch-public`, reachable from the sign-in and pending screens before sign-in. The gate never redirects away from it, even for a signed-in user.
+- **Branch tab:** branch page with background and address; the Sunday-to-Saturday hours week with today marked ("היום"), closed days ("סגור") and special dates (icon and "שעות מיוחדות"); call, WhatsApp and map buttons (Google Maps and Waze on both platforms, Apple Maps on iOS only, shown only when map links exist); a gallery with a zoom viewer; a team list that uses impersonal role words.
+- **Staff card view:** hero, photo and background, bio, call and WhatsApp buttons only when the owner shows the phone, social links as brand logos (a logo is drawn in its brand colour only at 3:1 contrast or more, else in text colour; LinkedIn shows a generic link icon until its official mark is obtained), certificate tiles, and an in-app PDF viewer built on pdf.js in a web view (D233). The owner and managers see hidden items with an eye-off icon and the word "מוסתר".
+- **Card editor:** trainers and consultants edit their own card (owner mode); managers edit any card (manager mode) and give a reason of 1–500 characters. The phone switch is owner-only; a manager sees it only while it is on and can only turn it off. Photos are resized on the device. Certificates move with up and down buttons, and removal asks for confirmation.
+- **Manager visibility sheet:** hide or show the card, photo, background and each certificate, with a reason.
+- **Branch editor (managers):** addresses, phones, background, gallery of up to 8 photos, and the map pin. The pin picker is a draggable marker on Google Maps on Android when the key is built in, and on Apple Maps on iOS. Without the key, a manager pastes a maps link or types latitude and longitude.
+- **Glass and depth (D211):** shared UI components (`GlassSurface`, `GlassHeader`, `Pressable3D`). "Reduce transparency" swaps glass for a solid surface; "reduce motion" turns off press and transition animation. State never relies on colour alone.
+- **Writes:** every save sends the last read `expected_version`; a conflict refetches and keeps the user's unsaved input. Editors disable photo controls while storage is unavailable (`media_complete` false).
+
 ## Responsive, RTL and accessibility design requirements proposed for review
 
 - Use desktop space for multi-column calendars/tables and split detail views. On phones, default to single-column lists/day views, full-screen forms and explicit week/day controls. Large roster grids may offer scrolling as an alternate view, but basic editing must not require it.

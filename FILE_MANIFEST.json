@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 96606,
-      "sha256": "903d9931b3ea01489f505b13f8466f9f4633840721bf4bf44551e02f62ae72c2"
+      "bytes": 98746,
+      "sha256": "1a32ad0745715cf4ee233f76bd6904046684aad39317385a0dfa2e8871ddf8a4"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 25187,
-      "sha256": "1ab886d44a4f3d24adc14a221533a16c2331ab4c1f057cba6c764a57c462e798"
+      "bytes": 27830,
+      "sha256": "41e41d511ee19444d32a972a2deba302adf50f28c0d898d3941ee0a06e977233"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 60970,
-      "sha256": "2f2273fcbd81f1ae2ab8a026bd76042e724b0bdaa6f83462e6a42fabf9aae054"
+      "bytes": 62226,
+      "sha256": "b3b662ddfe97e3ae48103fd40fbcfce2f14724603cdc2a14d7ce661c46d1443d"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 34938,
-      "sha256": "dd1ec426dc03430fca8a61ea2bcc7851a52ef2c80bc96fba7faa36b54327fdfc"
+      "bytes": 35628,
+      "sha256": "59331cef1a9235fdfa3b1f5f1c524d0823f3061d50db2bbceec2c66a1535d264"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 118614,
-      "sha256": "6eaffd43a3a180d1b238561d82a9af277a39f8ace11a61671bc7afa350b83e0b"
+      "bytes": 123363,
+      "sha256": "22dc39f34aca277539a7a812af5f894918c51422bea952b0ba4b63465d275698"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -830,8 +830,8 @@
     },
     {
       "path": "packages/booking-domain/package.json",
-      "bytes": 203,
-      "sha256": "b08d8aed83b0ce4d5d14484eb039a635dc33865490817d943790f98a5233328a"
+      "bytes": 240,
+      "sha256": "fdc5ddd01a06d252e3d20e348c588b9d95371f7bcddb087ebc1552cc8a43ed5c"
     },
     {
       "path": "packages/booking-domain/src/availability-edit.ts",
@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 497952,
-      "sha256": "612901a985c014bb87e98af836f2e5562b227ef452888b4a86e06f47b8b52761"
+      "bytes": 492961,
+      "sha256": "46cecb9b705e8c4820c0425b175dc0dee61831633c55d82a5e53ce55cd81b4fe"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -1475,8 +1475,8 @@
     },
     {
       "path": "apps/mobile/.env.example",
-      "bytes": 422,
-      "sha256": "975325321aa7079287a3e14e805f61a189e26980275e2e1aad9e39908b7c1bdd"
+      "bytes": 559,
+      "sha256": "03ba5c27f4c886ef6b01b9106126c48bb82c277c2b8f3b8d64983edfd63a6a39"
     },
     {
       "path": "apps/mobile/.gitignore",
@@ -1485,8 +1485,8 @@
     },
     {
       "path": "apps/mobile/app.config.ts",
-      "bytes": 1423,
-      "sha256": "ffcf196d35d5a4b53b2eeac0b77281cac5f84727f93f83a42fc794288f0501d2"
+      "bytes": 1878,
+      "sha256": "dcbfbde126bc5c71096d205864cd47548f10b2c2a6f466ff0381d8bb9ba8beba"
     },
     {
       "path": "apps/mobile/assets/images/android-icon-background.png",
@@ -1535,28 +1535,28 @@
     },
     {
       "path": "apps/mobile/jest.config.js",
-      "bytes": 469,
-      "sha256": "8f54268254aa95fa67128cbb457970f7d50200128f5e31dbf94181eec56641b7"
+      "bytes": 649,
+      "sha256": "1a34cbc57baaa4893a797da732f46a3bbcccd3788936a962d0f493ef4bbe91e3"
     },
     {
       "path": "apps/mobile/metro.config.js",
-      "bytes": 920,
-      "sha256": "769cd240b0e44ba0842153af8a099cf21d8dce5c82c4f23a67cd70716055bef1"
+      "bytes": 961,
+      "sha256": "20d385a48e465d92a35f6b0ba597e4d54796dd3e5ebdc91bb082bf2332ebc2c8"
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 1421,
-      "sha256": "8f97fa635a6694b28991ead1fa290ae071cbae9d0403e7eb440b725f4360a1ee"
+      "bytes": 2120,
+      "sha256": "8a93c0ded2222ed6d71a1baeea3cb630f06241162a971c95e24bf1a246779b7a"
     },
     {
       "path": "apps/mobile/README.md",
-      "bytes": 6764,
-      "sha256": "7c061056777fa36e88520e675367ca9ec2e798f521913ef801ae435c290521e0"
+      "bytes": 8006,
+      "sha256": "8df1589a5d6ba1e7136aa5d44067c8a3ab092cc72f88a87a5e26617011672cc4"
     },
     {
       "path": "apps/mobile/src/app/(auth)/sign-in.tsx",
-      "bytes": 5795,
-      "sha256": "a6e275ef35262ec1cc52cc336f716da0d2f92e1f57d30ba4ea35828f437bcbd5"
+      "bytes": 5995,
+      "sha256": "27398466c374b929792c12f020acc9c7fd328d23415fbb69deffed8dccf2c370"
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/form-of-address.tsx",
@@ -1565,8 +1565,8 @@
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/pending.tsx",
-      "bytes": 2772,
-      "sha256": "b5543e8896033b203d237a123222500311cf73ba6a37a51e3c620b73f466be0d"
+      "bytes": 2972,
+      "sha256": "f6b5a8b08d43df4a113a695f54d79a09918b4676ba2bbc43bf4c2964b475faa4"
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/phone.tsx",
@@ -1575,13 +1575,13 @@
     },
     {
       "path": "apps/mobile/src/app/(tabs)/_layout.tsx",
-      "bytes": 2258,
-      "sha256": "9e492e02da896eafc0717536547681b4d4631de9edefc506c373a580613d85aa"
+      "bytes": 2886,
+      "sha256": "da5cbf19c409036d54cc4519a67c7e986dd4f9c0a70979a1aaebd41cb0df65a8"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/account.tsx",
-      "bytes": 6446,
-      "sha256": "e064ad7fa2192576133884ac734efeb2a5c522d895c1da8c9fe1730dc74bd785"
+      "bytes": 6880,
+      "sha256": "54e9549dc2b59652b4d0a8ef70dffcd6b127377872dddc5e99a991853bd329cb"
     },
     {
       "path": "apps/mobile/src/app/(tabs)/home.tsx",
@@ -1605,8 +1605,8 @@
     },
     {
       "path": "apps/mobile/src/app/_layout.tsx",
-      "bytes": 2899,
-      "sha256": "aaf68ce3faae4f82d3b2e41341caae4d32037c5ddcc4f9f883480b4dd6fbeac1"
+      "bytes": 3712,
+      "sha256": "1813ecba726a72b634e69d7f94d8559f471e8bd4ddd14b08af3d85ff0c912726"
     },
     {
       "path": "apps/mobile/src/app/index.tsx",
@@ -1645,18 +1645,18 @@
     },
     {
       "path": "apps/mobile/src/auth/useSignOutAction.ts",
-      "bytes": 931,
-      "sha256": "600760978407a7eae533c79c777736b2c4bbca70822cb62e2cbc77e573952332"
+      "bytes": 1157,
+      "sha256": "db682060c162b6d48b357eea5e3553c1dd43597f425cd7035df4609993147575"
     },
     {
       "path": "apps/mobile/src/env.ts",
-      "bytes": 1580,
-      "sha256": "34bc74cfa03674ee3aa25a577ba442403a3090973ad8f67e0e44bc12dc380bc3"
+      "bytes": 1814,
+      "sha256": "a3f0f4f4877a1e13a1a362b39c620fc79e454bb86715f24087c19ac0c53e22de"
     },
     {
       "path": "apps/mobile/src/gate.ts",
-      "bytes": 2468,
-      "sha256": "2612fd65aba80a106dfdf787e4895b7a1615a82d4999d54a8d2a424fc77eabc0"
+      "bytes": 2663,
+      "sha256": "d7a114aa3d5854041e94979366775433d61f1ae344e7d476ef42abd8392ee9cb"
     },
     {
       "path": "apps/mobile/src/i18n/LocaleProvider.tsx",
@@ -1705,8 +1705,8 @@
     },
     {
       "path": "apps/mobile/src/theme/tokens.ts",
-      "bytes": 840,
-      "sha256": "6992c89a679f1210d7b534ce9ff40e8a57926ae56ca7b787fbf424b9c20990af"
+      "bytes": 1352,
+      "sha256": "0ab8d5f97544a357a5591449fbacbca0ebe1a875c3dda2b79898b5b2e579d4e1"
     },
     {
       "path": "apps/mobile/src/ui/Banner.tsx",
@@ -1715,8 +1715,8 @@
     },
     {
       "path": "apps/mobile/src/ui/Button.tsx",
-      "bytes": 1732,
-      "sha256": "45c51b989e0873585ec50ecc1011202ae176a706459a9c63fa80b919978704d3"
+      "bytes": 1853,
+      "sha256": "b42c07766c1cd36369b88987e47502cd4c080ddc072aacb24156d9657674ccc5"
     },
     {
       "path": "apps/mobile/src/ui/Chip.tsx",
@@ -1745,8 +1745,8 @@
     },
     {
       "path": "apps/mobile/src/ui/Screen.tsx",
-      "bytes": 927,
-      "sha256": "0f9f6cae350eb4f5b5ec8a4612e16a9448f0ef08c94defbc8a8abf935578d2af"
+      "bytes": 2082,
+      "sha256": "2d4550af7231efd1b246697588a9ca15d30f5115b5ae18f0ddd3c3b9dd901159"
     },
     {
       "path": "apps/mobile/src/ui/Text.tsx",
@@ -1755,8 +1755,8 @@
     },
     {
       "path": "apps/mobile/src/ui/TextField.tsx",
-      "bytes": 1703,
-      "sha256": "bd0ea8dc9489bf8b794c74774ba68514dba66db5b4ec4c0594cbbf615aea63b9"
+      "bytes": 2257,
+      "sha256": "02ce0b1df3b17e51a22bd591ac6e1565bd2cb94b6da100d44aacbdeff92f409e"
     },
     {
       "path": "apps/mobile/src/ui/useCountdown.ts",
@@ -1775,8 +1775,8 @@
     },
     {
       "path": "apps/mobile/test/gate.test.ts",
-      "bytes": 5939,
-      "sha256": "8f9bbf1478e7b980f077feea64b6d17a3c5420b8b0d9cef7e9ec8cff09bc08fc"
+      "bytes": 6151,
+      "sha256": "c8216c24ca3f070d7aff3133b90d68106e932637159cba37d3d51ee45e0b417c"
     },
     {
       "path": "apps/mobile/test/matchers.d.ts",
@@ -1800,8 +1800,8 @@
     },
     {
       "path": "apps/mobile/test/screens/mocks.ts",
-      "bytes": 2169,
-      "sha256": "d452ec6bc3fafb2a06bea96a1c4fb0529f1b4b312cf23118e2cd82e2a5b670e1"
+      "bytes": 2457,
+      "sha256": "ca7e6b97224929fc3478de0fc3aa1ec573d387513966b01a9604c2dbb1defb78"
     },
     {
       "path": "apps/mobile/test/screens/pending.test.tsx",
@@ -1815,13 +1815,13 @@
     },
     {
       "path": "apps/mobile/test/screens/signIn.test.tsx",
-      "bytes": 4334,
-      "sha256": "aabc6761a1fca0a1ea834b7dfa04b45903e4f279f1117073716541a569b1c6b6"
+      "bytes": 4743,
+      "sha256": "c9ad9bd82f5ffe190efb29d64c3e5ae2bfa48d1e4368d2dd76f083ab896531fd"
     },
     {
       "path": "apps/mobile/test/screens/signOut.test.tsx",
-      "bytes": 2096,
-      "sha256": "2de148e4adb706c713125379c5418e3bb86311c6252e67666b5a0a93fd007bf6"
+      "bytes": 2759,
+      "sha256": "d0ead3db3a173ed1c1e8a4ad07792cddf86f39021f1f98287e85e5b2332506c5"
     },
     {
       "path": "apps/mobile/test/secureStorage.test.ts",
@@ -1835,13 +1835,13 @@
     },
     {
       "path": "apps/mobile/test/setup.ts",
-      "bytes": 383,
-      "sha256": "c207a256fc61b95843629467ac1a08e5db541a0f834a46d7a3d5cf00052c440b"
+      "bytes": 1034,
+      "sha256": "d4814e980f20f2701fbe1647af1545a4ff9a1c48e0fe255091d38c829d135dcc"
     },
     {
       "path": "apps/mobile/test/tabs/account.test.tsx",
-      "bytes": 4854,
-      "sha256": "8cf24dadd1ed6152c5dfbffdcd920e1ee481ed61b6880656dcf26a5ba9318d5a"
+      "bytes": 5856,
+      "sha256": "c588b82fd12fddbdcad2de8f51c7fdc970a2e56b5bfcd3cf7d7cff2c539953d1"
     },
     {
       "path": "apps/mobile/test/tabs/fixtures.ts",
@@ -1860,8 +1860,8 @@
     },
     {
       "path": "apps/mobile/test/tabs/tabsRouter.test.tsx",
-      "bytes": 5080,
-      "sha256": "12c63bf5f16bf9808143564927c03ceb57b87ddebef495bc9283aa0732905a2f"
+      "bytes": 6301,
+      "sha256": "62517ccda127407cd8e59cb2a9c96641bf5cdbf74cfff52c1d500b23f333cefc"
     },
     {
       "path": "apps/mobile/test/theme.test.tsx",
@@ -1870,8 +1870,8 @@
     },
     {
       "path": "apps/mobile/test/ui.test.tsx",
-      "bytes": 6298,
-      "sha256": "4c46eeb98f25b725455df5a6d077c1fd9942fe68e38c01ea8cca8e9558f5a7c4"
+      "bytes": 6628,
+      "sha256": "e344a6c6a8a7d7fd1159bd34fefc77eec96d5951315e09b440f4b6a12da64cd1"
     },
     {
       "path": "apps/mobile/tsconfig.json",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 8779,
-      "sha256": "826cf3cfa53d82d50263f73c0ad578b3ffdf1cc08d7d3643587bfb57d5b786dd"
+      "bytes": 12789,
+      "sha256": "ff6fd3e57975c4dd678780c382e727748b86d28f9ef8edcbf2c77cbbe125bcf5"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1910,8 +1910,8 @@
     },
     {
       "path": "packages/api-client/test/client.test.ts",
-      "bytes": 10812,
-      "sha256": "0a93f753923eb9104f45a50b0f0cc6702ab05f60ff7b0e65cdf7f756a3bcd7bf"
+      "bytes": 20208,
+      "sha256": "6cd6b8ab0608b52361fbe2d8c9023d6822c1bb8d89c625514daa5608e5e5b18d"
     },
     {
       "path": "packages/api-client/tsconfig.json",
@@ -1945,8 +1945,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 8174,
-      "sha256": "9a8dae3e191ae45dfe20c6b1c03cd935c988a2bac5f41985e31a90800fb062bf"
+      "bytes": 10093,
+      "sha256": "a7886d4c14b506be5e54b62c4074d46abb02178c138a374f037e7abddabeac9b"
     },
     {
       "path": "packages/api-contract/tsconfig.json",
@@ -1970,13 +1970,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 4845,
-      "sha256": "21a55131c87388d332903be75195b075e4aa4656418761c0f32480df24c9591a"
+      "bytes": 9720,
+      "sha256": "70b6e42054080a057d0e83ad87a8520525b91b042e94b8e7a1009f7dcc6b2974"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 8661,
-      "sha256": "c180217923cf7e194813593939612c0b655793cb3efe815ee999a1016dd7a1e5"
+      "bytes": 14462,
+      "sha256": "53bdd9712f790f6db5d9240a8c9837708f381c4fe4b25d7b9d2894c8d5c55ee9"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -2147,6 +2147,11 @@
       "path": "docs/superpowers/plans/2026-10-24-profile-cards-branch-page.md",
       "bytes": 41147,
       "sha256": "95fc32b392c2841bd5c0e7211c9e4c673cfb349964fc5ca12af5ff1b0576decf"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-25-card-branch-screens.md",
+      "bytes": 55058,
+      "sha256": "9e107171b7a3aec6a95cfe5599f5b658b60c88de4ce31550402845742a22a623"
     }
   ]
 }
