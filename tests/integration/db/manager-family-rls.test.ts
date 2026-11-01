@@ -16,6 +16,7 @@ import {
   randomPhone,
   seedAccount,
   seedBranch,
+  seedBranchIn,
   seedBranchProfile,
   seedImportBatch,
   seedImportRow,
@@ -683,5 +684,87 @@ describe('packages and couples: literal role lists accept the manager family', (
     await expectByRole(w, STAFF_ROLES, ['consultant', ...FAMILY], 'denied', (tx, role) => tx`
       insert into app.couples (id, organization_id, branch_id, member_a, member_b, linked_by_staff_id)
       values (${randomUUID()}, ${w.b.orgId}, ${w.b.branchId}, ${first}, ${second}, ${w.a[role].staffId!})`);
+  });
+});
+
+/** The D297 ceiling and the branch scope on staff_members writes (a guard trigger beside the RLS policies). */
+describe('staff_members ceiling', () => {
+  const rename = (staffId: string) => (tx: Tx) =>
+    tx`update app.staff_members set display_name = 'renamed' where id = ${staffId}`;
+
+  async function staffWithGrant(b: Branch, role: StaffRole): Promise<string> {
+    const staffId = await seedStaff(b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, ${role}, true, true)`;
+    return staffId;
+  }
+
+  it('a vice manager cannot rename or disable a branch manager', async () => {
+    const w = await world();
+    const managerStaff = await staffWithGrant(w.b, 'manager');
+    expect(await attempt(w.b, w.a.vice_manager, rename(managerStaff))).toBe('forbidden');
+    expect(
+      await attempt(w.b, w.a.vice_manager, (tx) =>
+        tx`update app.staff_members set state = 'disabled' where id = ${managerStaff}`),
+    ).toBe('forbidden');
+  });
+
+  it('a vice manager may update a trainer of the same branch', async () => {
+    const w = await world();
+    const { staffId } = await seedProvider(w.b, 'trainer');
+    expect(await attempt(w.b, w.a.vice_manager, rename(staffId))).toBe('ok');
+  });
+
+  it('a branch manager cannot update an area manager', async () => {
+    const w = await world();
+    const areaStaff = await staffWithGrant(w.b, 'area_manager');
+    expect(await attempt(w.b, w.a.manager, rename(areaStaff))).toBe('forbidden');
+  });
+
+  it('a manager at branch A cannot update a trainer whose only grant is at branch B', async () => {
+    const w = await world();
+    const other = await seedBranchIn(w.b.orgId);
+    const { staffId } = await seedProvider(other, 'trainer');
+    expect(await attempt(w.b, w.a.manager, rename(staffId))).toBe('forbidden');
+  });
+
+  it('a manager may update their own staff row', async () => {
+    const w = await world();
+    expect(await attempt(w.b, w.a.manager, rename(w.a.manager.staffId!))).toBe('ok');
+  });
+
+  it('an area manager may update a branch manager', async () => {
+    const w = await world();
+    const managerStaff = await staffWithGrant(w.b, 'manager');
+    expect(await attempt(w.b, w.a.area_manager, rename(managerStaff))).toBe('ok');
+  });
+
+  it('app_api cannot change account_id, even for a trainer the actor outranks', async () => {
+    const w = await world();
+    const { staffId } = await seedProvider(w.b, 'trainer');
+    const accountId = await seedAccount();
+    expect(
+      await attempt(w.b, w.a.manager, (tx) =>
+        tx`update app.staff_members set account_id = ${accountId} where id = ${staffId}`),
+    ).toBe('forbidden');
+  });
+
+  it('app_api inserts a staff member only without an account_id', async () => {
+    const w = await world();
+    const accountId = await seedAccount();
+    const insert = (account: string | null) => (tx: Tx) => tx`
+      insert into app.staff_members (id, organization_id, account_id, display_name, state)
+      values (${randomUUID()}, ${w.b.orgId}, ${account}, 'synthetic', 'active')`;
+    expect(await attempt(w.b, w.a.manager, insert(accountId))).toBe('forbidden');
+    expect(await attempt(w.b, w.a.manager, insert(null))).toBe('ok');
+  });
+
+  it('a fitness manager and a receptionist cannot edit a staff row (no staff.admin)', async () => {
+    const w = await world();
+    const { staffId } = await seedProvider(w.b, 'trainer');
+    for (const role of ['fitness_manager', 'receptionist'] as const) {
+      expect(await attempt(w.b, w.a[role], rename(staffId)), role).toBe('none');
+    }
   });
 });

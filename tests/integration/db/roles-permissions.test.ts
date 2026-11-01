@@ -89,6 +89,7 @@ const ALLOWED: Record<string, string> = {
   'function:save_contact_preferences': 'relational: a trainer provider acts on their own trainees and settings',
   'function:save_standing_series': 'coarse manager-family check (spec §3)',
   'function:staff_sees_member': 'relational: a trainer provider acts on their own trainees and settings',
+  'function:staff_outranks_actor': 'D297 ceiling on staff rows',
   'function:standing_authorize': 'coarse manager-family check (spec §3)',
   'function:stop_couple_standing_series': 'coarse manager-family check (spec §3)',
   'function:stop_standing_series': 'coarse manager-family check (spec §3)',
