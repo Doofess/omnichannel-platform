@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, pnpm (`npx -y pnpm@12.4.1`), Zod, Next.js API host, Drizzle SQL migrations on Supabase PostgreSQL, Vitest (projects `domain`, `db`, `api`), Kotlin (Android), Electron + React DOM (desktop).
 
-**Spec:** `docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md` §2-§5 and §9. Decisions D286-D304 in `docs/DECISIONS.md`.
+**Spec:** `docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md` §2-§5 and §9. Decisions D286-D307 in `docs/DECISIONS.md`; D305-D307 settle spec rulings 3, 5, 6 and 10.
 
 ## Global Constraints
 
@@ -16,7 +16,7 @@
 - Area manager and chain admin are per-branch grants. Only the operator can grant them in this plan. The operator is the existing `app.ctx_operator()` / `app.actor_is_operator()`, not a role.
 - The permission matrix is spec §3, copied exactly, including the rows that plans 31-32 will use. The receptionist's counselling-only sale is the separate permission `packages.sell_counselling`. Every role that has `packages.sell` also has `packages.sell_counselling`.
 - Gate controls by the acting role's permissions, never a union across roles.
-- Client numbers: `^[0-9]{1,12}$`, stored as text, unique per organization, required for every customer. Members never see them; staff numbers are never in a member-visible response either (D286, D287).
+- Client numbers (D305): `^[0-9]{4,5}$`, stored as text so leading zeros survive, unique per organization, required for every customer. Members never see them; staff numbers are never in a member-visible response either (D286, D287).
 - Staff numbers: per organization, start at 1, never reused, immutable, and callers never supply them.
 - New migrations are named `supabase/migrations/20261101000100_*.sql` onward, one number per task.
 - New error codes go into `packages/booking-domain/src/errors.ts` (status map) and `packages/strings/src/errors.ts` (en + he).
@@ -208,13 +208,13 @@
   - `apps/api/src/routes/members.ts:42,76,84`, plus a new `PATCH /branches/:branch_id/members/:id/client-number`
   - `packages/api-contract/src/members.ts:77`: `RegisterMemberBody.client_number`; `Member.client_number` optional; `MemberListQuery.search` doc; `UpdateClientNumberBody`
   - `packages/booking-domain/src/errors.ts`, `packages/strings/src/errors.ts`: `CLIENT_NUMBER_TAKEN` (409), `CLIENT_NUMBER_INVALID` (400)
-  - Insert sites: `tests/integration/db/support/fixtures.ts:72` (`seedMember`; add an optional `clientNumber`, defaulting to a random unique 9-digit string), `tests/integration/db/member-admin.test.ts:172`, `tests/integration/db/rls.test.ts:423,456`
+  - Insert sites: `tests/integration/db/support/fixtures.ts:72` (`seedMember`; add an optional `clientNumber`, defaulting to the next value of a module counter, `String(10000 + (n++ % 90000))`, so numbers never collide within an organization), `tests/integration/db/member-admin.test.ts:172`, `tests/integration/db/rls.test.ts:423,456`
 - Create: `tests/integration/db/customer-numbers.test.ts`, `apps/api/test/client-number.test.ts`, `apps/api/test/number-leak.test.ts`
 
 **Interfaces:**
 - Consumes: `actor_can` (Task 2), `can` (Task 1), `staff_number` (Task 5, for the leak test).
 - Produces:
-  - table `app.customer_numbers(organization_id, customer_id PRIMARY KEY REFERENCES app.customers, client_number text NOT NULL CHECK (client_number ~ '^[0-9]{1,12}$'), created_at, updated_at, version)`, with constraint `customer_numbers_org_number_key UNIQUE (organization_id, client_number)`;
+  - table `app.customer_numbers(organization_id, customer_id PRIMARY KEY REFERENCES app.customers, client_number text NOT NULL CHECK (client_number ~ '^[0-9]{4,5}$'), created_at, updated_at, version)`, with constraint `customer_numbers_org_number_key UNIQUE (organization_id, client_number)`;
   - a deferred constraint trigger `customers_require_number` on `app.customers`;
   - `registerMember(tx, actor, body: RegisterMemberBody, today)`, the same signature, with the body now carrying `client_number`;
   - `updateClientNumber(tx: Tx, actor: ActorContext, memberId: string, body: UpdateClientNumberBody): Promise<Member>`, where `UpdateClientNumberBody = { client_number: string; reason: string; expected_member_version: number }`.
@@ -223,8 +223,8 @@
   - db, `customer-numbers.test.ts`:
     - a customer without a number fails at commit;
     - a duplicate number in one org is refused, but the same number in another org is allowed;
-    - `'0123'` is kept as is;
-    - `'12a'` and a 13-digit number are refused;
+    - `'01234'` is kept as is;
+    - `'123'`, `'123456'` and `'12a4'` are refused;
     - a member actor's `SELECT` on `app.customer_numbers` returns 0 rows;
     - a trainer at the member's branch sees the row;
     - staff at another org's branch see nothing;
@@ -236,7 +236,7 @@
     - a duplicate phone with a fresh number still answers `PHONE_ALREADY_REGISTERED`;
     - a duplicate of both answers whichever constraint the database raises first; assert it is one of the two codes and that nothing was written;
     - a missing number answers 400;
-    - `search=0123` finds the member by number prefix;
+    - `search=0123` finds the member whose number is `01234` (digit prefix);
     - `PATCH client-number` as `vice_manager` works and writes an `audit_log` row with the reason;
     - `PATCH client-number` as `trainer` answers 403;
     - a stale `expected_member_version` answers 409.
@@ -248,7 +248,7 @@
     - member-side couple requests
 - [ ] **Step 2: Run** `npx -y pnpm@12.4.1 exec vitest run --project db customer-numbers` and `npx -y pnpm@12.4.1 exec vitest run --project api client-number number-leak`. Expected: FAIL.
 - [ ] **Step 3: Write the migration.**
-  - Backfill existing customers with `'9' || lpad(n::text, 8, '0')`, in `created_at, id` order per organization.
+  - Backfill existing customers with `'9' || lpad(n::text, 4, '0')` (90001, 90002, …; D305), in `created_at, id` order per organization. The migration raises if an organization has more than 9999 customers.
   - RLS: SELECT when `app.actor_is_staff()` and the customer has a member record in a branch where the actor holds a live grant. INSERT needs `actor_can('members.register')`. UPDATE needs `actor_can('members.edit_client_number')`.
   - In `register.ts`, insert the number inside its own savepoint after the customer row. Map 23505 on `customer_numbers_org_number_key` to `CLIENT_NUMBER_TAKEN`, by checking the constraint name (`err.constraint`), and keep the existing phone mapping for the phone savepoint.
   - The member projection fills `client_number` only when `viewer === 'staff'`.

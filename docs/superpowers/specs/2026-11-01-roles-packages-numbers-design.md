@@ -101,10 +101,10 @@ Every role literal in `apps/api/src` becomes a permission check through one help
 
 ### Client ID (D286)
 
-- **Table.** `app.customer_numbers(organization_id, customer_id PRIMARY KEY, client_number text NOT NULL CHECK (client_number ~ '^[0-9]{1,12}$'), created_at, updated_at, version)` with `UNIQUE (organization_id, client_number)`. It lives with the customer because customer identity is organization-wide, so a member in two branches has one number.
+- **Table.** `app.customer_numbers(organization_id, customer_id PRIMARY KEY, client_number text NOT NULL CHECK (client_number ~ '^[0-9]{4,5}$'), created_at, updated_at, version)` with `UNIQUE (organization_id, client_number)`. It lives with the customer because customer identity is organization-wide, so a member in two branches has one number.
 - **Why a separate table:** members may SELECT their own `customers` row (`20261019001400_actor_rls.sql:168`), so a column there would reach them. The new table's RLS allows SELECT only when the acting role is a staff role with a live grant in a branch where that customer has a member record. Writes need `members.register` (insert) or `members.edit_client_number` (update).
-- **Format.** **Ruling:** 1 to 12 digits, stored as text so leading zeros survive.
-- **Required.** Every member must have a number. The migration backfills existing customers, which are synthetic local and staging data, with `'9' || lpad(n, 8, '0')` in `created_at, id` order per organization. **Ruling:** no real member exists yet, so a placeholder backfill is safe; the import (plan 33) brings the real numbers.
+- **Format (D305).** 4 or 5 digits, stored as text so leading zeros survive.
+- **Required.** Every member must have a number. The migration backfills existing customers, which are synthetic local and staging data, with `'9' || lpad(n, 4, '0')` (90001, 90002, …) in `created_at, id` order per organization. No real member exists yet, so a placeholder backfill is safe (D305); the import (plan 33) brings the real numbers.
 - **Enforcement.** Registration inserts the number in the same transaction as the customer row. A deferred constraint trigger on `customers` refuses a commit that leaves a customer without a number.
 - **Existing insert sites.** These five sites insert customers, and each must supply an organization-unique number: `members/register.ts:38`, `tests/integration/db/support/fixtures.ts:72` (`seedMember`, also used by `seedMemberActor`), `member-admin.test.ts:172`, and `rls.test.ts:423` and `:456`. The negative authorization tests must still fail for their intended reason.
 - **API.** `RegisterMemberBody.client_number` is a required string. A duplicate answers `CLIENT_NUMBER_TAKEN` (409), mapped from the named unique constraint. Today's savepoint maps unique violations to `PHONE_ALREADY_REGISTERED` (`register.ts:42-56`), and it must keep doing so for phone conflicts. `PATCH .../members/{id}/client-number` takes `{ client_number, reason, expected_member_version }` (`members.edit_client_number`) and is audited.
@@ -166,7 +166,7 @@ The plan 29 inventory lists every touch point. The CI job keeps the name `check`
 2. Area manager and chain admin are per-branch grants; operator-only to grant for now.
 3. Matrix gaps: who edits a client number later; the fitness manager gets couples but not desk verification.
 4. Coarse RLS for the manager family except the listed tables.
-5. Client number: 1-12 digits, in a staff-only table, with a placeholder backfill of synthetic data.
+5. Client number: settled by D305 (4-5 digits, placeholder backfill 90001…).
 6. A staff account is linked when its verified phone matches the phone a manager recorded.
 7. Price edits in place; sales keep their own copy of the price.
 8. A requester's series stop creates per-occurrence no-charge requests.
