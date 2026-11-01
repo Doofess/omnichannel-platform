@@ -197,18 +197,30 @@ describe('POST /auth/phone-challenges', () => {
 
   it('a correct code links the invited staff rows that recorded the number, in any organization (D306)', async () => {
     const u = await newUser();
-    const { id, phone } = await issued(u);
+    // the number is recorded only on invited rows (no active staff, no member): they alone make it code-eligible
+    const phone = unregisteredPhone();
     const invited = await seedInvitedStaff(phone);
+    const second = await seedInvitedStaff(phone);
+    const res = await issue(u, phone);
+    expect(res.status).toBe(201);
+    expect(fake.sent).toEqual([{ phoneE164: phone, code: '123456', locale: 'he' }]);
+    const id = ((await json(res)).data?.['challenge_id'] as string);
     expect((await verify(u, id, '123456')).status).toBe(200);
+    expect((await owner`select account_id from app.staff_members where id = ${second}`)[0]?.['account_id']).toBe(u.userId);
     const [row] = await owner`select state, account_id from app.staff_members where id = ${invited}`;
     expect(row).toMatchObject({ state: 'active', account_id: u.userId });
   });
 
   it('a number whose staff row belongs to another account answers 409 STAFF_PHONE_TAKEN and verifies nothing (D306)', async () => {
     const u = await newUser();
-    const { id, phone } = await issued(u);
+    const phone = unregisteredPhone();
     const invited = await seedInvitedStaff(phone);
-    await owner`update app.staff_members set account_id = ${await seedAccount()} where phone_e164 = ${phone} and state = 'active'`;
+    // the conflicting row: an active staff row of another organization already linked to someone else
+    const taken = await seedStaff(await seedOrg(), phone);
+    await owner`update app.staff_members set account_id = ${await seedAccount()} where id = ${taken}`;
+    const res = await issue(u, phone);
+    expect(res.status).toBe(201);
+    const id = ((await json(res)).data?.['challenge_id'] as string);
     await expectProblem(await verify(u, id, '123456'), 409, 'STAFF_PHONE_TAKEN');
     expect((await account(u.userId)).verified_phone_e164).toBeNull();
     const [row] = await owner`select state, account_id from app.staff_members where id = ${invited}`;

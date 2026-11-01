@@ -3,11 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { randomPhone, seedBranchIn, seedStaffActor, seedVerifiedActor, type Actor, type Branch } from '../../../tests/integration/db/support/fixtures.js';
 import { seedBookingWorld, type BookingWorld } from './support/booking.js';
-import { testApp, tokenFor } from './support/harness.js';
+import { newUser, testApp, tokenFor } from './support/harness.js';
 
 // Plan 30, Task 7 (D137, D297, D298, D306, D307): staff administration over HTTP, against the real database.
 
-const { app, db } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
+const { app, db, fake } = testApp({ now: () => new Date('2027-01-04T10:00:00Z') });
 let w: BookingWorld;
 let b2: Branch;
 let manager2: Actor;
@@ -552,5 +552,66 @@ describe('linking the account at create (D306)', () => {
     const rows = await owner`select state, account_id from app.staff_members where organization_id = ${w.b.orgId} and phone_e164 = ${holder.phone}`;
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ state: 'active', account_id: holder.accountId });
+  });
+});
+
+// Plan 30, Task 8 follow-up (D306): a phone recorded for an invited staff member receives the WhatsApp code and links.
+describe('invited staff phones are code-eligible (D306)', () => {
+  const ISSUE = '/api/v1/auth/phone-challenges';
+  const post = (path: string, token: string, body: unknown) =>
+    app.request(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}`, 'idempotency-key': randomUUID() },
+      body: JSON.stringify(body),
+    });
+  /** A fresh account with no member record; its session row exists once the API has seen it. */
+  async function freshUser() {
+    const u = await newUser();
+    expect((await app.request('/api/v1/me/_whoami', { headers: { authorization: `Bearer ${u.token}` } })).status).toBe(200);
+    return u;
+  }
+  const meBranches = async (token: string): Promise<Json[]> => {
+    const res = await app.request('/api/v1/me', { headers: { authorization: `Bearer ${token}` } });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as Json)['data']['branches'] as Json[];
+  };
+
+  it('a manager invites a trainer, the person asks for a code and verifies it: the row is linked and /me lists the role', async () => {
+    fake.reset();
+    const person = await invitedTrainer();
+    const u = await freshUser();
+    const issued = await post(ISSUE, u.token, { phone_e164: person['phone_e164'] });
+    expect(issued.status).toBe(201);
+    expect(fake.sent).toEqual([{ phoneE164: person['phone_e164'], code: '123456', locale: 'he' }]);
+    const challengeId = ((await issued.json()) as Json)['data']['challenge_id'] as string;
+    expect((await post(`${ISSUE}/${challengeId}/verify`, u.token, { code: '123456' })).status).toBe(200);
+
+    expect(await staffRow(person['staff_id'])).toMatchObject({ state: 'active', account_id: u.userId });
+    const mine = (await meBranches(u.token)).find((br) => br['branch_id'] === w.b.branchId);
+    expect(mine).toMatchObject({ staff_id: person['staff_id'], staff_roles: ['trainer'] });
+    expect((mine!['role_permissions'] as Json[]).map((r) => r['role'])).toEqual(['trainer']);
+    expect(((mine!['role_permissions'] as Json[])[0]!['permissions'] as string[]).length).toBeGreaterThan(0);
+  });
+
+  it('a disabled row alone is still not code-eligible: 201, and nothing is sent', async () => {
+    fake.reset();
+    const person = await invitedTrainer();
+    const off = await deactivate(w.manager, 'manager', person['staff_id'], { expected_version: person['version'] });
+    expect(off.body['data']['state']).toBe('disabled');
+    const u = await freshUser();
+    expect((await post(ISSUE, u.token, { phone_e164: person['phone_e164'] })).status).toBe(201);
+    expect(fake.sent).toHaveLength(0);
+  });
+
+  it('an invited, unlinked row grants nothing: an account that merely holds the phone has no staff role in /me', async () => {
+    const person = await invitedTrainer();
+    const holder = await seedVerifiedActor(person['phone_e164']); // verified by operator SQL, so nothing links it
+    expect(await staffRow(person['staff_id'])).toMatchObject({ state: 'invited', account_id: null });
+    const branches = await meBranches(await tokenFor(holder));
+    for (const br of branches) {
+      expect(br['staff_roles'] ?? []).toEqual([]);
+      expect(br['role_permissions'] ?? []).toEqual([]);
+    }
+    expect(branches.some((br) => br['staff_id'] !== undefined && br['staff_id'] !== null)).toBe(false);
   });
 });
