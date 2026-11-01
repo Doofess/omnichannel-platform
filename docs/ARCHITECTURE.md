@@ -9,7 +9,7 @@ Source: M012, M014, M016, M018, M020, M022, M024. All stack choices below remain
 | Layer | Current baseline (M022 proposals, D145/D157–D159 decisions) |
 |---|---|
 | Repository | TypeScript monorepo, pnpm workspaces |
-| Mobile | React Native / Expo, iOS and Android |
+| Mobile | Native Android (Kotlin, Jetpack Compose); native iOS (SwiftUI) later; the Expo app was retired (D296) |
 | Desktop staff client (D145) | Windows-only Electron, pilot-only `apps/desktop`; trainer, consultant, receptionist and manager workflows |
 | Initial shared HTTP API | Next.js Route Handlers, `/api/v1` |
 | Database and auth | Selected Supabase PostgreSQL/Auth, Frankfurt eu-central-1; production Pro with seven-day PITR, staging Free (D158) |
@@ -28,7 +28,7 @@ The mobile and Electron clients share the booking domain, API client and Hebrew 
 omnichannel-platform/
   apps/
     api-host/            # proposed Next.js API host; member web UI revised by D146
-    mobile/              # Expo iOS/Android app, every role
+    android/             # native Android app (Kotlin), every role; native iOS (SwiftUI) comes later (D296)
     android/             # native Kotlin Android app (plan 26, D253, D267): Gradle project, no package.json; scripts/android-gate.sh
     desktop/             # pilot-only Windows Electron, all four staff roles
     api/                 # the Hono /api/v1 API and push worker (D195); a NestJS backend stays a future option
@@ -36,7 +36,7 @@ omnichannel-platform/
     booking-domain/      # framework-independent business rules
     api-contract/        # shared Zod request/response schemas (D195): responses forward-compatible with open enums, requests strict; used by apps/api routes and packages/api-client
     api-client/          # typed fetch client over api-contract, shared mobile/Electron
-    strings/             # he/en message catalogs (Hebrew default, English secondary); used by apps/mobile
+    strings/             # he/en message catalogs (Hebrew default, English secondary); used by the desktop app, and generated into the native Android app
     client-core/         # framework-free client logic shared by mobile and Electron
     shared-types/
   supabase/

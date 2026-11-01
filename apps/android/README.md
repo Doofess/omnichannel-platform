@@ -4,7 +4,10 @@ Native Android app (Kotlin, Jetpack Compose) for the pilot: package `dev.omni.pi
 
 ## Run
 
-1. Start the local stack (Supabase and the API) as in `apps/mobile/README.md` steps 2-3.
+1. Start the local stack (Supabase and the API), local only, no cloud resources:
+   - Database: from the repo root run `pnpm db:start`, then `pnpm db:reset`. Seed one synthetic organization, branch and `app.branch_pilot_settings` row with the pilot branch id (see `seedBranch()` in `tests/integration/db/support/fixtures.ts`). The API login role needs its local-only password, which the DB test global setup sets.
+   - API: in `apps/api` set the variables `src/env.ts` requires: `API_DATABASE_URL` (local Postgres as `app_api_authenticator`), `SUPABASE_URL=http://127.0.0.1:54321`, `REQUEST_DIGEST_KEY` (random, 32 characters or more), `PUSH_TOKEN_KEY` and `VERIFY_CODE_KEY` (each the base64 of 32 random bytes; generate your own and never commit one) and `VERIFY_MODE=dev` (nothing is sent; the fixed code `123456` verifies a number that was sent a code). Keep these in an untracked local env file or `op run`, not in the repository.
+   - A phone must be registered before a code is issued (D181): record the synthetic number as a staff phone or in the member phone registry of the pilot branch.
 2. Start the emulator `omni_pixel` (Android Studio Device Manager, or `emulator -avd omni_pixel`).
 3. Gate: `bash scripts/android-gate.sh` (unit tests, lint, debug APK; it writes `local.properties` and reads the publishable key from `supabase status`).
 4. Install: from `apps/android` run `./gradlew installDebug`.
