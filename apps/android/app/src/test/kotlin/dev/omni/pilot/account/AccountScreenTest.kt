@@ -45,7 +45,7 @@ class AccountScreenTest {
         val me = env.gate.state.value.me!!
         val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
         val roles = rolesAt(me, env.branchId)
-        rule.setOmni { AccountScreen(vm, me, roles) }
+        rule.setOmni { AccountScreen(vm, me, roles, onColours = {}) }
     }
 
     private fun has(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()

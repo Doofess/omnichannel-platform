@@ -318,6 +318,46 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("members") }
     }
 
+    @Test fun `Account opens the colours screen and the Account tab stays selected`() {
+        val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
+        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
+        e.fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        e.fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
+        e.fake.on(
+            "GET", "/me/colours",
+            Answer.ok("""{"types":[{"appointment_type_id":"t1","kind":"trainer_session","name_he":"x","name_en":"Session","colour":{"key":"blue","source":"default"}}]}"""),
+        )
+        val s = services(e)
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-account") }
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("colours-link") }
+        rule.onNodeWithTag("colours-link").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("appointment-colours") }
+        rule.waitUntil(5_000) { exists("type-colour-t1") }
+        rule.onNodeWithTag("tab-account").assertIsSelected()
+        rule.onNodeWithTag("colours-back").performClick()
+        rule.waitUntil(5_000) { exists("colours-link") }
+    }
+
+    @Test fun `the colours screen survives a switch of the acting role`() {
+        val (e, s) = staffEnv("manager", "trainer")
+        e.fake.on(
+            "GET", "/me/colours",
+            Answer.ok("""{"types":[{"appointment_type_id":"t1","kind":"trainer_session","name_he":"x","name_en":"Session","colour":{"key":"blue","source":"default"}}]}"""),
+        )
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-account") }
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("colours-link") }
+        rule.onNodeWithTag("colours-link").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("appointment-colours") }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitForIdle()
+        assertTrue("the colours page is still open", exists("appointment-colours"))
+    }
+
     @Test fun `a member has no members button`() {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
@@ -383,6 +423,46 @@ class AppointmentsNavigationTest {
         rule.waitUntil(5_000) { exists("staff-calendar") || exists("member-page") }
         rule.waitForIdle()
         assertTrue(!exists("member-page"))
+        assertTrue(exists("staff-calendar"))
+    }
+
+    private fun openHandoff(e: TestEnv, s: AppServices) {
+        val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
+        e.fake.on("GET", "/branches/b1/calendar", page(listOf(appt)))
+        e.fake.on("GET", "/branches/b1/appointments/a1", Answer.ok(appt))
+        e.fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
+        runBlocking { s.prefs.setActingRole(ActingRole.manager) }
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("tab-appointments") }
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("appt-block-a1") }
+        rule.onNodeWithTag("appt-block-a1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("handoff-open") }
+        rule.onNodeWithTag("handoff-open").performClick()
+        rule.waitUntil(5_000) { exists("handoff") }
+    }
+
+    @Test fun `handoff opens the hand-off route, not an appointment called handoff`() {
+        val (e, s) = staffEnv("manager")
+        openHandoff(e, s)
+        assertTrue(!exists("placeholder"))
+        assertTrue(!exists("appointment-detail"))
+        assertTrue("the hand-off mode, not the time move", !exists("move"))
+        assertTrue(exists("handoff-open"))
+        assertTrue(e.fake.requestsTo("GET", "/branches/b1/appointments/handoff").isEmpty())
+    }
+
+    @Test fun `a role switch leaves the hand-off screen`() {
+        val (e, s) = staffEnv("manager", "trainer")
+        openHandoff(e, s)
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { exists("sign-out") }
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("tab-appointments").performClick()
+        rule.waitUntil(5_000) { exists("staff-calendar") || exists("handoff") }
+        rule.waitForIdle()
+        assertTrue(!exists("handoff"))
         assertTrue(exists("staff-calendar"))
     }
 }

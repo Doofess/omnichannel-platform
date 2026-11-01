@@ -36,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import dev.omni.pilot.account.AccountScreen
+import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.Mutation
@@ -91,11 +92,13 @@ private fun Tab.icon(): ImageVector = when (this) {
 private const val INBOX_DETAIL = "inbox/{id}"
 
 // The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
+const val COLOURS = "account/colours"
 const val APPOINTMENTS = "appointments"
 const val APPOINTMENT = "appointments/{id}"
 const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}&member={member}"
 const val BOOK_SELF = "appointments/book-self"
 const val MOVE = "appointments/{id}/move"
+const val HANDOFF = "appointments/{id}/handoff"
 const val MEMBERS = "appointments/members"
 const val MEMBER = "appointments/member/{id}"
 const val LINK = "appointments/link/{memberId}"
@@ -246,7 +249,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
-                        tab == Tab.Account -> AccountScreen(account, me, roles)
+                        tab == Tab.Account -> AccountScreen(account, me, roles, onColours = { nav.navigate(COLOURS) { launchSingleTop = true } })
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
@@ -277,6 +280,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
                         onBack = { nav.popBackStack() },
                         onOpenMember = { memberId -> nav.openMember(memberId) },
+                        onHandoff = { handId -> nav.navigate("appointments/${android.net.Uri.encode(handId)}/handoff") },
                     )
                 }
             }
@@ -359,6 +363,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     })
                 }
             }
+            composable(COLOURS) {
+                // Colours belong to the account, not to a role: the page survives a role switch.
+                val vm = services.retained("Home:colours") { services.appointmentColours() }
+                AppointmentColoursScreen(vm, onBack = { nav.popBackStack() })
+            }
             composable(BOOK_SELF) { backStack ->
                 // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
                 val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }
@@ -373,6 +382,18 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
                     val vm = services.retained("Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
                     MoveScreen(vm, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
+                }
+            }
+            composable(HANDOFF, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                // Only a trainer or a manager hands a session on; the page never shows under another role.
+                if (role == ActingRole.trainer || role == ActingRole.manager) {
+                    if (id != null) {
+                        val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                        // One model per visit (keyed by the back stack entry), like the move page.
+                        val vm = services.retained("Home:handoff:${role.wire}:${backStack.id}") { services.handoff(acting, id) }
+                        MoveScreen(vm, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
+                    }
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->

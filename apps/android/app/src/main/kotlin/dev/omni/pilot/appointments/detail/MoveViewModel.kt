@@ -10,13 +10,18 @@ import dev.omni.pilot.api.availability
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.MoveBody
 import dev.omni.pilot.api.model.OfferedStart
+import dev.omni.pilot.api.model.OfferedStartState
 import dev.omni.pilot.api.model.OverlapConflict
+import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.api.model.ProviderProviderProfileKind
 import dev.omni.pilot.api.moveAppointment
 import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.api.providers
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.startsByDay
+import dev.omni.pilot.members.candidates
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
@@ -39,10 +44,18 @@ sealed interface MoveStep {
     data class Overlap(val conflicts: List<OverlapConflict>, val token: String) : MoveStep
 }
 
+/** What the page changes: the time with the same provider, or the provider (a trainer hand-off, D136) at a new time. */
+enum class MoveMode(val tag: String, val action: DetailAction) {
+    Time("move", DetailAction.Move),
+    Handoff("handoff", DetailAction.Handoff),
+}
+
 /**
  * What the move page shows. [starts] are the server's offered starts of the week on show ([shown]) by local day, [day]
  * the selected one and [chosen] the picked start. [reason] is what was typed (the request carries it trimmed).
- * [error] is an errorRef.
+ * [error] is an errorRef. The hand-off fields: [trainers] are the enabled trainers other than the current one
+ * ([trainersLoaded] once read), [target] the one picked, [targetMissing] a press found none, [jumped] says the week shown
+ * is the first with a published time and not this week, [noneSoon] that there is none in the coming month.
  */
 data class MoveState(
     val loaded: Boolean = false,
@@ -62,6 +75,12 @@ data class MoveState(
     val busy: Boolean = false,
     val error: String? = null,
     val done: Appointment? = null,
+    val trainers: List<Provider> = emptyList(),
+    val trainersLoaded: Boolean = false,
+    val target: Provider? = null,
+    val targetMissing: Boolean = false,
+    val jumped: Boolean = false,
+    val noneSoon: Boolean = false,
 ) {
     /** The strip pages back only while the previous week still holds a day from today on. */
     val canPrev: Boolean get() = shown != null && JerusalemTime.weekOf(shown.minusDays(7)).last() >= today
@@ -89,6 +108,7 @@ class MoveViewModel(
     private val api: ApiClient,
     private val acting: ActingContext,
     private val id: String,
+    val mode: MoveMode = MoveMode.Time,
     private val newKey: () -> String = ::newIdempotencyKey,
     private val today: () -> LocalDate = { JerusalemTime.today() },
 ) {
@@ -112,8 +132,68 @@ class MoveViewModel(
             return
         }
         _state.update { it.copy(loaded = true, shown = it.shown ?: it.today) }
+        if (mode == MoveMode.Handoff) {
+            readTrainers()
+        } else {
+            readTimes()
+        }
+    }
+
+    /** Hand-off: the enabled trainers other than the current provider. No times are read until one is picked. */
+    private suspend fun readTrainers() {
+        val appt = _state.value.appt ?: return
+        try {
+            val all = api.providers(branchId, role, kind = "trainer")
+            _state.update { it.copy(trainers = candidates(all, ProviderProviderProfileKind.TRAINER, appt.provider.staff_id), trainersLoaded = true, loadError = null) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(loadError = errorRef(e)) }
+        }
+    }
+
+    /**
+     * Hand-off: picks the new trainer. The day, time and key go; the next 30 days are probed for the first week with a
+     * published time (`jumped` when that is not this week, `noneSoon` when there is none), then that week is read.
+     */
+    suspend fun pickTrainer(id: String) {
+        val s = _state.value
+        val appt = s.appt ?: return
+        val target = s.trainers.firstOrNull { it.id == id } ?: return
+        reset()
+        val mine = timesGen.incrementAndGet()
+        _state.update {
+            it.copy(
+                target = target, targetMissing = false, day = null, chosen = null, timeMissing = false, confirm = null, error = null,
+                starts = emptyMap(), timesLoaded = false, jumped = false, noneSoon = false, shown = it.today,
+            )
+        }
+        var first: LocalDate? = null
+        var probed = false
+        try {
+            val range = JerusalemTime.rangeOf(s.today, s.today.plusDays(29))
+            val answer = api.availability(
+                branchId, role,
+                AvailabilityQuery(target.id, appt.type.id, range.from, range.to, durationMinutes = appt.duration_minutes),
+            )
+            if (mine != timesGen.get()) return
+            first = published(answer.offered_starts.orEmpty()).map { JerusalemTime.localDate(it.starts_at) }.minOrNull()
+            probed = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The week read below says what went wrong.
+        }
+        _state.update { cur ->
+            when {
+                first == null -> cur.copy(noneSoon = probed)
+                else -> cur.copy(shown = first, jumped = first !in JerusalemTime.weekOf(cur.today))
+            }
+        }
         readTimes()
     }
+
+    private fun published(starts: List<OfferedStart>) = starts.filter { it.state == OfferedStartState.PUBLISHED_LOCKED }
 
     /** True when the appointment was read; a missing one becomes [MoveState.gone], another failure a message. */
     private suspend fun readAppointment(): Boolean {
@@ -135,7 +215,7 @@ class MoveViewModel(
     suspend fun selectDay(day: LocalDate) {
         val inWeek = _state.value.shown?.let { day in JerusalemTime.weekOf(it) } == true
         reset()
-        _state.update { it.copy(day = day, chosen = null, timeMissing = false, shown = if (inWeek) it.shown else day) }
+        _state.update { it.copy(day = day, chosen = null, timeMissing = false, jumped = false, shown = if (inWeek) it.shown else day) }
         if (!inWeek) readTimes()
     }
 
@@ -146,7 +226,7 @@ class MoveViewModel(
     private suspend fun page(delta: Long) {
         val shown = _state.value.shown ?: return
         reset()
-        _state.update { it.copy(shown = shown.plusDays(delta), day = null, chosen = null, starts = emptyMap(), timesLoaded = false) }
+        _state.update { it.copy(shown = shown.plusDays(delta), day = null, chosen = null, starts = emptyMap(), timesLoaded = false, jumped = false) }
         readTimes()
     }
 
@@ -175,18 +255,25 @@ class MoveViewModel(
         val appt = s.appt
         val shown = s.shown
         if (appt == null || shown == null) return
+        val handoff = mode == MoveMode.Handoff
+        val target = s.target
+        if (handoff && target == null) return
         val week = JerusalemTime.weekOf(shown)
         val range = JerusalemTime.rangeOf(week.first(), week.last())
         try {
-            val answer = api.availability(
-                branchId, role,
+            // A hand-off asks the new trainer, with no member and nothing excluded; only published time is offered.
+            val query = if (handoff) {
+                AvailabilityQuery(target!!.id, appt.type.id, range.from, range.to, durationMinutes = appt.duration_minutes)
+            } else {
                 AvailabilityQuery(
                     appt.provider.staff_id, appt.type.id, range.from, range.to,
                     durationMinutes = appt.duration_minutes, excludeAppointmentId = appt.id,
-                ),
-            )
+                )
+            }
+            val answer = api.availability(branchId, role, query)
             if (mine != timesGen.get()) return
-            val byDay = startsByDay(answer.offered_starts.orEmpty())
+            val offered = answer.offered_starts.orEmpty()
+            val byDay = startsByDay(if (handoff) published(offered) else offered)
             _state.update { cur ->
                 val day = cur.day ?: byDay.keys.minOrNull()
                 val want = cur.chosen?.starts_at
@@ -212,15 +299,17 @@ class MoveViewModel(
     fun openConfirm() {
         val s = _state.value
         if (s.appt == null) return
-        val noTime = s.chosen == null
+        val noTarget = mode == MoveMode.Handoff && s.target == null
+        // Without a trainer there is no time to pick yet: only the trainer line is shown.
+        val noTime = s.chosen == null && !noTarget
         val noReason = s.reason.isBlank()
-        if (noTime || noReason) {
-            _state.update { it.copy(timeMissing = noTime, reasonMissing = noReason) }
+        if (noTarget || noTime || noReason) {
+            _state.update { it.copy(timeMissing = noTime, reasonMissing = noReason, targetMissing = noTarget) }
             return
         }
         reset()
         key = newKey()
-        _state.update { it.copy(confirm = MoveStep.Summary, error = null, timeMissing = false, reasonMissing = false) }
+        _state.update { it.copy(confirm = MoveStep.Summary, error = null, timeMissing = false, reasonMissing = false, targetMissing = false) }
     }
 
     fun dismissConfirm() {
@@ -253,10 +342,13 @@ class MoveViewModel(
             val s = _state.value
             val appt = s.appt ?: return
             val chosen = s.chosen ?: return
+            val target = s.target
+            if (mode == MoveMode.Handoff && target == null) return
             val reason = s.reason.trim()
             if (reason.isEmpty()) return
             val intent = key ?: newKey().also { key = it }
             val body = MoveBody(
+                provider_staff_id = if (mode == MoveMode.Handoff) target?.id else null,
                 starts_at = chosen.starts_at,
                 expected_version = appt.version,
                 confirmed = true,
@@ -269,7 +361,11 @@ class MoveViewModel(
                 key = null
                 overlapToken = null
                 _state.update { it.copy(done = moved, appt = moved, confirm = null) }
-                Feedback.show(K.FEEDBACK_MOVED)
+                if (mode == MoveMode.Handoff) {
+                    Feedback.show(K.FEEDBACK_HANDED_OFF, mapOf("name" to target?.display_name.orEmpty()))
+                } else {
+                    Feedback.show(K.FEEDBACK_MOVED)
+                }
                 AppointmentChanges.changed(id)
             } catch (e: CancellationException) {
                 throw e
@@ -300,7 +396,7 @@ class MoveViewModel(
                 _state.update { it.copy(error = errorRef(e), confirm = if (it.confirm == null) null else MoveStep.Summary) }
                 if (readAppointment()) {
                     val appt = _state.value.appt
-                    if (appt == null || DetailAction.Move !in appt.detailActions()) _state.update { it.copy(confirm = null) }
+                    if (appt == null || mode.action !in appt.detailActions(acting.role)) _state.update { it.copy(confirm = null) }
                     return true
                 }
             }

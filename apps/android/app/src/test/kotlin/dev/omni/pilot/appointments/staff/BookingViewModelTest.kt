@@ -16,6 +16,7 @@ import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import java.time.LocalDate
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -55,14 +56,16 @@ class BookingViewModelTest {
         counselling: Int? = null,
         consultant: String? = null,
         bookable: Boolean = true,
+        partner: String? = null,
+        couplesCredit: Int? = null,
     ): String {
         fun credit(n: Int?) = n?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"
         return """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":null,"phone_e164":"+972501234567","active":true,
             |"membership_expires_on":null,"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
             |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
-            |"credit":${credit(credit)},"couples_credit":null,"counselling_credit":${credit(counselling)},
+            |"credit":${credit(credit)},"couples_credit":${credit(couplesCredit)},"counselling_credit":${credit(counselling)},
             |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
-            |"couple_id":null,"partner":null,"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
+            |"couple_id":${partner?.let { "\"cp1\"" } ?: "null"},"partner":${partner?.let { """{"member_id":"m2","display_name":"$it"}""" } ?: "null"},"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
     }
 
     private fun member(
@@ -71,7 +74,9 @@ class BookingViewModelTest {
         credit: Int? = 3,
         counselling: Int? = null,
         consultant: String? = null,
-    ): Member = OmniJson.json.decodeFromString(Member.serializer(), memberJson(id, "Dana", trainer, credit, counselling, consultant))
+        partner: String? = null,
+        couplesCredit: Int? = null,
+    ): Member = OmniJson.json.decodeFromString(Member.serializer(), memberJson(id, "Dana", trainer, credit, counselling, consultant, partner = partner, couplesCredit = couplesCredit))
 
     /** Providers, types, members and the same two Monday starts for every availability question. */
     private fun program(f: FakeApi = fake, starts: List<String> = listOf(start(mon9), start(mon10))) {
@@ -92,7 +97,7 @@ class BookingViewModelTest {
         keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator(),
     ) = BookingViewModel(
         f.api, ActingContext(f.api, "b1", role, MemberFixtures.me), args,
-        newKey = { keys.next() }, today = { today }, debounceMs = 0,
+        scope = appScope(), newKey = { keys.next() }, today = { today }, debounceMs = 0,
     )
 
     private fun postKeys(f: FakeApi = fake) = f.requestsTo("POST", book).map { it.headers["idempotency-key"] }
@@ -125,7 +130,7 @@ class BookingViewModelTest {
         val s = vm.state.value
         assertEquals("s1", s.provider?.id)
         assertEquals("t1", s.type?.id)
-        assertEquals("couples sessions are never offered (D273)", listOf("t1"), s.types.map { it.id })
+        assertEquals("a trainer calendar offers the couples type too", listOf("t1", "t3"), s.types.map { it.id })
         vm.search("da")
         val q = query(fake.requestsTo("GET", members).last().query)
         assertEquals("s1", q["assigned_trainer_id"])
@@ -141,7 +146,7 @@ class BookingViewModelTest {
     @Test fun `typing sends one search after the pause`() = runBlocking {
         program()
         val slow = BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(), debounceMs = 150,
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(), appScope(), debounceMs = 150,
         )
         slow.load()
         val before = fake.requestsTo("GET", members).size
@@ -430,4 +435,248 @@ class BookingViewModelTest {
     }
 
     private fun kotlinx.coroutines.CoroutineScope.launchConfirm(vm: BookingViewModel) = launch(Dispatchers.Default) { vm.confirm() }
+
+    // ---- couples (plan 28b task 7)
+
+    /** Types where the couples type sorts first by name, so only the default rule keeps it from being the default. */
+    private fun programCouplesFirst(only: Boolean = false) {
+        program()
+        val couples = typeJson("t3", "couples_session").replace(""""name_he":"t3"""", """"name_he":"a-couples"""")
+        val list = if (only) listOf(couples) else listOf(typeJson("t1", "trainer_session"), typeJson("t2", "consultant_meeting"), couples)
+        fake.on("GET", "/branches/b1/appointment-types", page(list))
+    }
+
+    @Test fun `couples is never the default type`() = runBlocking {
+        programCouplesFirst()
+        val vm = vm()
+        vm.load()
+        assertEquals(listOf("t3", "t1"), vm.state.value.types.map { it.id })
+        assertEquals("t1", vm.state.value.type?.id)
+        vm.setType("t3")
+        vm.setProvider("s2")
+        assertEquals("a chosen couples type survives a provider change", "t3", vm.state.value.type?.id)
+        vm.setProvider("c1")
+        assertEquals("t2", vm.state.value.type?.id)
+        vm.setProvider("s1")
+        assertEquals("back on a trainer, the default is not couples", "t1", vm.state.value.type?.id)
+    }
+
+    @Test fun `couples is the default only when it is the only type`() = runBlocking {
+        programCouplesFirst(only = true)
+        val vm = vm()
+        vm.load()
+        assertEquals("t3", vm.state.value.type?.id)
+    }
+
+    @Test fun `the couples count and name come from the couple`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        assertEquals(3, vm.state.value.credit?.available)
+        assertEquals("Dana", vm.state.value.pickedName)
+        vm.setType("t3")
+        assertEquals(2, vm.state.value.credit?.available)
+        assertEquals("Dana + Eli", vm.state.value.pickedName)
+    }
+
+    @Test fun `couples searches the trainer's trainees and refuses an unlinked pick`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        assertEquals("s1", query(fake.requestsTo("GET", members).last().query)["assigned_trainer_id"])
+        vm.pickMember(member())
+        assertNull("an unlinked member cannot be picked for couples", vm.state.value.member)
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        assertEquals("m1", vm.state.value.member?.id)
+    }
+
+    @Test fun `switching to couples drops an unlinked pick and keeps a linked one`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        var s = vm.state.value
+        assertNull(s.member)
+        assertEquals("m1", s.dropped?.id)
+        vm.setType("t1")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        vm.setType("t3")
+        s = vm.state.value
+        assertEquals("m1", s.member?.id)
+        assertNull(s.dropped)
+        assertNull(s.droppedReason)
+    }
+
+    @Test fun `the dropped line says not a couple`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        assertEquals("booking.memberNotCouple", vm.state.value.droppedReason)
+        // Dropped for the trainer, not the couple: the trainee line.
+        vm.setType("t1")
+        vm.pickMember(member(partner = "Eli", couplesCredit = 2))
+        vm.setProvider("s2")
+        assertEquals("booking.memberNotTrainee", vm.state.value.droppedReason)
+    }
+
+    @Test fun `couples body sends one member_id`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        ready(vm, member(partner = "Eli", couplesCredit = 2))
+        vm.confirm()
+        val body = fake.requestsTo("POST", book).single().body
+        assertTrue(body, """"member_id":"m1"""" in body && """"appointment_type_id":"t3"""" in body)
+        assertFalse(body, "partner" in body || "m2" in body)
+    }
+
+    @Test fun `PARTNER_NO_CREDIT offers a manager the override`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "PARTNER_NO_CREDIT"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = vm()
+        vm.load()
+        vm.setType("t3")
+        ready(vm, member(partner = "Eli", couplesCredit = 2))
+        vm.confirm()
+        assertEquals(ConfirmStep.Override, vm.state.value.confirm)
+        assertEquals("PARTNER_NO_CREDIT", vm.state.value.error)
+        vm.setOverrideReason("goodwill")
+        vm.confirmOverride()
+        assertEquals("a9", vm.state.value.done?.id)
+        assertTrue(""""credit_override"""" in fake.requestsTo("POST", book).last().body)
+    }
+
+    @Test fun `PARTNER_NO_CREDIT is only an error for a trainer`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "PARTNER_NO_CREDIT"))
+        val vm = vm(role = ActingRole.trainer)
+        vm.load()
+        vm.setType("t3")
+        ready(vm, member(partner = "Eli", couplesCredit = 2))
+        vm.confirm()
+        assertEquals(ConfirmStep.Summary, vm.state.value.confirm)
+        assertEquals("PARTNER_NO_CREDIT", vm.state.value.error)
+    }
+
+    @Test fun `a dropped member who fits again is restored with no dropped line`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        assertNull(vm.state.value.member)
+        assertEquals("booking.memberNotCouple", vm.state.value.droppedReason)
+        vm.setType("t1")
+        val s = vm.state.value
+        assertEquals("m1", s.member?.id)
+        assertNull(s.dropped)
+        assertNull(s.droppedReason)
+    }
+
+    @Test fun `a dropped member stays dropped while they still do not fit`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        vm.setProvider("s2")
+        val s = vm.state.value
+        assertNull(s.member)
+        assertEquals("m1", s.dropped?.id)
+        assertEquals("booking.memberNotCouple", s.droppedReason)
+    }
+
+    // ---- consultant required
+
+    private suspend fun counselling(m: Member = member(trainer = null, credit = null, counselling = 2)): BookingViewModel {
+        program()
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        vm.pickMember(m)
+        return vm
+    }
+
+    @Test fun `a counselling type with no assigned consultant needs one`() = runBlocking {
+        val vm = counselling()
+        assertEquals("t2", vm.state.value.type?.id)
+        assertTrue(vm.state.value.needsConsultant)
+    }
+
+    @Test fun `no need for a workout or with a consultant assigned`() = runBlocking {
+        val workout = vm()
+        program()
+        workout.load()
+        workout.pickMember(member())
+        assertEquals("t1", workout.state.value.type?.id)
+        assertFalse(workout.state.value.needsConsultant)
+        val assigned = counselling(member(trainer = null, credit = null, counselling = 2, consultant = "c9"))
+        assertFalse(assigned.state.value.needsConsultant)
+        val none = vm()
+        none.load()
+        assertFalse("no member picked", none.state.value.needsConsultant)
+    }
+
+    @Test fun `choose consultant opens the window with consultant providers`() = runBlocking {
+        val vm = counselling()
+        vm.openConsultant()
+        assertNotNull(vm.state.value.consultant)
+        assertEquals(listOf("c1"), vm.state.value.consultant!!.consultants.map { it.id })
+        assertEquals("consultant", query(fake.requestsTo("GET", "/branches/b1/providers").last().query)["kind"])
+        vm.closeConsultant()
+        assertNull(vm.state.value.consultant)
+    }
+
+    @Test fun `after assigning the member is read again and the need goes`() = runBlocking {
+        val vm = counselling()
+        vm.openConsultant()
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(memberJson(trainer = null, credit = null, counselling = 2, consultant = "c1")))
+        vm.consultantDone()
+        assertNull(vm.state.value.consultant)
+        assertEquals(1, fake.requestsTo("GET", "/branches/b1/members/m1").size)
+        assertEquals("c1", vm.state.value.member?.assigned_consultant?.staff_id)
+        assertFalse(vm.state.value.needsConsultant)
+    }
+
+    @Test fun `the provider stays after assigning`() = runBlocking {
+        val vm = counselling()
+        assertEquals("c1", vm.state.value.provider?.id)
+        vm.openConsultant()
+        // The member's consultant is another one; the booking's provider is still the one chosen (ruling 5).
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(memberJson(trainer = null, credit = null, counselling = 2, consultant = "c9")))
+        vm.consultantDone()
+        assertEquals("c1", vm.state.value.provider?.id)
+        assertEquals("t2", vm.state.value.type?.id)
+    }
+
+    @Test fun `after assigning the times are read again and the stale reason goes`() = runBlocking {
+        program()
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)), reasons = listOf("CONSULTANT_REQUIRED"))))
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        vm.pickMember(member(trainer = null, credit = null, counselling = 2))
+        assertEquals(listOf("CONSULTANT_REQUIRED"), vm.state.value.reasons)
+        val day = vm.state.value.day
+        vm.openConsultant()
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(memberJson(trainer = null, credit = null, counselling = 2, consultant = "c1")))
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        vm.consultantDone()
+        assertTrue(vm.state.value.reasons.isEmpty())
+        assertEquals("c1", vm.state.value.provider?.id)
+        assertEquals(day, vm.state.value.day)
+    }
+
+    @Test fun `a failed providers read shows the error and opens nothing`() = runBlocking {
+        val vm = counselling()
+        fake.on("GET", "/branches/b1/providers", Answer.problem(500, "SERVER_ERROR"))
+        vm.openConsultant()
+        assertNull(vm.state.value.consultant)
+        assertNotNull(vm.state.value.consultantError)
+    }
 }

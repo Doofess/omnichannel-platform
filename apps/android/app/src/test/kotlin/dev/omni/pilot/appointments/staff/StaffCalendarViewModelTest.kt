@@ -267,6 +267,37 @@ class StaffCalendarViewModelTest {
         assertEquals("c1", query(fake.requestsTo("GET", appointments).last().query)["cursor"])
     }
 
+    @Test fun `a write heard in another view makes the list read again`() = runBlocking {
+        serve()
+        fake.on("GET", appointments, page(listOf(MemberFixtures.appointment("a1"))), page(listOf(MemberFixtures.appointment("a1"), MemberFixtures.appointment("a2"))))
+        val vm = vm()
+        vm.start()
+        vm.setView(CalendarView.list)
+        vm.setView(CalendarView.week)
+        // Booked elsewhere while the week was on show: the week reads again at once, the list when it is shown.
+        AppointmentChanges.changed("a2")
+        vm.refresh()
+        vm.setView(CalendarView.list)
+        assertEquals(2, fake.requestsTo("GET", appointments).size)
+        assertEquals(listOf("a1", "a2"), vm.state.value.list.items.map { it.id })
+    }
+
+    @Test fun `a write heard in the list makes the day and its free times read again`() = runBlocking {
+        serve()
+        val vm = vm()
+        vm.start()
+        vm.select(wed)
+        vm.setView(CalendarView.day)
+        val calendarCalls = fake.requestsTo("GET", calendar).size
+        val availabilityCalls = fake.requestsTo("GET", availability).size
+        vm.setView(CalendarView.list)
+        AppointmentChanges.changed("a2")
+        vm.refresh()
+        vm.setView(CalendarView.day)
+        assertEquals(calendarCalls + 1, fake.requestsTo("GET", calendar).size)
+        assertEquals(availabilityCalls + 1, fake.requestsTo("GET", availability).size)
+    }
+
     @Test fun `start after a change refreshes`() = runBlocking {
         serve()
         val vm = vm()

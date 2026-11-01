@@ -1,6 +1,11 @@
 package dev.omni.pilot.appointments.staff
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyChild
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,7 +21,10 @@ import dev.omni.pilot.appointments.member.MemberFixtures.start
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
+import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
@@ -54,6 +62,7 @@ class BookingScreenTest {
             fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me),
             // The free-time tap passes the start as an ISO instant, without milliseconds.
             BookArgs(LocalDate.of(2026, 11, 2), "2026-11-02T07:30:00Z", "s2"),
+            appScope(),
             today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
         )
         rule.setOmni { BookingScreen(vm, onDone = {}) }
@@ -75,7 +84,7 @@ class BookingScreenTest {
 
     private fun manager(): BookingViewModel =
         BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(),
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(), appScope(),
             today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
         )
 
@@ -185,5 +194,96 @@ class BookingScreenTest {
         val change = rule.onNodeWithTag("member-change").getBoundsInRoot()
         assertTrue("name column width ${name.width}", name.width > 150.dp)
         assertTrue("change width ${change.width}", change.width < 150.dp)
+    }
+
+    // ---- couples (plan 28b task 7)
+
+    private fun serveCouples(vararg members: String) {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("s1", "trainer", "Noa"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t1", "trainer_session"), typeJson("t3", "couples_session"))))
+        fake.on("GET", "/branches/b1/members", page(members.toList()))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+    }
+
+    private val linked get() = MemberFixtures.member(id = "m1", name = "Dana", partner = "Eli", couplesCredit = 2)
+    private val unlinked get() = MemberFixtures.member(id = "m2", name = "Ron")
+
+    @Test fun `unlinked members are disabled with the reason and a linked pick shows both names`() {
+        serveCouples(unlinked, linked)
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("book-type-t3") && exists("member-m2") }
+        val reason = hebrew(K.COUPLES_NOT_LINKED)
+        assertTrue("a solo type has no couples reason", rule.onAllNodesWithText(reason).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("book-type-t3").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(reason).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithText(reason).fetchSemanticsNodes().size == 1)
+        rule.onNodeWithTag("member-m2").assertIsNotEnabled()
+        rule.onNodeWithTag("member-m2").performClick()
+        assertTrue(!exists("member-picked"))
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        rule.onNode(hasTestTag("member-picked-name") and hasAnyChild(hasText("Dana + Eli"))).assertExists()
+    }
+
+    @Test fun `the couples count shows and the dropped line says not a couple`() {
+        serveCouples(MemberFixtures.member(id = "m1", name = "Dana", partner = "Eli", couplesCredit = 2), unlinked)
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m2") }
+        rule.onNodeWithTag("member-m2").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") && exists("book-sessions-left") }
+        rule.onNodeWithTag("book-sessions-left").assertTextEquals(hebrew(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 5))
+        rule.onNodeWithTag("book-type-t3").performClick()
+        rule.waitUntil(5_000) { exists("booking-member-dropped") }
+        rule.onNodeWithTag("booking-member-dropped").assertTextEquals(hebrew(K.BOOKING_MEMBER_NOT_COUPLE, "name" to "Ron"))
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("book-sessions-left") && exists("member-picked") }
+        rule.onNodeWithTag("book-sessions-left").assertTextEquals(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 2))
+    }
+
+    @Test fun `going back to the solo type restores the dropped member and removes the line`() {
+        serveCouples(unlinked, linked)
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m2") }
+        rule.onNodeWithTag("member-m2").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        rule.onNodeWithTag("book-type-t3").performClick()
+        rule.waitUntil(5_000) { exists("booking-member-dropped") }
+        rule.onNodeWithTag("book-type-t1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        assertTrue(!exists("booking-member-dropped"))
+        rule.onNode(hasTestTag("member-picked-name") and hasAnyChild(hasText("Ron"))).assertExists()
+    }
+
+    private fun serveCounselling(consultant: String?) {
+        fake.on("GET", "/branches/b1/providers", page(listOf(providerJson("c1", "consultant", "Gal"), providerJson("c2", "consultant", "Dor"))))
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(typeJson("t2", "consultant_meeting"))))
+        val json = MemberFixtures.member().replace("\"assigned_consultant\":null", "\"assigned_consultant\":" + (consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"))
+        fake.on("GET", "/branches/b1/members", page(listOf(json)))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+    }
+
+    @Test fun `the banner shows for a member without a consultant and opens the window`() {
+        serveCounselling(null)
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        assertTrue(!exists("book-consultant-required"))
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("book-consultant-required") }
+        rule.onNodeWithTag("book-choose-consultant").performClick()
+        rule.waitUntil(5_000) { exists("consultant-dialog") }
+    }
+
+    @Test fun `no banner when the member has a consultant`() {
+        serveCounselling("c1")
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") }
+        assertTrue(!exists("book-consultant-required"))
     }
 }

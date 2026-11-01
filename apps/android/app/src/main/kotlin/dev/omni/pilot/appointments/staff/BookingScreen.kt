@@ -27,12 +27,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.AppointmentType
+import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.weekTitle
+import dev.omni.pilot.members.ConsultantDialog
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -86,11 +88,27 @@ fun BookingScreen(vm: BookingViewModel, onDone: (LocalDate) -> Unit, modifier: M
         }
         ProviderPicker(state.providers, state.provider?.id, onChange = { id -> scope.launch { vm.setProvider(id) } }, locked = state.locked)
         if (state.provider != null && state.type != null) MemberPart(vm, state, scope)
+        if (state.needsConsultant) ConsultantPart(vm, state, scope)
         CreditPart(state)
         if (state.provider != null && state.type != null && state.timesLoaded) Times(vm, state, scope)
     }
 
     state.confirm?.let { Windows(vm, state, it, scope) }
+    state.consultant?.let { model ->
+        ConsultantDialog(model, onDone = { scope.launch { vm.consultantDone() } }, onDismiss = vm::closeConsultant)
+    }
+}
+
+/** A counselling meeting needs the member to have a consultant: the notice, and the button that assigns one. */
+@Composable
+private fun ConsultantPart(vm: BookingViewModel, state: BookingState, scope: CoroutineScope) {
+    val ctx = LocalStrings.current
+    Banner(resolveError("CONSULTANT_REQUIRED", ctx), modifier = Modifier.testTag("book-consultant-required"))
+    state.consultantError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-consultant-error")) }
+    OmniButton(
+        str(K.BOOKING_CHOOSE_CONSULTANT), onClick = { scope.launch { vm.openConsultant() } },
+        variant = ButtonVariant.Secondary, modifier = Modifier.testTag("book-choose-consultant"),
+    )
 }
 
 private val LRI = 0x2066.toChar().toString()
@@ -132,7 +150,7 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
     if (member != null) {
         Row(Modifier.testTag("member-picked"), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).testTag("member-picked-name"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(member.display_name, color = c.text)
+                Text(state.pickedName ?: member.display_name, color = c.text)
                 Text(member.phone_e164, color = c.text, style = TextStyle(textDirection = TextDirection.Ltr))
             }
             OmniButton(
@@ -143,9 +161,10 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
         }
     } else {
         state.dropped?.let {
-            val text = Strings.tAbout(formFor(it.form_of_address), K.BOOKING_MEMBER_NOT_TRAINEE, ctx, mapOf("name" to it.display_name))
+            val text = Strings.tAbout(formFor(it.form_of_address), state.droppedReason ?: K.BOOKING_MEMBER_NOT_TRAINEE, ctx, mapOf("name" to it.display_name))
             Banner(text, modifier = Modifier.testTag("booking-member-dropped"))
         }
+        val couples = state.type?.kind == AppointmentTypeKind.COUPLES_SESSION
         MutedText(str(K.APPOINTMENTS_CHOOSE_MEMBER))
         MemberSearch(
             text = state.search,
@@ -154,6 +173,13 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
             error = state.searchError,
             onSearch = { text -> scope.launch { vm.search(text) } },
             onPick = { m -> scope.launch { vm.pickMember(m) } },
+            disabledReason = { m ->
+                when {
+                    !m.bookable -> str(K.APPOINTMENTS_MEMBER_INACTIVE)
+                    couples && m.couple_id == null -> Strings.tAbout(formFor(m.form_of_address), K.COUPLES_NOT_LINKED, ctx)
+                    else -> null
+                }
+            },
         )
     }
 }
@@ -162,7 +188,11 @@ private fun MemberPart(vm: BookingViewModel, state: BookingState, scope: Corouti
 private fun CreditPart(state: BookingState) {
     val ctx = LocalStrings.current
     val credit = state.credit ?: return
-    val line = if (state.counselling) str(K.MEMBER_COUNSELLING_LEFT, "n" to credit.available) else str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to credit.available)
+    val line = when {
+        state.counselling -> str(K.MEMBER_COUNSELLING_LEFT, "n" to credit.available)
+        state.type?.kind == AppointmentTypeKind.COUPLES_SESSION -> str(K.MEMBER_COUPLES_LEFT, "n" to credit.available)
+        else -> str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to credit.available)
+    }
     MutedText(line, Modifier.testTag("book-sessions-left"))
     for (n in state.notices) Banner(resolveError(n, ctx), modifier = Modifier.testTag("book-notice"))
 }
@@ -213,7 +243,7 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
                         str(
                             K.APPOINTMENTS_BOOK_SUMMARY_STAFF,
                             "type" to type.label(ctx.lang == Lang.he),
-                            "name" to member.display_name,
+                            "name" to (state.pickedName ?: member.display_name),
                             "trainer" to (state.provider?.display_name ?: ""),
                             "day" to dateText(JerusalemTime.localDate(chosen.starts_at)),
                             "time" to JerusalemTime.formatTime(chosen.starts_at),

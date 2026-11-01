@@ -20,6 +20,11 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
+import androidx.compose.ui.test.assertTextEquals
+import dev.omni.pilot.strings.Form
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.Strings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import java.util.concurrent.CountDownLatch
@@ -169,4 +174,56 @@ class SelfBookingScreenTest {
         rule.waitUntil(5_000) { fake.requestsTo("POST", "/branches/b1/appointments").isNotEmpty() }
         assertEquals("k1", fake.requestsTo("POST", "/branches/b1/appointments").single().headers["idempotency-key"])
     }
+
+    // ---- couples (plan 28b task 7)
+
+    private fun couplesVm(member: String): SelfBookingViewModel {
+        fake.on("GET", "/branches/b1/appointment-types", page(listOf(MemberFixtures.type("t1"), MemberFixtures.type("t3", "couples_session"))))
+        fake.on("GET", "/branches/b1/providers", page(listOf(MemberFixtures.provider())))
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10)))))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(member))
+        return SelfBookingViewModel(fake.api, MemberFixtures.acting(fake), today = { MemberFixtures.today })
+    }
+
+    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun `a linked member is offered couples and sees both counts`() {
+        val vm = couplesVm(MemberFixtures.member(credit = 3, partner = "Eli", couplesCredit = 4))
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("type-step") && exists("self-booking-couples") }
+        rule.onNodeWithTag("self-booking-workouts").assertTextEquals(hebrew(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 3))
+        rule.onNodeWithTag("self-booking-couples").assertTextEquals(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 4))
+        assertTrue(!exists("week-header"))
+        rule.onNodeWithTag("type-t3").performClick()
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        assertTrue("the step is replaced by the times", !exists("type-step"))
+    }
+
+    @Test fun `an unlinked member sees no type step and no couples line`() {
+        val vm = couplesVm(MemberFixtures.member(credit = 3))
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        assertTrue(!exists("type-step"))
+        assertTrue(!exists("type-t3"))
+        assertTrue(!exists("self-booking-couples"))
+    }
+
+    private fun partnerErrorShows(code: String) {
+        val vm = couplesVm(MemberFixtures.member(credit = 3, partner = "Eli", couplesCredit = 4))
+        fake.on("POST", "/branches/b1/appointments", Answer.problem(409, code))
+        rule.setOmni { SelfBookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("type-t3") }
+        rule.onNodeWithTag("type-t3").performClick()
+        rule.waitUntil(5_000) { exists("time-$mon9") }
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("book-open").performClick()
+        rule.onNodeWithTag("book-confirm").performClick()
+        rule.waitUntil(5_000) { exists("book-error") }
+        rule.onNodeWithTag("book-error").assertTextEquals(Strings.errorMessage(code, StringContext(Lang.he, Form.slash))!!)
+        assertTrue(!exists("book-dialog"))
+    }
+
+    @Test fun `PARTNER_OVERLAP shows its copy`() = partnerErrorShows("PARTNER_OVERLAP")
+
+    @Test fun `PARTNER_NO_CREDIT shows its copy`() = partnerErrorShows("PARTNER_NO_CREDIT")
 }

@@ -14,6 +14,11 @@ import dev.omni.pilot.api.model.AppointmentContact
 import dev.omni.pilot.api.model.AppointmentCreditSource
 import dev.omni.pilot.api.model.AppointmentProviderKind
 import dev.omni.pilot.api.model.CancelBody
+import dev.omni.pilot.api.model.AppointmentColourSource
+import dev.omni.pilot.api.model.Key
+import dev.omni.pilot.api.myColours
+import dev.omni.pilot.api.setAppointmentColour
+import dev.omni.pilot.appointments.ColourOpen
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.preparedReminder
 import dev.omni.pilot.appointments.ActingContext
@@ -22,11 +27,15 @@ import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 sealed interface DetailState {
     data object Loading : DetailState
@@ -41,15 +50,24 @@ sealed interface DetailState {
 }
 
 /** The buttons the page can show, in the order it shows them. Anything else the server lists has no button. */
-enum class DetailAction { Contact, Reminder, Move, Cancel }
+enum class DetailAction { Contact, Reminder, Move, Handoff, Duration, Cancel }
 
-/** Only what the server lists for this viewer (ruling 11); `duration` is plan 28 and unknown values are ignored. */
-fun Appointment.detailActions(): List<DetailAction> {
+/**
+ * Only what the server lists for this viewer (ruling 11); unknown values are ignored. Handoff is a trainer's or manager's
+ * move of a trainer-provider session to another trainer, so it needs `move` too.
+ */
+fun Appointment.detailActions(viewer: ActingRole): List<DetailAction> {
     val allowed = allowed_actions
     return buildList {
         if (AllowedAction.CONTACT in allowed) add(DetailAction.Contact)
         if (AllowedAction.PREPARED_REMINDER in allowed) add(DetailAction.Reminder)
         if (AllowedAction.MOVE in allowed) add(DetailAction.Move)
+        if ((viewer == ActingRole.trainer || viewer == ActingRole.manager) &&
+            provider.kind == AppointmentProviderKind.TRAINER && AllowedAction.MOVE in allowed
+        ) {
+            add(DetailAction.Handoff)
+        }
+        if (AllowedAction.DURATION in allowed) add(DetailAction.Duration)
         if (AllowedAction.CANCEL in allowed) add(DetailAction.Cancel)
     }
 }
@@ -88,6 +106,10 @@ data class DetailExtras(
     val whatsappMissing: Boolean = false,
     val choosing: Boolean = false,
     val cancel: CancelForm? = null,
+    /** The length window, non-null while it is open. */
+    val duration: DurationModel? = null,
+    /** The colour window, non-null while it is open. */
+    val colour: ColourOpen? = null,
 )
 
 /** The longest cancel reason the server takes. */
@@ -108,6 +130,8 @@ class AppointmentDetailViewModel(
     private val acting: ActingContext,
     private val id: String,
     private val external: ExternalLinks,
+    /** Outlives the screen: window submissions (length, colour) run here so leaving does not cancel them. */
+    val scope: CoroutineScope,
     private val newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val branchId get() = acting.branchId
@@ -145,7 +169,7 @@ class AppointmentDetailViewModel(
 
     /** Reads the appointment again whenever another screen changes it. Runs until cancelled. */
     suspend fun watch() {
-        AppointmentChanges.events.collect { changed -> if (changed == id) read() }
+        AppointmentChanges.events.collect { changed -> if (changed == id || changed == AppointmentChanges.ALL) read() }
     }
 
     /** True when the appointment was read. A failure keeps what is shown; with nothing shown it becomes the page. */
@@ -160,7 +184,7 @@ class AppointmentDetailViewModel(
         } catch (e: ApiProblem) {
             if (e.code == "NOT_FOUND") {
                 _state.value = DetailState.Gone
-                _extras.update { it.copy(cancel = null) }
+                _extras.update { it.copy(cancel = null, duration = null, colour = null) }
             } else if (_state.value !is DetailState.Loaded) {
                 _state.value = DetailState.Failed(errorRef(e))
             }
@@ -255,7 +279,7 @@ class AppointmentDetailViewModel(
         stale = true
         if (!read()) return
         val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
-        if (DetailAction.Cancel !in appt.detailActions()) {
+        if (DetailAction.Cancel !in appt.detailActions(role)) {
             key = null
             _extras.update { it.copy(cancel = null, error = VERSION_CONFLICT) }
         }
@@ -263,6 +287,75 @@ class AppointmentDetailViewModel(
 
     private fun updateForm(change: (CancelForm) -> CancelForm) {
         _extras.update { e -> e.cancel?.let { e.copy(cancel = change(it)) } ?: e }
+    }
+
+    // ---- length
+
+    /** Opens the length window on the appointment as read now. */
+    fun openDuration() {
+        val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
+        val model = DurationModel(
+            api, acting, scope,
+            appt = { (_state.value as? DetailState.Loaded)?.appt ?: appt },
+            onConflict = { read() },
+            newKey = newKey,
+            onDone = { changed ->
+                changed?.let { _state.value = DetailState.Loaded(it, role) }
+                _extras.update { it.copy(duration = null) }
+            },
+        )
+        _extras.update { it.copy(duration = model, error = null) }
+    }
+
+    fun closeDuration() = _extras.update { it.copy(duration = null) }
+
+    // ---- colour
+
+    private val colourOut = Mutex()
+
+    /**
+     * Opens the colour window. What "default" gives is the shown colour unless the viewer set one on this appointment; then
+     * it is the type's, read once from the viewer's colours (best effort: on failure the window shows the plain default).
+     */
+    fun openColour() {
+        val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
+        val own = appt.colour.source == AppointmentColourSource.APPOINTMENT
+        _extras.update { it.copy(colour = ColourOpen(if (own) null else appt.colour.key), error = null) }
+        if (!own) return
+        scope.launch {
+            val inherited = try {
+                api.myColours().types.firstOrNull { it.appointment_type_id == appt.type.id }?.colour?.key
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            _extras.update { e -> if (e.colour == null) e else e.copy(colour = ColourOpen(inherited)) }
+        }
+    }
+
+    fun closeColour() = _extras.update { it.copy(colour = null) }
+
+    /**
+     * Closes the window and sends the pick ([key] null = back to the default) on [scope], which outlives the screen. Colours
+     * are private, so there is no branch, no acting role and no feedback; the appointment is read again on success and a
+     * failure is the error banner. A pick while one is out waits for it, then is sent.
+     */
+    fun pickColour(key: Key?): Job? {
+        _extras.update { it.copy(colour = null) }
+        return scope.launch {
+            // A pick while one is out waits its turn, so the last pick is the one the server ends on.
+            colourOut.withLock {
+                try {
+                    api.setAppointmentColour(id, key)
+                    AppointmentChanges.changed(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _extras.update { it.copy(error = errorRef(e)) }
+                }
+            }
+        }
     }
 
     // ---- reminder and contact

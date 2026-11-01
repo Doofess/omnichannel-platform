@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { COLOUR_KEYS } from '@omni/booking-domain';
+import { SetColourBodySchema as SetColourBody } from '../colours.js';
 import { FieldError, Page, Problem } from '../envelope.js';
 import {
   AdmissionCheckBody,
@@ -37,6 +38,8 @@ import {
   Availability,
   BookBody,
   CancelBody,
+  DurationBody,
+  TYPE_KINDS,
   FreeWindow,
   MoveBody,
   OfferedStart,
@@ -118,12 +121,22 @@ const openString = <const T extends readonly [string, ...string[]]>(known: T) =>
  * server may add one (an installed app is older than the API, D119), so the document types the key and source as open
  * enums. The zod contract keeps the closed enums the TypeScript clients index their palettes with.
  */
-const AppointmentDocument = AppointmentWire.extend({
-  colour: z.object({
-    key: openString(COLOUR_KEYS),
-    source: openString(['appointment', 'type', 'default'] as const),
-  }),
+const AppointmentColour = z.object({
+  key: openString(COLOUR_KEYS),
+  source: openString(['appointment', 'type', 'default'] as const),
 });
+const AppointmentDocument = AppointmentWire.extend({ colour: AppointmentColour });
+
+/** One appointment type with the viewer's resolved colour (named so it cannot collide with `AppointmentType`). */
+const TypeColour = z.object({
+  appointment_type_id: z.string().uuid(),
+  kind: openString(TYPE_KINDS),
+  name_he: z.string(),
+  name_en: z.string().nullable(),
+  colour: AppointmentColour,
+});
+/** `GET /me/colours`, with the open colour key a client must tolerate. */
+const MyColours = z.object({ types: z.array(TypeColour) });
 
 // Query strings. They stay inline as parameters (never components); every value is text on the wire.
 const CalendarQuery = z.strictObject({
@@ -163,7 +176,7 @@ export type Route = {
   pathParams?: string[];
   query?: z.ZodObject;
   body?: z.ZodType;
-  response: { kind: 'one' | 'list' | 'array'; schema: z.ZodType; status?: number };
+  response: { kind: 'one' | 'list' | 'array'; schema: z.ZodType; status?: number } | { kind: 'none'; status?: number };
 };
 
 /** Component schema names: every response schema, and the nested ones a client wants a type for. Queries stay inline
@@ -194,6 +207,9 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   NotificationRead,
   Operation,
   Appointment: AppointmentDocument,
+  AppointmentColour,
+  TypeColour,
+  MyColours,
   AppointmentType,
   Provider,
   FreeWindow,
@@ -241,6 +257,8 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   BookBody,
   MoveBody,
   CancelBody,
+  DurationBody,
+  SetColourBody,
   CreatePackageBody,
   ExtendExpiryBody,
   ReassignBody,
@@ -258,6 +276,8 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
 const mutate = { auth: 'bearer', actingRole: false, idempotent: true } as const;
 const read = { auth: 'bearer', actingRole: false, idempotent: false } as const;
 const branchRead = { auth: 'bearer', actingRole: true, idempotent: false } as const;
+/** Personal colour writes: bearer only, no acting role, and no idempotency key requirement. */
+const meWrite = { auth: 'bearer', actingRole: false, idempotent: false } as const;
 const branchMutate = { auth: 'bearer', actingRole: true, idempotent: true } as const;
 
 export const ROUTES: Route[] = [
@@ -448,6 +468,44 @@ export const ROUTES: Route[] = [
     pathParams: ['branch_id', 'id'],
     body: MoveBody,
     response: { kind: 'one', schema: AppointmentDocument },
+  },
+  {
+    method: 'PATCH',
+    path: '/branches/{branch_id}/appointments/{id}/duration',
+    operationId: 'changeDuration',
+    summary: 'Change the length of an appointment',
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: DurationBody,
+    response: { kind: 'one', schema: AppointmentDocument },
+  },
+  {
+    method: 'GET',
+    path: '/me/colours',
+    operationId: 'myColours',
+    summary: 'My appointment colours by type',
+    ...read,
+    response: { kind: 'one', schema: MyColours },
+  },
+  {
+    method: 'PUT',
+    path: '/me/colours/types/{id}',
+    operationId: 'setTypeColour',
+    summary: 'Set or clear my colour for an appointment type',
+    ...meWrite,
+    pathParams: ['id'],
+    body: SetColourBody,
+    response: { kind: 'none' },
+  },
+  {
+    method: 'PUT',
+    path: '/appointments/{id}/my-colour',
+    operationId: 'setAppointmentColour',
+    summary: 'Set or clear my colour for one appointment',
+    ...meWrite,
+    pathParams: ['id'],
+    body: SetColourBody,
+    response: { kind: 'none' },
   },
   {
     method: 'POST',

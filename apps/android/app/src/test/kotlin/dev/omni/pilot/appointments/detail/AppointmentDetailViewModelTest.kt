@@ -1,6 +1,7 @@
 package dev.omni.pilot.appointments.detail
 
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.detail.DetailFixtures.PATH
@@ -12,10 +13,13 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.ui.Feedback
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -40,6 +44,7 @@ class AppointmentDetailViewModelTest {
     ) = AppointmentDetailViewModel(
         fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "a1",
         external = { url -> opened += url; canOpen },
+        scope = CoroutineScope(Dispatchers.Unconfined),
         newKey = { keys.next() },
     )
 
@@ -51,17 +56,73 @@ class AppointmentDetailViewModelTest {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["move","teleport"]""")))
         val vm = vm()
         vm.load()
-        assertEquals(listOf(DetailAction.Move), loaded(vm).appt.detailActions())
+        assertEquals(listOf(DetailAction.Move), loaded(vm).appt.detailActions(ActingRole.receptionist))
     }
 
-    @Test fun `duration is not a button yet`() = runBlocking {
+    @Test fun `actions keep Expo's order`() = runBlocking {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["duration","cancel","contact","prepared_reminder","move"]""")))
         val vm = vm()
         vm.load()
         assertEquals(
-            listOf(DetailAction.Contact, DetailAction.Reminder, DetailAction.Move, DetailAction.Cancel),
-            loaded(vm).appt.detailActions(),
+            listOf(DetailAction.Contact, DetailAction.Reminder, DetailAction.Move, DetailAction.Handoff, DetailAction.Duration, DetailAction.Cancel),
+            loaded(vm).appt.detailActions(ActingRole.manager),
         )
+    }
+
+    @Test fun `detail actions by viewer`() {
+        fun actions(role: ActingRole, kind: String = "trainer", allowed: String = """["move","cancel"]""") =
+            OmniJson.json.decodeFromString(dev.omni.pilot.api.model.Appointment.serializer(), appt(actions = allowed, kind = kind)).detailActions(role)
+        assertTrue(DetailAction.Handoff in actions(ActingRole.trainer))
+        assertTrue(DetailAction.Handoff in actions(ActingRole.manager))
+        assertFalse(DetailAction.Handoff in actions(ActingRole.receptionist))
+        assertFalse(DetailAction.Handoff in actions(ActingRole.consultant))
+        assertFalse(DetailAction.Handoff in actions(ActingRole.manager, kind = "consultant"))
+        assertFalse("hand-off needs move", DetailAction.Handoff in actions(ActingRole.manager, allowed = """["cancel"]"""))
+        assertFalse(DetailAction.Duration in actions(ActingRole.manager))
+        assertTrue(DetailAction.Duration in actions(ActingRole.manager, allowed = """["duration"]"""))
+    }
+
+    @Test fun `a changedAll event reloads the detail`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)))
+        val vm = vm()
+        vm.load()
+        // UNDISPATCHED: the collector has subscribed to the events (which have no replay) when async returns.
+        val watcher = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { vm.watch() }
+        fake.on("GET", PATH, Answer.ok(appt(version = 4)))
+        AppointmentChanges.changedAll()
+        withTimeout(5_000) { while (loaded(vm).appt.version != 4) kotlinx.coroutines.delay(20) }
+        watcher.cancel()
+        assertEquals(4, loaded(vm).appt.version)
+    }
+
+    @Test fun `a changed length writes the returned appointment and closes the window`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3, actions = """["duration"]""")))
+        fake.on("PATCH", "$PATH/duration", Answer.ok(appt(version = 4, actions = """["duration"]""")))
+        val vm = vm()
+        vm.load()
+        vm.openDuration()
+        val model = vm.extras.value.duration!!
+        model.more()
+        model.setReason("longer")
+        model.submit().join()
+        assertEquals(4, loaded(vm).appt.version)
+        assertNull(vm.extras.value.duration)
+    }
+
+    @Test fun `a length conflict reads the appointment again`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3, actions = """["duration"]""")), Answer.ok(appt(version = 5, actions = """["duration"]""")))
+        fake.on("PATCH", "$PATH/duration", Answer.problem(409, "VERSION_CONFLICT"))
+        val vm = vm()
+        vm.load()
+        vm.openDuration()
+        val model = vm.extras.value.duration!!
+        model.more()
+        model.setReason("longer")
+        model.submit().join()
+        assertEquals(2, fake.requestsTo("GET", PATH).size)
+        assertEquals(5, loaded(vm).appt.version)
+        assertNotNull(vm.extras.value.duration)
+        assertEquals("VERSION_CONFLICT", model.state.value.error)
     }
 
     @Test fun `cancel sends version, confirmed and reason`() = runBlocking {

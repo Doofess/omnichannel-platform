@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.semantics.Role
@@ -29,7 +31,11 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentProviderKind
 import dev.omni.pilot.api.model.AppointmentCreditSource
+import dev.omni.pilot.api.model.AppointmentColourSource
 import dev.omni.pilot.appointments.ColourBar
+import dev.omni.pilot.appointments.ColourDot
+import dev.omni.pilot.appointments.ColourWindow
+import dev.omni.pilot.appointments.colourNameKey
 import dev.omni.pilot.appointments.blockLook
 import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
@@ -55,7 +61,7 @@ import kotlinx.coroutines.launch
  * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member-link`,
  * `appt-partner-link` (staff only; both open the member page), `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
  * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
- * `move-open`, `cancel-open`.
+ * `move-open`, `handoff-open`, `duration-open`, `cancel-open`, `colour-open` (every viewer, hidden once cancelled; the window is `ColourWindow`).
  */
 @Composable
 fun AppointmentDetailScreen(
@@ -64,6 +70,7 @@ fun AppointmentDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenMember: (String) -> Unit = {},
+    onHandoff: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val extras by vm.extras.collectAsState()
@@ -81,7 +88,7 @@ fun AppointmentDetailScreen(
                 Banner(resolveError(s.error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error"))
                 OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("appt-retry"))
             }
-            is DetailState.Loaded -> Body(vm, s.appt, s.viewer, extras, onMove, onOpenMember)
+            is DetailState.Loaded -> Body(vm, s.appt, s.viewer, extras, onMove, onHandoff, onOpenMember)
         }
     }
 
@@ -92,6 +99,15 @@ fun AppointmentDetailScreen(
             appt = loaded, form = form,
             onReason = vm::setCancelReason, onReturnCredit = vm::setReturnCredit,
             onConfirm = { scope.launch { vm.confirmCancel() } }, onDismiss = vm::closeCancel,
+        )
+    }
+    extras.duration?.let { DurationDialog(it, onDismiss = vm::closeDuration) }
+    val colour = extras.colour
+    if (loaded != null && colour != null) {
+        ColourWindow(
+            title = str(K.COLOUR_SHEET_TITLE),
+            selected = loaded.colour.key.takeIf { loaded.colour.source == AppointmentColourSource.APPOINTMENT },
+            inherited = colour.inherited, onPick = { vm.pickColour(it) }, onDismiss = vm::closeColour,
         )
     }
     if (loaded != null && extras.choosing && loaded.partner_member_id != null) {
@@ -122,12 +138,32 @@ private fun NameLink(name: String, tag: String, onClick: () -> Unit) {
     )
 }
 
+/** The viewer's private colour for this appointment: tap to change it. Every viewer has one. */
+@Composable
+private fun ColourOpenRow(appt: Appointment, onOpen: () -> Unit) {
+    val c = LocalOmniColors.current
+    val row = str(K.COLOUR_ROW)
+    val name = str(colourNameKey(appt.colour.key))
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) { contentDescription = "$row: $name" }
+            .testTag("colour-open"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ColourDot(appt.colour.key)
+        Text(row, color = c.text)
+        Text(name, color = c.muted)
+    }
+}
+
 private val LtrStyle = TextStyle(textDirection = TextDirection.Ltr)
 
 @Composable
 private fun Body(
     vm: AppointmentDetailViewModel, appt: Appointment, viewer: ActingRole, extras: DetailExtras, onMove: (String) -> Unit,
-    onOpenMember: (String) -> Unit,
+    onHandoff: (String) -> Unit, onOpenMember: (String) -> Unit,
 ) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
@@ -148,6 +184,7 @@ private fun Body(
             Text(JerusalemTime.formatRange(appt.starts_at, appt.ends_at), color = c.text, style = LtrStyle)
         }
     }
+    if (!look.cancelled) ColourOpenRow(appt, vm::openColour)
     if (look.cancelled) Text(str(K.APPOINTMENTS_CANCELLED), color = c.text, modifier = Modifier.testTag("appt-cancelled"))
     if (appt.history) MutedText(str(K.APPOINTMENTS_HISTORY_TAG))
     appt.provider.display_name?.takeIf { it.isNotEmpty() }?.let { Text(str(K.APPOINTMENTS_WITH, "name" to it), color = c.text) }
@@ -179,7 +216,7 @@ private fun Body(
     extras.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error")) }
     if (extras.whatsappMissing) Banner(str(K.APPOINTMENTS_WHATSAPP_MISSING), tone = BannerTone.Danger, modifier = Modifier.testTag("whatsapp-missing"))
 
-    for (action in appt.detailActions()) {
+    for (action in appt.detailActions(viewer)) {
         when (action) {
             DetailAction.Contact -> extras.contact?.let { contact ->
                 val label = if (contact.destination.value == "branch") K.APPOINTMENTS_MESSAGE_BRANCH else K.APPOINTMENTS_MESSAGE_TRAINER
@@ -196,6 +233,14 @@ private fun Body(
             DetailAction.Move -> OmniButton(
                 str(K.APPOINTMENTS_MOVE_ACTION), onClick = { onMove(appt.id) }, variant = ButtonVariant.Secondary,
                 modifier = Modifier.testTag("move-open"),
+            )
+            DetailAction.Handoff -> OmniButton(
+                str(K.HANDOFF_ACTION), onClick = { onHandoff(appt.id) }, variant = ButtonVariant.Secondary,
+                modifier = Modifier.testTag("handoff-open"),
+            )
+            DetailAction.Duration -> OmniButton(
+                str(K.DURATION_ACTION), onClick = vm::openDuration, variant = ButtonVariant.Secondary,
+                modifier = Modifier.testTag("duration-open"),
             )
             DetailAction.Cancel -> OmniButton(
                 str(K.APPOINTMENTS_CANCEL_ACTION), onClick = vm::openCancel, variant = ButtonVariant.Danger,

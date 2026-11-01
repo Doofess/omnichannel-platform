@@ -17,6 +17,7 @@ import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.weekTitle
+import dev.omni.pilot.members.ProviderChips
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -34,14 +35,21 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+private fun MoveMode.title() = if (this == MoveMode.Handoff) K.HANDOFF_ACTION else K.APPOINTMENTS_MOVE_ACTION
+
 private val LRI = 0x2066.toChar().toString()
 private val PDI = 0x2069.toChar().toString()
 
 /**
  * Moves an appointment to another time with the same provider, type and length (port of `MoveForm.tsx`): a week strip, the
  * offered times, a required reason, then a centred confirm window that becomes the overlap window when the server asks.
- * [onDone] runs once after the move. Tags: `move`, `move-gone`, `move-error`, `week-header`, `move-time-required`,
- * `move-reason`, `move-open`, `move-dialog`, `move-confirm`, `move-overlap-dialog`, `move-overlap-confirm`.
+ * [onDone] runs once after the move. Tags: `move`, `move-back`, `move-gone`, `move-error`, `week-header`,
+ * `move-time-required`, `move-reason`, `move-open`, `move-dialog`, `move-summary`, `move-confirm`, `move-overlap-dialog`,
+ * `move-overlap-confirm`.
+ *
+ * In hand-off mode ([MoveMode.Handoff], D136, port of `HandoffForm.tsx`) the same page first asks for the new trainer
+ * (`trainer-<id>`, `handoff-none`, `handoff-trainer-required`), shows that trainer's published times only, and every tag
+ * above starts with `handoff` instead of `move`; the banners `week-jumped` and `week-none-soon` also appear there.
  */
 @Composable
 fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -51,13 +59,14 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifi
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(state.done) { if (state.done != null) onDone() }
 
-    Screen(title = str(K.APPOINTMENTS_MOVE_ACTION), modifier = modifier.testTag("move")) {
-        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("move-back"))
+    val tag = vm.mode.tag
+    Screen(title = str(vm.mode.title()), modifier = modifier.testTag(tag)) {
+        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("$tag-back"))
         when {
-            state.gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("move-gone"))
+            state.gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("$tag-gone"))
             state.appt == null -> state.loadError?.let {
-                Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("move-error"))
-                OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("move-retry"))
+                Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("$tag-error"))
+                OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("$tag-retry"))
             }
             else -> Form(vm, state, scope)
         }
@@ -69,11 +78,14 @@ fun MoveScreen(vm: MoveViewModel, onDone: () -> Unit, onBack: () -> Unit, modifi
 private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
+    val tag = vm.mode.tag
+    val handoff = vm.mode == MoveMode.Handoff
     if (state.confirm == null) {
-        state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("move-error")) }
+        state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("$tag-error")) }
     }
+    if (handoff) Trainers(vm, state, scope)
     val shown = state.shown
-    if (shown != null && state.timesLoaded) {
+    if (shown != null && state.timesLoaded && (!handoff || state.target != null)) {
         val week = JerusalemTime.weekOf(shown)
         val none = week.filter { it !in state.starts }.toSet()
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -86,25 +98,46 @@ private fun Form(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
                 onNext = { scope.launch { vm.nextWeek() } },
                 testTag = "week-header",
             )
+            if (state.jumped) Banner(str(K.BOOKING_JUMPED), modifier = Modifier.testTag("week-jumped"))
+            if (state.noneSoon) Banner(str(K.BOOKING_NONE_SOON), modifier = Modifier.testTag("week-none-soon"))
             WeekStrip(week, state.day, onSelect = { d -> scope.launch { vm.selectDay(d) } }, none = none)
             val starts = state.day?.let { state.starts[it] }.orEmpty()
             if (starts.isEmpty()) {
-                MutedText(str(K.APPOINTMENTS_NO_TIMES), Modifier.testTag("move-no-times"))
+                MutedText(str(K.APPOINTMENTS_NO_TIMES), Modifier.testTag("$tag-no-times"))
             } else {
                 MutedText(str(K.APPOINTMENTS_CHOOSE_TIME))
-                TimeChips(starts, state.chosen?.starts_at, onSelect = vm::choose, showDraft = true)
+                TimeChips(starts, state.chosen?.starts_at, onSelect = vm::choose, showDraft = !handoff)
             }
         }
     }
-    if (state.timeMissing) Text(str(K.APPOINTMENTS_TIME_REQUIRED), color = c.danger, modifier = Modifier.testTag("move-time-required"))
+    if (state.timeMissing) Text(str(K.APPOINTMENTS_TIME_REQUIRED), color = c.danger, modifier = Modifier.testTag("$tag-time-required"))
     OmniTextField(
         value = state.reason,
         onValueChange = vm::setReason,
         label = str(K.APPOINTMENTS_REASON),
         error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
-        modifier = Modifier.testTag("move-reason"),
+        modifier = Modifier.testTag("$tag-reason"),
     )
-    OmniButton(str(K.APPOINTMENTS_MOVE_ACTION), onClick = vm::openConfirm, modifier = Modifier.testTag("move-open"))
+    OmniButton(str(vm.mode.title()), onClick = vm::openConfirm, modifier = Modifier.testTag("$tag-open"))
+}
+
+/** The hand-off's first step: the enabled trainers other than the current one, as radio chips. */
+@Composable
+private fun Trainers(vm: MoveViewModel, state: MoveState, scope: CoroutineScope) {
+    val c = LocalOmniColors.current
+    val ctx = LocalStrings.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(str(K.HANDOFF_CHOOSE), color = c.text)
+        // A failed trainers read says so and can be tried again; the appointment itself is already on show.
+        val failed = state.loadError
+        if (!state.trainersLoaded && failed != null) {
+            Banner(resolveError(failed, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("handoff-error"))
+            OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("handoff-retry"))
+        }
+        ProviderChips(state.trainers, state.target?.id, onPick = { scope.launch { vm.pickTrainer(it) } }, tagPrefix = "trainer")
+        if (state.targetMissing) Text(str(K.REASSIGN_PICK_REQUIRED), color = c.danger, modifier = Modifier.testTag("handoff-trainer-required"))
+        if (state.trainersLoaded && state.trainers.isEmpty()) MutedText(str(K.HANDOFF_NONE), Modifier.testTag("handoff-none"))
+    }
 }
 
 @Composable
@@ -112,44 +145,54 @@ private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: 
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val error = state.error?.let { resolveError(it, ctx) }
+    val tag = vm.mode.tag
+    val handoff = vm.mode == MoveMode.Handoff
     when (step) {
-        MoveStep.Summary -> OmniDialog(title = str(K.APPOINTMENTS_MOVE_ACTION), onDismiss = vm::dismissConfirm, testTag = "move-dialog") {
+        MoveStep.Summary -> OmniDialog(title = str(vm.mode.title()), onDismiss = vm::dismissConfirm, testTag = "$tag-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("move-dialog-error")) }
+                error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("$tag-dialog-error")) }
                 val appt = state.appt
                 val chosen = state.chosen
                 if (appt != null && chosen != null) {
                     val type = if (ctx.lang == Lang.en) appt.type.name_en ?: appt.type.name_he else appt.type.name_he
-                    Text(
+                    val day = dateText(JerusalemTime.localDate(chosen.starts_at))
+                    val time = LRI + JerusalemTime.formatTime(chosen.starts_at) + PDI
+                    val summary = if (handoff) {
                         str(
-                            K.APPOINTMENTS_MOVE_SUMMARY,
+                            K.HANDOFF_SUMMARY,
                             "type" to type,
                             "name" to appt.member.display_name.orEmpty(),
-                            "day" to dateText(JerusalemTime.localDate(chosen.starts_at)),
-                            "time" to LRI + JerusalemTime.formatTime(chosen.starts_at) + PDI,
-                        ),
-                        color = c.text,
-                        modifier = Modifier.testTag("move-summary"),
-                    )
+                            "trainer" to state.target?.display_name.orEmpty(),
+                            "day" to day,
+                            "time" to time,
+                        )
+                    } else {
+                        str(K.APPOINTMENTS_MOVE_SUMMARY, "type" to type, "name" to appt.member.display_name.orEmpty(), "day" to day, "time" to time)
+                    }
+                    Text(summary, color = c.text, modifier = Modifier.testTag("$tag-summary"))
+                    if (handoff) MutedText(str(K.HANDOFF_NOTIFY))
                 }
-                OmniButton(str(K.APPOINTMENTS_MOVE_CONFIRM), onClick = { scope.launch { vm.confirm() } }, busy = state.busy, modifier = Modifier.testTag("move-confirm"))
+                OmniButton(
+                    str(if (handoff) K.HANDOFF_CONFIRM else K.APPOINTMENTS_MOVE_CONFIRM),
+                    onClick = { scope.launch { vm.confirm() } }, busy = state.busy, modifier = Modifier.testTag("$tag-confirm"),
+                )
             }
         }
 
-        is MoveStep.Overlap -> OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = vm::dismissConfirm, testTag = "move-overlap-dialog") {
+        is MoveStep.Overlap -> OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = vm::dismissConfirm, testTag = "$tag-overlap-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("move-overlap-error")) }
+                error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("$tag-overlap-error")) }
                 Text(str(K.APPOINTMENTS_OVERLAP_BODY), color = c.text)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (x in step.conflicts) {
                         Text(
                             dateText(JerusalemTime.localDate(x.starts_at)) + " " + LRI + JerusalemTime.formatRange(x.starts_at, x.ends_at) + PDI,
                             color = c.text,
-                            modifier = Modifier.testTag("move-overlap-conflict"),
+                            modifier = Modifier.testTag("$tag-overlap-conflict"),
                         )
                     }
                 }
-                OmniButton(str(K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("move-overlap-confirm"))
+                OmniButton(str(K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("$tag-overlap-confirm"))
             }
         }
     }

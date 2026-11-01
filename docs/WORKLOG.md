@@ -1142,3 +1142,48 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** plan 28b (trainer hand-off, length change, couples booking, colour picker, consultant-required banner), then plan 29. Merge the stack #29-#39, #41 and this PR in order after 2026-11-01, Sunday to Thursday.
 
 **Branch/commit state:** `feat/android-members` at this docs commit, pushed, PR against `feat/android-appointments` (#41).
+
+## 2026-10-31 — Claude: plan 28b, native Android hand-off, length, colours and couples booking
+
+**Changed:** `apps/android` (trainer hand-off through the Move screen layout, length change window, private colour per appointment from the detail and per type from an Account "Appointment colours" screen, couples booking on the staff form for trainer providers and in a linked member's self-booking, consultant-required banner on the booking form, sign-out that survives a failed logout request, staff calendar views read again after a write), `packages/api-contract` and the Kotlin generator (duration and colour routes, `TypeColourKind`, `kind: 'none'` responses, the shared `AppointmentColour` component), `docs/DECISIONS.md` (D279-D282), `docs/STATUS.md`, `apps/android/README.md`, `docs/walkthroughs/plan28b/` (140 downscaled screenshots). Commits `5e50275..f370203` plus this docs commit.
+
+**Source and status of decisions:** D279-D282 record explicit user answers of 2026-10-31. The rulings below are assistant rulings made while building, open to the user's change.
+
+**Review:** per-task spec and quality reviews, a fresh Opus whole-branch review, one fix wave (`f9536cd`: role-switch navigation test, hand-off summary names the trainer, queued colour picks, a `!!` removed), re-reviewed 4 of 4 addressed. The walkthrough fix `f370203` had its own Sonnet review (approve; two low notes go to the follow-up issue).
+
+**Verification:**
+- Android unit tests green at `b28a42f` (705). After `f370203` the staff test package passed, including its 2 new tests, which were seen failing first.
+- Full gate at `f370203` (`GATE_ANDROID=1 bash scripts/gate.sh`) was stopped by Claude Code for low host memory (the emulator was running) after typecheck ok, db 955/955 (50 files), api 1285 passed and 6 skipped, domain 460/460. The mobile, hooks and Android stages did not run. **Rerun the full gate before merging.**
+
+**Walkthrough (emulator `omni_pixel` API 36, local stack, API in `VERIFY_MODE=dev`, synthetic accounts; each role in Hebrew RTL light and English LTR dark):**
+- PASS member, unlinked: self-booking has no type step and no couples line; Account "צבעי תורים" lists the types with their colours; the detail colour row opens the window and a pick redraws the detail and list; the detail offers no hand-off, length, move or cancel.
+- PASS trainer: the hand-off action lists the other trainers (not self) and their published week; the length window starts at 60 with confirm disabled, +15 shows the new end time, an empty reason shows "צריך לכתוב סיבה"; the colour window has default plus six colours. Trainer Two's booking form offers couples, shows Member Three disabled ("Not linked as a couple") and Member Five disabled ("Inactive"), and a linked pick shows both names and the couples count.
+- PASS consultant: a consultant meeting's detail offers move, length and cancel but no hand-off; the consultant-required banner and its assign button show for a member without a consultant and not for one with a consultant; sign-out works after the fix below.
+- PASS receptionist: banner, assignment and the reason line clearing (`b28a42f` seen on the device).
+- PASS linked member: type step with both counts ("אימונים שנותרו: 1", "אימונים זוגיים שנותרו: 5"), couples times, couples colour redraw, Home link card gone.
+- PASS manager: hand-off with the success line "התור הועבר לSynthetic Trainer Desk"; length change after start (08:30-09:45); couples booking by staff with an unlinked member disabled ("לא מקושר לזוג"); per-appointment colour.
+- FIXED during the walkthrough: sign-out crashed when the logout request failed (`f6fc397`, plan 26 code); the consultant-required reason line stayed after assigning (`b28a42f`); the staff list stayed stale after a booking heard in the week view (`f370203`, plan 27 cache code).
+- Not seen on the device: the partner no-credit refusal. Both partners' couples packages come from one shared purchase and every couples booking consumes from both, so the fixture booked instead (correctly). The copy rests on screen and view-model tests.
+- Push dispatch was not run and no outbox step was needed.
+
+**Rulings:**
+- R1: `TypeColour.kind` gets its own generated `TypeColourKind`, mapped by value.
+- R2: the duration action landed in Task 2 without its button; Task 4 added the button.
+- R3: the final fix wave took the two tests and minors 1 and 5; the rest goes to the follow-up issue.
+- R4: free-time booking from the calendar offering only solo types is not a bug; the shared form offers couples as Expo does.
+- R5: the in-form member search keeps a pre-assignment copy; follow-up issue.
+- R6: the partner no-credit copy is verified by tests, not re-staged on the device.
+- R7: self-booking keeps the previous day's times after a week page (plan 27); follow-up issue.
+- Parked: the role-switch navigation test asserts without waiting for the role change; follow-up issue.
+
+**Open items:**
+- (a) Hebrew review of the plan 28b strings with the plan 22-28 ones, including "ל" and "גם ל" before a Latin name.
+- (b) The plan 28b follow-up GitHub issue (residual minors, tests, walkthrough notes).
+- (c) The user actions from plan 26 still stand (Firebase values, Google OAuth client ids, the Supabase redirect URLs).
+- (d) The full gate rerun named under Verification.
+
+**Unresolved questions:** none that block.
+
+**Next action:** rerun the full gate, then native Android plan 29 (branch tab). Merge the stack in order after 2026-11-01, Sunday to Thursday.
+
+**Branch/commit state:** `feat/android-members-2` at this docs commit, pushed, PR against `feat/android-members` (#43).

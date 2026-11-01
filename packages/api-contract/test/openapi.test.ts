@@ -100,7 +100,7 @@ describe('generated OpenAPI document', () => {
     expect(doc.components.schemas.Availability.required).not.toContain('offered_starts');
     expect(doc.components.schemas.Appointment.properties.allowed_actions.items['x-open-enum']).toBe(true);
     // A colour key the app does not know yet must still decode (plan 27, review focus 5).
-    expect(doc.components.schemas.Appointment.properties.colour.properties.key['x-open-enum']).toBe(true);
+    expect(doc.components.schemas.AppointmentColour.properties.key['x-open-enum']).toBe(true);
   });
   it('the member routes are in the document', () => {
     const B = '/branches/{branch_id}';
@@ -145,6 +145,42 @@ describe('generated OpenAPI document', () => {
     expect(mine.properties.data).toEqual({ type: 'array', items: { $ref: '#/components/schemas/MemberCoupleRequest' } });
     expect(mine.required).not.toContain('page');
     expect(mine.properties.page).toBeUndefined();
+  });
+  it('changeDuration is a branch mutation returning Appointment', () => {
+    const op = doc.paths['/branches/{branch_id}/appointments/{id}/duration'].patch;
+    expect(op.operationId).toBe('changeDuration');
+    const names = op.parameters.map((p: any) => p.name ?? p.$ref);
+    expect(names).toContain('#/components/parameters/XActingRole');
+    expect(names).toContain('#/components/parameters/IdempotencyKey');
+    expect(op.requestBody.content['application/json'].schema).toEqual({ $ref: '#/components/schemas/DurationBody' });
+    expect(op.responses['200'].content['application/json'].schema.properties.data).toEqual({
+      $ref: '#/components/schemas/Appointment',
+    });
+  });
+  it('colour PUTs have no acting role and a 204 with no content', () => {
+    for (const path of ['/me/colours/types/{id}', '/appointments/{id}/my-colour']) {
+      const op = doc.paths[path].put;
+      expect(JSON.stringify(op.parameters), path).not.toContain('XActingRole');
+      expect(JSON.stringify(op.parameters), path).not.toContain('IdempotencyKey');
+      expect(op.security).toEqual([{ bearer: [] }]);
+      expect(op.responses['204']).toEqual({ description: 'No content' });
+      expect(op.responses['200']).toBeUndefined();
+      expect(op.requestBody.content['application/json'].schema).toEqual({ $ref: '#/components/schemas/SetColourBody' });
+    }
+    const mine = doc.paths['/me/colours'].get.responses['200'].content['application/json'].schema.properties.data;
+    expect(mine).toEqual({ $ref: '#/components/schemas/MyColours' });
+  });
+  it('Appointment.colour and TypeColour.colour share the AppointmentColour component', () => {
+    const ref = { $ref: '#/components/schemas/AppointmentColour' };
+    expect(doc.components.schemas.Appointment.properties.colour).toEqual(ref);
+    expect(doc.components.schemas.TypeColour.properties.colour).toEqual(ref);
+    expect(doc.components.schemas.AppointmentColour.properties.key['x-open-enum']).toBe(true);
+    expect(doc.components.schemas.MyColours.properties.types.items).toEqual({ $ref: '#/components/schemas/TypeColour' });
+  });
+  it('SetColourBody.colour_key is nullable', () => {
+    const prop = doc.components.schemas.SetColourBody.properties.colour_key;
+    expect(JSON.stringify(prop)).toContain('"null"');
+    expect(doc.components.schemas.SetColourBody.required).toContain('colour_key');
   });
   it('the committed openapi.json is current', () => {
     const committed = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));

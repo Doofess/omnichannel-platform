@@ -25,6 +25,11 @@ object AppointmentChanges {
     /** Grows by one with every announced write. */
     val version: StateFlow<Long> = _version.asStateFlow()
 
+    /** Announced when a change touches appointments no id names (a colour setting): every open detail reads again. */
+    const val ALL = "*"
+
+    fun changedAll() = changed(ALL)
+
     fun changed(appointmentId: String) {
         // The count first: whoever reacts to the event reads a version that already includes the write.
         _version.update { it + 1 }

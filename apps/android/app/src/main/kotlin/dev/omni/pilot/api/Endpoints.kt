@@ -28,11 +28,14 @@ import dev.omni.pilot.api.model.DeskRequestWithdrawn
 import dev.omni.pilot.api.model.Device
 import dev.omni.pilot.api.model.DeviceRegistered
 import dev.omni.pilot.api.model.DeviceRevoked
+import dev.omni.pilot.api.model.DurationBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.MemberCoupleRequest
 import dev.omni.pilot.api.model.MoveBody
+import dev.omni.pilot.api.model.MyColours
 import dev.omni.pilot.api.model.Notification
 import dev.omni.pilot.api.model.NotificationRead
 import dev.omni.pilot.api.model.Operation
@@ -237,6 +240,20 @@ suspend fun ApiClient.moveAppointment(branchId: String, role: ActingRole, id: St
 
 suspend fun ApiClient.cancelAppointment(branchId: String, role: ActingRole, id: String, body: CancelBody, m: Mutation): Appointment =
     one("POST", appointmentPath(branchId, id, "/cancel"), Appointment.serializer(), body, CancelBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.changeDuration(branchId: String, role: ActingRole, id: String, body: DurationBody, mutation: Mutation): Appointment =
+    one("PATCH", appointmentPath(branchId, id, "/duration"), Appointment.serializer(), body, DurationBody.serializer(), role = role, mutation = mutation)
+
+suspend fun ApiClient.myColours(): MyColours = one("GET", "/me/colours", MyColours.serializer())
+
+/** A hand-built body keeps the explicit `null` that clears the override; the generated class would drop it. No branch, no acting role. */
+private fun colourBody(key: Key?): JsonObject = buildJsonObject { put("colour_key", key?.value?.let(::JsonPrimitive) ?: JsonNull) }
+
+suspend fun ApiClient.setTypeColour(typeId: String, key: Key?) =
+    unit("PUT", "/me/colours/types/${enc(typeId)}", colourBody(key), JsonObject.serializer())
+
+suspend fun ApiClient.setAppointmentColour(appointmentId: String, key: Key?) =
+    unit("PUT", "/appointments/${enc(appointmentId)}/my-colour", colourBody(key), JsonObject.serializer())
 
 suspend fun ApiClient.appointmentContact(branchId: String, role: ActingRole, id: String): AppointmentContact =
     one("GET", appointmentPath(branchId, id, "/contact"), AppointmentContact.serializer(), role = role)

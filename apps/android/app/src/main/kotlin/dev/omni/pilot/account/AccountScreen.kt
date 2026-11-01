@@ -63,7 +63,7 @@ private fun <T> ChipRow(label: String, options: List<Triple<String, String, T>>,
 
 /** Mirrors `apps/mobile/src/app/(tabs)/account.tsx`. [roles] is what the account holds at the pilot branch. */
 @Composable
-fun AccountScreen(vm: AccountViewModel, me: Me, roles: List<ActingRole>, modifier: Modifier = Modifier) {
+fun AccountScreen(vm: AccountViewModel, me: Me, roles: List<ActingRole>, onColours: () -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
     val theme by vm.theme.collectAsState(ThemePreference.system)
     val storedRole by vm.role.collectAsState(null)
@@ -109,6 +109,12 @@ fun AccountScreen(vm: AccountViewModel, me: Me, roles: List<ActingRole>, modifie
                 resolveActingRole(roles, storedRole),
             ) { scope.launch { vm.setRole(it) } }
         }
+        OmniButton(
+            str(K.COLOURS_TITLE),
+            onClick = onColours,
+            variant = ButtonVariant.Secondary,
+            modifier = Modifier.testTag("colours-link"),
+        )
         OmniButton(
             str(K.ACCOUNT_SIGN_OUT),
             onClick = { vm.signOut() },
