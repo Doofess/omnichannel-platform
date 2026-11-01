@@ -60,6 +60,15 @@ export const mockApi = {
   book: jest.fn(),
   moveAppointment: jest.fn(),
   cancelAppointment: jest.fn(),
+  changeDuration: jest.fn(),
+  couple: jest.fn(),
+  linkCouple: jest.fn(),
+  unlinkCouple: jest.fn(),
+  reassignTrainer: jest.fn(),
+  standingSeries: jest.fn(),
+  createSeries: jest.fn(),
+  changeSeries: jest.fn(),
+  stopSeries: jest.fn(),
 };
 
 let keyCounter = 0;

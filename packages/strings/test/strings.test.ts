@@ -110,7 +110,7 @@ describe('t', () => {
   });
 
   it('every key resolves in both languages when all its args are supplied', () => {
-    const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x' };
+    const args = { phone: '+972500009999', seconds: 5, email: 'a@b.c', code: '123456', date: '25.10', time: '09:00', name: 'Dana', reference: 'A1B2C3', n: 3, trainer: 'Noa', type: 'Personal', day: 'Sun', reason: 'x', a: 'Dana', b: 'Eli' };
     for (const key of Object.keys(en) as StringKey[]) {
       for (const lang of ['he', 'en'] as const) {
         expect(t(key, { lang, form: 'slash' }, args).length).toBeGreaterThan(0);
@@ -134,5 +134,42 @@ describe('final copy (D204)', () => {
     const text = t('desk.confirmApprove', { lang: 'he', form: 'slash' }, { name: 'Dana', reference: 'A1B2C3' });
     expect(text).not.toContain('{name}');
     expect(text.split('Dana').length - 1).toBe(2);
+  });
+});
+
+describe('copy about a member (D149, D152)', () => {
+  const MEMBER_KEYS: StringKey[] = [
+    'partner.self',
+    'partner.linked',
+    'couples.notLinked',
+    'standing.skip.MEMBER_OVERLAP',
+    'standing.noAccess',
+  ];
+
+  it('names the member in the masculine, the feminine or the slash form', () => {
+    for (const key of MEMBER_KEYS) {
+      const m = t(key, { lang: 'he', form: 'masculine' });
+      const f = t(key, { lang: 'he', form: 'feminine' });
+      const s = t(key, { lang: 'he', form: 'slash' });
+      expect(m, key).not.toBe(f);
+      expect(m, key).not.toContain('/');
+      expect(f, key).not.toContain('/');
+      expect(s, key).toContain('/');
+    }
+  });
+
+  it('standing.noAccess agrees with its noun', () => {
+    expect(t('standing.noAccess', { lang: 'he', form: 'masculine' })).toContain('המתאמן הזה');
+    expect(t('standing.noAccess', { lang: 'he', form: 'feminine' })).toContain('המתאמנת הזאת');
+    expect(t('standing.noAccess', { lang: 'he', form: 'slash' })).not.toContain('הזה');
+  });
+
+  it('standing.managerReason addresses the viewer', () => {
+    expect(t('standing.managerReason', { lang: 'he', form: 'masculine' })).toBe('כמנהל צריך לציין סיבה.');
+    expect(t('standing.managerReason', { lang: 'he', form: 'feminine' })).toBe('כמנהלת צריך לציין סיבה.');
+  });
+
+  it('reassign.noteCouple has a singular subject for its verb', () => {
+    expect(t('reassign.noteCouple', { lang: 'he', form: 'slash' })).not.toContain('יעברו');
   });
 });

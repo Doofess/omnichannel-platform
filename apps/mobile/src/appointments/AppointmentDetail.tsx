@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
@@ -13,6 +13,7 @@ import { Ltr } from '../ui/Ltr';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
 import { CancelSheet } from './CancelSheet';
+import { DurationSheet } from './DurationSheet';
 import { apptKeys, useAppointment } from './queries';
 import { formatDayHeader, formatRange, localDate } from './time';
 
@@ -27,6 +28,7 @@ export function AppointmentDetail({ id }: { id: string }) {
   const query = useAppointment(id);
   const appt = query.data;
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [durationOpen, setDurationOpen] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [opened, setOpened] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
@@ -74,6 +76,9 @@ export function AppointmentDetail({ id }: { id: string }) {
 
   const typeName = lang === 'en' ? (appt.type.name_en ?? appt.type.name_he) : appt.type.name_he;
   const couple = appt.partner_member_id !== null;
+  // Hand-off (D136): a trainer or manager, a workout session (trainer provider) and move allowed. Never a receptionist.
+  const handoff =
+    (role === 'trainer' || role === 'manager') && appt.provider.kind === 'trainer' && allowed.includes('move');
   const credit = appt.credit;
   const creditLine = credit
     ? credit.returned
@@ -100,7 +105,27 @@ export function AppointmentDetail({ id }: { id: string }) {
       {appt.provider.display_name ? <Text>{t('appointments.with', { name: appt.provider.display_name })}</Text> : null}
       {staff ? (
         <>
-          <Text>{[appt.member.display_name, appt.partner_display_name].filter(Boolean).join(' + ')}</Text>
+          <View style={styles.names}>
+            <Pressable
+              testID="appt-member-link"
+              accessibilityRole="link"
+              onPress={() => router.push(`/(tabs)/appointments/member/${appt.member.id}`)}
+            >
+              <Text style={styles.link}>{appt.member.display_name}</Text>
+            </Pressable>
+            {appt.partner_member_id ? (
+              <>
+                <Text>+</Text>
+                <Pressable
+                  testID="appt-partner-link"
+                  accessibilityRole="link"
+                  onPress={() => router.push(`/(tabs)/appointments/member/${appt.partner_member_id}`)}
+                >
+                  <Text style={styles.link}>{appt.partner_display_name}</Text>
+                </Pressable>
+              </>
+            ) : null}
+          </View>
           {creditLine ? <Text testID="appt-credit">{creditLine}</Text> : null}
           {credit?.package_expired_now ? <Text>{t('appointments.credit.expired')}</Text> : null}
           {appt.outside_branch_hours ? <Text>{t('appointments.outsideHours')}</Text> : null}
@@ -157,6 +182,34 @@ export function AppointmentDetail({ id }: { id: string }) {
         />
       ) : null}
 
+      {handoff ? (
+        <Button
+          title={t('handoff.action')}
+          variant="secondary"
+          onPress={() => router.push(`/(tabs)/appointments/handoff/${appt.id}`)}
+          testID="handoff-open"
+        />
+      ) : null}
+
+      {allowed.includes('duration') ? (
+        <>
+          <Button
+            title={t('duration.action')}
+            variant="secondary"
+            onPress={() => setDurationOpen(true)}
+            testID="duration-open"
+          />
+          {durationOpen ? (
+            <DurationSheet
+              appt={appt}
+              visible
+              onClose={() => setDurationOpen(false)}
+              onDone={() => setDurationOpen(false)}
+            />
+          ) : null}
+        </>
+      ) : null}
+
       {allowed.includes('cancel') ? (
         <>
           <Button
@@ -182,4 +235,6 @@ const styles = StyleSheet.create({
   bar: { width: 6, borderRadius: 3 },
   headText: { flex: 1, gap: 2 },
   choose: { gap: 8 },
+  names: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  link: { textDecorationLine: 'underline' },
 });

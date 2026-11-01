@@ -15,7 +15,7 @@ import { Screen } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
-import { apptKeys, invalidateBooking, useAppointmentTypes, useProviders } from './queries';
+import { apptKeys, invalidateBooking, useAppointmentTypes, useOwnMember, useProviders } from './queries';
 import { startsByDay } from './slots';
 import { TimeChips } from './TimeChips';
 import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf } from './time';
@@ -39,9 +39,18 @@ export function SelfBooking() {
   const providers = useProviders();
   const types = useAppointmentTypes();
   const trainer = providers.data?.[0] ?? null;
+  // A member linked to a couple is also offered the couples types (ruling 9); an unlinked one never is.
+  const own = useOwnMember();
+  const linked = own.data?.couple_id != null;
+  const ownReady = !own.isPending;
   const typeList = useMemo(
-    () => (types.data ?? []).filter((x) => x.kind === 'trainer_session' && x.enabled),
-    [types.data],
+    () =>
+      ownReady
+        ? (types.data ?? []).filter(
+            (x) => x.enabled && (x.kind === 'trainer_session' || (linked && x.kind === 'couples_session')),
+          )
+        : [],
+    [types.data, linked, ownReady],
   );
   const [typeId, setTypeId] = useState<string | null>(null);
   const type = typeList.length === 1 ? typeList[0]! : (typeList.find((x) => x.id === typeId) ?? null);
@@ -130,7 +139,7 @@ export function SelfBooking() {
   let body;
   if (providers.isSuccess && !trainer) {
     body = <Text>{t('appointments.trainerMissing')}</Text>;
-  } else if (types.isSuccess && typeList.length > 1 && !type) {
+  } else if (types.isSuccess && ownReady && typeList.length > 1 && !type) {
     body = (
       <View testID="type-step" style={styles.gap}>
         <Text>{t('appointments.chooseType')}</Text>
@@ -179,6 +188,10 @@ export function SelfBooking() {
   return (
     <Screen>
       {!sheet ? banner : null}
+      {own.data?.credit ? <Text>{t('appointments.workoutsLeft', { n: own.data.credit.available })}</Text> : null}
+      {linked && own.data?.couples_credit ? (
+        <Text>{t('member.couplesLeft', { n: own.data.couples_credit.available })}</Text>
+      ) : null}
       {body}
       <Sheet
         visible={sheet}

@@ -1,6 +1,6 @@
 import type { Form } from '@omni/booking-domain';
 import type { Me } from '@omni/api-contract';
-import { formFor, t as translate, type Lang, type StringKey } from '@omni/strings';
+import { formFor, t as translate, type FormOfAddress, type Lang, type StringKey } from '@omni/strings';
 import { getLocales } from 'expo-localization';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { I18nManager } from 'react-native';
@@ -10,6 +10,12 @@ type LocaleValue = {
   form: Form;
   isRTL: boolean;
   t: (k: StringKey, args?: Record<string, string | number>) => string;
+  /** Copy that names a member takes that member's form_of_address, not the viewer's (D149, D152). */
+  tAbout: (
+    formOfAddress: string | null | undefined,
+    k: StringKey,
+    args?: Record<string, string | number>,
+  ) => string;
 };
 
 const LocaleContext = createContext<LocaleValue | null>(null);
@@ -53,6 +59,7 @@ export function LocaleProvider({
       form,
       isRTL: lang === 'he',
       t: (k, args) => translate(k, { lang, form }, args),
+      tAbout: (f, k, args) => translate(k, { lang, form: formFor(f as FormOfAddress | null | undefined) }, args),
     }),
     [lang, form],
   );

@@ -277,6 +277,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
     const providerId = requiredUuid(q, 'provider_staff_id');
     const typeId = requiredUuid(q, 'appointment_type_id');
     const memberParam = uuidParam(q, 'member_id');
+    const excludeId = uuidParam(q, 'exclude_appointment_id');
     const from = instantParam(q, 'from', true)!;
     const to = instantParam(q, 'to', true)!;
     let durationParam: number | undefined;
@@ -291,6 +292,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
     const data = await withActor(deps.db, actor, async (tx) => {
       const viewer = await loadViewer(tx, actor);
       const isMember = viewer.role === 'member';
+      if (isMember && excludeId !== undefined) invalid('exclude_appointment_id', 'Not allowed for a member.');
       const type = await loadType(tx, typeId);
       if (type === undefined || !type.enabled || (isMember && !isWorkoutKind(type.kind))) {
         throw new DomainError('NOT_FOUND');
@@ -444,7 +446,17 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         .map((w) => ({ ...w, startsAt: later(w.startsAt, from), endsAt: earlier(w.endsAt, to) }))
         .filter((w) => Temporal.Instant.compare(w.startsAt, w.endsAt) < 0)
         .sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
-      const busy = await busyRanges(tx, providerId, from, to);
+      let busy = await busyRanges(tx, providerId, from, to);
+      // A move may reuse the appointment's own time: its exact range stops counting as busy, for its own provider only.
+      if (excludeId !== undefined) {
+        const own = await getAppointment(tx, excludeId, now);
+        if (own === undefined) throw new DomainError('NOT_FOUND');
+        if (own.status === 'confirmed' && own.provider_staff_id === providerId) {
+          const s = Temporal.Instant.from(own.starts_at);
+          const e = Temporal.Instant.from(own.ends_at);
+          busy = busy.filter((r) => !(Temporal.Instant.compare(r.startsAt, s) === 0 && Temporal.Instant.compare(r.endsAt, e) === 0));
+        }
+      }
       // A member cannot double-book itself (MEMBER_SELF_BOOKING_OVERLAP), so its own confirmed appointments with any
       // provider are subtracted too. Staff may book an overlap with the confirmation token: their view is unchanged.
       if (isMember) {

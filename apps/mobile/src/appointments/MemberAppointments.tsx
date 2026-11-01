@@ -24,6 +24,9 @@ export default function MemberAppointments() {
     <Screen>
       <Text variant="title">{t('tabs.appointments')}</Text>
       {member?.credit ? <Text>{t('appointments.workoutsLeft', { n: member.credit.available })}</Text> : null}
+      {member?.couple_id != null && member.couples_credit ? (
+        <Text>{t('member.couplesLeft', { n: member.couples_credit.available })}</Text>
+      ) : null}
       {member && !member.bookable ? <Banner kind="info" message={t('appointments.rejoin')} /> : null}
       {member?.bookable && trainer ? (
         <Button

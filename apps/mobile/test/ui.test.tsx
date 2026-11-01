@@ -170,6 +170,36 @@ describe('TextField direction', () => {
 });
 
 describe('Sheet', () => {
+  it('opens as a centered window, not a bottom pane (user preference, 2026-10-26)', async () => {
+    await withTheme(
+      'light',
+      <LocaleProvider me={null}>
+        <Sheet visible onClose={() => {}} title="Centered" testID="sheet">
+          <Text>inside</Text>
+        </Sheet>
+      </LocaleProvider>,
+    );
+    expect(screen.getByTestId('sheet-modal').props.animationType).toBe('fade');
+    expect(flat(screen.getByTestId('sheet').props.style).justifyContent).toBe('center');
+    const panel = flat(screen.getByTestId('sheet-panel').props.style);
+    expect(panel.borderRadius).toBeGreaterThan(0);
+    expect(panel.borderTopStartRadius).toBeUndefined();
+  });
+
+  it.each(['light', 'dark'] as const)('has an opaque panel on Android in %s (a Modal has no blur target; a translucent fill let the page show through)', async (scheme) => {
+    jest.replaceProperty(RN.Platform, 'OS', 'android');
+    await withTheme(
+      scheme,
+      <LocaleProvider me={null}>
+        <Sheet visible onClose={() => {}} title="Opaque" testID="sheet">
+          <Text>inside</Text>
+        </Sheet>
+      </LocaleProvider>,
+    );
+    const fill = flat(screen.getByTestId('sheet-surface').props.style).backgroundColor as string;
+    expect(fill).toBe(tokens[scheme].glassSolid);
+  });
+
   it('shows its title and closes from the backdrop and the close button', async () => {
     const onClose = jest.fn();
     await withTheme(

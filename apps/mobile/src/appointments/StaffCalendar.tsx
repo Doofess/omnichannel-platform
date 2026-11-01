@@ -12,6 +12,7 @@ import { useActingRole } from '../session/SessionProvider';
 import { radius } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Banner } from '../ui/Banner';
+import { Button } from '../ui/Button';
 import { GlassSurface } from '../ui/GlassSurface';
 import { Pressable3D } from '../ui/Pressable3D';
 import { Screen } from '../ui/Screen';
@@ -140,6 +141,12 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
   const error = calendar.error ?? availability.error ?? null;
   return (
     <>
+      <Button
+        title={t('members.title')}
+        variant="secondary"
+        onPress={() => router.push('/(tabs)/appointments/members')}
+        testID="members-open"
+      />
       <ProviderPicker
         providers={choice.providers}
         providerId={providerId}

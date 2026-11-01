@@ -3,7 +3,7 @@ import { Temporal } from 'temporal-polyfill';
 import { TimeChips } from '../../src/appointments/TimeChips';
 import { WeekStrip } from '../../src/appointments/WeekStrip';
 import { todayLocal, weekOf } from '../../src/appointments/time';
-import { he, renderScreen } from '../screens/helpers';
+import { baseMe, he, renderScreen } from '../screens/helpers';
 
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
@@ -35,6 +35,22 @@ it('week arrows show only when their handler is given', async () => {
   expect(screen.queryByTestId('week-prev')).toBeNull();
   await fireEvent.press(screen.getByTestId('week-next'));
   expect(next).toHaveBeenCalled();
+});
+
+const bothArrows = (
+  <WeekStrip days={days} selected={days[0]!} onSelect={jest.fn()} onPrevWeek={jest.fn()} onNextWeek={jest.fn()} />
+);
+
+it('week arrows in Hebrew: previous is on the right and points right', async () => {
+  await renderScreen(bothArrows);
+  expect(screen.getByTestId('week-prev')).toHaveTextContent('›');
+  expect(screen.getByTestId('week-next')).toHaveTextContent('‹');
+});
+
+it('week arrows in English: previous is on the left and points left', async () => {
+  await renderScreen(bothArrows, { ...baseMe, language: 'en', form_of_address: 'prefer_not_to_say' });
+  expect(screen.getByTestId('week-prev')).toHaveTextContent('‹');
+  expect(screen.getByTestId('week-next')).toHaveTextContent('›');
 });
 
 it('time chips show HH:MM in Jerusalem time and hide the draft label without showDraft', async () => {

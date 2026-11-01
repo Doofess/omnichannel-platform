@@ -127,6 +127,20 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 - **Inbox and Home (rulings 12–13):** an appointment notification opens the appointment; Home shows the next appointment for members (with workouts left), trainers and consultants.
 - **Writes:** one idempotency key per confirm press, reused on a network retry and replaced when the body changes (overlap confirmation, override); move and cancel send `expected_version`, and a conflict refetches and keeps the typed reason.
 
+## Phone appointment actions and the member page (plan 19) — D235, D236, D237, D124, D136, D168, D188–D191, D205, D215, D224
+
+Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for iOS/Android only (D146); iOS has not been run on a device yet. D235 records the user's answers (plan 19 = existing-API screens, plan 20 = colours and holidays, a staff member page, standing times on that page). The 12 numbered rulings in the plan are Claude rulings, not user-confirmed.
+
+- **Members screen (ruling 1):** "מתאמנים" from the תורים tab header (staff only) and from the member's name on an appointment detail; a trainer's list opens narrowed to their trainees with a switch for everyone.
+- **Member page (ruling 2):** name and state, workouts left (personal and couples), assigned trainer, partner, standing weekly times (that member's trainer and managers), upcoming appointments.
+- **Change trainer (ruling 3):** a sheet with a trainer list and a required reason, with notes that future sessions with the old trainer stay and standing times stop; a linked member moves with the partner.
+- **Link and unlink partner (rulings 4–5):** link from a search narrowed to the member's trainer, with a confirm naming both; unlink with a required reason, refused while future couples sessions exist.
+- **Standing weekly times (rulings 6–7):** list on the member page (active first, stopped ones labelled "נעצר"); one form to add or edit slots; stop asks to keep or cancel booked future occurrences, with a reason for managers.
+- **Couples booking (rulings 8–9):** couples types for staff and for a linked member; partner refusals use the `PARTNER_*` copy; the manager override is per partner and offered only for no credit (an expired package is refused, D115/D138).
+- **Hand-off, duration change, move over own time (rulings 10–12):** hand-off to another trainer from the trainer's availability, minutes −/+ in steps of 15 with a required reason, and a move that may overlap the appointment's own current time (`exclude_appointment_id`).
+- **Pop-ups as centred windows (D236):** the shared `Sheet` opens as a window in the middle of the screen, not a bottom pane; opaque on Android. The plan 17 branch visibility screen is a native form sheet and is listed to change.
+- **Hebrew copy:** copy about a member uses that member's form of address (D149/D152) through `tAbout`.
+
 ## Responsive, RTL and accessibility design requirements proposed for review
 
 - Use desktop space for multi-column calendars/tables and split detail views. On phones, default to single-column lists/day views, full-screen forms and explicit week/day controls. Large roster grids may offer scrolling as an alternate view, but basic editing must not require it.
@@ -137,6 +151,7 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 - Class colors and appointment-type colors do not replace text/status icons. Support keyboard navigation, visible focus, readable contrast, large text and labeled touch targets. Popups/sheets need sensible focus and Close controls. The hours fade has explicit This week/Next week controls, pause/reduced-motion behavior and readable dated headings.
 - The earlier greyed-out past-day requirement was withdrawn by the user (D087). No replacement styling chosen. Keep readable records and Asia/Jerusalem dates; past-date editing follows explicit permissions, not color.
 - Present loading, empty, validation failure, permission loss, offline/stale data and retry states. Proposed: show cached reads with freshness information and require a server-confirmed result for mutations; do not show offline class signup, shift publication or appointment saving as completed.
+- D236: every pop-up opens as a window centred on the screen, never a bottom pane. D237: the audience is technophobic, so favour plain words over icons alone, large tap targets, few steps, clear confirmation and feedback after each action and no dead ends. A UX pass over the built screens is proposed, not scheduled.
 - Clear private cached staff/member data on logout/account changes and permission revocation; never reuse another workspace's private cached records merely because its navigation is hidden.
 - Guard unsaved changes during navigation and handle stale-version edits. Long lists/rosters need searching/pagination without losing branch/date context. Refresh capacity/status and drafts when returning from background or WhatsApp.
 

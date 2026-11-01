@@ -8,7 +8,7 @@ import { SelfBooking } from '../../src/appointments/SelfBooking';
 import { addDays, rangeOf, todayLocal } from '../../src/appointments/time';
 import { he, queryClient, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
-import { memberWithId } from './fixtures';
+import { memberRecord, memberWithId } from './fixtures';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -70,6 +70,7 @@ beforeEach(async () => {
     { id: TRAINER, display_name: 'Noa', provider_profiles: [{ id: 'pp', branch_id: PILOT_BRANCH, kind: 'trainer', enabled: true }] },
   ]);
   mockApi.appointmentTypes.mockResolvedValue([type(TYPE_1, 'אימון אישי')]);
+  mockApi.member.mockResolvedValue(memberRecord());
   mockApi.availability.mockResolvedValue(avail([windowOf(10, 12)]));
 });
 
@@ -193,4 +194,67 @@ it('two trainer-session types show a type step first', async () => {
     'member',
     expect.objectContaining({ appointment_type_id: TYPE_2 }),
   );
+});
+
+// ---- couples (plan 19, Task 5)
+const T_COUPLES = '99999999-9999-4999-8999-999999999999';
+const COUPLES_CREDIT = { available: 4, expired_unused: 0, override_consumptions: 0 };
+const linkedMember = () =>
+  memberRecord({
+    couple_id: 'cp1',
+    partner: { member_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', display_name: 'Eli' },
+    couples_credit: COUPLES_CREDIT,
+  });
+const withCouples = () =>
+  mockApi.appointmentTypes.mockResolvedValue([
+    type(TYPE_1, 'אימון אישי'),
+    type(T_COUPLES, 'אימון זוגי', { kind: 'couples_session' }),
+  ]);
+
+it('a linked member is offered the couples type and sees both counts', async () => {
+  withCouples();
+  mockApi.member.mockResolvedValue(linkedMember());
+  mockApi.book.mockResolvedValue({ id: 'new' });
+  await renderScreen(<SelfBooking />, memberWithId);
+  await screen.findByTestId('type-step');
+  expect(screen.getByText('אימונים שנותרו: 3')).toBeTruthy();
+  expect(screen.getByText('אימונים זוגיים שנותרו: 4')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId(`type-${T_COUPLES}`));
+  await pickTime();
+  await fireEvent.press(screen.getByTestId('book-open'));
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await waitFor(() => expect(mockBack).toHaveBeenCalled());
+  expect(mockApi.book.mock.calls[0]![1]).toEqual({
+    provider_staff_id: TRAINER,
+    appointment_type_id: T_COUPLES,
+    starts_at: at(10),
+  });
+});
+
+it('an unlinked member is not offered the couples type', async () => {
+  withCouples();
+  mockApi.member.mockResolvedValue(memberRecord());
+  await renderScreen(<SelfBooking />, memberWithId);
+  await screen.findByTestId('week-strip');
+  expect(screen.queryByTestId('type-step')).toBeNull();
+  expect(screen.queryByTestId(`type-${T_COUPLES}`)).toBeNull();
+  expect(screen.queryByText(/זוגיים/)).toBeNull();
+  expect(mockApi.availability).toHaveBeenCalledWith(
+    PILOT_BRANCH,
+    'member',
+    expect.objectContaining({ appointment_type_id: TYPE_1 }),
+  );
+});
+
+it.each(['PARTNER_OVERLAP', 'PARTNER_NO_CREDIT'])('couples self-booking shows %s copy', async (code) => {
+  withCouples();
+  mockApi.member.mockResolvedValue(linkedMember());
+  mockApi.book.mockRejectedValue(new ApiProblem({ status: 409, code, message: 'x' }));
+  await renderScreen(<SelfBooking />, memberWithId);
+  await fireEvent.press(await screen.findByTestId(`type-${T_COUPLES}`));
+  await pickTime();
+  await fireEvent.press(screen.getByTestId('book-open'));
+  await fireEvent.press(screen.getByTestId('book-confirm'));
+  await screen.findByText(errorMessage(code as never, { lang: 'he', form: 'slash' }));
+  expect(mockBack).not.toHaveBeenCalled();
 });

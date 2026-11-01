@@ -144,7 +144,16 @@ export const MoveBody = z.strictObject({
 });
 export type MoveBody = z.output<typeof MoveBody>;
 
-export const CancelBody = z.strictObject({
+export const DurationBody = z.strictObject({
+  duration_minutes: duration,
+  expected_version: version,
+  confirmed: z.literal(true),
+  reason,
+  overlap_confirmation: z.string().min(1).max(256).optional(),
+});
+export type DurationBody = z.output<typeof DurationBody>;
+
+export const CancelBody =z.strictObject({
   expected_version: version,
   confirmed: z.literal(true),
   reason,
