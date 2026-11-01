@@ -1,0 +1,166 @@
+// The only surface the sandboxed renderer sees (window.desktop). Tasks 5-9 extend DesktopBridge, CHANNELS and
+// BRIDGE_KEYS together; the smoke test compares Object.keys(window.desktop) with BRIDGE_KEYS.
+//
+// Nothing in this file may carry a credential: no access token, refresh token or device token crosses the bridge,
+// in a result, an error or an event.
+import type { createApiClient } from '@omni/api-client';
+
+/** Every IPC channel name, `desktop:<area>:<op>`. Main handles each one and validates the sender. */
+export const CHANNELS = Object.freeze({
+  windowSetTitleBarTheme: 'desktop:window:setTitleBarTheme',
+  authSignIn: 'desktop:auth:signIn',
+  authSignUp: 'desktop:auth:signUp',
+  authResetPassword: 'desktop:auth:resetPassword',
+  authStartDesktopCode: 'desktop:auth:startDesktopCode',
+  authVerifyDesktopCode: 'desktop:auth:verifyDesktopCode',
+  authRemembered: 'desktop:auth:remembered',
+  authQuickStart: 'desktop:auth:quickStart',
+  authQuickVerify: 'desktop:auth:quickVerify',
+  authForget: 'desktop:auth:forget',
+  authSignOut: 'desktop:auth:signOut',
+  authSessionEnded: 'desktop:auth:sessionEnded',
+  apiCall: 'desktop:api:call',
+  settingsIdleMinutes: 'desktop:settings:idleMinutes',
+  settingsSetIdleMinutes: 'desktop:settings:setIdleMinutes',
+  idleWarning: 'desktop:idle:warning',
+  idleStay: 'desktop:idle:stay',
+  activityPing: 'desktop:activity:ping',
+  inboxOpen: 'desktop:inbox:open',
+  inboxUnreadCount: 'desktop:inbox:unreadCount',
+} as const);
+
+export type TitleBarTheme = 'light' | 'dark';
+
+export type ApiClient = ReturnType<typeof createApiClient>;
+
+/** The API methods the renderer may call through `api.call`. Main refuses any other name. */
+export const ALLOWED_METHODS = [
+  'me',
+  'myColours',
+  'observances',
+  'putSignupProfile',
+  'patchPreferences',
+  'startPhoneChallenge',
+  'verifyPhoneChallenge',
+  'checkAdmission',
+  'openDeskRequest',
+  'withdrawDeskRequest',
+  'notifications',
+  'notification',
+  'markNotificationRead',
+  'calendar',
+  'appointment',
+  'providers',
+  'myCard',
+  'publicBranch',
+] as const satisfies readonly (keyof ApiClient)[];
+export type AllowedMethod = (typeof ALLOWED_METHODS)[number];
+
+/** An API problem in a form that survives structured clone (no Error subclass, no undefined-valued keys). */
+export type BridgeProblem = {
+  status: number;
+  code: string;
+  retryAfterSeconds?: number;
+  fieldErrors: { field: string; message: string }[];
+  requestId?: string;
+  conflicts?: unknown[];
+};
+
+/**
+ * Every bridge method resolves with one of these and never rejects.
+ * `network`: the request did not get an answer. `auth`: a Supabase auth error code such as `invalid_credentials`
+ * or `email_not_confirmed`.
+ */
+export type BridgeResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; problem: BridgeProblem }
+  | { ok: false; network: true }
+  | { ok: false; auth: string };
+
+/** What the sign-in screen may know about a remembered user. Never a token. */
+export type RememberedUser = {
+  accountId: string;
+  displayName: string;
+  /** A 96 px JPEG data URL, or null (the renderer then shows initials). */
+  photoDataUrl: string | null;
+  /** ISO 8601 instant of the last full or quick sign-in. */
+  lastUsedAt: string;
+};
+
+export type SessionEndReason = 'signed_out' | 'idle' | 'revoked';
+
+/** A WhatsApp code challenge. `resendAfter` is an ISO 8601 instant. */
+export type DesktopChallenge = { challengeId: string; resendAfter: string };
+
+export type SignUpResult = { checkEmail: true } | { checkEmail: false; accountId: string };
+
+export interface DesktopBridge {
+  appVersion: string;
+  /** Build-time branch settings. Neither value is a secret; both are fixed for the life of the window. */
+  branch: { pilotBranchId: string; whatsAppUrl: string };
+  window: {
+    platform: 'win32';
+    setTitleBarTheme(theme: TitleBarTheme): Promise<void>;
+  };
+  auth: {
+    /** Password sign-in. The session then waits for the WhatsApp code (startDesktopCode / verifyDesktopCode). */
+    signIn(email: string, password: string): Promise<BridgeResult<{ accountId: string }>>;
+    /** `checkEmail` is true when the account must confirm its address before it can sign in; otherwise it is already signed in. */
+    signUp(email: string, password: string): Promise<BridgeResult<SignUpResult>>;
+    resetPassword(email: string): Promise<BridgeResult<null>>;
+    startDesktopCode(locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
+    /** On success main also remembers this user on this PC; `remembered` is false when that was not possible. */
+    verifyDesktopCode(challengeId: string, code: string): Promise<BridgeResult<{ remembered: boolean }>>;
+    remembered(): Promise<BridgeResult<RememberedUser[]>>;
+    quickStart(accountId: string, locale: 'he' | 'en'): Promise<BridgeResult<DesktopChallenge>>;
+    quickVerify(accountId: string, challengeId: string, code: string): Promise<BridgeResult<null>>;
+    /** Removes the remembered user from this PC, then revokes the device on the server when it can. */
+    forget(accountId: string): Promise<BridgeResult<null>>;
+    signOut(): Promise<BridgeResult<null>>;
+    /** Fires for every end of a signed-in session, including a sign-out the renderer asked for. */
+    onSessionEnded(cb: (reason: SessionEndReason) => void): () => void;
+  };
+  api: {
+    call<K extends AllowedMethod>(
+      method: K,
+      ...args: Parameters<ApiClient[K]>
+    ): Promise<BridgeResult<Awaited<ReturnType<ApiClient[K]>>>>;
+  };
+  settings: {
+    idleMinutes(): Promise<BridgeResult<number>>;
+    /** Managers only; 5 to 120 in steps of 5. Resolves with the stored value. */
+    setIdleMinutes(minutes: number): Promise<BridgeResult<number>>;
+  };
+  idle: {
+    /** Fires once when 60 s remain; `secondsLeft` is at most 60. */
+    onWarning(cb: (secondsLeft: number) => void): () => void;
+    stay(): Promise<BridgeResult<null>>;
+  };
+  inbox: {
+    /**
+     * Fires when the user clicks a Windows notification (the window is already focused). `id` is the item to open,
+     * or null for the summary notification (show the inbox list).
+     */
+    onOpen(cb: (id: string | null) => void): () => void;
+    /** Unread items for the signed-in staff member, at most 100. */
+    unreadCount(): Promise<BridgeResult<number>>;
+  };
+  /** The renderer calls this on keyboard or mouse input; the preload sends at most one ping per 5 s. */
+  activity(): void;
+}
+
+/** Top-level keys of DesktopBridge. The type check below fails when a key of DesktopBridge is missing here. */
+export const BRIDGE_KEYS = [
+  'appVersion',
+  'branch',
+  'window',
+  'auth',
+  'api',
+  'settings',
+  'idle',
+  'inbox',
+  'activity',
+] as const satisfies readonly (keyof DesktopBridge)[];
+
+type MissingBridgeKeys = Exclude<keyof DesktopBridge, (typeof BRIDGE_KEYS)[number]>;
+export const bridgeKeysAreComplete: MissingBridgeKeys extends never ? true : never = true;

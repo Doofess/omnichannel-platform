@@ -152,6 +152,16 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile` for 
 - **Visibility and avatars (rulings 11–12):** the branch visibility form is a centred window on the team member page, and each switch is labelled "מוצג" / "מוסתר". Missing photos show the person's initials.
 - **Dates as words (D237):** every date on these screens reads like "יום שני, 26 באוקטובר", never numeric. Time ranges stay left to right inside Hebrew text.
 
+## Windows staff desktop app, plan 1 (plan 23) — D248–D255
+
+Draft: layout and wording are proposals. Built in `apps/desktop` (Electron 45, React DOM renderer sharing `@omni/strings`, `@omni/client-core`, the API contract and client), to the [desktop plan 1](superpowers/plans/2026-10-28-desktop-shell.md). Walked through on Windows 11 against the local stack with synthetic users, in Hebrew and English, light and dark. Not built yet: booking, moving and cancelling, and member administration (plan 2); installer, signing and updates (plan 3).
+
+- **Layout (D249):** a Slack-style window with the sidebar on the right in Hebrew and on the left in English (calendar, inbox with an unread count, Account); Windows draws the caption buttons on the right in both languages.
+- **Sign-in (D250, D255):** email and password, then a WhatsApp code; full sign-up with the form-of-address step; first-time staff do the phone step, which counts as that session's code, and see the pending screen until their phone is registered. Members see a staff-only screen and no code is sent. Up to 4 remembered users show as round photos (initials without a photo); a photo asks only for a WhatsApp code; × with a confirmation removes it from the PC.
+- **Session end (D252):** closing the app, signing out and the idle sign-out end only this PC's session. A manager sets the idle time in Account (5 to 120 minutes); a warning shows a minute before.
+- **Calendar:** staff day and week views (Sunday to Saturday) on Asia/Jerusalem wall-clock time, correct on the 23- and 25-hour DST days, with appointment details in a side pane. Trainers and consultants see their own appointments; receptionists and managers see everyone's and can filter by provider.
+- **Inbox:** the D177 inbox list and reading pane; new items raise Windows notifications by 60-second polling while signed in, and are closed at sign-out.
+
 ## Responsive, RTL and accessibility design requirements proposed for review
 
 - Use desktop space for multi-column calendars/tables and split detail views. On phones, default to single-column lists/day views, full-screen forms and explicit week/day controls. Large roster grids may offer scrolling as an alternate view, but basic editing must not require it.

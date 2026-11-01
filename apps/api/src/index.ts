@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createRemoteJWKSet } from 'jose';
 import { createApp } from './app.js';
 import { createJwtVerifier } from './auth/jwt.js';
+import { supabaseSessionMinter } from './auth/session-minter.js';
 import { createDb } from './db/client.js';
 import { parseEnv, type Env } from './env.js';
 import { disabledObjectStore, memoryObjectStore, supabaseObjectStore, type ObjectStore } from './media/store.js';
@@ -62,6 +63,10 @@ export default createApp({
   codeSender: codeSender(env),
   codeKey,
   store: objectStore(env),
+  // parseEnv guarantees the key unless VERIFY_MODE=disabled, where no code can be sent and quick sign-in stays off.
+  ...(env.SUPABASE_SECRET_KEY !== undefined && env.SUPABASE_SECRET_KEY !== '' && {
+    sessionMinter: supabaseSessionMinter({ url: env.SUPABASE_URL, secretKey: env.SUPABASE_SECRET_KEY }),
+  }),
   // dev uses a fixed code, so a developer needs no channel
   newCode: env.VERIFY_MODE === 'dev' ? () => '123456' : newCode,
 });

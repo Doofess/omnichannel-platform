@@ -1,0 +1,144 @@
+import { useEffect, useState } from 'react';
+import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
+import { useLocale } from '../app/Providers';
+import { Banner } from '../ui/Banner';
+import { Spinner } from '../ui/Spinner';
+import type { ActingRole } from './api';
+import { DayView } from './DayView';
+import { useDateText } from './dates';
+import { DetailPane } from './DetailPane';
+import { ProviderFilter } from './ProviderFilter';
+import { useCalendar, useFailureText } from './useCalendar';
+import { WeekView } from './WeekView';
+import './calendar.css';
+
+type View = 'day' | 'week';
+
+/** `YYYY-MM-DD` to a civil date. Noon UTC is the same date in Asia/Jerusalem all year, so no zone maths is needed. */
+const parseDay = (iso: string): PlainDate => localDate(`${iso}T12:00:00Z`);
+
+function Chevron() {
+  return (
+    <svg className="cal-chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+      <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Re-reads the clock once a minute for the now-line. Only the instant is used; every reading is in Asia/Jerusalem. */
+function useNowIso(): string {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date().toISOString()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+/**
+ * The staff calendar (day and week). Mount it inside `Shell` once a staff member is signed in:
+ * `<CalendarPage branchId={pilotBranchId} roles={rolesAt(me, branchId)} />`. `initialDay` (YYYY-MM-DD) is for tests.
+ * The acting role is `defaultRole(roles)`; a member-only account gets nothing here.
+ */
+export function CalendarPage({
+  branchId,
+  roles,
+  initialDay,
+}: {
+  branchId: string;
+  roles: readonly ActingRole[];
+  initialDay?: string;
+}) {
+  const { t, dir } = useLocale();
+  const dateText = useDateText();
+  const failureText = useFailureText();
+  const nowIso = useNowIso();
+  const role = defaultRole(roles);
+  const staffRole = role === 'member' ? null : role;
+
+  const [view, setView] = useState<View>('week');
+  const [day, setDay] = useState<PlainDate>(() => (initialDay ? parseDay(initialDay) : todayLocal()));
+  const [providerId, setProviderId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const { days, scoped, appts, providers, observances, failures } = useCalendar({ branchId, role: staffRole, day, providerId });
+  const today = localDate(nowIso);
+
+  const step = view === 'day' ? 1 : 7;
+  const go = (d: PlainDate) => {
+    setDay(d);
+    setOpenId(null);
+  };
+
+  // ← / → move a day or week, mirrored in right-to-left; T jumps to today; Esc closes the details.
+  const forward = dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+  const back = dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target;
+      if (el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      if (e.key === forward) go(addDays(day, step));
+      else if (e.key === back) go(addDays(day, -step));
+      else if (e.key === 't' || e.key === 'T' || e.code === 'KeyT') go(todayLocal());
+      else if (e.key === 'Escape' && openId) setOpenId(null);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }); // re-bound each render: the handler closes over the current day, view and open appointment
+
+  if (!staffRole) return null;
+  const open = appts?.find((a) => a.id === openId) ?? null;
+  const title = view === 'day' ? dateText.day(day) : dateText.week(days);
+  const prevLabel = view === 'day' ? t('calendar.prevDay') : t('appointments.prevWeek');
+  const nextLabel = view === 'day' ? t('calendar.nextDay') : t('appointments.nextWeek');
+  const gridProps = { appts: appts ?? [], observances, today, nowIso, selectedId: open?.id ?? null, onOpen: setOpenId };
+
+  return (
+    <section className="cal" data-selected-day={day.toString()} data-cal-view={view} aria-busy={appts === null}>
+      <header className="cal-bar">
+        <div className="cal-nav">
+          <button type="button" className="cal-iconbtn" aria-label={prevLabel} onClick={() => go(addDays(day, -step))}>
+            <Chevron />
+          </button>
+          <button type="button" className="cal-iconbtn cal-iconbtn-next" aria-label={nextLabel} onClick={() => go(addDays(day, step))}>
+            <Chevron />
+          </button>
+          <button type="button" className="cal-today" onClick={() => go(todayLocal())}>
+            {t('appointments.today')}
+          </button>
+        </div>
+        <h2 className="cal-title" aria-live="polite">
+          {title}
+        </h2>
+        {appts === null && failures.length === 0 ? <Spinner /> : null}
+        <div className="cal-tools">
+          {!scoped ? <ProviderFilter providers={providers} value={providerId} onChange={(id) => { setProviderId(id); setOpenId(null); }} /> : null}
+          <div className="cal-seg" role="group" aria-label={t('calendar.view.label')}>
+            {(['day', 'week'] as const).map((v) => (
+              <button key={v} type="button" data-view={v} aria-pressed={view === v} onClick={() => setView(v)}>
+                {t(`calendar.view.${v}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+      {[...new Set(failures.map(failureText))].map((text) => (
+        <Banner key={text} tone="danger">
+          {text}
+        </Banner>
+      ))}
+      <div className="cal-body">
+        <div className="cal-grid">
+          {view === 'day' ? (
+            <DayView day={day} {...gridProps} />
+          ) : (
+            <WeekView days={days} {...gridProps} onDay={(d) => { setDay(d); setView('day'); setOpenId(null); }} />
+          )}
+        </div>
+        {open ? <DetailPane appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} /> : null}
+      </div>
+    </section>
+  );
+}

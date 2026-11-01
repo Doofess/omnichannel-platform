@@ -14,6 +14,7 @@
     "@omni/api-client": "workspace:*",
     "@omni/api-contract": "workspace:*",
     "@omni/booking-domain": "workspace:*",
+    "@omni/client-core": "workspace:*",
     "@omni/strings": "workspace:*",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "12.0.1",

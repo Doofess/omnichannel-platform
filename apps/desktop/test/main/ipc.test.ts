@@ -1,0 +1,119 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Handler = (event: unknown, ...args: unknown[]) => unknown;
+const handlers = new Map<string, Handler>();
+
+vi.mock('electron', () => ({
+  ipcMain: { handle: (channel: string, fn: Handler) => handlers.set(channel, fn) },
+  BrowserWindow: class {},
+  nativeTheme: {},
+  app: {},
+  protocol: {},
+  session: {},
+}));
+
+import { CHANNELS } from '../../src/shared/bridge';
+import { registerBridgeIpc, type BridgeServices } from '../../src/main/ipc';
+
+const ok = { ok: true, data: null };
+function services() {
+  const auth = {
+    signIn: vi.fn(async () => ok),
+    signUp: vi.fn(async () => ok),
+    resetPassword: vi.fn(async () => ok),
+    startDesktopCode: vi.fn(async () => ok),
+    verifyDesktopCode: vi.fn(async () => ok),
+    remembered: vi.fn(async () => ok),
+    quickStart: vi.fn(async () => ok),
+    quickVerify: vi.fn(async () => ok),
+    forget: vi.fn(async () => ok),
+    signOut: vi.fn(async () => ok),
+    stay: vi.fn(),
+    touch: vi.fn(),
+  };
+  const api = { call: vi.fn(async () => ok) };
+  const settings = { idleMinutes: vi.fn(() => 15), setIdleMinutes: vi.fn(async () => ({ ok: true, data: 30 })) };
+  const inbox = { unreadCount: vi.fn(async () => ({ ok: true, data: 3 })) };
+  return { auth, api, settings, inbox } as unknown as BridgeServices & {
+    auth: typeof auth;
+    api: typeof api;
+    settings: typeof settings;
+    inbox: typeof inbox;
+  };
+}
+
+const trusted = { senderFrame: { url: 'app://staff/index.html' } };
+const foreign = { senderFrame: { url: 'https://evil.example/' } };
+const invoke = (channel: string, event: unknown, ...args: unknown[]) => handlers.get(channel)!(event, ...args);
+
+let s: ReturnType<typeof services>;
+beforeEach(() => {
+  handlers.clear();
+  s = services();
+  registerBridgeIpc(s);
+});
+
+describe('bridge ipc', () => {
+  it('registers a handler for every channel except the window and event ones', () => {
+    const registered = [...handlers.keys()].sort();
+    const expected = Object.values(CHANNELS)
+      .filter((c) => !c.startsWith('desktop:window:') && c !== CHANNELS.authSessionEnded && c !== CHANNELS.idleWarning && c !== CHANNELS.inboxOpen)
+      .sort();
+    expect(registered).toEqual(expected);
+  });
+
+  it('refuses a sender that is not our renderer, on every channel, without calling a module', () => {
+    for (const channel of handlers.keys()) {
+      expect(() => invoke(channel, foreign, 'a', 'b', 'c')).toThrow('Untrusted sender');
+      expect(() => invoke(channel, { senderFrame: null })).toThrow('Untrusted sender');
+      expect(() => invoke(channel, {})).toThrow('Untrusted sender');
+    }
+    for (const fn of Object.values(s.auth)) expect(fn).not.toHaveBeenCalled();
+    expect(s.api.call).not.toHaveBeenCalled();
+    expect(s.settings.setIdleMinutes).not.toHaveBeenCalled();
+    expect(s.inbox.unreadCount).not.toHaveBeenCalled();
+  });
+
+  it('strips the event: modules only get the arguments', async () => {
+    await invoke(CHANNELS.authSignIn, trusted, 'a@b.c', 'pw');
+    expect(s.auth.signIn).toHaveBeenCalledWith('a@b.c', 'pw');
+    await invoke(CHANNELS.authQuickVerify, trusted, 'acct', 'chal', '123456');
+    expect(s.auth.quickVerify).toHaveBeenCalledWith('acct', 'chal', '123456');
+    await invoke(CHANNELS.apiCall, trusted, 'me', []);
+    expect(s.api.call).toHaveBeenCalledWith('me', []);
+  });
+
+  it('answers INVALID_REQUEST for arguments of the wrong type', async () => {
+    const bad = [
+      [CHANNELS.authSignIn, 1, 'pw'],
+      [CHANNELS.authSignIn, 'a@b.c'],
+      [CHANNELS.authSignUp, {}, {}],
+      [CHANNELS.authResetPassword, null],
+      [CHANNELS.authStartDesktopCode, 'fr'],
+      [CHANNELS.authVerifyDesktopCode, 'x', 123456],
+      [CHANNELS.authQuickStart, 'acct', 'xx'],
+      [CHANNELS.authQuickVerify, 'a', 'b', ['1']],
+      [CHANNELS.authForget, undefined],
+      [CHANNELS.settingsSetIdleMinutes, '30'],
+      [CHANNELS.authSignIn, 'x'.repeat(5000), 'pw'],
+    ] as const;
+    for (const [channel, ...args] of bad) {
+      expect(await invoke(channel, trusted, ...args)).toMatchObject({ ok: false, problem: { status: 400, code: 'INVALID_REQUEST' } });
+    }
+    expect(s.auth.signIn).not.toHaveBeenCalled();
+    expect(s.auth.forget).not.toHaveBeenCalled();
+    expect(s.settings.setIdleMinutes).not.toHaveBeenCalled();
+  });
+
+  it('idle channels', async () => {
+    expect(await invoke(CHANNELS.settingsIdleMinutes, trusted)).toEqual({ ok: true, data: 15 });
+    expect(await invoke(CHANNELS.idleStay, trusted)).toEqual({ ok: true, data: null });
+    expect(s.auth.stay).toHaveBeenCalledTimes(1);
+    await invoke(CHANNELS.activityPing, trusted);
+    expect(s.auth.touch).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers the unread count from the inbox service', async () => {
+    expect(await invoke(CHANNELS.inboxUnreadCount, trusted)).toEqual({ ok: true, data: 3 });
+  });
+});

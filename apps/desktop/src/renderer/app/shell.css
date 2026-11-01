@@ -1,0 +1,118 @@
+/* Slack-style shell: the sidebar runs from the top edge; the first flex child follows <html dir>, so it is on the
+   right in Hebrew and on the left in English. The top 40 px is a drag region. */
+.shell {
+  display: flex;
+  block-size: 100dvh;
+  overflow: clip;
+}
+
+.sidebar {
+  flex: none;
+  inline-size: var(--sidebar-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-inline-end: 1px solid var(--border);
+}
+
+.sidebar-head,
+.titlebar {
+  flex: none;
+  block-size: var(--titlebar-height);
+  -webkit-app-region: drag;
+}
+.sidebar-head button,
+.titlebar button,
+.titlebar a,
+.titlebar input {
+  -webkit-app-region: no-drag;
+}
+
+/* Windows always draws the caption buttons on the physical right. In Hebrew that edge belongs to the sidebar. */
+.sidebar-head:dir(rtl) {
+  inline-size: 100%;
+  padding-inline-start: var(--caption-reserve);
+}
+.titlebar:dir(ltr) {
+  padding-inline-end: var(--caption-reserve);
+}
+
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.main {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-xxl);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-m);
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  min-block-size: 40px;
+  padding-inline: var(--space-l) var(--space-m);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+}
+
+.nav-item[aria-current='page'] {
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+/* Yellow is a marker fill beside the label, never the label's colour. */
+.nav-item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  inset-block: 8px;
+  inset-inline-start: 5px;
+  inline-size: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-item:not([aria-current='page']):hover {
+    background: color-mix(in oklch, var(--text) 8%, transparent);
+  }
+}
+.nav-item:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-item {
+    transition:
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}
+
+.badge {
+  min-inline-size: 22px;
+  padding-inline: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

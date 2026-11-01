@@ -63,3 +63,15 @@ export async function withPublic<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise
     return fn(tx);
   });
 }
+
+/**
+ * The signed-out write: like `withPublic` but writable, still with no `app.*` settings. Row security stays closed for the
+ * empty context, so the only way to data is a SECURITY DEFINER function that proves its own caller (the desktop device
+ * functions take a device-token digest, plan 23).
+ */
+export async function withPublicWrite<T>(db: Db, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set local role app_api`);
+    return fn(tx);
+  });
+}

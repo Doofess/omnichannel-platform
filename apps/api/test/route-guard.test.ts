@@ -16,11 +16,14 @@ describe('every /api/v1 route is authenticated unless it is on the public allowl
     PUBLIC_ROUTES.some((r) => r.method === method && r.path === path);
   const routes = app.routes.filter((r) => r.method !== 'ALL' && r.path.startsWith('/api/v1'));
 
-  it('the public allowlist is exactly the configuration and the two branch page reads', () => {
+  it('the public allowlist is exactly the configuration, the two branch page reads and the three desktop device-token routes', () => {
     expect(PUBLIC_ROUTES).toEqual([
       { method: 'GET', path: '/api/v1/auth/configuration' },
       { method: 'GET', path: '/api/v1/public/branches' },
       { method: 'GET', path: '/api/v1/public/branches/:branch_id' },
+      { method: 'POST', path: '/api/v1/auth/desktop/quick-challenges' },
+      { method: 'POST', path: '/api/v1/auth/desktop/quick-sessions' },
+      { method: 'POST', path: '/api/v1/auth/desktop/devices/revoke' },
     ]);
   });
 

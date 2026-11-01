@@ -8,6 +8,7 @@ const BASE = {
   REQUEST_DIGEST_KEY: 'k'.repeat(32),
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
   STORAGE_MODE: 'memory',
+  SUPABASE_SECRET_KEY: 'placeholder-not-a-secret',
 };
 const KEY = randomBytes(32).toString('base64');
 const WA = { WHATSAPP_ACCESS_TOKEN: 't', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_TEMPLATE_NAME: 'verify_code' };
@@ -58,6 +59,22 @@ describe('VERIFY_MODE', () => {
 
   it('SUPABASE_PUBLISHABLE_KEY is no longer required', () => {
     expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'disabled' })).not.toThrow();
+  });
+});
+
+describe('SUPABASE_SECRET_KEY (desktop quick sign-in, plan 23)', () => {
+  const { SUPABASE_SECRET_KEY: _omit, ...WITHOUT } = BASE;
+
+  it.each(['whatsapp', 'dev', 'fake'] as const)('is required when VERIFY_MODE=%s', (mode) => {
+    const extra = mode === 'whatsapp' ? WA : {};
+    const withCodeKey = { ...WITHOUT, ...extra, VERIFY_MODE: mode, VERIFY_CODE_KEY: KEY };
+    expect(() => parseEnv(withCodeKey)).toThrow(/SUPABASE_SECRET_KEY/);
+    expect(() => parseEnv({ ...withCodeKey, SUPABASE_SECRET_KEY: '' })).toThrow(/SUPABASE_SECRET_KEY/);
+    expect(parseEnv({ ...withCodeKey, SUPABASE_SECRET_KEY: 'k' }).SUPABASE_SECRET_KEY).toBe('k');
+  });
+
+  it('is not required when VERIFY_MODE=disabled', () => {
+    expect(parseEnv({ ...WITHOUT, VERIFY_MODE: 'disabled' }).SUPABASE_SECRET_KEY).toBeUndefined();
   });
 });
 

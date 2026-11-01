@@ -94,3 +94,16 @@ pnpm db:stop
 
 The local Supabase stack uses public demo keys; nothing from it goes in the repo.
 The app schema is not exposed through the Data API.
+
+### Windows desktop app (apps/desktop)
+
+Windows staff app (Electron 45, electron-vite 6, React 19.3), unpackaged until plan 3. It needs the local Supabase stack and the API running (`pnpm db:start`, `pnpm --filter @omni/api dev`).
+
+```sh
+cp apps/desktop/.env.example apps/desktop/.env.local   # then fill in the MAIN_VITE_* values from `supabase status`
+pnpm desktop:dev                                       # dev window with hot reload
+pnpm test:desktop                                      # Vitest (main process and renderer)
+pnpm --filter @omni/desktop test:e2e                   # builds in test mode, then launches the built app with Playwright
+```
+
+The MAIN_VITE_* settings are read by the main process only and never reach the renderer. The first install downloads the Electron binary (`allowBuilds: electron` in `pnpm-workspace.yaml`). Research notes are in `docs/research/DESKTOP_ELECTRON.md`.

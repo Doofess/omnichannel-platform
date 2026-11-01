@@ -166,3 +166,20 @@ interface TerminalProvider {
 ```
 
 A timeout is not a decline. A future design must recover an unknown transaction even if the provider transaction ID was never received; lookup by merchant reference/provider idempotency reference is an unresolved provider capability. No raw PAN, CVV, PIN, track data, or EMV cryptograms enter application APIs/logs. Payments are outside the booking MVP.
+
+## Desktop sign-in (plan 23, D250, D251, D255)
+
+Implemented. The Windows staff app signs in with email and password, then a WhatsApp code to the account's verified phone, and may remember the PC for 30 days with a device token. A remembered user signs in again with the token plus a fresh WhatsApp code. Bodies are strict JSON; the problem shape is the usual one. The device token is 32 random bytes as 43 base64url characters, sent only in request bodies; the server stores its sha256. Phone sessions do not use these routes.
+
+| Method | Path | Caller | Body → response data | Errors |
+|---|---|---|---|---|
+| POST | `/auth/desktop/sign-in-challenges` | Signed-in session; `Idempotency-Key` | `{locale:he\|en}` → `{challenge_id,resend_after}`; sends a code to the account's verified phone | `PHONE_NOT_VERIFIED`, `RATE_LIMITED` |
+| POST | `/auth/desktop/sign-in-challenges/{id}/verify` | Same session; `Idempotency-Key` | `{code}` → `{verified:true}`; the session may then ask for a device token for ten minutes | `CHALLENGE_INVALID`, `CHALLENGE_EXPIRED`, `NOT_FOUND`, `RATE_LIMITED` |
+| POST | `/auth/desktop/devices` | Same session; no key | `{install_id:uuid}` → `{device_token,expires_at}`; replaces the live token of that PC. The phone step done in the same session counts as the code | `DESKTOP_CODE_REQUIRED`, `STAFF_GRANT_REQUIRED` |
+| POST | `/auth/desktop/quick-challenges` | Public (no session) | `{device_token,locale}` → `{challenge_id,resend_after}`; sends a code | `DESKTOP_DEVICE_UNKNOWN`, `RATE_LIMITED` (with `Retry-After`) |
+| POST | `/auth/desktop/quick-sessions` | Public (no session) | `{device_token,challenge_id,code}` → `{access_token,refresh_token,expires_at,device_token,device_expires_at}`; the old device token stops working | `DESKTOP_DEVICE_UNKNOWN`, `CHALLENGE_INVALID`, `CHALLENGE_EXPIRED`, `NOT_FOUND`, `RATE_LIMITED`, `TEMPORARILY_UNAVAILABLE` |
+| POST | `/auth/desktop/devices/revoke` | Public (no session) | `{device_token}` → `{revoked:boolean}` | none beyond validation |
+
+Notes. Any token the server cannot use (never issued, malformed, revoked, expired, replaced, or its account disabled, recovery-locked, epoch-bumped, without a verified phone or without a staff grant) is `DESKTOP_DEVICE_UNKNOWN`; the app then forgets that PC's user and never sends a code. The failed-check cap per phone number (10 in 24 hours) and the hourly send caps count desktop codes together with phone-step codes. The quick-session and device routes are not recorded for idempotency, because their responses carry tokens; the challenge is single use instead. `SUPABASE_SECRET_KEY` (server only) mints the quick session; it is required unless `VERIFY_MODE=disabled`.
+
+New error codes: `DESKTOP_DEVICE_UNKNOWN` (401), `DESKTOP_CODE_REQUIRED` (403).

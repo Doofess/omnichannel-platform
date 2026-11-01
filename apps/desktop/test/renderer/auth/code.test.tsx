@@ -1,0 +1,50 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { CodeEntry } from '../../../src/renderer/auth/CodeEntry';
+import { cleanup, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+import { okResult, problem } from './fakeAuth';
+
+beforeEach(() => {
+  setNavigatorLanguage('en-US');
+  stubMatchMedia(() => false);
+});
+afterEach(cleanup);
+
+const initial = { challengeId: 'ch-1', resendAfter: new Date(Date.now() + 60_000).toISOString() };
+
+async function mount(verify: (id: string, code: string) => Promise<unknown>) {
+  const onVerified = vi.fn();
+  const v = vi.fn(verify);
+  const host = render(
+    <Providers>
+      <CodeEntry initial={initial} start={vi.fn()} verify={v as never} onVerified={onVerified} />
+    </Providers>,
+  );
+  await flush();
+  const boxes = () => [...host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')];
+  return { host, boxes, verify: v, onVerified };
+}
+
+describe('code entry', () => {
+  it('paste of 123456 fills six boxes and submits', async () => {
+    const { boxes, verify, onVerified } = await mount(async () => okResult({ remembered: true }));
+    await pasteInto(boxes()[0], '123456');
+    expect(boxes().map((b) => b.value).join('')).toBe('123456');
+    expect(verify).toHaveBeenCalledWith('ch-1', '123456');
+    expect(onVerified).toHaveBeenCalled();
+  });
+
+  it('wrong code clears the boxes and shows the error', async () => {
+    const { host, boxes } = await mount(async () => problem('CHALLENGE_INVALID'));
+    await pasteInto(boxes()[0], '111111');
+    expect(boxes().every((b) => b.value === '')).toBe(true);
+    expect(host.textContent).toContain('The code is wrong');
+  });
+
+  it('rate limited shows the wait in minutes', async () => {
+    const { host, boxes } = await mount(async () => problem('RATE_LIMITED', 429, { retryAfterSeconds: 600 }));
+    await pasteInto(boxes()[0], '222222');
+    expect(host.textContent).toContain('10 min');
+  });
+});

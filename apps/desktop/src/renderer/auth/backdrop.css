@@ -1,0 +1,46 @@
+/* Layered radial gradients in brand yellow, an amber derived from it, and charcoal, all from the theme tokens.
+   --bx / --by are set by Backdrop.tsx (50% at rest, up to 6% toward the pointer). The layer carries no text. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  --amber: color-mix(in oklch, var(--accent) 60%, var(--palette-orange));
+  background:
+    radial-gradient(
+      60% 55% at var(--bx) var(--by),
+      color-mix(in oklch, var(--accent) 70%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 45% at calc(100% - var(--bx)) calc(100% - var(--by)),
+      color-mix(in oklch, var(--amber) 45%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      90% 80% at calc(var(--bx) - 30%) calc(var(--by) + 40%),
+      color-mix(in oklch, var(--charcoal) 55%, transparent),
+      transparent 75%
+    ),
+    var(--bg);
+}
+
+:root[data-theme='light'] .backdrop {
+  /* On white the charcoal layer stays faint so the page keeps its mostly-white look (D143). */
+  background:
+    radial-gradient(
+      60% 55% at var(--bx) var(--by),
+      color-mix(in oklch, var(--accent) 55%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 45% at calc(100% - var(--bx)) calc(100% - var(--by)),
+      color-mix(in oklch, var(--amber) 30%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      90% 80% at calc(var(--bx) - 30%) calc(var(--by) + 40%),
+      color-mix(in oklch, var(--charcoal) 14%, transparent),
+      transparent 75%
+    ),
+    var(--bg);
+}

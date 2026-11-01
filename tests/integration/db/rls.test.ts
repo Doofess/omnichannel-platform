@@ -72,7 +72,7 @@ const WORKER_WRITTEN = [
 
 // D201: reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
 // (desk-verification.test.ts asserts it).
-const FUNCTION_ONLY = ['desk_verification_requests'] as const;
+const FUNCTION_ONLY = ['desk_verification_requests', 'desktop_devices'] as const;
 
 // plan 22: shared reference data, readable by every app_api session, written by nobody (observances.test.ts covers it).
 const GLOBAL_READ_ONLY = ['observances'] as const;

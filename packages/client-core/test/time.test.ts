@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Temporal } from 'temporal-polyfill';
@@ -11,7 +12,7 @@ import {
   rangeOf,
   todayLocal,
   weekOf,
-} from '../../src/appointments/time';
+} from '../src/time.js';
 
 const d = (s: string) => Temporal.PlainDate.from(s);
 
@@ -25,6 +26,12 @@ describe('appointment time helpers (Asia/Jerusalem)', () => {
 
   it('dayRange of the 23-hour spring day', () => {
     expect(dayRange(d('2027-03-26'))).toEqual({ from: '2027-03-25T22:00:00Z', to: '2027-03-26T21:00:00Z' });
+  });
+
+  it('dayRange of Friday 27 March 2026 spans 23 hours (the clock moves forward at 02:00)', () => {
+    const range = dayRange(d('2026-03-27'));
+    expect(range).toEqual({ from: '2026-03-26T22:00:00Z', to: '2026-03-27T21:00:00Z' });
+    expect((Date.parse(range.to) - Date.parse(range.from)) / 3_600_000).toBe(23);
   });
 
   it('dayRange of the 25-hour autumn day', () => {
@@ -59,8 +66,8 @@ describe('appointment time helpers (Asia/Jerusalem)', () => {
 
 
 
-  it('the appointments sources never use device-zone date APIs', () => {
-    const dir = join(__dirname, '..', '..', 'src', 'appointments');
+  it('the client-core sources never use device-zone date APIs', () => {
+    const dir = join(import.meta.dirname, '..', 'src');
     for (const f of readdirSync(dir)) {
       const text = readFileSync(join(dir, f), 'utf8');
       expect(text).not.toMatch(/toLocaleTimeString|getHours|getDate/);

@@ -118,6 +118,7 @@ describe('VERIFY_MODE=whatsapp environment', () => {
   const BASE = {
     API_DATABASE_URL: 'postgres://u:p@127.0.0.1:5432/db',
     SUPABASE_URL: 'http://127.0.0.1:54321',
+    SUPABASE_SECRET_KEY: 'placeholder-not-a-secret',
     REQUEST_DIGEST_KEY: 'k'.repeat(32),
     PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
     VERIFY_MODE: 'whatsapp',

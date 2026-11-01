@@ -537,4 +537,50 @@ export const en = {
   'observance.shift.later': ' (observed)',
   'observance.shift.earlier': ' (observed)',
   'observance.hebrewDate.tisha_bav': '9 Av',
+
+  // Staff desktop shell (plan 23).
+  'shell.nav.label': 'Main navigation',
+  'shell.nav.calendar': 'Calendar',
+  'shell.unread': '{n} unread',
+  'shell.dismiss': 'Dismiss',
+
+  // Staff desktop sign-in and gate screens (plan 23, task 7).
+  'auth.remembered.heading': 'Quick sign-in',
+  'auth.remembered.pick': 'Sign in as {name}',
+  'auth.remembered.forget': 'Remove {name} from this computer',
+  'auth.remembered.forgetTitle': 'Remove {name} from this computer?',
+  'auth.remembered.forgetBody': 'The photo is removed from this computer. Signing in again will need an email, a password and a code.',
+  'auth.remembered.forgetConfirm': 'Remove',
+  'auth.sessionEnded.idle': 'You were signed out because there was no activity.',
+  'auth.sessionEnded.revoked': 'The connection to your account ended. You can sign in again.',
+  'auth.code.title': 'WhatsApp verification',
+  'auth.code.sent': 'We sent a verification code on WhatsApp to the number registered on the account.',
+  'auth.code.box': 'Digit {n}',
+  'auth.code.resendIn': 'You can ask for a new code in {seconds} s',
+  'auth.code.rateLimited': 'Too many attempts. You can try again in {count} min.',
+  'auth.loadFailed': 'We could not load the account.',
+  'auth.staffOnly.title': 'This app is for staff',
+  'auth.staffOnly.body': 'Sessions and appointments are in the mobile app.',
+  'idle.title': 'Still there?',
+  'idle.body': 'With no activity, the account is signed out in {seconds} s.',
+  'idle.stay': 'Stay signed in',
+
+  // Staff desktop calendar (plan 23).
+  'calendar.view.label': 'Calendar view',
+  'calendar.provider': 'Provider',
+  'calendar.allProviders': 'All providers',
+  'calendar.detail.member': 'Member',
+  'calendar.detail.partner': 'Couples partner',
+  'calendar.detail.type': 'Type',
+  'calendar.detail.time': 'Time',
+  'calendar.detail.status': 'Status',
+  'calendar.status.confirmed': 'Confirmed',
+
+  // Staff desktop inbox, Windows notifications and Account (plan 23).
+  'inbox.newSummary': '{count} new notifications',
+  'inbox.select': 'Select a notification to read it.',
+  'account.idle.label': 'Automatic sign-out after inactivity',
+  'account.idle.minutes': '{minutes} minutes',
+  'account.idle.managersOnly': 'Only a manager can change this setting.',
+  'account.idle.saved': 'Saved',
 } as const satisfies Record<string, string>;

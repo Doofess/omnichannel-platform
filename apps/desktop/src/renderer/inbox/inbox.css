@@ -1,0 +1,128 @@
+/* Staff inbox: list first, open item beside it (logical properties, so Hebrew mirrors on its own). The unread tag
+   is a yellow fill under dark text, never yellow text on a light surface (D143). */
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) 3fr;
+  gap: var(--space-xxl);
+  align-items: start;
+  block-size: calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl));
+}
+.inbox-list,
+.inbox-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  max-block-size: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.inbox-detail {
+  padding: var(--space-xl);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  align-items: start;
+}
+.inbox-title {
+  margin: 0;
+  font-size: var(--step-2);
+}
+.inbox-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+.inbox-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.inbox-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-m) var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.inbox-row[data-unread] {
+  border-color: var(--text);
+}
+.inbox-row[data-unread] .inbox-row-title {
+  font-weight: 700;
+}
+.inbox-row[aria-current='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+.inbox-row:active {
+  transform: scale(0.99);
+}
+.inbox-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.inbox-row-title {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.inbox-row-body,
+.inbox-detail-body {
+  overflow-wrap: anywhere;
+}
+.inbox-row-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: clip;
+  color: var(--muted);
+}
+.inbox-row-when {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.inbox-unread {
+  flex: none;
+  padding-inline: var(--space-s);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+}
+.inbox-detail-title {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.inbox-detail-body {
+  margin: 0;
+  white-space: pre-line;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .inbox-row:hover {
+    background: color-mix(in oklch, var(--text) 6%, var(--surface));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .inbox-row {
+    transition:
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}
+@media (max-inline-size: 760px) {
+  .inbox {
+    grid-template-columns: 1fr;
+    block-size: auto;
+  }
+}

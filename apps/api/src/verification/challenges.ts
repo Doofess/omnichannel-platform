@@ -5,7 +5,8 @@ import type { Tx } from '../db/client.js';
 import { RetryableError } from '../http/problem.js';
 import { CHALLENGE_TTL_MS, MAX_ATTEMPTS, MAX_FAILED_CHECKS_PER_DAY, MAX_PER_HOUR, RESEND_AFTER_MS } from './limits.js';
 
-export type Purpose = 'phone_attach';
+/** The purposes of a session-bound challenge. The device-bound 'desktop_quick' is handled by app.desktop_quick_*. */
+export type Purpose = 'phone_attach' | 'desktop_sign_in';
 
 /** What a verify call needs from its challenge row, after the attempt has been counted. */
 export interface Attempt {
@@ -52,13 +53,11 @@ export async function startChallenge(
     sql`select app.code_issue_wait(${input.purpose}, ${input.phoneE164}, ${MAX_PER_HOUR}) as wait`,
   );
   let wait = Number(gate[0]?.wait ?? 0);
-  if (input.purpose === 'phone_attach') {
-    // A number paused by the failed-check cap gets no new, useless paid codes either (D198).
-    const checks = await tx.execute<{ wait: number }>(
-      sql`select app.code_phone_check_wait(${input.phoneE164}, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
-    );
-    wait = Math.max(wait, Number(checks[0]?.wait ?? 0));
-  }
+  // A number paused by the failed-check cap gets no new, useless paid codes either (D198); the cap counts every purpose.
+  const checks = await tx.execute<{ wait: number }>(
+    sql`select app.code_phone_check_wait(${input.phoneE164}, ${MAX_FAILED_CHECKS_PER_DAY}::int) as wait`,
+  );
+  wait = Math.max(wait, Number(checks[0]?.wait ?? 0));
   if (wait > 0) throw new RetryableError('RATE_LIMITED', wait, 'Too many code requests');
 
   const id = randomUUID();

@@ -1,6 +1,7 @@
+import { describe, it, expect } from 'vitest';
 import type { Appointment, FreeWindow } from '@omni/api-contract';
 import { Temporal } from 'temporal-polyfill';
-import { layoutDay } from '../../src/appointments/layout';
+import { layoutDay } from '../src/layout.js';
 
 const opts = { startHour: 6, endHour: 23, pxPerHour: 64 } as const;
 const day = Temporal.PlainDate.from('2026-11-01');

@@ -1,0 +1,21 @@
+{
+  "name": "@omni/client-core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./roles": "./src/roles.ts",
+    "./time": "./src/time.ts",
+    "./layout": "./src/layout.ts",
+    "./lanes": "./src/lanes.ts",
+    "./group": "./src/group.ts",
+    "./theme": "./src/theme.ts"
+  },
+  "dependencies": {
+    "@omni/api-client": "workspace:*",
+    "@omni/api-contract": "workspace:*",
+    "@omni/booking-domain": "workspace:*",
+    "temporal-polyfill": "^1.0.6"
+  }
+}

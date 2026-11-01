@@ -1,0 +1,74 @@
+/* Account page: one narrow column of labelled groups. The selected chip is solid text colour on the background colour
+   (never yellow text), and the chips keep a 40 px target. */
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  max-inline-size: 560px;
+}
+.account-title {
+  margin: 0;
+  font-size: var(--step-2);
+}
+.account-group {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--space-s);
+}
+.account-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.account-phone {
+  font-variant-numeric: tabular-nums;
+}
+.account-hint {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.account-saved {
+  color: var(--success);
+  font-size: 0.8125rem;
+}
+.account-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.account-chip,
+.account-select {
+  min-block-size: 40px;
+  padding-inline: var(--space-l);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: inherit;
+  cursor: pointer;
+}
+.account-chip[aria-pressed='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
+  font-weight: 600;
+}
+.account-chip:disabled,
+.account-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.account-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .account-chip:hover:not(:disabled):not([aria-pressed='true']) {
+    background: color-mix(in oklch, var(--text) 8%, var(--bg));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-chip {
+    transition:
+      background-color 140ms var(--ease-out),
+      transform 140ms var(--ease-out);
+  }
+}

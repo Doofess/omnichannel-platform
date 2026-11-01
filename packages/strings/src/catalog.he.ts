@@ -593,4 +593,50 @@ export const he: Record<StringKey, HeEntry> = {
   'observance.shift.later': ' (נדחה)',
   'observance.shift.earlier': ' (הוקדם)',
   'observance.hebrewDate.tisha_bav': 'ט׳ באב',
+
+  // Staff desktop shell (plan 23).
+  'shell.nav.label': 'ניווט ראשי',
+  'shell.nav.calendar': 'יומן',
+  'shell.unread': '{n} שלא נקראו',
+  'shell.dismiss': 'סגירה',
+
+  // Staff desktop sign-in and gate screens (plan 23, task 7).
+  'auth.remembered.heading': 'כניסה מהירה',
+  'auth.remembered.pick': 'כניסה כ-{name}',
+  'auth.remembered.forget': 'הסרת {name} מהמחשב הזה',
+  'auth.remembered.forgetTitle': 'להסיר את {name} מהמחשב הזה?',
+  'auth.remembered.forgetBody': 'התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך באימייל, בסיסמה ובקוד.',
+  'auth.remembered.forgetConfirm': 'הסרה',
+  'auth.sessionEnded.idle': 'החשבון התנתק כי לא הייתה פעילות.',
+  'auth.sessionEnded.revoked': 'החיבור לחשבון הסתיים. אפשר להיכנס שוב.',
+  'auth.code.title': 'אימות בוואטסאפ',
+  'auth.code.sent': 'שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון.',
+  'auth.code.box': 'ספרה {n}',
+  'auth.code.resendIn': 'אפשר לבקש קוד חדש בעוד {seconds} שנ׳',
+  'auth.code.rateLimited': 'בוצעו יותר מדי ניסיונות. אפשר לנסות שוב בעוד {count} דק׳.',
+  'auth.loadFailed': 'לא הצלחנו לטעון את החשבון.',
+  'auth.staffOnly.title': 'האפליקציה הזו מיועדת לצוות',
+  'auth.staffOnly.body': 'את האימונים והתורים אפשר לראות באפליקציה בנייד.',
+  'idle.title': 'עדיין כאן?',
+  'idle.body': 'אם לא תהיה פעילות, החשבון יתנתק בעוד {seconds} שנ׳.',
+  'idle.stay': g('להישאר מחובר', 'להישאר מחוברת', 'להישאר מחובר/ת'),
+
+  // Staff desktop calendar (plan 23).
+  'calendar.view.label': 'תצוגת יומן',
+  'calendar.provider': 'נותן שירות',
+  'calendar.allProviders': 'כל נותני השירות',
+  'calendar.detail.member': 'מתאמן/ת',
+  'calendar.detail.partner': 'בן/בת זוג',
+  'calendar.detail.type': 'סוג',
+  'calendar.detail.time': 'מועד',
+  'calendar.detail.status': 'סטטוס',
+  'calendar.status.confirmed': 'מאושר',
+
+  // Staff desktop inbox, Windows notifications and Account (plan 23).
+  'inbox.newSummary': '{count} הודעות חדשות',
+  'inbox.select': 'אפשר לבחור הודעה כדי לקרוא אותה.',
+  'account.idle.label': 'התנתקות אוטומטית לאחר חוסר פעילות',
+  'account.idle.minutes': '{minutes} דקות',
+  'account.idle.managersOnly': 'רק מנהלים יכולים לשנות את ההגדרה הזאת.',
+  'account.idle.saved': 'נשמר',
 };
