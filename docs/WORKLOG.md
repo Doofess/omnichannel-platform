@@ -1187,3 +1187,53 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** rerun the full gate, then native Android plan 29 (branch tab). Merge the stack in order after 2026-11-01, Sunday to Thursday.
 
 **Branch/commit state:** `feat/android-members-2` at this docs commit, pushed, PR against `feat/android-members` (#43).
+
+## 2026-11-01 — Claude: plan 28/28b follow-ups (#42, #45)
+
+**Changed:** `apps/api` (adding a counselling package bumps the member version), `packages/api-contract` and the Kotlin generator (specific names for generic generated types, open package kind, `kotlin.mjs --check` always checks), `packages/strings` and Android `Strings.kt` (hyphen between a Hebrew prefix letter and a non-Hebrew value), `packages/client-core` (dark error colour FF7A8A), `apps/android` (one `ConfirmedWrite` helper for confirmed windows; member page robustness; booking, hand-off, length and colour fixes after conflicts; tab tap pops to root; Back targets; inbox language; window, chip and grid visual fixes; test gaps; tidy-ups), `docs/DECISIONS.md` (D283-D285), `docs/STATUS.md`, `apps/android/README.md` (`ConfirmedWrite`; the build needs `OMNI_PILOT_BRANCH_ID`), `docs/walkthroughs/followups-28/` (34 screenshots). Commits `204dbba..8f0b6c2` plus this docs commit.
+
+**Source and status of decisions:** D283-D285 record explicit user answers of 2026-10-31; D285's series half (series create relies on the one-active-series guard, no member version) is an assistant ruling. The rulings below are assistant rulings made while building, open to the user's change.
+
+**Review:** per-task spec and quality reviews (Sonnet), a fresh Opus whole-branch review (I1, I2, M1-M9), one fix wave (`034762f`, `8f0b6c2`) re-reviewed and approved.
+
+**Verification:**
+- Full gate at `8f0b6c2` with the emulator closed (`GATE_ANDROID=1 bash scripts/gate.sh`): typecheck ok; db 955/955 (50 files); domain 466/466; mobile 654/654 (75 suites); Android 856 tests, drift, Kotlin models, strings and calendar vectors ok. The api stage had two flakes that this branch does not touch (issue #46): a `randomPhone()` collision with the 52,350 leftover bound local phones (409 instead of 401 in `phone-challenge.test.ts`) and the `media-store.test.ts` hook timing out at 10 s around `npx supabase status`. The api project rerun alone: 60 files passed, 1 skipped; 1286 tests passed, 6 skipped.
+
+**Walkthrough (emulator `omni_pixel`, local stack, API in `VERIFY_MODE=dev`, synthetic accounts; Hebrew RTL light and English LTR dark):**
+- PASS tab tap (D283): another tab keeps the stack; tapping the active tab pops Appointments and Account (Appointment colours) to their roots.
+- PASS Back: booking form returns to the calendar or the member page that opened it; a detail opened from a member page returns to the member page; a centred window closes alone on Back; double Back from a detail lands on the list root without a blank screen (no deeper stack was available).
+- PASS grids open at about 07:00 (day) and 06:30 (week), not at midnight.
+- PASS hand-off: week paging clears the day and leaves no stale line; the confirm reads "מועד חדש: יום ראשון, 1 בנובמבר ב-13:00"; after the confirm the detail shows "Session handed to Synthetic Trainer Desk" at the bottom with nothing under it (`30-handoff-note-en-light`; the tester's slower captures missed the 4 s line, the controller caught it with fast captures).
+- PASS length: confirm disabled at the current length, enabled after +, disabled again after −; the dark error line is pink-red.
+- PASS colours: loading state, then the list; the English window title fits; dark windows stand apart from the scrim (grey surface and border).
+- PASS couples booking by Trainer Two: couples count on the card, names in the same order in the form and the list.
+- PASS self-booking: time-chip text centred; a week page selects the new week's first day with times or shows "אין זמנים".
+- PASS inbox language: a notice reopened after switching to English shows English text. Not seen: read-at-once (no unread notice existed).
+- PARTIAL consultant window: the "change" title ("שינוי יועץ קבוע") and "אין יועצים אחרים לבחירה" seen; the "choose" path and the in-form re-read were not, because every member now has a consultant. Both rest on view-model tests.
+- No Hebrew prefix glued to a Latin name or digit on any screen visited ("ב-11:00", "ב-30/10").
+- Notes: the "היסטוריה" chip is the server's history flag (a member the viewer no longer trains), seen on Trainer Two's handed-in sessions; the member-overlap window during a hand-off says "Book anyway" (shared overlap copy; follow-up issue); the receptionist's form shows two "פגישת ייעוץ" chips because the fixture has two consultation types with one name.
+- The first install lacked `OMNI_PILOT_BRANCH_ID` and every account landed on the pending screen; rebuilt with it, README updated. The host relay for 54321 stalled mid-run; the stale `wslrelay` PID was stopped and the run resumed.
+
+**Rulings:**
+- R1: series create gets no expected member version; `app.save_standing_series` already refuses a second active series.
+- R2: Android shows unknown package kinds in an "Other packages" card (Expo drops them).
+- R3: the type step is reachable again through persistent type chips (Expo has no way back).
+- R4: a self-booking week page selects the new week's first day with times (Expo keeps the stale day).
+- R5: couple names in the form follow the server's order, as the calendar list does.
+- R6: the success-note move applies only to screens with their own bottom action (hand-off), not globally.
+- R7: dark error FF7A8A in client-core too, so Expo, Electron and Android match.
+- R8: long window titles wrap to two lines with the close button top-aligned, ellipsis after two lines.
+- R9: grids open at the earlier of now − 1 h and the first appointment minus 0.5 h.
+- R10: the final fix wave took I1, I2 (pre-existing: confirm windows held during a write), M1-M3, M8, M9.
+- Parked to a follow-up issue: M4 and N1 (MoveViewModel refresh-and-send after a conflict), M5 (tab tap past SeriesForm's busy Back handler), M6 (shared retained keys), M7 (stopped-elsewhere series text), the hand-off overlap copy, and the reviewers' parked minors in the SDD ledger.
+
+**Open items:**
+- (a) Hebrew review of the plan 22-28 strings, now including the prefix hyphen.
+- (b) The plan 26 user actions still stand (Firebase values, Google OAuth client ids, Supabase redirect URLs).
+- (c) Issue #46 (local test flakes).
+
+**Unresolved questions:** none that block.
+
+**Next action:** merge the stack (#30 to #44) and this PR through CI, then native Android plan 29 (branch tab).
+
+**Branch/commit state:** `feat/followups-28` at this docs commit, pushed, PR against `feat/android-members-2` (#44).

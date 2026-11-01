@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 146984,
-      "sha256": "d12065cd33b1351717e8fdaa58cd423a56a3d63c7ee3864cbed735a9dd7f29e2"
+      "bytes": 148427,
+      "sha256": "b457958d76e16975677120c0d323637ed4bc9994a99100e1f548119e2bdf14f9"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 46024,
-      "sha256": "a88d82bce803a9ffe2e7473b36af1d8f03a9496247ead81483159d812b8ab59d"
+      "bytes": 46431,
+      "sha256": "7b03282f290c5718cebd8b2b9bddee32ca2cb46e879c784295f715e810dd7912"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 200021,
-      "sha256": "6291b39f1753a841746892f65b6b98edc5d7220f5ec652383ceb1ea0dca88cef"
+      "bytes": 206531,
+      "sha256": "9dced2bcee5dccc77824b09791f0dd0b729f7b301691f435a48287d151ed1bf2"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -3632,6 +3632,176 @@
       "path": "docs/superpowers/plans/2026-10-31-followups-28.md",
       "bytes": 23004,
       "sha256": "682e3c47f7ea100b82aa2d2f02184690068b5febbe258b1778e0083fe8ce9cbe"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/00-pending-he-light.png",
+      "bytes": 15406,
+      "sha256": "8718a146f67587a962516033848e6de5137d16da013207a617b66f508c932a30"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/01-list-he-light.png",
+      "bytes": 43887,
+      "sha256": "69ce351ceb23829e8bee680aef886f2ce650cb03d657e08b2dc86df92a790224"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/02-colour-window-he-light.png",
+      "bytes": 36818,
+      "sha256": "5ea07daa467a8e987439bc99a7e47345d290d34ad978dd920336a5db966df93a"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/03-day-he-light.png",
+      "bytes": 25337,
+      "sha256": "bba740dc6de4407283c6a6afc3f56363dbf93f83bbc6df6077f957b8504909b2"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/04-week-he-light.png",
+      "bytes": 25476,
+      "sha256": "0de52066e49d0dd5c93b2a159f2212cb64f4634eea0f742282da632888c05023"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/05-handoff-he-light.png",
+      "bytes": 43527,
+      "sha256": "4b426885243cc1f89fb6d389ff81f384eade66f61497a1fd53c89defaf998f65"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/06-handoff-done-he-light.png",
+      "bytes": 23040,
+      "sha256": "4b61f1504418ff71b2620ca1c99fed8e64e35ff3aa5b53a04ad0542481531168"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/07-length-same-he-light.png",
+      "bytes": 54731,
+      "sha256": "95ab19cf835faf8799427e4ef074c0ac1d4cb13f693600968d488ef39bc35793"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/07b-length-plus-he-light.png",
+      "bytes": 53879,
+      "sha256": "f7b3c78415346cce8127cce7c269f848e9c860bee9e7e553d37ac0792175e3e3"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/07c-length-back-he-light.png",
+      "bytes": 54731,
+      "sha256": "95ab19cf835faf8799427e4ef074c0ac1d4cb13f693600968d488ef39bc35793"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/08-length-error-he-light.png",
+      "bytes": 54288,
+      "sha256": "247be1a70a6ba844b001938e702533048bfe35cee3779e37a796541a1d067e34"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/09-length-done-he-light.png",
+      "bytes": 37282,
+      "sha256": "838bb8665a14f9bc76499c793701b0971c49e83da06c2afc54fffea53bfafd1a"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/10-couples-form-he-light.png",
+      "bytes": 45782,
+      "sha256": "d570a93a504cbe78df8820d7d712dba365e0eac015ca44d74e2a422ff6e4e8fe"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/11-after-book-he-light.png",
+      "bytes": 74014,
+      "sha256": "f664da28568071262bf29a60096e289a3d42d927f6cc612d45af818b7e0abc6e"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/12-booked-he-light.png",
+      "bytes": 41385,
+      "sha256": "f3013600a9fce33ac13f89622f5d0e033b2c82f4699ee031b7e0ba2a0fcc71e8"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/13-self-book-he-light.png",
+      "bytes": 18517,
+      "sha256": "531e44b4f38267024db8cbffff8e6895fe8351d2393fa229c76831497874f551"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/14-self-times-he-light.png",
+      "bytes": 35848,
+      "sha256": "603c9fbda52b68870a4d3f66bbc21d41e53682890ecda60f779f8b860dff6f7b"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/15-inbox-before-he-light.png",
+      "bytes": 28533,
+      "sha256": "d35f6eeeffc6397a00c20aac899336d96acde519c93f0f6f25695d0112579902"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/16-inbox-after-he-light.png",
+      "bytes": 28533,
+      "sha256": "d35f6eeeffc6397a00c20aac899336d96acde519c93f0f6f25695d0112579902"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/17-notice-en-dark.png",
+      "bytes": 32060,
+      "sha256": "f2388e59d49d1d4f77281fd8f931eaa5d78e510719b1ffaf259fb22d5b13feb6"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/18-self-times-en-dark.png",
+      "bytes": 54047,
+      "sha256": "6f8d06be690d9bffa17ef804fa1ea506542d5505e214dac2f0ac69258b811d12"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/19-consult-banner-he-light.png",
+      "bytes": 40918,
+      "sha256": "f3d8cf53707dff2ed8447a56a684bccf15986c84fe76beb44db7d6290735e0e9"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/20-consult-type2-he-light.png",
+      "bytes": 41663,
+      "sha256": "fc9529a013d4347a91c951c11f4ce1b7af546c5537b08aefd3d0119513b3f19a"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/21-consultant-window-he-light.png",
+      "bytes": 48803,
+      "sha256": "1ce26d3e21b68db3d1f50179e205a80518954204e8c637d5d4a33eec899e7437"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/22-colour-window-en-dark.png",
+      "bytes": 44899,
+      "sha256": "e8e2b17eb4afda05175ba32c7723e71188814728002ff336998eab48578f7def"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/23-day-en-dark.png",
+      "bytes": 38339,
+      "sha256": "d769f6dd99c1a385a3d3d05f95f8f1e4cfb0d1b6520c1b604272f11721060c0f"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/24-handoff-en-dark.png",
+      "bytes": 60744,
+      "sha256": "8e30abfb70a9727f263e6e8adcef465092053e76c991ead05ca935fd3b9692bf"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/25-handoff-window-en-dark.png",
+      "bytes": 84828,
+      "sha256": "097ebe6c9c31f02c277d8983c098daf6cf7c263a312ea21dc7ac83a22850025d"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/26-length-same-en-dark.png",
+      "bytes": 65283,
+      "sha256": "231df826dd5a365802bd7d3e6d848de10c892884715451b22240598bc5eecc8c"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/27-length-error-en-dark.png",
+      "bytes": 64907,
+      "sha256": "130e8d89573313c6818f2616ce0097d256716ca73056aca4ad031e91c29ed430"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/28-couples-form-en-dark.png",
+      "bytes": 43591,
+      "sha256": "2dfa49557b04f91c739bb83f84fea0fd4abbb56de3b5fec43e0cdae10afd80a5"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/29-list-couples-en-dark.png",
+      "bytes": 58288,
+      "sha256": "1512c68b3ab56caabf240024076a2a964ccacd8775efca419339fba8a5829b04"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/30-handoff-note-en-light.png",
+      "bytes": 16521,
+      "sha256": "803d297063299d28b4583c48b02ae432cd6fd415d90e71b99eb20bcd9afc1085"
+    },
+    {
+      "path": "docs/walkthroughs/followups-28/31-handoff-overlap-en-light.png",
+      "bytes": 12476,
+      "sha256": "b9c74252a26ae12a25b11ca1d6d58c8781a5aca0390ccc12f7b1e10240dc0915"
     }
   ]
 }

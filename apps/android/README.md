@@ -11,7 +11,7 @@ Native Android app (Kotlin, Jetpack Compose) for the pilot: package `dev.omni.pi
 
 Build-time values are environment variables read by `app/build.gradle.kts` into `BuildConfig`:
 `OMNI_API_URL`, `OMNI_SUPABASE_URL`, `OMNI_SUPABASE_PUBLISHABLE_KEY`, `OMNI_PILOT_BRANCH_ID`, `OMNI_GOOGLE_WEB_CLIENT_ID`, `OMNI_FIREBASE_API_KEY`, `OMNI_FIREBASE_APP_ID`, `OMNI_FIREBASE_PROJECT_ID`, `OMNI_FIREBASE_SENDER_ID`.
-The debug build defaults the two URLs to the emulator host (`10.0.2.2`) and needs only the publishable key; release defaults them to empty.
+The debug build defaults the two URLs to the emulator host (`10.0.2.2`); release defaults them to empty. Both need the publishable key and `OMNI_PILOT_BRANCH_ID` (the branch the staff and members belong to); without the branch id every signed-in account lands on the pending screen.
 
 ## Generated files
 
@@ -26,6 +26,13 @@ Never edit by hand; regenerate and commit:
 ## Look
 
 The glass look (D275) uses Haze (`dev.chrisbanes.haze`): backdrop blur on the bars and the floating button, window blur behind centred pop-ups, a translucent fallback before Android 12 or when the system turns blur off, solid surfaces when contrast is raised.
+
+## Writes and windows
+
+- `ui/ConfirmedWrite.kt` is the one confirm-and-send step of the member-page windows and the length window: one intent, one idempotency key however often the press repeats, a page reload after `VERSION_CONFLICT`, and a busy flag set before the press returns. An instance is one-shot; build a new one per window open.
+- `OmniDialog(canDismiss = ...)` is checked when Back or a scrim tap arrives; windows pass `{ !busy }` so a write in flight cannot be orphaned. Booking, self-booking and move requests run in `withContext(NonCancellable)` (the client's 30 s call timeout ends a hung request).
+- `Screen(clearNote = true)` pads a screen with bottom actions by the success note's height, so the note never covers them.
+- Navigation pops go through `popResumed`, `popEntry` and `popToRoot` in `shell/Tabs.kt`, which act only on a resumed top entry (D283).
 
 ## User actions
 
