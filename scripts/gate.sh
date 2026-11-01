@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Full local gate: typecheck, db, api, domain/packages, mobile. Run after `npx supabase db reset`.
+# Full local gate: typecheck, db, api, domain/packages, desktop, hooks (and Android with GATE_ANDROID=1). Run after `npx supabase db reset`.
 # Full logs go to $GATE_LOG_DIR (default: a per-checkout folder under the temp dir); only failures and counts are printed.
 set -o pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -13,8 +13,8 @@ for proj in db api domain; do
   if npx vitest run --project "$proj" >"$L/gate-$proj.log" 2>&1; then :; else fail=1; echo "$proj FAILED"; grep -E "FAIL|✗|×" "$L/gate-$proj.log" | head -20; fi
   grep -E "^ +(Test Files|Tests) " "$L/gate-$proj.log"
 done
-if $P --filter @omni/mobile test >"$L/gate-mobile.log" 2>&1; then :; else fail=1; echo "mobile FAILED"; grep -E "✕|FAIL" "$L/gate-mobile.log" | head -20; fi
-grep -E "^(Test Suites|Tests):" "$L/gate-mobile.log"
+if $P test:desktop >"$L/gate-desktop.log" 2>&1; then :; else fail=1; echo "desktop FAILED"; grep -E "FAIL|×" "$L/gate-desktop.log" | head -20; fi
+grep -E "^ +(Test Files|Tests) " "$L/gate-desktop.log"
 if $P test:hooks >"$L/gate-hooks.log" 2>&1; then :; else fail=1; echo "hooks FAILED"; grep -E "^not ok|✖" "$L/gate-hooks.log" | head -20; fi
 grep -E "^ℹ (tests|fail) " "$L/gate-hooks.log"
 if [ "${GATE_ANDROID:-0}" = "1" ]; then bash scripts/android-gate.sh || fail=1; fi

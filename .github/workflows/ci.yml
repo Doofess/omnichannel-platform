@@ -28,7 +28,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:hooks
       - run: pnpm test
-      - run: pnpm test:app
+      - run: pnpm test:desktop
       - uses: supabase/setup-cli@v3
         with:
           version: 2.121.0

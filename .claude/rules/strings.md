@@ -1,7 +1,6 @@
 ---
 paths:
   - "packages/strings/**"
-  - "apps/mobile/src/**/*.tsx"
   - "apps/desktop/src/**/*.tsx"
 ---
 

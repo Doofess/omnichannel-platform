@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampMinutes, formatSlot, gridTimes, ownSkipKey } from '../src/standing.js';
 
-// The helpers the phone and the desktop share (plan 25 task 7). The phone's own tests keep covering them through its re-export.
+// The helpers the phone and the desktop share (plan 25 task 7).
 describe('standing helpers', () => {
   it('the grid runs 06:00 to 22:30 every 30 minutes', () => {
     const g = gridTimes();

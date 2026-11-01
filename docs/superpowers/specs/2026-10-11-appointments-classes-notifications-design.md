@@ -49,7 +49,7 @@ These are sketches, not final navigation or UI designs. A salesperson can be the
 
 ## Recommended architecture
 
-Keep the existing managed proposal: TypeScript/pnpm monorepo, Next.js API host without member UI (earlier Next.js web revised by D146), Expo iOS/Android for every role and pilot-only Windows Electron for all four staff roles in `apps/desktop`, sharing booking domain, API client and Hebrew strings (D145), Supabase PostgreSQL/Auth, Drizzle/SQL, Zod, versioned contracts, and framework-independent booking rules. Infrastructure options and costs remain in [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+Keep the existing managed proposal: TypeScript/pnpm monorepo, Next.js API host without member UI (earlier Next.js web revised by D146), Expo iOS/Android for every role (retired by D296: native Android and later native iOS) and pilot-only Windows Electron for all four staff roles in `apps/desktop`, sharing booking domain, API client and Hebrew strings (D145), Supabase PostgreSQL/Auth, Drizzle/SQL, Zod, versioned contracts, and framework-independent booking rules. Infrastructure options and costs remain in [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
 
 ```mermaid
 flowchart LR

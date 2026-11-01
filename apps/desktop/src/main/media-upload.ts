@@ -214,7 +214,7 @@ export function createMediaUpload(deps: MediaUploadDeps): MediaUpload {
         const res = await deps.fetch(href, {
           method: 'PUT',
           headers: { 'content-type': entry.contentType },
-          body: entry.bytes as BodyInit,
+          body: entry.bytes as NonNullable<RequestInit['body']>,
           redirect: 'error',
           credentials: 'omit',
           signal: controller.signal,

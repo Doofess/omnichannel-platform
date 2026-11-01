@@ -66,7 +66,7 @@ export function rendererUrl(): string {
   return devServerUrl() ?? `${APP_ORIGIN_PREFIX}index.html`;
 }
 
-function reply(status: number, body: BodyInit | null, contentType: string): Response {
+function reply(status: number, body: ConstructorParameters<typeof Response>[0], contentType: string): Response {
   return new Response(body, { status, headers: { 'content-type': contentType, 'content-security-policy': CSP } });
 }
 
