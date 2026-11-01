@@ -1,6 +1,10 @@
 packages:
   - "packages/*"
   - "apps/*"
+# The same short store folder names on Linux CI as on Windows (pnpm's Windows default). A long Linux name such as
+# `react-native-reanimated@4.7.1_react-native-worklets@0.13.0_...` makes the Worklets Jest resolver, which matches
+# `basedir.includes('react-native-worklets')`, load Reanimated's web files, which import the absent react-native-web.
+virtualStoreDirMaxLength: 60
 allowBuilds:
   "@parcel/watcher": false
   esbuild: false
