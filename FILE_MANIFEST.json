@@ -10,13 +10,13 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "bytes": 1079,
-      "sha256": "a9a5390dfd760d18e71d325c80d855922aadc8f8ac25b573dd287fcf713aeb62"
+      "bytes": 1075,
+      "sha256": "e3c4a3f5fb6179b054288dec8e91491a21a16d48ff89646ec835216f41ee2f6c"
     },
     {
       "path": ".gitignore",
-      "bytes": 586,
-      "sha256": "dcbc6a508d76b44f4da9148c4cc76a8d500d4c2ed6405fe7a833b94b9d64fc24"
+      "bytes": 532,
+      "sha256": "1962c582d0571daea2f0391f9ac10f488908842bc05b417f11c0e11c49f6ea84"
     },
     {
       "path": ".nvmrc",
@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 20758,
-      "sha256": "5164ffe5997f37a53bb2021ac08a1d35fe219e3a02a6bbcdaf978af61dcb9dd5"
+      "bytes": 20341,
+      "sha256": "e9a65d744a0f4f8c187cf087919a21597859ebfa3091da39c043ff2ff5c85192"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 1256,
-      "sha256": "3502249f5eefe986976f61b4535472243c808656d95dd7a7832d4d0307a19c7f"
+      "bytes": 6559,
+      "sha256": "092b13f9193b0e784b9b1500f2a89f2818206cd5e5b550ee790d9c2d369cb5b0"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -460,8 +460,8 @@
     },
     {
       "path": "docs/ARCHITECTURE.md",
-      "bytes": 13212,
-      "sha256": "f9f000fc65788a76d1c7564aad038c2b70373785c83a1589c64bccd421411c2d"
+      "bytes": 12786,
+      "sha256": "c7f3ad7a4c8d6ff31022b0b3e3e186ed7634628baba28bd2d01b7c537dc88152"
     },
     {
       "path": "docs/assets/golds-gym-logo-user-supplied.png",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 120057,
-      "sha256": "0901961057f53fad2ecb594b1edfb318e3f31e068106d8e4ebc028625232c636"
+      "bytes": 158742,
+      "sha256": "832705e3942fb9e11351ab34593ba3d05f98e169cb4c2578d68c4c91263f648a"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 45348,
-      "sha256": "67b1bebbb2fad946ad141cc2000aca4316dfa03930f50b58096a252559e7138c"
+      "bytes": 36035,
+      "sha256": "2321b662ace6a8b2da138410f0f7980512a7c0652f7e294fee2f258727551ab6"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 22012,
-      "sha256": "e6867298ca5cca78edc7b5856238bf93df52e94fafa9710135c74dbb64a1d2ba"
+      "bytes": 21967,
+      "sha256": "dbea9dd08aca992d37daef02fb9aadc7325c2ed8bbec98c394613a8bcf9ebbed"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -635,8 +635,8 @@
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 17774,
-      "sha256": "cf2d1b01f560a91a5c1fcc528a8bba7b8c41e2e201848ad11373c05f9c0ee11b"
+      "bytes": 17742,
+      "sha256": "2d96b0f8a4537879e1e183a6f51d2e418b839968f0545c41e51449f78d92880d"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 203801,
-      "sha256": "2b1d50fb6c2c1c5548fa992615b5da2594df7a2f958a3172616896ce53d24db7"
+      "bytes": 202615,
+      "sha256": "713b31e87b0deaf0d2e1f1032ba3d9fa652b49c4130d5127734fc024891e63ff"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 64742,
-      "sha256": "efc2e083f34bd7cee7b408a9d4da14ce5d3963dff09fbb961dc156ed6a268135"
+      "bytes": 62632,
+      "sha256": "8901083db4d8dbf26c61b65c84de7e309ebe00d244d81f72c6c43b48d315e54c"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -685,8 +685,8 @@
     },
     {
       "path": "docs/pilot/SCREEN_JOURNEYS.md",
-      "bytes": 23638,
-      "sha256": "61c52351ece902ac4bbfc7e76a1365c7014cf19d0222b228b2f38573936e59e8"
+      "bytes": 23606,
+      "sha256": "9bd0aeb7f1fbedc6b48f99348e2476ecd0a765062d61dbbf56a946e233e23c4d"
     },
     {
       "path": "docs/pilot/SMS_AND_SIGNIN_RESEARCH.md",
@@ -705,8 +705,8 @@
     },
     {
       "path": "docs/PROJECT.md",
-      "bytes": 19256,
-      "sha256": "08ecac3824c5882237bc9f3a2f75dc63149d9d80623a3e0f83de8879d5ab05fd"
+      "bytes": 19185,
+      "sha256": "b649f3d198965a6376a7fb92c44647ec10a9ee59860fea1ed5a2b46e18815a1b"
     },
     {
       "path": "docs/research/GYM_PLATFORM_EVALUATION.md",
@@ -745,8 +745,8 @@
     },
     {
       "path": "docs/research/UI_LIBRARIES_AND_ASSETS.md",
-      "bytes": 8641,
-      "sha256": "7559deb84f5bcb2827d005b2dc32739f63fdef94f96e3b9d9166b61071d0368d"
+      "bytes": 8428,
+      "sha256": "32f992d572ef398ae6613587fc7be7da0f2488e48690306e926c14370424ef8d"
     },
     {
       "path": "docs/research/WEEKLY_LAYOUTS.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 46569,
-      "sha256": "095ad929ba66b6d4cff0f9ebaa05fc9b25a8ba3a8d30a9c65b4f4c90d051ae56"
+      "bytes": 47262,
+      "sha256": "d0ccfda9e63a0f424ed551a85180522ccf1b2c121e863627e43ee38e8615eaf6"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -800,13 +800,13 @@
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-appointments-classes-notifications-design.md",
-      "bytes": 20963,
-      "sha256": "375f6be558ccd5f648832ec8a5a4c8bb19a7706e4c2017113fb8cd72958f1668"
+      "bytes": 20908,
+      "sha256": "c826691e150acfd45fc25220244c986cf4cbce925bdf19cfc5e49e2288fe7ee8"
     },
     {
       "path": "docs/superpowers/specs/2026-10-11-customer-channels-design.md",
-      "bytes": 12208,
-      "sha256": "ff330ace6271d3bbc98f6d3b7ec5d1ddebf807a275a301f1754dee68d36a4115"
+      "bytes": 12166,
+      "sha256": "999889243cfb86170b325f541cf0d4738ceb27fb10a0f34ce3fac167902c4555"
     },
     {
       "path": "docs/VERIFICATION.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 208530,
-      "sha256": "c6557f21a8e90252cdac336359f209d8a8b43da639cbaf3ed1e5d870156cb3e1"
+      "bytes": 210269,
+      "sha256": "d4e3b5d4922714e5474fba4effd40efd2245c1555faf0dfa3cea9f3acbff59ed"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1660,
-      "sha256": "7e32862cf472c2c351cdf95571f43835c21a04efd2132fd665faf4b4727fdc71"
+      "bytes": 1123,
+      "sha256": "818e131df4c448cf2b1a7677379f380301efc6a34a51ae702efc4973c94a1cfe"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -990,18 +990,18 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 214624,
-      "sha256": "7eb3b487adb62e077c23f697ba6d0ffea7ca2454b418cf9b8c308e69c83ace1b"
+      "bytes": 493035,
+      "sha256": "1bf51aeea74ead673c58fcffc733327499369eb5d97dd954220dc38379bf2fe2"
     },
     {
       "path": "pnpm-workspace.yaml",
-      "bytes": 160,
-      "sha256": "c601a19ac7737a6584e2466128c83f2b1d7313a5aa6675bb5241e36d267d3a13"
+      "bytes": 1684,
+      "sha256": "72bbbb28872f12389f2ba5779b5a65091ef14a6c189701f3894710d40d910a45"
     },
     {
       "path": "README.md",
-      "bytes": 15811,
-      "sha256": "b5532b98123d65244d79d75455d616ba5a0d2b89e8a72a338bd2c0db0a0ed9fe"
+      "bytes": 14656,
+      "sha256": "0e892c1aa97ec2821687aa0c69a6ab5309c54b3dce3cb00d6ec5d7b6014216ce"
     },
     {
       "path": "supabase/.gitignore",
