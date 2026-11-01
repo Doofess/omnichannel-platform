@@ -12,5 +12,9 @@ value class StaffRole(val value: String) {
         val CONSULTANT = StaffRole("consultant")
         val RECEPTIONIST = StaffRole("receptionist")
         val MANAGER = StaffRole("manager")
+        val VICE_MANAGER = StaffRole("vice_manager")
+        val FITNESS_MANAGER = StaffRole("fitness_manager")
+        val AREA_MANAGER = StaffRole("area_manager")
+        val CHAIN_ADMIN = StaffRole("chain_admin")
     }
 }
