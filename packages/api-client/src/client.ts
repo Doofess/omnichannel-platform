@@ -22,6 +22,9 @@ import {
   DesktopQuickSession,
   DesktopRevoked,
   DeskRequestWithdrawn,
+  Device,
+  DeviceRegistered,
+  DeviceRevoked,
   Me,
   Member,
   MyColoursResponseSchema,
@@ -79,6 +82,8 @@ import {
   type PhoneChallengeBody,
   type PhoneVerifyBody,
   type PreferencesBody,
+  type RegisterDeviceBody,
+  type RevokeDeviceBody,
   type ProblemCode,
   type SignoutBody,
   type SignupProfileBody,
@@ -371,6 +376,13 @@ export function createApiClient(o: ApiClientOptions) {
       one('GET', inboxPath(branchId, `/${encodeURIComponent(id)}`), Notification, { role }),
     markNotificationRead: (branchId: string, role: ActingRole, id: string, m?: Mutation) =>
       post(inboxPath(branchId, `/${encodeURIComponent(id)}/read`), NotificationRead, undefined, m, role),
+
+    // Device push tokens (plan 4; plan 26 adds transport fcm). The token is a secret: it is sent once and never returned.
+    registerDevice: (installationId: string, b: RegisterDeviceBody, m?: Mutation) =>
+      one('PUT', `/me/devices/${e(installationId)}/push-token`, DeviceRegistered, { body: b, mutation: m, mutating: true }),
+    devices: async (): Promise<Device[]> => ((await call('GET', '/me/devices', OkList(Device))) as OkList<Device>).data,
+    revokeDevice: (id: string, b: RevokeDeviceBody, m?: Mutation) =>
+      one('POST', `/me/devices/${e(id)}/revoke`, DeviceRevoked, { body: b, mutation: m, mutating: true }),
 
     // Staff cards, the team list and the branch page (plan 16 routes; plan 17 screens). Each unwraps its envelope.
     // The branch page is readable before sign-in, so publicBranch sends no acting role.

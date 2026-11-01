@@ -1,7 +1,8 @@
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { z } from 'zod';
+import { RegisterDeviceBody, RevokeDeviceBody, isPushTokenValid } from '@omni/api-contract';
+import type { z } from 'zod';
 import type { AppDeps, AppEnv } from '../app.js';
 import { withActor, type Tx } from '../db/client.js';
 import { UUID, jsonObject, parseBody } from '../http/body.js';
@@ -14,18 +15,8 @@ import { runIdempotent } from '../ops/idempotency.js';
 // logged, never returned and never part of an error. `token` is a secret field of the idempotency digest, so the
 // stored request hash holds a keyed digest of it, not the text.
 
-const EXPO_TOKEN = /^ExponentPushToken\[[A-Za-z0-9_-]+\]$/;
 const FINGERPRINT_INDEX = 'device_push_tokens_active_fingerprint_key';
 const INSTALLATION_INDEX = 'device_push_tokens_active_installation_key';
-
-const RegisterBody = z.strictObject({
-  platform: z.enum(['android', 'ios']),
-  transport: z.literal('expo'),
-  token: z.string().max(512),
-  permission_state: z.enum(['granted', 'denied', 'unknown']),
-  expected_version: z.number().int().min(1).optional(),
-});
-const RevokeBody = z.strictObject({ expected_version: z.number().int().min(1) });
 
 /** A unique violation on either partial index: another active row already holds the token or the slot. */
 function isBindingConflict(err: unknown): boolean {
@@ -53,7 +44,7 @@ async function registerDevice(
   tx: Tx,
   key: Buffer,
   installation: string,
-  body: z.infer<typeof RegisterBody>,
+  body: z.infer<typeof RegisterDeviceBody>,
 ): Promise<{ device_id: string; state: string; version: number }> {
   const sealed = encryptToken(key, body.token);
   const fingerprint = fingerprintToken(key, body.token);
@@ -109,8 +100,8 @@ export function deviceRoutes(deps: Pick<AppDeps, 'db' | 'env'>): Hono<AppEnv> {
     if (!UUID.test(installation)) {
       throw new InvalidRequestError([{ field: 'installation_id', message: 'Must be a UUID.' }]);
     }
-    const body = parseBody(await jsonObject(c), RegisterBody);
-    if (!EXPO_TOKEN.test(body.token)) throw new DomainError('PUSH_TOKEN_INVALID');
+    const body = parseBody(await jsonObject(c), RegisterDeviceBody);
+    if (!isPushTokenValid(body.transport, body.token)) throw new DomainError('PUSH_TOKEN_INVALID');
     return runIdempotent(
       c,
       'me.device_register',
@@ -136,7 +127,7 @@ export function deviceRoutes(deps: Pick<AppDeps, 'db' | 'env'>): Hono<AppEnv> {
   routes.post('/me/devices/:id/revoke', async (c) => {
     const id = c.req.param('id');
     if (!UUID.test(id)) throw new DomainError('NOT_FOUND');
-    const body = parseBody(await jsonObject(c), RevokeBody);
+    const body = parseBody(await jsonObject(c), RevokeDeviceBody);
     return runIdempotent(c, 'me.device_revoke', { id, ...body }, async (tx) => {
       // RLS shows the caller's own rows only, so another account's device is NOT_FOUND.
       const found = await tx.execute<DeviceRow>(sql`

@@ -1,0 +1,33 @@
+package dev.omni.pilot.api
+
+import dev.omni.pilot.api.model.FieldError
+import dev.omni.pilot.api.model.Page
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** The one JSON configuration for every request and response: lenient about additions, strict about required fields. */
+object OmniJson {
+    val json = Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+        coerceInputValues = true
+        encodeDefaults = false
+    }
+}
+
+@Serializable
+data class OkEnvelope<T>(val data: T, val operation_id: String? = null, val request_id: String? = null)
+
+@Serializable
+data class ListEnvelope<T>(val data: List<T>, val page: Page? = null, val request_id: String? = null)
+
+/** The error body of a failed call. Hand-maintained: the OpenAPI Problem schema has open extension members. */
+@Serializable
+data class Problem(
+    val code: String,
+    val message: String? = null,
+    val retry_after_seconds: Int? = null,
+    val field_errors: List<FieldError> = emptyList(),
+    val request_id: String? = null,
+    val current_version: Int? = null,
+)

@@ -13,6 +13,10 @@
     "test:db": "vitest run --project db",
     "test:api": "vitest run --project api",
     "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && tsc -p packages/client-core/tsconfig.json && npx tsc -p apps/mobile/tsconfig.json && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json",
+    "openapi:generate": "tsx scripts/openapi/generate.ts",
+    "strings:kotlin": "tsx packages/strings/scripts/generate-kotlin.ts",
+    "openapi:check": "node scripts/openapi/check.mjs",
+    "openapi:kotlin": "node scripts/openapi/kotlin.mjs",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
@@ -25,6 +29,7 @@
     "postgres": "^3.4.9",
     "supabase": "^2.121.0",
     "temporal-polyfill": "^1.0.6",
+    "tsx": "4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
   }

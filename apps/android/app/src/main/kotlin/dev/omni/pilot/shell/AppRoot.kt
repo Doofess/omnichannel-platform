@@ -1,0 +1,158 @@
+package dev.omni.pilot.shell
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import dev.omni.pilot.account.AccountViewModel
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.auth.AuthRepository
+import dev.omni.pilot.auth.IdempotentCall
+import dev.omni.pilot.gate.GateRoute
+import dev.omni.pilot.gate.GateViewModel
+import dev.omni.pilot.gate.rolesAt
+import dev.omni.pilot.inbox.InboxDetailViewModel
+import dev.omni.pilot.inbox.InboxViewModel
+import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.onboarding.AdmissionChecker
+import dev.omni.pilot.onboarding.DeskPendingScreen
+import dev.omni.pilot.onboarding.DeskPendingViewModel
+import dev.omni.pilot.onboarding.FormOfAddressScreen
+import dev.omni.pilot.onboarding.FormOfAddressViewModel
+import dev.omni.pilot.onboarding.NewPasswordScreen
+import dev.omni.pilot.onboarding.NewPasswordViewModel
+import dev.omni.pilot.onboarding.PendingScreen
+import dev.omni.pilot.onboarding.PendingViewModel
+import dev.omni.pilot.onboarding.PhoneScreen
+import dev.omni.pilot.onboarding.PhoneViewModel
+import dev.omni.pilot.onboarding.SignInScreen
+import dev.omni.pilot.onboarding.SignInViewModel
+import dev.omni.pilot.push.PushRegistrar
+import dev.omni.pilot.push.RequestNotificationPermissionOnce
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.StringContext
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.ui.theme.OmniTheme
+import dev.omni.pilot.ui.theme.ThemePreference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+
+/** What the root composable needs, so a test can build it over fakes. [AppGraph] owns the real one. */
+class AppServices(
+    val api: ApiClient,
+    val auth: AuthRepository,
+    val gate: GateViewModel,
+    val prefs: Prefs,
+    val pilotBranchId: String,
+    val googleClientId: String,
+    val scope: CoroutineScope,
+    val clock: () -> Long,
+    /** Non-null only when push is on: the notification permission is then asked for after the first Home. */
+    val push: PushRegistrar? = null,
+    /** A tapped push notification, until the signed-in shell has opened it. */
+    val pendingTap: MutableStateFlow<NotificationTap?> = MutableStateFlow(null),
+) {
+    /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
+    private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }
+
+    fun signIn() = SignInViewModel(auth, api, googleClientId, scope)
+    fun phone() = PhoneViewModel(api, auth, IdempotentCall(), clock, pilotBranchId, checker, scope)
+    fun pending() = PendingViewModel(checker, clock, scope)
+    fun deskPending() = DeskPendingViewModel(api, IdempotentCall(), gate::refreshMe)
+    fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
+    fun newPassword() = NewPasswordViewModel(auth)
+    fun account() = AccountViewModel(api, auth, prefs, gate, scope)
+    fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
+    fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
+
+    private val retained = mutableMapOf<String, Any>()
+
+    /**
+     * The screen model for [key], built once. The activity has no configChanges, so a rotation, a theme switch or a
+     * locale change rebuilds the composition; a `remember`ed model would be lost with it, taking the phone step,
+     * challenge id, resend countdown and idempotency key along. Held here (the app's lifetime) it survives.
+     */
+    @Suppress("UNCHECKED_CAST")
+    @Synchronized
+    fun <T : Any> retained(key: String, make: () -> T): T = retained.getOrPut(key, make) as T
+
+    /**
+     * Drops every retained model but [keep] and the ones keyed under it (`"Home:inbox"` belongs to `"Home"`): the
+     * person left those screens, so coming back starts fresh.
+     */
+    @Synchronized
+    fun retainOnly(vararg keep: String) {
+        retained.keys.retainAll { key -> keep.any { key == it || key.startsWith("$it:") } }
+    }
+}
+
+/**
+ * Theme and strings follow the account (or the device while signed out); the gate decides the screen. Nothing is
+ * routed while the gate is still loading, so the sign-in screen never flashes on a cold start.
+ */
+@Composable
+fun AppRoot(services: AppServices, deviceLanguage: String = LocalConfiguration.current.locales[0].language) {
+    val gate by services.gate.state.collectAsState()
+    val theme by services.prefs.themePreference.collectAsState(ThemePreference.system)
+    val locale = localeFor(gate.me, deviceLanguage)
+
+    OmniTheme(theme, locale.direction) {
+        CompositionLocalProvider(LocalStrings provides StringContext(locale.lang, locale.form)) {
+            Routed(services)
+        }
+    }
+}
+
+@Composable
+private fun Routed(services: AppServices) {
+    val gate by services.gate.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val newPassword = services.retained("newPassword") { services.newPassword() }
+    val newPasswordVisible by newPassword.visible.collectAsState(false)
+    // The app scope, not this composition's: the session ending removes this very screen.
+    val signOut: () -> Unit = { services.scope.launch { services.auth.signOut() } }
+
+    // Models of screens the gate has left are dropped; nothing changes while it is still loading.
+    SideEffect { if (!gate.loading) services.retainOnly("newPassword", gate.route.name) }
+
+    when {
+        newPasswordVisible -> NewPasswordScreen(newPassword)
+        gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
+        else -> when (gate.route) {
+            GateRoute.SignIn -> SignInScreen(services.retained(gate.route.name) { services.signIn() })
+            GateRoute.Phone -> PhoneScreen(services.retained(gate.route.name) { services.phone() }, gate.me?.desk_verification?.state, signOut)
+            GateRoute.DeskPending -> DeskPendingScreen(services.retained(gate.route.name) { services.deskPending() }, gate.me?.desk_verification, signOut)
+            GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
+            GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)
+            GateRoute.Retry -> Screen(title = null) {
+                Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))
+                OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { services.gate.refreshMe() } }, modifier = Modifier.testTag("retry"))
+            }
+            GateRoute.Home -> {
+                val me = gate.me
+                if (me != null) {
+                    val account = services.retained(gate.route.name) { services.account() }
+                    services.push?.let { push -> RequestNotificationPermissionOnce(services.prefs) { push.permissionChanged() } }
+                    Tabs(me, rolesAt(me, services.pilotBranchId), account, services)
+                }
+            }
+        }
+    }
+}

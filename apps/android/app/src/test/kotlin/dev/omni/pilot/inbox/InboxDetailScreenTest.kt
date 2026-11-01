@@ -1,0 +1,82 @@
+package dev.omni.pilot.inbox
+
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class InboxDetailScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private val fake = FakeApi()
+    private val path = "/branches/b1/me/notifications/n1"
+
+    private fun vm() = InboxDetailViewModel(fake.api, "b1", ActingRole.member, "n1")
+
+    private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun `opens the item and marks it read once`() {
+        fake.on(
+            "GET", path,
+            Answer.ok(
+                """{"id":"n1","kind":"appointment","title":"Moved","body":"Now at ten","target":{"kind":"appointment","id":"a1"},""" +
+                    """"created_at":"2026-10-29T10:00:00Z","read_at":null}""",
+            ),
+        )
+        fake.on("POST", "$path/read", Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
+        val vm = vm()
+        val visible = mutableStateOf(true)
+        rule.setOmni { if (visible.value) InboxDetailScreen(vm, onBack = {}) }
+        rule.waitUntil(5_000) { shown("Moved") }
+        rule.onNodeWithText("Now at ten").assertExists()
+        rule.waitUntil(5_000) { fake.requestsTo("POST", "$path/read").isNotEmpty() }
+        val read = fake.requestsTo("POST", "$path/read")
+        assertEquals(1, read.size)
+        assertTrue(read[0].headers["idempotency-key"]!!.isNotEmpty())
+        assertEquals("member", read[0].headers["x-acting-role"])
+
+        // A second composition over the same model neither reads nor marks again.
+        visible.value = false
+        rule.waitForIdle()
+        visible.value = true
+        rule.waitUntil(5_000) { shown("Moved") }
+        rule.waitForIdle()
+        assertEquals(1, fake.requestsTo("POST", "$path/read").size)
+        assertEquals(1, fake.requestsTo("GET", path).size)
+    }
+
+    @Test fun `an item that is already read is not marked`() {
+        fake.on(
+            "GET", path,
+            Answer.ok(
+                """{"id":"n1","kind":"appointment","title":"Old","body":"Done","target":{"kind":"appointment","id":"a1"},""" +
+                    """"created_at":"2026-10-29T10:00:00Z","read_at":"2026-10-29T10:01:00Z"}""",
+            ),
+        )
+        rule.setOmni { InboxDetailScreen(vm(), onBack = {}) }
+        rule.waitUntil(5_000) { shown("Old") }
+        rule.waitForIdle()
+        assertTrue(fake.requestsTo("POST", "$path/read").isEmpty())
+    }
+
+    // Review Focus name: "a tap for a notification the account cannot read shows inbox.gone" (a dot is illegal in a JVM method name).
+    @Test fun `a tap for a notification the account cannot read shows inbox_gone`() {
+        fake.on("GET", path, Answer.problem(404, "NOT_FOUND"))
+        rule.setOmni { InboxDetailScreen(vm(), onBack = {}) }
+        rule.waitUntil(5_000) { shown(hebrew(K.INBOX_GONE)) }
+        assertTrue(fake.requestsTo("POST", "$path/read").isEmpty())
+        assertTrue(!shown("Moved"))
+    }
+}

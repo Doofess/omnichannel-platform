@@ -576,6 +576,8 @@ Standing routes above are implemented under `/api/v1/branches/:branch_id/provide
 | PUT | `/me/devices/{installation_id}/push-token` | Own authenticated installation | `{platform:android\|ios,transport,token,permission_state,expected_version?:integer}` → `{device_id,state,version}`; verify registration/transfer; encrypt immediately | `DEVICE_BINDING_CONFLICT`,`PUSH_TOKEN_INVALID` | K |
 | POST | `/me/devices/{id}/revoke` | Own device | `{expected_version}` → `{id,state:revoked,version}` | `SESSION_REVOKED` | K |
 
+Transport `fcm` (plan 26, D268): the native Android app registers an FCM registration token with `transport:fcm`, `platform:android`; the worker sends it through FCM HTTP v1 as a data-only, high-priority message with a one-day TTL, and the app builds the notification itself. Expo and the future iOS app keep `expo`/`apns`; receipts stay Expo-only.
+
 Notification tap opens the typed internal route, signs in if necessary and fetches the target through its normal scoped detail endpoint. A different signed-in account, cancelled appointment or removed grant produces current safe state/404; a push payload is never authorization. OS permission denial leaves appointment/inbox access intact. No user setting to disable mandatory operational notices is invented; opt-out categories and retention are Q15.
 
 #### Implementation notes (plan 4)

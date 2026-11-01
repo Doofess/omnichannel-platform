@@ -167,6 +167,10 @@ interface TerminalProvider {
 
 A timeout is not a decline. A future design must recover an unknown transaction even if the provider transaction ID was never received; lookup by merchant reference/provider idempotency reference is an unresolved provider capability. No raw PAN, CVV, PIN, track data, or EMV cryptograms enter application APIs/logs. Payments are outside the booking MVP.
 
+## OpenAPI document (plan 26, D270)
+
+`packages/api-contract/openapi.json` (OpenAPI 3.1) is generated from the Zod contract and a route manifest (`packages/api-contract/src/openapi/manifest.ts`) by `scripts/openapi/generate.ts` (`npx -y pnpm@12.4.1 openapi:generate`). It is committed and drift-checked by `openapi:check`; open enums carry `x-open-enum`. The native Android models are generated from it (`openapi:kotlin`). Only routes listed in the manifest are in the document; `/me/preferences` is `PATCH`.
+
 ## Desktop sign-in (plan 23, D250, D251, D255)
 
 Implemented. The Windows staff app signs in with email and password, then a WhatsApp code to the account's verified phone, and may remember the PC for 30 days with a device token. A remembered user signs in again with the token plus a fresh WhatsApp code. Bodies are strict JSON; the problem shape is the usual one. The device token is 32 random bytes as 43 base64url characters, sent only in request bodies; the server stores its sha256. Phone sessions do not use these routes.

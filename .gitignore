@@ -37,3 +37,14 @@ Thumbs.db
 apps/mobile/.env.local
 apps/mobile/android/
 apps/mobile/ios/
+
+# Native Android (apps/android)
+apps/android/.gradle/
+apps/android/**/build/
+apps/android/local.properties
+apps/android/.idea/
+apps/android/.kotlin/
+*.apk
+*.aab
+*.keystore
+*.jks

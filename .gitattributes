@@ -6,3 +6,6 @@
 *.sql text eol=lf
 deploy/** text eol=lf
 *.sh text eol=lf
+apps/android/gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

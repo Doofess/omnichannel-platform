@@ -17,4 +17,5 @@ if $P --filter @omni/mobile test >"$L/gate-mobile.log" 2>&1; then :; else fail=1
 grep -E "^(Test Suites|Tests):" "$L/gate-mobile.log"
 if $P test:hooks >"$L/gate-hooks.log" 2>&1; then :; else fail=1; echo "hooks FAILED"; grep -E "^not ok|✖" "$L/gate-hooks.log" | head -20; fi
 grep -E "^ℹ (tests|fail) " "$L/gate-hooks.log"
+if [ "${GATE_ANDROID:-0}" = "1" ]; then bash scripts/android-gate.sh || fail=1; fi
 exit $fail
