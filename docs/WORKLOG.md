@@ -1237,3 +1237,19 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** merge the stack (#30 to #44) and this PR through CI, then native Android plan 29 (branch tab).
 
 **Branch/commit state:** `feat/followups-28` at this docs commit, pushed, PR against `feat/android-members-2` (#44).
+
+## 2026-11-01 — Claude: stack merged; roles, numbers and packages requirements recorded
+
+**Changed:** `docs/DECISIONS.md` (D286-D295), `docs/STATUS.md` (next step), this entry, `FILE_MANIFEST.json`.
+
+**Source and status of decisions:** D286-D295 record the user's explicit messages and AskUserQuestion answers of 2026-11-01. Assumptions still to confirm while planning are named in the rows: a couples price is per couple and one sale credits both partners, and a couples free workout gives each partner one (D294). Whether D191's cancel-with-credits-returned counts as a no-charge cancellation is still open (D292). These decisions supersede D217's informational price, the D101/D142/D226 zero-credit override (now a workout on the house), the D105 trainer credit-return choice and, for non-approvers, the D131 choice. The D090 single manager role becomes the D288 roles.
+
+**Merge of the stack:** #29 to #44 and #47 merged bottom-up through CI. Main was merged into each head before it merged, and FILE_MANIFEST.json-only conflicts were resolved by regenerating the manifest. Fixes made on the way: `d8460da` (CI starts Auth, Storage and Kong), `d6e7d8b` (`virtualStoreDirMaxLength: 60`, so the Linux pnpm store names don't send the Worklets Jest resolver to the web files), `f1a5a91` (CI push runs only on main), and a hand-resolved `apps/api/.env.op` comment conflict on #36 (`20e93f8`; reference lines only).
+
+**Verification:** `gh pr list --state open` is empty. CI on `main` at `1c96e2c` (the #44 merge): success. The run for `f2ee523` (the #47 merge) was in progress when this entry was written.
+
+**Unresolved questions:** the D292 and D294 points above; Hebrew review of the plan 22-28 strings; the plan 26 user actions; issues #46 and #48.
+
+**Next action:** a plan for D286-D295, then native Android plan 29 (branch tab).
+
+**Branch/commit state:** `docs/roles-packages-numbers`, PR to `main`.
