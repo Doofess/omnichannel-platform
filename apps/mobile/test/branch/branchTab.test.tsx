@@ -62,6 +62,12 @@ it('manager sees the edit action', async () => {
   expect(mockPush).toHaveBeenCalledWith('/branch/edit-info');
 });
 
+it('a team row without a photo shows the name initials', async () => {
+  await renderScreen(<BranchIndex />, memberMe);
+  await screen.findByTestId('team-row-s2');
+  expect(screen.getByText('ת', { includeHiddenElements: true })).toBeTruthy();
+});
+
 it('row opens the card route', async () => {
   await renderScreen(<BranchIndex />, memberMe);
   await fireEvent.press(await screen.findByTestId('team-row-s1'));

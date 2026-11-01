@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useErrorText } from '../auth/errors';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -26,6 +27,7 @@ export function StandingSection({ member }: { member: Member }) {
   const { t } = useLocale();
   const errorText = useErrorText();
   const skipText = useSkipText();
+  const { long } = useDateText();
   const { allowed, profileId } = useStandingAccess(member);
   const query = useStandingSeries(profileId, allowed);
   const [stoppingId, setStoppingId] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export function StandingSection({ member }: { member: Member }) {
               ))}
               {skipped.map((o) => (
                 <Text key={`${o.local_date}-${o.local_time}`} variant="muted">
-                  {t('standing.skipped', { date: `⁦${o.local_date}⁩`, reason: skipText(o.reason, member.form_of_address) })}
+                  {t('standing.skipped', { date: long(o.local_date), reason: skipText(o.reason, member.form_of_address) })}
                 </Text>
               ))}
               {active ? (
@@ -76,12 +78,14 @@ export function StandingSection({ member }: { member: Member }) {
           </Card>
         );
       })}
-      <Button
-        title={t('standing.add')}
-        variant="secondary"
-        onPress={() => router.push(`${APPOINTMENTS}/standing/${member.id}`)}
-        testID="standing-add"
-      />
+      {member.bookable ? (
+        <Button
+          title={t('standing.add')}
+          variant="secondary"
+          onPress={() => router.push(`${APPOINTMENTS}/standing/${member.id}`)}
+          testID="standing-add"
+        />
+      ) : null}
       {stopping && profileId ? (
         <StopSeriesSheet series={stopping} profileId={profileId} visible onClose={() => setStoppingId(null)} />
       ) : null}

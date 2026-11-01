@@ -3,7 +3,7 @@ import { PILOT_TIME_ZONE } from '@omni/booking-domain';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
-import { StaffCalendar } from '../../src/appointments/StaffCalendar';
+import { CalendarScreen } from '../../src/calendar/CalendarScreen';
 import { addDays, rangeOf, todayLocal, weekOf } from '../../src/appointments/time';
 import { useActingRole } from '../../src/session/SessionProvider';
 import { he, renderScreen } from '../screens/helpers';
@@ -102,14 +102,14 @@ beforeEach(async () => {
 /** Opens tomorrow, going to the next week first when tomorrow falls in it. */
 const openTomorrow = async () => {
   const tomorrow = addDays(today, 1);
-  if (!weekOf(tomorrow)[0]!.equals(weekOf(today)[0]!)) await fireEvent.press(await screen.findByTestId('week-next'));
+  if (!weekOf(tomorrow)[0]!.equals(weekOf(today)[0]!)) await fireEvent.press(await screen.findByTestId('week-header-next'));
   await fireEvent.press(await screen.findByTestId(`week-day-${tomorrow.toString()}`));
   return tomorrow;
 };
 
 it('opens on the day it is given, such as the day just booked', async () => {
   const later = addDays(today, 9);
-  await renderScreen(<StaffCalendar day={later.toString()} />, meWith('trainer'));
+  await renderScreen(<CalendarScreen day={later.toString()} />, meWith('trainer'));
   const sunday = weekOf(later)[0]!;
   await waitFor(() =>
     expect(mockApi.calendar).toHaveBeenCalledWith(PILOT_BRANCH, 'trainer', {
@@ -121,7 +121,7 @@ it('opens on the day it is given, such as the day just booked', async () => {
 });
 
 it('trainer sees no picker and their own week', async () => {
-  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
   await waitFor(() => expect(mockApi.calendar).toHaveBeenCalled());
   const sunday = weekOf(today)[0]!;
   expect(mockApi.calendar).toHaveBeenCalledWith(PILOT_BRANCH, 'trainer', {
@@ -136,7 +136,7 @@ it('receptionist picker lists consultants only', async () => {
   await AsyncStorage.setItem('acting-role', 'receptionist');
   mockApi.myCard.mockResolvedValue(null);
   mockApi.providers.mockResolvedValue([prov('c1', 'Avi', 'consultant'), prov('c2', 'Dov', 'consultant')]);
-  await renderScreen(<StaffCalendar />, meWith('receptionist'));
+  await renderScreen(<CalendarScreen />, meWith('receptionist'));
   await screen.findByTestId('provider-c2');
   expect(mockApi.providers).toHaveBeenCalledWith(PILOT_BRANCH, 'receptionist', { kind: 'consultant' });
   await waitFor(() => expect(calendarCallsFor('receptionist')[0]?.[2].provider_staff_id).toBe('c1'));
@@ -149,7 +149,7 @@ it('consultant opens on themselves and may pick a trainer', async () => {
     prov('t1', 'Noa', 'trainer'),
     prov('c2', 'Other consultant', 'consultant'),
   ]);
-  await renderScreen(<StaffCalendar />, meWith('consultant'));
+  await renderScreen(<CalendarScreen />, meWith('consultant'));
   await screen.findByTestId('provider-t1');
   await waitFor(() => expect(mockApi.calendar.mock.calls.at(-1)?.[2].provider_staff_id).toBe(OWN));
   expect(screen.getByTestId(`provider-${OWN}`)).toBeTruthy();
@@ -171,13 +171,13 @@ it("manager's stored choice is restored and a stale stored id falls back", async
   mockApi.myCard.mockResolvedValue(null);
   mockApi.providers.mockResolvedValue([prov('p1', 'Avi', 'trainer'), prov('p2', 'Dov', 'trainer')]);
   await AsyncStorage.setItem('calendar-provider:manager', 'p2');
-  const first = await renderScreen(<StaffCalendar />, meWith('manager'));
+  const first = await renderScreen(<CalendarScreen />, meWith('manager'));
   await waitFor(() => expect(mockApi.calendar.mock.calls.at(-1)?.[2].provider_staff_id).toBe('p2'));
   first.unmount();
 
   mockApi.calendar.mockClear();
   await AsyncStorage.setItem('calendar-provider:manager', 'gone');
-  await renderScreen(<StaffCalendar />, meWith('manager'));
+  await renderScreen(<CalendarScreen />, meWith('manager'));
   await waitFor(() => expect(mockApi.calendar).toHaveBeenCalled());
   expect(mockApi.calendar.mock.calls.every((c) => c[2].provider_staff_id === 'p1')).toBe(true);
 });
@@ -195,7 +195,7 @@ it("role switch resets the picker to that role's stored choice", async () => {
   await renderScreen(
     <>
       <Switch to="receptionist" />
-      <StaffCalendar />
+      <CalendarScreen />
     </>,
     meWith('manager', 'receptionist'),
   );
@@ -213,7 +213,7 @@ it('a consultant on their own calendar sees free time but gets no booking from i
   mockApi.providers.mockResolvedValue([prov(OWN, 'Me', 'consultant'), prov('t1', 'Noa', 'trainer')]);
   const tomorrow = addDays(today, 1);
   mockApi.availability.mockResolvedValue(avail([window([9, 0], [10, 0], tomorrow)]));
-  await renderScreen(<StaffCalendar />, meWith('consultant'));
+  await renderScreen(<CalendarScreen />, meWith('consultant'));
   await screen.findByTestId('provider-t1');
   await openTomorrow();
   await waitFor(() => expect(screen.getByText(he('appointments.free'))).toBeTruthy());
@@ -230,7 +230,7 @@ it('blocks show time, member and type; a draft free window says פנוי · טי
   mockApi.availability.mockResolvedValue(
     avail([window([12, 0], [14, 0], tomorrow, 'draft'), window([15, 0], [16, 0], tomorrow)]),
   );
-  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
   await screen.findByTestId('appt-block-a1');
   const block = screen.getByTestId('appt-block-a1');
   expect(block).toHaveTextContent(/09:00–10:00/);
@@ -243,7 +243,7 @@ it('blocks show time, member and type; a draft free window says פנוי · טי
 
 it('tapping an appointment block opens its detail', async () => {
   mockApi.calendar.mockResolvedValue([appt('a1', at(9))]);
-  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
   await fireEvent.press(await screen.findByTestId('appt-block-a1'));
   expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/a1');
 });
@@ -251,7 +251,7 @@ it('tapping an appointment block opens its detail', async () => {
 it('tapping a free block opens book with provider, type and the first grid start', async () => {
   const tomorrow = addDays(today, 1);
   mockApi.availability.mockResolvedValue(avail([window([9, 10], [10, 30], tomorrow)]));
-  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
   await openTomorrow();
   await fireEvent.press(await screen.findByTestId('free-p1:0'));
   expect(mockPush).toHaveBeenCalledWith({
@@ -264,7 +264,7 @@ it('tapping a free block opens book with provider, type and the first grid start
 });
 
 it('the plus button opens book with the provider filled', async () => {
-  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
   await fireEvent.press(await screen.findByTestId('add-booking'));
   expect(mockPush).toHaveBeenCalledWith({
     pathname: '/(tabs)/appointments/book',
@@ -273,18 +273,18 @@ it('the plus button opens book with the provider filled', async () => {
 });
 
 it('week arrows load the previous and next week', async () => {
-  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
   await waitFor(() => expect(mockApi.calendar).toHaveBeenCalledTimes(1));
   const sunday = weekOf(today)[0]!;
-  await fireEvent.press(screen.getByTestId('week-next'));
+  await fireEvent.press(screen.getByTestId('week-header-next'));
   await waitFor(() =>
     expect(mockApi.calendar).toHaveBeenLastCalledWith(PILOT_BRANCH, 'trainer', {
       ...rangeOf(addDays(sunday, 7), addDays(sunday, 13)),
       provider_staff_id: OWN,
     }),
   );
-  await fireEvent.press(screen.getByTestId('week-prev'));
-  await fireEvent.press(screen.getByTestId('week-prev'));
+  await fireEvent.press(screen.getByTestId('week-header-prev'));
+  await fireEvent.press(screen.getByTestId('week-header-prev'));
   await waitFor(() =>
     expect(mockApi.calendar).toHaveBeenLastCalledWith(PILOT_BRANCH, 'trainer', {
       ...rangeOf(addDays(sunday, -7), addDays(sunday, -1)),
@@ -295,8 +295,30 @@ it('week arrows load the previous and next week', async () => {
 
 it('an appointment after 23:00 shows the hidden-after note', async () => {
   mockApi.calendar.mockResolvedValue([appt('late', at(23, 30))]);
-  await renderScreen(<StaffCalendar />, meWith('trainer'));
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
   await screen.findByTestId('hidden-after');
   expect(screen.getByTestId('hidden-after')).toHaveTextContent(he('appointments.hiddenAfter', { n: 1 }));
   expect(screen.queryByTestId('hidden-before')).toBeNull();
+});
+
+it('the week header shows the week as words, and a today button only when another week is shown', async () => {
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
+  await screen.findByTestId('week-header-title');
+  expect(screen.getByTestId('week-header-next')).toHaveTextContent(he('appointments.nextWeek'));
+  expect(screen.getByTestId('week-header-prev')).toHaveTextContent(he('appointments.prevWeek'));
+  expect(screen.queryByTestId('week-header-today')).toBeNull();
+  const thisWeek = screen.getByTestId('week-header-title').props.children;
+  await fireEvent.press(screen.getByTestId('week-header-next'));
+  await waitFor(() => expect(screen.getByTestId('week-header-title').props.children).not.toBe(thisWeek));
+  await fireEvent.press(await screen.findByTestId('week-header-today'));
+  await waitFor(() => expect(screen.queryByTestId('week-header-today')).toBeNull());
+  expect(screen.getByTestId('week-header-title').props.children).toBe(thisWeek);
+  expect(screen.getByTestId(`week-day-${today.toString()}`).props.accessibilityState?.selected).toBe(true);
+});
+
+it('F6: the plus button carries a word beside it and keeps its accessibility label', async () => {
+  await renderScreen(<CalendarScreen />, meWith('trainer'));
+  const button = await screen.findByTestId('add-booking');
+  expect(button.props.accessibilityLabel).toBe(he('appointments.addBooking'));
+  expect(screen.getByText(he('appointments.addBooking'), { includeHiddenElements: true })).toBeTruthy();
 });

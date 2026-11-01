@@ -1,25 +1,30 @@
 import type { Appointment, MoveBody, OverlapConflict } from '@omni/api-contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { PeriodHeader } from '../ui/PeriodHeader';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
 import { TextField } from '../ui/TextField';
 import { OverlapSheet } from './OverlapSheet';
-import { apptKeys, invalidateBooking, useAppointment } from './queries';
+import { apptKeys, invalidateBooking, keepOtherWeek, useAppointment } from './queries';
 import { startsByDay, type DaySlot } from './slots';
 import { TimeChips } from './TimeChips';
-import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { addDays, formatTime, localDate, rangeOf, todayLocal, weekOf, type PlainDate } from './time';
+import { useFirstFreeWeek } from './useFirstFreeWeek';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
 
@@ -51,6 +56,9 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   const api = useApi();
   const qc = useQueryClient();
   const { t, lang } = useLocale();
+  const dates = useDateText();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -66,11 +74,13 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   const days = weekOf(shown);
   const { from, to } = rangeOf(days[0]!, days[6]!);
 
+  const weekKey = apptKeys.availability(branchId, role, providerId, typeId, null, from, duration);
   const availability = useQuery({
     // No member_id: a moved session keeps its credit (D138), and with member_id the server would hide every time
     // the member could not fund with a new workout. The server still checks overlaps and hours on the move itself.
     // exclude_appointment_id lets the appointment's own current time count as free (ruling 12).
-    queryKey: apptKeys.availability(branchId, role, providerId, typeId, null, from, duration),
+    queryKey: weekKey,
+    placeholderData: keepOtherWeek(weekKey),
     enabled: role !== null,
     queryFn: () =>
       api.availability(branchId, role!, {
@@ -84,13 +94,15 @@ export function MoveForm({ appt }: { appt: Appointment }) {
     staleTime: 0,
   });
   const refetchAvailability = availability.refetch;
+  // A previous week's answer keeps the header and strip on screen while the next one loads; it is not this week's times.
+  const weekData = availability.isPlaceholderData ? undefined : availability.data;
 
   const byDay = useMemo(
     () =>
-      availability.data
-        ? startsByDay(availability.data.free_windows, duration, Temporal.Now.instant())
+      weekData
+        ? startsByDay(weekData.free_windows, duration, Temporal.Now.instant())
         : new Map<string, DaySlot[]>(),
-    [availability.data, duration],
+    [weekData, duration],
   );
 
   // Open on the first day that has a time.
@@ -112,10 +124,28 @@ export function MoveForm({ appt }: { appt: Appointment }) {
   };
   const prevShown = addDays(shown, -7);
   const nextShown = addDays(shown, 7);
+  const dateText = useDateText();
+  // The first free week (ruling 4), with the week query's parameters.
+  const firstFree = useFirstFreeWeek({
+    enabled: role !== null,
+    params: {
+      provider_staff_id: providerId,
+      appointment_type_id: typeId,
+      duration_minutes: duration,
+      exclude_appointment_id: appt.id,
+    },
+    durationMinutes: duration,
+    armKey: `${providerId}|${typeId}|`,
+    shownWeekStart: days[0]!,
+    onJump: goWeek,
+  });
 
   // ---- reason and submit
   const [reason, setReason] = useState('');
   const trimmed = reason.trim();
+  // A tap with something missing explains it instead of the button being grey; the lines clear as it is filled in.
+  const [attempted, setAttempted] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [view, setView] = useState<Step>('none');
   const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string; key: string } | null>(null);
 
@@ -156,6 +186,7 @@ export function MoveForm({ appt }: { appt: Appointment }) {
     if (!done) return;
     await invalidateBooking(qc);
     router.back();
+    success(t('feedback.moved'), whenLines(done, { provider: true }));
   };
 
   const closeAll = () => {
@@ -171,7 +202,7 @@ export function MoveForm({ appt }: { appt: Appointment }) {
     ? t('appointments.moveSummary', {
         type: typeName,
         name: appt.member.display_name ?? '',
-        day: formatDayHeader(localDate(chosen), lang),
+        day: dates.day(localDate(chosen)),
         time: `⁦${formatTime(chosen)}⁩`,
       })
     : '';
@@ -183,16 +214,35 @@ export function MoveForm({ appt }: { appt: Appointment }) {
       {availability.data ? (
         <View style={styles.gap}>
           <Text>{t('appointments.chooseDay')}</Text>
+          <PeriodHeader
+            testID="week-header"
+            title={dateText.week(days)}
+            prevLabel={t('appointments.prevWeek')}
+            nextLabel={t('appointments.nextWeek')}
+            onPrev={
+              weekOf(prevShown)[6]!.since(today).days >= 0
+                ? () => {
+                    firstFree.disarm();
+                    goWeek(prevShown);
+                  }
+                : undefined
+            }
+            onNext={() => {
+              firstFree.disarm();
+              goWeek(nextShown);
+            }}
+          />
+          {firstFree.jumped ? <Banner kind="info" message={t('booking.jumped')} testID="week-jumped" /> : null}
+          {firstFree.noneSoon ? <Banner kind="info" message={t('booking.noneSoon')} testID="week-none-soon" /> : null}
           <WeekStrip
             days={days}
             selected={selected ?? days[0]!}
             onSelect={(d) => {
+              firstFree.disarm();
               setSelected(d);
               setTime(null);
             }}
             marks={marks}
-            onPrevWeek={weekOf(prevShown)[6]!.since(today).days >= 0 ? () => goWeek(prevShown) : undefined}
-            onNextWeek={() => goWeek(nextShown)}
           />
           {selected ? (
             starts.length > 0 ? (
@@ -203,23 +253,32 @@ export function MoveForm({ appt }: { appt: Appointment }) {
             ) : (
               <Text variant="muted">{t('appointments.noTimes')}</Text>
             )
-          ) : byDay.size === 0 ? (
+          ) : byDay.size === 0 && weekData ? (
             <Text variant="muted">{t('appointments.noTimes')}</Text>
           ) : null}
         </View>
       ) : null}
+      {attempted && !chosen ? <Text variant="danger" testID="move-time-required">{t('appointments.timeRequired')}</Text> : null}
       <TextField
         label={t('appointments.reason')}
         value={reason}
         onChangeText={setReason}
+        error={attempted && !trimmed ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         multiline
         testID="move-reason"
       />
       <Button
         title={t('appointments.moveAction')}
-        onPress={() => setView('confirm')}
-        disabled={!base}
+        onPress={() => {
+          if (!base) {
+            setAttempted(true);
+            if (chosen && !trimmed) reasonRef.current?.focus();
+            return;
+          }
+          setView('confirm');
+        }}
         testID="move-open"
       />
 

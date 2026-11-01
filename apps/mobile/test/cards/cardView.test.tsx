@@ -129,6 +129,30 @@ describe('card route', () => {
     expect(mockApi.card).toHaveBeenCalledWith(PILOT_BRANCH, 's1', 'manager');
   });
 
+  it('Manage visibility opens the centred window on the page, with no route push', async () => {
+    mockApi.card.mockResolvedValue(staffCard({ hidden: false, photo_hidden: false, background_hidden: false }));
+    mockApi.myCard.mockRejectedValue(notFound());
+    await renderScreen(<CardRoute />, managerMe);
+    expect(screen.queryByTestId('visibility-modal')).toBeNull();
+    await fireEvent.press(await screen.findByText(he('card.manage')));
+    expect(await screen.findByTestId('visibility-modal')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByTestId('vis-card')).toBeTruthy();
+  });
+
+  it('closing the visibility window comes before the saved window', async () => {
+    mockApi.card.mockResolvedValue(staffCard({ hidden: false, photo_hidden: false, background_hidden: false }));
+    mockApi.myCard.mockRejectedValue(notFound());
+    mockApi.setVisibility.mockResolvedValue(staffCard({ hidden: true, version: 3 }));
+    await renderScreen(<CardRoute />, managerMe);
+    await fireEvent.press(await screen.findByText(he('card.manage')));
+    await fireEvent.changeText(await screen.findByTestId('reason-input'), 'בקשה');
+    await fireEvent(screen.getByTestId('vis-card'), 'valueChange', true);
+    await fireEvent.press(screen.getByTestId('visibility-apply'));
+    await screen.findByTestId('success-modal');
+    expect(screen.queryByTestId('visibility-modal')).toBeNull();
+  });
+
   it('owner acting as manager is treated as owner', async () => {
     mockApi.card.mockResolvedValue(staffCard());
     mockApi.myCard.mockResolvedValue(staffCard());

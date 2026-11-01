@@ -10,7 +10,6 @@ import { useActingRole } from '../../../session/SessionProvider';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { Banner } from '../../../ui/Banner';
 import { Button } from '../../../ui/Button';
-import { Ltr } from '../../../ui/Ltr';
 import { Screen } from '../../../ui/Screen';
 import { Text } from '../../../ui/Text';
 import { formatWhen } from '../../../ui/formatWhen';
@@ -67,7 +66,7 @@ export default function Inbox() {
             </View>
             <Text variant="muted">{n.body}</Text>
             <Text variant="muted">
-              <Ltr>{formatWhen(n.created_at, lang)}</Ltr>
+              {formatWhen(n.created_at, lang)}
             </Text>
           </Pressable>
         );

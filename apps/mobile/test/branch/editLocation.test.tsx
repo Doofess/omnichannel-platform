@@ -83,6 +83,8 @@ it('dragging updates lat/lng rounded to 6 decimals', async () => {
     location: { lat: 32.071812, lng: 34.78675 },
     expected_version: 1,
   });
+  await screen.findByTestId('success-modal');
+  expect(screen.queryByTestId('loc-saved')).toBeNull();
 });
 
 it('Check in Maps opens the Google URL', async () => {

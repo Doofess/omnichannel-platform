@@ -1,82 +1,57 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { Provider } from '@omni/api-contract';
+import { StyleSheet } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
-import { useErrorText } from '../auth/errors';
-import { useMyCard } from '../cards/queries';
+import { DayPane } from '../calendar/DayPane';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { radius } from '../theme/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Banner } from '../ui/Banner';
-import { Button } from '../ui/Button';
 import { GlassSurface } from '../ui/GlassSurface';
 import { Pressable3D } from '../ui/Pressable3D';
-import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
 import { typesForRole } from './BookingForm';
-import { DayTimeline, END_HOUR, PX_PER_HOUR, START_HOUR } from './DayTimeline';
-import { layoutDay, type LayoutItem } from './layout';
-import { providerDefaultType, ProviderPicker, providerKindFor, useProviderChoice } from './ProviderPicker';
+import type { LayoutItem } from './layout';
+import { providerDefaultType, providerKindFor } from './ProviderPicker';
 import { apptKeys, useAppointmentTypes } from './queries';
 import { startsByDay } from './slots';
-import { addDays, rangeOf, todayLocal, weekOf } from './time';
-import { WeekStrip } from './WeekStrip';
+import { rangeOf, weekOf, type PlainDate } from './time';
 
 const STALE = 60_000;
 const BOOK = '/(tabs)/appointments/book';
 
-const parseDay = (s: string | undefined): Temporal.PlainDate | null => {
-  if (!s) return null;
-  try {
-    return Temporal.PlainDate.from(s);
-  } catch {
-    return null;
-  }
-};
-
 /**
- * The staff day timeline (ruling 4): the provider picker, the week, one day, and a floating "+" to book.
- * `day` (YYYY-MM-DD) selects a day, such as the one just booked.
+ * The staff Day view (ruling 4): the week and one day of the chosen provider with its free time, tap-to-book, and a
+ * floating "+" to book. The provider choice, the date and the view switch live in the calendar screen above it.
  */
-export function StaffCalendar({ day }: { day?: string | undefined } = {}) {
-  const { role } = useActingRole();
-  const branchId = pilotBranchId();
-  const own = useMyCard(branchId, role);
-  // The own staff id comes from the caller's own card. Wait for it so the first request is for the right provider.
-  return (
-    <Screen scroll={false}>
-      <View testID="staff-calendar" style={styles.fill}>
-        {role !== null && !own.isPending ? <Loaded ownStaffId={own.data?.staff_id ?? null} day={day} /> : null}
-      </View>
-    </Screen>
-  );
-}
-
-function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string | undefined }) {
+export function StaffDayView({
+  ownStaffId,
+  providers,
+  providerId,
+  selected,
+  onSelect,
+}: {
+  ownStaffId: string | null;
+  providers: readonly Provider[];
+  providerId: string | null;
+  selected: PlainDate;
+  onSelect: (d: PlainDate) => void;
+}) {
   const router = useRouter();
   const api = useApi();
   const { t } = useLocale();
   const { colors } = useTheme();
-  const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
 
-  const choice = useProviderChoice(role, ownStaffId);
-  const { providerId } = choice;
   const types = useAppointmentTypes();
-  const provider = choice.providers.find((p) => p.id === providerId);
+  const provider = providers.find((p) => p.id === providerId);
   const kind = role ? providerKindFor(role, provider, ownStaffId) : 'trainer';
   const type = types.data ? providerDefaultType(types.data, kind) : undefined;
 
-  const [selected, setSelected] = useState(() => parseDay(day) ?? todayLocal());
-  useEffect(() => {
-    const d = parseDay(day);
-    if (d) setSelected(d);
-  }, [day]);
   const days = weekOf(selected);
   const weekStart = days[0]!;
   const { from, to } = rangeOf(weekStart, days[6]!);
@@ -99,16 +74,6 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
       }),
     staleTime: STALE,
   });
-
-  const layout = useMemo(
-    () =>
-      layoutDay(selected, calendar.data ?? [], availability.data?.free_windows ?? [], {
-        startHour: START_HOUR,
-        endHour: END_HOUR,
-        pxPerHour: PX_PER_HOUR,
-      }),
-    [selected, calendar.data, availability.data],
-  );
 
   const openFree = (startsAt: string, item: LayoutItem) => {
     if (!providerId || !type) return;
@@ -138,45 +103,18 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
     router.push({ pathname: BOOK, params: { providerId, ...(type ? { typeId: type.id } : {}) } });
   };
 
-  const error = calendar.error ?? availability.error ?? null;
   return (
     <>
-      <Button
-        title={t('members.title')}
-        variant="secondary"
-        onPress={() => router.push('/(tabs)/appointments/members')}
-        testID="members-open"
-      />
-      <ProviderPicker
-        providers={choice.providers}
-        providerId={providerId}
-        onChange={choice.setProviderId}
-        locked={choice.locked}
-      />
-      <WeekStrip
-        days={days}
+      <DayPane
         selected={selected}
-        onSelect={setSelected}
-        onPrevWeek={() => setSelected(addDays(selected, -7))}
-        onNextWeek={() => setSelected(addDays(selected, 7))}
-      />
-      {error ? <Banner kind="error" message={errorText(error)} testID="calendar-error" /> : null}
-      {layout.hiddenBefore > 0 ? (
-        <Text variant="muted" testID="hidden-before">
-          {t('appointments.hiddenBefore', { n: layout.hiddenBefore })}
-        </Text>
-      ) : null}
-      <DayTimeline
-        day={selected}
-        items={layout.items}
+        onSelect={onSelect}
+        appts={calendar.data}
+        free={availability.data?.free_windows}
+        error={calendar.error ?? availability.error ?? null}
+        party="member"
         onAppt={(id) => router.push(`/(tabs)/appointments/${id}`)}
         onFree={canBook ? openFree : undefined}
       />
-      {layout.hiddenAfter > 0 ? (
-        <Text variant="muted" testID="hidden-after">
-          {t('appointments.hiddenAfter', { n: layout.hiddenAfter })}
-        </Text>
-      ) : null}
       {providerId && canBook ? (
         <GlassSurface style={styles.fab}>
           <Pressable3D
@@ -189,6 +127,9 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
             <Text style={[styles.plus, { color: colors.text }]} accessibilityElementsHidden importantForAccessibility="no">
               +
             </Text>
+            <Text style={[styles.fabLabel, { color: colors.text }]} accessibilityElementsHidden importantForAccessibility="no">
+              {t('appointments.addBooking')}
+            </Text>
           </Pressable3D>
         </GlassSurface>
       ) : null}
@@ -197,16 +138,15 @@ function Loaded({ ownStaffId, day }: { ownStaffId: string | null; day?: string |
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, gap: 12 },
   fab: {
     position: 'absolute',
     end: 4,
     bottom: 4,
-    width: 56,
     height: 56,
     borderRadius: radius.pill,
     overflow: 'hidden',
   },
-  fabPress: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
+  fabPress: { minWidth: 56, height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 },
   plus: { fontSize: 28, lineHeight: 32, fontWeight: '600' },
+  fabLabel: { fontSize: 16, lineHeight: 24, fontWeight: '600' },
 });

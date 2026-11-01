@@ -12,12 +12,16 @@ export type ListView = 'upcoming' | 'history';
 
 // The role is part of every key (as in plan 17): the answers differ by what the acting role may see.
 export const apptKeys = {
-  list: (branchId: string, role: ActingRole | null, view: ListView) => ['appointments', branchId, role, view] as const,
+  list: (branchId: string, role: ActingRole | null, view: ListView, providerId: string | null = null) =>
+    ['appointments', branchId, role, view, providerId] as const,
   next: (branchId: string, role: ActingRole | null, ownStaffId: string | null) =>
     ['appointments', branchId, role, 'next', ownStaffId] as const,
   one: (branchId: string, id: string, role: ActingRole | null) => ['appointment', branchId, id, role] as const,
   calendar: (branchId: string, role: ActingRole | null, providerId: string | null, weekStart: string) =>
     ['calendar', branchId, role, providerId, weekStart] as const,
+  // Under 'calendar', so every booking write refreshes it (invalidateBooking).
+  range: (branchId: string, role: ActingRole | null, providerId: string | null, from: string, to: string) =>
+    ['calendar', 'range', branchId, role, providerId, from, to] as const,
   availability: (
     branchId: string,
     role: ActingRole | null,
@@ -44,16 +48,21 @@ export async function invalidateBooking(qc: QueryClient): Promise<void> {
   );
 }
 
-export function useAppointmentList(view: ListView) {
+export function useAppointmentList(view: ListView, providerId?: string | null) {
   const api = useApi();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   return useInfiniteQuery({
-    queryKey: apptKeys.list(branchId, role, view),
+    queryKey: apptKeys.list(branchId, role, view, providerId ?? null),
     enabled: role !== null,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
-      api.appointments(branchId, role!, { view, limit: PAGE, ...(pageParam ? { cursor: pageParam } : {}) }),
+      api.appointments(branchId, role!, {
+        view,
+        limit: PAGE,
+        ...(providerId ? { provider_staff_id: providerId } : {}),
+        ...(pageParam ? { cursor: pageParam } : {}),
+      }),
     getNextPageParam: (last) => (last.page.has_more ? (last.page.next_cursor ?? undefined) : undefined),
     staleTime: STALE,
   });
@@ -134,3 +143,15 @@ export function useNextAppointment() {
     staleTime: STALE,
   });
 }
+
+/**
+ * placeholderData for a week query: while the next week of the same question loads, the screen keeps the previous
+ * week's answer, so the header and strip stay on screen. Only the week (`from`, index 6) may differ; another provider,
+ * type or member never borrows an answer. Callers treat `isPlaceholderData` data as not yet this week's times.
+ */
+export const keepOtherWeek =
+  <T,>(key: readonly unknown[]) =>
+  (prev: T | undefined, prevQuery: { queryKey: readonly unknown[] } | undefined): T | undefined =>
+    prevQuery && prevQuery.queryKey.length === key.length && prevQuery.queryKey.every((v, i) => i === 6 || v === key[i])
+      ? prev
+      : undefined;

@@ -5,7 +5,7 @@ import { errorMessage } from '@omni/strings';
 import CardEditRoute from '../../src/app/(tabs)/branch/card-edit/[staffId]';
 import { CardEditor } from '../../src/cards/CardEditor';
 import * as ports from '../../src/media/ports';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe, memberTrainerMe } from '../tabs/fixtures';
 import { staffCard } from './fixtures';
@@ -74,14 +74,17 @@ it('owner saves bio with expected_version and no reason', async () => {
 
 const asManager = () => AsyncStorage.setItem('acting-role', 'manager');
 
-it('manager on another card must enter a reason before Save is enabled', async () => {
+it('manager on another card: Save stays active and a tap without a reason explains it and sends nothing', async () => {
   await asManager();
   mockApi.saveCard.mockResolvedValue(staffCard({ bio: 'חדש', version: 3 }));
   await renderScreen(<CardEditor card={ownerCard()} mode="manager" />, managerMe);
   await typeBio('חדש');
-  expect(screen.getByTestId('card-save')).toBeDisabled();
-  await fireEvent.changeText(screen.getByTestId('reason-input'), 'תיקון שגיאת כתיב');
   expect(screen.getByTestId('card-save')).toBeEnabled();
+  await press('card-save');
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(mockApi.saveCard).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('reason-input'), 'תיקון שגיאת כתיב');
+  expect(screen.queryByText(he('common.reasonRequired'))).toBeNull();
   await press('card-save');
   expect(mockApi.saveCard.mock.calls[0][2]).toEqual({
     bio: 'חדש',
@@ -215,4 +218,13 @@ it('card-edit route: own-card check failing shows retry, not manager mode', asyn
   expect(await screen.findByTestId('bio-input')).toBeTruthy();
   // Owner mode: no reason field even though acting as manager.
   expect(screen.queryByTestId('reason-input')).toBeNull();
+});
+
+it('a saved card opens the saved window', async () => {
+  mockApi.saveCard.mockResolvedValue(staffCard({ bio: 'חדש', version: 3 }));
+  await renderScreen(<CardEditor card={ownerCard()} mode="owner" />, memberTrainerMe);
+  await typeBio('חדש');
+  await press('card-save');
+  await expectSuccess(he('feedback.saved'));
+  expect(screen.queryByTestId('card-saved')).toBeNull();
 });

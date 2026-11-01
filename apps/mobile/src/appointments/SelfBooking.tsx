@@ -6,11 +6,15 @@ import { StyleSheet, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { PeriodHeader } from '../ui/PeriodHeader';
 import { Screen } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Sheet } from '../ui/Sheet';
@@ -18,7 +22,7 @@ import { Text } from '../ui/Text';
 import { apptKeys, invalidateBooking, useAppointmentTypes, useOwnMember, useProviders } from './queries';
 import { startsByDay } from './slots';
 import { TimeChips } from './TimeChips';
-import { addDays, formatDayHeader, formatTime, localDate, rangeOf, todayLocal, weekOf } from './time';
+import { addDays, formatTime, localDate, rangeOf, todayLocal, weekOf } from './time';
 import { useSubmit } from './useSubmit';
 import { WeekStrip } from './WeekStrip';
 
@@ -32,6 +36,8 @@ export function SelfBooking() {
   const api = useApi();
   const qc = useQueryClient();
   const { t, lang } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -62,6 +68,9 @@ export function SelfBooking() {
   const [shown, setShown] = useState<Temporal.PlainDate>(today);
   const [time, setTime] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
+  const dateText = useDateText();
+  // The week opened on the first one with a time (ruling 4), found inside the 14 days already fetched.
+  const [jumped, setJumped] = useState(false);
 
   const availability = useQuery({
     queryKey: apptKeys.availability(branchId, role, trainer?.id ?? '', type?.id ?? '', null, from, null),
@@ -92,9 +101,10 @@ export function SelfBooking() {
     if (selected || byDay.size === 0) return;
     const first = [...byDay.keys()].sort()[0]!;
     const d = Temporal.PlainDate.from(first);
+    if (!weekOf(shown).some((x) => x.equals(d))) setJumped(true);
     setSelected(d);
     setShown(d);
-  }, [byDay, selected]);
+  }, [byDay, selected, shown]);
 
   const days = weekOf(shown);
   const marks = new Map<string, 'has' | 'none'>(
@@ -123,6 +133,7 @@ export function SelfBooking() {
     if (!done) return;
     await invalidateBooking(qc);
     router.back();
+    success(t('feedback.booked'), whenLines(done, { provider: true }));
   };
 
   const summary =
@@ -130,7 +141,7 @@ export function SelfBooking() {
       ? t('appointments.bookSummary', {
           type: lang === 'he' ? type.name_he : (type.name_en ?? type.name_he),
           trainer: trainer.display_name,
-          day: formatDayHeader(localDate(time), lang),
+          day: dateText.day(localDate(time)),
           time: `⁦${formatTime(time)}⁩`,
         })
       : '';
@@ -159,16 +170,38 @@ export function SelfBooking() {
     ) : (
       <View style={styles.gap}>
         <Text>{t('appointments.chooseDay')}</Text>
+        <PeriodHeader
+          testID="week-header"
+          title={dateText.week(days)}
+          prevLabel={t('appointments.prevWeek')}
+          nextLabel={t('appointments.nextWeek')}
+          onPrev={
+            weekOf(prevShown)[6]!.since(today).days >= 0
+              ? () => {
+                  setJumped(false);
+                  setShown(prevShown);
+                }
+              : undefined
+          }
+          onNext={
+            weekOf(nextShown)[0]!.since(last).days <= 0
+              ? () => {
+                  setJumped(false);
+                  setShown(nextShown);
+                }
+              : undefined
+          }
+        />
+        {jumped ? <Banner kind="info" message={t('booking.jumped')} testID="week-jumped" /> : null}
         <WeekStrip
           days={days}
           selected={selected ?? days[0]!}
           onSelect={(d) => {
+            setJumped(false);
             setSelected(d);
             setTime(null);
           }}
           marks={marks}
-          onPrevWeek={weekOf(prevShown)[6]!.since(today).days >= 0 ? () => setShown(prevShown) : undefined}
-          onNextWeek={weekOf(nextShown)[0]!.since(last).days <= 0 ? () => setShown(nextShown) : undefined}
         />
         {selected ? (
           <>

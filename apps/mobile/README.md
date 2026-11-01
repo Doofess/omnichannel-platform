@@ -66,6 +66,15 @@ The local stack only; no cloud resources.
   - Certificate media must exist in local Storage, or the card API drops it (`media_complete` false).
   - The Branch tab needs a `branch_profiles` row for the branch.
   - expo-router typed routes are generated only while Metro runs (gitignored), so the gate typecheck misses route-string errors. Run `npx tsc -p apps/mobile/tsconfig.json` with Metro's generated types present before trusting a typecheck of route strings.
+- Walkthrough gaps (plan 20):
+  - Member self-booking needs an `app.trainer_settings` row with `min_notice_hours` for the trainer; without it the screen says the notice is not set yet.
+  - Set `app.customers.form_of_address` for seeded members. When it is NULL, copy about the member falls back to slash forms ("משויך/ת"), which looks like a bug but isn't.
+  - After a PC restart, Storage can still be starting when the gate runs, so `media-store.test.ts` times out in `beforeAll`. Rerun once Storage is up. If `db reset` fails with ECONNRESET on 127.0.0.1:54322, find the stale `wslrelay` PID holding the port and stop only that PID.
+  - The emulator clock runs in GMT, not Asia/Jerusalem; the app still shows branch time.
+  - A single-file Jest run never exits on its own; add `--forceExit`.
+  - `uiautomator dump` can hang on busy screens; fall back to a screenshot (`adb exec-out screencap -p`).
+  - Android cuts a child at its parent's edge, so text that overflows a thin row is clipped. A test that only checks style numbers misses it. On the device, the `bounds` of the element's `testID` in a `uiautomator dump` show the visible box.
+  - A walkthrough seed script that imports the DB test fixtures runs with `npx tsx` from `apps/api`; `tsx` is not installed at the root.
 - Inbox rows need the notification worker; run it against the local database with a stub push transport so nothing is sent.
 - Install failure: if `expo run:android` builds but its install step fails with adb exit `0xC0000142`, install the APK yourself with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
 - Dev toast: opening the system photo or file picker drops the Metro socket and raises a LogBox toast ("Cannot connect to Expo CLI") at the bottom of the screen. It swallows taps on buttons under it, such as the card editor's Save. Dismiss it before pressing. Release builds have no LogBox.

@@ -6,9 +6,9 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Temporal } from 'temporal-polyfill';
 import { SelfBooking } from '../../src/appointments/SelfBooking';
 import { addDays, rangeOf, todayLocal } from '../../src/appointments/time';
-import { he, queryClient, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, queryClient, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
-import { memberRecord, memberWithId } from './fixtures';
+import { appt, memberRecord, memberWithId } from './fixtures';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -257,4 +257,46 @@ it.each(['PARTNER_OVERLAP', 'PARTNER_NO_CREDIT'])('couples self-booking shows %s
   await fireEvent.press(screen.getByTestId('book-confirm'));
   await screen.findByText(errorMessage(code as never, { lang: 'he', form: 'slash' }));
   expect(mockBack).not.toHaveBeenCalled();
+});
+
+it('a self-booked session opens the confirmation window with the day, time and trainer', async () => {
+  const made = appt('new', at(10), { provider: { staff_id: TRAINER, display_name: 'Noa', kind: 'trainer' } });
+  mockApi.book.mockResolvedValue(made);
+  await renderScreen(<SelfBooking />, memberWithId);
+  await pickTime();
+  await fireEvent.press(screen.getByTestId('book-open'));
+  await fireEvent.press(await screen.findByTestId('book-confirm'));
+  await expectSuccess(he('feedback.booked'), [whenLine(made.starts_at, made.ends_at), he('appointments.with', { name: 'Noa' })]);
+});
+
+// ---- first free week (plan 20 task 4)
+it('self-booking opens on the first week with a time inside its 14 days and says so', async () => {
+  const far = addDays(todayLocal(), 9);
+  mockApi.availability.mockResolvedValue(avail([windowOf(10, 12, far)]));
+  await renderScreen(<SelfBooking />, memberWithId);
+  await screen.findByTestId(`time-${at(10, far)}`);
+  expect(screen.getByText(he('booking.jumped'))).toBeTruthy();
+  expect(screen.getByTestId('week-header')).toBeTruthy();
+  expect(screen.getByTestId(`week-day-${far.toString()}`)).toBeTruthy();
+  expect(mockApi.availability).toHaveBeenCalledTimes(1); // no extra probe
+});
+
+// Monday 08:00 in Asia/Jerusalem: tomorrow and the day after are in the shown week whatever day the suite runs.
+let clock: jest.SpyInstance | null = null;
+const pinClock = () => {
+  clock = jest.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-26T06:00:00Z'));
+};
+afterEach(() => {
+  clock?.mockRestore();
+  clock = null;
+});
+
+it('self-booking shows no jump line when the first week has a time, and no today button', async () => {
+  pinClock();
+  const wed = addDays(todayLocal(), 2);
+  mockApi.availability.mockResolvedValue(avail([windowOf(10, 12, wed)]));
+  await renderScreen(<SelfBooking />, memberWithId);
+  await screen.findByTestId(`time-${at(10, wed)}`);
+  expect(screen.queryByText(he('booking.jumped'))).toBeNull();
+  expect(screen.queryByTestId('week-header-today')).toBeNull();
 });

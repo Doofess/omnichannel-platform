@@ -384,6 +384,12 @@ export function createApiClient(o: ApiClientOptions) {
       (await call('GET', `/branches/${e(branchId)}/appointments`, OkList(Appointment), { role, query: qs(q) })) as OkList<Appointment>,
     calendar: (branchId: string, role: ActingRole, q: { from: string; to: string; provider_staff_id?: string }): Promise<Appointment[]> =>
       allPages(`/branches/${e(branchId)}/calendar`, Appointment, role, q),
+    appointmentsInRange: (
+      branchId: string,
+      role: ActingRole,
+      q: { from: string; to: string; provider_staff_id?: string },
+    ): Promise<Appointment[]> =>
+      allPages(`/branches/${e(branchId)}/appointments`, Appointment, role, { ...q, view: 'all', status: 'confirmed' }),
     appointment: (branchId: string, id: string, role: ActingRole): Promise<Appointment> =>
       one('GET', apptPath(branchId, id), Appointment, { role }),
     appointmentContact: (branchId: string, id: string, role: ActingRole): Promise<AppointmentContact> =>

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { useLocale } from '../i18n/LocaleProvider';
 import { Button } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
@@ -22,7 +22,17 @@ export function OverrideSheet({
 }) {
   const { t } = useLocale();
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const trimmed = reason.trim();
+  const confirm = () => {
+    if (!trimmed) {
+      setReasonError(true);
+      reasonRef.current?.focus();
+      return;
+    }
+    onConfirm(trimmed);
+  };
   return (
     <Sheet visible onClose={onClose} title={t('appointments.overrideOffer')} testID="override-sheet">
       {banner}
@@ -31,15 +41,19 @@ export function OverrideSheet({
         <TextField
           label={t('appointments.reason')}
           value={reason}
-          onChangeText={setReason}
+          onChangeText={(v) => {
+            setReason(v);
+            if (v.trim()) setReasonError(false);
+          }}
+          error={reasonError ? t('common.reasonRequired') : undefined}
+          inputRef={reasonRef}
           multiline
           maxLength={REASON_MAX}
           testID="override-reason"
         />
         <Button
           title={t('appointments.bookConfirm')}
-          onPress={() => onConfirm(trimmed)}
-          disabled={trimmed.length === 0}
+          onPress={confirm}
           loading={pending}
           testID="override-confirm"
         />

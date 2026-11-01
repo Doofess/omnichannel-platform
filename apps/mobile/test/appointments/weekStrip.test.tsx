@@ -3,7 +3,7 @@ import { Temporal } from 'temporal-polyfill';
 import { TimeChips } from '../../src/appointments/TimeChips';
 import { WeekStrip } from '../../src/appointments/WeekStrip';
 import { todayLocal, weekOf } from '../../src/appointments/time';
-import { baseMe, he, renderScreen } from '../screens/helpers';
+import { he, renderScreen } from '../screens/helpers';
 
 jest.mock('../../src/session/supabase', () => ({ supabase: require('../screens/mocks').mockSupabase }));
 jest.mock('../../src/session/api', () => ({
@@ -29,28 +29,11 @@ it('week strip shows seven days, today labelled, and none-days are not pressable
   expect(onSelect).toHaveBeenCalledWith(days[2]);
 });
 
-it('week arrows show only when their handler is given', async () => {
-  const next = jest.fn();
-  await renderScreen(<WeekStrip days={days} selected={days[0]!} onSelect={jest.fn()} onNextWeek={next} />);
+it('week strip has no arrow buttons: the week header pages the weeks', async () => {
+  await renderScreen(<WeekStrip days={days} selected={days[0]!} onSelect={jest.fn()} />);
   expect(screen.queryByTestId('week-prev')).toBeNull();
-  await fireEvent.press(screen.getByTestId('week-next'));
-  expect(next).toHaveBeenCalled();
-});
-
-const bothArrows = (
-  <WeekStrip days={days} selected={days[0]!} onSelect={jest.fn()} onPrevWeek={jest.fn()} onNextWeek={jest.fn()} />
-);
-
-it('week arrows in Hebrew: previous is on the right and points right', async () => {
-  await renderScreen(bothArrows);
-  expect(screen.getByTestId('week-prev')).toHaveTextContent('›');
-  expect(screen.getByTestId('week-next')).toHaveTextContent('‹');
-});
-
-it('week arrows in English: previous is on the left and points left', async () => {
-  await renderScreen(bothArrows, { ...baseMe, language: 'en', form_of_address: 'prefer_not_to_say' });
-  expect(screen.getByTestId('week-prev')).toHaveTextContent('‹');
-  expect(screen.getByTestId('week-next')).toHaveTextContent('›');
+  expect(screen.queryByTestId('week-next')).toBeNull();
+  expect(screen.getAllByTestId(/^week-day-/)).toHaveLength(7);
 });
 
 it('time chips show HH:MM in Jerusalem time and hide the draft label without showDraft', async () => {

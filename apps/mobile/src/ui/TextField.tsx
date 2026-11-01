@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
@@ -18,6 +19,8 @@ export type TextFieldProps = {
   maxLength?: number;
   /** Turns typing off and dims the field. */
   disabled?: boolean;
+  /** Reaches the inner input, so a screen can focus the first field that is missing. */
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
 };
 
 export function TextField({
@@ -32,6 +35,7 @@ export function TextField({
   multiline,
   maxLength,
   disabled,
+  inputRef,
 }: TextFieldProps) {
   const { colors } = useTheme();
   const ltr = keyboardType !== undefined && LTR_KEYBOARDS.includes(keyboardType);
@@ -39,6 +43,7 @@ export function TextField({
     <View style={styles.wrap}>
       <Text variant="muted">{label}</Text>
       <TextInput
+        ref={inputRef}
         testID={testID}
         value={value}
         onChangeText={onChangeText}

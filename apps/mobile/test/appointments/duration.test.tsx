@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { DurationSheet } from '../../src/appointments/DurationSheet';
-import { renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId } from './fixtures';
 
@@ -68,7 +68,12 @@ it('needs a reason and a changed length', async () => {
   await fireEvent.press(screen.getByTestId('duration-more'));
   expect(screen.getByTestId('duration-confirm')).not.toBeDisabled();
   await fireEvent.changeText(screen.getByTestId('duration-reason'), ' ');
-  expect(screen.getByTestId('duration-confirm')).toBeDisabled();
+  expect(screen.getByTestId('duration-confirm')).not.toBeDisabled();
+  await fireEvent.press(screen.getByTestId('duration-confirm'));
+  expect(screen.getByTestId('duration-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+  expect(mockApi.changeDuration).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('duration-reason'), 'x');
+  expect(screen.queryByTestId('duration-reason-error')).toBeNull();
 });
 
 it('sends the DurationBody and closes on success', async () => {
@@ -128,4 +133,15 @@ it('a slot error keeps the sheet open with the message and the reason', async ()
   expect(screen.getByTestId('duration-sheet')).toBeTruthy();
   expect(screen.getByTestId('duration-reason').props.value).toBe('longer');
   expect(onDone).not.toHaveBeenCalled();
+});
+
+it('a changed length opens the confirmation window with the new time range', async () => {
+  const longer = current({ version: 2, duration_minutes: 75, ends_at: '2026-10-27T08:15:00Z' });
+  mockApi.changeDuration.mockResolvedValue(longer);
+  await open();
+  await fireEvent.press(screen.getByTestId('duration-more'));
+  await fireEvent.changeText(screen.getByTestId('duration-reason'), 'longer warm-up');
+  await fireEvent.press(screen.getByTestId('duration-confirm'));
+  await expectSuccess(he('feedback.duration'), [whenLine(START, '2026-10-27T08:15:00Z'), he('appointments.with', { name: 'Noa' })]);
+  expect(onDone).toHaveBeenCalled();
 });

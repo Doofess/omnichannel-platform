@@ -6,6 +6,7 @@ import { EditShell } from '../../../branch/EditShell';
 import { useBranchSave } from '../../../branch/useBranchSave';
 import { mapsPickerAvailable } from '../../../env';
 import { useLocale } from '../../../i18n/LocaleProvider';
+import { useFeedback } from '../../../ui/Feedback';
 import { parseMapsLink } from '../../../maps/parseMapsLink';
 import { PinPicker, type Pin } from '../../../maps/PinPicker';
 import { useActingRole } from '../../../session/SessionProvider';
@@ -31,6 +32,7 @@ export default function EditLocation() {
 
 function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const save = useBranchSave(branchId, role);
@@ -41,7 +43,6 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const latN = readCoordinate(lat, 90);
   const lngN = readCoordinate(lng, 180);
@@ -56,7 +57,6 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
 
   const onPaste = (text: string) => {
     setPaste(text);
-    setSaved(false);
     if (text.trim() === '') {
       setPasteError(null);
       return;
@@ -74,14 +74,12 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
     setPinText(p);
     setPaste('');
     setPasteError(null);
-    setSaved(false);
   };
 
   const write = async (location: Pin | null) => {
     if (saving || role === null) return;
     setSaving(true);
     setError(null);
-    setSaved(false);
     try {
       const next = await save.saveLocation({ location, expected_version: info.version });
       if (location === null) {
@@ -89,7 +87,7 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
         setLng('');
         setPaste('');
       }
-      setSaved(true);
+      success(t('feedback.saved'));
       return next;
     } catch (e) {
       setError(errorText(e));
@@ -107,7 +105,6 @@ function LocationForm({ info, branchId }: { info: BranchInfo; branchId: string }
   return (
     <View style={styles.box}>
       {error ? <Banner kind="error" message={error} testID="loc-error" /> : null}
-      {saved ? <Banner kind="success" message={t('branchEdit.saved')} testID="loc-saved" /> : null}
 
       {showPicker ? (
         <View style={styles.section}>

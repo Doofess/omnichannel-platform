@@ -4,7 +4,7 @@ import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId, memberWithId } from './fixtures';
 
@@ -142,11 +142,15 @@ it('cancel VERSION_CONFLICT refetches, shows the message and keeps the reason', 
 
 it('cancel needs a reason', async () => {
   await openCancel();
-  expect(screen.getByTestId('cancel-confirm')).toBeDisabled();
-  await fireEvent.changeText(await screen.findByTestId('cancel-reason'), '   ');
-  expect(screen.getByTestId('cancel-confirm')).toBeDisabled();
+  expect(await screen.findByTestId('cancel-confirm')).not.toBeDisabled();
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  expect(screen.getByTestId('cancel-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+  await fireEvent.changeText(screen.getByTestId('cancel-reason'), '   ');
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  expect(screen.getByTestId('cancel-reason-error')).toBeTruthy();
+  expect(mockApi.cancelAppointment).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('cancel-reason'), 'x');
-  expect(screen.getByTestId('cancel-confirm')).not.toBeDisabled();
+  expect(screen.queryByTestId('cancel-reason-error')).toBeNull();
 });
 
 describe('hand-off and duration actions', () => {
@@ -204,4 +208,23 @@ describe('hand-off and duration actions', () => {
     await withRole('trainer', workout({ allowed_actions: ['move', 'cancel'] }));
     expect(screen.queryByTestId('duration-open')).toBeNull();
   });
+});
+
+it('a cancelled appointment closes the sheet, then opens the confirmation window with the day and time', async () => {
+  const gone = appt('a1', START, { status: 'cancelled', version: 2 });
+  mockApi.cancelAppointment.mockResolvedValue(gone);
+  await openCancel();
+  await fireEvent.changeText(await screen.findByTestId('cancel-reason'), 'sick');
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  await expectSuccess(he('feedback.cancelled'), [whenLine(gone.starts_at, gone.ends_at)]);
+  expect(screen.queryByTestId('cancel-sheet')).toBeNull();
+});
+
+it('a refused cancel shows the error banner and no confirmation window', async () => {
+  mockApi.cancelAppointment.mockRejectedValue(new ApiProblem({ status: 409, code: 'VERSION_CONFLICT', message: 'x', currentVersion: 2 }));
+  await openCancel();
+  await fireEvent.changeText(await screen.findByTestId('cancel-reason'), 'sick');
+  await fireEvent.press(screen.getByTestId('cancel-confirm'));
+  await screen.findByTestId('cancel-error');
+  expect(screen.queryByTestId('success-modal')).toBeNull();
 });

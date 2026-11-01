@@ -1,6 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { CardView, type CardViewer } from '../../../../cards/CardView';
+import { VisibilitySheet } from '../../../../cards/VisibilitySheet';
 import { useCard, useMyCard } from '../../../../cards/queries';
 import { isApiProblem } from '../../../../auth/errors';
 import { pilotBranchId } from '../../../../env';
@@ -9,6 +11,7 @@ import { useActingRole } from '../../../../session/SessionProvider';
 import { Banner } from '../../../../ui/Banner';
 import { Button } from '../../../../ui/Button';
 import { Screen } from '../../../../ui/Screen';
+import { Sheet } from '../../../../ui/Sheet';
 import { Text } from '../../../../ui/Text';
 
 /**
@@ -20,6 +23,7 @@ export default function TeamCard() {
   const router = useRouter();
   const { staffId } = useLocalSearchParams<{ staffId: string }>();
   const branchId = pilotBranchId();
+  const [manageOpen, setManageOpen] = useState(false);
   const { role } = useActingRole();
   const card = useCard(branchId, staffId, role);
   const mine = useMyCard(branchId, role);
@@ -37,7 +41,7 @@ export default function TeamCard() {
           card={card.data}
           viewer={viewer}
           onEdit={() => router.push(`/branch/card-edit/${staffId}`)}
-          onManage={() => router.push(`/branch/visibility/${staffId}`)}
+          onManage={() => setManageOpen(true)}
           onImageExpired={() => void card.refetch()}
         />
       ) : notFound ? (
@@ -50,6 +54,11 @@ export default function TeamCard() {
       ) : (
         <Text variant="muted">{t('common.loading')}</Text>
       )}
+      {card.data ? (
+        <Sheet visible={manageOpen} onClose={() => setManageOpen(false)} title={t('visibility.title')} testID="visibility">
+          <VisibilitySheet key={card.data.staff_id} card={card.data} onDone={() => setManageOpen(false)} />
+        </Sheet>
+      ) : null}
     </Screen>
   );
 }

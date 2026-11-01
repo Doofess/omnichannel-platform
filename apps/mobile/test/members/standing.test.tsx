@@ -147,6 +147,8 @@ describe('the section for the member trainer', () => {
     expect(screen.getByText(he('standing.stopped'))).toBeTruthy();
     expect(screen.getByText(new RegExp(errorMessage('NO_CREDIT', { lang: 'he', form: 'slash' })))).toBeTruthy();
     expect(screen.getByText(new RegExp(he('standing.skip.MEMBER_OVERLAP')))).toBeTruthy();
+    expect(screen.getByText(new RegExp('\u20668\u2069 בנובמבר \u20662026\u2069'))).toBeTruthy();
+    expect(screen.queryByText(new RegExp('2026-11-08'))).toBeNull();
   });
 
   it('add opens the form, edit opens it with the series, stop opens the sheet', async () => {
@@ -175,7 +177,7 @@ describe('the form', () => {
     await screen.findByTestId(`series-type-${T_PERSONAL}`);
     expect(screen.queryByTestId(`series-type-${T_CONSULT}`)).toBeNull();
     expect(screen.queryByTestId(`series-type-${T_COUPLES}`)).toBeNull();
-    expect(screen.getByTestId('series-save')).toBeDisabled();
+    expect(screen.getByTestId('series-save')).toBeEnabled();
     await pickSlot(0, 0, '19:00');
     await fireEvent.press(screen.getByTestId('slot-0-plus'));
     await fireEvent.press(screen.getByTestId('slot-add'));
@@ -218,8 +220,12 @@ describe('the form', () => {
     await renderScreen(<SeriesForm memberId={MEMBER_ID} />, asStaff('manager'));
     await screen.findByTestId(`series-type-${T_PERSONAL}`);
     await pickSlot(0, 2, '10:00');
-    expect(screen.getByTestId('series-save')).toBeDisabled();
+    expect(screen.getByTestId('series-save')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('series-save'));
+    expect(screen.getByTestId('series-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+    expect(mockApi.createSeries).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId('series-reason'), 'on behalf');
+    expect(screen.queryByTestId('series-reason-error')).toBeNull();
     await fireEvent.press(screen.getByTestId('series-save'));
     await waitFor(() => expect(mockApi.createSeries).toHaveBeenCalled());
     expect(mockApi.createSeries.mock.calls[0]![2].reason).toBe('on behalf');
@@ -243,6 +249,20 @@ describe('the form', () => {
     );
     await fireEvent.press(await screen.findByTestId('series-done'));
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('edit waits for the stored series before offering slots, so an early change is not overwritten', async () => {
+    let resolveList!: (v: unknown) => void;
+    mockApi.standingSeries.mockReturnValue(new Promise((r) => (resolveList = r)));
+    mockApi.changeSeries.mockResolvedValue(result());
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} seriesId={SERIES_ID} />, asStaff('trainer'));
+    await screen.findByText(he('common.loading'));
+    expect(screen.queryByTestId('slot-0')).toBeNull();
+    resolveList([series(SERIES_ID)]);
+    await fireEvent.press(await screen.findByTestId('slot-0-plus'));
+    await fireEvent.press(screen.getByTestId('series-save'));
+    await waitFor(() => expect(mockApi.changeSeries).toHaveBeenCalledTimes(1));
+    expect(mockApi.changeSeries.mock.calls[0]![3].slots).toEqual([{ weekday: 0, local_time: '19:00', duration_minutes: 75 }]);
   });
 
   it('edit with cancel chosen sends cancel', async () => {
@@ -273,7 +293,25 @@ describe('the form', () => {
     await screen.findByTestId('series-summary');
     expect(screen.getByText(he('standing.summaryBooked', { n: 2 }))).toBeTruthy();
     expect(screen.getByText(new RegExp(errorMessage('OUTSIDE_BRANCH_HOURS', { lang: 'he', form: 'slash' })))).toBeTruthy();
-    expect(screen.getByText(new RegExp('2026-11-15'))).toBeTruthy();
+    expect(screen.getByText(new RegExp('\u206615\u2069 בנובמבר \u20662026\u2069'))).toBeTruthy();
+    expect(screen.queryByText(new RegExp('2026-11-15'))).toBeNull();
+  });
+});
+
+describe('an incomplete weekly time explains on tap (D237)', () => {
+  it('shows the red line and sends nothing until every row has a day and a time', async () => {
+    mockApi.createSeries.mockResolvedValue(result());
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} />, asStaff('trainer'));
+    await screen.findByTestId(`series-type-${T_PERSONAL}`);
+    expect(screen.queryByTestId('series-rows-error')).toBeNull();
+    await fireEvent.press(screen.getByTestId('series-save'));
+    expect(screen.getByTestId('series-rows-error')).toHaveTextContent(he('standing.rowsIncomplete'));
+    expect(mockApi.createSeries).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('slot-0-day-0'));
+    await fireEvent.press(screen.getByTestId('slot-0-time-19:00'));
+    expect(screen.queryByTestId('series-rows-error')).toBeNull();
+    await fireEvent.press(screen.getByTestId('series-save'));
+    await waitFor(() => expect(mockApi.createSeries).toHaveBeenCalled());
   });
 });
 
@@ -301,12 +339,30 @@ describe('stopping', () => {
     );
   });
 
+  it('shows two large choice rows with an explanation each, keep checked by default', async () => {
+    await open();
+    const keep = screen.getByTestId('stop-booked-keep');
+    const cancel = screen.getByTestId('stop-booked-cancel');
+    expect(keep.props.accessibilityRole).toBe('radio');
+    expect(keep.props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+    expect(cancel.props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
+    expect(screen.getByText(he('standing.keepExplain'))).toBeTruthy();
+    expect(screen.getByText(he('standing.cancelExplain'))).toBeTruthy();
+    await fireEvent.press(cancel);
+    expect(screen.getByTestId('stop-booked-cancel').props.accessibilityState).toEqual(expect.objectContaining({ checked: true }));
+    expect(screen.getByTestId('stop-booked-keep').props.accessibilityState).toEqual(expect.objectContaining({ checked: false }));
+  });
+
   it('cancels them when chosen, and a manager needs a reason', async () => {
     mockApi.stopSeries.mockResolvedValue({ series: series('act', { state: 'stopped' }), cancelled: ['a1', 'a2'] });
     await open('manager');
     await fireEvent.press(screen.getByTestId('stop-booked-cancel'));
-    expect(screen.getByTestId('stop-confirm')).toBeDisabled();
+    expect(screen.getByTestId('stop-confirm')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('stop-confirm'));
+    expect(screen.getByTestId('stop-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+    expect(mockApi.stopSeries).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId('stop-reason'), 'left');
+    expect(screen.queryByTestId('stop-reason-error')).toBeNull();
     await fireEvent.press(screen.getByTestId('stop-confirm'));
     await waitFor(() => expect(mockApi.stopSeries).toHaveBeenCalled());
     expect(mockApi.stopSeries.mock.calls[0]![3]).toEqual({ expected_version: 3, booked_future: 'cancel', reason: 'left' });
@@ -353,5 +409,36 @@ describe("copy about the member follows the member's form of address (D149, D152
     mockApi.member.mockResolvedValue(memberRecord({ form_of_address: 'masculine' }));
     await renderScreen(<SeriesForm memberId={MEMBER_ID} />, { ...asStaff('manager'), form_of_address: 'feminine' });
     expect(await screen.findByText('כמנהלת צריך לציין סיבה.')).toBeTruthy();
+  });
+});
+
+describe('one session', () => {
+  const pickSlot = async (i: number, weekday: number, time: string) => {
+    await fireEvent.press(screen.getByTestId(`slot-${i}-day-${weekday}`));
+    await fireEvent.press(screen.getByTestId(`slot-${i}-time-${time}`));
+  };
+
+  it('the save summary says "one session booked" for a single booking', async () => {
+    mockApi.createSeries.mockResolvedValue(
+      result({ occurrences: [{ local_date: '2026-11-01', local_time: '19:00', outcome: 'booked' }] }),
+    );
+    await renderScreen(<SeriesForm memberId={MEMBER_ID} />, asStaff('trainer'));
+    await screen.findByTestId(`series-type-${T_PERSONAL}`);
+    await pickSlot(0, 0, '19:00');
+    await fireEvent.press(screen.getByTestId('series-save'));
+    await screen.findByTestId('series-summary');
+    expect(screen.getByText(he('standing.summaryBookedOne'))).toBeTruthy();
+    expect(he('standing.summaryBookedOne')).toBe('תור אחד נקבע.');
+  });
+
+  it('the stop summary says "one session cancelled" for a single cancellation', async () => {
+    mockApi.stopSeries.mockResolvedValue({ series: series('act', { state: 'stopped' }), cancelled: ['a1'] });
+    await asRole('trainer');
+    mockApi.standingSeries.mockResolvedValue([series('act')]);
+    await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('trainer'));
+    await fireEvent.press(await screen.findByTestId('series-stop-act'));
+    await fireEvent.press(screen.getByTestId('stop-booked-cancel'));
+    await fireEvent.press(screen.getByTestId('stop-confirm'));
+    await screen.findByText(he('standing.summaryCancelledOne'));
   });
 });

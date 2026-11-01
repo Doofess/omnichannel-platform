@@ -4,8 +4,8 @@ import { PILOT_TIME_ZONE } from '@omni/booking-domain';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Temporal } from 'temporal-polyfill';
 import { HandoffScreen } from '../../src/appointments/HandoffForm';
-import { addDays, todayLocal } from '../../src/appointments/time';
-import { he, renderScreen } from '../screens/helpers';
+import { addDays, rangeOf, todayLocal } from '../../src/appointments/time';
+import { expectSuccess, he, renderScreen, whenLine } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { appt, memberTrainerWithId } from './fixtures';
 
@@ -22,8 +22,8 @@ jest.mock('../../src/session/api', () => ({
 jest.mock('../../src/env', () => require('../screens/mocks').envMock);
 
 const day = addDays(todayLocal(), 2);
-const at = (h: number) =>
-  day.toZonedDateTime({ timeZone: PILOT_TIME_ZONE, plainTime: Temporal.PlainTime.from({ hour: h }) }).toInstant().toString();
+const at = (h: number, d = day) =>
+  d.toZonedDateTime({ timeZone: PILOT_TIME_ZONE, plainTime: Temporal.PlainTime.from({ hour: h }) }).toInstant().toString();
 const prov = (id: string, name: string, enabled = true) => ({
   id,
   display_name: name,
@@ -96,17 +96,27 @@ it('offers starts only from the published window, never from a draft one (Review
   expect(screen.queryByTestId(`time-${at(9)}`)).toBeNull();
 });
 
-it('needs a trainer, a time and a reason', async () => {
+it('needs a trainer, a time and a reason: the button stays active and a tap explains what is missing', async () => {
   await renderScreen(<HandoffScreen id="a1" />, memberTrainerWithId);
   await screen.findByTestId('trainer-s2');
-  expect(screen.getByTestId('handoff-open')).toBeDisabled();
+  expect(screen.getByTestId('handoff-open')).toBeEnabled();
+  await fireEvent.press(screen.getByTestId('handoff-open'));
+  expect(screen.getByText(he('reassign.pickRequired'))).toBeTruthy();
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(screen.queryByTestId('handoff-sheet')).toBeNull();
   await fireEvent.press(screen.getByTestId('trainer-s2'));
+  await fireEvent.press(await screen.findByTestId('handoff-open'));
+  expect(screen.queryByText(he('reassign.pickRequired'))).toBeNull();
+  expect(screen.getByText(he('appointments.timeRequired'))).toBeTruthy();
   await fireEvent.press(await screen.findByTestId(`time-${at(10)}`));
-  expect(screen.getByTestId('handoff-open')).toBeDisabled();
+  expect(screen.queryByText(he('appointments.timeRequired'))).toBeNull();
   await fireEvent.changeText(screen.getByTestId('handoff-reason'), '  ');
-  expect(screen.getByTestId('handoff-open')).toBeDisabled();
+  await fireEvent.press(screen.getByTestId('handoff-open'));
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(screen.queryByTestId('handoff-sheet')).toBeNull();
   await fireEvent.changeText(screen.getByTestId('handoff-reason'), 'x');
-  expect(screen.getByTestId('handoff-open')).not.toBeDisabled();
+  await fireEvent.press(screen.getByTestId('handoff-open'));
+  await screen.findByTestId('handoff-confirm');
 });
 
 it('the confirm sheet names the new trainer and says both trainers are notified', async () => {
@@ -138,7 +148,53 @@ it('OUTSIDE_AVAILABILITY clears the chosen time and refetches availability', asy
   const before = mockApi.availability.mock.calls.length;
   await fireEvent.press(await screen.findByTestId('handoff-confirm'));
   await waitFor(() => expect(mockApi.availability.mock.calls.length).toBeGreaterThan(before));
-  await waitFor(() => expect(screen.getByTestId('handoff-open')).toBeDisabled());
+  // The cleared time is explained on the next tap, not by a grey button.
+  await waitFor(async () => {
+    await fireEvent.press(screen.getByTestId('handoff-open'));
+    expect(screen.getByText(he('appointments.timeRequired'))).toBeTruthy();
+  });
+  expect(screen.getByTestId('handoff-open')).toBeEnabled();
   expect(screen.getByTestId('handoff-reason').props.value).toBe('covering a trip');
   expect(mockBack).not.toHaveBeenCalled();
+});
+
+it('a handed-off session opens the confirmation window naming the new trainer', async () => {
+  const moved = current({ version: 2, starts_at: at(10), ends_at: at(11), provider: { staff_id: 's2', display_name: 'Eli', kind: 'trainer' } });
+  mockApi.moveAppointment.mockResolvedValue(moved);
+  await toConfirm();
+  await fireEvent.press(await screen.findByTestId('handoff-confirm'));
+  await expectSuccess(he('feedback.handedOff', { name: 'Eli' }), [whenLine(at(10), at(11)), he('appointments.with', { name: 'Eli' })]);
+});
+
+// ---- first free week (plan 20 task 4)
+const spanDays = (q: { from: string; to: string }) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000;
+const inRange = <W extends { starts_at: string }>(q: { from: string; to: string }, windows: W[]) =>
+  windows.filter((w) => w.starts_at >= q.from && w.starts_at < q.to);
+
+it('hand-off opens on the first week with a published time; a draft in this week does not count', async () => {
+  const far = addDays(todayLocal(), 9);
+  const farWin = { ...win('published_locked', 10, 13), starts_at: at(10, far), ends_at: at(13, far) };
+  mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) =>
+    avail(inRange(q, [win('draft', 8, 10), farWin])),
+  );
+  await renderScreen(<HandoffScreen id="a1" />, memberTrainerWithId);
+  await fireEvent.press(await screen.findByTestId('trainer-s2'));
+  await screen.findByTestId(`week-day-${far.toString()}`);
+  expect(screen.getByText(he('booking.jumped'))).toBeTruthy();
+  expect(screen.getByTestId('week-header')).toBeTruthy();
+  await screen.findByTestId(`time-${at(10, far)}`);
+  const probe = mockApi.availability.mock.calls.map((c) => c[2]).find((q) => spanDays(q) === 30);
+  expect(probe).toEqual({
+    provider_staff_id: 's2',
+    appointment_type_id: 't1',
+    duration_minutes: 60,
+    ...rangeOf(todayLocal(), addDays(todayLocal(), 29)),
+  });
+});
+
+it('hand-off says so when the new trainer has nothing free in the coming month', async () => {
+  mockApi.availability.mockResolvedValue(avail([win('draft', 8, 10)]));
+  await renderScreen(<HandoffScreen id="a1" />, memberTrainerWithId);
+  await fireEvent.press(await screen.findByTestId('trainer-s2'));
+  await screen.findByText(he('booking.noneSoon'));
 });

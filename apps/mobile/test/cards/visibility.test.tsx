@@ -2,8 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { ApiProblem } from '@omni/api-client';
 import { errorMessage } from '@omni/strings';
+import { tokens } from '../../src/theme/tokens';
 import { VisibilitySheet } from '../../src/cards/VisibilitySheet';
-import { renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { memberMe } from '../tabs/fixtures';
 import { certificate, staffCard } from './fixtures';
@@ -54,6 +55,18 @@ it('hiding the photo sends target photo with reason and expected_version', async
   expect(body).toEqual({ target: 'photo', hidden: true, reason: 'בקשת המאמן', expected_version: 2 });
 });
 
+it('each row says shown or hidden, and the word follows the switch', async () => {
+  await renderScreen(<VisibilitySheet card={card()} />, managerMe);
+  const row = (id: string) => screen.getByTestId(`vis-${id}-word`);
+  expect(row('card')).toHaveTextContent(he('visibility.shown'));
+  expect(row(`cert-${CERT}`)).toHaveTextContent(he('visibility.shown'));
+  await toggle('vis-card');
+  expect(row('card')).toHaveTextContent(he('visibility.hidden'));
+  expect(row(`cert-${CERT}`)).toHaveTextContent(he('visibility.shown'));
+  await toggle('vis-card', false);
+  expect(row('card')).toHaveTextContent(he('visibility.shown'));
+});
+
 it('certificate row sends certificate_id', async () => {
   mockApi.setVisibility.mockResolvedValue(card({ version: 3 }));
   await renderScreen(<VisibilitySheet card={card()} />, managerMe);
@@ -102,12 +115,15 @@ it('two changes chain versions', async () => {
   ]);
 });
 
-it('Apply disabled without reason', async () => {
+it('Apply without a reason explains on tap', async () => {
   await renderScreen(<VisibilitySheet card={card()} />, managerMe);
   await toggle('vis-photo');
-  expect(screen.getByTestId('visibility-apply')).toBeDisabled();
-  await reason();
   expect(screen.getByTestId('visibility-apply')).toBeEnabled();
+  await apply();
+  expect(screen.getByTestId('reason-input-error')).toHaveTextContent(he('common.reasonRequired'));
+  expect(mockApi.setVisibility).not.toHaveBeenCalled();
+  await reason();
+  expect(screen.queryByTestId('reason-input-error')).toBeNull();
 });
 
 it('second call failing leaves the first applied and shows the error', async () => {
@@ -129,4 +145,41 @@ it('second call failing leaves the first applied and shows the error', async () 
   await apply();
   await waitFor(() => expect(mockApi.setVisibility).toHaveBeenCalledTimes(3));
   expect(mockApi.setVisibility.mock.calls[2][2]).toMatchObject({ target: 'photo', expected_version: 5 });
+});
+
+it('a successful apply calls onDone, then opens the saved window', async () => {
+  mockApi.setVisibility.mockResolvedValue(card({ photo_hidden: true, version: 3 }));
+  const onDone = jest.fn();
+  await renderScreen(<VisibilitySheet card={card()} onDone={onDone} />, managerMe);
+  await toggle('vis-photo');
+  await reason();
+  await apply();
+  await expectSuccess(he('feedback.saved'));
+  expect(onDone).toHaveBeenCalledTimes(1);
+});
+
+it('F9: apply stays active, and tapping it with nothing changed says so in words', async () => {
+  await renderScreen(<VisibilitySheet card={card()} />, managerMe);
+  const button = screen.getByTestId('visibility-apply');
+  expect(button.props.accessibilityState?.disabled).not.toBe(true);
+  expect(screen.queryByTestId('visibility-unchanged')).toBeNull();
+  await apply();
+  expect(screen.getByTestId('visibility-unchanged')).toHaveTextContent(he('visibility.unchanged'));
+  expect(mockApi.setVisibility).not.toHaveBeenCalled();
+  await toggle('vis-photo');
+  expect(screen.queryByTestId('visibility-unchanged')).toBeNull();
+});
+
+it('F8: the switches have a visible track and thumb in both themes', async () => {
+  await renderScreen(<VisibilitySheet card={card()} />, managerMe);
+  // The host switch gets the off track as tintColor and the on track as onTintColor.
+  const sw = screen.getByTestId('vis-card');
+  expect([sw.props.tintColor, sw.props.onTintColor]).toEqual([tokens.light.muted, tokens.light.accent]);
+  expect(sw.props.thumbTintColor).toBe(tokens.light.bg);
+  const lum = (hex: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  };
+  const ratio = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const th of [tokens.light, tokens.dark]) expect(ratio(th.muted, th.bg)).toBeGreaterThanOrEqual(3);
 });

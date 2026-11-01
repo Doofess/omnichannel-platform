@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import AppointmentsTab from '../../src/app/(tabs)/appointments/index';
 import { BookingForm } from '../../src/appointments/BookingForm';
 import { AppointmentDetail } from '../../src/appointments/AppointmentDetail';
@@ -91,6 +91,16 @@ it('an active member is not labelled inactive', async () => {
   await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
   await screen.findByTestId('section-state');
   expect(screen.queryByText(he('appointments.memberInactive'))).toBeNull();
+});
+
+it('upcoming rows sit under a dated heading', async () => {
+  mockApi.appointments.mockResolvedValue(
+    apptPage([appt('a1', '2026-11-03T07:00:00Z'), appt('a2', '2026-11-03T09:00:00Z'), appt('a3', '2026-11-05T07:00:00Z')]),
+  );
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  await screen.findByTestId('appt-row-a1');
+  expect(screen.getAllByTestId(/^day-header-/)).toHaveLength(2);
+  expect(screen.getByText(/יום שלישי,.*3.*בנובמבר/)).toBeTruthy();
 });
 
 it('upcoming rows open the appointment and the book button preselects the member', async () => {
@@ -217,4 +227,35 @@ it("a trainer sees the book button on their own trainee", async () => {
   mockApi.myCard.mockResolvedValue(staffCard({ staff_id: 's1' }));
   await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('trainer'));
   expect(await screen.findByTestId('member-book')).toBeTruthy();
+});
+
+it('the membership expiry reads as words, not YYYY-MM-DD', async () => {
+  mockApi.member.mockResolvedValue(memberRecord({ membership_expires_on: '2026-11-03' }));
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  await screen.findByTestId('section-state');
+  expect(screen.getByText(new RegExp('\u20663\u2069 בנובמבר \u20662026\u2069'))).toBeTruthy();
+  expect(screen.queryByText(new RegExp('2026-11-03'))).toBeNull();
+});
+
+it('an inactive member gets no add-standing button', async () => {
+  mockApi.member.mockResolvedValue(memberRecord({ active: false, bookable: false }));
+  mockApi.standingSeries.mockResolvedValue([]);
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  await screen.findByTestId('section-standing');
+  expect(screen.queryByTestId('standing-add')).toBeNull();
+});
+
+it('F7: no partner is said without slash forms', async () => {
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  const line = await screen.findByText(he('member.noPartner'));
+  expect(line).toBeTruthy();
+  expect(he('member.noPartner')).not.toContain('/');
+});
+
+it('F10: upcoming rows name the provider, not the member the page is about', async () => {
+  mockApi.appointments.mockResolvedValue(apptPage([appt('a1', '2026-11-03T07:00:00Z')]));
+  await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('manager'));
+  const row = await screen.findByTestId('appt-row-a1');
+  expect(within(row).getByText('Noa')).toBeTruthy();
+  expect(within(row).queryByText('Dana')).toBeNull();
 });

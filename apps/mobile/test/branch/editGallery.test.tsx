@@ -56,6 +56,8 @@ it('move later reorders media_ids', async () => {
     media_ids: ['g-2', 'g-1', 'g-3'],
     expected_version: 1,
   });
+  await screen.findByTestId('success-modal');
+  expect(screen.queryByTestId('gallery-saved')).toBeNull();
 });
 
 it('add is hidden at 8 photos', async () => {

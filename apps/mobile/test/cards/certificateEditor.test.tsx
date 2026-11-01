@@ -136,6 +136,23 @@ it('CERTIFICATE_LIMIT shows its error string and the editor stays open', async (
   expect(onDone).not.toHaveBeenCalled();
 });
 
+it('manager certificate actions stay active and a tap without a reason explains it and sends nothing', async () => {
+  await AsyncStorage.setItem('acting-role', 'manager');
+  const managerMe = { ...memberTrainerMe, branches: [{ ...memberTrainerMe.branches[0]!, staff_roles: ['manager'] }] };
+  mockApi.patchCertificate.mockResolvedValue(staffCard({ version: 3 }));
+  await renderScreen(<CardEditor card={card(3)} mode="manager" />, managerMe);
+  expect(screen.getByTestId('cert-down-c1')).toBeEnabled();
+  expect(screen.getByTestId('cert-add')).toBeEnabled();
+  await press('cert-down-c1');
+  expect(screen.getByText(he('common.reasonRequired'))).toBeTruthy();
+  expect(mockApi.patchCertificate).not.toHaveBeenCalled();
+  await fireEvent.changeText(screen.getByTestId('reason-input'), 'סיבה');
+  expect(screen.queryByText(he('common.reasonRequired'))).toBeNull();
+  await press('cert-down-c1');
+  await waitFor(() => expect(mockApi.patchCertificate).toHaveBeenCalledTimes(1));
+  expect(mockApi.patchCertificate.mock.calls[0][3]).toMatchObject({ reason: 'סיבה' });
+});
+
 it('move up sends position n-1', async () => {
   mockApi.patchCertificate.mockResolvedValue(staffCard({ version: 3 }));
   await renderScreen(<CardEditor card={card(3)} mode="owner" />, memberTrainerMe);

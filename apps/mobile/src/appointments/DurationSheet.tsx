@@ -1,11 +1,13 @@
 import type { Appointment, DurationBody, OverlapConflict } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { Temporal } from 'temporal-polyfill';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { clampMinutes, MAX_MINUTES, MIN_MINUTES, STEP_MINUTES } from '../members/slots';
 import { invalidateMembers } from '../members/queries';
 import { Step } from '../members/SeriesForm';
@@ -42,15 +44,19 @@ export function DurationSheet({
   const api = useApi();
   const qc = useQueryClient();
   const { t } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   const [minutes, setMinutes] = useState(appt.duration_minutes);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string; key: string } | null>(null);
   const trimmed = reason.trim();
   const changed = minutes !== appt.duration_minutes;
-  const base: DurationBody | null = changed && trimmed
+  const base: DurationBody | null = changed
     ? { duration_minutes: minutes, expected_version: appt.version, confirmed: true, reason: trimmed }
     : null;
   const baseKey = JSON.stringify(base);
@@ -79,12 +85,18 @@ export function DurationSheet({
 
   const run = async (token?: string) => {
     if (!base || !role) return;
+    if (!trimmed) {
+      setReasonError(true);
+      reasonRef.current?.focus();
+      return;
+    }
     const done = await submit(token ? { ...base, overlap_confirmation: token } : base);
     if (!done) return;
     await invalidateMembers(qc);
     setOverlap(null);
     setReason('');
     onDone();
+    success(t('feedback.duration'), whenLines(done, { provider: true }));
   };
 
   const close = () => {
@@ -134,7 +146,12 @@ export function DurationSheet({
       <TextField
         label={t('appointments.reason')}
         value={reason}
-        onChangeText={setReason}
+        onChangeText={(v) => {
+          setReason(v);
+          if (v.trim()) setReasonError(false);
+        }}
+        error={reasonError ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         multiline
         testID="duration-reason"

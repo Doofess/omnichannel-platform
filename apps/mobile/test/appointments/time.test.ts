@@ -4,7 +4,6 @@ import { Temporal } from 'temporal-polyfill';
 import {
   addDays,
   dayRange,
-  formatDayHeader,
   formatRange,
   formatTime,
   localDate,
@@ -58,10 +57,7 @@ describe('appointment time helpers (Asia/Jerusalem)', () => {
     expect(todayLocal(Temporal.Instant.from('2026-10-27T22:30:00Z')).toString()).toBe('2026-10-28');
   });
 
-  it('formatDayHeader in Hebrew and English', () => {
-    expect(formatDayHeader(d('2027-03-26'), 'he')).toBe('יום ו׳, 26.3');
-    expect(formatDayHeader(d('2027-03-26'), 'en')).toBe('Fri, 26.3');
-  });
+
 
   it('the appointments sources never use device-zone date APIs', () => {
     const dir = join(__dirname, '..', '..', 'src', 'appointments');

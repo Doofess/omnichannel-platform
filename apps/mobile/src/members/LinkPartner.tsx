@@ -8,6 +8,7 @@ import { useSubmit } from '../appointments/useSubmit';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -27,6 +28,7 @@ export function LinkPartner({ memberId }: { memberId: string }) {
   const qc = useQueryClient();
   const router = useRouter();
   const { t, tAbout } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -80,6 +82,7 @@ export function LinkPartner({ memberId }: { memberId: string }) {
     await invalidateMembers(qc);
     setOpen(false);
     router.back();
+    success(t('feedback.linked', { a: member.display_name, b: picked.display_name }));
   };
   const close = () => {
     reset();

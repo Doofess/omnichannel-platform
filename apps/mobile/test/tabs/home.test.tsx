@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Temporal } from 'temporal-polyfill';
 import Home from '../../src/app/(tabs)/home';
+import { dayRange, todayLocal } from '../../src/appointments/time';
 import { staffCard } from '../cards/fixtures';
 import { appt, apptPage, memberRecord, memberTrainerWithId, memberWithId } from '../appointments/fixtures';
 import { he, renderScreen } from '../screens/helpers';
@@ -31,6 +33,7 @@ beforeEach(() => {
   resetMocks();
   mockApi.appointments.mockResolvedValue(apptPage([appt('a1', '2026-12-01T07:00:00Z', { provider: { staff_id: 's1', display_name: 'Noa', kind: 'trainer' } })]));
   mockApi.member.mockResolvedValue(memberRecord({ credit: { available: 4, expired_unused: 0, override_consumptions: 0 } }));
+  mockApi.calendar.mockResolvedValue([]);
 });
 
 it('member home shows the next appointment and workouts left', async () => {
@@ -71,5 +74,63 @@ it('manager home keeps the desk link and has no next card', async () => {
   await renderScreen(<Home />, withRoles('manager'));
   await screen.findByTestId('desk-approvals-link');
   expect(screen.queryByTestId('next-appointment')).toBeNull();
+  expect(screen.queryByTestId('home-placeholder')).toBeNull();
   await waitFor(() => expect(mockApi.appointments).not.toHaveBeenCalled());
+});
+
+describe('desk Home', () => {
+  let clock: jest.SpyInstance;
+  beforeEach(() => {
+    clock = jest.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-26T06:00:00Z'));
+  });
+  afterEach(() => clock.mockRestore());
+
+  it('lists the branch appointments from a calendar call with no provider', async () => {
+    await asRole('manager');
+    mockApi.calendar.mockResolvedValue([appt('a1', '2026-10-26T08:00:00Z')]);
+    await renderScreen(<Home />, withRoles('manager'));
+    await screen.findByText(he('home.today'));
+    await screen.findByTestId('appt-row-a1');
+    expect(screen.getByText(/Noa/)).toBeTruthy();
+    expect(mockApi.calendar).toHaveBeenCalledWith(PILOT_BRANCH, 'manager', dayRange(todayLocal()));
+  });
+
+  it('opens the detail of a pressed row', async () => {
+    await asRole('receptionist');
+    mockApi.calendar.mockResolvedValue([appt('a1', '2026-10-26T08:00:00Z')]);
+    await renderScreen(<Home />, withRoles('receptionist'));
+    await fireEvent.press(await screen.findByTestId('appt-row-a1'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/appointments/a1', { withAnchor: true });
+  });
+
+  it('routes the three shortcut buttons', async () => {
+    await asRole('manager');
+    await renderScreen(<Home />, withRoles('manager'));
+    await fireEvent.press(await screen.findByTestId('home-book'));
+    expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/appointments/book');
+    await fireEvent.press(screen.getByTestId('home-members'));
+    expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/appointments/members');
+    await fireEvent.press(screen.getByTestId('desk-approvals-link'));
+    expect(mockPush).toHaveBeenLastCalledWith('/desk-approvals');
+  });
+
+  it('says so when the branch has nothing today', async () => {
+    await asRole('manager');
+    await renderScreen(<Home />, withRoles('manager'));
+    expect(await screen.findByText(he('home.todayEmpty'))).toBeTruthy();
+  });
+});
+
+it('a linked member also sees the couples workouts left', async () => {
+  await asRole('member');
+  mockApi.member.mockResolvedValue(
+    memberRecord({
+      credit: { available: 4, expired_unused: 0, override_consumptions: 0 },
+      couples_credit: { available: 2, expired_unused: 0, override_consumptions: 0 },
+      couple_id: 'c1',
+    }),
+  );
+  await renderScreen(<Home />, memberWithId);
+  await screen.findByText(he('appointments.workoutsLeft', { n: 4 }));
+  expect(await screen.findByText(he('member.couplesLeft', { n: 2 }))).toBeTruthy();
 });

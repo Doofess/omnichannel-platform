@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { MemberPage } from '../../src/members/MemberPage';
-import { he, queryClient, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, queryClient, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { apptPage, MEMBER_ID, memberRecord, memberTrainerWithId } from '../appointments/fixtures';
 
@@ -90,9 +90,17 @@ it('the partner note shows for a linked member', async () => {
 it('needs a trainer and a reason, then sends the version and refreshes every member key', async () => {
   mockApi.reassignTrainer.mockResolvedValue({ assignment: {}, member: memberRecord({ version: 2 }) });
   await open();
+  await fireEvent.press(await screen.findByTestId('reassign-confirm'));
+  expect(screen.getByTestId('reassign-pick-error')).toHaveTextContent(he('reassign.pickRequired'));
+  expect(mockApi.reassignTrainer).not.toHaveBeenCalled();
   await fireEvent.press(await screen.findByTestId(`trainer-${NEW}`));
-  expect(screen.getByTestId('reassign-confirm')).toBeDisabled();
+  expect(screen.queryByTestId('reassign-pick-error')).toBeNull();
+  expect(screen.getByTestId('reassign-confirm')).toBeEnabled();
+  await fireEvent.press(screen.getByTestId('reassign-confirm'));
+  expect(screen.getByTestId('reassign-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+  expect(mockApi.reassignTrainer).not.toHaveBeenCalled();
   await fireEvent.changeText(screen.getByTestId('reassign-reason'), 'moved shifts');
+  expect(screen.queryByTestId('reassign-reason-error')).toBeNull();
   const spy = jest.spyOn(queryClient(), 'invalidateQueries');
   await fireEvent.press(screen.getByTestId('reassign-confirm'));
   await waitFor(() =>
@@ -132,4 +140,24 @@ it('VERSION_CONFLICT refetches the member, keeps reason and choice, and resends 
     expected_member_version: 2,
     reason: 'moved shifts',
   });
+});
+
+it('a reassigned trainer closes the sheet, then opens the confirmation window naming the new trainer', async () => {
+  mockApi.reassignTrainer.mockResolvedValue({ assignment: {}, member: memberRecord({ version: 2 }) });
+  await open();
+  await fireEvent.press(await screen.findByTestId(`trainer-${NEW}`));
+  await fireEvent.changeText(screen.getByTestId('reassign-reason'), 'moved shifts');
+  await fireEvent.press(screen.getByTestId('reassign-confirm'));
+  await expectSuccess(he('feedback.reassigned', { name: 'Gil' }));
+  expect(screen.queryByTestId('reassign-sheet')).toBeNull();
+});
+
+it('a refused reassign shows the error banner and no confirmation window', async () => {
+  mockApi.reassignTrainer.mockRejectedValue(new ApiProblem({ status: 409, code: 'VERSION_CONFLICT', message: 'x', currentVersion: 2 }));
+  await open();
+  await fireEvent.press(await screen.findByTestId(`trainer-${NEW}`));
+  await fireEvent.changeText(screen.getByTestId('reassign-reason'), 'moved shifts');
+  await fireEvent.press(screen.getByTestId('reassign-confirm'));
+  await screen.findByTestId('reassign-error');
+  expect(screen.queryByTestId('success-modal')).toBeNull();
 });

@@ -1,10 +1,11 @@
 import type { Member, ReassignBody, ReassignResult } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -34,11 +35,15 @@ export function ReassignSheet({
   const api = useApi();
   const qc = useQueryClient();
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   const [picked, setPicked] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const [pickError, setPickError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const currentId = member.assigned_trainer?.staff_id ?? null;
   const trainers = useTrainers().trainers.filter((p) => p.id !== currentId);
 
@@ -61,13 +66,21 @@ export function ReassignSheet({
 
   const trimmed = reason.trim();
   const confirm = async () => {
-    if (!picked || !trimmed || !role) return;
+    if (!role) return;
+    if (!picked) setPickError(true);
+    if (!trimmed) setReasonError(true);
+    if (!picked || !trimmed) {
+      if (!trimmed) reasonRef.current?.focus();
+      return;
+    }
+    const name = trainers.find((p) => p.id === picked)?.display_name ?? '';
     const done = await submit({ trainer_staff_id: picked, expected_member_version: member.version, reason: trimmed });
     if (!done) return;
     await invalidateMembers(qc);
     setPicked(null);
     setReason('');
     onDone();
+    success(t('feedback.reassigned', { name }));
   };
   const close = () => {
     reset();
@@ -85,15 +98,28 @@ export function ReassignSheet({
             testID={`trainer-${p.id}`}
             label={p.display_name}
             selected={p.id === picked}
-            onPress={() => setPicked(p.id)}
+            onPress={() => {
+              setPicked(p.id);
+              setPickError(false);
+            }}
           />
         ))}
       </View>
+      {pickError ? (
+        <Text variant="danger" testID="reassign-pick-error">
+          {t('reassign.pickRequired')}
+        </Text>
+      ) : null}
       {trainers.length === 0 ? <Text variant="muted">{t('reassign.none')}</Text> : null}
       <TextField
         label={t('appointments.reason')}
         value={reason}
-        onChangeText={setReason}
+        onChangeText={(v) => {
+          setReason(v);
+          if (v.trim()) setReasonError(false);
+        }}
+        error={reasonError ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         multiline
         testID="reassign-reason"
@@ -108,7 +134,6 @@ export function ReassignSheet({
       <Button
         title={t('reassign.confirm')}
         onPress={() => void confirm()}
-        disabled={!picked || !trimmed}
         loading={pending}
         testID="reassign-confirm"
       />

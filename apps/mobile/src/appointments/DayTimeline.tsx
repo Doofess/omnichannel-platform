@@ -38,12 +38,15 @@ export function DayTimeline({
   items,
   onAppt,
   onFree,
+  party = 'member',
 }: {
   day: PlainDate;
   items: LayoutItem[];
   onAppt: (id: string) => void;
   /** Absent when the viewer may not book this provider: free time is still shown, as a label only. */
   onFree?: ((startsAt: string, item: LayoutItem) => void) | undefined;
+  /** Whom a block names: the member (staff) or the provider (a member's own timeline). */
+  party?: 'member' | 'provider';
 }) {
   const { t, lang } = useLocale();
   const { colors } = useTheme();
@@ -69,11 +72,20 @@ export function DayTimeline({
       <View style={[styles.canvas, { height: HEIGHT }]}>
         {hours.map((h) => (
           <View key={h} style={[styles.hourRow, { top: (h - START_HOUR) * PX_PER_HOUR }]} pointerEvents="none">
-            <Text variant="muted" style={styles.hourLabel}>
-              <Ltr>{`${String(h).padStart(2, '0')}:00`}</Ltr>
-            </Text>
+            <View style={styles.labelGap} />
             <View style={[styles.line, { backgroundColor: colors.border }]} />
           </View>
+        ))}
+        {/* outside the 1 dp rows: Android cuts a child at its parent's edge */}
+        {hours.map((h) => (
+          <Text
+            key={h}
+            variant="muted"
+            style={[styles.hourLabel, { top: (h - START_HOUR) * PX_PER_HOUR }]}
+            testID={`hour-label-${h}`}
+          >
+            <Ltr>{`${String(h).padStart(2, '0')}:00`}</Ltr>
+          </Text>
         ))}
         <View style={styles.track}>
           {items.map((item) => {
@@ -116,7 +128,10 @@ export function DayTimeline({
             }
             const a = item.appt!;
             const typeName = lang === 'en' ? (a.type.name_en ?? a.type.name_he) : a.type.name_he;
-            const who = [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ');
+            const who =
+              party === 'provider'
+                ? (a.provider.display_name ?? '')
+                : [a.member.display_name, a.partner_display_name].filter(Boolean).join(' + ');
             const tags = [
               a.status === 'cancelled' ? t('appointments.cancelled') : null,
               a.history ? t('appointments.historyTag') : null,
@@ -152,7 +167,8 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   canvas: { position: 'relative' },
   hourRow: { position: 'absolute', start: 0, end: 0, flexDirection: 'row', alignItems: 'center', height: 1 },
-  hourLabel: { width: LABEL_WIDTH, fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: -8 },
+  labelGap: { width: LABEL_WIDTH },
+  hourLabel: { position: 'absolute', start: 0, width: LABEL_WIDTH, fontSize: 12, lineHeight: 20, textAlign: 'center', marginTop: -10 },
   line: { flex: 1, height: StyleSheet.hairlineWidth },
   track: { position: 'absolute', top: 0, bottom: 0, start: LABEL_WIDTH, end: 0 },
   block: { position: 'absolute', start: 0, end: 0, borderRadius: radius.s, overflow: 'hidden' },

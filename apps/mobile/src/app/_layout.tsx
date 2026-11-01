@@ -12,6 +12,7 @@ import { reloadApp } from '../i18n/reload';
 import { SessionProvider, useActingRole, useMe, useSession } from '../session/SessionProvider';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { Button } from '../ui/Button';
+import { FeedbackProvider } from '../ui/Feedback';
 import { useGlassHeaderOptions } from '../ui/GlassHeader';
 import { Text } from '../ui/Text';
 
@@ -81,8 +82,10 @@ function Shell() {
   return (
     <LocaleProvider me={me.data ?? null}>
       <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-      <AppStack />
-      <GateRedirect />
+      <FeedbackProvider>
+        <AppStack />
+        <GateRedirect />
+      </FeedbackProvider>
     </LocaleProvider>
   );
 }

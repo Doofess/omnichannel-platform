@@ -7,6 +7,7 @@ import { useErrorText } from '../../../auth/errors';
 import { EditShell } from '../../../branch/EditShell';
 import { useBranchSave } from '../../../branch/useBranchSave';
 import { useLocale } from '../../../i18n/LocaleProvider';
+import { useFeedback } from '../../../ui/Feedback';
 import { pickImage } from '../../../media/ports';
 import { LocalMediaError, preparePhoto } from '../../../media/prepare';
 import { uploadMedia } from '../../../media/upload';
@@ -30,6 +31,7 @@ export default function EditGallery() {
 
 function GalleryForm({ info, branchId }: { info: BranchInfo; branchId: string }) {
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const api = useApi();
   const { role } = useActingRole();
@@ -39,7 +41,6 @@ function GalleryForm({ info, branchId }: { info: BranchInfo; branchId: string })
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   // While Storage cannot sign the files the stored gallery is unknown, so nothing may replace it (review focus 3).
   const locked = !info.media_complete;
@@ -77,10 +78,9 @@ function GalleryForm({ info, branchId }: { info: BranchInfo; branchId: string })
     if (!canSave) return;
     setSaving(true);
     setError(null);
-    setSaved(false);
     try {
       await save.saveGallery({ media_ids: ids, expected_version: info.version });
-      setSaved(true);
+      success(t('feedback.saved'));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -93,7 +93,6 @@ function GalleryForm({ info, branchId }: { info: BranchInfo; branchId: string })
       <Text variant="title">{t('branchEdit.gallery')}</Text>
       {locked ? <Banner kind="error" message={t('branch.mediaUnavailable')} /> : null}
       {error ? <Banner kind="error" message={error} testID="gallery-error" /> : null}
-      {saved ? <Banner kind="success" message={t('branchEdit.saved')} testID="gallery-saved" /> : null}
 
       {items.map((item, i) => (
         <View key={item.id} style={styles.item} testID={`gallery-item-${item.id}`}>

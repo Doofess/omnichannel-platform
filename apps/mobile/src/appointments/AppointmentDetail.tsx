@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
+import { useDateText } from '../calendar/dates';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
@@ -15,13 +16,14 @@ import { Text } from '../ui/Text';
 import { CancelSheet } from './CancelSheet';
 import { DurationSheet } from './DurationSheet';
 import { apptKeys, useAppointment } from './queries';
-import { formatDayHeader, formatRange, localDate } from './time';
+import { formatRange, localDate } from './time';
 
 /** One appointment, with only the actions the server allows for this viewer (ruling 11). */
 export function AppointmentDetail({ id }: { id: string }) {
   const api = useApi();
   const router = useRouter();
   const { t, lang } = useLocale();
+  const dates = useDateText();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
@@ -94,7 +96,7 @@ export function AppointmentDetail({ id }: { id: string }) {
         <View style={[styles.bar, { backgroundColor: appt.type.color }]} />
         <View style={styles.headText}>
           <Text variant="title">{typeName}</Text>
-          <Text>{formatDayHeader(localDate(appt.starts_at), lang)}</Text>
+          <Text>{dates.day(localDate(appt.starts_at))}</Text>
           <Text>
             <Ltr>{formatRange(appt.starts_at, appt.ends_at)}</Ltr>
           </Text>

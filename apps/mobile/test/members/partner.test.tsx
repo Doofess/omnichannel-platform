@@ -4,7 +4,7 @@ import { errorMessage } from '@omni/strings';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { LinkPartner } from '../../src/members/LinkPartner';
 import { MemberPage } from '../../src/members/MemberPage';
-import { he, renderScreen } from '../screens/helpers';
+import { expectSuccess, he, renderScreen } from '../screens/helpers';
 import { mockApi, PILOT_BRANCH, resetMocks } from '../screens/mocks';
 import { apptPage, MEMBER_ID, memberRecord, memberTrainerWithId } from '../appointments/fixtures';
 
@@ -156,9 +156,12 @@ describe('unlinking', () => {
     mockApi.unlinkCouple.mockResolvedValue({});
     await open();
     await waitFor(() => expect(mockApi.couple).toHaveBeenCalledWith(PILOT_BRANCH, COUPLE, 'consultant'));
-    expect(screen.getByTestId('unlink-confirm')).toBeDisabled();
-    await fireEvent.changeText(screen.getByTestId('unlink-reason'), 'ended');
     await waitFor(() => expect(screen.getByTestId('unlink-confirm')).toBeEnabled());
+    await fireEvent.press(screen.getByTestId('unlink-confirm'));
+    expect(screen.getByTestId('unlink-reason-error')).toHaveTextContent(he('common.reasonRequired'));
+    expect(mockApi.unlinkCouple).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId('unlink-reason'), 'ended');
+    expect(screen.queryByTestId('unlink-reason-error')).toBeNull();
     await fireEvent.press(screen.getByTestId('unlink-confirm'));
     await waitFor(() =>
       expect(mockApi.unlinkCouple).toHaveBeenCalledWith(
@@ -182,5 +185,28 @@ describe('unlinking', () => {
     await fireEvent.press(screen.getByTestId('unlink-confirm'));
     await screen.findByText(errorMessage('COUPLE_HAS_FUTURE_SESSIONS', { lang: 'he', form: 'slash' }));
     expect(screen.getByTestId('unlink-reason').props.value).toBe('ended');
+  });
+});
+
+describe('confirmation windows', () => {
+  it('linking opens the window with both names', async () => {
+    mockApi.linkCouple.mockResolvedValue({});
+    await renderScreen(<LinkPartner memberId={MEMBER_ID} />, asStaff('consultant'));
+    await fireEvent.press(await screen.findByTestId(`member-${OTHER}`));
+    await fireEvent.press(await screen.findByTestId('link-confirm'));
+    await expectSuccess(he('feedback.linked', { a: 'Dana', b: 'Eli' }));
+  });
+
+  it('unlinking closes the sheet, then opens the window', async () => {
+    mockApi.unlinkCouple.mockResolvedValue({});
+    mockApi.member.mockResolvedValue(memberRecord({ couple_id: COUPLE, partner: { member_id: OTHER, display_name: 'Eli' } }));
+    mockApi.couple.mockResolvedValue({ id: COUPLE, version: 6 });
+    await renderScreen(<MemberPage id={MEMBER_ID} />, asStaff('consultant'));
+    await fireEvent.press(await screen.findByTestId('partner-unlink'));
+    await waitFor(() => expect(screen.getByTestId('unlink-confirm')).toBeEnabled());
+    await fireEvent.changeText(screen.getByTestId('unlink-reason'), 'ended');
+    await fireEvent.press(screen.getByTestId('unlink-confirm'));
+    await expectSuccess(he('feedback.unlinked'));
+    expect(screen.queryByTestId('unlink-sheet')).toBeNull();
   });
 });

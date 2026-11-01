@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '../i18n/LocaleProvider';
 import { useTheme } from '../theme/ThemeProvider';
@@ -19,12 +19,15 @@ export function Sheet({
   title,
   children,
   testID,
+  showClose = true,
 }: {
   visible: boolean;
   onClose: () => void;
   title: string;
   children?: ReactNode;
   testID?: string;
+  /** False leaves the window with the buttons its own content provides. */
+  showClose?: boolean;
 }) {
   const { t } = useLocale();
   const insets = useSafeAreaInsets();
@@ -54,9 +57,10 @@ export function Sheet({
         <View style={styles.window} testID={testID ? `${testID}-panel` : undefined}>
           <Surface style={styles.panel}>
             <View style={styles.header}>
-              <Text variant="title" accessibilityRole="header" style={styles.title}>
+              <Text variant="title" accessibilityRole="header" style={styles.title} testID={testID ? `${testID}-title` : undefined}>
                 {title}
               </Text>
+              {showClose ? (
               <Pressable
                 testID={testID ? `${testID}-close` : undefined}
                 accessibilityRole="button"
@@ -69,8 +73,12 @@ export function Sheet({
                   {'✕'}
                 </Text>
               </Pressable>
+              ) : null}
             </View>
-            {children}
+            <ScrollView testID={testID ? `${testID}-scroll` : undefined} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}
+              showsVerticalScrollIndicator={false}>
+              {children}
+            </ScrollView>
           </Surface>
         </View>
       </KeyboardAvoidingView>
@@ -91,8 +99,9 @@ const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.l },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   window: { width: '100%', maxWidth: 480, maxHeight: '90%', borderRadius: radius.xl, overflow: 'hidden' },
-  panel: { padding: space.l },
+  panel: { padding: space.l, flexShrink: 1 },
   header: { flexDirection: 'row', alignItems: 'center', marginBottom: space.m },
   title: { flex: 1 },
+  content: { gap: space.m },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

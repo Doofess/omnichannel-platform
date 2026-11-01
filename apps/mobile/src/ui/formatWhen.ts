@@ -1,14 +1,11 @@
-/** Day, month and time in branch time (Asia/Jerusalem). Show it inside `<Ltr>`. */
+/** Day and month in words plus the time, in branch time (Asia/Jerusalem): "26 באוקטובר, 16:00". The time is an LTR isolate. */
 export function formatWhen(iso: string, lang: 'he' | 'en'): string {
   try {
-    return new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', {
-      timeZone: 'Asia/Jerusalem',
-      day: '2-digit',
-      month: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(new Date(iso));
+    const d = new Date(iso);
+    const zone = { timeZone: 'Asia/Jerusalem' } as const;
+    const day = new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', { ...zone, day: 'numeric', month: 'long' }).format(d);
+    const time = new Intl.DateTimeFormat('en-GB', { ...zone, hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+    return `${day}, ⁦${time}⁩`;
   } catch {
     return iso;
   }

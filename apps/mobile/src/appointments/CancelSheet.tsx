@@ -1,10 +1,12 @@
 import type { Appointment, CancelBody } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { StyleSheet, Switch, TextInput, View } from 'react-native';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
+import { useWhenLines } from '../appointments/useWhen';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -34,10 +36,14 @@ export function CancelSheet({
   const api = useApi();
   const qc = useQueryClient();
   const { t } = useLocale();
+  const { success } = useFeedback();
+  const whenLines = useWhenLines();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [returnCredit, setReturnCredit] = useState(true);
   const workout = appt.provider.kind === 'trainer';
 
@@ -60,7 +66,12 @@ export function CancelSheet({
 
   const trimmed = reason.trim();
   const confirm = async () => {
-    if (!trimmed || !role) return;
+    if (!role) return;
+    if (!trimmed) {
+      setReasonError(true);
+      reasonRef.current?.focus();
+      return;
+    }
     const body: CancelBody = {
       expected_version: appt.version,
       confirmed: true,
@@ -72,6 +83,7 @@ export function CancelSheet({
     await invalidateBooking(qc);
     setReason('');
     onDone();
+    success(t('feedback.cancelled'), whenLines(done));
   };
   const close = () => {
     reset();
@@ -84,7 +96,12 @@ export function CancelSheet({
       <TextField
         label={t('appointments.reason')}
         value={reason}
-        onChangeText={setReason}
+        onChangeText={(v) => {
+          setReason(v);
+          if (v.trim()) setReasonError(false);
+        }}
+        error={reasonError ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         multiline
         testID="cancel-reason"
@@ -104,7 +121,6 @@ export function CancelSheet({
         title={t('appointments.cancelConfirm')}
         variant="danger"
         onPress={() => void confirm()}
-        disabled={!trimmed}
         loading={pending}
         testID="cancel-confirm"
       />

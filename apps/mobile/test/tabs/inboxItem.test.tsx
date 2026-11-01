@@ -60,13 +60,15 @@ it('tabs: NOT_FOUND shows the no longer exists state', async () => {
   expect(mockApi.markNotificationRead).not.toHaveBeenCalled();
 });
 
-it('tabs: the item date is plain text in branch time, not wrapped in a left-to-right isolate', async () => {
+it('tabs: the item date is in words in branch time, with only the time in a left-to-right isolate', async () => {
   mockApi.notification.mockResolvedValue(note('n1', '2026-10-21T08:00:00Z', '2026-10-21T09:00:00Z'));
   await renderScreen(<InboxItem />, memberMe);
   await screen.findByText('title-n1');
   const shown = screen.getByText(formatWhen('2026-10-21T08:00:00Z', 'he'));
   expect(shown).toBeTruthy();
-  expect(JSON.stringify(shown.props.children)).not.toMatch(/[⁦⁩]/);
+  const text = JSON.stringify(shown.props.children);
+  expect(text).toMatch(/באוקטובר/);
+  expect(text).toContain('\u206611:00\u2069');
 });
 
 it('inbox appointment notification opens the appointment', async () => {

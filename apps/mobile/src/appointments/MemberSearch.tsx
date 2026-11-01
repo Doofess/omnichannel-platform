@@ -93,6 +93,9 @@ export function MemberSearch({
             <View style={styles.side}>
               {reason ? <Text variant="muted">{reason}</Text> : null}
               {m.credit ? <Text variant="muted">{t('appointments.workoutsLeft', { n: m.credit.available })}</Text> : null}
+              {m.couple_id != null && m.couples_credit ? (
+                <Text variant="muted">{t('member.couplesLeft', { n: m.couples_credit.available })}</Text>
+              ) : null}
             </View>
           </Pressable>
         );

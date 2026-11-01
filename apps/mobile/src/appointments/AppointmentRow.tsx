@@ -16,10 +16,13 @@ export function AppointmentRow({
   appt,
   viewer,
   onPress,
+  showProvider = false,
 }: {
   appt: Appointment;
   viewer: 'member' | 'staff';
   onPress: () => void;
+  /** Staff list of several providers: also name the provider. */
+  showProvider?: boolean;
 }) {
   const { t, lang } = useLocale();
   const { colors } = useTheme();
@@ -43,6 +46,9 @@ export function AppointmentRow({
         </Text>
         <Text>{typeName}</Text>
         {who ? <Text variant="muted">{who}</Text> : null}
+        {showProvider && viewer === 'staff' && appt.provider.display_name ? (
+          <Text variant="muted">{appt.provider.display_name}</Text>
+        ) : null}
         {cancelled || appt.history ? (
           <View style={styles.tags}>
             {cancelled ? <Text style={styles.tag}>{t('appointments.cancelled')}</Text> : null}

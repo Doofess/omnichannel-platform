@@ -1,10 +1,12 @@
 import type { Member, UnlinkCoupleBody } from '@omni/api-contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
+import { TextInput } from 'react-native';
 import { useSubmit } from '../appointments/useSubmit';
 import { isApiProblem, useErrorText } from '../auth/errors';
 import { pilotBranchId } from '../env';
 import { useLocale } from '../i18n/LocaleProvider';
+import { useFeedback } from '../ui/Feedback';
 import { useApi } from '../session/api';
 import { useActingRole } from '../session/SessionProvider';
 import { Banner } from '../ui/Banner';
@@ -33,12 +35,15 @@ export function UnlinkSheet({
   const api = useApi();
   const qc = useQueryClient();
   const { t } = useLocale();
+  const { success } = useFeedback();
   const errorText = useErrorText();
   const { role } = useActingRole();
   const branchId = pilotBranchId();
   const coupleId = member.couple_id;
   const couple = useCouple(visible ? coupleId : null);
   const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState(false);
+  const reasonRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const { submit, pending, error, reset } = useSubmit<UnlinkCoupleBody, unknown>(async (body, m) => {
     try {
@@ -69,12 +74,18 @@ export function UnlinkSheet({
   const trimmed = reason.trim();
   const version = couple.data?.version;
   const confirm = async () => {
-    if (!trimmed || version === undefined || !role) return;
+    if (version === undefined || !role) return;
+    if (!trimmed) {
+      setReasonError(true);
+      reasonRef.current?.focus();
+      return;
+    }
     const done = await submit({ reason: trimmed, expected_version: version });
     if (!done) return;
     await invalidateMembers(qc);
     setReason('');
     onDone();
+    success(t('feedback.unlinked'));
   };
   const close = () => {
     reset();
@@ -89,7 +100,12 @@ export function UnlinkSheet({
       <TextField
         label={t('appointments.reason')}
         value={reason}
-        onChangeText={setReason}
+        onChangeText={(v) => {
+          setReason(v);
+          if (v.trim()) setReasonError(false);
+        }}
+        error={reasonError ? t('common.reasonRequired') : undefined}
+        inputRef={reasonRef}
         maxLength={500}
         multiline
         testID="unlink-reason"
@@ -98,7 +114,7 @@ export function UnlinkSheet({
         title={t('unlink.confirm')}
         variant="danger"
         onPress={() => void confirm()}
-        disabled={!trimmed || version === undefined}
+        disabled={version === undefined}
         loading={pending}
         testID="unlink-confirm"
       />
