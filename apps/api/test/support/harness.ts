@@ -5,6 +5,7 @@ import { createJwtVerifier, type SupabaseClaims } from '../../src/auth/jwt.js';
 import { createDb } from '../../src/db/client.js';
 import type { Env } from '../../src/env.js';
 import { ok } from '../../src/http/respond.js';
+import { memoryObjectStore } from '../../src/media/store.js';
 import { FakeCodeSender, type CodeSender } from '../../src/verification/code-sender.js';
 import { owner } from '../../../../tests/integration/db/support/db.js';
 import {
@@ -81,6 +82,7 @@ export const testEnv: Env = {
   // generated per test run; never a committed secret
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
   VERIFY_MODE: 'fake',
+  STORAGE_MODE: 'memory',
   WHATSAPP_GRAPH_VERSION: 'v26.0',
   APPLE_ENABLED: false,
 };
@@ -91,6 +93,7 @@ export const testCodeKey = randomBytes(32);
 /** `fake` is the FakeCodeSender behind `codeSender` unless the caller passes its own. The generator is fixed at 123456. */
 export function testApp(overrides: Partial<AppDeps> = {}) {
   const fake = new FakeCodeSender();
+  const store = memoryObjectStore();
   const codeSender: CodeSender = overrides.codeSender ?? fake;
   const deps: AppDeps = {
     env: testEnv,
@@ -98,6 +101,7 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
     verifyJwt: createJwtVerifier({ issuer: ISSUER, audience: 'authenticated', jwks: localJwks }),
     codeSender,
     codeKey: testCodeKey,
+    store,
     newCode: () => '123456',
     codeIssueFloorMs: 0,
     ...overrides,
@@ -107,5 +111,6 @@ export function testApp(overrides: Partial<AppDeps> = {}) {
   // so they also show that the app-wide guard covers a route added after createApp.
   app.get('/api/v1/branches/:branch_id/whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
   app.get('/api/v1/me/_whoami', (c) => ok(c, { session: c.get('session'), actor: c.get('actor') }));
-  return { app, db: deps.db, deps, codeSender, fake, signToken };
+  // `store` is the in-memory store (the one in deps unless the caller passed its own): tests `put` and `has` on it.
+  return { app, db: deps.db, deps, codeSender, fake, store, signToken };
 }

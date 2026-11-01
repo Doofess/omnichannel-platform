@@ -130,8 +130,8 @@
     },
     {
       "path": "apps/api/src/env.ts",
-      "bytes": 2952,
-      "sha256": "ea88e3f674809e88c4f4b3c844a25cfe21f2f9e2471fd9b8b9ad8cf3e6131fb1"
+      "bytes": 3947,
+      "sha256": "17174ca4cf0881ebcb69d18a4705eaeda06c28650e3b957629e6646e7a86c88e"
     },
     {
       "path": "apps/api/src/http/body.ts",
@@ -150,8 +150,8 @@
     },
     {
       "path": "apps/api/src/index.ts",
-      "bytes": 2198,
-      "sha256": "d31ed007111106fba9c07e222c8f64c8c3aef55e0e1503e819d6798c58d04421"
+      "bytes": 2842,
+      "sha256": "e7026cb201c54a86b6d093af8d48d0b19175e377081e7eb4470dc6caf1c15251"
     },
     {
       "path": "apps/api/src/notify/expo.ts",
@@ -250,8 +250,8 @@
     },
     {
       "path": "apps/api/src/worker/main.ts",
-      "bytes": 8456,
-      "sha256": "3ae831e24d03877aac030ff6f6a14b8842f2e26471e7a0925024b77a6de120b4"
+      "bytes": 9819,
+      "sha256": "635bf46962e3d5665d02c25f36d73f1a16422fd4fd5bcc685beca13ad1e69e5a"
     },
     {
       "path": "apps/api/src/worker/outbox.ts",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 94674,
-      "sha256": "35ad7262aaa09df557fb22befe17154ebd199cdfe118335cc27d6681c024cdad"
+      "bytes": 96606,
+      "sha256": "903d9931b3ea01489f505b13f8466f9f4633840721bf4bf44551e02f62ae72c2"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 20285,
-      "sha256": "fc652a761ab23f2331cde2d8c886162c83dd2fcc7f5c00b71f5e6a5dca81c813"
+      "bytes": 21495,
+      "sha256": "a271d51e1eb3bcc1e62b6f9645db52688123101d7d7447305dc0ce6c98464b6f"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 181744,
-      "sha256": "77fa4602085e0c22ae2a0bb63b8dcfd2ea368c332338586f72b83c641a99ebb5"
+      "bytes": 192259,
+      "sha256": "8ac4476e5af5660c6c1d9d8b6dda2e6cdb2ba4ee3c767d87c4c25fb519d17ff8"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 60325,
-      "sha256": "75e6ce9a4c5eada356d182cf23755270e52b9d1dcc07fc92134fdc848e97be7e"
+      "bytes": 60970,
+      "sha256": "2f2273fcbd81f1ae2ab8a026bd76042e724b0bdaa6f83462e6a42fabf9aae054"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 27730,
-      "sha256": "a5e5b4c4fb35802e9da1dc6b8318311ab12fa24327186d3359ea06d9336ce2bd"
+      "bytes": 28197,
+      "sha256": "bcb405264c601ca898738c92f7103551e3459835a22e4d8aa861d084a2822465"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 34453,
-      "sha256": "66f8e7bf9b6659dd0a2cdff0265d8848b50aef11ad647466e924e7523214f57e"
+      "bytes": 34938,
+      "sha256": "dd1ec426dc03430fca8a61ea2bcc7851a52ef2c80bc96fba7faa36b54327fdfc"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 114387,
-      "sha256": "2ec8e047f4c2a0bd154a2315023f403fd760bba89e5d80de30e6f96f883299ca"
+      "bytes": 118614,
+      "sha256": "6eaffd43a3a180d1b238561d82a9af277a39f8ace11a61671bc7afa350b83e0b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "apps/api/test/env.test.ts",
-      "bytes": 2710,
-      "sha256": "c58bec1c54eef1d810fd3a7d35ddfc5508cec095e2f645b59ba2f2460ea7c52d"
+      "bytes": 4199,
+      "sha256": "6acbedaccd00a3a67da646d9cd20bf5f0aa3b1fbb881e18e21a71d3e5542c02b"
     },
     {
       "path": "apps/api/test/standing-occurrence.test.ts",
@@ -2025,8 +2025,8 @@
     },
     {
       "path": "apps/api/.env.op",
-      "bytes": 601,
-      "sha256": "e9ffdf257f48ad43c6c80de6e9be73d85d8626a41f1aa6463c9a53a89f7ba0eb"
+      "bytes": 785,
+      "sha256": "528eb8aadb14748825203c28ca9833643a7e86f41f0c246d8025c472b293e663"
     },
     {
       "path": "apps/api/src/routes/desk-verification.ts",
@@ -2142,6 +2142,11 @@
       "path": "docs/superpowers/plans/2026-10-24-couples-workouts.md",
       "bytes": 36058,
       "sha256": "4939d46a2fb7b6201a3336b2cf0870a515482f6a77492f9a6841b1e7c7a4e773"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-10-24-profile-cards-branch-page.md",
+      "bytes": 41147,
+      "sha256": "95fc32b392c2841bd5c0e7211c9e4c673cfb349964fc5ca12af5ff1b0576decf"
     }
   ]
 }

@@ -1,0 +1,57 @@
+import { randomUUID } from 'node:crypto';
+import { MEDIA_CONTENT_TYPES, UploadBody } from '@omni/api-contract';
+import { DomainError, checkUploadRequest, type MediaPurpose } from '@omni/booking-domain';
+import { sql } from 'drizzle-orm';
+import { Hono } from 'hono';
+import type { AppDeps, AppEnv } from '../app.js';
+import { jsonObject, parseBody } from '../http/body.js';
+import { runIdempotent } from '../ops/idempotency.js';
+
+// Signed upload URLs for profile and branch-page files (plan 16, Task 3; D229, D230). The route only reserves the file: a
+// pending row and a URL to PUT the bytes to. Nothing is trusted until verifyUpload/attachMedia look at the object.
+
+const BRANCH_PURPOSES: readonly MediaPurpose[] = ['branch_background', 'branch_gallery'];
+const CARD_ROLES = new Set(['trainer', 'consultant', 'manager']);
+
+export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
+
+  routes.post('/branches/:branch_id/media-uploads', async (c) => {
+    const actor = c.get('actor');
+    const raw = await jsonObject(c);
+    // A type outside JPEG, PNG and PDF is a media problem, not a malformed body.
+    const declared = raw['content_type'];
+    if (typeof declared === 'string' && !(MEDIA_CONTENT_TYPES as readonly string[]).includes(declared)) {
+      throw new DomainError('MEDIA_INVALID');
+    }
+    const body = parseBody(raw, UploadBody);
+
+    // Branch page files are the manager's; card files are the trainer's or consultant's own (or a manager's).
+    const allowed = BRANCH_PURPOSES.includes(body.purpose) ? actor.role === 'manager' : CARD_ROLES.has(actor.role);
+    if (!allowed) throw new DomainError('FORBIDDEN');
+    if (!checkUploadRequest(body.purpose, body.content_type, body.byte_size).ok) throw new DomainError('MEDIA_INVALID');
+
+    const orgId = actor.orgId;
+    const branchId = actor.branchId;
+    if (orgId === undefined || branchId === undefined) throw new DomainError('FORBIDDEN');
+
+    return runIdempotent(c, 'media.upload', body, async (tx) => {
+      const writer = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_is_staff(true) as ok`);
+      if (writer[0]?.ok !== true) throw new DomainError('FORBIDDEN');
+
+      const mediaId = randomUUID();
+      const objectPath = `${orgId}/${branchId}/${body.purpose}/${mediaId}`;
+      await tx.execute(sql`
+        insert into app.media_objects
+          (id, organization_id, branch_id, purpose, content_type, declared_byte_size, object_path, state,
+           uploaded_by_account_id)
+        values (${mediaId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${body.purpose}, ${body.content_type},
+                ${body.byte_size}, ${objectPath}, 'pending', ${actor.accountId}::uuid)`);
+      // A store failure aborts the transaction: no row without a URL. The key stays unfinished, so a retry runs again.
+      const signed = await deps.store.signUpload(objectPath);
+      return { status: 201, data: { media_id: mediaId, upload_url: signed.url, expires_at: signed.expiresAt } };
+    });
+  });
+
+  return routes;
+}

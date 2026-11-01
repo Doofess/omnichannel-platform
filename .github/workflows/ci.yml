@@ -29,6 +29,7 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 2.121.0
-      - run: supabase db start
+      # API tests need Auth, Storage and the gateway as well as Postgres (media-store.test.ts).
+      - run: supabase start -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - run: pnpm test:db
       - run: pnpm test:api

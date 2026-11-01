@@ -15,3 +15,4 @@ export * from './availability-edit.js';
 export * from './permissions.js';
 export * from './standing.js';
 export * from './membership.js';
+export * from './profile.js';

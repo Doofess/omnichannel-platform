@@ -676,3 +676,47 @@ Review Focus 3, 4 and 5 tests were added and passed. Eight minors are deferred, 
 **Next:** merge the PR after CI `check`; then D207-D209.
 
 **Branch:** `feat/couples-workouts`, PR to main.
+
+## 2026-10-24 — Claude: plan 16 (profile cards and branch page) written; D228-D231
+
+**Changed:** `docs/superpowers/plans/2026-10-24-profile-cards-branch-page.md` (new), `docs/DECISIONS.md` (D228-D231), `docs/pilot/README.md`, `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D228-D231 are the user's explicit answers on 2026-10-24 to four planning questions (plan 16 = D207+D208 API and storage, screens later; certificates JPEG/PNG/PDF with the preview made on the uploading device; all files in private storage behind short-lived links, the public branch photos included; accept the D207/D208 Claude proposals). The plan's eleven numbered rulings are Claude's, not user-confirmed, and are listed in the plan.
+
+**Verification:** docs only; no code changed. PR #28 (plan 15) confirmed merged on 2026-10-24 19:14 UTC; its worktree and branch were already removed.
+
+**Open:** staging needs a new server-only `STORAGE_SECRET_KEY` (Supabase secret key) in 1Password and Vercel before plan 16 is deployed there.
+
+**Next:** user review of plan 16, then execution.
+
+**Branch:** `feat/profile-cards-branch-page` (worktree C:\dev\omni-wt-plan16), committed, not pushed.
+
+## 2026-10-25 — Claude: plan 16 (profile cards and branch page) built
+
+**Changed:** code: migrations `20261025000300_media_cards_branch_info.sql` and `20261025000400_public_branch_info_version.sql` (bucket `media`, `media_objects`, `staff_cards`, `staff_certificates`, `branch_profiles`, public `SECURITY DEFINER` functions), booking-domain profile rules, API routes `media.ts`, `cards.ts`, `branch-info.ts` with the media store, the worker cleanup step and the `STORAGE_MODE`/`STORAGE_SECRET_KEY` settings, and the api-contract `profiles.ts`. Docs: `docs/pilot/DATA_MODEL_AND_API.md` (§2.2 tables, new §5.8, five codes in §6), `docs/INFRASTRUCTURE.md`, `docs/pilot/LAUNCH_READINESS.md` (item 6), `docs/STATUS.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** D228-D231 are the user's answers of 2026-10-24; the implementation rulings are Claude's, not user-confirmed, and are listed in the PR.
+
+**Verification:** full gate exit 0 at 20b20e5 (typecheck, domain 313, db 861, api 1128 + 3 skipped, mobile 131, hooks fail 0).
+
+**Open:** `STORAGE_SECRET_KEY` must be created in 1Password (Projects vault) and in staging's Vercel env before deploying; the phone and Windows screens need their own plan; the final whole-branch review is pending; map links, file previews and image moderation need on-device checks (LAUNCH_READINESS item 6).
+
+**Next:** final whole-branch review, then the PR.
+
+**Branch:** `feat/profile-cards-branch-page`, committed, not pushed.
+
+## 2026-10-25 — Claude: plan 16 final review and fixes
+
+**Changed:** `apps/api/src/ops/idempotency.ts` (optional `render` after commit and on replay), `apps/api/src/media/{sign,store}.ts`, `apps/api/src/cards/*`, `apps/api/src/branch-info/*`, `apps/api/src/routes/{cards,branch-info}.ts`, `apps/api/src/{env,index}.ts`, `apps/api/src/worker/main.ts`, `apps/api/.env.op`, tests, `docs/INFRASTRUCTURE.md`, `docs/pilot/DATA_MODEL_AND_API.md`, `FILE_MANIFEST.json`.
+
+**Decision source:** fixes for an Opus whole-branch review (0 Critical, 3 Important, 7 Minor; all five Review Focus items held). Claude's rulings and the deferred minors are listed in the plan 16 PR body.
+
+**Fixes:** reads render without images when Storage fails (no more 503 for the page text); writes store the unsigned read model and sign after commit (no Storage call under a row lock, fresh links on replay); `STORAGE_MODE` defaults to `disabled` so the API starts without `STORAGE_SECRET_KEY` (pages without images, uploads 503); `.env.op` gets `STORAGE_MODE=supabase` only with the key reference.
+
+**Verification:** full gate exit 0 at 0313459: typecheck, domain 313, db 861, api 1139 + 3 skipped, mobile 131, hooks 191 fail 0. Targeted api suites 179/179 rerun by Claude.
+
+**Open:** 1Password item for `STORAGE_SECRET_KEY`, then `.env.op` reference and Vercel staging `STORAGE_MODE=supabase` + key (operator); phone/Windows screens plan (D228); D209.
+
+**Next:** PR with auto-merge; after merge remove worktree C:\dev\omni-wt-plan16 and the branch.
+
+**Branch:** `feat/profile-cards-branch-page`, pushed for the PR.

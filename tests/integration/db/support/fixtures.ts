@@ -608,3 +608,50 @@ export async function seedVerifiedActor(phone: string = randomPhone()): Promise<
   const sessionId = await seedSession(accountId);
   return { accountId, sessionId, role: 'account', phone };
 }
+
+export type MediaPurposeName =
+  | 'staff_photo'
+  | 'staff_background'
+  | 'certificate_file'
+  | 'certificate_preview'
+  | 'branch_background'
+  | 'branch_gallery';
+
+/**
+ * A media_objects row (plan 16). `state` defaults to `attached` (with a byte size); `pending` leaves it unset.
+ * `uploadedBy` is the uploading account (a fresh one when omitted). Inserted as the owner.
+ */
+export async function seedMedia(
+  b: Branch,
+  purpose: MediaPurposeName,
+  opts: {
+    state?: 'pending' | 'attached' | 'retired';
+    uploadedBy?: string;
+    contentType?: 'image/jpeg' | 'image/png' | 'application/pdf';
+    bytes?: number;
+  } = {},
+): Promise<{ id: string; objectPath: string; accountId: string }> {
+  const id = randomUUID();
+  const state = opts.state ?? 'attached';
+  const accountId = opts.uploadedBy ?? (await seedAccount());
+  const objectPath = `${b.orgId}/${b.branchId}/${purpose}/${id}`;
+  const bytes = opts.bytes ?? 1000;
+  const contentType = opts.contentType ?? (purpose === 'certificate_file' ? 'application/pdf' : 'image/png');
+  await owner`
+    insert into app.media_objects
+      (id, organization_id, branch_id, purpose, content_type, declared_byte_size, byte_size, object_path, state,
+       uploaded_by_account_id, attached_at, retired_at)
+    values (${id}, ${b.orgId}, ${b.branchId}, ${purpose}, ${contentType}, ${bytes},
+            ${state === 'pending' ? null : bytes}, ${objectPath}, ${state}, ${accountId},
+            ${state === 'pending' ? null : new Date()}, ${state === 'retired' ? new Date() : null})`;
+  return { id, objectPath, accountId };
+}
+
+/** A branch_profiles row with both addresses, no coordinates and no media (inserted as the owner). */
+export async function seedBranchProfile(b: Branch): Promise<string> {
+  const id = randomUUID();
+  await owner`
+    insert into app.branch_profiles (id, organization_id, branch_id, address_he, address_en)
+    values (${id}, ${b.orgId}, ${b.branchId}, 'רחוב הבדיקה 1, תל אביב', '1 Test Street, Tel Aviv')`;
+  return id;
+}

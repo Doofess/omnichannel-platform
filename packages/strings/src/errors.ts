@@ -20,6 +20,8 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   ACTING_ROLE_REQUIRED: g('בחר תפקיד פעיל כדי להמשיך.', 'בחרי תפקיד פעיל כדי להמשיך.', 'בחר/י תפקיד פעיל כדי להמשיך.'),
   INVALID_CURSOR: 'לא הצלחנו לטעון את המשך הרשימה. אפשר לרענן ולנסות שוב.',
   TIME_RANGE_INVALID: 'טווח התאריכים אינו תקין.',
+  MEDIA_INVALID: 'הקובץ לא התקבל. צריך קובץ JPEG או PNG (בתעודה גם PDF) שלא חורג מהגודל המותר.',
+  LINK_INVALID: 'הקישור אינו תקין עבור הרשת שנבחרה.',
   UNAUTHENTICATED: g('צריך להיכנס מחדש.', 'צריך להיכנס מחדש.', 'צריך להיכנס מחדש.'),
   SESSION_REVOKED: g('נותקת מהחשבון. היכנס שוב.', 'נותקת מהחשבון. היכנסי שוב.', 'נותקת מהחשבון. היכנס/י שוב.'),
   AUTH_FLOW_FAILED: g('הכניסה נכשלה. נסה שוב.', 'הכניסה נכשלה. נסי שוב.', 'הכניסה נכשלה. נסה/י שוב.'),
@@ -53,6 +55,8 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   MEMBER_ALREADY_LINKED: 'המנוי כבר מקושר לבן/בת זוג.',
   COUPLE_TRAINER_MISMATCH: 'בני הזוג צריכים להיות משויכים לאותו מאמן.',
   COUPLE_HAS_FUTURE_SESSIONS: 'אי אפשר לבטל את הקישור כשיש אימונים זוגיים עתידיים.',
+  MEDIA_NOT_UPLOADED: 'הקובץ עדיין לא הועלה. כדאי להמתין לסיום ההעלאה ולנסות שוב.',
+  CERTIFICATE_LIMIT: 'אפשר לצרף עד 12 תעודות.',
   APPOINTMENT_IN_PAST: 'התור כבר עבר.',
   APPOINTMENT_CANCELLED: 'התור בוטל.',
   PERIOD_EXISTS: 'התקופה כבר קיימת.',
@@ -91,6 +95,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   CODE_UNAVAILABLE: g('לא הצלחנו לשלוח קוד בוואטסאפ כרגע. נסה שוב בעוד רגע.', 'לא הצלחנו לשלוח קוד בוואטסאפ כרגע. נסי שוב בעוד רגע.', 'לא הצלחנו לשלוח קוד בוואטסאפ כרגע. נסה/י שוב בעוד רגע.'),
   CONFIGURATION_INCOMPLETE: 'ההגדרות של השירות אינן מלאות.',
   NOTICE_NOT_CONFIGURED: 'ההודעה מראש עדיין לא הוגדרה.',
+  STORAGE_UNAVAILABLE: 'לא הצלחנו לטפל בקובץ כרגע. כדאי לנסות שוב בעוד רגע.',
 };
 
 export const enErrors: Record<ErrorCode, string> = {
@@ -105,6 +110,8 @@ export const enErrors: Record<ErrorCode, string> = {
   ACTING_ROLE_REQUIRED: 'Choose which role you are acting as.',
   INVALID_CURSOR: 'The list could not be continued. Refresh and try again.',
   TIME_RANGE_INVALID: 'The date range is not valid.',
+  MEDIA_INVALID: 'The file was not accepted. Use a JPEG or PNG file (a PDF is also allowed for certificates) within the size limit.',
+  LINK_INVALID: 'The link is not valid for the selected network.',
   UNAUTHENTICATED: 'Please sign in again.',
   SESSION_REVOKED: 'Your session ended. Please sign in again.',
   AUTH_FLOW_FAILED: 'Sign-in failed. Please try again.',
@@ -138,6 +145,8 @@ export const enErrors: Record<ErrorCode, string> = {
   MEMBER_ALREADY_LINKED: 'This member is already linked to a partner.',
   COUPLE_TRAINER_MISMATCH: 'Both partners must have the same trainer.',
   COUPLE_HAS_FUTURE_SESSIONS: 'The link cannot be removed while future couples workouts are booked.',
+  MEDIA_NOT_UPLOADED: 'The file has not finished uploading. Wait for the upload to finish and try again.',
+  CERTIFICATE_LIMIT: 'A card can hold up to 12 certificates.',
   APPOINTMENT_IN_PAST: 'This appointment is already in the past.',
   APPOINTMENT_CANCELLED: 'This appointment was cancelled.',
   PERIOD_EXISTS: 'The period already exists.',
@@ -176,4 +185,5 @@ export const enErrors: Record<ErrorCode, string> = {
   CODE_UNAVAILABLE: 'We cannot send a WhatsApp code right now. Try again in a moment.',
   CONFIGURATION_INCOMPLETE: 'The service configuration is incomplete.',
   NOTICE_NOT_CONFIGURED: 'Advance notice has not been configured yet.',
+  STORAGE_UNAVAILABLE: 'We could not handle the file right now. Please try again in a moment.',
 };

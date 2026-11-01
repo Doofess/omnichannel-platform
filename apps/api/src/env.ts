@@ -30,6 +30,11 @@ const EnvSchema = z
     WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v26.0'),
     // Set by Vercel on every deployment; the dev code sender must never run there.
     VERCEL_ENV: z.string().optional(),
+    // Private object storage for profile and branch-page files (plan 16). `memory` is for tests, refused on Vercel.
+    // `disabled` (the default when unset) lets the API boot without Storage: pages render without images and uploads answer 503.
+    STORAGE_MODE: z.enum(['supabase', 'memory', 'disabled']).default('disabled'),
+    // Server-only Supabase secret key (never sent to a client). Required when STORAGE_MODE=supabase.
+    STORAGE_SECRET_KEY: z.string().optional(),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
@@ -56,6 +61,16 @@ const EnvSchema = z
     }
     if (e.VERIFY_MODE === 'dev' && e.VERCEL_ENV !== undefined && e.VERCEL_ENV !== '') {
       ctx.addIssue({ code: 'custom', path: ['VERIFY_MODE'], message: 'VERIFY_MODE=dev is refused on a Vercel deployment' });
+    }
+    if (e.STORAGE_MODE === 'supabase' && (e.STORAGE_SECRET_KEY === undefined || e.STORAGE_SECRET_KEY === '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STORAGE_SECRET_KEY'],
+        message: 'STORAGE_SECRET_KEY is required when STORAGE_MODE=supabase',
+      });
+    }
+    if (e.STORAGE_MODE === 'memory' && e.VERCEL_ENV !== undefined && e.VERCEL_ENV !== '') {
+      ctx.addIssue({ code: 'custom', path: ['STORAGE_MODE'], message: 'STORAGE_MODE=memory is refused on a Vercel deployment' });
     }
   })
   .transform((e) => ({
