@@ -23,9 +23,9 @@ async function lockState(tx: Tx, memberId: string): Promise<State> {
   return rows[0];
 }
 
-type Who = { org: string; branch: string; staffId: string };
+export type Who = { org: string; branch: string; staffId: string };
 
-async function whoIs(tx: Tx, actor: ActorContext, permission: Permission): Promise<Who> {
+export async function whoIs(tx: Tx, actor: ActorContext, permission: Permission): Promise<Who> {
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined || !hasPermission(actor.role, permission)) throw new DomainError('FORBIDDEN');
@@ -34,7 +34,7 @@ async function whoIs(tx: Tx, actor: ActorContext, permission: Permission): Promi
   return { org, branch, staffId: viewer.staffId };
 }
 
-async function audit(
+export async function audit(
   tx: Tx,
   actor: ActorContext,
   who: Who,

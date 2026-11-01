@@ -11,6 +11,7 @@ const g = (masculine: string, feminine: string, slash: string): Record<Form, str
 export const heErrors: Record<ErrorCode, HeEntry> = {
   INVALID_REQUEST: 'הבקשה אינה תקינה.',
   PHONE_INVALID: g('מספר הטלפון אינו תקין. בדוק אותו ונסה שוב.', 'מספר הטלפון אינו תקין. בדקי אותו ונסי שוב.', 'מספר הטלפון אינו תקין. בדוק/י אותו ונסה/י שוב.'),
+  CLIENT_NUMBER_INVALID: g('מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק אותו ונסה שוב.', 'מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדקי אותו ונסי שוב.', 'מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק/י אותו ונסה/י שוב.'),
   TYPE_INVALID: 'סוג התור אינו תקין.',
   WINDOW_INVALID: 'טווח הזמן אינו תקין.',
   INVALID_LOCAL_TIME: 'השעה שנבחרה אינה תקינה בתאריך הזה בגלל מעבר שעון.',
@@ -38,6 +39,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   ADMISSION_REQUIRED: g('המספר שלך עדיין לא רשום בסניף. פנה לקבלה.', 'המספר שלך עדיין לא רשום בסניף. פני לקבלה.', 'המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה.'),
   ADMISSION_REVOKED: g('הגישה שלך לסניף הוסרה. פנה לקבלה.', 'הגישה שלך לסניף הוסרה. פני לקבלה.', 'הגישה שלך לסניף הוסרה. פנה/י לקבלה.'),
   NOT_FOUND: 'הפריט לא נמצא.',
+  CLIENT_NUMBER_TAKEN: 'מספר הלקוח הזה כבר שייך ללקוח אחר.',
   PHONE_ALREADY_REGISTERED: 'המספר הזה כבר רשום.',
   PHONE_ALREADY_BOUND: 'המספר הזה כבר מקושר לחשבון אחר.',
   PHONE_CHANGE_NOT_ALLOWED: g('לא ניתן להחליף מספר כרגע. פנה לקבלה.', 'לא ניתן להחליף מספר כרגע. פני לקבלה.', 'לא ניתן להחליף מספר כרגע. פנה/י לקבלה.'),
@@ -108,6 +110,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
 export const enErrors: Record<ErrorCode, string> = {
   INVALID_REQUEST: 'The request is not valid.',
   PHONE_INVALID: 'The phone number is not valid. Check it and try again.',
+  CLIENT_NUMBER_INVALID: 'The client number must be 4 or 5 digits. Check it and try again.',
   TYPE_INVALID: 'The appointment type is not valid.',
   WINDOW_INVALID: 'The time range is not valid.',
   INVALID_LOCAL_TIME: 'That time is not valid on this date because of the clock change.',
@@ -135,6 +138,7 @@ export const enErrors: Record<ErrorCode, string> = {
   ADMISSION_REQUIRED: 'Your number is not registered at the branch yet. Please contact reception.',
   ADMISSION_REVOKED: 'Your access to the branch was removed. Please contact reception.',
   NOT_FOUND: 'Not found.',
+  CLIENT_NUMBER_TAKEN: 'This client number already belongs to another member.',
   PHONE_ALREADY_REGISTERED: 'This number is already registered.',
   PHONE_ALREADY_BOUND: 'This number is already linked to another account.',
   PHONE_CHANGE_NOT_ALLOWED: 'The number cannot be changed right now. Please contact reception.',

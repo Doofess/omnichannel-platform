@@ -5634,6 +5634,9 @@
           "phone_e164": {
             "type": "string"
           },
+          "client_number": {
+            "type": "string"
+          },
           "active": {
             "type": "boolean"
           },

@@ -1,5 +1,6 @@
 import {
   ActivityBody,
+  CLIENT_NUMBER,
   CreatePackageBody,
   ExtendExpiryBody,
   MemberListQuery,
@@ -10,6 +11,7 @@ import {
   ReassignConsultantBody,
   RegisterMemberBody,
   RevokeBody,
+  UpdateClientNumberBody,
 } from '@omni/api-contract';
 import { DomainError, PILOT_TIME_ZONE, localDateOf, STAFF_ROLES, type Permission } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
@@ -21,6 +23,7 @@ import { UUID, idParam, jsonObject, parseBody, parseQuery, stringField } from '.
 import { ok, okList } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { listAssignments, reassignTrainer } from '../members/assignments.js';
+import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
@@ -55,8 +58,10 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
       // `position` is a plain substring test, so % and _ in the search text are literal.
       if (query.search !== undefined && query.search !== '') {
         const term = query.search;
+        // An all-digit term also matches the client number by prefix (D286). It is digits only, so it holds no LIKE wildcard.
+        const byNumber = /^[0-9]+$/.test(term) ? sql` or cn.client_number like ${term + '%'}` : sql``;
         where.push(
-          sql`(position(lower(${term}::text) in lower(c.display_name)) > 0 or starts_with(m.phone_e164, ${term}::text))`,
+          sql`(position(lower(${term}::text) in lower(c.display_name)) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber})`,
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);
@@ -87,8 +92,10 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const actor = c.get('actor');
     if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
     const raw = await jsonObject(c);
-    // By hand first: a malformed number is PHONE_INVALID, before the rest of the body is looked at.
+    // By hand first: a malformed phone is PHONE_INVALID, then a malformed client number CLIENT_NUMBER_INVALID, before
+    // the rest of the body is looked at. A missing or non-text number is INVALID_REQUEST (stringField).
     if (!PHONE_E164.test(stringField(raw, 'phone_e164'))) throw new DomainError('PHONE_INVALID');
+    if (!CLIENT_NUMBER.test(stringField(raw, 'client_number'))) throw new DomainError('CLIENT_NUMBER_INVALID');
     const body = parseBody(raw, RegisterMemberBody);
     return runIdempotent(c, 'member.register', body, async (tx) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
@@ -117,6 +124,22 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const now = nowOf(deps);
     const result = await withActor(deps.db, actor, (tx) => listCredits(tx, actor, id, after, limit));
     return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  // Whatever the body says (D305): the branch manager, vice manager, area manager and chain admin change a client number.
+  routes.patch('/branches/:branch_id/members/:id/client-number', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    requirePermission(actor.role, 'members.edit_client_number');
+    const raw = await jsonObject(c);
+    // By hand first, as at registration: a malformed number is CLIENT_NUMBER_INVALID, not a field error.
+    if (!CLIENT_NUMBER.test(stringField(raw, 'client_number'))) throw new DomainError('CLIENT_NUMBER_INVALID');
+    const body = parseBody(raw, UpdateClientNumberBody);
+    return runIdempotent(c, 'member.client_number', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await updateClientNumber(tx, actor, id, body, operationId, today) };
+    });
   });
 
   routes.post('/branches/:branch_id/members/:id/packages', async (c) => {

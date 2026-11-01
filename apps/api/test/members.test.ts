@@ -46,6 +46,10 @@ function expectProblem(res: Res, status: number, code: string): void {
   expect(res.body['code']).toBe(code);
 }
 
+/** A fresh 5-digit client number for each registration (D286); the world's organization is private to this file. */
+let numbers = 30000;
+const num = (): string => String(numbers++);
+
 const register = (world: BookingWorld, actor: Actor, role: string, body: Record<string, unknown>) =>
   send(world, 'POST', actor, role, 'members', body);
 const list = (world: BookingWorld, actor: Actor, role: string, query = '') =>
@@ -64,7 +68,7 @@ describe('register', () => {
   it('each staff role (trainer, consultant, receptionist, manager) registers a phone: 201, inactive, not bookable, registered (D094, D220)', async () => {
     for (const [role, actor] of staff()) {
       const phone = randomPhone();
-      const res = await register(w, actor, role, { display_name: `  New ${role}  `, phone_e164: phone, form_of_address: 'feminine' });
+      const res = await register(w, actor, role, { display_name: `  New ${role}  `, client_number: num(), phone_e164: phone, form_of_address: 'feminine' });
       expect(res.status, JSON.stringify(res.body)).toBe(201);
       const m = res.body['data'];
       expect(m).toMatchObject({
@@ -98,21 +102,21 @@ describe('register', () => {
   });
 
   it('a member acting role is refused', async () => {
-    const res = await register(w, w.mA, 'member', { display_name: 'Nope', phone_e164: randomPhone() });
+    const res = await register(w, w.mA, 'member', { display_name: 'Nope', client_number: num(), phone_e164: randomPhone() });
     expect(res.status).toBe(403);
     expect(['STAFF_GRANT_REQUIRED', 'FORBIDDEN']).toContain(res.body['code']);
   });
 
   it('a malformed phone is PHONE_INVALID', async () => {
     for (const phone of ['0501234567', '+0123456789', 'abc', '+972']) {
-      expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: 'X', phone_e164: phone }), 400, 'PHONE_INVALID');
+      expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: 'X', client_number: num(), phone_e164: phone }), 400, 'PHONE_INVALID');
     }
   });
 
   it('a blank name or an unknown field is INVALID_REQUEST', async () => {
-    expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: '   ', phone_e164: randomPhone() }), 400, 'INVALID_REQUEST');
+    expectProblem(await register(w, w.receptionist, 'receptionist', { display_name: '   ', client_number: num(), phone_e164: randomPhone() }), 400, 'INVALID_REQUEST');
     expectProblem(
-      await register(w, w.receptionist, 'receptionist', { display_name: 'X', phone_e164: randomPhone(), active: true }),
+      await register(w, w.receptionist, 'receptionist', { display_name: 'X', client_number: num(), phone_e164: randomPhone(), active: true }),
       400,
       'INVALID_REQUEST',
     );
@@ -120,9 +124,9 @@ describe('register', () => {
 
   it('the same phone twice is PHONE_ALREADY_REGISTERED (also for a trainer who cannot see the first member)', async () => {
     const phone = randomPhone();
-    expect((await register(w, w.receptionist, 'receptionist', { display_name: 'First', phone_e164: phone })).status).toBe(201);
-    expectProblem(await register(w, w.manager, 'manager', { display_name: 'Second dup', phone_e164: phone }), 409, 'PHONE_ALREADY_REGISTERED');
-    expectProblem(await register(w, w.trainerB, 'trainer', { display_name: 'Third dup', phone_e164: phone }), 409, 'PHONE_ALREADY_REGISTERED');
+    expect((await register(w, w.receptionist, 'receptionist', { display_name: 'First', client_number: num(), phone_e164: phone })).status).toBe(201);
+    expectProblem(await register(w, w.manager, 'manager', { display_name: 'Second dup', client_number: num(), phone_e164: phone }), 409, 'PHONE_ALREADY_REGISTERED');
+    expectProblem(await register(w, w.trainerB, 'trainer', { display_name: 'Third dup', client_number: num(), phone_e164: phone }), 409, 'PHONE_ALREADY_REGISTERED');
     const n = (await owner`select count(*)::int as n from app.member_records where branch_id = ${w.b.branchId} and phone_e164 = ${phone}`)[0]!['n'];
     expect(n).toBe(1);
     // the losing attempts left no customer behind
@@ -134,8 +138,8 @@ describe('register', () => {
     for (let i = 0; i < 3; i++) {
       const phone = randomPhone();
       const [a, b] = await Promise.all([
-        register(w, w.receptionist, 'receptionist', { display_name: 'Race A', phone_e164: phone }),
-        register(w, w.manager, 'manager', { display_name: 'Race B', phone_e164: phone }),
+        register(w, w.receptionist, 'receptionist', { display_name: 'Race A', client_number: num(), phone_e164: phone }),
+        register(w, w.manager, 'manager', { display_name: 'Race B', client_number: num(), phone_e164: phone }),
       ]);
       const statuses = [a.status, b.status].sort();
       expect(statuses, JSON.stringify([a.body, b.body])).toEqual([201, 409]);
@@ -146,6 +150,7 @@ describe('register', () => {
   it('replaying one Idempotency-Key returns the stored 201 without a second member', async () => {
     const phone = randomPhone();
     const key = randomUUID();
+    const replayNumber = num();
     const go = async () =>
       app.request(`/api/v1/branches/${w.b.branchId}/members`, {
         method: 'POST',
@@ -155,7 +160,7 @@ describe('register', () => {
           'content-type': 'application/json',
           'idempotency-key': key,
         },
-        body: JSON.stringify({ display_name: 'Replay', phone_e164: phone }),
+        body: JSON.stringify({ display_name: 'Replay', client_number: replayNumber, phone_e164: phone }),
       });
     const first = await go();
     const second = await go();

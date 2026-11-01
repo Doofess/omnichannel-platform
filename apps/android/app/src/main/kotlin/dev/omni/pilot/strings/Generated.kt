@@ -1869,6 +1869,7 @@ internal object ErrorsEn {
     private fun part0(): Map<String, String> = mapOf(
         "INVALID_REQUEST" to "The request is not valid.",
         "PHONE_INVALID" to "The phone number is not valid. Check it and try again.",
+        "CLIENT_NUMBER_INVALID" to "The client number must be 4 or 5 digits. Check it and try again.",
         "TYPE_INVALID" to "The appointment type is not valid.",
         "WINDOW_INVALID" to "The time range is not valid.",
         "INVALID_LOCAL_TIME" to "That time is not valid on this date because of the clock change.",
@@ -1896,6 +1897,7 @@ internal object ErrorsEn {
         "ADMISSION_REQUIRED" to "Your number is not registered at the branch yet. Please contact reception.",
         "ADMISSION_REVOKED" to "Your access to the branch was removed. Please contact reception.",
         "NOT_FOUND" to "Not found.",
+        "CLIENT_NUMBER_TAKEN" to "This client number already belongs to another member.",
         "PHONE_ALREADY_REGISTERED" to "This number is already registered.",
         "PHONE_ALREADY_BOUND" to "This number is already linked to another account.",
         "PHONE_CHANGE_NOT_ALLOWED" to "The number cannot be changed right now. Please contact reception.",
@@ -1945,11 +1947,11 @@ internal object ErrorsEn {
         "NO_CREDIT" to "No workouts left. Please contact reception.",
         "PACKAGE_EXPIRED" to "The package has expired, so no new booking can be made.",
         "PARTNER_PACKAGE_EXPIRED" to "Your partner's couples package has expired, so no new couples workout can be booked.",
-        "EXPIRY_NOT_EXTENDED" to "The package expiry was not extended.",
-        "PERIOD_UNPUBLISHED" to "Availability for this period has not been published yet.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "EXPIRY_NOT_EXTENDED" to "The package expiry was not extended.",
+        "PERIOD_UNPUBLISHED" to "Availability for this period has not been published yet.",
         "OUTSIDE_AVAILABILITY" to "This time is outside the provider's availability.",
         "NOTICE_TOO_SHORT" to "This time is too soon. Advance notice is required.",
         "NOTICE_OUT_OF_RANGE" to "Advance notice must be between 6 and 36 hours.",
@@ -1973,6 +1975,7 @@ internal object ErrorsHe {
     private fun part0(): Map<String, HeEntry> = mapOf(
         "INVALID_REQUEST" to HeEntry.Plain("הבקשה אינה תקינה."),
         "PHONE_INVALID" to HeEntry.Forms("מספר הטלפון אינו תקין. בדוק אותו ונסה שוב.", "מספר הטלפון אינו תקין. בדקי אותו ונסי שוב.", "מספר הטלפון אינו תקין. בדוק/י אותו ונסה/י שוב."),
+        "CLIENT_NUMBER_INVALID" to HeEntry.Forms("מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק אותו ונסה שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדקי אותו ונסי שוב.", "מספר הלקוח צריך להיות בן 4 או 5 ספרות. בדוק/י אותו ונסה/י שוב."),
         "TYPE_INVALID" to HeEntry.Plain("סוג התור אינו תקין."),
         "WINDOW_INVALID" to HeEntry.Plain("טווח הזמן אינו תקין."),
         "INVALID_LOCAL_TIME" to HeEntry.Plain("השעה שנבחרה אינה תקינה בתאריך הזה בגלל מעבר שעון."),
@@ -2000,6 +2003,7 @@ internal object ErrorsHe {
         "ADMISSION_REQUIRED" to HeEntry.Forms("המספר שלך עדיין לא רשום בסניף. פנה לקבלה.", "המספר שלך עדיין לא רשום בסניף. פני לקבלה.", "המספר שלך עדיין לא רשום בסניף. פנה/י לקבלה."),
         "ADMISSION_REVOKED" to HeEntry.Forms("הגישה שלך לסניף הוסרה. פנה לקבלה.", "הגישה שלך לסניף הוסרה. פני לקבלה.", "הגישה שלך לסניף הוסרה. פנה/י לקבלה."),
         "NOT_FOUND" to HeEntry.Plain("הפריט לא נמצא."),
+        "CLIENT_NUMBER_TAKEN" to HeEntry.Plain("מספר הלקוח הזה כבר שייך ללקוח אחר."),
         "PHONE_ALREADY_REGISTERED" to HeEntry.Plain("המספר הזה כבר רשום."),
         "PHONE_ALREADY_BOUND" to HeEntry.Plain("המספר הזה כבר מקושר לחשבון אחר."),
         "PHONE_CHANGE_NOT_ALLOWED" to HeEntry.Forms("לא ניתן להחליף מספר כרגע. פנה לקבלה.", "לא ניתן להחליף מספר כרגע. פני לקבלה.", "לא ניתן להחליף מספר כרגע. פנה/י לקבלה."),
@@ -2049,11 +2053,11 @@ internal object ErrorsHe {
         "NO_CREDIT" to HeEntry.Forms("לא נשארו אימונים בחבילה. פנה לקבלה.", "לא נשארו אימונים בחבילה. פני לקבלה.", "לא נשארו אימונים בחבילה. פנה/י לקבלה."),
         "PACKAGE_EXPIRED" to HeEntry.Plain("תוקף החבילה פג, ולכן אי אפשר לקבוע אימון חדש."),
         "PARTNER_PACKAGE_EXPIRED" to HeEntry.Plain("תוקף החבילה הזוגית של בן/בת הזוג פג, ולכן אי אפשר לקבוע אימון זוגי חדש."),
-        "EXPIRY_NOT_EXTENDED" to HeEntry.Plain("תוקף החבילה לא הוארך."),
-        "PERIOD_UNPUBLISHED" to HeEntry.Plain("הזמינות לתקופה הזו עדיין לא פורסמה."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "EXPIRY_NOT_EXTENDED" to HeEntry.Plain("תוקף החבילה לא הוארך."),
+        "PERIOD_UNPUBLISHED" to HeEntry.Plain("הזמינות לתקופה הזו עדיין לא פורסמה."),
         "OUTSIDE_AVAILABILITY" to HeEntry.Plain("המועד הזה מחוץ לשעות הזמינות."),
         "NOTICE_TOO_SHORT" to HeEntry.Plain("המועד קרוב מדי. נדרשת הודעה מראש."),
         "NOTICE_OUT_OF_RANGE" to HeEntry.Plain("ההודעה מראש חייבת להיות בין 6 ל-36 שעות."),

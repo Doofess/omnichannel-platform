@@ -60,10 +60,20 @@ export async function seedAccount(): Promise<string> {
   return id;
 }
 
-/** A customer plus its member record in the branch (active unless `active: false`). */
+let clientNumberCounter = 0;
+
+/**
+ * The next synthetic client number (D305: 4 or 5 digits), 10000-99999 in turn, so numbers never collide inside one
+ * organization (a test file seeds far fewer than 90000 customers per organization).
+ */
+export function nextClientNumber(): string {
+  return String(10000 + (clientNumberCounter++ % 90000));
+}
+
+/** A customer, its client number and its member record in the branch (active unless `active: false`). */
 export async function seedMember(
   b: Branch,
-  opts: { active?: boolean; phone?: string } = {},
+  opts: { active?: boolean; phone?: string; clientNumber?: string } = {},
 ): Promise<{ customerId: string; memberId: string }> {
   const customerId = randomUUID();
   const memberId = randomUUID();
@@ -72,6 +82,9 @@ export async function seedMember(
     await tx`
       insert into app.customers (id, organization_id, display_name)
       values (${customerId}, ${b.orgId}, ${'member-' + customerId})`;
+    await tx`
+      insert into app.customer_numbers (organization_id, customer_id, client_number)
+      values (${b.orgId}, ${customerId}, ${opts.clientNumber ?? nextClientNumber()})`;
     await tx`
       insert into app.member_records
         (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state)

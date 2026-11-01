@@ -22,6 +22,7 @@ import {
   bookTrainerSession,
   insertAppointment,
   managerActor,
+  nextClientNumber,
   seedAccount,
   seedBranch,
   seedBranchIn,
@@ -419,10 +420,14 @@ describe('no context', () => {
       asApiRaw((tx) => tx`insert into app.organizations (name) values ('no-context-org')`),
       '42501',
     );
+    // the number goes in the same transaction, so the refusal is the customers policy and not the missing number
     await expectSqlState(
-      asApiRaw(
-        (tx) => tx`insert into app.customers (organization_id, display_name) values (${w.b.orgId}, 'no-context')`,
-      ),
+      asApiRaw(async (tx) => {
+        const id = randomUUID();
+        await tx`insert into app.customers (id, organization_id, display_name) values (${id}, ${w.b.orgId}, 'no-context')`;
+        await tx`insert into app.customer_numbers (organization_id, customer_id, client_number)
+                 values (${w.b.orgId}, ${id}, ${nextClientNumber()})`;
+      }),
       '42501',
     );
     const r = await asApiRaw((tx) => tx`update app.customers set display_name = 'hijacked' where organization_id = ${w.b.orgId}`);
@@ -454,7 +459,12 @@ describe('tenant isolation', () => {
 
     // writes: another tenant's id is rejected on insert and invisible to update
     await expectSqlState(
-      asApi(a.ctx, (tx) => tx`insert into app.customers (organization_id, display_name) values (${b.b.orgId}, 'x')`),
+      asApi(a.ctx, async (tx) => {
+        const id = randomUUID();
+        await tx`insert into app.customers (id, organization_id, display_name) values (${id}, ${b.b.orgId}, 'x')`;
+        await tx`insert into app.customer_numbers (organization_id, customer_id, client_number)
+                 values (${b.b.orgId}, ${id}, ${nextClientNumber()})`;
+      }),
       '42501',
     );
     await expectSqlState(
