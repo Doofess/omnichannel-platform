@@ -27,10 +27,13 @@ export type CreateCoupleRequestBody = z.output<typeof CreateCoupleRequestBody>;
 export const WithdrawCoupleRequestBody = z.strictObject({ expected_version: z.number().int().min(1) });
 export type WithdrawCoupleRequestBody = z.output<typeof WithdrawCoupleRequestBody>;
 
+/** What a member's answer to a link request can be. */
+export const CoupleRequestAnswer = z.enum(['confirm', 'decline']);
+
 /** A receptionist or a manager records a member's answer given at the desk (D201). */
 export const DeskAnswerCoupleRequestBody = z.strictObject({
   member_id: z.guid(),
-  answer: z.enum(['confirm', 'decline']),
+  answer: CoupleRequestAnswer,
 });
 export type DeskAnswerCoupleRequestBody = z.output<typeof DeskAnswerCoupleRequestBody>;
 

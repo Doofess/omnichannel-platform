@@ -14,6 +14,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -62,13 +66,24 @@ class MembersViewModelTest {
         assertTrue(fake.requestsTo("GET", "/branches/b1/me/card").isEmpty())
     }
 
-    @Test fun `typing waits 300 ms and sends search`() = runBlocking {
+    @Test fun `typing waits 300 ms of test time and sends only the last search`() = runTest {
         fake.on("GET", members, page(emptyList()))
         val v = vm(ActingRole.manager, debounceMs = 300)
-        val t0 = System.currentTimeMillis()
-        v.search("da")
-        assertTrue(System.currentTimeMillis() - t0 >= 290)
+        val first = launch { v.search("d") }
+        runCurrent()
+        advanceTimeBy(200)
+        // A newer key before the pause is over supersedes the first call, and restarts the pause.
+        val second = launch { v.search("da") }
+        runCurrent()
+        advanceTimeBy(299)
+        runCurrent()
+        assertTrue("nothing is sent before the pause ends", asked().isEmpty())
+        advanceTimeBy(1)
+        runCurrent()
+        first.join()
+        second.join()
         assertEquals("da", asked().single()["search"])
+        assertEquals(500L, currentTime)
     }
 
     @Test fun `a member change refreshes the list`() = runBlocking {

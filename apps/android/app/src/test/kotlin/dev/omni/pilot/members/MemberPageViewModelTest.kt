@@ -12,7 +12,7 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -101,19 +101,19 @@ class MemberPageViewModelTest {
         val job = launch(Dispatchers.Default) { v.watch() }
         try {
             awaitUntil { MemberChanges.subscribers.value > 0 }
-            // Only the other member's event: a reload, if the filter let it through, lands well within the pause.
+            // The collector takes events in order. The other member's event comes first and this member's after it: if the
+            // filter let the first through, its reload would be the page's second read and this member's the third.
             MemberChanges.changed("m2")
-            delay(500)
-            assertEquals("another member's change reads nothing", 1, fake.requestsTo("GET", memberPath).size)
-            assertEquals(1, fake.requestsTo("GET", appointments).size)
-            // The same collector still hears this member.
             MemberChanges.changed("m1")
-            awaitUntil { fake.requestsTo("GET", appointments).size == 2 }
-            delay(200)
+            awaitUntil { fake.requestsTo("GET", appointments).size == 2 && fake.requestsTo("GET", memberPath).size == 2 }
+            // A second event for this member is a marker: its reload starts only after the first one has ended, so by the
+            // time it is in, a reload from the other member's event could no longer be on its way.
+            MemberChanges.changed("m1")
+            awaitUntil { fake.requestsTo("GET", appointments).size >= 3 }
         } finally {
             job.cancel()
         }
-        assertEquals(2, fake.requestsTo("GET", memberPath).size)
+        assertEquals("the first read and one reload for each event of this member", 3, fake.requestsTo("GET", memberPath).size)
     }
 
     @Test fun `returning from a booking reloads upcoming`() = runBlocking {
@@ -149,5 +149,47 @@ class MemberPageViewModelTest {
         v.load()
         assertNull(v.state.value.error)
         assertEquals("m1", v.state.value.member?.id)
+    }
+
+    @Test fun `reload says whether it read the page, and a call a newer one replaced did not`() = runBlocking {
+        program()
+        val v = vm()
+        assertTrue(v.reload())
+        fake.on("GET", memberPath, Answer.problem(500, "INTERNAL"))
+        assertEquals(false, v.reload())
+        program()
+        val hold = fake.hold("GET", memberPath)
+        val first = async(Dispatchers.Default) { v.reload() }
+        awaitUntil { hold.isReached }
+        // A newer reload starts while the first waits on its read: the first no longer owns the page.
+        val second = async(Dispatchers.Default) { v.reload() }
+        awaitUntil { fake.requestsTo("GET", memberPath).size >= 4 }
+        hold.release()
+        assertEquals(false, first.await())
+        assertTrue(second.await())
+    }
+
+    @Test fun `a window whose conflict reload failed is blocked until the page is read again`() = runBlocking {
+        program()
+        val v = vm()
+        v.load()
+        v.openAddPackage("counselling")
+        val model = (v.packageWindow.value as PackageWindow.Add).model
+        val post = "/branches/b1/members/m1/packages"
+        fake.on("POST", post, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok("""{"package":${MemberPageFixtures.packageJson(kind = "counselling")},"member":${MemberPageFixtures.json()}}"""))
+        fake.on("GET", memberPath, Answer.problem(500, "INTERNAL"))
+        model.setCount("2")
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", post).size)
+        // The page could not be read: the next press tries that again and sends nothing.
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", post).size)
+        assertNotNull(model.state.value.error)
+        program()
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", post).size)
+        // Read again: the window sends the reloaded version.
+        assertTrue(model.confirm())
+        assertEquals(2, fake.requestsTo("POST", post).size)
     }
 }

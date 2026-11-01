@@ -7,6 +7,7 @@ import dev.omni.pilot.api.myColours
 import dev.omni.pilot.api.setTypeColour
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.onboarding.errorRef
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -25,6 +26,8 @@ data class ColoursState(
     val open: TypeColour? = null,
     val busy: Boolean = false,
     val error: String? = null,
+    /** The last read of the list failed (the list on show, if any, is from an earlier read); Retry reads it again. */
+    val readFailed: Boolean = false,
 )
 
 /**
@@ -36,14 +39,17 @@ class AppointmentColoursViewModel(private val api: ApiClient, private val scope:
     val state: StateFlow<ColoursState> = _state.asStateFlow()
     private val out = Mutex()
 
+    /** Picks sent or queued: [ColoursState.busy] is true until the last one is over, not between two queued ones. */
+    private val pending = AtomicInteger()
+
     suspend fun load() {
         try {
             val types = api.myColours().types
-            _state.update { it.copy(loaded = true, types = types, error = null) }
+            _state.update { it.copy(loaded = true, types = types, error = null, readFailed = false) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.update { it.copy(error = errorRef(e)) }
+            _state.update { it.copy(error = errorRef(e), readFailed = true) }
         }
     }
 
@@ -58,21 +64,25 @@ class AppointmentColoursViewModel(private val api: ApiClient, private val scope:
         val typeId = _state.value.open?.appointment_type_id
         close()
         if (typeId == null) return null
+        pending.incrementAndGet()
+        _state.update { it.copy(busy = true) }
         return scope.launch {
-            // A pick while one is out waits its turn, so the last pick is the one the server ends on.
-            out.withLock {
-                _state.update { it.copy(busy = true, error = null) }
-                try {
-                    api.setTypeColour(typeId, key)
-                    load()
-                    AppointmentChanges.changedAll()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _state.update { it.copy(error = errorRef(e)) }
-                } finally {
-                    _state.update { it.copy(busy = false) }
+            try {
+                // A pick while one is out waits its turn, so the last pick is the one the server ends on.
+                out.withLock {
+                    _state.update { it.copy(error = null) }
+                    try {
+                        api.setTypeColour(typeId, key)
+                        load()
+                        AppointmentChanges.changedAll()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _state.update { it.copy(error = errorRef(e)) }
+                    }
                 }
+            } finally {
+                if (pending.decrementAndGet() == 0) _state.update { it.copy(busy = false) }
             }
         }
     }

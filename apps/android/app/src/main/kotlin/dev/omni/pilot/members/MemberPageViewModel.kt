@@ -96,9 +96,10 @@ class MemberPageViewModel(
     private val gen = AtomicInteger()
 
     // What the last good read saw: a write announced since (while this page was not listening) makes [load] read again.
-    private var readOk = false
-    private var seenMembers = 0L
-    private var seenAppointments = 0L
+    // A reload also runs on the app scope (after a conflict), so these are not main-only.
+    @Volatile private var readOk = false
+    @Volatile private var seenMembers = 0L
+    @Volatile private var seenAppointments = 0L
 
     /**
      * Reads the page once. A later call (the page is composed again, on a rotation or on the return from a booking) reads
@@ -109,8 +110,11 @@ class MemberPageViewModel(
         reload()
     }
 
-    /** Reads the member, then the packages, then the upcoming appointments. The newest call wins. */
-    suspend fun reload() {
+    /**
+     * Reads the member, then the packages, then the upcoming appointments. The newest call wins. True when this call read
+     * fresh data and showed it; false when the read failed or a newer call took over (that one shows the page or its error).
+     */
+    suspend fun reload(): Boolean {
         val mine = gen.incrementAndGet()
         // The counts before the reads: a write that lands during them is read again next time.
         val members = MemberChanges.version.value
@@ -125,7 +129,7 @@ class MemberPageViewModel(
             ).data
             val gates = memberGates(role, member, own)
             val standing = if (gates.canStand) readStanding(member) else null
-            if (mine != gen.get()) return
+            if (mine != gen.get()) return false
             _state.update {
                 MemberPageState(
                     member = member, ownStaffId = own, gates = gates,
@@ -135,12 +139,14 @@ class MemberPageViewModel(
             readOk = true
             seenMembers = members
             seenAppointments = appointments
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (mine != gen.get()) return
+            if (mine != gen.get()) return false
             readOk = false
             _state.update { it.copy(loading = false, error = errorRef(e)) }
+            return false
         }
     }
 
@@ -198,7 +204,7 @@ class MemberPageViewModel(
             }
         }
         if (_window.value != null) return
-        val model = AddPackageModel(api, acting, scope, { _state.value.member ?: member }, kind, trainers, { reload() }, today = today())
+        val model = AddPackageModel(api, acting, scope, { _state.value.member ?: member }, kind, trainers, ::reload, today = today())
         failure?.let(model::showError)
         _window.value = PackageWindow.Add(model)
     }
@@ -206,7 +212,7 @@ class MemberPageViewModel(
     /** Opens the extend-expiry window for the package [packageId] of this page's list. */
     fun openExtendExpiry(packageId: String) {
         if (_window.value != null) return
-        val model = ExtendExpiryModel(api, acting, scope, memberId, { _state.value.packages?.firstOrNull { it.id == packageId } }, { reload() })
+        val model = ExtendExpiryModel(api, acting, scope, memberId, { _state.value.packages?.firstOrNull { it.id == packageId } }, ::reload)
         if (model.gone) return
         _window.value = PackageWindow.Extend(model)
     }
@@ -217,7 +223,7 @@ class MemberPageViewModel(
         val member = _state.value.member ?: return
         val (providers, failure) = readProviders("trainer")
         if (_window.value != null) return
-        val model = ReassignModel(api, acting, scope, { _state.value.member ?: member }, providers, { reload() })
+        val model = ReassignModel(api, acting, scope, { _state.value.member ?: member }, providers, ::reload, readProviders = { providersOf("trainer") })
         failure?.let(model::showError)
         _window.value = PackageWindow.Reassign(model)
     }
@@ -228,7 +234,7 @@ class MemberPageViewModel(
         val member = _state.value.member ?: return
         val (providers, failure) = readProviders("consultant")
         if (_window.value != null) return
-        val model = ConsultantModel(api, acting, scope, { _state.value.member ?: member }, providers, { reload() })
+        val model = ConsultantModel(api, acting, scope, { _state.value.member ?: member }, providers, ::reload, readProviders = { providersOf("consultant") })
         failure?.let(model::showError)
         _window.value = PackageWindow.Consultant(model)
     }
@@ -238,7 +244,7 @@ class MemberPageViewModel(
         if (_window.value != null) return
         val member = _state.value.member ?: return
         if (member.open_couple_request == null) return
-        _window.value = PackageWindow.Answer(RequestAnswerModel(api, acting, scope, { _state.value.member ?: member }, action, { reload() }))
+        _window.value = PackageWindow.Answer(RequestAnswerModel(api, acting, scope, { _state.value.member ?: member }, action, ::reload))
     }
 
     /** Opens the unlink window. The couple is read by the window itself, for its version. */
@@ -246,21 +252,23 @@ class MemberPageViewModel(
         if (_window.value != null) return
         val member = _state.value.member ?: return
         if (member.couple_id == null) return
-        _window.value = PackageWindow.Unlink(UnlinkModel(api, acting, scope, { _state.value.member ?: member }, { reload() }))
+        _window.value = PackageWindow.Unlink(UnlinkModel(api, acting, scope, { _state.value.member ?: member }, ::reload))
     }
 
     /** Opens the stop window for the active series [seriesId] of this page's list. */
     fun openStop(seriesId: String) {
         if (_window.value != null) return
         val profileId = _state.value.standing?.profileId ?: return
-        val model = StopSeriesModel(api, acting, scope, profileId, { _state.value.standing?.series?.firstOrNull { it.id == seriesId } }, { reload() })
+        val model = StopSeriesModel(api, acting, scope, profileId, { _state.value.standing?.series?.firstOrNull { it.id == seriesId } }, ::reload)
         if (model.gone) return
         _window.value = PackageWindow.Stop(model)
     }
 
+    private suspend fun providersOf(kind: String): List<Provider> = api.providers(acting.branchId, role, kind = kind)
+
     private suspend fun readProviders(kind: String): Pair<List<Provider>, String?> =
         try {
-            api.providers(acting.branchId, role, kind = kind) to null
+            providersOf(kind) to null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

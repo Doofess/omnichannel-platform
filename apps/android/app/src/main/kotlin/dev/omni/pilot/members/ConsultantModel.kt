@@ -21,14 +21,18 @@ class ConsultantModel(
     private val acting: ActingContext,
     scope: CoroutineScope,
     member: () -> Member,
-    private val providers: List<Provider>,
-    onConflict: suspend () -> Unit,
+    providers: List<Provider>,
+    onConflict: suspend () -> Boolean,
     newKey: () -> String = defaultKey,
-) : AssignModel(scope, member, onConflict, newKey) {
+    readProviders: (suspend () -> List<Provider>)? = null,
+) : AssignModel(scope, member, providers, onConflict, newKey, readProviders) {
     val consultants: List<Provider>
         get() = candidates(providers, ProviderProviderProfileKind.CONSULTANT, member().assigned_consultant?.staff_id)
 
     override val choices: List<Provider> get() = consultants
+
+    /** A first assignment is a choice; with one assigned it is a change (Expo's sheet always says change, `ConsultantSheet.tsx:83`). */
+    val titleKey: String get() = if (member().assigned_consultant == null) K.BOOKING_CHOOSE_CONSULTANT else K.CONSULTANT_ACTION
 
     override suspend fun send(current: Member, staffId: String, reason: String, key: String) {
         api.reassignConsultant(

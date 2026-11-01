@@ -33,4 +33,19 @@ class FeedbackTest {
         rule.setOmni(Lang.en) { FeedbackHost() }
         rule.onNodeWithTag("feedback").assertTextContains("Couples workouts left: 4", substring = true)
     }
+
+    @Test fun `the same note again within four seconds restarts the timer`() {
+        rule.mainClock.autoAdvance = false
+        rule.setOmni(Lang.en) { FeedbackHost() }
+        Feedback.show(K.MEMBER_COUPLES_LEFT, mapOf("n" to 4))
+        rule.mainClock.advanceTimeBy(3_000)
+        rule.waitForIdle()
+        Feedback.show(K.MEMBER_COUPLES_LEFT, mapOf("n" to 4))
+        rule.mainClock.advanceTimeBy(3_000)
+        rule.waitForIdle()
+        rule.onNodeWithTag("feedback").assertExists()
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.waitForIdle()
+        rule.onNodeWithTag("feedback").assertDoesNotExist()
+    }
 }

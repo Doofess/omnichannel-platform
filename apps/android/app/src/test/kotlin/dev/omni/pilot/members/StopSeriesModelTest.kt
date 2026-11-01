@@ -32,7 +32,7 @@ class StopSeriesModelTest {
     private var current: StandingSeries? = StandingFixtures.series()
     private var conflicts = 0
 
-    private fun model(role: ActingRole = ActingRole.trainer, onConflict: suspend () -> Unit = { conflicts++ }) =
+    private fun model(role: ActingRole = ActingRole.trainer, onConflict: suspend () -> Boolean = { conflicts++; true }) =
         StopSeriesModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "p-s1", { current }, onConflict)
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", stopPath)[i].body).jsonObject
@@ -73,6 +73,7 @@ class StopSeriesModelTest {
         val m = model(ActingRole.manager) {
             conflicts++
             current = StandingFixtures.series(StandingFixtures.seriesJson(version = 4))
+            true
         }
         m.setReason("Moved")
         assertFalse(m.confirm())
@@ -117,11 +118,10 @@ class StopSeriesModelTest {
 
     @Test fun `the stop summary says one session cancelled`() = runBlocking {
         val he = StringContext(Lang.he, Form.slash)
-        fun result(cancelled: List<String>?) = StandingFixtures.written(cancelled = cancelled).let {
-            dev.omni.pilot.api.OmniJson.json.decodeFromString(
-                dev.omni.pilot.api.model.SeriesWriteResult.serializer(),
-                (it as FakeAnswer.Reply).body.substringAfter("\"data\":").substringBeforeLast(",\"request_id\""),
-            )
+        // The envelope is parsed as JSON, so a reordered or extra envelope field cannot break the helper.
+        fun result(cancelled: List<String>?): dev.omni.pilot.api.model.SeriesWriteResult {
+            val envelope = Json.parseToJsonElement((StandingFixtures.written(cancelled = cancelled) as FakeAnswer.Reply).body).jsonObject
+            return dev.omni.pilot.api.OmniJson.json.decodeFromJsonElement(dev.omni.pilot.api.model.SeriesWriteResult.serializer(), envelope.getValue("data"))
         }
         assertEquals(hebrew(K.STANDING_SUMMARY_CANCELLED_ONE), Standing.cancelledLine(result(listOf("a1")), he))
         assertEquals(hebrew(K.STANDING_SUMMARY_CANCELLED, "n" to 2), Standing.cancelledLine(result(listOf("a1", "a2")), he))

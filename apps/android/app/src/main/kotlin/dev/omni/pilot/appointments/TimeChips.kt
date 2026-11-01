@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,12 +56,20 @@ fun TimeChips(
                 color = if (on) c.accent else c.bg,
                 border = BorderStroke(2.dp, if (on) c.text else c.border),
             ) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                // The Surface lays its child out at the chip's minimum size; the column centres its text inside that.
+                Column(
+                    Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(
                         (if (on) "✓ " else "") + JerusalemTime.formatTime(s.starts_at),
                         color = fg,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                        style = TextStyle(textDirection = TextDirection.Ltr),
+                        style = TextStyle(
+                            textDirection = TextDirection.Ltr,
+                            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+                        ),
                     )
                     if (draft) Text(str(K.APPOINTMENTS_DRAFT_TAG), color = fg, fontSize = 12.sp)
                 }

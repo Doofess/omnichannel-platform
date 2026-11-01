@@ -26,6 +26,7 @@ import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -298,6 +299,23 @@ class StaffCalendarViewModelTest {
         assertEquals(availabilityCalls + 1, fake.requestsTo("GET", availability).size)
     }
 
+    @Test fun `refresh in the week view makes the day view read only the free times`() = runBlocking {
+        serve()
+        val vm = vm()
+        vm.start()
+        vm.select(wed)
+        vm.setView(CalendarView.week)
+        AppointmentChanges.changed("a2")
+        vm.refresh()
+        val calendarCalls = fake.requestsTo("GET", calendar).size
+        val availabilityCalls = fake.requestsTo("GET", availability).size
+        vm.setView(CalendarView.day)
+        // The week's calendar was just read by the refresh, so the day view reuses it; only the free times were stale.
+        assertEquals(calendarCalls, fake.requestsTo("GET", calendar).size)
+        assertEquals(availabilityCalls + 1, fake.requestsTo("GET", availability).size)
+        assertEquals(1, vm.state.value.free.size)
+    }
+
     @Test fun `start after a change refreshes`() = runBlocking {
         serve()
         val vm = vm()
@@ -331,5 +349,39 @@ class StaffCalendarViewModelTest {
         val total = fake.requests.size
         vm.start()
         assertEquals(total, fake.requests.size)
+    }
+
+    @Test fun `a grid made stale by a write keeps its appointments until the read returns`() = runBlocking {
+        serve()
+        val vm = vm()
+        vm.start()
+        vm.setView(CalendarView.week)
+        assertEquals(listOf("a1"), vm.state.value.appts.map { it.id })
+        // A write heard in the list drops the week cache; the week comes back on show with its last appointments.
+        vm.setView(CalendarView.list)
+        AppointmentChanges.changed("a2")
+        vm.refresh()
+        val hold = fake.hold("GET", calendar)
+        val back = async(Dispatchers.Default) { vm.setView(CalendarView.week) }
+        awaitUntil { hold.isReached }
+        assertEquals("not a blank grid while the read is out", listOf("a1"), vm.state.value.appts.map { it.id })
+        hold.release()
+        back.await()
+        assertEquals(listOf("a1"), vm.state.value.appts.map { it.id })
+    }
+
+    @Test fun `a real period change still empties the grid until the read returns`() = runBlocking {
+        serve()
+        val vm = vm()
+        vm.start()
+        vm.setView(CalendarView.week)
+        assertEquals(1, vm.state.value.appts.size)
+        val hold = fake.hold("GET", calendar)
+        val next = async(Dispatchers.Default) { vm.next() }
+        awaitUntil { hold.isReached }
+        assertTrue("another week does not show this week", vm.state.value.appts.isEmpty())
+        hold.release()
+        next.await()
+        assertEquals(1, vm.state.value.appts.size)
     }
 }

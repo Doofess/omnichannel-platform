@@ -1,8 +1,11 @@
 package dev.omni.pilot.appointments.staff
 
+import org.robolectric.shadows.ShadowDialog
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -242,6 +246,21 @@ class BookingScreenTest {
         rule.onNodeWithTag("book-sessions-left").assertTextEquals(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 2))
     }
 
+    @Test fun `the confirm summary of a couples booking names both members`() {
+        serveCouples(linked)
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") && exists("book-type-t3") }
+        rule.onNodeWithTag("book-type-t3").performClick()
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
+        rule.onNodeWithTag("time-$mon9").performScrollTo().performClick()
+        rule.onNodeWithTag("book-open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("book-summary") }
+        rule.onNodeWithTag("book-summary").assertTextContains("Dana + Eli", substring = true)
+    }
+
     @Test fun `going back to the solo type restores the dropped member and removes the line`() {
         serveCouples(unlinked, linked)
         val vm = manager()
@@ -275,6 +294,10 @@ class BookingScreenTest {
         rule.waitUntil(5_000) { exists("book-consultant-required") }
         rule.onNodeWithTag("book-choose-consultant").performClick()
         rule.waitUntil(5_000) { exists("consultant-dialog") }
+        // A first assignment is a choice, not a change (Expo always says "change", ConsultantSheet.tsx:83).
+        val inDialog = hasAnyAncestor(hasTestTag("consultant-dialog"))
+        assertTrue(rule.onAllNodes(hasText(hebrew(K.BOOKING_CHOOSE_CONSULTANT)) and inDialog).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodes(hasText(hebrew(K.CONSULTANT_ACTION)) and inDialog).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun `no banner when the member has a consultant`() {
@@ -285,5 +308,28 @@ class BookingScreenTest {
         rule.onNodeWithTag("member-m1").performClick()
         rule.waitUntil(5_000) { exists("member-picked") }
         assertTrue(!exists("book-consultant-required"))
+    }
+
+    @Test fun `Back while the booking is out does not close the window`() {
+        serveLists()
+        fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start(mon9)))))
+        fake.on("POST", "/branches/b1/appointments", Answer.problem(409, "SLOT_GONE"))
+        val hold = fake.hold("POST", "/branches/b1/appointments")
+        val vm = manager()
+        rule.setOmni { BookingScreen(vm, onDone = {}) }
+        rule.waitUntil(5_000) { exists("member-m1") }
+        rule.onNodeWithTag("member-m1").performClick()
+        rule.waitUntil(5_000) { exists("member-picked") && exists("time-$mon9") }
+        rule.onNodeWithTag("time-$mon9").performClick()
+        rule.onNodeWithTag("book-open").performClick()
+        rule.waitUntil(5_000) { exists("book-dialog") }
+        rule.onNodeWithTag("book-confirm").performClick()
+        rule.waitUntil(5_000) { hold.isReached }
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitForIdle()
+        assertTrue("the window stays while the write is out", exists("book-dialog"))
+        hold.release()
+        rule.waitUntil(5_000) { !exists("book-dialog") }
     }
 }

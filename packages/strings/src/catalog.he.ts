@@ -357,6 +357,7 @@ export const he: Record<StringKey, HeEntry> = {
   'package.kind.personal': 'אימונים אישיים',
   'package.kind.couples': 'אימוני זוגות',
   'package.kind.counselling': 'ייעוץ כושר',
+  'package.kind.other': 'חבילות אחרות',
   'packages.left': 'נשארו {n}',
   'packages.expiredUnused': '{n} שתוקפם פג ולא נוצלו',
   'packages.row': '{used} מתוך {count} נוצלו · בתוקף עד {date}',
@@ -458,6 +459,12 @@ export const he: Record<StringKey, HeEntry> = {
     'אין הרשאה לתורים קבועים של המתאמנת הזאת.',
     'אין הרשאה לתורים קבועים של המתאמן/ת.',
   ), // about the member
+  'standing.noProfile': g(
+    'למאמן של המתאמן אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע.',
+    'למאמן של המתאמנת אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע.',
+    'למאמן של המתאמן/ת אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע.',
+  ), // about the member
+  'standing.gone': 'התור הקבוע הזה כבר לא זמין.',
   'standing.slotMinutes': '{n} דקות',
   'standing.skipped': 'דולג על {date}: {reason}',
   'standing.skip.MEMBER_OVERLAP': g(

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.MemberCoupleRequest
 import dev.omni.pilot.calendar.JerusalemTime
@@ -96,7 +97,7 @@ private fun CoupleRequestCard(
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Box(Modifier.width(6.dp).fillMaxHeight().background(c.accent))
             Column(Modifier.weight(1f).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(str(K.COUPLE_CARD_TITLE), color = c.text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(str(K.COUPLE_CARD_TITLE), color = c.text, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
                 Text(str(K.COUPLE_CARD_BODY, "name" to request.partner_name), color = c.text)
                 if (expires != null) {
                     MutedText(str(K.COUPLE_CARD_EXPIRES, "date" to longDate(expires)), Modifier.testTag("couple-request-${request.id}-expires"))

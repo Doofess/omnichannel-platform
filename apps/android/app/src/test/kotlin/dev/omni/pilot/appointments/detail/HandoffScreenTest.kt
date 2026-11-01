@@ -1,12 +1,28 @@
 package dev.omni.pilot.appointments.detail
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import dev.omni.pilot.shell.popEntry
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.NavHost
+import org.robolectric.shadows.ShadowDialog
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
@@ -20,6 +36,8 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.FeedbackHost
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,6 +107,56 @@ class HandoffScreenTest {
         assertEquals(1, fake.requestsTo("POST", "$PATH/move").size)
     }
 
+    @Config(sdk = [35], qualifiers = "w400dp-h360dp")
+    @Test fun `after a hand-off the detail page shows the success note clear of its action buttons`() {
+        val actions = """["move","handoff","duration","cancel"]"""
+        program()
+        fake.on("GET", PATH, Answer.ok(appt(version = 3, actions = actions)))
+        Feedback.clear()
+        val detail = AppointmentDetailViewModel(
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
+            external = { false }, scope = CoroutineScope(Dispatchers.Unconfined),
+        )
+        // The real path: the detail opens the hand-off page, which pops itself once done, and the note shows over the detail.
+        rule.setOmni {
+            val nav = rememberNavController()
+            Scaffold(snackbarHost = { FeedbackHost() }) { pad ->
+                Box(Modifier.padding(pad)) {
+                    NavHost(nav, "detail") {
+                        composable("detail") {
+                            AppointmentDetailScreen(detail, onMove = {}, onBack = {}, onHandoff = { nav.navigate("handoff") })
+                        }
+                        composable("handoff") { entry ->
+                            MoveScreen(vm(), onDone = { nav.popEntry(entry) }, onBack = { nav.popEntry(entry) })
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitUntil(5_000) { exists("handoff-open") }
+        rule.onNodeWithTag("handoff-open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("handoff") && exists("trainer-s2") && !exists("appointment-detail") }
+        rule.onNodeWithTag("trainer-s2").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("time-$mon10") }
+        rule.onNodeWithTag("time-$mon10").performScrollTo().performClick()
+        rule.onNodeWithTag("handoff-reason").performScrollTo().performTextInput("covering a trip")
+        rule.onNodeWithTag("handoff-open").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("handoff-dialog") }
+        rule.onNodeWithTag("handoff-confirm").performClick()
+        // The hand-off page is gone and the detail page is the one under the note.
+        rule.waitUntil(5_000) { exists("feedback") && exists("appointment-detail") && !exists("handoff") }
+        rule.waitForIdle()
+        // scroll to the very end, as a user would
+        rule.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+        rule.waitForIdle()
+        val note = rule.onNodeWithTag("feedback").getBoundsInRoot()
+        for (tag in listOf("move-open", "handoff-open", "duration-open", "cancel-open")) {
+            val button = rule.onNodeWithTag(tag).getBoundsInRoot()
+            assertTrue("$tag spans ${button.top}..${button.bottom}, the note ${note.top}..${note.bottom}", button.bottom <= note.top || button.top >= note.bottom)
+        }
+        Feedback.clear()
+    }
+
     @Test fun `says so when there is no other trainer`() {
         program(listOf(prov("s1", "Noa")))
         rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
@@ -129,5 +197,27 @@ class HandoffScreenTest {
         assertFalse(exists("handoff-error"))
         assertFalse(exists("handoff-retry"))
         assertFalse(exists("handoff-none"))
+    }
+
+    @Test fun `Back while the hand-off is out does not close the window`() {
+        program()
+        fake.on("POST", "$PATH/move", Answer.problem(409, "SLOT_GONE"))
+        val hold = fake.hold("POST", "$PATH/move")
+        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        rule.onNodeWithTag("trainer-s2").performClick()
+        rule.waitUntil(5_000) { exists("time-$mon10") }
+        rule.onNodeWithTag("time-$mon10").performClick()
+        rule.onNodeWithTag("handoff-reason").performTextInput("covering a trip")
+        rule.onNodeWithTag("handoff-open").performClick()
+        rule.waitUntil(5_000) { exists("handoff-dialog") }
+        rule.onNodeWithTag("handoff-confirm").performClick()
+        rule.waitUntil(5_000) { hold.isReached }
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitForIdle()
+        assertTrue("the window stays while the write is out", exists("handoff-dialog"))
+        hold.release()
+        rule.waitUntil(5_000) { !exists("handoff-dialog") }
     }
 }

@@ -53,7 +53,7 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.Palette
-import dev.omni.pilot.ui.theme.Tokens
+import dev.omni.pilot.ui.theme.isDarkTheme
 
 /** The colour of a block's leading bar, exposed so a test can read it. */
 val AppointmentBarColor = SemanticsPropertyKey<Color>("AppointmentBarColor")
@@ -67,13 +67,15 @@ internal class BlockLook(val cancelled: Boolean, val fill: Color, val bar: Color
 internal fun blockLook(appt: Appointment): BlockLook {
     val c = LocalOmniColors.current
     if (appt.status == Status.CANCELLED) return BlockLook(cancelled = true, fill = c.surface, bar = c.muted)
-    val swatch = Palette.swatch(appt.colour.key.value, dark = c.bg == Tokens.dark.bg)
+    val swatch = Palette.swatch(appt.colour.key.value, dark = isDarkTheme())
     return BlockLook(cancelled = false, fill = swatch.copy(alpha = Palette.BLOCK_TINT), bar = swatch)
 }
 
 @Composable
-internal fun typeName(appt: Appointment): String =
-    if (LocalStrings.current.lang == Lang.en) appt.type.name_en ?: appt.type.name_he else appt.type.name_he
+internal fun typeName(appt: Appointment): String = typeName(LocalStrings.current.lang, appt.type.name_he, appt.type.name_en)
+
+/** A type's name in [lang]: the English one when [lang] is English and there is one, else the Hebrew one. */
+internal fun typeName(lang: Lang, nameHe: String, nameEn: String?): String = if (lang == Lang.en) nameEn ?: nameHe else nameHe
 
 /** A member sees who they train with; staff see the member (and a couple's partner). */
 internal fun otherParty(appt: Appointment, viewer: ActingRole): String =
@@ -83,6 +85,14 @@ internal fun otherParty(appt: Appointment, viewer: ActingRole): String =
         listOfNotNull(appt.member.display_name, appt.partner_display_name).filter { it.isNotEmpty() }.joinToString(" + ")
     }
 
+/**
+ * The tags under a block, in order: "cancelled", then "History".
+ *
+ * The "History" tag shows exactly when the server marks the appointment `history`, nothing is derived on the device
+ * (the rule is Expo's: `apps/mobile/src/appointments/AppointmentRow.tsx:51-54`, and `DayTimeline.tsx:138` for blocks).
+ * The server sets it (`apps/api/src/booking/project.ts:29`, D133) only for a trainer reading a session of their own whose
+ * member they no longer train: that session is kept read-only as history. A past date alone never shows it.
+ */
 @Composable
 internal fun tagsOf(appt: Appointment, look: BlockLook): List<String> =
     listOfNotNull(

@@ -2,11 +2,11 @@ package dev.omni.pilot.appointments.member
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.AppointmentRow
 import dev.omni.pilot.appointments.CalendarView
+import dev.omni.pilot.appointments.WeekStrip
 import dev.omni.pilot.appointments.defaultView
 import dev.omni.pilot.calendar.DayTimeline
 import dev.omni.pilot.calendar.JerusalemTime
@@ -47,7 +48,6 @@ import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.groupByDay
 import dev.omni.pilot.calendar.monthTitle
 import dev.omni.pilot.calendar.weekTitle
-import dev.omni.pilot.appointments.WeekStrip
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.strings.K

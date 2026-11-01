@@ -1,26 +1,23 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
-import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
-import dev.omni.pilot.api.model.BookedFuture
+import dev.omni.pilot.api.model.SeriesBookedFuture
 import dev.omni.pilot.api.model.SeriesWriteResult
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StandingSeriesState
 import dev.omni.pilot.api.model.StopSeriesBody
 import dev.omni.pilot.api.newIdempotencyKey
-import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.stopSeries
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
-import kotlinx.coroutines.CancellationException
+import dev.omni.pilot.ui.ConfirmedWrite
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
 
 /**
  * What the stop window holds. [booked] is `keep` or `cancel` (what happens to the sessions already booked); [error] is an
@@ -37,13 +34,16 @@ data class StopSeriesState(
     val focusTick: Int = 0,
 )
 
-private const val VERSION_CONFLICT = "VERSION_CONFLICT"
 private const val REASON_CHARS = 500
+
+/** What one send holds: the series as it was at the press (its version goes with the request) and the request. */
+private class StopWrite(val series: StandingSeries, val request: StopSeriesBody)
 
 /**
  * Stopping a standing series (port of `StopSeriesSheet`, D188, D191): booked future sessions stay unless `cancel` is
  * chosen, and a manager gives a reason. The series is read through [series] on every press (the page's list), so after a
- * `VERSION_CONFLICT` and [onConflict] (the page reloads) the next press sends the reloaded version with a new key.
+ * `VERSION_CONFLICT` and [onConflict] (the page reloads; true: fresh data arrived) the next press sends the reloaded version
+ * with a new key; until a reload succeeded a press only tries it again ([ConfirmedWrite]).
  */
 class StopSeriesModel(
     private val api: ApiClient,
@@ -51,21 +51,33 @@ class StopSeriesModel(
     scope: CoroutineScope,
     private val profileId: String,
     private val series: () -> StandingSeries?,
-    private val onConflict: suspend () -> Unit = {},
-    private val newKey: () -> String = ::newIdempotencyKey,
+    private val onConflict: suspend () -> Boolean = { true },
+    newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val _state = MutableStateFlow(StopSeriesState())
     val state: StateFlow<StopSeriesState> = _state.asStateFlow()
-    private val sending = Mutex()
 
-    private val submission = Submission(scope) { confirm() }
+    private val write = ConfirmedWrite(
+        scope,
+        prepare = ::prepare,
+        send = { w, key ->
+            val result = api.stopSeries(acting.branchId, acting.role, profileId, w.series.id, w.request, Mutation(key))
+            _state.update { it.copy(result = result) }
+        },
+        onSuccess = { w ->
+            _state.value.result?.let { Standing.announce(listOfNotNull(w.series.member_id, w.series.partner_member_id), w.series.id, it) }
+        },
+        onError = { e -> _state.update { it.copy(error = errorRef(e)) } },
+        reload = onConflict,
+        onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) } },
+        newKey = newKey,
+    )
 
     /** True once the write is done; the window closes from it. */
-    val done: StateFlow<Boolean> get() = submission.done
+    val done: StateFlow<Boolean> get() = write.done
 
-    /** Starts [confirm] on the app scope, so the write is announced even if the window has gone. */
-    fun submit() = submission.submit()
-    private var key: String = newKey()
+    /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
+    fun submit() = write.submit()
 
     /** Whether the viewer is a manager (who must give a reason). */
     val manager: Boolean get() = acting.role == ActingRole.manager
@@ -80,53 +92,33 @@ class StopSeriesModel(
 
     fun setBooked(value: String) {
         _state.update { it.copy(booked = value) }
-        key = newKey()
+        write.inputsChanged()
     }
 
     fun setReason(text: String) {
         val next = text.take(REASON_CHARS)
         _state.update { it.copy(reason = next, reasonError = if (next.isNotBlank()) false else it.reasonError) }
-        key = newKey()
+        write.inputsChanged()
     }
 
     /** Stops the series. True once it is done. A manager without a reason sends nothing and gets the red line. */
-    suspend fun confirm(): Boolean {
-        if (!sending.tryLock()) return false
-        try {
-            val current = series() ?: return false
-            val s = _state.value
-            if (s.result != null) return false
-            val reason = s.reason.trim()
-            if (manager && reason.isEmpty()) {
-                _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
-                return false
-            }
-            _state.update { it.copy(busy = true, error = null) }
-            try {
-                val body = StopSeriesBody(
-                    expected_version = current.version,
-                    booked_future = if (s.booked == "cancel") BookedFuture.cancel else BookedFuture.keep,
-                    reason = reason.ifEmpty { null },
-                )
-                val result = api.stopSeries(acting.branchId, acting.role, profileId, current.id, body, Mutation(key))
-                key = newKey()
-                _state.update { it.copy(result = result) }
-                Standing.announce(listOfNotNull(current.member_id, current.partner_member_id), current.id, result)
-                return true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                _state.update { it.copy(error = errorRef(e)) }
-                if ((e as? ApiProblem)?.code == VERSION_CONFLICT) onConflict()
-            }
-            return false
-        } finally {
-            _state.update { it.copy(busy = false) }
-            sending.unlock()
+    suspend fun confirm(): Boolean = write.confirm()
+
+    /** The write to send, or null when the series is gone, it was stopped here or a manager's reason is missing. */
+    private fun prepare(): StopWrite? {
+        val current = series() ?: return null
+        val s = _state.value
+        if (s.result != null) return null
+        val reason = s.reason.trim()
+        if (manager && reason.isEmpty()) {
+            _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
+            return null
         }
+        val body = StopSeriesBody(
+            expected_version = current.version,
+            booked_future = if (s.booked == "cancel") SeriesBookedFuture.cancel else SeriesBookedFuture.keep,
+            reason = reason.ifEmpty { null },
+        )
+        return StopWrite(current, body)
     }
 }

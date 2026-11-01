@@ -6,5 +6,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DeskAnswerCoupleRequestBody(
     val member_id: String,
-    val answer: Answer,
+    val answer: CoupleRequestAnswer,
 )

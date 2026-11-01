@@ -64,7 +64,7 @@ private fun currentTop(day: LocalDate, pxPerHour: Float): Float? {
 /**
  * One day on a vertical time axis, 06:00 to 23:00: appointment blocks and free time (a dashed outline with a "+"),
  * overlapping ones side by side. A block under 28 dp is drawn at 28 dp. Appointments wholly outside the span are
- * counted in a line above or below. It scrolls once per day to the current time (today) or to the first block.
+ * counted in a line above or below. It scrolls once per day by [gridScrollTarget].
  * Without [onFree] free time is shown as a label only.
  */
 @Composable
@@ -85,11 +85,11 @@ fun DayTimeline(
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val animate = motionEnabled(LocalContext.current)
-    val firstTop = layout.items.firstOrNull()?.top
+    val firstTop = layout.items.filter { it.kind == LayoutItem.Kind.Appt }.minOfOrNull { it.top }
 
     LaunchedEffect(day, firstTop != null) {
-        val target = currentTop(day, pxPerHour) ?: firstTop ?: return@LaunchedEffect
-        val y = with(density) { (target - pxPerHour / 2).coerceAtLeast(0f).dp.roundToPx() }
+        val target = gridScrollTarget(currentTop(day, pxPerHour), firstTop, pxPerHour) ?: return@LaunchedEffect
+        val y = with(density) { target.dp.roundToPx() }
         if (animate) scroll.animateScrollTo(y) else scroll.scrollTo(y)
     }
 

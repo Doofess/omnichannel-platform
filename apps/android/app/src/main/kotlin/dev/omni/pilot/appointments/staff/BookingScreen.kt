@@ -30,6 +30,7 @@ import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
@@ -37,7 +38,6 @@ import dev.omni.pilot.calendar.weekTitle
 import dev.omni.pilot.members.ConsultantDialog
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.formFor
@@ -51,9 +51,11 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -111,15 +113,10 @@ private fun ConsultantPart(vm: BookingViewModel, state: BookingState, scope: Cor
     )
 }
 
-private val LRI = 0x2066.toChar().toString()
-private val PDI = 0x2069.toChar().toString()
-
-private fun AppointmentType.label(he: Boolean): String = if (he) name_he else (name_en ?: name_he)
-
 @Composable
 private fun TypeChips(types: List<AppointmentType>, selected: String?, onPick: (String) -> Unit) {
     val c = LocalOmniColors.current
-    val he = LocalStrings.current.lang == Lang.he
+    val lang = LocalStrings.current.lang
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         for (t in types) {
             val on = t.id == selected
@@ -132,7 +129,7 @@ private fun TypeChips(types: List<AppointmentType>, selected: String?, onPick: (
                 border = BorderStroke(2.dp, if (on) c.text else c.border),
             ) {
                 Text(
-                    (if (on) "✓ " else "") + t.label(he),
+                    (if (on) "✓ " else "") + typeName(lang, t.name_he, t.name_en),
                     color = if (on) c.onAccent else c.text,
                     fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -234,7 +231,7 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
     val error = state.error?.let { resolveError(it, ctx) }
     val member = state.member
     when (step) {
-        ConfirmStep.Summary -> OmniDialog(title = str(K.APPOINTMENTS_BOOK_TITLE), onDismiss = vm::dismissConfirm, testTag = "book-dialog") {
+        ConfirmStep.Summary -> OmniDialog(title = str(K.APPOINTMENTS_BOOK_TITLE), onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy }, testTag = "book-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val type = state.type
                 val chosen = state.chosen
@@ -242,7 +239,7 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
                     Text(
                         str(
                             K.APPOINTMENTS_BOOK_SUMMARY_STAFF,
-                            "type" to type.label(ctx.lang == Lang.he),
+                            "type" to typeName(ctx.lang, type.name_he, type.name_en),
                             "name" to (state.pickedName ?: member.display_name),
                             "trainer" to (state.provider?.display_name ?: ""),
                             "day" to dateText(JerusalemTime.localDate(chosen.starts_at)),
@@ -253,42 +250,42 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
                     )
                 }
                 error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("book-dialog-error")) }
-                OmniButton(str(K.APPOINTMENTS_BOOK_CONFIRM), onClick = { scope.launch { vm.confirm() } }, busy = state.busy, modifier = Modifier.testTag("book-confirm"))
+                OmniButton(str(K.APPOINTMENTS_BOOK_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirm() } }, busy = state.busy, modifier = Modifier.testTag("book-confirm"))
             }
         }
 
-        is ConfirmStep.Overlap -> OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = vm::dismissConfirm, testTag = "overlap-dialog") {
+        is ConfirmStep.Overlap -> OmniDialog(title = str(K.APPOINTMENTS_OVERLAP_TITLE), onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy }, testTag = "overlap-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("overlap-error")) }
                 Text(str(K.APPOINTMENTS_OVERLAP_BODY), color = c.text)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (x in step.conflicts) {
                         Text(
-                            dateText(JerusalemTime.localDate(x.starts_at)) + " " + LRI + JerusalemTime.formatRange(x.starts_at, x.ends_at) + PDI,
+                            dateText(JerusalemTime.localDate(x.starts_at)) + " " + isolate(JerusalemTime.formatRange(x.starts_at, x.ends_at)),
                             color = c.text,
                             modifier = Modifier.testTag("overlap-conflict"),
                         )
                     }
                 }
-                OmniButton(str(K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("overlap-confirm"))
+                OmniButton(str(K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("overlap-confirm"))
             }
         }
 
-        is ConfirmStep.OtherConsultant -> OmniDialog(title = str(K.BOOKING_OTHER_CONSULTANT_TITLE), onDismiss = vm::dismissConfirm, testTag = "other-consultant-dialog") {
+        is ConfirmStep.OtherConsultant -> OmniDialog(title = str(K.BOOKING_OTHER_CONSULTANT_TITLE), onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy }, testTag = "other-consultant-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("other-consultant-error")) }
                 Text(
                     str(K.BOOKING_OTHER_CONSULTANT_BODY, "member" to (member?.display_name ?: ""), "assigned" to step.name, "chosen" to (state.provider?.display_name ?: "")),
                     color = c.text,
                 )
-                OmniButton(str(K.BOOKING_OTHER_CONSULTANT_CONFIRM), onClick = { scope.launch { vm.confirmOtherConsultant() } }, busy = state.busy, modifier = Modifier.testTag("other-consultant-confirm"))
-                OmniButton(str(K.COMMON_BACK), onClick = vm::dismissConfirm, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("other-consultant-back"))
+                OmniButton(str(K.BOOKING_OTHER_CONSULTANT_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOtherConsultant() } }, busy = state.busy, modifier = Modifier.testTag("other-consultant-confirm"))
+                OmniButton(str(K.COMMON_BACK), onClick = vm::dismissConfirm, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("other-consultant-back"))
             }
         }
 
         ConfirmStep.Override -> OmniDialog(
             title = str(if (state.counselling) K.APPOINTMENTS_OVERRIDE_OFFER_COUNSELLING else K.APPOINTMENTS_OVERRIDE_OFFER),
-            onDismiss = vm::dismissConfirm,
+            onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy },
             testTag = "override-dialog",
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -301,7 +298,7 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
                     error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
                     modifier = Modifier.testTag("override-reason"),
                 )
-                OmniButton(str(K.APPOINTMENTS_BOOK_CONFIRM), onClick = { scope.launch { vm.confirmOverride() } }, busy = state.busy, modifier = Modifier.testTag("override-confirm"))
+                OmniButton(str(K.APPOINTMENTS_BOOK_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOverride() } }, busy = state.busy, modifier = Modifier.testTag("override-confirm"))
             }
         }
     }

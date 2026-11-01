@@ -8,6 +8,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.member.MemberFixtures.start
+import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.appointments.staff.StaffFixtures.providerJson
 import dev.omni.pilot.appointments.staff.StaffFixtures.typeJson
 import dev.omni.pilot.strings.Form
@@ -593,6 +594,26 @@ class BookingViewModelTest {
         assertEquals("booking.memberNotCouple", s.droppedReason)
     }
 
+    @Test fun `a dropped member stays dropped on a solo type when the provider is not their trainer`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickMember(member())
+        vm.setType("t3")
+        vm.setProvider("s2")
+        vm.setType("t1")
+        val s = vm.state.value
+        assertEquals("t1", s.type?.id)
+        assertEquals("s2", s.provider?.id)
+        assertNull(s.member)
+        assertEquals("m1", s.dropped?.id)
+        assertEquals("booking.memberNotTrainee", s.droppedReason)
+        // Back on their own trainer the solo type takes them again.
+        vm.setProvider("s1")
+        assertEquals("m1", vm.state.value.member?.id)
+        assertNull(vm.state.value.dropped)
+    }
+
     // ---- consultant required
 
     private suspend fun counselling(m: Member = member(trainer = null, credit = null, counselling = 2)): BookingViewModel {
@@ -672,11 +693,110 @@ class BookingViewModelTest {
         assertEquals(day, vm.state.value.day)
     }
 
+    @Test fun `a failed member read after assigning is quiet, keeps the old pick and still reads the times`() = runBlocking {
+        val vm = counselling()
+        vm.openConsultant()
+        val timesBefore = fake.requestsTo("GET", availability).size
+        fake.on("GET", "/branches/b1/members/m1", Answer.problem(500, "SERVER_ERROR"))
+        vm.consultantDone()
+        val s = vm.state.value
+        assertNull(s.consultant)
+        assertNull("a failed re-read is not an error on the form", s.error)
+        assertNull(s.consultantError)
+        assertEquals("the old copy stays", "m1", s.member?.id)
+        assertNull(s.member?.assigned_consultant)
+        assertEquals(1, fake.requestsTo("GET", "/branches/b1/members/m1").size)
+        assertEquals(timesBefore + 1, fake.requestsTo("GET", availability).size)
+    }
+
+    @Test fun `changing the member closes the consultant window`() = runBlocking {
+        val vm = counselling()
+        vm.openConsultant()
+        assertNotNull(vm.state.value.consultant)
+        vm.changeMember()
+        assertNull(vm.state.value.consultant)
+        assertNull(vm.state.value.consultantError)
+        assertNull(vm.state.value.member)
+    }
+
     @Test fun `a failed providers read shows the error and opens nothing`() = runBlocking {
         val vm = counselling()
         fake.on("GET", "/branches/b1/providers", Answer.problem(500, "SERVER_ERROR"))
         vm.openConsultant()
         assertNull(vm.state.value.consultant)
         assertNotNull(vm.state.value.consultantError)
+    }
+
+    @Test fun `a double tap on choose consultant builds one window and the later answer does not replace it`() = runBlocking {
+        val vm = counselling()
+        val providers = "/branches/b1/providers"
+        // The first tap reader is held; the second tap comes after it, finishes and builds the window.
+        val hold = fake.hold("GET", providers)
+        val first = async(Dispatchers.Default) { vm.openConsultant() }
+        awaitUntil { hold.isReached }
+        fake.hold("GET", providers).release()
+        vm.openConsultant()
+        val built = vm.state.value.consultant
+        assertNotNull(built)
+        hold.release()
+        first.await()
+        assertTrue("the window that was built stays", vm.state.value.consultant === built)
+    }
+
+    @Test fun `a consultant read error goes when another type is chosen`() = runBlocking {
+        program()
+        fake.on(
+            "GET", "/branches/b1/appointment-types",
+            page(listOf(typeJson("t1", "trainer_session"), typeJson("t2", "consultant_meeting"), typeJson("t5", "consultant_meeting"))),
+        )
+        val vm = vm(args = BookArgs(provider = "c1"))
+        vm.load()
+        vm.pickMember(member(trainer = null, credit = null, counselling = 2))
+        fake.on("GET", "/branches/b1/providers", Answer.problem(500, "SERVER_ERROR"))
+        vm.openConsultant()
+        assertNotNull(vm.state.value.consultantError)
+        vm.setType("t5")
+        assertEquals("t5", vm.state.value.type?.id)
+        assertNull("the error belonged to the other pick", vm.state.value.consultantError)
+    }
+
+    @Test fun `the member list is read again after a consultant is assigned so a re-pick shows it`() = runBlocking {
+        val vm = counselling()
+        assertNull(vm.state.value.results.single().assigned_consultant)
+        vm.openConsultant()
+        val assigned = memberJson(trainer = null, credit = null, counselling = 2, consultant = "c1")
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(assigned))
+        fake.on("GET", members, page(listOf(assigned)))
+        vm.consultantDone()
+        assertEquals("c1", vm.state.value.results.single().assigned_consultant?.staff_id)
+        vm.changeMember()
+        vm.pickMember(vm.state.value.results.single())
+        assertFalse("a re-pick from the form's own list is the assigned copy", vm.state.value.needsConsultant)
+    }
+
+    @Test fun `a couple reads in the order the calendar list shows it`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        // The server stores the lower member id first and the calendar list prints them so; the form does the same.
+        vm.pickMember(member(id = "m9", partner = "Eli", couplesCredit = 2))
+        vm.setType("t3")
+        assertEquals("Eli + Dana", vm.state.value.pickedName)
+        vm.changeMember()
+        vm.pickMember(member(id = "m1", partner = "Eli", couplesCredit = 2))
+        assertEquals("Dana + Eli", vm.state.value.pickedName)
+    }
+
+    @Test fun `a booking that is out finishes when the scope that launched it is cancelled`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        val hold = fake.hold("POST", book)
+        val job = kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { vm.confirm() }
+        awaitUntil { hold.isReached }
+        job.cancel()
+        hold.release()
+        awaitUntil { vm.state.value.done != null && !vm.state.value.busy }
+        assertEquals("a9", vm.state.value.done?.id)
     }
 }

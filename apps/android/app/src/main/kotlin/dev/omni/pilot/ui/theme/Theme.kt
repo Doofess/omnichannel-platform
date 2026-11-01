@@ -17,6 +17,10 @@ enum class ThemePreference { light, dark, system }
 
 val LocalOmniColors: ProvidableCompositionLocal<OmniColors> = staticCompositionLocalOf { Tokens.light }
 
+/** Whether the dark tokens are on show (the preference and the device setting already resolved by [OmniTheme]). */
+@Composable
+fun isDarkTheme(): Boolean = LocalOmniColors.current.bg == Tokens.dark.bg
+
 @Composable
 fun OmniTheme(
     preference: ThemePreference,

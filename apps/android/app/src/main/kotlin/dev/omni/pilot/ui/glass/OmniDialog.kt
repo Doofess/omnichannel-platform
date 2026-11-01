@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -55,10 +56,14 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 
 private const val PANEL_BLUR_ALPHA = 0.82f
 
+/** The share of black over the page behind a window (the scrim). */
+internal const val SCRIM_ALPHA = 0.4f
+
 /**
- * A pop-up window centred on the screen (D236): a 40% scrim that closes it, a panel at most 480 dp wide and 90% of the
- * height, a title and a close button. While [dismissEnabled] is false (a write is out) the scrim, system Back and the close
- * cross do nothing. In Blur mode the window blurs what is behind it (API 31+).
+ * A pop-up window centred on the screen (D236): a scrim ([SCRIM_ALPHA]) that closes it, a panel at most 480 dp wide
+ * and 90% of the height, a title and a close button. While [dismissEnabled] is false, or [canDismiss] (asked at event
+ * time) returns false (a write is out), the scrim, system Back and the close cross do nothing. In Blur mode the window
+ * blurs what is behind it (API 31+).
  */
 @Composable
 fun OmniDialog(
@@ -67,12 +72,15 @@ fun OmniDialog(
     modifier: Modifier = Modifier,
     showClose: Boolean = true,
     dismissEnabled: Boolean = true,
+    canDismiss: () -> Boolean = { true },
     testTag: String = "dialog",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = LocalOmniColors.current
     val mode = rememberGlassMode()
-    val dismiss = if (dismissEnabled) onDismiss else ({})
+    // [canDismiss] is asked when Back, the scrim or the cross is pressed, not at the last composition, so a write started a
+    // moment ago (before the window recomposed with its busy state) still blocks.
+    val dismiss = { if (dismissEnabled && canDismiss()) onDismiss() }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         if (mode == GlassMode.Blur && Build.VERSION.SDK_INT >= 31) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -91,11 +99,11 @@ fun OmniDialog(
         ) {
             // The scrim is a sibling of the panel, not its parent, so a tap on the backdrop closes and the panel stays unmerged.
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).testTag("$testTag-scrim")
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = SCRIM_ALPHA)).testTag("$testTag-scrim")
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = dismiss),
             )
             val shape = RoundedCornerShape(16.dp)
-            val panelColor = if (mode == GlassMode.Blur) c.bg.copy(alpha = PANEL_BLUR_ALPHA) else c.bg
+            val panelColor = if (mode == GlassMode.Blur) c.raised.copy(alpha = PANEL_BLUR_ALPHA) else c.raised
             Column(
                 modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp)
                     .testTag(testTag).widthIn(max = 480.dp).fillMaxWidth().heightIn(max = maxHeight * 0.9f)
@@ -103,18 +111,23 @@ fun OmniDialog(
                     .pointerInput(Unit) { detectTapGestures { } }
                     .padding(16.dp),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = c.text,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
+                // A long title wraps to two lines and ends in an ellipsis after that; the close cross stays level with its first line.
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = c.text,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
                     if (showClose) {
                         val label = str(K.COMMON_CLOSE)
                         Box(
                             Modifier.size(48.dp).testTag("$testTag-close")
-                                .clickable(enabled = dismissEnabled, onClick = onDismiss)
+                                .clickable(enabled = dismissEnabled, onClick = dismiss)
                                 .semantics { contentDescription = label; role = Role.Button },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.Close, contentDescription = null, tint = c.text) }

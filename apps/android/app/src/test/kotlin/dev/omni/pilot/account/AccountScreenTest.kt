@@ -39,13 +39,15 @@ class AccountScreenTest {
         file.delete()
     }
 
+    private var coloursOpened = 0
+
     private fun show(staff: List<String>) {
         env.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = staff)))
         runBlocking { env.gate.state.first { !it.loading } }
         val me = env.gate.state.value.me!!
         val vm = AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
         val roles = rolesAt(me, env.branchId)
-        rule.setOmni { AccountScreen(vm, me, roles, onColours = {}) }
+        rule.setOmni { AccountScreen(vm, me, roles, onColours = { coloursOpened++ }) }
     }
 
     private fun has(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
@@ -70,6 +72,16 @@ class AccountScreenTest {
         rule.onNodeWithTag("role-trainer").performScrollTo().performClick()
         rule.waitUntil(5_000) { runBlocking { prefs.actingRole.first() } == ActingRole.trainer }
     }
+
+    private fun coloursLinkOpens(staff: List<String>) {
+        show(staff)
+        rule.onNodeWithTag("colours-link").performScrollTo().performClick()
+        assertEquals(1, coloursOpened)
+    }
+
+    @Test fun `a member's appointment colours link opens the colours screen`() = coloursLinkOpens(emptyList())
+
+    @Test fun `a staff account's appointment colours link opens the colours screen`() = coloursLinkOpens(listOf("trainer"))
 
     @Test fun `sign out calls AuthRepository signOut`() {
         show(emptyList())

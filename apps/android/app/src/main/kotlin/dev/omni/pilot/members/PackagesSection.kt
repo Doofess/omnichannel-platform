@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -50,7 +47,7 @@ private fun kindTitle(kind: String) = when (kind) {
  * in [MemberGates.canAdd]; the couples block has none (couples are added from the personal one); "Extend" is the manager's.
  * Tags: `section-credit`, `package-block-<kind>`, `package-left-<kind>`, `package-expired-unused-<kind>`,
  * `package-empty-<kind>`, `package-row-<id>`, `package-row-text-<id>`, `package-expired-<id>`, `package-extend-<id>`,
- * `package-add-<kind>`.
+ * `package-add-<kind>`; `package-block-other` and `package-other-title` list a kind the app does not know.
  */
 @Composable
 fun PackagesSection(
@@ -66,7 +63,24 @@ fun PackagesSection(
     Column(modifier.fillMaxWidth().testTag("section-credit"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         for (kind in shown) {
             val credit = creditOf(member, kind) ?: continue
-            Block(kind, credit, packages?.filter { it.kind.name == kind }, gates, onAdd, onExtend)
+            Block(kind, credit, packages?.filter { it.kind.value == kind }, gates, onAdd, onExtend)
+        }
+        // A kind this app does not know yet (an installed app is older than the API, D119) is listed, not dropped.
+        val other = packages?.filter { it.kind.value !in KINDS }.orEmpty()
+        if (other.isNotEmpty()) OtherBlock(other, gates, onExtend)
+    }
+}
+
+@Composable
+private fun OtherBlock(rows: List<Package>, gates: MemberGates, onExtend: (String) -> Unit) {
+    val c = LocalOmniColors.current
+    OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("package-block-other")) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                str(K.PACKAGE_KIND_OTHER), color = c.text, style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.semantics { heading() }.testTag("package-other-title"),
+            )
+            for (p in rows) PackageRow(p, gates.canExtend, onExtend)
         }
     }
 }
@@ -114,54 +128,5 @@ private fun PackageRow(p: Package, canExtend: Boolean, onExtend: (String) -> Uni
         if (canExtend && p.expires_on != null) {
             OmniButton(str(K.PACKAGES_EXTEND), onClick = { onExtend(p.id) }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("package-extend-${p.id}"))
         }
-    }
-}
-
-/**
- * The add or extend window that [vm] holds open, shown over the page whatever the page itself shows: a refresh that fails
- * and swaps the page for its error banner leaves the window and its input alone. The extend window closes once a reload
- * no longer has its package.
- */
-@Composable
-fun PackageWindows(vm: MemberPageViewModel) {
-    val window by vm.packageWindow.collectAsState()
-    val state by vm.state.collectAsState()
-    when (val w = window) {
-        is PackageWindow.Add -> {
-            val member = state.member
-            if (member != null) AddPackageDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
-        }
-        is PackageWindow.Extend -> {
-            // Reading state.packages here is what makes this recompose on every reload; the model finds its package by id.
-            val gone = state.packages == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone) ExtendExpiryDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
-        }
-        is PackageWindow.Reassign -> {
-            val member = state.member
-            if (member != null) ReassignDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
-        }
-        is PackageWindow.Consultant -> ConsultantDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
-        is PackageWindow.Answer -> {
-            // The model reads the page's member, so reading state.member here recomposes on every reload.
-            val member = state.member
-            val gone = member == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone && member != null) RequestAnswerDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
-        }
-        is PackageWindow.Unlink -> {
-            val member = state.member
-            val gone = member == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone && member != null) UnlinkDialog(w.model, member, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
-        }
-        is PackageWindow.Stop -> {
-            // The model reads the page's series list, so reading state.standing here recomposes on every reload.
-            val standing = state.standing
-            val gone = standing == null || w.model.gone
-            LaunchedEffect(gone) { if (gone) vm.closePackageWindow() }
-            if (!gone) StopSeriesDialog(w.model, onDone = vm::closePackageWindow, onDismiss = vm::closePackageWindow)
-        }
-        null -> {}
     }
 }

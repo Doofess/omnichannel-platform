@@ -29,11 +29,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 /** The pop-up window the move is in, if any. */
 sealed interface MoveStep {
@@ -44,10 +46,17 @@ sealed interface MoveStep {
     data class Overlap(val conflicts: List<OverlapConflict>, val token: String) : MoveStep
 }
 
-/** What the page changes: the time with the same provider, or the provider (a trainer hand-off, D136) at a new time. */
-enum class MoveMode(val tag: String, val action: DetailAction) {
-    Time("move", DetailAction.Move),
-    Handoff("handoff", DetailAction.Handoff),
+/**
+ * What the page changes: the time with the same provider, or the provider (a trainer hand-off, D136) at a new time.
+ * [title] is the string key of the page's title and of its button.
+ */
+enum class MoveMode(val tag: String, val action: DetailAction, val title: String) {
+    Time("move", DetailAction.Move, K.APPOINTMENTS_MOVE_ACTION),
+    Handoff("handoff", DetailAction.Handoff, K.HANDOFF_ACTION),
+    ;
+
+    /** The tag of the button that opens the page (on the appointment) and of the one that opens its confirm window. */
+    val openTag: String get() = "$tag-open"
 }
 
 /**
@@ -139,17 +148,51 @@ class MoveViewModel(
         }
     }
 
-    /** Hand-off: the enabled trainers other than the current provider. No times are read until one is picked. */
-    private suspend fun readTrainers() {
-        val appt = _state.value.appt ?: return
+    /**
+     * Hand-off: the enabled trainers other than the current provider. No times are read until one is picked. A trainer
+     * picked earlier who is no longer on the list (he got the session meanwhile, or was switched off) is dropped with his
+     * times and the window. True when the list was read.
+     */
+    private suspend fun readTrainers(): Boolean {
+        val appt = _state.value.appt ?: return false
         try {
             val all = api.providers(branchId, role, kind = "trainer")
-            _state.update { it.copy(trainers = candidates(all, ProviderProviderProfileKind.TRAINER, appt.provider.staff_id), trainersLoaded = true, loadError = null) }
+            val trainers = candidates(all, ProviderProviderProfileKind.TRAINER, appt.provider.staff_id)
+            val dropped = _state.value.target?.let { t -> trainers.none { it.id == t.id } } == true
+            if (dropped) {
+                reset()
+                // A times read for him that is still out must not write after the drop.
+                timesGen.incrementAndGet()
+            }
+            _state.update { cur ->
+                val next = cur.copy(trainers = trainers, trainersLoaded = true, loadError = null)
+                if (dropped) {
+                    next.copy(
+                        target = null, chosen = null, day = null, starts = emptyMap(), timesLoaded = false, timeMissing = false,
+                        confirm = null, jumped = false, noneSoon = false,
+                    )
+                } else {
+                    next
+                }
+            }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             _state.update { it.copy(loadError = errorRef(e)) }
+            return false
         }
+    }
+
+    /**
+     * After a version conflict the server's answer decides: the appointment, and for a hand-off the trainers too, are read
+     * again. True when everything arrived; only then may the next press send.
+     */
+    private suspend fun refreshAfterConflict(): Boolean {
+        if (!readAppointment()) return false
+        if (mode == MoveMode.Handoff && !readTrainers()) return false
+        stale = false
+        return true
     }
 
     /**
@@ -200,7 +243,6 @@ class MoveViewModel(
         try {
             val appt = api.appointment(branchId, role, id)
             _state.update { it.copy(appt = appt, loadError = null) }
-            stale = false
             return true
         } catch (e: CancellationException) {
             throw e
@@ -226,7 +268,7 @@ class MoveViewModel(
     private suspend fun page(delta: Long) {
         val shown = _state.value.shown ?: return
         reset()
-        _state.update { it.copy(shown = shown.plusDays(delta), day = null, chosen = null, starts = emptyMap(), timesLoaded = false, jumped = false) }
+        _state.update { it.copy(shown = shown.plusDays(delta), day = null, chosen = null, starts = emptyMap(), timesLoaded = false, jumped = false, noneSoon = false) }
         readTimes()
     }
 
@@ -334,7 +376,7 @@ class MoveViewModel(
         if (!mutex.tryLock()) return
         var again = false
         try {
-            if (stale && !readAppointment()) {
+            if (stale && !refreshAfterConflict()) {
                 // The version we hold is known to be old and the new one could not be read: do not send.
                 _state.update { it.copy(error = it.loadError ?: K.COMMON_NETWORK_ERROR) }
                 return
@@ -356,25 +398,29 @@ class MoveViewModel(
                 overlap_confirmation = overlapToken,
             )
             _state.update { it.copy(busy = true, error = null) }
-            try {
-                val moved = api.moveAppointment(branchId, role, id, body, Mutation(intent))
-                key = null
-                overlapToken = null
-                _state.update { it.copy(done = moved, appt = moved, confirm = null) }
-                if (mode == MoveMode.Handoff) {
-                    Feedback.show(K.FEEDBACK_HANDED_OFF, mapOf("name" to target?.display_name.orEmpty()))
-                } else {
-                    Feedback.show(K.FEEDBACK_MOVED)
+            // The request is out: it runs to its answer even if the screen (and the scope it was launched from) is gone, so the
+            // move and its note are announced either way.
+            withContext(NonCancellable) {
+                try {
+                    val moved = api.moveAppointment(branchId, role, id, body, Mutation(intent))
+                    key = null
+                    overlapToken = null
+                    _state.update { it.copy(done = moved, appt = moved, confirm = null) }
+                    if (mode == MoveMode.Handoff) {
+                        Feedback.show(K.FEEDBACK_HANDED_OFF, mapOf("name" to target?.display_name.orEmpty()))
+                    } else {
+                        Feedback.show(K.FEEDBACK_MOVED)
+                    }
+                    AppointmentChanges.changed(id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiNetworkError) {
+                    // The server may not have heard: the same key goes again and it answers once.
+                    _state.update { it.copy(error = errorRef(e)) }
+                } catch (e: Exception) {
+                    key = newKey()
+                    again = answered(e)
                 }
-                AppointmentChanges.changed(id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                again = answered(e)
             }
         } finally {
             _state.update { it.copy(busy = false) }
@@ -394,7 +440,7 @@ class MoveViewModel(
                 overlapToken = null
                 stale = true
                 _state.update { it.copy(error = errorRef(e), confirm = if (it.confirm == null) null else MoveStep.Summary) }
-                if (readAppointment()) {
+                if (refreshAfterConflict()) {
                     val appt = _state.value.appt
                     if (appt == null || mode.action !in appt.detailActions(acting.role)) _state.update { it.copy(confirm = null) }
                     return true

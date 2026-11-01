@@ -31,13 +31,10 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import dev.omni.pilot.ui.theme.ThemePreference
 import kotlinx.coroutines.launch
-
-// Built from code points: lint reads a literal bidi control character in source as spoofing.
-private val LRI = 0x2066.toChar().toString()
-private val PDI = 0x2069.toChar().toString()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -73,7 +70,7 @@ fun AccountScreen(vm: AccountViewModel, me: Me, roles: List<ActingRole>, onColou
     Screen(title = str(K.ACCOUNT_TITLE), modifier = modifier) {
         me.verified_phone_e164?.let { phone ->
             MutedText(str(K.ACCOUNT_PHONE))
-            Text(LRI + phone + PDI, color = LocalOmniColors.current.text, modifier = Modifier.testTag("phone"))
+            Text(isolate(phone), color = LocalOmniColors.current.text, modifier = Modifier.testTag("phone"))
         }
         state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("error")) }
         ChipRow(

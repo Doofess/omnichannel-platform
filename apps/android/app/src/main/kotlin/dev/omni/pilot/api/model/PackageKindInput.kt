@@ -5,7 +5,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class Answer {
-    @SerialName("confirm") confirm,
-    @SerialName("decline") decline,
+enum class PackageKindInput {
+    @SerialName("personal") personal,
+    @SerialName("couples") couples,
+    @SerialName("counselling") counselling,
 }

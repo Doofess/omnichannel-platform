@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COLOUR_KEYS, ERROR_HTTP_STATUS, type ErrorCode, type Form } from '@omni/booking-domain';
-import { en, he, errorMessage, formFor, t, type StringKey } from '../src/index.js';
+import { en, he, errorMessage, fill, formFor, t, type StringKey } from '../src/index.js';
 
 const FORMS: Form[] = ['masculine', 'feminine', 'slash'];
 const LRI = '⁦';
@@ -189,5 +189,32 @@ describe('colour and observance copy (plan 22)', () => {
     expect(t('observance.tisha_bav', { lang: 'he', form: 'slash' })).toBe('תשעה באב');
     expect(t('colours.hint', { lang: 'he', form: 'slash' })).toBe('הצבעים נראים רק לך.');
     expect(t('observance.shift.later', { lang: 'he', form: 'slash' })).toBe(' (נדחה)');
+  });
+});
+
+describe('Hebrew prefix hyphen', () => {
+  const h = (tpl: string, args: Record<string, string>) => fill(tpl, args, 'he');
+  it('hyphenates a prefix before a non-Hebrew value only', () => {
+    expect(h('ל{name}', { name: 'Synthetic Trainer Desk' })).toBe('ל-Synthetic Trainer Desk');
+    expect(h('ל{name}', { name: 'נועה' })).toBe('לנועה');
+    expect(h('גם ל{name}', { name: 'Synthetic' })).toBe('גם ל-Synthetic');
+    expect(h('ב{time}', { time: '18:00' })).toBe('ב-18:00');
+    expect(h('ל-{name}', { name: 'Synthetic' })).toBe('ל-Synthetic');
+    expect(h('של {name}', { name: 'Synthetic' })).toBe('של Synthetic');
+    expect(h('ל{phone}', { phone: '+972501234567' })).toBe(`ל-${LRI}+972501234567${PDI}`);
+  });
+  it('leaves non-prefix words and English untouched', () => {
+    expect(h('של{name}', { name: 'Synthetic' })).toBe('שלSynthetic');
+    expect(h('כמו{x}', { x: 'Synthetic' })).toBe('כמוSynthetic');
+    expect(h('ל{name} {x}', { name: 'Synthetic', x: 'Desk' })).toBe('ל-Synthetic Desk');
+  });
+  it('reaches the rule through t() for Hebrew only', () => {
+    const he = t('feedback.handedOff', { lang: 'he', form: 'slash' }, { name: 'Synthetic Trainer' });
+    expect(he).toBe('התור הועבר ל-Synthetic Trainer');
+    expect(t('feedback.handedOff', { lang: 'en', form: 'slash' }, { name: 'Synthetic Trainer' })).not.toContain('-');
+  });
+  it('leaves English untouched', () => {
+    expect(fill('to {name}', { name: 'Synthetic' }, 'en')).toBe('to Synthetic');
+    expect(fill('ל{name}', { name: 'Synthetic' }, 'en')).toBe('ל{name}'.replace('{name}', 'Synthetic'));
   });
 });

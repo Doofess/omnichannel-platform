@@ -3,7 +3,7 @@
 // Tuples (prefixItems of one type) become List<T>; an anyOf of object schemas with no shared `state` constant becomes one
 // class carrying the union of the members' fields. Problem is hand-written (Json.kt) and is not generated. Open enums become value classes so an unknown wire value
 // still decodes; closed enums become enum classes.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,15 +27,19 @@ const refName = (r) => r.slice(r.lastIndexOf('/') + 1);
 const upperSnake = (v) => v.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase();
 const ident = (n) => (KEYWORDS.has(n) ? `\`${n}\`` : n);
 
-function generate(spec) {
+export function generate(spec) {
   const schemas = spec.components.schemas;
   const names = Object.keys(schemas).filter((n) => !SKIP.has(n));
+  // A named string enum is a component of its own; a property refers to it by name (no `parent|prop` name is derived).
+  const isEnumComponent = (s) => s.type === 'string' && Array.isArray(s.enum);
 
   // Pass 1: every enum occurrence, so shared names are decided before any code is emitted.
   const occurrences = []; // { parent, prop, values, open }
+  const seen = new Set(); // an object union's members repeat a property: it is one occurrence
   const walkEnums = (schema, parent, prop) => {
     if (!schema || typeof schema !== 'object' || schema.$ref) return;
-    if (Array.isArray(schema.enum) && schema.type === 'string') {
+    if (Array.isArray(schema.enum) && schema.type === 'string' && !seen.has(`${parent}|${prop}`)) {
+      seen.add(`${parent}|${prop}`);
       occurrences.push({ parent, prop, values: schema.enum, open: schema['x-open-enum'] === true });
     }
     if (schema.type === 'array' && schema.items) walkEnums(schema.items, parent, singular(prop));
@@ -46,6 +50,7 @@ function generate(spec) {
   const objectUnions = new Map(); // anyOf-of-inline-objects schemas -> the member schemas
   for (const n of names) {
     const s = schemas[n];
+    if (isEnumComponent(s)) continue;
     if (s.anyOf && s.anyOf.every((m) => m.$ref)) {
       mergedUnions.set(n, s.anyOf.map((m) => refName(m.$ref)));
       const consts = s.anyOf.map((m) => schemas[refName(m.$ref)].properties?.state?.const).filter((c) => typeof c === 'string');
@@ -93,8 +98,18 @@ function generate(spec) {
     files.set(name, header(body) + body);
   };
 
-  const emitEnum = (name, values, open) => {
-    if (files.has(name)) return name;
+  // Where each emitted enum came from, so a second enum under the same name is compared, not skipped.
+  const enumSources = new Map();
+  const emitEnum = (name, values, open, source) => {
+    const seen = enumSources.get(name);
+    if (seen) {
+      if (seen.open !== open || JSON.stringify(seen.values) !== JSON.stringify(values)) {
+        throw new Error(`enum name clash: ${name} from ${seen.source} (${seen.values.join(', ')}) and from ${source} (${values.join(', ')}) differ`);
+      }
+      return name;
+    }
+    if (files.has(name)) throw new Error(`Kotlin name collision: ${name} (enum from ${source})`);
+    enumSources.set(name, { values, open, source });
     if (open) {
       const consts = values.map((v) => `        val ${upperSnake(v)} = ${name}("${v}")`).join('\n');
       add(
@@ -130,7 +145,7 @@ function generate(spec) {
     if (schema.enum && schema.type === 'string') {
       const name = enumNames.get(`${parent}|${prop}`);
       if (!name) throw new Error(`no enum name for ${parent}.${prop}`);
-      return { type: emitEnum(name, schema.enum, schema['x-open-enum'] === true), nullable: false };
+      return { type: emitEnum(name, schema.enum, schema['x-open-enum'] === true, `${parent}.${prop}`), nullable: false };
     }
     switch (schema.type) {
       case 'string':
@@ -196,7 +211,7 @@ function generate(spec) {
       const discriminator = having.length === members.length && consts.length === members.length;
       const everywhere = discriminator || (having.length === members.length && members.every((m) => (m.required ?? []).includes(p)));
       let type = 'String';
-      if (consts.length === having.length && consts.length > 0) type = emitEnum(enumNames.get(`${name}|${p}`), consts, true);
+      if (consts.length === having.length && consts.length > 0) type = emitEnum(enumNames.get(`${name}|${p}`), consts, true, `${name}.${p}`);
       return { name: p, type, nullable: !everywhere, optional: !everywhere };
     });
     add(name, classSource(name, fields));
@@ -219,7 +234,8 @@ function generate(spec) {
 
   for (const n of names) {
     const s = schemas[n];
-    if (mergedUnions.has(n)) emitMerged(n, mergedUnions.get(n));
+    if (isEnumComponent(s)) emitEnum(n, s.enum, s['x-open-enum'] === true, `component ${n}`);
+    else if (mergedUnions.has(n)) emitMerged(n, mergedUnions.get(n));
     else if (objectUnions.has(n)) emitObjectUnion(n, objectUnions.get(n));
     else if (s.type === 'object') emitClass(n, s);
     else throw new Error(`schema ${n} is not an object; extend kotlin.mjs`);
@@ -233,26 +249,41 @@ const write = (dir, files) => {
   for (const [name, src] of files) writeFileSync(join(dir, `${name}.kt`), src);
 };
 
-const files = generate(JSON.parse(readFileSync(SPEC, 'utf8')));
-if (process.argv.includes('--check')) {
-  const tmp = mkdtempSync(join(tmpdir(), 'kotlin-models-'));
-  try {
-    write(tmp, files);
-    const norm = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
-    const list = (d) => (readdirSync(d).length ? readdirSync(d).filter((f) => f.endsWith('.kt')).sort() : []);
-    mkdirSync(OUT, { recursive: true });
-    const a = list(tmp);
-    const b = list(OUT);
-    const same = a.length === b.length && a.every((f, i) => f === b[i] && norm(join(tmp, f)) === norm(join(OUT, f)));
-    if (!same) {
-      console.error('Kotlin models are stale: run `pnpm openapi:kotlin` and commit the result.');
-      process.exit(1);
+function main() {
+  const files = generate(JSON.parse(readFileSync(SPEC, 'utf8')));
+  if (process.argv.includes('--check')) {
+    const tmp = mkdtempSync(join(tmpdir(), 'kotlin-models-'));
+    try {
+      write(tmp, files);
+      const norm = (f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+      const list = (d) => (readdirSync(d).length ? readdirSync(d).filter((f) => f.endsWith('.kt')).sort() : []);
+      mkdirSync(OUT, { recursive: true });
+      const a = list(tmp);
+      const b = list(OUT);
+      const same = a.length === b.length && a.every((f, i) => f === b[i] && norm(join(tmp, f)) === norm(join(OUT, f)));
+      if (!same) {
+        console.error('Kotlin models are stale: run `pnpm openapi:kotlin` and commit the result.');
+        process.exit(1);
+      }
+      console.log('Kotlin models are current.');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
     }
-    console.log('Kotlin models are current.');
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
+  } else {
+    write(OUT, files);
+    console.log(`wrote ${files.size} files`);
   }
-} else {
-  write(OUT, files);
-  console.log(`wrote ${files.size} files`);
 }
+
+// Importing this file (the tests do) only exposes `generate`; running it writes or checks the models. Both paths are
+// resolved to their real files first, so a symlinked, junctioned or differently spelled argv[1] still runs `--check`
+// instead of exiting 0 without checking anything.
+const isEntry = () => {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync.native(fileURLToPath(import.meta.url)) === realpathSync.native(process.argv[1]);
+  } catch {
+    return false;
+  }
+};
+if (isEntry()) main();

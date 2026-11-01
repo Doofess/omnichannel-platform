@@ -22,10 +22,11 @@ class ReassignModel(
     private val acting: ActingContext,
     scope: CoroutineScope,
     member: () -> Member,
-    private val providers: List<Provider>,
-    onConflict: suspend () -> Unit,
+    providers: List<Provider>,
+    onConflict: suspend () -> Boolean,
     newKey: () -> String = defaultKey,
-) : AssignModel(scope, member, onConflict, newKey) {
+    readProviders: (suspend () -> List<Provider>)? = null,
+) : AssignModel(scope, member, providers, onConflict, newKey, readProviders) {
     val trainers: List<Provider>
         get() = candidates(providers, ProviderProviderProfileKind.TRAINER, member().assigned_trainer?.staff_id)
 

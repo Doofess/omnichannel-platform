@@ -6,9 +6,9 @@ import kotlinx.serialization.Serializable
 /** Open enum: a value the app does not know yet still decodes and compares unequal to every constant. */
 @JvmInline
 @Serializable
-value class Outcome(val value: String) {
+value class StandingOccurrenceOutcome(val value: String) {
     companion object {
-        val BOOKED = Outcome("booked")
-        val SKIPPED = Outcome("skipped")
+        val BOOKED = StandingOccurrenceOutcome("booked")
+        val SKIPPED = StandingOccurrenceOutcome("skipped")
     }
 }

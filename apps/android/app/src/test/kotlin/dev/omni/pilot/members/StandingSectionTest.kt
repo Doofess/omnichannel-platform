@@ -119,7 +119,7 @@ class StandingSectionTest {
         assertFalse(exists("series-stop-sr-stopped"))
         assertEquals(5, rule.onAllNodes(withTagStart("series-sr-active-skip-")).fetchSemanticsNodes().size)
         val text = hebrew(K.STANDING_SKIPPED, "date" to longDateWords(Lang.he, 2027, 11, 7), "reason" to "כבר קיים תור קבוע במועד הזה.")
-        rule.onNodeWithTag("series-sr-active-skip-2027-11-07").assertTextContains(text)
+        rule.onNodeWithTag("series-sr-active-skip-2027-11-07-19:00").assertTextContains(text)
     }
 
     @Test fun `an empty list says so and a failed read shows the banner`() {
@@ -135,11 +135,19 @@ class StandingSectionTest {
         assertTrue(exists("series-edit-sr1"))
     }
 
+    @Test fun `two skipped sessions on one date have their own lines, told apart by time`() {
+        val skips = listOf("19:00", "20:00").map { StandingFixtures.occurrence("2027-11-07", time = it, outcome = "skipped", reason = "MEMBER_OVERLAP") }
+        show(vm(ActingRole.manager, MemberPageFixtures.json(), StandingFixtures.seriesJson(occurrences = skips)))
+        rule.waitUntil(5_000) { exists("series-sr1-skip-2027-11-07-19:00") }
+        assertTrue(exists("series-sr1-skip-2027-11-07-20:00"))
+        assertEquals(2, rule.onAllNodes(withTagStart("series-sr1-skip-")).fetchSemanticsNodes().size)
+    }
+
     @Test fun `a skipped overlap names a female member in the feminine`() {
         val skip = StandingFixtures.occurrence("2027-11-07", outcome = "skipped", reason = "MEMBER_OVERLAP")
         show(vm(ActingRole.manager, MemberPageFixtures.json(form = "feminine"), StandingFixtures.seriesJson(occurrences = listOf(skip))))
-        rule.waitUntil(5_000) { exists("series-sr1-skip-2027-11-07") }
-        rule.onNodeWithTag("series-sr1-skip-2027-11-07").assertTextContains("יש למתאמנת תור אחר באותה שעה.", substring = true)
+        rule.waitUntil(5_000) { exists("series-sr1-skip-2027-11-07-19:00") }
+        rule.onNodeWithTag("series-sr1-skip-2027-11-07-19:00").assertTextContains("יש למתאמנת תור אחר באותה שעה.", substring = true)
     }
 
     @Test fun `a failed read of the series keeps the page and shows the banner`() {

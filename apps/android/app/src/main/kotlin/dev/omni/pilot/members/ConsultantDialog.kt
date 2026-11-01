@@ -11,16 +11,17 @@ import dev.omni.pilot.strings.K
 @Composable
 fun ConsultantDialog(model: ConsultantModel, onDone: () -> Unit, onDismiss: () -> Unit) {
     AssignDialog(
-        model = model,
-        choices = model.consultants,
-        prefix = "consultant",
-        chipPrefix = "consultant",
-        title = K.CONSULTANT_ACTION,
-        choose = K.CONSULTANT_CHOOSE,
-        pickRequired = K.CONSULTANT_PICK_REQUIRED,
-        none = K.CONSULTANT_NONE,
-        confirm = K.CONSULTANT_CONFIRM,
-        onDone = onDone,
-        onDismiss = onDismiss,
+        model,
+        AssignText(
+            prefix = "consultant",
+            chipPrefix = "consultant",
+            title = model.titleKey,
+            choose = K.CONSULTANT_CHOOSE,
+            pickRequired = K.CONSULTANT_PICK_REQUIRED,
+            none = K.CONSULTANT_NONE,
+            confirm = K.CONSULTANT_CONFIRM,
+        ),
+        onDone,
+        onDismiss,
     )
 }

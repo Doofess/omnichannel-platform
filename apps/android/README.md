@@ -11,7 +11,7 @@ Native Android app (Kotlin, Jetpack Compose) for the pilot: package `dev.omni.pi
 
 Build-time values are environment variables read by `app/build.gradle.kts` into `BuildConfig`:
 `OMNI_API_URL`, `OMNI_SUPABASE_URL`, `OMNI_SUPABASE_PUBLISHABLE_KEY`, `OMNI_PILOT_BRANCH_ID`, `OMNI_GOOGLE_WEB_CLIENT_ID`, `OMNI_FIREBASE_API_KEY`, `OMNI_FIREBASE_APP_ID`, `OMNI_FIREBASE_PROJECT_ID`, `OMNI_FIREBASE_SENDER_ID`.
-The debug build defaults the two URLs to the emulator host (`10.0.2.2`) and needs only the publishable key; release defaults them to empty.
+The debug build defaults the two URLs to the emulator host (`10.0.2.2`); release defaults them to empty. Both need the publishable key and `OMNI_PILOT_BRANCH_ID` (the branch the staff and members belong to); without the branch id every signed-in account lands on the pending screen.
 
 ## Generated files
 
@@ -19,12 +19,20 @@ Never edit by hand; regenerate and commit:
 
 - `pnpm openapi:generate` (openapi.json), `pnpm openapi:kotlin` (`api/model/*.kt`), `pnpm strings:kotlin` (`strings/Generated.kt`) - added by plan 26 tasks 2-4.
 - The Kotlin emitter (`scripts/openapi/kotlin.mjs`) reads a tuple of one type as `List<T>`, and a top-level `anyOf` of object schemas with no shared `state` constant as one class carrying every member's fields (non-null only where every member requires it); a mixed tuple fails the generation (plan 28).
+- A named string enum in the document (`PackageKind`, `PackageKindInput`, `CoupleRequestAnswer`, `StandingOccurrenceOutcome`, `SeriesBookedFuture`) is a component of its own: an enum class, or a value class when it carries `x-open-enum`. An enum written inline in a property is named after its parent and property instead (plan 28 follow-ups). The response `PackageKind` is open so an unknown kind still decodes; requests use the closed `PackageKindInput`.
 - A manifest route with `response: { kind: 'none' }` documents a 204 with no body; the Kotlin client treats it as success with nothing to decode. The appointment and type-colour schemas share one `AppointmentColour` component, so `Appointment.colour` and `TypeColour.colour` are the same Kotlin class (plan 28b).
 - `npx tsx scripts/android/calendar-vectors.ts` (`app/src/test/resources/calendar-vectors.json`): the client-core calendar maths over fixed inputs, which the Kotlin calendar port must match (plan 27). The gate runs it with `--check` and fails on drift.
 
 ## Look
 
 The glass look (D275) uses Haze (`dev.chrisbanes.haze`): backdrop blur on the bars and the floating button, window blur behind centred pop-ups, a translucent fallback before Android 12 or when the system turns blur off, solid surfaces when contrast is raised.
+
+## Writes and windows
+
+- `ui/ConfirmedWrite.kt` is the one confirm-and-send step of the member-page windows and the length window: one intent, one idempotency key however often the press repeats, a page reload after `VERSION_CONFLICT`, and a busy flag set before the press returns. An instance is one-shot; build a new one per window open.
+- `OmniDialog(canDismiss = ...)` is checked when Back or a scrim tap arrives; windows pass `{ !busy }` so a write in flight cannot be orphaned. Booking, self-booking and move requests run in `withContext(NonCancellable)` (the client's 30 s call timeout ends a hung request).
+- `Screen(clearNote = true)` pads a screen with bottom actions by the success note's height, so the note never covers them.
+- Navigation pops go through `popResumed`, `popEntry` and `popToRoot` in `shell/Tabs.kt`, which act only on a resumed top entry (D283).
 
 ## User actions
 

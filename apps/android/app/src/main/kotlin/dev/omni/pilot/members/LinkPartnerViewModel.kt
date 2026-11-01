@@ -2,7 +2,6 @@ package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.createCoupleRequest
 import dev.omni.pilot.api.member
@@ -13,6 +12,7 @@ import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.FeedbackLine
 import java.util.concurrent.atomic.AtomicInteger
@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Mutex
 
 /**
  * What the link screen shows. [member] is the member being linked; [error] is an errorRef for reading it. [picked] is the
@@ -55,21 +54,34 @@ class LinkPartnerViewModel(
     scope: CoroutineScope,
     private val memberId: String,
     private val debounceMs: Long = 300,
-    private val newKey: () -> String = ::newIdempotencyKey,
+    newKey: () -> String = ::newIdempotencyKey,
 ) {
     private val role: ActingRole = acting.role
     private val _state = MutableStateFlow(LinkPartnerState())
     val state: StateFlow<LinkPartnerState> = _state.asStateFlow()
     private val gen = AtomicInteger()
-    private val sending = Mutex()
-    private var key: String = newKey()
-    private val submission = Submission(scope) { confirm() }
+
+    private val write = ConfirmedWrite(
+        scope,
+        prepare = { _state.value.let { s -> s.member?.let { me -> s.picked?.let { other -> me to other } } } },
+        send = { (me, other), key ->
+            api.createCoupleRequest(acting.branchId, role, CreateCoupleRequestBody(member_ids = listOf(me.id, other.id)), Mutation(key))
+        },
+        onSuccess = { (me, other) ->
+            _state.update { it.copy(picked = null) }
+            MemberChanges.changed(me.id, other.id)
+            Feedback.show(K.FEEDBACK_LINK_REQUESTED, lines = listOf(FeedbackLine(K.PARTNER_WINDOW)))
+        },
+        onError = { e -> _state.update { it.copy(windowError = errorRef(e)) } },
+        onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, windowError = null) else it.copy(busy = false) } },
+        newKey = newKey,
+    )
 
     /** True once the request is sent; the screen goes back from it. */
-    val done: StateFlow<Boolean> get() = submission.done
+    val done: StateFlow<Boolean> get() = write.done
 
-    /** Starts [confirm] on the app scope, so the request is announced even if the screen has gone. */
-    fun submit() = submission.submit()
+    /** Sends the request on the app scope, so it is announced even if the screen has gone. */
+    fun submit() = write.submit()
 
     /** Reads the member, then the first page of candidates (only when the member has a trainer). */
     suspend fun load() {
@@ -112,43 +124,15 @@ class LinkPartnerViewModel(
     /** Opens the confirm window for [m]. */
     fun pick(m: Member) {
         _state.update { it.copy(picked = m, windowError = null) }
-        key = newKey()
+        write.inputsChanged()
     }
 
     /** Closes the confirm window and sends nothing. */
     fun dismiss() {
         _state.update { it.copy(picked = null, windowError = null) }
-        key = newKey()
+        write.inputsChanged()
     }
 
     /** Sends the link request. True once it is done; a refusal keeps the window open with its error. */
-    suspend fun confirm(): Boolean {
-        if (!sending.tryLock()) return false
-        try {
-            val s = _state.value
-            val me = s.member ?: return false
-            val other = s.picked ?: return false
-            _state.update { it.copy(busy = true, windowError = null) }
-            try {
-                api.createCoupleRequest(acting.branchId, role, CreateCoupleRequestBody(member_ids = listOf(me.id, other.id)), Mutation(key))
-                key = newKey()
-                _state.update { it.copy(picked = null) }
-                MemberChanges.changed(me.id, other.id)
-                Feedback.show(K.FEEDBACK_LINK_REQUESTED, lines = listOf(FeedbackLine(K.PARTNER_WINDOW)))
-                return true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(windowError = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                _state.update { it.copy(windowError = errorRef(e)) }
-            }
-            return false
-        } finally {
-            _state.update { it.copy(busy = false) }
-            sending.unlock()
-        }
-    }
+    suspend fun confirm(): Boolean = write.confirm()
 }

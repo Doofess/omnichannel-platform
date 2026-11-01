@@ -252,6 +252,8 @@ async function createCounsellingPackage(
   }
   const version = await lockMember(tx, memberId);
   if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
+  // member_records_touch_version bumps the version on any update, so a retry with the old version is refused.
+  await tx.execute(sql`update app.member_records set updated_at = now() where id = ${memberId}::uuid`);
   await lockPackages(tx, memberId);
 
   const packageId = randomUUID();

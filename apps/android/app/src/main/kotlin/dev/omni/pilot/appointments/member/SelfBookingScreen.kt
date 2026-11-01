@@ -13,13 +13,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.appointments.TimeChips
 import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.PeriodHeader
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.calendar.weekTitle
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
-import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
@@ -32,6 +32,7 @@ import dev.omni.pilot.ui.Segmented
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
 
 /**
  * A member books their trainer: a week strip of the next 14 days, the published times of the chosen day, and a centred
@@ -53,13 +54,13 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
     Screen(title = str(K.APPOINTMENTS_BOOK_TITLE), modifier = modifier.testTag("self-booking")) {
         state.workoutsLeft?.let { Banner(str(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-workouts")) }
         state.couplesLeft?.let { Banner(str(K.MEMBER_COUPLES_LEFT, "n" to it), modifier = Modifier.testTag("self-booking-couples")) }
-        // Several types: the member picks one first (a second pick is not offered once the times are on show).
-        if (state.types.size > 1 && (state.type == null || state.noTrainer)) {
-            val he = ctx.lang == Lang.he
+        // Several types: the member picks one first, and the choice stays on show above the times so another can be picked
+        // (Expo hides it after a pick, `SelfBooking.tsx:153`, and has no way back).
+        if (state.types.size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("type-step")) {
                 MutedText(str(K.APPOINTMENTS_CHOOSE_TYPE))
                 Segmented(
-                    options = state.types.map { it.id to if (he) it.name_he else (it.name_en ?: it.name_he) },
+                    options = state.types.map { it.id to typeName(ctx.lang, it.name_he, it.name_en) },
                     selected = state.type?.id ?: "",
                     onSelect = { id -> scope.launch { vm.pickType(id) } },
                     testTag = "type",
@@ -86,13 +87,13 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
         val provider = state.provider
         val type = state.type
         val chosen = state.chosen
-        OmniDialog(title = str(K.APPOINTMENTS_BOOK_TITLE), onDismiss = vm::dismissConfirm, testTag = "book-dialog") {
+        OmniDialog(title = str(K.APPOINTMENTS_BOOK_TITLE), onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy }, testTag = "book-dialog") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (provider != null && type != null && chosen != null) {
                     Text(
                         str(
                             K.APPOINTMENTS_BOOK_SUMMARY,
-                            "type" to if (ctx.lang == Lang.he) type.name_he else (type.name_en ?: type.name_he),
+                            "type" to typeName(ctx.lang, type.name_he, type.name_en),
                             "trainer" to provider.display_name,
                             "day" to dateText(JerusalemTime.localDate(chosen.starts_at)),
                             "time" to JerusalemTime.formatTime(chosen.starts_at),
@@ -104,7 +105,7 @@ fun SelfBookingScreen(vm: SelfBookingViewModel, onDone: () -> Unit, modifier: Mo
                 state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("book-dialog-error")) }
                 OmniButton(
                     str(K.APPOINTMENTS_BOOK_CONFIRM),
-                    onClick = { scope.launch { vm.confirm() } },
+                    onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirm() } },
                     busy = state.busy,
                     modifier = Modifier.testTag("book-confirm"),
                 )
@@ -130,6 +131,7 @@ private fun Times(vm: SelfBookingViewModel, state: SelfBookingState) {
         )
         if (state.jumped) Banner(str(K.BOOKING_JUMPED), modifier = Modifier.testTag("week-jumped"))
         WeekStrip(week, state.selectedDay, onSelect = vm::selectDay, none = none)
+        if (none.size == week.size) MutedText(str(K.APPOINTMENTS_NO_TIMES), Modifier.testTag("week-no-times"))
         val day = state.selectedDay
         if (day != null) {
             MutedText(str(K.APPOINTMENTS_CHOOSE_TIME))

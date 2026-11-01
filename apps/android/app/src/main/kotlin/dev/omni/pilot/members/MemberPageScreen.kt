@@ -19,17 +19,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.appointments.AppointmentRow
-import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.calendar.dateText
-import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.calendar.groupByDay
+import dev.omni.pilot.calendar.longDate
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
-import dev.omni.pilot.strings.Strings
-import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -42,22 +40,18 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
-/** Copy about the member uses the member's own form of address (D149, D152). */
-@Composable
-private fun about(member: Member, key: String, vararg args: Pair<String, Any>): String =
-    Strings.tAbout(formFor(member.form_of_address), key, LocalStrings.current, mapOf(*args))
-
 /**
- * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, trainer (and consultant), partner,
- * upcoming appointments, then Book. A failed read shows [Banner] `member-error` and nothing else. The credit section
- * (packages, with the add and extend windows), the trainer and consultant windows and the partner windows (the request
- * row's answer and withdraw questions, and unlink) are here, and so are the standing times and their stop window (shown
- * only when [MemberGates.canStand]). [onLink] opens the link screen; [onStanding] opens the series form for a series id
- * (null: a new series).
- * Tags: `member-page`, `member-error`, `section-state`, `member-phone`, `member-inactive`, `member-expires`,
- * `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`, `section-partner`,
- * `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`, `section-standing` (see [StandingSection]), `section-upcoming`,
- * `upcoming-day-<date>`, `upcoming-empty`, `appt-row-<id>`, `member-book`.
+ * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, packages, trainer (and consultant), partner,
+ * standing times (only when [MemberGates.canStand]), upcoming appointments, then Book. A failed read shows [Banner]
+ * `member-error` with Retry (`member-retry`); the sections of the last good read stay below it, and a first read that
+ * failed shows the banner alone. Every window the page opens (add and extend package, change trainer, change consultant,
+ * answer a partner request, unlink, stop a series) is shown by [PackageWindows]. [onLink] opens the link screen;
+ * [onStanding] opens the series form for a series id (null: a new series).
+ * Tags: `member-page`, `member-error`, `member-retry`, `section-state`, `member-phone`, `member-inactive`,
+ * `member-expires`, `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`,
+ * `section-partner`, `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`,
+ * `section-standing` (see [StandingSection]), `section-upcoming`, `upcoming-day-<date>`, `upcoming-empty`,
+ * `appt-row-<id>`, `member-book`.
  */
 @Composable
 fun MemberPageScreen(
@@ -75,13 +69,16 @@ fun MemberPageScreen(
     LaunchedEffect(vm) { vm.watch() }
 
     val scope = rememberCoroutineScope()
-    Screen(title = str(K.MEMBERS_TITLE), modifier = modifier.testTag("member-page")) {
+    Screen(title = str(K.MEMBERS_TITLE), modifier = modifier.testTag("member-page"), clearNote = true) {
         val error = state.error
         val member = state.member
         val gates = state.gates
         if (error != null) {
+            // A failed read after a good one keeps the sections below; the banner offers another try.
             Banner(resolveError(error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("member-error"))
-        } else if (member != null && gates != null) {
+            OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.reload() } }, modifier = Modifier.testTag("member-retry"))
+        }
+        if (member != null && gates != null) {
             StateSection(member)
             PackagesSection(
                 member, state.packages, gates,

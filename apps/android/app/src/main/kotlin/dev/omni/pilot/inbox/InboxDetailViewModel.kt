@@ -35,6 +35,8 @@ class InboxDetailViewModel(
     private val branchId: String,
     private val role: ActingRole,
     private val id: String,
+    /** Told when the server marked this item read (id, read_at), so the list can show it without a refresh. */
+    private val onRead: (String, String) -> Unit = { _, _ -> },
 ) {
     private val _state = MutableStateFlow<InboxDetailState>(InboxDetailState.Loading)
     val state: StateFlow<InboxDetailState> = _state.asStateFlow()
@@ -92,6 +94,7 @@ class InboxDetailViewModel(
         try {
             val read = api.markNotificationRead(branchId, role, id, Mutation(newIdempotencyKey()))
             _state.value = InboxDetailState.Loaded(item.copy(read_at = read.read_at))
+            onRead(id, read.read_at)
         } catch (e: CancellationException) {
             markAttempted = false
             throw e

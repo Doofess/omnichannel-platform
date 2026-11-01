@@ -1,5 +1,6 @@
 package dev.omni.pilot.appointments.member
 
+import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.AppointmentQuery
 import dev.omni.pilot.api.appointments
 import dev.omni.pilot.api.appointmentsInRange
@@ -7,7 +8,6 @@ import dev.omni.pilot.api.member
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.publicBranch
-import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.calendar.JerusalemTime

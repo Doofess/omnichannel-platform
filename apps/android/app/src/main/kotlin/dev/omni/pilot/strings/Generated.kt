@@ -304,6 +304,7 @@ object K {
     const val PACKAGE_KIND_PERSONAL = "package.kind.personal"
     const val PACKAGE_KIND_COUPLES = "package.kind.couples"
     const val PACKAGE_KIND_COUNSELLING = "package.kind.counselling"
+    const val PACKAGE_KIND_OTHER = "package.kind.other"
     const val PACKAGES_LEFT = "packages.left"
     const val PACKAGES_EXPIRED_UNUSED = "packages.expiredUnused"
     const val PACKAGES_ROW = "packages.row"
@@ -397,6 +398,8 @@ object K {
     const val STANDING_STOPPED = "standing.stopped"
     const val STANDING_NONE = "standing.none"
     const val STANDING_NO_ACCESS = "standing.noAccess"
+    const val STANDING_NO_PROFILE = "standing.noProfile"
+    const val STANDING_GONE = "standing.gone"
     const val STANDING_SLOT_MINUTES = "standing.slotMinutes"
     const val STANDING_SKIPPED = "standing.skipped"
     const val STANDING_SKIP_MEMBER_OVERLAP = "standing.skip.MEMBER_OVERLAP"
@@ -914,6 +917,7 @@ internal object CatalogEn {
         "package.kind.personal" to "Personal workouts",
         "package.kind.couples" to "Couples workouts",
         "package.kind.counselling" to "Fitness counselling",
+        "package.kind.other" to "Other packages",
         "packages.left" to "Left: {n}",
         "packages.expiredUnused" to "{n} expired and unused",
         "packages.row" to "{used} of {count} used · valid until {date}",
@@ -936,10 +940,10 @@ internal object CatalogEn {
         "packages.priceInvalid" to "Enter a price from 0 to 100,000 ₪",
         "packages.couplesNote" to "The package is added for both partners, including {name}.",
         "packages.firstTrainer" to "The member has no trainer yet, so choose one.",
-        "packages.confirm" to "Add the package",
     )
 
     private fun part4(): Map<String, String> = mapOf(
+        "packages.confirm" to "Add the package",
         "extend.newDate" to "New expiry",
         "extend.confirm" to "Confirm the extension",
         "packages.expiryPast" to "The expiry cannot be before today",
@@ -1010,6 +1014,8 @@ internal object CatalogEn {
         "standing.stopped" to "Stopped",
         "standing.none" to "No standing times yet.",
         "standing.noAccess" to "You cannot manage this member's standing times.",
+        "standing.noProfile" to "This member's trainer has no active trainer profile, so standing times cannot be saved.",
+        "standing.gone" to "This standing time is no longer available.",
         "standing.slotMinutes" to "{n} min",
         "standing.skipped" to "Skipped {date}: {reason}",
         "standing.skip.MEMBER_OVERLAP" to "The member has another appointment at that time.",
@@ -1017,12 +1023,12 @@ internal object CatalogEn {
         "standing.type" to "Session type",
         "standing.slots" to "Weekly times",
         "standing.slotTitle" to "Time {n}",
-        "standing.addSlot" to "Add a time",
-        "standing.removeSlot" to "Remove this time",
-        "standing.startTime" to "Start time",
     )
 
     private fun part5(): Map<String, String> = mapOf(
+        "standing.addSlot" to "Add a time",
+        "standing.removeSlot" to "Remove this time",
+        "standing.startTime" to "Start time",
         "standing.minutes" to "Length in minutes",
         "standing.minutesMore" to "Add 15 minutes",
         "standing.minutesLess" to "Remove 15 minutes",
@@ -1100,12 +1106,12 @@ internal object CatalogEn {
         "branchEdit.addressEn" to "Address in English",
         "branchEdit.receptionPhone" to "Reception phone",
         "branchEdit.servicePhone" to "Customer service phone",
-        "branchEdit.whatsappPhone" to "WhatsApp number (required)",
-        "branchEdit.phoneInvalid" to "Enter a valid phone number, for example 050-1234567.",
-        "branchEdit.background" to "Background photo",
     )
 
     private fun part6(): Map<String, String> = mapOf(
+        "branchEdit.whatsappPhone" to "WhatsApp number (required)",
+        "branchEdit.phoneInvalid" to "Enter a valid phone number, for example 050-1234567.",
+        "branchEdit.background" to "Background photo",
         "branchEdit.gallery" to "Gallery",
         "branchEdit.location" to "Map location",
         "branchEdit.save" to "Save",
@@ -1183,12 +1189,12 @@ internal object CatalogEn {
         "auth.remembered.forgetTitle" to "Remove {name} from this computer?",
         "auth.remembered.forgetBody" to "The photo is removed from this computer. Signing in again will need an email, a password and a code.",
         "auth.remembered.forgetConfirm" to "Remove",
-        "auth.sessionEnded.idle" to "You were signed out because there was no activity.",
-        "auth.sessionEnded.revoked" to "The connection to your account ended. You can sign in again.",
-        "auth.code.title" to "WhatsApp verification",
     )
 
     private fun part7(): Map<String, String> = mapOf(
+        "auth.sessionEnded.idle" to "You were signed out because there was no activity.",
+        "auth.sessionEnded.revoked" to "The connection to your account ended. You can sign in again.",
+        "auth.code.title" to "WhatsApp verification",
         "auth.code.sent" to "We sent a verification code on WhatsApp to the number registered on the account.",
         "auth.code.box" to "Digit {n}",
         "auth.code.resendIn" to "You can ask for a new code in {seconds} s",
@@ -1539,6 +1545,7 @@ internal object CatalogHe {
         "package.kind.personal" to HeEntry.Plain("אימונים אישיים"),
         "package.kind.couples" to HeEntry.Plain("אימוני זוגות"),
         "package.kind.counselling" to HeEntry.Plain("ייעוץ כושר"),
+        "package.kind.other" to HeEntry.Plain("חבילות אחרות"),
         "packages.left" to HeEntry.Plain("נשארו {n}"),
         "packages.expiredUnused" to HeEntry.Plain("{n} שתוקפם פג ולא נוצלו"),
         "packages.row" to HeEntry.Plain("{used} מתוך {count} נוצלו · בתוקף עד {date}"),
@@ -1561,10 +1568,10 @@ internal object CatalogHe {
         "packages.priceInvalid" to HeEntry.Plain("צריך להזין מחיר בין 0 ל-100,000 ₪"),
         "packages.couplesNote" to HeEntry.Plain("החבילה נרשמת לשני בני הזוג, גם ל{name}."),
         "packages.firstTrainer" to HeEntry.Forms("למתאמן עדיין אין מאמן, וצריך לבחור לו מאמן.", "למתאמנת עדיין אין מאמן, וצריך לבחור לה מאמן.", "למתאמן/ת עדיין אין מאמן, וצריך לבחור לו/ה מאמן."),
-        "packages.confirm" to HeEntry.Plain("הוספת החבילה"),
     )
 
     private fun part4(): Map<String, HeEntry> = mapOf(
+        "packages.confirm" to HeEntry.Plain("הוספת החבילה"),
         "extend.newDate" to HeEntry.Plain("תוקף חדש"),
         "extend.confirm" to HeEntry.Plain("אישור ההארכה"),
         "packages.expiryPast" to HeEntry.Plain("התוקף לא יכול להיות לפני היום"),
@@ -1635,6 +1642,8 @@ internal object CatalogHe {
         "standing.stopped" to HeEntry.Plain("נעצר"),
         "standing.none" to HeEntry.Plain("אין תורים קבועים."),
         "standing.noAccess" to HeEntry.Forms("אין הרשאה לתורים קבועים של המתאמן הזה.", "אין הרשאה לתורים קבועים של המתאמנת הזאת.", "אין הרשאה לתורים קבועים של המתאמן/ת."),
+        "standing.noProfile" to HeEntry.Forms("למאמן של המתאמן אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע.", "למאמן של המתאמנת אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע.", "למאמן של המתאמן/ת אין פרופיל פעיל, ולכן אי אפשר לשמור תור קבוע."),
+        "standing.gone" to HeEntry.Plain("התור הקבוע הזה כבר לא זמין."),
         "standing.slotMinutes" to HeEntry.Plain("{n} דקות"),
         "standing.skipped" to HeEntry.Plain("דולג על {date}: {reason}"),
         "standing.skip.MEMBER_OVERLAP" to HeEntry.Forms("יש למתאמן תור אחר באותה שעה.", "יש למתאמנת תור אחר באותה שעה.", "יש למתאמן/ת תור אחר באותה שעה."),
@@ -1642,12 +1651,12 @@ internal object CatalogHe {
         "standing.type" to HeEntry.Plain("סוג התור"),
         "standing.slots" to HeEntry.Plain("זמנים בשבוע"),
         "standing.slotTitle" to HeEntry.Plain("זמן {n}"),
-        "standing.addSlot" to HeEntry.Plain("הוספת זמן"),
-        "standing.removeSlot" to HeEntry.Plain("הסרת הזמן"),
-        "standing.startTime" to HeEntry.Plain("שעת התחלה"),
     )
 
     private fun part5(): Map<String, HeEntry> = mapOf(
+        "standing.addSlot" to HeEntry.Plain("הוספת זמן"),
+        "standing.removeSlot" to HeEntry.Plain("הסרת הזמן"),
+        "standing.startTime" to HeEntry.Plain("שעת התחלה"),
         "standing.minutes" to HeEntry.Plain("משך בדקות"),
         "standing.minutesMore" to HeEntry.Plain("הוספת 15 דקות"),
         "standing.minutesLess" to HeEntry.Plain("הפחתת 15 דקות"),
@@ -1725,12 +1734,12 @@ internal object CatalogHe {
         "branchEdit.addressEn" to HeEntry.Plain("כתובת באנגלית"),
         "branchEdit.receptionPhone" to HeEntry.Plain("טלפון הקבלה"),
         "branchEdit.servicePhone" to HeEntry.Plain("טלפון שירות לקוחות"),
-        "branchEdit.whatsappPhone" to HeEntry.Plain("מספר וואטסאפ (חובה)"),
-        "branchEdit.phoneInvalid" to HeEntry.Plain("אפשר להזין מספר טלפון תקין, למשל 050-1234567."),
-        "branchEdit.background" to HeEntry.Plain("תמונת רקע"),
     )
 
     private fun part6(): Map<String, HeEntry> = mapOf(
+        "branchEdit.whatsappPhone" to HeEntry.Plain("מספר וואטסאפ (חובה)"),
+        "branchEdit.phoneInvalid" to HeEntry.Plain("אפשר להזין מספר טלפון תקין, למשל 050-1234567."),
+        "branchEdit.background" to HeEntry.Plain("תמונת רקע"),
         "branchEdit.gallery" to HeEntry.Plain("גלריה"),
         "branchEdit.location" to HeEntry.Plain("מיקום במפה"),
         "branchEdit.save" to HeEntry.Plain("שמירה"),
@@ -1808,12 +1817,12 @@ internal object CatalogHe {
         "auth.remembered.forgetTitle" to HeEntry.Plain("להסיר את {name} מהמחשב הזה?"),
         "auth.remembered.forgetBody" to HeEntry.Plain("התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך באימייל, בסיסמה ובקוד."),
         "auth.remembered.forgetConfirm" to HeEntry.Plain("הסרה"),
-        "auth.sessionEnded.idle" to HeEntry.Plain("החשבון התנתק כי לא הייתה פעילות."),
-        "auth.sessionEnded.revoked" to HeEntry.Plain("החיבור לחשבון הסתיים. אפשר להיכנס שוב."),
-        "auth.code.title" to HeEntry.Plain("אימות בוואטסאפ"),
     )
 
     private fun part7(): Map<String, HeEntry> = mapOf(
+        "auth.sessionEnded.idle" to HeEntry.Plain("החשבון התנתק כי לא הייתה פעילות."),
+        "auth.sessionEnded.revoked" to HeEntry.Plain("החיבור לחשבון הסתיים. אפשר להיכנס שוב."),
+        "auth.code.title" to HeEntry.Plain("אימות בוואטסאפ"),
         "auth.code.sent" to HeEntry.Plain("שלחנו קוד אימות בוואטסאפ למספר הרשום בחשבון."),
         "auth.code.box" to HeEntry.Plain("ספרה {n}"),
         "auth.code.resendIn" to HeEntry.Plain("אפשר לבקש קוד חדש בעוד {seconds} שנ׳"),

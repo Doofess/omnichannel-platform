@@ -35,12 +35,14 @@ import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 
 /**
  * What the booking page opens with: the free-time tap's day, start (an ISO instant) and provider, or the member whose
@@ -130,10 +132,18 @@ data class BookingState(
         }
     }
 
-    /** The picked member's name; both partners ("A + B") for a couples session. */
+    /**
+     * The picked member's name; both partners ("A + B") for a couples session, in the order the calendar list prints them:
+     * the server stores the lower member id first, so the form reads the same whichever partner was picked.
+     */
     val pickedName: String? get() = member?.let {
         val partner = it.partner
-        if (type?.kind == AppointmentTypeKind.COUPLES_SESSION && partner != null) "${it.display_name} + ${partner.display_name}" else it.display_name
+        if (type?.kind == AppointmentTypeKind.COUPLES_SESSION && partner != null) {
+            listOf(it.id to it.display_name, partner.member_id to partner.display_name)
+                .sortedBy { (id, _) -> id.lowercase() }.joinToString(" + ") { (_, name) -> name }
+        } else {
+            it.display_name
+        }
     }
 
     /** Why [dropped] was dropped: not a couple (an unlinked member under a couples session), else not that trainer's trainee. */
@@ -286,7 +296,7 @@ class BookingViewModel(
     private suspend fun changed(update: (BookingState) -> BookingState) {
         resetExtras()
         _state.update { cur ->
-            val next = update(cur).copy(chosen = null, confirm = null, error = null)
+            val next = update(cur).copy(chosen = null, confirm = null, error = null, consultantError = null)
             // A pick that no longer fits is dropped; a dropped one that fits again is put back (BookingForm.tsx:179-180).
             val m = next.member ?: next.dropped
             when {
@@ -354,8 +364,16 @@ class BookingViewModel(
         if (picked == null || s.consultant != null) return
         try {
             val providers = api.providers(acting.branchId, role, kind = "consultant")
-            val model = ConsultantModel(api, acting, scope, { _state.value.member ?: picked }, providers, ::rereadMember, newKey)
-            _state.update { it.copy(consultant = model, consultantError = null) }
+            // Looked at again after the read: a second tap that came meanwhile may have built the window, or the pick changed.
+            var model: ConsultantModel? = null
+            _state.update { cur ->
+                if (cur.consultant != null || cur.member?.id != picked.id) {
+                    cur
+                } else {
+                    val built = model ?: ConsultantModel(api, acting, scope, { _state.value.member ?: picked }, providers, ::rereadMember, newKey).also { model = it }
+                    cur.copy(consultant = built, consultantError = null)
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -367,22 +385,28 @@ class BookingViewModel(
         _state.update { it.copy(consultant = null) }
     }
 
-    /** The consultant was assigned: the window closes, the member and the times are read again. The chosen provider does not change. */
+    /**
+     * The consultant was assigned: the window closes, the member, the form's own member list (so a re-pick shows the
+     * assignment) and the times are read again. The chosen provider does not change.
+     */
     suspend fun consultantDone() {
         closeConsultant()
         rereadMember()
+        refreshResults()
         readTimes()
     }
 
-    /** Replaces the pick with a fresh read (best effort: a failed read keeps the old one). */
-    private suspend fun rereadMember() {
-        val current = _state.value.member ?: return
+    /** Replaces the pick with a fresh read (best effort: a failed read keeps the old one). True when the fresh read arrived. */
+    private suspend fun rereadMember(): Boolean {
+        val current = _state.value.member ?: return false
         try {
             val fresh = api.member(acting.branchId, role, current.id)
             _state.update { if (it.member?.id == fresh.id) it.copy(member = fresh) else it }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
+            return false
         }
     }
 
@@ -543,19 +567,23 @@ class BookingViewModel(
                 other_consultant_confirmed = if (otherConfirmed) true else null,
             )
             _state.update { it.copy(busy = true, error = null) }
-            try {
-                val booked = api.book(acting.branchId, role, body, Mutation(intent))
-                key = null
-                _state.update { it.copy(done = booked, confirm = null) }
-                AppointmentChanges.changed(booked.id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                _state.update { it.copy(error = errorRef(e)) }
-            } catch (e: Exception) {
-                key = newKey()
-                reload = answered(e)
+            // The request is out: it runs to its answer even if the screen (and the scope it was launched from) is gone, so the
+            // booking is announced either way.
+            withContext(NonCancellable) {
+                try {
+                    val booked = api.book(acting.branchId, role, body, Mutation(intent))
+                    key = null
+                    _state.update { it.copy(done = booked, confirm = null) }
+                    AppointmentChanges.changed(booked.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiNetworkError) {
+                    // The server may not have heard: the same key goes again and it answers once.
+                    _state.update { it.copy(error = errorRef(e)) }
+                } catch (e: Exception) {
+                    key = newKey()
+                    reload = answered(e)
+                }
             }
         } finally {
             _state.update { it.copy(busy = false) }
@@ -582,9 +610,9 @@ class BookingViewModel(
                 val name = problem?.assignedConsultant?.displayName ?: _state.value.member?.assigned_consultant?.display_name.orEmpty()
                 _state.update { it.copy(confirm = ConfirmStep.OtherConsultant(name), error = null) }
             }
-            code in FUNDING && role == ActingRole.manager -> {
+            code != null && code in FUNDING && role == ActingRole.manager -> {
                 // The override window replaces an Overlap one; the overlap token stays for the resend.
-                _state.update { it.copy(confirm = ConfirmStep.Override, reasonMissing = false, error = fundingRef(code!!, counselling)) }
+                _state.update { it.copy(confirm = ConfirmStep.Override, reasonMissing = false, error = fundingRef(code, counselling)) }
             }
             else -> _state.update { it.copy(error = if (code != null) fundingRef(code, counselling) else errorRef(e)) }
         }

@@ -18,7 +18,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
 /**
- * A single-line text field. [ltr] forces `LocalLayoutDirection = Ltr` and `textDirection = Ltr` for phone numbers,
+ * A single-line text field, or a multi-line one with [multiline] (at least three lines tall; the reason fields, as Expo's).
+ * [maxLength] stops input at that many characters. [ltr] forces `LocalLayoutDirection = Ltr` and `textDirection = Ltr` for phone numbers,
  * emails and codes inside a right-to-left screen. [error] is shown under the field.
  */
 @Composable
@@ -32,16 +33,19 @@ fun OmniTextField(
     secure: Boolean = false,
     error: String? = null,
     enabled: Boolean = true,
+    multiline: Boolean = false,
+    maxLength: Int? = null,
 ) {
     val c = LocalOmniColors.current
     val direction = if (ltr) LayoutDirection.Ltr else LocalLayoutDirection.current
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         OutlinedTextField(
             value = value,
-            onValueChange = onValueChange,
+            onValueChange = { next -> onValueChange(if (maxLength != null) next.take(maxLength) else next) },
             modifier = modifier.fillMaxWidth(),
             enabled = enabled,
-            singleLine = true,
+            singleLine = !multiline,
+            minLines = if (multiline) 3 else 1,
             label = { Text(label) },
             isError = error != null,
             supportingText = error?.let { { Text(it) } },

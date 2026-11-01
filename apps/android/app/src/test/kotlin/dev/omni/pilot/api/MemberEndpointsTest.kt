@@ -5,8 +5,9 @@ import dev.omni.pilot.api.model.CoupleRequestAnswered
 import dev.omni.pilot.api.model.CreateCoupleRequestBody
 import dev.omni.pilot.api.model.CreatePackageBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
-import dev.omni.pilot.api.model.Kind
-import dev.omni.pilot.api.model.Outcome
+import dev.omni.pilot.api.model.PackageKind
+import dev.omni.pilot.api.model.PackageKindInput
+import dev.omni.pilot.api.model.StandingOccurrenceOutcome
 import dev.omni.pilot.api.model.StandingSeriesState
 import dev.omni.pilot.api.model.StandingSlotBody
 import dev.omni.pilot.api.model.StopSeriesBody
@@ -56,7 +57,7 @@ class MemberEndpointsTest {
         fake.on("GET", "$members/packages", page(listOf(packageJson("p1")), "c2"), page(listOf(packageJson("p2", "counselling")), null))
         val rows = fake.api.packages(branch, ActingRole.manager, "m1")
         assertEquals(listOf("p1", "p2"), rows.map { it.id })
-        assertEquals(Kind.counselling, rows[1].kind)
+        assertEquals(PackageKind.COUNSELLING, rows[1].kind)
         val calls = fake.requestsTo("GET", "$members/packages")
         assertEquals(2, calls.size)
         assertTrue(calls[0].query.contains("limit=100"))
@@ -91,13 +92,22 @@ class MemberEndpointsTest {
         assertEquals("2027-01-31", body["expires_on"]!!.jsonPrimitive.content)
     }
 
+    @Test fun `extendPackageExpiry body keys match the serializer`() = runBlocking {
+        // The body is written by hand to keep an explicit null; a field added to ExtendExpiryBody must reach the wire too.
+        fake.on("POST", "$members/packages/p1/extend-expiry", Answer.Reply(200, """{"data":${packageJson("p1")},"request_id":"r"}"""))
+        fake.api.extendPackageExpiry(branch, ActingRole.manager, "m1", "p1", ExtendExpiryBody(expires_on = null, expected_version = 4, reason = "gift"), key)
+        val body = Json.parseToJsonElement(fake.requestsTo("POST", "$members/packages/p1/extend-expiry").single().body).jsonObject
+        val descriptor = ExtendExpiryBody.serializer().descriptor
+        assertEquals((0 until descriptor.elementsCount).map { descriptor.getElementName(it) }.toSet(), body.keys)
+    }
+
     @Test fun `a couples package result decodes both packages`() = runBlocking {
         fake.on(
             "POST",
             "$members/packages",
             Answer.Reply(201, """{"data":{"packages":[${packageJson("p1", "couples")},${packageJson("p2", "couples")}],"member":${memberJson()}},"operation_id":"o","request_id":"r"}"""),
         )
-        val out = fake.api.createPackage(branch, ActingRole.manager, "m1", CreatePackageBody(kind = Kind.couples, count = 10, expected_member_version = 7), key)
+        val out = fake.api.createPackage(branch, ActingRole.manager, "m1", CreatePackageBody(kind = PackageKindInput.couples, count = 10, expected_member_version = 7), key)
         assertNull(out.`package`)
         assertEquals(listOf("p1", "p2"), out.packages!!.map { it.id })
         assertEquals("m1", out.member.id)
@@ -143,7 +153,7 @@ class MemberEndpointsTest {
         fake.on("POST", "/branches/$branch/couple-requests/q1/withdraw", Answer.Reply(200, """{"data":${requestJson("q1")},"request_id":"r"}"""))
         fake.on("POST", "/branches/$branch/couple-requests/q1/desk-answer", Answer.Reply(200, """{"data":${requestJson("q1")},"request_id":"r"}"""))
         fake.api.withdrawCoupleRequest(branch, ActingRole.manager, "q1", dev.omni.pilot.api.model.WithdrawCoupleRequestBody(1), key)
-        fake.api.deskAnswerCoupleRequest(branch, ActingRole.receptionist, "q1", dev.omni.pilot.api.model.DeskAnswerCoupleRequestBody("m1", dev.omni.pilot.api.model.Answer.confirm), key)
+        fake.api.deskAnswerCoupleRequest(branch, ActingRole.receptionist, "q1", dev.omni.pilot.api.model.DeskAnswerCoupleRequestBody("m1", dev.omni.pilot.api.model.CoupleRequestAnswer.confirm), key)
         val w = Json.parseToJsonElement(fake.requestsTo("POST", "/branches/$branch/couple-requests/q1/withdraw").single().body).jsonObject
         assertEquals(setOf("expected_version"), w.keys)
         val d = Json.parseToJsonElement(fake.requestsTo("POST", "/branches/$branch/couple-requests/q1/desk-answer").single().body).jsonObject
@@ -189,7 +199,7 @@ class MemberEndpointsTest {
         val rows = fake.api.standingSeries(branch, ActingRole.trainer, "s1")
         assertEquals("r1", rows.single().id)
         assertEquals(StandingSeriesState.ACTIVE, rows.single().state)
-        assertEquals(Outcome.BOOKED, rows.single().occurrences!!.single().outcome)
+        assertEquals(StandingOccurrenceOutcome.BOOKED, rows.single().occurrences!!.single().outcome)
         assertEquals("trainer", fake.requestsTo("GET", "/branches/$branch/providers/s1/standing-series").single().headers["x-acting-role"])
     }
 
@@ -203,7 +213,7 @@ class MemberEndpointsTest {
         fake.api.createSeries(branch, ActingRole.trainer, "s1", dev.omni.pilot.api.model.CreateSeriesBody("m1", "t1", slots = listOf(slot)), key)
         val changed = fake.api.changeSeries(branch, ActingRole.trainer, "s1", "r1", ChangeSeriesBody(expected_version = 2, slots = listOf(slot)), key)
         assertEquals(listOf("a9"), changed.cancelled)
-        fake.api.stopSeries(branch, ActingRole.trainer, "s1", "r1", StopSeriesBody(expected_version = 2, booked_future = dev.omni.pilot.api.model.BookedFuture.cancel), key)
+        fake.api.stopSeries(branch, ActingRole.trainer, "s1", "r1", StopSeriesBody(expected_version = 2, booked_future = dev.omni.pilot.api.model.SeriesBookedFuture.cancel), key)
         val body = Json.parseToJsonElement(fake.requestsTo("POST", "$path/r1/stop").single().body).jsonObject
         assertEquals("cancel", body["booked_future"]!!.jsonPrimitive.content)
     }

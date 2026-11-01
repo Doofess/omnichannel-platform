@@ -5,7 +5,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class BookedFuture {
-    @SerialName("keep") keep,
-    @SerialName("cancel") cancel,
+enum class CoupleRequestAnswer {
+    @SerialName("confirm") confirm,
+    @SerialName("decline") decline,
 }

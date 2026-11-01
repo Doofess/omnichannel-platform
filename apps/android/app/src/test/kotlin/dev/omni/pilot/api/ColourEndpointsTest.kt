@@ -44,6 +44,15 @@ class ColourEndpointsTest {
         assertEquals(1, fake.requestsTo("PUT", "/appointments/a1/my-colour").size)
     }
 
+    @Test fun `a 200 with an empty body counts as success too`() = runBlocking {
+        fake.on("PUT", "/appointments/a1/my-colour", Answer.Reply(200, ""))
+        fake.on("PUT", "/me/colours/types/t1", Answer.Reply(200, ""))
+        fake.api.setAppointmentColour("a1", Key.GRAPHITE)
+        fake.api.setTypeColour("t1", null)
+        assertEquals(1, fake.requestsTo("PUT", "/appointments/a1/my-colour").size)
+        assertEquals("""{"colour_key":null}""", fake.requestsTo("PUT", "/me/colours/types/t1").single().body)
+    }
+
     @Test fun `myColours reads types with an unknown key`() = runBlocking {
         fake.on(
             "GET",
@@ -57,6 +66,7 @@ class ColourEndpointsTest {
         assertEquals("mauve", t.colour.key.value)
         assertEquals("trainer_session", t.kind.value)
         assertEquals("t1", t.appointment_type_id)
-        assertTrue(t.colour.key != Key.BLUE)
+        assertEquals(Key("mauve"), t.colour.key)
+        assertEquals("default", t.colour.source.value)
     }
 }

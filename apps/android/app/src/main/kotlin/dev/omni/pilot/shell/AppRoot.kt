@@ -33,10 +33,10 @@ import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
-import dev.omni.pilot.inbox.InboxDetailViewModel
-import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.home.CoupleRequestsViewModel
 import dev.omni.pilot.home.HomeViewModel
+import dev.omni.pilot.inbox.InboxDetailViewModel
+import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.members.LinkPartnerViewModel
 import dev.omni.pilot.members.MemberPageViewModel
@@ -115,7 +115,8 @@ class AppServices(
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
-    fun inboxDetail(role: ActingRole, id: String) = InboxDetailViewModel(api, pilotBranchId, role, id)
+    fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
+        InboxDetailViewModel(api, pilotBranchId, role, id, onRead)
 
     private val retained = mutableMapOf<String, Any>()
 
@@ -127,6 +128,16 @@ class AppServices(
     @Suppress("UNCHECKED_CAST")
     @Synchronized
     fun <T : Any> retained(key: String, make: () -> T): T = retained.getOrPut(key, make) as T
+
+    /** Drops the models under [keys]: the back stack entry that owned them was popped for good. */
+    @Synchronized
+    fun release(keys: Collection<String>) {
+        retained.keys.removeAll(keys.toSet())
+    }
+
+    /** The keys of the models held now. */
+    @Synchronized
+    fun retainedKeys(): Set<String> = retained.keys.toSet()
 
     /**
      * Drops every retained model but [keep] and the ones keyed under it (`"Home:inbox"` belongs to `"Home"`): the

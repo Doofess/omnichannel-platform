@@ -23,21 +23,36 @@ object Strings {
         }
     }
 
+    private const val HE_PREFIXES = "בהוכלמש"
+    private fun isHebrewLetter(c: Char) = c in 'א'..'ת'
+
+    /** Hebrew only: a one-letter prefix glued to a placeholder gets a hyphen when the value is not Hebrew. */
+    private fun needsHyphen(template: String, offset: Int, raw: String): Boolean {
+        if (offset < 1 || template[offset - 1] !in HE_PREFIXES) return false
+        if (offset >= 2 && isHebrewLetter(template[offset - 2])) return false
+        return raw.isEmpty() || !isHebrewLetter(raw[0])
+    }
+
     fun t(key: String, ctx: StringContext, args: Map<String, Any> = emptyMap()): String {
         val template = pick(key, ctx) ?: run {
             if (strictArgs) error("Unknown string key $key")
             return key
         }
-        return placeholder.replace(template) { m ->
+        return fillTemplate(template, ctx.lang == Lang.he, args)
+    }
+
+    internal fun fillTemplate(template: String, hebrew: Boolean, args: Map<String, Any>): String =
+        placeholder.replace(template) { m ->
             val name = m.groupValues[1]
             val value = args[name]
             when {
                 value == null -> if (strictArgs) error("Missing string argument \"$name\"") else "{$name}"
-                name in ISOLATED_ARGS -> "$LRI$value$PDI"
-                else -> value.toString()
+                else -> {
+                    val hyphen = if (hebrew && needsHyphen(template, m.range.first, value.toString())) "-" else ""
+                    hyphen + if (name in ISOLATED_ARGS) "$LRI$value$PDI" else value.toString()
+                }
             }
         }
-    }
 
     /** Hebrew copy about another person uses that person's form; English has no forms. */
     fun tAbout(subjectForm: Form, key: String, ctx: StringContext, args: Map<String, Any> = emptyMap()): String =

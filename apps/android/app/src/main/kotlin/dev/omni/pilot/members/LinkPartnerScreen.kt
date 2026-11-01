@@ -20,8 +20,6 @@ import dev.omni.pilot.appointments.staff.MemberSearch
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
-import dev.omni.pilot.strings.Strings
-import dev.omni.pilot.strings.formFor
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -31,10 +29,6 @@ import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
-
-/** Copy about [member] uses the member's own form of address (D149, D152). */
-@Composable
-private fun about(member: Member, key: String): String = Strings.tAbout(formFor(member.form_of_address), key, LocalStrings.current)
 
 /**
  * Link this member with a partner (port of `LinkPartner.tsx`, a full screen, D277). The search is narrowed to the member's
@@ -92,7 +86,7 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
         }
         val picked = state.picked
         if (member != null && picked != null) {
-            OmniDialog(title = str(K.PARTNER_LINK), onDismiss = vm::dismiss, dismissEnabled = !state.busy, testTag = "link-dialog") {
+            OmniDialog(title = str(K.PARTNER_LINK), onDismiss = vm::dismiss, dismissEnabled = !state.busy, canDismiss = { !vm.state.value.busy }, testTag = "link-dialog") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     state.windowError?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("link-error")) }
                     Text(

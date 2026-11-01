@@ -9,10 +9,13 @@ const HHMM = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuid = z.string().regex(UUID_RE, 'Must be a UUID.');
-const bookedFuture = z.enum(['keep', 'cancel']);
+/** What happens to the dates already booked when a series is changed or stopped. */
+export const SeriesBookedFuture = z.enum(['keep', 'cancel']);
 
 export const SERIES_STATES = ['active', 'stopped'] as const;
 export const OCCURRENCE_OUTCOMES = ['booked', 'skipped'] as const;
+/** What became of one date of a series; open, so a client tolerates an outcome the server adds later. */
+export const StandingOccurrenceOutcome = open(OCCURRENCE_OUTCOMES);
 
 /** One weekly time of a request: weekday 0 (Sunday) to 6, a local `HH:MM`; the duration defaults to the type's. */
 export const StandingSlotBody = z.strictObject({
@@ -34,14 +37,14 @@ export type CreateSeriesBody = z.output<typeof CreateSeriesBody>;
 export const ChangeSeriesBody = z.strictObject({
   expected_version: z.number().int().min(1),
   slots: z.array(StandingSlotBody),
-  booked_future: bookedFuture.optional(),
+  booked_future: SeriesBookedFuture.optional(),
   reason: z.string().optional(),
 });
 export type ChangeSeriesBody = z.output<typeof ChangeSeriesBody>;
 
 export const StopSeriesBody = z.strictObject({
   expected_version: z.number().int().min(1),
-  booked_future: bookedFuture.optional(),
+  booked_future: SeriesBookedFuture.optional(),
   reason: z.string().optional(),
 });
 export type StopSeriesBody = z.output<typeof StopSeriesBody>;
@@ -58,7 +61,7 @@ export type StandingSlot = z.output<typeof StandingSlot>;
 export const StandingOccurrence = z.object({
   local_date: z.string(),
   local_time: z.string(),
-  outcome: open(OCCURRENCE_OUTCOMES),
+  outcome: StandingOccurrenceOutcome,
   reason: z.string().optional(),
   appointment_id: z.string().optional(),
   // null when the viewer cannot see the appointment (e.g. that date was handed off to another trainer).

@@ -13,14 +13,16 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.calendar.longDate
+import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
-import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
+import dev.omni.pilot.testing.Answer as FakeAnswer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.longDateWords
 import dev.omni.pilot.testing.setOmni
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -31,7 +33,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import dev.omni.pilot.testing.Answer as FakeAnswer
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w400dp-h800dp")
@@ -79,6 +81,8 @@ class CoupleRequestRowTest {
         rule.onNodeWithTag("partner-request-expires").assertTextContains(
             hebrew(K.PARTNER_EXPIRES_ON, "date" to expiryWords), substring = true,
         )
+        // The words, written out independently of the production formatter (Jerusalem local date of the instant).
+        rule.onNodeWithTag("partner-request-expires").assertTextContains(longDateWords(Lang.he, 2027, 11, 9), substring = true)
     }
 
     @Test fun `receptionists and managers get desk buttons only for sides that have not answered`() {
@@ -152,5 +156,16 @@ class CoupleRequestRowTest {
         rule.onNodeWithTag("request-confirm").performClick()
         rule.waitUntil(5_000) { !exists("request-dialog") }
         assertEquals(1, fake.requestsTo("POST", desk).size)
+    }
+
+    @Test fun `system back on the desk confirm window closes it and sends nothing`() {
+        show(ActingRole.manager, open())
+        rule.onNodeWithTag("desk-confirm-m2").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("request-dialog") }
+        @Suppress("DEPRECATION")
+        rule.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
+        rule.waitUntil(5_000) { !exists("request-dialog") }
+        assertTrue(fake.requestsTo("POST", desk).isEmpty())
+        assertTrue(fake.requestsTo("POST", withdraw).isEmpty())
     }
 }

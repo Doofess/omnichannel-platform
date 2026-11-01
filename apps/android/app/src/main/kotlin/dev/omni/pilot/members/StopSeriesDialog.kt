@@ -2,15 +2,12 @@ package dev.omni.pilot.members
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.onboarding.resolveError
@@ -38,11 +35,9 @@ fun StopSeriesDialog(model: StopSeriesModel, onDone: () -> Unit, onDismiss: () -
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
-    val reasonFocus = remember { FocusRequester() }
-    LaunchedEffect(s.focusTick) {
-        if (s.focusTick > 0 && s.reasonError) runCatching { reasonFocus.requestFocus() }
-    }
-    OmniDialog(title = str(K.STANDING_STOP_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, testTag = "stop-dialog") {
+    val reasonAt = rememberFieldTarget()
+    LaunchedEffect(s.focusTick) { if (s.focusTick > 0 && s.reasonError) reasonAt.reveal(focusIt = true) }
+    OmniDialog(title = str(K.STANDING_STOP_TITLE), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "stop-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val result = s.result
             if (result != null) {
@@ -56,7 +51,8 @@ fun StopSeriesDialog(model: StopSeriesModel, onDone: () -> Unit, onDismiss: () -
                     onValueChange = model::setReason,
                     label = str(K.APPOINTMENTS_REASON),
                     error = if (s.reasonError) str(K.COMMON_REASON_REQUIRED) else null,
-                    modifier = Modifier.focusRequester(reasonFocus).testTag("stop-reason"),
+                    multiline = true, maxLength = 500,
+                    modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("stop-reason"),
                 )
                 if (model.manager) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("stop-manager-hint"))
                 OmniButton(

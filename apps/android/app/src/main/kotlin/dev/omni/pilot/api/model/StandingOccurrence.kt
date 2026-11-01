@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 data class StandingOccurrence(
     val local_date: String,
     val local_time: String,
-    val outcome: Outcome,
+    val outcome: StandingOccurrenceOutcome,
     val reason: String? = null,
     val appointment_id: String? = null,
     val appointment_status: String? = null,

@@ -40,7 +40,7 @@ class AddPackageModelTest {
         trainers: List<Provider> = emptyList(),
         role: ActingRole = ActingRole.manager,
     ) = AddPackageModel(
-        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), member, kind, trainers, { conflicts++ }, today = today,
+        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), member, kind, trainers, { conflicts++; true }, today = today,
     )
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject

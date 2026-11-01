@@ -4739,11 +4739,7 @@
             }
           },
           "booked_future": {
-            "type": "string",
-            "enum": [
-              "keep",
-              "cancel"
-            ]
+            "$ref": "#/components/schemas/SeriesBookedFuture"
           },
           "reason": {
             "type": "string"
@@ -4848,6 +4844,13 @@
           "expires_at",
           "couple_id",
           "version"
+        ]
+      },
+      "CoupleRequestAnswer": {
+        "type": "string",
+        "enum": [
+          "confirm",
+          "decline"
         ]
       },
       "CoupleRequestAnswered": {
@@ -4958,12 +4961,7 @@
         "type": "object",
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "personal",
-              "couples",
-              "counselling"
-            ]
+            "$ref": "#/components/schemas/PackageKindInput"
           },
           "count": {
             "type": "integer",
@@ -5087,11 +5085,7 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
           },
           "answer": {
-            "type": "string",
-            "enum": [
-              "confirm",
-              "decline"
-            ]
+            "$ref": "#/components/schemas/CoupleRequestAnswer"
           }
         },
         "required": [
@@ -6082,12 +6076,7 @@
             ]
           },
           "kind": {
-            "type": "string",
-            "enum": [
-              "personal",
-              "couples",
-              "counselling"
-            ]
+            "$ref": "#/components/schemas/PackageKind"
           },
           "couple_purchase_id": {
             "type": [
@@ -6118,6 +6107,23 @@
           "couple_purchase_id",
           "purchased_at",
           "version"
+        ]
+      },
+      "PackageKind": {
+        "type": "string",
+        "enum": [
+          "personal",
+          "couples",
+          "counselling"
+        ],
+        "x-open-enum": true
+      },
+      "PackageKindInput": {
+        "type": "string",
+        "enum": [
+          "personal",
+          "couples",
+          "counselling"
         ]
       },
       "Page": {
@@ -6540,6 +6546,13 @@
           "expected_version"
         ],
         "additionalProperties": false
+      },
+      "SeriesBookedFuture": {
+        "type": "string",
+        "enum": [
+          "keep",
+          "cancel"
+        ]
       },
       "SeriesList": {
         "type": "object",
@@ -6969,12 +6982,7 @@
             "type": "string"
           },
           "outcome": {
-            "type": "string",
-            "enum": [
-              "booked",
-              "skipped"
-            ],
-            "x-open-enum": true
+            "$ref": "#/components/schemas/StandingOccurrenceOutcome"
           },
           "reason": {
             "type": "string"
@@ -6994,6 +7002,14 @@
           "local_time",
           "outcome"
         ]
+      },
+      "StandingOccurrenceOutcome": {
+        "type": "string",
+        "enum": [
+          "booked",
+          "skipped"
+        ],
+        "x-open-enum": true
       },
       "StandingSeries": {
         "type": "object",
@@ -7125,11 +7141,7 @@
             "minimum": 1
           },
           "booked_future": {
-            "type": "string",
-            "enum": [
-              "keep",
-              "cancel"
-            ]
+            "$ref": "#/components/schemas/SeriesBookedFuture"
           },
           "reason": {
             "type": "string"

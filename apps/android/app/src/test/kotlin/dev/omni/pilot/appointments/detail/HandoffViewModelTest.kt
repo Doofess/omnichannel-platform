@@ -9,6 +9,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.member.MemberFixtures.start
+import dev.omni.pilot.appointments.member.awaitUntil
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
@@ -18,9 +19,13 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -76,6 +81,10 @@ class HandoffViewModelTest {
     }
 
     private fun keys() = fake.requestsTo("POST", move).map { it.headers["idempotency-key"] }
+
+    /** The instant of a start object, read as JSON. */
+    private fun startOf(startJson: String): Instant =
+        Instant.parse(Json.parseToJsonElement(startJson).jsonObject.getValue("starts_at").jsonPrimitive.content)
 
     private fun days(q: Map<String, String>) = ChronoUnit.DAYS.between(Instant.parse(q.getValue("from")), Instant.parse(q.getValue("to")))
 
@@ -273,7 +282,7 @@ class HandoffViewModelTest {
             val all = listOf(start(mon9, "draft"), start(tue10Nov))
             val from = Instant.parse(q.getValue("from"))
             val to = Instant.parse(q.getValue("to"))
-            Answer.ok(MemberFixtures.availability(all.filter { s -> Instant.parse(s.substringAfter("\"starts_at\":\"").substringBefore('"')).let { it >= from && it < to } }))
+            Answer.ok(MemberFixtures.availability(all.filter { s -> startOf(s).let { it >= from && it < to } }))
         }
         val vm = vm()
         vm.load()
@@ -310,5 +319,81 @@ class HandoffViewModelTest {
         assertFalse(s.jumped)
         assertTrue(s.timesLoaded)
         assertTrue(s.starts.isEmpty())
+    }
+
+    @Test fun `a conflict reads the trainers again and drops a pick who is no longer on offer`() = runBlocking {
+        program()
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4)))
+        // Meanwhile Eli was switched off: the second read of the trainers no longer lists him.
+        fake.on(
+            "GET", providers,
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli"), prov("s3", "Off", enabled = false))),
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli", enabled = false))),
+        )
+        fake.on("POST", move, Answer.problem(409, "VERSION_CONFLICT"))
+        val vm = ready(vm())
+        vm.confirm()
+        val s = vm.state.value
+        assertEquals("the trainer list is read again with the appointment", 2, fake.requestsTo("GET", providers).size)
+        assertEquals(4, s.appt?.version)
+        assertTrue(s.trainers.isEmpty())
+        assertNull("the pick is gone with its place on the list", s.target)
+        assertNull("so is the window", s.confirm)
+        vm.pickTrainer("s2")
+        assertNull("he cannot be picked again", vm.state.value.target)
+        assertEquals(1, fake.requestsTo("POST", move).size)
+    }
+
+    @Test fun `a conflict whose trainer read fails sends nothing until both are read`() = runBlocking {
+        program()
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4)))
+        fake.on(
+            "GET", providers,
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli"))),
+            Answer.problem(500, "INTERNAL"),
+            page(listOf(prov("s1", "Noa"), prov("s2", "Eli"))),
+        )
+        fake.on("POST", move, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok(appt(version = 5)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertEquals("the window stays", MoveStep.Summary, vm.state.value.confirm)
+        vm.confirm()
+        // The second press read both again first (the trainers now answered) and then sent.
+        assertEquals(3, fake.requestsTo("GET", providers).size)
+        val posts = fake.requestsTo("POST", move)
+        assertEquals(2, posts.size)
+        assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)
+    }
+
+    @Test fun `paging the week takes the none-soon line away`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)))
+        fake.on("GET", providers, page(listOf(prov("s2", "Eli"))))
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(emptyList())))
+        val vm = vm()
+        vm.load()
+        vm.pickTrainer("s2")
+        assertTrue(vm.state.value.noneSoon)
+        vm.nextWeek()
+        assertFalse(vm.state.value.noneSoon)
+    }
+
+    @Test fun `a trainer dropped while his times are being read gets no times written`() = runBlocking {
+        program()
+        val vm = vm()
+        vm.load()
+        vm.pickTrainer("s2")
+        // The next week of Eli's times is out when the list is read again and no longer has him.
+        val hold = fake.hold("GET", availability)
+        val paging = async(Dispatchers.Default) { vm.nextWeek() }
+        awaitUntil { hold.isReached }
+        fake.on("GET", providers, page(listOf(prov("s1", "Noa"))))
+        vm.load()
+        assertNull(vm.state.value.target)
+        hold.release()
+        paging.await()
+        val s = vm.state.value
+        assertNull("the dropped trainer stays dropped", s.target)
+        assertTrue("his late times were not written", s.starts.isEmpty())
+        assertFalse(s.timesLoaded)
     }
 }

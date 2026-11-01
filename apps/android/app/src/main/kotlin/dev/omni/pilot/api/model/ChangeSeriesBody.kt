@@ -7,6 +7,6 @@ import kotlinx.serialization.Serializable
 data class ChangeSeriesBody(
     val expected_version: Int,
     val slots: List<StandingSlotBody>,
-    val booked_future: BookedFuture? = null,
+    val booked_future: SeriesBookedFuture? = null,
     val reason: String? = null,
 )

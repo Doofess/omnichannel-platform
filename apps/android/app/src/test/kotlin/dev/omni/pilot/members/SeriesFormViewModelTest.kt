@@ -190,6 +190,20 @@ class SeriesFormViewModelTest {
         assertNotEquals(keys[0], keys[1])
     }
 
+    @Test fun `a conflict whose series is no longer listed keeps the save blocked`() = runBlocking {
+        program(MemberPageFixtures.json(), StandingFixtures.seriesJson(version = 3))
+        fake.on("GET", StandingFixtures.SERIES, StandingFixtures.list(StandingFixtures.seriesJson(version = 3)), StandingFixtures.list())
+        val put = "${StandingFixtures.SERIES}/sr1"
+        fake.on("PUT", put, FakeAnswer.problem(409, "VERSION_CONFLICT"), StandingFixtures.written())
+        val v = vm(seriesId = "sr1")
+        v.load()
+        v.setTime(0, "21:00")
+        assertFalse(v.save())
+        // The re-read no longer has the series: the stale version is not sent again.
+        assertFalse(v.save())
+        assertEquals(1, fake.requestsTo("PUT", put).size)
+    }
+
     @Test fun `a retry after a dropped connection reuses the key, an edit makes a new one`() = runBlocking {
         program()
         fake.on("POST", StandingFixtures.SERIES, FakeAnswer.NetworkFailure, FakeAnswer.NetworkFailure, StandingFixtures.written())

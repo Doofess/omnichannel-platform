@@ -43,7 +43,7 @@ class ReassignModelTest {
     )
 
     private fun model(member: () -> Member = { MemberPageFixtures.member() }) =
-        ReassignModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), member, all, { conflicts++ })
+        ReassignModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), member, all, { conflicts++; true })
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
 
@@ -89,6 +89,20 @@ class ReassignModelTest {
         assertNotEquals(key(0), key(1))
     }
 
+    @Test fun `a pick that goes stale after a reload is cleared and sends nothing`() = runBlocking {
+        fake.on("POST", path, done())
+        var trainer: String? = "s1"
+        val m = model { MemberPageFixtures.member(trainer = trainer) }
+        m.pick("s2")
+        m.setReason("Moved")
+        // A reload shows s2 as the current trainer, so s2 is no longer on offer.
+        trainer = "s2"
+        assertNull(m.confirm())
+        assertNull(m.state.value.picked)
+        assertTrue(m.state.value.pickError)
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+    }
+
     @Test fun `a retried reassign reuses its key`() = runBlocking {
         fake.on("POST", path, FakeAnswer.NetworkFailure, done())
         val m = model()
@@ -113,5 +127,24 @@ class ReassignModelTest {
         } finally {
             job.cancel()
         }
+    }
+
+    @Test fun `after a dropped connection a changed reason or a changed pick makes a new key and sends the new input`() = runBlocking {
+        fake.on("POST", path, FakeAnswer.NetworkFailure, FakeAnswer.NetworkFailure, FakeAnswer.NetworkFailure, done())
+        val m = model { MemberPageFixtures.member(trainer = "s9") }
+        m.pick("s1")
+        m.setReason("Moved")
+        assertNull(m.confirm())
+        m.setReason("Moved, with a reason")
+        assertNull(m.confirm())
+        m.pick("s2")
+        assertNull(m.confirm())
+        // A retry with no edit between keeps the key.
+        assertEquals("Ron", m.confirm())
+        assertNotEquals(key(0), key(1))
+        assertEquals("the new reason went out", "Moved, with a reason", body(1)["reason"]!!.jsonPrimitive.content)
+        assertNotEquals(key(1), key(2))
+        assertEquals("s2", body(2)["trainer_staff_id"]!!.jsonPrimitive.content)
+        assertEquals(key(2), key(3))
     }
 }

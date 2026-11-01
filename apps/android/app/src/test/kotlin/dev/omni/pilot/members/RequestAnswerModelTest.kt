@@ -36,15 +36,15 @@ class RequestAnswerModelTest {
     )
 
     private fun model(action: RequestAction, role: ActingRole = ActingRole.manager) =
-        RequestAnswerModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), { current }, action, { conflicts++ })
+        RequestAnswerModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), { current }, action, { conflicts++; true })
 
     private fun body(path: String, i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
 
     private val withdraw = "/branches/b1/couple-requests/r1/withdraw"
     private val desk = "/branches/b1/couple-requests/r1/desk-answer"
 
-    @Test fun `desk confirm asks first and sends nothing on back`() = runBlocking {
-        // Opening the window is building the model; Back drops it without calling confirm.
+    @Test fun `building a desk model sends nothing and a second model starts clean`() = runBlocking {
+        // The real Back press is in CoupleRequestRowTest `system back on the desk confirm window...`.
         val m = model(RequestAction.Desk("m1", "Dana", "confirm"))
         assertEquals("r1", m.request?.id)
         assertFalse(m.gone)
