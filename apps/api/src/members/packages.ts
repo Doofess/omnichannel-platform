@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { CreatePackageBody, CreatePackageResult, CreditEntry, ExtendExpiryBody, Package } from '@omni/api-contract';
-import { DomainError, isExpiryExtension } from '@omni/booking-domain';
+import { DomainError, PROVIDER_KIND, ROLE, can, isExpiryExtension } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { currentTrainer, loadMember, loadProfile, loadViewer, packageKindOf, paginate } from '../booking/load.js';
+import { requirePermission } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
 import { loadMemberView } from './project.js';
@@ -160,8 +161,7 @@ export async function createPackage(
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  const mayEnter = body.kind === 'counselling' ? ['receptionist', 'consultant', 'manager'] : ['consultant', 'manager'];
-  if (!mayEnter.includes(actor.role)) throw new DomainError('FORBIDDEN');
+  requirePermission(actor.role, body.kind === 'counselling' ? 'packages.sell_counselling' : 'packages.sell');
   // the expiry date itself still counts, so only an earlier date is refused
   if (body.expires_on !== undefined && Temporal.PlainDate.compare(Temporal.PlainDate.from(body.expires_on), today) < 0) {
     throw new DomainError('PACKAGE_INVALID');
@@ -180,7 +180,7 @@ export async function createPackage(
   // The first trainer is needed exactly when the member has none (D101); the trainer must work as one in this branch.
   if (trainer === null) {
     if (body.first_trainer_staff_id === undefined) throw new DomainError('TRAINER_NOT_ASSIGNED');
-    const profile = await loadProfile(tx, branch, body.first_trainer_staff_id, 'trainer');
+    const profile = await loadProfile(tx, branch, body.first_trainer_staff_id, PROVIDER_KIND.trainer);
     if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) {
       throw new DomainError('PROVIDER_UNAVAILABLE');
     }
@@ -377,7 +377,7 @@ export async function extendExpiry(
   operationId: string,
   today: Temporal.PlainDate,
 ): Promise<Package> {
-  if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  requirePermission(actor.role, 'packages.extend_expiry');
   // A couples row extends together with its sibling (D218), live couple or not: look the sibling up before locking.
   const peek = await tx.execute<{ purchase: string | null; sibling_member: string | null }>(sql`
     select p.couple_purchase_id::text as purchase,
@@ -448,19 +448,14 @@ async function assertMayRead(
     return { reader: 'member', hideCounselling: false };
   }
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
-  switch (viewer.role) {
-    case 'receptionist':
-    case 'consultant':
-    case 'manager':
-      return { reader: 'staff', hideCounselling: false };
-    case 'trainer':
-      if (viewer.staffId !== null && (await currentTrainer(tx, memberId)) === viewer.staffId) {
-        return { reader: 'staff', hideCounselling: true };
-      }
-      throw new DomainError('FORBIDDEN');
-    default:
-      throw new DomainError('FORBIDDEN');
+  if (viewer.role === ROLE.trainer) {
+    if (viewer.staffId !== null && (await currentTrainer(tx, memberId)) === viewer.staffId) {
+      return { reader: 'staff', hideCounselling: true };
+    }
+    throw new DomainError('FORBIDDEN');
   }
+  if (can(viewer.role, 'history.read_counts')) return { reader: 'staff', hideCounselling: false };
+  throw new DomainError('FORBIDDEN');
 }
 
 /** A page of the member's packages, newest first. `after` is the decoded cursor [created_at, id]. */

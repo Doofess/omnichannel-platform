@@ -1,4 +1,4 @@
-import { DomainError } from '@omni/booking-domain';
+import { DomainError, STAFF_ROLES } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { MiddlewareHandler } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -12,13 +12,7 @@ const BEARER = /^Bearer +(\S+)$/i;
 const BRANCH_ROUTE = /^\/api\/v1\/branches\/([^/]+)(?:\/|$)/;
 
 type BranchRole = Exclude<ActingRole, 'account'>;
-const BRANCH_ROLES: ReadonlySet<string> = new Set<BranchRole>([
-  'member',
-  'trainer',
-  'consultant',
-  'receptionist',
-  'manager',
-]);
+const BRANCH_ROLES: ReadonlySet<string> = new Set<BranchRole>(['member', ...STAFF_ROLES]);
 
 /** While recovery locks an account, only reading `/me` and signing out are allowed. */
 export function isRecoveryAllowed(method: string, path: string): boolean {

@@ -15,6 +15,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { z } from 'zod';
+import { hasPermission } from '../auth/permissions.js';
 import { branchHours, overrideWindows, templateWindows } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { AvailabilityHasBookingsError, InvalidRequestError, VersionConflictError } from '../http/problem.js';
@@ -69,7 +70,7 @@ async function lockEdit(tx: Tx, profileId: string, periodId: string | null): Pro
 
 /** The manager's reason for editing someone else's availability: 1 to 500 characters once trimmed. */
 export function reasonOf(actor: ActorContext, body: { reason?: string | undefined }): string | null {
-  if (actor.role !== 'manager') return null; // the own provider's edit is not audited and its reason is not read
+  if (!hasPermission(actor.role, 'availability.manage_any')) return null; // the own provider's edit is not audited and its reason is not read
   const reason = body.reason?.trim() ?? '';
   if (reason.length < 1 || reason.length > 500) {
     throw new InvalidRequestError([{ field: 'reason', message: 'A manager editing a provider gives a reason, 1 to 500 characters.' }]);

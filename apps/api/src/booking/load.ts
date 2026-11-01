@@ -1,6 +1,9 @@
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  PROVIDER_KIND,
+  ROLE,
+  type ProviderKind,
   type ColourKey,
   memberActiveOn,
   type FundingPackage,
@@ -279,10 +282,10 @@ export async function dbClock(tx: Tx): Promise<Temporal.Instant> {
 
 // -------------------------------------------------------------------------------------------------------- providers
 
-export type ProfileRow = { staff_id: string; profile_id: string; provider_kind: 'trainer' | 'consultant'; enabled: boolean; state: string; granted: boolean };
+export type ProfileRow = { staff_id: string; profile_id: string; provider_kind: ProviderKind; enabled: boolean; state: string; granted: boolean };
 
 /** The provider's profile in this branch with the staff state and whether a live role grant of the kind exists (C2); RLS lets staff read it, members never. */
-export async function loadProfile(tx: Tx, branchId: string, staffId: string, kind: 'trainer' | 'consultant'): Promise<ProfileRow | undefined> {
+export async function loadProfile(tx: Tx, branchId: string, staffId: string, kind: ProviderKind): Promise<ProfileRow | undefined> {
   const rows = await tx.execute<ProfileRow>(sql`
     select pp.staff_id::text as staff_id, pp.id::text as profile_id, pp.provider_kind, pp.enabled, sm.state,
            exists (select 1 from app.staff_role_grants g
@@ -300,7 +303,7 @@ export type StaffProviderRow = {
   state: string;
   version: number;
   profile_id: string;
-  provider_kind: 'trainer' | 'consultant';
+  provider_kind: ProviderKind;
   enabled: boolean;
 };
 
@@ -308,7 +311,7 @@ export type StaffProviderRow = {
 export async function selectStaffProviders(
   tx: Tx,
   branchId: string,
-  f: { kind?: 'trainer' | 'consultant' | undefined; trainerOnlyFor?: string | null | undefined },
+  f: { kind?: ProviderKind | undefined; trainerOnlyFor?: string | null | undefined },
 ): Promise<StaffProviderRow[]> {
   const where: SQL[] = [sql`pp.branch_id = ${branchId}::uuid`, sql`pp.enabled`, sql`sm.state = 'active'`,
     // a live role grant of the profile's kind in this branch (C2)
@@ -318,7 +321,7 @@ export async function selectStaffProviders(
   if (f.kind !== undefined) where.push(sql`pp.provider_kind = ${f.kind}`);
   if (f.trainerOnlyFor !== undefined) {
     // a member filter narrows trainer profiles to that member's current trainer; other kinds are not affected
-    where.push(sql`(pp.provider_kind <> 'trainer' or pp.staff_id = ${f.trainerOnlyFor}::uuid)`);
+    where.push(sql`(pp.provider_kind <> ${PROVIDER_KIND.trainer} or pp.staff_id = ${f.trainerOnlyFor}::uuid)`);
   }
   const rows = await tx.execute<StaffProviderRow>(sql`
     select sm.id::text as id, sm.display_name, sm.form_of_address, sm.state, sm.version::int as version,
@@ -333,7 +336,7 @@ export type DirectoryRow = {
   staff_id: string;
   display_name: string;
   profile_id: string | null;
-  provider_kind: 'trainer' | 'consultant' | null;
+  provider_kind: ProviderKind | null;
   enabled: boolean | null;
   assigned: boolean;
   min_notice_hours: number | null;
@@ -607,7 +610,7 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       a.duration_minutes::int as duration_minutes, a.status, a.version::int as version, a.unfunded_legacy, a.cancel_reason,
       coalesce(a.created_by_staff_id, a.created_by_account_id)::text as created_by_actor_id,
       a.created_by_role,
-      case when app.ctx_role() = 'trainer'
+      case when app.ctx_role() = ${ROLE.trainer}
            then app.actor_trains_member(a.member_id)
                 or (a.partner_member_id is not null and app.actor_trains_member(a.partner_member_id))
            else false end as trains_member,
@@ -621,9 +624,9 @@ function appointmentSelect(asOf: Temporal.Instant): SQL {
       (select p.expires_on < (${asOf.toString()}::timestamptz at time zone ${PILOT_TIME_ZONE})::date
          from app.workout_packages p where p.id = pcons.package_id) as credit_partner_package_expired_now,
       coalesce(exists (select 1 from app.credit_ledger r where r.reverses_entry_id = pcons.id), false) as credit_partner_returned,
-      case when app.ctx_role() <> 'member' and (app.ctx_role() = 'manager' or a.provider_staff_id = app.actor_staff_id())
+      case when app.ctx_role() <> 'member' and (app.role_in_manager_family(app.ctx_role()) or a.provider_staff_id = app.actor_staff_id())
            then app.appointment_outside_branch_hours(a) end as outside_branch_hours,
-      case when app.ctx_role() <> 'member' and (app.ctx_role() = 'manager' or a.provider_staff_id = app.actor_staff_id())
+      case when app.ctx_role() <> 'member' and (app.role_in_manager_family(app.ctx_role()) or a.provider_staff_id = app.actor_staff_id())
            then (select s.hours_revision::int from app.branch_pilot_settings s
                   where s.organization_id = a.organization_id and s.branch_id = a.branch_id) end as hours_revision,
       uac.colour_key as my_appointment_colour, utc.colour_key as my_type_colour

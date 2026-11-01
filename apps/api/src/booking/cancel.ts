@@ -1,6 +1,7 @@
-import { DomainError, assertCan, isFundedKind, type Actor, type ApptFacts } from '@omni/booking-domain';
+import { DomainError, assertCan, isFundedKind, isWorkoutKind, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
+import { mayReturnWorkoutCredit } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
 import { compareIds, lockScope } from './containment.js';
@@ -104,6 +105,10 @@ export async function cancelAppointment(
           ? 'Required for a counselling meeting.'
           : 'Required for a trainer session.',
     );
+  }
+  // Returning a workout directly is the no-charge cancel (D291, ruling 11); counselling keeps today's rule.
+  if (body.return_credit === true && isWorkoutKind(row.kind) && !mayReturnWorkoutCredit(viewer.role)) {
+    throw new DomainError('FORBIDDEN');
   }
   if (body.expected_version !== row.version) throw new VersionConflictError(row.version);
 

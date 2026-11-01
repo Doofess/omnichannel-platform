@@ -4,6 +4,7 @@ import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import { loadMember, loadViewer, paginate } from '../booking/load.js';
+import { mayHandleConsultants } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
 import { lockMember } from './packages.js';
@@ -53,7 +54,7 @@ export async function reassignConsultant(
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  if (actor.role !== 'receptionist' && actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  if (!mayHandleConsultants(actor.role)) throw new DomainError('FORBIDDEN');
   const viewer = await loadViewer(tx, actor);
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   const staffId = viewer.staffId;
@@ -117,7 +118,7 @@ export async function reassignConsultant(
  */
 export async function listConsultantAssignments(tx: Tx, actor: ActorContext, memberId: string, after: string[] | null, limit: number) {
   const viewer = await loadViewer(tx, actor);
-  if (viewer.role !== 'receptionist' && viewer.role !== 'consultant' && viewer.role !== 'manager') throw new DomainError('FORBIDDEN');
+  if (!mayHandleConsultants(viewer.role)) throw new DomainError('FORBIDDEN');
   if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
   const rows = await tx.execute<ConsultantAssignment>(sql`
     select ca.id::text as id, ca.member_id::text as member_id, ca.consultant_staff_id::text as consultant_staff_id,

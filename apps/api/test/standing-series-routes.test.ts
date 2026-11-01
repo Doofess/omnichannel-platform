@@ -415,6 +415,22 @@ describe('standing series routes', () => {
     expect(await used(w)).toBe(1);
   }, 60_000);
 
+  it('a vice manager stopping a series with booked_future cancel is FORBIDDEN before any write (ruling 11)', async () => {
+    const w = await newWorld();
+    const vice = (await seedStaffActor(w.b, 'vice_manager', { write: true })) as Person;
+    const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }] });
+    const seriesId = created.body['data']['series']['id'] as string;
+    const usedBefore = await used(w);
+    const stopped = await send(w, 'POST', vice, 'vice_manager', w.profileId, `/${seriesId}/stop`, { expected_version: 1, booked_future: 'cancel' });
+    expect({ status: stopped.status, code: stopped.body['code'] }).toEqual({ status: 403, code: 'FORBIDDEN' });
+    expect(await used(w)).toBe(usedBefore);
+    const [row] = await owner`select version::int as version from app.standing_series where id = ${seriesId}`;
+    expect(row!['version']).toBe(1);
+    // keeping the booked weeks is allowed to the same role
+    const kept = await send(w, 'POST', vice, 'vice_manager', w.profileId, `/${seriesId}/stop`, { expected_version: 1, booked_future: 'keep', reason: 'ended' });
+    expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+  }, 60_000);
+
   it('lockSeriesScope_share_locks_every_period_of_the_profile_that_has_not_ended', async () => {
     const w = await newWorld();
     const old = await seedPeriod(w.b, w.profileId, '2025-01-05'); // ended before today: not locked

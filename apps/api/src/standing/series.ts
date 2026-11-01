@@ -1,6 +1,7 @@
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  ROLE,
   occurrenceRange,
   slotsOutsideTemplate,
   validateStandingSlots,
@@ -10,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { z } from 'zod';
 import type { AvailabilityProfile } from '../availability/load.js';
+import { hasPermission, mayReturnWorkoutCredit } from '../auth/permissions.js';
 import { audit, reasonOf } from '../availability/edit.js';
 import { cancelAppointment } from '../booking/cancel.js';
 import { branchHours, liveCoupleOf, loadType, loadViewer, templateWindows } from '../booking/load.js';
@@ -84,14 +86,19 @@ const localDateOf = (at: Temporal.Instant): Temporal.PlainDate => at.toZonedDate
 
 /** Only a trainer or a manager can use these routes; checked before the profile is read, so a member learns nothing of it. */
 export function assertRoleMayUse(actor: ActorContext): void {
-  if (actor.role !== 'trainer' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  if (actor.role !== ROLE.trainer && !hasPermission(actor.role, 'standing.manage_any')) throw new DomainError('FORBIDDEN');
 }
 
 /** The own trainer of this trainer profile, or a manager; anyone else is FORBIDDEN (D104, D114). Reads follow the writes. */
 export async function assertMayUse(tx: Tx, actor: ActorContext, profile: AvailabilityProfile): Promise<void> {
-  if (actor.role === 'manager') return;
-  if (actor.role === 'trainer' && (await isOwnProfile(tx, actor, profile))) return;
+  if (hasPermission(actor.role, 'standing.manage_any')) return;
+  if (actor.role === ROLE.trainer && (await isOwnProfile(tx, actor, profile))) return;
   throw new DomainError('FORBIDDEN');
+}
+
+/** `booked_future: 'cancel'` returns each cancelled workout's credit (D191), which is the no-charge rule (ruling 11). Refused before any write. */
+function assertMayCancelBooked(actor: ActorContext, mode: 'keep' | 'cancel' | undefined): void {
+  if (mode === 'cancel' && !mayReturnWorkoutCredit(actor.role)) throw new DomainError('FORBIDDEN');
 }
 
 const SLOT_FIELD: Record<string, string> = { localTime: 'local_time', durationMinutes: 'duration_minutes' };
@@ -453,6 +460,7 @@ async function keepBooksFrom(tx: Tx, branchId: string, profileId: string, today:
 export async function changeSeries(env: Env, seriesId: string | undefined, body: z.output<typeof ChangeSeriesBody>) {
   const { tx, actor, profile, operationId, clock } = env;
   await assertMayUse(tx, actor, profile);
+  assertMayCancelBooked(actor, body.booked_future);
   const reason = reasonOf(actor, body);
   const current = await loadSeries(tx, seriesId, profile.id);
   if (body.expected_version !== current.version) throw new VersionConflictError(current.version);
@@ -502,6 +510,7 @@ export async function changeSeries(env: Env, seriesId: string | undefined, body:
 export async function stopSeries(env: Env, seriesId: string | undefined, body: z.output<typeof StopSeriesBody>) {
   const { tx, actor, profile, operationId, clock } = env;
   await assertMayUse(tx, actor, profile);
+  assertMayCancelBooked(actor, body.booked_future);
   const reason = reasonOf(actor, body);
   const current = await loadSeries(tx, seriesId, profile.id);
   if (body.expected_version !== current.version) throw new VersionConflictError(current.version);

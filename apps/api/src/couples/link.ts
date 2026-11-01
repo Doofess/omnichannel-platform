@@ -6,6 +6,7 @@ import type { Temporal } from 'temporal-polyfill';
 import { loadViewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { loadMemberView } from '../members/project.js';
+import { requirePermission } from '../auth/permissions.js';
 
 // Couple unlink and the couple read (plan 15, Task 3; D224-D227). Consultants and managers only, like trainer assignment
 // (D124). Linking moved to couple requests confirmed by both members (plan 21, couples/requests.ts); the deferred database
@@ -22,7 +23,7 @@ async function whoIs(tx: Tx, actor: ActorContext): Promise<Who> {
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  requirePermission(actor.role, 'members.couples');
   const viewer = await loadViewer(tx, actor);
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   return { org, branch, staffId: viewer.staffId };

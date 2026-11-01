@@ -9,6 +9,8 @@ import { idParam, jsonObject, optionalJsonObject, parseBody, stringField } from 
 import { mapPgError, RetryableError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { requirePermission } from '../auth/permissions.js';
+import type { ActingRole } from '../db/client.js';
 
 // D201: a member whose WhatsApp code never arrives asks the branch desk; a receptionist or manager confirms the
 // person in person and approves. The decisions are made by the app.desk_request_* functions (final authority on the
@@ -97,10 +99,8 @@ export function deskStaffRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   const PATH = '/branches/:branch_id/desk-verifications';
 
-  const requireDeskRole = (c: { get: (k: 'actor') => { role: string } }): void => {
-    const role = c.get('actor').role;
-    if (role !== 'receptionist' && role !== 'manager') throw new DomainError('STAFF_GRANT_REQUIRED');
-  };
+  const requireDeskRole = (c: { get: (k: 'actor') => { role: ActingRole } }): void =>
+    requirePermission(c.get('actor').role, 'members.desk_verify', 'STAFF_GRANT_REQUIRED');
 
   routes.get(PATH, async (c) => {
     requireDeskRole(c);

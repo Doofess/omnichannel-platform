@@ -1,3 +1,4 @@
+import type { ProviderKind } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { Tx } from '../db/client.js';
@@ -11,7 +12,7 @@ const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
 export type AvailabilityProfile = {
   id: string;
   staff_id: string;
-  provider_kind: 'trainer' | 'consultant';
+  provider_kind: ProviderKind;
 };
 
 /** A provider profile of the branch by its own id; RLS lets staff read every profile, so authority is the caller's. */

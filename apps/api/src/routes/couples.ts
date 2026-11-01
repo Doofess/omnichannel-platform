@@ -9,6 +9,7 @@ import { UUID, jsonObject, parseBody } from '../http/body.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { nowOf } from './booking-read.js';
+import { requirePermission } from '../auth/permissions.js';
 
 // Couple unlink and the couple read (plan 15, Task 3; D224-D227). Linking is a request both members confirm (plan 21,
 // routes/couple-requests.ts). Unlinking is a consultant and manager command, whatever the body says;
@@ -26,7 +27,7 @@ export function coupleRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.post('/branches/:branch_id/couples/:couple_id/unlink', async (c) => {
     const actor = c.get('actor');
     const id = coupleIdParam(c);
-    if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    requirePermission(actor.role, 'members.couples');
     const body = parseBody(await jsonObject(c), UnlinkCoupleBody);
     return runIdempotent(c, 'couple.unlink', { couple_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);

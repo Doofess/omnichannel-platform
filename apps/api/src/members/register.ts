@@ -3,6 +3,7 @@ import type { Member, RegisterMemberBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
+import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { pgSqlState } from '../http/problem.js';
 import { projectMember } from './project.js';
@@ -81,10 +82,10 @@ export async function registerMember(
     // a new member has no packages; a receptionist and a trainer who is not their trainer never see workout credit
     // (D133); a receptionist sees counselling credit and a trainer does not (plan 21, ruling 4)
     {
-      credit: actor.role === 'consultant' || actor.role === 'manager' ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
-      couplesCredit: actor.role === 'consultant' || actor.role === 'manager' ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      credit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      couplesCredit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
       counsellingCredit:
-        actor.role === 'consultant' || actor.role === 'manager' || actor.role === 'receptionist'
+        seesCounsellingCredit(actor.role)
           ? { available: 0, expired_unused: 0, override_consumptions: 0 }
           : null,
     },

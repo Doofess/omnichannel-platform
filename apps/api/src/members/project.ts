@@ -1,7 +1,8 @@
 import type { CouplePartner, Member } from '@omni/api-contract';
-import { DomainError, creditSummary, memberActiveOn, type FundingPackage } from '@omni/booking-domain';
+import { DomainError, ROLE, creditSummary, memberActiveOn, type FundingPackage } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
+import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { loadViewer, memberDirectory, packageKindOf, type Viewer } from '../booking/load.js';
 
@@ -94,13 +95,10 @@ function seesCredit(viewer: Viewer, row: MemberCardRow): boolean {
   switch (viewer.role) {
     case 'member':
       return viewer.memberId === row.id;
-    case 'trainer':
+    case ROLE.trainer:
       return viewer.staffId !== null && viewer.staffId === row.trainer_id;
-    case 'consultant':
-    case 'manager':
-      return true;
     default:
-      return false;
+      return seesWorkoutCredit(viewer.role);
   }
 }
 
@@ -109,12 +107,8 @@ function seesCounselling(viewer: Viewer, row: MemberCardRow): boolean {
   switch (viewer.role) {
     case 'member':
       return viewer.memberId === row.id;
-    case 'receptionist':
-    case 'consultant':
-    case 'manager':
-      return true;
     default:
-      return false;
+      return seesCounsellingCredit(viewer.role);
   }
 }
 

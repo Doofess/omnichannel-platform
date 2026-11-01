@@ -1,6 +1,8 @@
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  PROVIDER_KIND,
+  ROLE,
   effectiveDraftWindows,
   isValidNoticeHours,
   windowsToWire,
@@ -30,6 +32,7 @@ import {
   type PeriodRow,
 } from '../booking/load.js';
 import { PeriodBody, TemplateBody, savePeriod, saveTemplate } from '../availability/edit.js';
+import { hasPermission } from '../auth/permissions.js';
 import { withActor, type ActorContext, type Tx } from '../db/client.js';
 import { UUID, jsonObject, parseBody } from '../http/body.js';
 import { InvalidRequestError, VersionConflictError, mapPgError } from '../http/problem.js';
@@ -80,15 +83,15 @@ export async function isOwnProfile(tx: Tx, actor: ActorContext, profile: Availab
 }
 
 async function assertMayRead(tx: Tx, actor: ActorContext, profile: AvailabilityProfile): Promise<void> {
-  if (actor.role === 'manager') return;
-  if (actor.role === 'receptionist' && profile.provider_kind === 'consultant') return;
+  if (hasPermission(actor.role, 'availability.manage_any')) return;
+  if (actor.role === ROLE.receptionist && profile.provider_kind === PROVIDER_KIND.consultant) return;
   if (await isOwnProfile(tx, actor, profile)) return;
   throw new DomainError('FORBIDDEN');
 }
 
 /** Acting as the trainer who owns this trainer profile; nobody else, managers included (D114, D104). */
 async function assertOwnTrainer(tx: Tx, actor: ActorContext, profile: AvailabilityProfile): Promise<void> {
-  if (actor.role === 'trainer' && (await isOwnProfile(tx, actor, profile))) return;
+  if (actor.role === ROLE.trainer && (await isOwnProfile(tx, actor, profile))) return;
   throw new DomainError('FORBIDDEN');
 }
 

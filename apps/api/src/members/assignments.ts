@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { Assignment, ReassignBody, ReassignResult } from '@omni/api-contract';
-import { DomainError } from '@omni/booking-domain';
+import { DomainError, PROVIDER_KIND, ROLE } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import { loadMember, loadProfile, loadViewer, memberDirectory, paginate } from '../booking/load.js';
+import { requirePermission } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
 import { livePartnerOf, lockMember, lockMemberPair, shareCouples } from './packages.js';
@@ -126,7 +127,7 @@ export async function reassignTrainer(
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  requirePermission(actor.role, 'members.reassign_trainer');
   const viewer = await loadViewer(tx, actor);
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   const staffId = viewer.staffId;
@@ -152,7 +153,7 @@ export async function reassignTrainer(
     throw new InvalidRequestError([{ field: 'trainer_staff_id', message: 'The member already trains with this trainer.' }]);
   }
   // the new trainer must work as an enabled trainer in this branch
-  const profile = await loadProfile(tx, branch, body.trainer_staff_id, 'trainer');
+  const profile = await loadProfile(tx, branch, body.trainer_staff_id, PROVIDER_KIND.trainer);
   if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) {
     throw new DomainError('PROVIDER_UNAVAILABLE');
   }
@@ -185,7 +186,7 @@ export async function listAssignments(tx: Tx, actor: ActorContext, memberId: str
     scope = sql`ta.valid_from <= now() and (ta.valid_until is null or ta.valid_until > now())`;
   } else {
     if ((await loadMember(tx, memberId)) === undefined) throw new DomainError('NOT_FOUND');
-    if (viewer.role === 'trainer') {
+    if (viewer.role === ROLE.trainer) {
       if (viewer.staffId === null) throw new DomainError('FORBIDDEN');
       scope = sql`ta.trainer_staff_id = ${viewer.staffId}::uuid`;
     }

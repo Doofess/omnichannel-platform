@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  PROVIDER_KIND,
+  ROLE,
   assertCan,
+  can,
   isWorkoutKind,
   localInstant,
   memberConflicts,
@@ -134,7 +137,7 @@ async function change(
   );
   if (source[0] === undefined) throw new DomainError('NOT_FOUND');
   const sourcePeriod = source[0].period_id;
-  const firstKind = isWorkoutKind(first.kind) ? 'trainer' : 'consultant';
+  const firstKind = isWorkoutKind(first.kind) ? PROVIDER_KIND.trainer : PROVIDER_KIND.consultant;
   // the stored first member (the smaller id) and, for a couples session, the second: locked in this order
   const members = first.partner_member_id === null ? [first.member_id] : [first.member_id, first.partner_member_id].sort(compareIds);
   const targetPeriods = async (from: AppointmentRow): Promise<string[]> => {
@@ -191,10 +194,10 @@ async function change(
 
   // ---- the provider. Only a trainer handing over their own session, or a manager, changes it, and only for a trainer
   // workout session (other provider changes stay Q14); the target must be a bookable trainer of the branch (C2).
-  const providerKind = isWorkoutKind(row.kind) ? 'trainer' : 'consultant';
+  const providerKind = isWorkoutKind(row.kind) ? PROVIDER_KIND.trainer : PROVIDER_KIND.consultant;
   const profile = await loadProfile(tx, branchId, targetProvider, providerKind);
   if (handOff) {
-    if (!isWorkoutKind(row.kind) || (viewer.role !== 'trainer' && viewer.role !== 'manager')) {
+    if (!isWorkoutKind(row.kind) || (viewer.role !== ROLE.trainer && !can(viewer.role, 'appointments.manage_workouts'))) {
       throw new DomainError('FORBIDDEN');
     }
     if (!body.confirmed) invalid('confirmed', 'A hand-off needs confirmation.');
@@ -211,7 +214,7 @@ async function change(
     check(body.action, row, viewer, at);
     if (body.action === 'move' && duration !== row.duration_minutes) check('duration', row, viewer, at);
     const past = Temporal.Instant.compare(Temporal.Instant.from(row.starts_at), at) <= 0;
-    if (Temporal.Instant.compare(startsAt, at) <= 0 && !(viewer.role === 'manager' && past)) {
+    if (Temporal.Instant.compare(startsAt, at) <= 0 && !(can(viewer.role, 'appointments.correct_after_start') && past)) {
       throw new DomainError('OUTSIDE_AVAILABILITY');
     }
     return past;

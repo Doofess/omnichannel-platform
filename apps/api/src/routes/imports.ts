@@ -8,6 +8,7 @@ import { idParam, jsonObject, parseBody } from '../http/body.js';
 import { mapPgError, VersionConflictError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { requirePermission } from '../auth/permissions.js';
 
 const ISSUES_SAMPLE_LIMIT = 50;
 
@@ -119,7 +120,7 @@ export function importRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
   routes.get(base, async (c) => {
     const id = idParam(c);
     const actor = c.get('actor');
-    if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    requirePermission(actor.role, 'import.approve');
     const data = await withActor(deps.db, actor, (tx) => loadBatch(tx, id));
     if (data === null) throw new DomainError('NOT_FOUND');
     return ok(c, data);
@@ -129,7 +130,7 @@ export function importRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
     const id = idParam(c);
     const body = parseBody(await jsonObject(c), ApprovalBody);
     const digest = body.approved_digest.toLowerCase();
-    if (c.get('actor').role !== 'manager') throw new DomainError('FORBIDDEN');
+    requirePermission(c.get('actor').role, 'import.approve');
 
     // The batch id is part of the hashed request, so a key reused for another batch is IDEMPOTENCY_CONFLICT.
     return runIdempotent(
@@ -139,7 +140,7 @@ export function importRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       async (tx) => {
         try {
           // The row policy would show a read-only manager nothing; say why instead.
-          const granted = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_has_role('manager', true) as ok`);
+          const granted = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_can('import.approve') as ok`);
           if (granted[0]?.ok !== true) throw new DomainError('STAFF_GRANT_REQUIRED');
           const locked = await tx.execute<{ version: number; validated: boolean }>(sql`
             select version::int as version, validated_digest is not null as validated

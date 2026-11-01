@@ -1,4 +1,4 @@
-import { nextRetryAt, render, type Form, type TemplateKey } from '@omni/booking-domain';
+import { PROVIDER_KIND, ROLE, nextRetryAt, render, type Form, type TemplateKey } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import type { Tx } from '../db/client.js';
@@ -208,7 +208,7 @@ async function availabilityMayHear(
   const period = periods[0];
   if (period === undefined) return false;
   if (recipient.kind === 'member') {
-    if (period.provider_kind !== 'trainer') return false;
+    if (period.provider_kind !== PROVIDER_KIND.trainer) return false;
     const rows = await tx.execute<{ n: number }>(sql`
       select count(*)::int as n from app.trainer_assignments a
       where a.member_id = ${recipient.id}::uuid and a.branch_id = ${branchId}::uuid and a.trainer_staff_id = ${period.staff_id}::uuid
@@ -217,10 +217,10 @@ async function availabilityMayHear(
     return rows[0]!.n > 0;
   }
   if (period.staff_id === recipient.id) return true;
-  if (period.provider_kind !== 'consultant') return false;
+  if (period.provider_kind !== PROVIDER_KIND.consultant) return false;
   const rows = await tx.execute<{ n: number }>(sql`
     select count(*)::int as n from app.staff_role_grants g
-    where g.staff_id = ${recipient.id}::uuid and g.branch_id = ${branchId}::uuid and g.role = 'receptionist' and g.revoked_at is null`);
+    where g.staff_id = ${recipient.id}::uuid and g.branch_id = ${branchId}::uuid and g.role = ${ROLE.receptionist} and g.revoked_at is null`);
   return rows[0]!.n > 0;
 }
 

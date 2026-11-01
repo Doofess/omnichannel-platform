@@ -6,7 +6,7 @@ import {
   VisibilityBody,
   type StaffCard,
 } from '@omni/api-contract';
-import { DomainError, normalizeSocialLink, type SocialPlatform } from '@omni/booking-domain';
+import { DomainError, normalizeSocialLink, type SocialPlatform, STAFF_ROLES, isManagerFamily } from '@omni/booking-domain';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -26,7 +26,7 @@ import { nowOf, ts } from './booking-read.js';
 
 const now = (deps: AppDeps): Date => deps.now?.() ?? new Date();
 
-const STAFF = new Set(['trainer', 'consultant', 'receptionist', 'manager']);
+const STAFF: ReadonlySet<string> = new Set(STAFF_ROLES);
 
 function param(c: Context<AppEnv>, name: string): string {
   const v = c.req.param(name);
@@ -167,7 +167,7 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.post(`${base}/visibility`, async (c) => {
     const actor = c.get('actor');
     const staffId = param(c, 'staff_id');
-    if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    if (!isManagerFamily(actor.role)) throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), VisibilityBody);
     return runIdempotent<{ card: CardData }>(
       c,

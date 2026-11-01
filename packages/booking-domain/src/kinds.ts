@@ -1,4 +1,7 @@
 export type AppointmentKind = 'trainer_session' | 'consultant_meeting' | 'couples_session';
+/** A provider's kind (`provider_profiles.provider_kind`). It is not a role, though the words match for trainers and consultants. */
+export const PROVIDER_KIND = { trainer: 'trainer', consultant: 'consultant' } as const;
+export type ProviderKind = (typeof PROVIDER_KIND)[keyof typeof PROVIDER_KIND];
 export type PackageKind = 'personal' | 'couples' | 'counselling';
 
 /** True for kinds that spend a workout: trainer sessions and couples sessions. */
