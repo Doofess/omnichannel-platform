@@ -10,8 +10,8 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "bytes": 674,
-      "sha256": "bea31f905bd5f6715542a7eefbf2a60fa52c471c6789bcd765eac1da62c56798"
+      "bytes": 1075,
+      "sha256": "e3c4a3f5fb6179b054288dec8e91491a21a16d48ff89646ec835216f41ee2f6c"
     },
     {
       "path": ".gitignore",
@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 20621,
-      "sha256": "f4bf5f1e60b69eae9b00eaa092fde71edc37123a0002a8a5f391f0f057b8b4fa"
+      "bytes": 20341,
+      "sha256": "e9a65d744a0f4f8c187cf087919a21597859ebfa3091da39c043ff2ff5c85192"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -40,13 +40,13 @@
     },
     {
       "path": "apps/api/package.json",
-      "bytes": 656,
-      "sha256": "e1edca61ae26a2759465a0562708d0a4f200c58739f26f02ab7cff5857bbff26"
+      "bytes": 616,
+      "sha256": "2752bb893db83c2dbe8a9f720a717d1ffe4e47a53370d1e3d2991e692c282dac"
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 7172,
-      "sha256": "ec1a1ea4116ca2251c867f1e21d03094828d5c522df3ded238d4db37b3cfd24b"
+      "bytes": 6414,
+      "sha256": "67ef037be959e729ef12601eb2dbb90fec0258a7a33419a04c89517ca00100af"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -120,18 +120,18 @@
     },
     {
       "path": "apps/api/src/db/client.ts",
-      "bytes": 3376,
-      "sha256": "e14f83e0729e18f8a38f8c47e3445e233077d1e3e955b02fe809b1410339304c"
+      "bytes": 2403,
+      "sha256": "ad047259e82e15ed44167e0a76fd4321893b0e0914f4bb9e9d90b42d4b80462c"
     },
     {
       "path": "apps/api/src/dev.ts",
-      "bytes": 715,
-      "sha256": "4432dcae57da839b57b0dd44f7b10131f1bed0d8173d3e0f8f63cba5fae68cee"
+      "bytes": 297,
+      "sha256": "55083479285e0248bc7d163e4e9a419f4b22acd34a015b3bef281994e7b7ad2b"
     },
     {
       "path": "apps/api/src/env.ts",
-      "bytes": 4452,
-      "sha256": "2cfe1899dc600609c156eed69b7cff6c819327d22b7ef72fb34c935e23225582"
+      "bytes": 3947,
+      "sha256": "17174ca4cf0881ebcb69d18a4705eaeda06c28650e3b957629e6646e7a86c88e"
     },
     {
       "path": "apps/api/src/http/body.ts",
@@ -150,8 +150,8 @@
     },
     {
       "path": "apps/api/src/index.ts",
-      "bytes": 3219,
-      "sha256": "8552556d4c483bcede5207789c1ddb57ec68cc07aa74016eb64c14ad051add5f"
+      "bytes": 2842,
+      "sha256": "e7026cb201c54a86b6d093af8d48d0b19175e377081e7eb4470dc6caf1c15251"
     },
     {
       "path": "apps/api/src/notify/expo.ts",
@@ -185,8 +185,8 @@
     },
     {
       "path": "apps/api/src/routes/booking-read.ts",
-      "bytes": 29345,
-      "sha256": "7811e9c3c42d5e925580b8a054c4244e6d62cf0434f54df2f41488283ee8d692"
+      "bytes": 28269,
+      "sha256": "c8c1a0fabdf2097d5392014c2abd84f21d57e7db4737197885ee1b06db76163b"
     },
     {
       "path": "apps/api/src/routes/booking-write.ts",
@@ -220,8 +220,8 @@
     },
     {
       "path": "apps/api/src/routes/phone.ts",
-      "bytes": 6518,
-      "sha256": "01e7eacab67f6f7ba19ab2ae7b8f608cb7598e5fe0c664db24f5a48876b9a948"
+      "bytes": 7939,
+      "sha256": "b0adaaf315cc4a60600cc6e071ef1aae59d94dfc9f4267541c2efc27dc1c7afa"
     },
     {
       "path": "apps/api/src/routes/provider-availability.ts",
@@ -380,8 +380,8 @@
     },
     {
       "path": "apps/api/test/route-guard.test.ts",
-      "bytes": 3184,
-      "sha256": "e5492eaaa094258aefda2c0166f1b54c14160e33144fad36f9996ee42a963d89"
+      "bytes": 2840,
+      "sha256": "98084d24c295e5771aa5f8b77817ef7f33ae5c7e867a6e82c9954b3c6946c815"
     },
     {
       "path": "apps/api/test/session-registration.test.ts",
@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 10263,
-      "sha256": "0a8683f00ce097839de9d21ea3303aa60f98cabb6c175f88b4197d164b774580"
+      "bytes": 7481,
+      "sha256": "e9e866e7d37bf9543f4da7f06bd8160bf4673ccb3da2c3854d5b44624b067e33"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -475,8 +475,8 @@
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
-      "bytes": 9142,
-      "sha256": "ce31dea2c96a5e44cf95b3381382d2a65cf469c005021520dd73f1e0e2d0f1c4"
+      "bytes": 8511,
+      "sha256": "96f5c35425bd24735b48a0e69b39e4d92c5129bf956c004d6afefc6fecdbe5d2"
     },
     {
       "path": "docs/CLASSES_AND_NOTIFICATIONS.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 148427,
-      "sha256": "b457958d76e16975677120c0d323637ed4bc9994a99100e1f548119e2bdf14f9"
+      "bytes": 120057,
+      "sha256": "0901961057f53fad2ecb594b1edfb318e3f31e068106d8e4ebc028625232c636"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 41857,
-      "sha256": "2a8b692f9efdcc6fdb1269272e6a692e02836c28fe85325119b64ea46efce6ba"
+      "bytes": 36035,
+      "sha256": "2321b662ace6a8b2da138410f0f7980512a7c0652f7e294fee2f258727551ab6"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 21500,
-      "sha256": "97838d1d190a48e0571287035dd0bd90c1e62aeba85e4e8a402b5fc8772fb0e3"
+      "bytes": 21967,
+      "sha256": "dbea9dd08aca992d37daef02fb9aadc7325c2ed8bbec98c394613a8bcf9ebbed"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 203664,
-      "sha256": "a1cf0c7c0b01ffe993d3401c80c483c8f8d655b82f17dfa81f576566ab72a442"
+      "bytes": 202615,
+      "sha256": "713b31e87b0deaf0d2e1f1032ba3d9fa652b49c4130d5127734fc024891e63ff"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,13 +655,13 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 63368,
-      "sha256": "47a153516f86d16ba0895e5e6d203b88fb4bd02963d7ebd7502f98451dea9cd8"
+      "bytes": 62632,
+      "sha256": "8901083db4d8dbf26c61b65c84de7e309ebe00d244d81f72c6c43b48d315e54c"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
       "bytes": 138855,
-      "sha256": "4ca10d2ff528434e66446307b4e9ed6fa239f75095003c30abcacda2ad7ad86e"
+      "sha256": "ed31a9420a45bbe07a364e7123a8b5e3ddd9204feebd35ee9d6db8c10ace490f"
     },
     {
       "path": "docs/pilot/QUALITY_PLAN.md",
@@ -686,7 +686,7 @@
     {
       "path": "docs/pilot/SCREEN_JOURNEYS.md",
       "bytes": 23606,
-      "sha256": "a5b7f10bc048a35133a64f688dc4aefa4a0c9f9d9886809bd26a4090c1be6d5a"
+      "sha256": "9bd0aeb7f1fbedc6b48f99348e2476ecd0a765062d61dbbf56a946e233e23c4d"
     },
     {
       "path": "docs/pilot/SMS_AND_SIGNIN_RESEARCH.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 46431,
-      "sha256": "7b03282f290c5718cebd8b2b9bddee32ca2cb46e879c784295f715e810dd7912"
+      "bytes": 41278,
+      "sha256": "b7b53b9fa9b114fa97202a03b8a2bad6bc8deab396089595adb0da0441cba658"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 206531,
-      "sha256": "9dced2bcee5dccc77824b09791f0dd0b729f7b301691f435a48287d151ed1bf2"
+      "bytes": 149638,
+      "sha256": "aca9e591c22be7ee64604e5215118ea1f24a1dd8b51ad0d60ced6cf43e42e7ff"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1693,
-      "sha256": "5ea1fc748a65334850b2afa96e4fb5e61ab706e24e9c22f9e98cb5a3f2e081a9"
+      "bytes": 1123,
+      "sha256": "818e131df4c448cf2b1a7677379f380301efc6a34a51ae702efc4973c94a1cfe"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 3019,
-      "sha256": "a172c3c154dbee7468b475863c59baab96fd6c08f06f2e28a9f3bbe055e7b84d"
+      "bytes": 2958,
+      "sha256": "f0b7e2001261f9bb14032d7e9da063cda948ca1fa0403d6a6921bdb33445fe66"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -931,7 +931,7 @@
     {
       "path": "packages/booking-domain/test/errors.test.ts",
       "bytes": 2012,
-      "sha256": "3e31981944431ab72cc065828f24a60be3c40132af322892ae7dc2e73eaeca22"
+      "sha256": "f6501fdc2062db796a3b76c4d5527068a1cba4e90aae2691b04ed23ede8d74bc"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
@@ -990,18 +990,18 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 512543,
-      "sha256": "e07cc2513ea85a6fe8258ce8affa41d404d50e548717bc2e78cb4d3cf42651c7"
+      "bytes": 493035,
+      "sha256": "1bf51aeea74ead673c58fcffc733327499369eb5d97dd954220dc38379bf2fe2"
     },
     {
       "path": "pnpm-workspace.yaml",
-      "bytes": 1308,
-      "sha256": "8fdb14e07dbbd520e0cf410b641ffc2257e0b34190e8ae5ab9f8aae75c189c60"
+      "bytes": 1684,
+      "sha256": "72bbbb28872f12389f2ba5779b5a65091ef14a6c189701f3894710d40d910a45"
     },
     {
       "path": "README.md",
-      "bytes": 15575,
-      "sha256": "10b7efe8b5c08a647f73ad079ac52fbc584c3fab6731cb0b9cb2e2a4939977a2"
+      "bytes": 14656,
+      "sha256": "0e892c1aa97ec2821687aa0c69a6ab5309c54b3dce3cb00d6ec5d7b6014216ce"
     },
     {
       "path": "supabase/.gitignore",
@@ -1350,8 +1350,8 @@
     },
     {
       "path": "tests/integration/db/rls.test.ts",
-      "bytes": 58899,
-      "sha256": "264b3b1f6782858ba88a1ba4ae069cc7c5e8aa5dc2a38a2f063eff5ebe48fbf1"
+      "bytes": 58880,
+      "sha256": "d596070331c1d203ac0c380d550d5f07691cc1017227f9042b1a8166a3bea96f"
     },
     {
       "path": "tests/integration/db/security-epoch-changed-at.test.ts",
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "apps/api/test/env.test.ts",
-      "bytes": 5067,
-      "sha256": "f5de40ee3f132ef0c5d86a55011e10631cbc966e06f526ee7617f24f1c5f261b"
+      "bytes": 4199,
+      "sha256": "6acbedaccd00a3a67da646d9cd20bf5f0aa3b1fbb881e18e21a71d3e5542c02b"
     },
     {
       "path": "apps/api/test/standing-occurrence.test.ts",
@@ -1545,8 +1545,8 @@
     },
     {
       "path": "apps/mobile/package.json",
-      "bytes": 2195,
-      "sha256": "64abcc2d5c339ef152c956caa6847b7890fe3fea4b39caa67959559f6cc97c11"
+      "bytes": 2155,
+      "sha256": "3b239cf705468140574e63e8611c4a5d4a15ddabfdb7ba2fb555580187556c76"
     },
     {
       "path": "apps/mobile/README.md",
@@ -1655,8 +1655,8 @@
     },
     {
       "path": "apps/mobile/src/gate.ts",
-      "bytes": 1609,
-      "sha256": "0ea2f433105c3b72cd2b6e91e1bbec6010764ed6f7635663c2acb835baed6503"
+      "bytes": 2663,
+      "sha256": "d7a114aa3d5854041e94979366775433d61f1ae344e7d476ef42abd8392ee9cb"
     },
     {
       "path": "apps/mobile/src/i18n/LocaleProvider.tsx",
@@ -1705,8 +1705,8 @@
     },
     {
       "path": "apps/mobile/src/theme/tokens.ts",
-      "bytes": 41,
-      "sha256": "6500a63d26ec7480ab16d82d8c23c011a32eaa396c8911f5c25d00f1b9913407"
+      "bytes": 1778,
+      "sha256": "c3d8c1764bbfc57d5ec1dde98c957ddfbf3b59c2324b57f5423756f2c554b951"
     },
     {
       "path": "apps/mobile/src/ui/Banner.tsx",
@@ -1895,8 +1895,8 @@
     },
     {
       "path": "packages/api-client/src/client.ts",
-      "bytes": 27548,
-      "sha256": "51da8504e35bd3e813856051e5be51caee04e551ddec737b04da31fa993cf46e"
+      "bytes": 25881,
+      "sha256": "d4d675a537a85479a7793577eb0dd31ae808cacc8e0fe8bda610ec020fbdce76"
     },
     {
       "path": "packages/api-client/src/idempotency.ts",
@@ -1930,8 +1930,8 @@
     },
     {
       "path": "packages/api-contract/src/index.ts",
-      "bytes": 345,
-      "sha256": "2998c12e543259bf64372a239ab46192726224740c102b74e4c71e91b2cb9167"
+      "bytes": 315,
+      "sha256": "d955c32a4a5c211167612bbfd42bd74be45faea8ebb884d9e2566ef00725d6fe"
     },
     {
       "path": "packages/api-contract/src/requests.ts",
@@ -1970,18 +1970,18 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 30417,
-      "sha256": "9858fa1e9c5fe931ca9349930704d44d2140720770c53a7c07d1eabab20a71e7"
+      "bytes": 26033,
+      "sha256": "807047e916a91920e862b2d27f87f3031c187730b7cada59dffaea96cc576344"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 40408,
-      "sha256": "2cd979f7f2d5d960442814db3e7df44be6c94041c8373096893e182219578554"
+      "bytes": 34544,
+      "sha256": "7e055f3da991d995717e70c4371566b8e8b5175171f8338bfdbd2be2e216d409"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 19878,
-      "sha256": "4fabb4915a1937346067408ddb506144b69aa1627a0fcbf475cd25fc6fb182f0"
+      "bytes": 19001,
+      "sha256": "03ccce07d225861a2408e648632f7302be3251d1aef2b398f5cca12ddb647582"
     },
     {
       "path": "packages/strings/src/index.ts",
@@ -1990,8 +1990,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 8439,
-      "sha256": "ea2083ed41cc3821fe0addcc3eb6c85cac56ade7199ef42e830abc982a8e3784"
+      "bytes": 8426,
+      "sha256": "5ed3c99cb119490c8276f82722867cf2a256cb854ee618eb1254552b9c870247"
     },
     {
       "path": "packages/strings/tsconfig.json",
@@ -2025,8 +2025,8 @@
     },
     {
       "path": "apps/api/.env.op",
-      "bytes": 1009,
-      "sha256": "f0cc6ff0a1660bd2ff1f24b749e660268c58d9a0ce75123d99e2efeb23497cbf"
+      "bytes": 1055,
+      "sha256": "879e0016953a52d3b6e8214818cd09b86ecf59dfbf0bb0a3eca49b1f49a8040e"
     },
     {
       "path": "apps/api/src/routes/desk-verification.ts",
@@ -2060,8 +2060,8 @@
     },
     {
       "path": "apps/api/test/whatsapp-sender.test.ts",
-      "bytes": 6460,
-      "sha256": "00434ebfc62663a0f3b470776c9e86dfff7e281675d31d507142ef26cfe27045"
+      "bytes": 6379,
+      "sha256": "f5e869925f248d3eea72822e15c26d0939393530fa8abe87422328f5486a2070"
     },
     {
       "path": "apps/mobile/src/app/(onboarding)/desk-pending.tsx",
@@ -2177,1631 +2177,6 @@
       "path": "docs/superpowers/plans/2026-10-27-colours-and-holidays.md",
       "bytes": 37433,
       "sha256": "e5e0a0591f219cbc4b5d537ceb519f5069b5ef10e4180a7f5d2c41a678224aa7"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-10-28-desktop-shell.md",
-      "bytes": 49595,
-      "sha256": "929f8df8874b5c36835e36a8dd440d7977a4d7f1456b49b7f11ae0ffedb3d98a"
-    },
-    {
-      "path": "docs/research/DESKTOP_ELECTRON.md",
-      "bytes": 7747,
-      "sha256": "7d063e692a684285e47db8707bce5a9f627aa371f655faac12ac785c169bfb4e"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-10-28-desktop-actions.md",
-      "bytes": 37944,
-      "sha256": "2ab38e4908e2eaa9d7be619de25e9527e027129bc9f205965b024b6fd7339412"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-10-28-desktop-members-branch.md",
-      "bytes": 36717,
-      "sha256": "7e0b0f8bd8d194fe20b8fe03ff5b84a669ffbdb72bd9c2a72c4dddb072c623c4"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-10-29-android-appointments.md",
-      "bytes": 48330,
-      "sha256": "58db5fbfb8a4876550c1a31aa618c79ca1000c6623af5fc5a47f1c4a52f5fed3"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/a30-04-form-under-bar.png",
-      "bytes": 43784,
-      "sha256": "27ceec0e86948a8c53a44709b2bc441156d7b59bf3204e745f8bad62fe9de7e2"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m05-self-booking.png",
-      "bytes": 30988,
-      "sha256": "6cf57a74c567c9fc476e05c4b0ff7f54477809eec2649a3c3f67ec5fb21f9d94"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m06-self-confirm.png",
-      "bytes": 41947,
-      "sha256": "ff9c1195917c50aeb7153f9b178edb638f57aee4398b26398ebad220e4b5de60"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m08-home-next.png",
-      "bytes": 22394,
-      "sha256": "2a9b8b4df7e82f998276f817efaaa1eb09425a86656deb675dd4204ec758e53a"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m09-member-detail.png",
-      "bytes": 27394,
-      "sha256": "90a69b37c3f59f11116d42ae6a4a2a09eda663cadf309bcc49b39f6c8c608808"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m22-header-week-en.png",
-      "bytes": 40067,
-      "sha256": "a28ae0822223e2a97b487425d541637e3e9847d1b9dccb6386d563ba05c551d0"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m25-override-window.png",
-      "bytes": 60165,
-      "sha256": "02c7e47b44e567dd05843c95c96d86f585b9999efef977fb059b415c5c340ac1"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m27-after-override.png",
-      "bytes": 47807,
-      "sha256": "c38c3c4820ec91845ea949d40fd5a350d53907fd40f9351f264aded7f1d75a10"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m28-override-cancel-window.png",
-      "bytes": 41935,
-      "sha256": "f9e4f8083b48187a63e1bd0708da22ac0b36a078f8524240bbca4b6b4f413e01"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/m32-inbox-opens-appointment.png",
-      "bytes": 18170,
-      "sha256": "3b39444632b9d1a9efc5987065ca60dfdaf29f930903bdaedcb66996f031089b"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t01-trainer-day.png",
-      "bytes": 37092,
-      "sha256": "781870771a2a6e459bdeeb370c56992cd7fac00512dbacfa27f45d600b8c8542"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t03-member-picked.png",
-      "bytes": 24020,
-      "sha256": "98d0a83575f872f1ccbc26502f70562432c4428cd9ed1a657af8d32e96bbe4e1"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t03b-member-picked-fixed.png",
-      "bytes": 40111,
-      "sha256": "be5b26605afdef77fa66bf6265dd3795450c3b0d2b0bbc2ed3f91165ca72b004"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t04-confirm-provider-missing.png",
-      "bytes": 48398,
-      "sha256": "bd1dfbef728debead50e5fb22b0470b9500cb49f4ff2eef2521a5635a9b25689"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t05-after-book-calendar.png",
-      "bytes": 40883,
-      "sha256": "7da444c2cefb2ab25aa21a949c045676883b1bccdba6cd0eecf464591b2c23f3"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t07b-whatsapp-note.png",
-      "bytes": 36754,
-      "sha256": "2f96fdd30f6a5d62cf69b89b9407f292725188cd752bf948d4dca4869791b9ab"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t11-after-move.png",
-      "bytes": 37584,
-      "sha256": "c12b3bed6f3309e68bbdbbcad07114cdedcb91682176fed67e6bba46b84c482d"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t14-after-cancel.png",
-      "bytes": 32801,
-      "sha256": "eb9f4c44aa76f87b0024932080457303c437c7e58000af351c8cb444cd6fb039"
-    },
-    {
-      "path": "docs/walkthroughs/plan27/t16-confirm-with-trainer-name.png",
-      "bytes": 49293,
-      "sha256": "28b0db8c87085bd1116fe50c43852f8f0b386ae86b2f6839cec45ec7a24b88f3"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-10-30-android-members.md",
-      "bytes": 63214,
-      "sha256": "1d1e4a381322e63fdc4a862e3c77ed95e2a7ed8833e6f3057d378defdfcc71c4"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c00-account-en-dark.png",
-      "bytes": 39746,
-      "sha256": "5f5795a7897923978f49520404e048f83da4b9fce67e77826cf890ec20b194e9"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c01-addpkg-window-en-dark.png",
-      "bytes": 58999,
-      "sha256": "5e015f6c2096ad3aea0b7c93d2aeb7a91ae33203d0861f84149d12a2038aba8d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c01-member3-en-dark.png",
-      "bytes": 64039,
-      "sha256": "abcf32bc9eb7ea5c32fcb5f2c64a7efc2f9f96f0e2dbc6f1b94e4f08bd13adb6"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c01a-addpkg-form-he-light.png",
-      "bytes": 56691,
-      "sha256": "6809ce75374612c3ef6994a0fa757933d843a83c8fe78e0117965e69b7ad309f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c01b-addpkg-personal-form-he-light.png",
-      "bytes": 56742,
-      "sha256": "35fdd511912076de32643bfa8ce1cbdca140f01a8d9e13cd586a64c124f8d53d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c01c-addpkg-filled-he-light.png",
-      "bytes": 56506,
-      "sha256": "5e7f520d2c5f18b4848f0009f241b68f1ad6af27efac5b66daa323df87e74961"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c01d-after-addpkg-he-light.png",
-      "bytes": 44239,
-      "sha256": "56e08bd03bde8641fef065d95112c5706dea16590ede72d95c4725299ac8c616"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c02-couples-kind-en-dark.png",
-      "bytes": 61061,
-      "sha256": "6114d2bf93e57826cbd8a9b3bb58ec9e127e797deb83526aaa1dec4f76a529e2"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c02-member1-en-dark.png",
-      "bytes": 62541,
-      "sha256": "b54504f05cef24ff768970f07d2b1bd5d8b00c72d622e3418f73d5f6b2838e8c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c02a-member1-bottom-he-light.png",
-      "bytes": 44532,
-      "sha256": "d9a2480c621c3ae3d58c9b9f2aa2356deb432051572cc9adae098ba87b7de481"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c02b-addpkg-form-member1-he-light.png",
-      "bytes": 53574,
-      "sha256": "fa535a04d4ac218e4e512e7417320947f2c88e15371d6b2cbb6b85b84b8337ee"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c02c-couples-kind-he-light.png",
-      "bytes": 56550,
-      "sha256": "ae27850bfde4003f90cad9790dcbd7187feb0fd2946a9af16a9e480470ce4920"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c02d-after-couples-pkg-member1-he-light.png",
-      "bytes": 43406,
-      "sha256": "cfbdbfc3b546f804aef954a423f659ff586509975a0e67e804aba91253a6d790"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c02e-member2-he-light.png",
-      "bytes": 43595,
-      "sha256": "d4e0606bf8ad5a55f35bb03d71087f3db022adaa5406250df6bd0e56136b4cf8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c03-m1-state-en-dark.png",
-      "bytes": 67235,
-      "sha256": "981d815a6a2c63183a66f5eb126f0d03a71e979ecc130f32305599db262b18aa"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c03-reassign-window-en-dark.png",
-      "bytes": 67146,
-      "sha256": "cafdb4e5ae2c910f2efcf5fef198a2d6bf2b01abdfd9c9d66176f06a678b8398"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c03a-reassign-window-he-light.png",
-      "bytes": 61000,
-      "sha256": "9c28c41d3f2681b71b86d3e9dd67a9a86cc187bcdea1375209e4013bf138be8f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c03b-reassign-filled-he-light.png",
-      "bytes": 63513,
-      "sha256": "2b2139cfd5db6a3196cac155bb9e480716ad770e1d75d8f3072596a921dda16d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c03c-after-reassign-m1-he-light.png",
-      "bytes": 43461,
-      "sha256": "bbe6760e53f79634a88d95178b5618ae36d7991ba78513083b055476131243bd"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c03d-m1-trainer-he-light.png",
-      "bytes": 48234,
-      "sha256": "5342a5426e00deaa386d0432aff9a2b5a485e6cef3f5282fa5f334278fe6a79e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c03e-m2-trainer-he-light.png",
-      "bytes": 48144,
-      "sha256": "a060adfafd304f9f4d5b7d1099af9bb05e8fea4bf31ad60caf4cbdd538be2162"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c04-consultant-window-en-dark.png",
-      "bytes": 58840,
-      "sha256": "f284de78e61ed7d345200818a6d937fa63817322966cd0a3ae8536d017c0b519"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c04a-consultant-window-he-light.png",
-      "bytes": 60471,
-      "sha256": "5b1e4d8e6b0ed239f4bc29bcab64d6e243f4381f215b8521cd5186a1747bb65a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c04b-after-consultant-he-light.png",
-      "bytes": 44482,
-      "sha256": "ab2566261f75d9130bd57c845a64db65a307aac4098ef4b8196a3daaba0cded1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c04c-consultant-line-he-light.png",
-      "bytes": 42176,
-      "sha256": "2b8337f974fd0b8a2d602fe8a630159c0b3c95152ed3787813b87484aef10fb4"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05-after-withdraw-en-dark.png",
-      "bytes": 67596,
-      "sha256": "2831f9c856cb0b87d977d125e36901b4b0788a736bf8805f23fd4c6e72ac0c3c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05-link-confirm-en-dark.png",
-      "bytes": 61256,
-      "sha256": "cd15259cad67d5b2fd76736a8c32366760f9f63baef2d897ece5ab3a26662ef2"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05-link-screen-en-dark.png",
-      "bytes": 69054,
-      "sha256": "01978fcc3a25f33366b8c84cfff927878cb1e71362ec90b2504ac60aaf21ca07"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05-pending-en-dark.png",
-      "bytes": 86506,
-      "sha256": "8ea1bfb1644f1c8220160fbd1072b3526439ca44a2947922c0d9420d3857e738"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05-withdraw-window-en-dark.png",
-      "bytes": 71553,
-      "sha256": "2bf328c49bb3937dd2c44eeeee4b51e4ca0ed5de16287591af6f9590ec67a0dd"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05a-link-screen-he-light.png",
-      "bytes": 52103,
-      "sha256": "d3d2bf5d9b17f46a7daa778f0080b8802f121e8e06b5acd4fe893f0f9f1bb16d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05b-link-confirm-he-light.png",
-      "bytes": 65739,
-      "sha256": "be26457e733f45c5d313b1792f3846f67d1cbe58c5671b53cda0e15817af60cb"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05c-after-send-he-light.png",
-      "bytes": 59583,
-      "sha256": "e106d05dfa2238410472b1e8e6f91cf9ae7085049bc14c24192c18b4836af08d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05d-withdraw-window-he-light.png",
-      "bytes": 66790,
-      "sha256": "e4012cc0cdfa57d90df3b519db66596bbec426fb129e9a186db1bcc3445f1ced"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c05e-after-withdraw-he-light.png",
-      "bytes": 42091,
-      "sha256": "bc3dc092743c72da81f2ac72e3bd8038c42fa6775b7deb700b7d6c6781403380"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c06-unlink-window-en-dark.png",
-      "bytes": 62189,
-      "sha256": "2cc3bf18b04f70111278360630d8c59d6a46186ae2c1d4de6289a76195f1ba4e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c06a-unlink-window-he-light.png",
-      "bytes": 57594,
-      "sha256": "510f02a1a56db304c38fa004af8ce9b3bf7ab34573078901ca9ca73d9a0302e0"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/c06b-unlink-refused-he-light.png",
-      "bytes": 57283,
-      "sha256": "df981c6be2aed36777bad1a07bde29ef9c73d0aeea1888daa37ed5bf0168c877"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g01-extend-empty-reason-he-light.png",
-      "bytes": 64372,
-      "sha256": "540631731db841b840b44f03a9fcdca869f028ccc1edf34eff8b38a2d4fa0cf1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g01-extended-he-light.png",
-      "bytes": 44080,
-      "sha256": "496690778ab52dc326db9f506349b74ad9e8d8809240e71d9b926694eb2b6e81"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g01-m3-page-en-dark.png",
-      "bytes": 61635,
-      "sha256": "a882a37810b7b693a1a57741ad88fb755abefce2289a916d34735201b141368d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g01-m3-page-he-light.png",
-      "bytes": 44335,
-      "sha256": "44cb22d2cdd801ae113b2d5c2612c2f545da6d00842e9d884038cd470ebd6f81"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g01-noexpiry-he-light.png",
-      "bytes": 41600,
-      "sha256": "2c5f5380b5764ddcfff00e1282b98a5a82387ddc75a7312ec00d20fe2de52f95"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g01-noexpiry-window-he-light.png",
-      "bytes": 58535,
-      "sha256": "891a8d82f5578b1619170b7357e37420f76b8574b4a1e03cb52b7b62d090516a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g02-m4-standing-he-light.png",
-      "bytes": 60274,
-      "sha256": "6f90424898210c9673865ba894a2c4ac2c041aede546ca9702a1038313342971"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g02-m4-stopped-en-dark.png",
-      "bytes": 76239,
-      "sha256": "c6ede0623306fe83b947cc2f3d221e6abf490ca7a792c0198dc69b0d9a85c622"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g02-stop-empty-reason-he-light.png",
-      "bytes": 61242,
-      "sha256": "431e452715e78d18af97894e78c3f7abd0ae94f27e2c8ff166062b6726c7e044"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g02-stop-result-he-light.png",
-      "bytes": 64458,
-      "sha256": "f89826c76b2862e534b9f65622801c5b84793ce84b885067a7de86431b761f21"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g02-stopped-he-light.png",
-      "bytes": 51954,
-      "sha256": "b8caa10b105a856e41a87d827c301c6eb9185f8aba3f8add6847d193f7a5cb51"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g03-booked-he-light.png",
-      "bytes": 64771,
-      "sha256": "75f45c36c733b074b448090b241b3246aeeaf8ad6d1923ae8d0139c0cac22c5a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g03-confirm-he-light.png",
-      "bytes": 72612,
-      "sha256": "6b9c530b3a14c401cc066b94106279bd8981d1bf8160e2887ad0227457cc4439"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g03-form-en-dark.png",
-      "bytes": 58240,
-      "sha256": "c66cbe51b76137a0c32cdf60c7b241356cc07a34ed2676339d84cb917bf82e76"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g03-form-he-light.png",
-      "bytes": 41336,
-      "sha256": "846cbbdf51a1b0cfbe755d51d80f307a065eb68346c10ac3c85b18a266d81284"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g04-m5-bottom-he-light.png",
-      "bytes": 43303,
-      "sha256": "49e507b76c2e2627d680977069167ec79f037fbcbfa5567e00ea9a31555e372f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g04-m5-top-en-dark.png",
-      "bytes": 61557,
-      "sha256": "111dcbe4d82075f9bc28e4ef030ab1f5794d459fa3bb2ddc01c0c8862a98ac10"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/g04-m5-top-he-light.png",
-      "bytes": 41962,
-      "sha256": "c69e43004bbe97da4d567e48ae9b71f5ef4dd6f67c629cb70bd1080f615eafd3"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m01-request-card-he-light.png",
-      "bytes": 26652,
-      "sha256": "9566cfec022d0bd11643ca6fefde47fc29dee564915f20f19f1615f7fe6f2bcf"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m02-decline-window-he-light.png",
-      "bytes": 53253,
-      "sha256": "1388c262fec1ef8abc29ce507b68bdf981ce0f8a0247d0c6e6a1a175c0b2dd8d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m03-after-decline-he-light.png",
-      "bytes": 12496,
-      "sha256": "6c399943d9385961dc20da3f279a7f9f838d2a6d55f2cf49bf55fe909e32b272"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m04a-inbox-he-light.png",
-      "bytes": 30117,
-      "sha256": "3b8d4ccd1ea89de5c21a53f22b4d3cc20ba94f65fc42216629de6e8962787548"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m04b-notice-detail-he-light.png",
-      "bytes": 23463,
-      "sha256": "6cc58aa71f6cad9eb737492d65ae82d5e7c1a5de09fee4997ed5c370fcb13323"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m05-request-card-en-dark.png",
-      "bytes": 31128,
-      "sha256": "f558064b21c77f21b1965aeeda6bc40aff009d20286f6ecbe866bd4aa03ee75c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m06-decline-window-en-dark.png",
-      "bytes": 59670,
-      "sha256": "f4b248b386c02279c9358e6e16037633e926b007aeb67e36cb6539da29597f97"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m07-inbox-en-dark.png",
-      "bytes": 23548,
-      "sha256": "362900bebdab16c2f248999a171b6e86d641d4935475b0d0e191e6533d751cb8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m08-notice-detail-en-dark.png",
-      "bytes": 23548,
-      "sha256": "362900bebdab16c2f248999a171b6e86d641d4935475b0d0e191e6533d751cb8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m09-inbox-list-en-dark.png",
-      "bytes": 31916,
-      "sha256": "c9b8ca0d00035e0d5571b0d2356db5f58d6ab406d5757202a3eec7383bbda918"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m10-notice-detail2-en-dark.png",
-      "bytes": 23548,
-      "sha256": "362900bebdab16c2f248999a171b6e86d641d4935475b0d0e191e6533d751cb8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m11-home-card-en-dark.png",
-      "bytes": 31128,
-      "sha256": "f558064b21c77f21b1965aeeda6bc40aff009d20286f6ecbe866bd4aa03ee75c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m12-account-en-dark.png",
-      "bytes": 27947,
-      "sha256": "54edd8517e96260442ae1926f89790af9b7fcf5ba4bc07a6809e2d1b12d39441"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m13-account-en-dark2.png",
-      "bytes": 39907,
-      "sha256": "a96e08e0ed3fd2f20c1c26170679fea5538abb87fc1ee354afa6715cae4275e4"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m14-request-card-en-dark.png",
-      "bytes": 41679,
-      "sha256": "daf32b65ecb20ad63d86792a9e77eaab50989dbdcf690f44daeb0f278a0dc453"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m15-decline-window-en-dark.png",
-      "bytes": 53516,
-      "sha256": "2802b80b08cd061a19a054e68adb747a347abdbc1cf7c15a43546459ec7579cf"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m16-inbox-en-dark.png",
-      "bytes": 31444,
-      "sha256": "064773acaee2ca96eefb73ecb2ba6f7aacfbfa6e3f8a70a14e52ddcb846c3e2c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/m17-notice-detail-en-dark.png",
-      "bytes": 31444,
-      "sha256": "064773acaee2ca96eefb73ecb2ba6f7aacfbfa6e3f8a70a14e52ddcb846c3e2c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r01-member4-en-dark.png",
-      "bytes": 84858,
-      "sha256": "44e31df7ead4edc9b77dcf8be52389b0a007d3915c318a20e885d51cc19a8123"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r01-member4-he-light.png",
-      "bytes": 51765,
-      "sha256": "7979f9b867f7e4210f50f8dca462b535c2cdfabb6b30e3b49cfddd28c01903af"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r02-add-filled-he-light.png",
-      "bytes": 55075,
-      "sha256": "85e17951eeb38063050372a119c5f71fb2adb014173579b50e718709b8f67ced"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r02-add-window-en-dark.png",
-      "bytes": 69671,
-      "sha256": "18a9a3c8ccec5c47ce0ad2b7f9ae4a9522784e0e0f4a208e6fe46cd5c941753f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r02-add-window-he-light.png",
-      "bytes": 58449,
-      "sha256": "6786eb8037a03e0d17616b1d0864813ffe50b3df6d076272b114bd6544ec43e8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r02-consultant-window-en-dark.png",
-      "bytes": 72082,
-      "sha256": "2b2f9625e4ae4c6329b124a93b9396f82a5465554c5d5d7f1e93077ad283a977"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r02-consultant-window-he-light.png",
-      "bytes": 58902,
-      "sha256": "7dfd8066d85f6573b41e07cf9f390928a7e817a90e5d4c35403d0281feda9815"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r02-pkg-added-he-light.png",
-      "bytes": 55905,
-      "sha256": "19d997cf024e9ff0b65a0a29d487e33bf54aa1d3c9b1b3d1071b9edd958a865d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r03-confirm-window-en-dark.png",
-      "bytes": 78046,
-      "sha256": "8cd43e2a894ce712a9566dfbb5ae20f8d8c0211ad60f9ae29e712df2b9829f09"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r03-confirm-window-he-light.png",
-      "bytes": 68092,
-      "sha256": "0f3c4d36458e7a04f1988587d20c876fcda821508f9e1889290561d64d557a8a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r03-confirmed-row-he-light.png",
-      "bytes": 49129,
-      "sha256": "ceb7f7e306c010163418119354a21252271e12b1e67d53ab4fa9b8cff17ec82d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r04-decline-window-en-dark.png",
-      "bytes": 77460,
-      "sha256": "78e3a4b5d694771811f9092bb566bd2d83a1431106bd2e16847e91ce21f992f1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r04-decline-window-he-light.png",
-      "bytes": 71724,
-      "sha256": "220f5ffecdac6879d9bfed9a3b3480ba19c5fab3a7867260bd9d9599c893bba3"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r04-declined-he-light.png",
-      "bytes": 34307,
-      "sha256": "1008efa3f978efe4567354c1c13432277a98b874395c1aab6ee377b7b8efcd6d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r04-m3-after-en-dark.png",
-      "bytes": 55154,
-      "sha256": "2aa9158a4ee11972716dfc7a1babc5470b96aa099989f41a1c19b9a5ad86745f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r05-booked-he-light.png",
-      "bytes": 63570,
-      "sha256": "bd558d8c40e63793bda2a23224a9ee65566a865baa562b398b06e5ad89113f53"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r05-confirm-he-light.png",
-      "bytes": 72032,
-      "sha256": "cb075bcb449fe44b4e984164618daf9a6fcf796644db264574d94a3ba61dec73"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r05-form-en-dark.png",
-      "bytes": 65575,
-      "sha256": "f490d9de9734362fd9e26bff05664abab45e2d52c246fa0066e92da4848c17e5"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r05-form-he-light.png",
-      "bytes": 47435,
-      "sha256": "bf2dd49eb78fb45051968f7a0e6f270fcae2a76bbc5ae68d3bf3a0dea66f31d5"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r05-result-en-dark.png",
-      "bytes": 76192,
-      "sha256": "dc43ad54f9274602e19035b4edff1ff5948790d5485d34535f3d15f4f4e14cd0"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r05-slot-picked-he-light.png",
-      "bytes": 40859,
-      "sha256": "dfe4f5115cfe7e6faeed892ac3bf8280f0a5770a4654cb6dadace03baa9ed348"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r06-home-en-dark.png",
-      "bytes": 23045,
-      "sha256": "a1efcc2abce638c869212a4e2d58d89d354f7e0961295b2de7c091031ef77220"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/r06-home-he-light.png",
-      "bytes": 11017,
-      "sha256": "319d15a931eef43e24406a36445c2faa66b34b94d4b21acf7cf5137eb50d10ea"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t00-account-he-light.png",
-      "bytes": 23087,
-      "sha256": "594b83d507e2490eeb02ffff4b5044bd1c1a597296bd958a12974f35127d0789"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t01-members-en-dark.png",
-      "bytes": 62054,
-      "sha256": "50c667a8130c6cfa89b36209f58f8d2317355c1f666ffb2bc12e9bbb764542ba"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t01-members-he-light.png",
-      "bytes": 43819,
-      "sha256": "731332eac8a52b7839edbc32f8efe0db1fce4fcc10038e569a2bf7413df4eff4"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t01b-allmembers-en-dark.png",
-      "bytes": 61980,
-      "sha256": "9753c4891004b5fbdace786c59234c5a5331036681025655b8d9d05b1333592e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t01b-allmembers-he-light.png",
-      "bytes": 47989,
-      "sha256": "3ca728723dce2b2bee79a45ebd9052a35385c93c3cfb28bc97315e5f94193ded"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t02-desk-member-he-light.png",
-      "bytes": 39914,
-      "sha256": "e248a4fc5241b1d969c435bc78409a390b440a6f9f42f5856f2f741856cd1f88"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t02-member4-en-dark.png",
-      "bytes": 60873,
-      "sha256": "0cde8ef03dd508163a824cdd7d70af3c7ad342ee2702eaaa20131dd0146550f4"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03a-standing-form-he-light.png",
-      "bytes": 35603,
-      "sha256": "5ebe54374a39c0c2030b7f3bef41e207402d472d992476dc029ed0b0d8714399"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03b-timelist-he-light.png",
-      "bytes": 47929,
-      "sha256": "c95d5abeaec2c91d27a8e3d287441be3fb0a81435dba32e330eae06498b876f5"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03c-form-filled-en-dark.png",
-      "bytes": 54131,
-      "sha256": "658a9974395fda14dcb574bd556141647b40ff20e8ae9834119eed82d617bdbe"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03c-form-filled-he-light.png",
-      "bytes": 38227,
-      "sha256": "edd75992690788b3ace0617376f1521a27aca958e3ebc5443ea30f770edd1de0"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03d-after-save-he-light.png",
-      "bytes": 15957,
-      "sha256": "6b83e122e520ec877f285032973a37db2373baed8d4e0ae7a8fc2b6922521ba8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03d-empty-save-en-dark.png",
-      "bytes": 49398,
-      "sha256": "7947662c570d59f15fa6d828f08e879e6d95c4f8cb2e16fccaaf1456d185b80f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03e-calendar-list-he-light.png",
-      "bytes": 39496,
-      "sha256": "86249635dfff0aaf818d18e82097314a6653845f523042675a9bcb0f1d861ebd"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t03e-series-en-dark.png",
-      "bytes": 82599,
-      "sha256": "882de66c104a6b736da0bb7c135341d5b0a3389e4ad7d4de25cd3aa44a33ad5b"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04a-edit-en-dark.png",
-      "bytes": 62657,
-      "sha256": "7d0a4ea8fa3daa2b8e494de443e3200223ccc5f0577035f6394f85f1ec96dc55"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04a-edit-he-light.png",
-      "bytes": 45122,
-      "sha256": "65e6896ff086a5ec65500d1129291ed7caba4e6addea40379b823ecad873b491"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04b-edit-cancel-he-light.png",
-      "bytes": 44480,
-      "sha256": "ddb951f77d615151b93d6e0617c463de6aa9c7d1a8012164704f2d403378e0c7"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04c-empty-reason-save-he-light.png",
-      "bytes": 16922,
-      "sha256": "174c4715ef1a87d61d67b5adce7a632c6c273a1cc39de88132835456bd0700df"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04d-stop-en-dark.png",
-      "bytes": 66712,
-      "sha256": "956cae17f2c3313bed9078ac441bcfcd54cd6e2c49a484227e9f6187a2bd6dda"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04d-stop-he-light.png",
-      "bytes": 62720,
-      "sha256": "d88bfd7d34d7d5956649837e269a8c862341367fab29802720d3ea10b1731bdb"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04e-stop-summary-he-light.png",
-      "bytes": 68930,
-      "sha256": "f9d4fde31bb957f0812ff57ed81a50d9d3d136fa5baff634a1f95e37c6752d09"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t04f-after-stop-he-light.png",
-      "bytes": 51485,
-      "sha256": "fc0e82067a650ade15bf9da00b83b1a6609b64ac9edd3f0a0bd4e9ec837e8188"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t05-member3-en-dark.png",
-      "bytes": 43330,
-      "sha256": "291aebca762cda40fe8b48a217cc9d8f1f0545643bc821df0087d19bb464b43b"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t05-member3-he-light.png",
-      "bytes": 27371,
-      "sha256": "8e40a38839ad75d5e1581d4778bac4db13461d89c66ae97941e79d5f4337e44c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t06-appt-detail-en-dark.png",
-      "bytes": 40023,
-      "sha256": "f2fdb4259c4f97bd907148973ef5294d39dc102783ab5a36199863232fd6c12d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28/t06-appt-detail-he-light.png",
-      "bytes": 23136,
-      "sha256": "dba0cfa8178df60598c30b96d8aefb022d2d2621b5ef8aaae3cc58537843d0be"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-10-31-android-members-2.md",
-      "bytes": 40964,
-      "sha256": "4ae95a9d066af85ed8446e2631a1e867c88314a028f032ef114cdee727ef523a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c00-signin-blocked-he-light.png",
-      "bytes": 21579,
-      "sha256": "92b7249f09f24db9619c1bd324f349a27a2ecd40a0b685f4cdc7d69e54b22a4d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c01-detail-consultant-he-light.png",
-      "bytes": 28308,
-      "sha256": "55e7aff08552ed3e6595bc93081df661940b4019544dfdb812e170fda1be7c52"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c02-trainer-day-he-light.png",
-      "bytes": 33914,
-      "sha256": "47373c77bc2bad126ff6a3d29de66e0b2377c84d6b45bd48d3d074f2b4099390"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c03-banner-he-light.png",
-      "bytes": 56622,
-      "sha256": "0fa7faf957439e773c497305eccde32d6354ba6a33c9fa1771970dcdf6537d8c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c04-consultant-window-he-light.png",
-      "bytes": 77847,
-      "sha256": "37c525f17b4086e9aabab503f09f51e1cd1eaf7c66ec156e598517cb69e9fc11"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c05-consultant-chosen-he-light.png",
-      "bytes": 80114,
-      "sha256": "3542b2566551f7d7c460dcdf5469cf570dcee69358e68a513c3a23a8de6b61a1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c06-after-confirm-he-light.png",
-      "bytes": 51941,
-      "sha256": "4f516357cb2511b4c65d7b5539a66acd38ed0222ae061500f0e18f921080ea56"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c07-member4-he-light.png",
-      "bytes": 41911,
-      "sha256": "3ba992685c50387c5fc70e4dffd26750462a59575f14b9bf10dd0536c06e4c9d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c08-trainer-provider-he-light.png",
-      "bytes": 53087,
-      "sha256": "6288b58e71b61d32a9db54f3b7630a58e20dc1641be37e82521153dc069f4de6"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c09-account-en-dark.png",
-      "bytes": 42169,
-      "sha256": "6c006f52846b8f95d4a278c675acfe964192c780cd24b3ec91a1020fc73da2d2"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c10-detail-consultant-en-dark.png",
-      "bytes": 46602,
-      "sha256": "064c6ba611b340062e3a7f522d1c4c07f332e788f61d7beaa4848f667c4df433"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c11-banner-en-dark.png",
-      "bytes": 83401,
-      "sha256": "c7cb86c44dbb681d9f5b98309f04392571c274170dd54f39ca3e46560f729dce"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c12-consultant-window-en-dark.png",
-      "bytes": 76638,
-      "sha256": "9de247d4664a51a57dc8f2a73cbb013c8ba146aeb9fa399b4cb5a385face507b"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c13-after-confirm-en-dark.png",
-      "bytes": 78748,
-      "sha256": "bc7faac0f953520251f550370a1e1fa6022554266ad3cdb72bfbab4bda781487"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c14-member4-en-dark.png",
-      "bytes": 61398,
-      "sha256": "c6343f5b0081e3ad02b2c0fb7076c83badbfb4ce95778e2567ae6a29fa6e7999"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/c15-trainer-provider-en-dark.png",
-      "bytes": 75300,
-      "sha256": "57a3dcd8ebaf5bc096d1607ca21b1b0b8c021d35ce86b4c5e06f9eb8d5a6bc4b"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g01-handoff-confirm-he-light.png",
-      "bytes": 70178,
-      "sha256": "c664930d0be9a9d0965971bc524478ca8d43065c6ea8becf1967559d44ca5cae"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g02-handoff-success-he-light.png",
-      "bytes": 46758,
-      "sha256": "52a746d21c583c5ea24ccd164b2d70abbf2c0f90ee2bb29925368a51823e40fd"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g03-handoff-detail-he-light.png",
-      "bytes": 30134,
-      "sha256": "a6e3d7318caa76c2a823c0f022078ef5c4981cdffaa9dfd09187e2ed67d2ef4b"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g04-member-page-he-light.png",
-      "bytes": 58119,
-      "sha256": "5defb7b0ebf51e94de7494688867ac02a7c0c6957fc2124b29fd2e0962ab7f37"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g05-day-he-light.png",
-      "bytes": 36968,
-      "sha256": "74d36c58519548b8e668ebbe639e25223cacbed6683be07df9f3a5efff256050"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g06-week-he-light.png",
-      "bytes": 37049,
-      "sha256": "a27fce1e2127f31397f3d5f8a9e0d6e8050ba8e2fbb1a26e77d2f6b6abf26a0e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g07-length-he-light.png",
-      "bytes": 50398,
-      "sha256": "f01e3a1283f3b7ab541f47331dc0c48f122894c809d4e5ceed19c6cf45e0fce0"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g08-length-filled-he-light.png",
-      "bytes": 52396,
-      "sha256": "31c448b4e1b5cd98a9fa0db347637b3d4d0959ab7d61202253bc5187c7e909fc"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g09-length-detail-he-light.png",
-      "bytes": 29830,
-      "sha256": "4bcceadec83fdb863445bcb73e25752287ab1cb44dc993e87eb4f4d09e8291a1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g10-colour-window-he-light.png",
-      "bytes": 46177,
-      "sha256": "d13e4f8e534a4eea9b581d4b76b2e176a4641c27c973361a46af6eeabf0102b0"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g11-colour-orange-week-he-light.png",
-      "bytes": 41288,
-      "sha256": "6691ca5376603094a73a3475e821fa95cca6fc09a5f6d8d80860a7f4fdc254e2"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g12-booking-couples-he-light.png",
-      "bytes": 46348,
-      "sha256": "7e3e8a9a1a96be1642e49d7526004b4a402b625f1ffe044e78ad6be6ed51db2f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g13-couples-booked-he-light.png",
-      "bytes": 49760,
-      "sha256": "94d3ec21f41c8ddd9cfd1b71658bf93a4d29483cb92cee58ee7e504947d9ef69"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g14-unlinked-couples-he-light.png",
-      "bytes": 51284,
-      "sha256": "2d11a90bd0f9bd5c04c520c4d7831ec04bb7958f8b23b22134a030e56f2ada03"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g15-account-en-dark.png",
-      "bytes": 42475,
-      "sha256": "34ef3abfd7dcd08bf0e4d0ed8838ffcaf8a52586aa1b2223bf7d3ab2e0ed406f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g16-detail-8nov-en-dark.png",
-      "bytes": 48802,
-      "sha256": "c5e4cd6af1a7f9f8b810dfa0328bc0bb24fd738fc7e1f1cedce8fdb6ca0df0f6"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g17-handoff-confirm-en-dark.png",
-      "bytes": 84376,
-      "sha256": "5396ed46ab0d71c8b625a8bd16a8323e5cef220b4187bbd4d88f5b378673e6d9"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g18-week-en-dark.png",
-      "bytes": 52715,
-      "sha256": "fab938c45a1424a9930ba9f9693131802fed31c37d9770bb847a20ba2bf16969"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g19-length-en-dark.png",
-      "bytes": 60794,
-      "sha256": "62c7118bb66898613a89e7212e393f6d74efc3ea33b8dd25e6df5f6807cc647b"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g20-colour-window-en-dark.png",
-      "bytes": 53999,
-      "sha256": "2b9c39452fb663472124f611659ff25d8624ac90349fdd31a499b496f7eaf082"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g21-colour-teal-week-en-dark.png",
-      "bytes": 52504,
-      "sha256": "4f3298febbd3320e5e1ebcdc72bb9fb15757127e9a5f7d968367d2835f5509c0"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g22-booking-couples-en-dark.png",
-      "bytes": 59818,
-      "sha256": "9f6c2572986a698215da489fe49635e4ce09246a2b035179510ae8eeb1596158"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/g23-unlinked-couples-en-dark.png",
-      "bytes": 73928,
-      "sha256": "b2c99d2e874aa7725681bfa59ce4e830f94b48b53ec7d78cd17754a7550f643f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l01-home-he-light.png",
-      "bytes": 17187,
-      "sha256": "03322a6bbe8ce4b1cfc444b138111ccf98bc7406a9f0ed367bb92bdd461563ae"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l02-selfbook-type-he-light.png",
-      "bytes": 18627,
-      "sha256": "09aff35bf0aa53b01136ddf9b8466f2278f81db0ad2d293984fb8b78c335e416"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l03-personal-times-he-light.png",
-      "bytes": 27543,
-      "sha256": "d1e667d9085deddf684a1ae07d6402f0af1ee25cd2a822f9d6bc2b8e4aa25102"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l04-couples-times-he-light.png",
-      "bytes": 27542,
-      "sha256": "4db9e347f3b18f9cd984d7dcc103af79137b0170793a331f42ae56107aa3c058"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l05-couples-confirm-he-light.png",
-      "bytes": 42503,
-      "sha256": "b2f9aad4ed1f26b335a01b8eefe6aa5cd62b422e7d3d4e645cbe39eaf5f00fd8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l06-couples-refused-he-light.png",
-      "bytes": 70792,
-      "sha256": "d8756603728fbe952c0949dde68058dbea7bff5e5400a5d52f292fef11ab0396"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l07-couples-refused-he-light.png",
-      "bytes": 35520,
-      "sha256": "7a98ee11c27d4d599f69263991e3d5d1e3b5b4198f7feb9824dc24d4c29d2c4d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l08-couples-booked-detail-he-light.png",
-      "bytes": 21119,
-      "sha256": "74dfbe2f853ed587cef2da4cadae59688103365edfcbb838298305ecab685d0f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l09-colours-he-light.png",
-      "bytes": 20353,
-      "sha256": "1f17c07b9c851845d255a5638f8eaf932130e5ec05828cce3f2c44e7d4c1f36d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l10-colour-picker-he-light.png",
-      "bytes": 36793,
-      "sha256": "731771bde189f1fe761fa705b2487dc688c96c3159cab798ee5ebf3570497169"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l11-couples-purple-he-light.png",
-      "bytes": 20106,
-      "sha256": "44b544de8ccbe1bcfc6568deb7467cd71287d140bcba7e794e903f47801afbd8"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l12-couples-detail-purple-he-light.png",
-      "bytes": 20952,
-      "sha256": "6664de604e64788935d6f2fddbc2c65d0c1ee0a0cd0f1a98002ea9727416bb63"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l13-detail-8nov-he-light.png",
-      "bytes": 21519,
-      "sha256": "48350b91a37094a939512bdb75dad8e3cf7efa4b97cd6dfd723af979db7192f2"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l20-account-en-dark.png",
-      "bytes": 42168,
-      "sha256": "57f5aebdc12e9e47433d96dfbb31f11be4bd4e681d6f18d87ed7b0759fdac5ba"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l21-home-en-dark.png",
-      "bytes": 30358,
-      "sha256": "b7f309aee4eb8748168fcbc5383aa730d36d8695e6f8f11c52ace4f54dcbeb4a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l22-selfbook-type-en-dark.png",
-      "bytes": 34024,
-      "sha256": "119e642e07fd441b9db615064b97a070a7c20b0444c3084a5f20480f93c24255"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l23-couples-times-en-dark.png",
-      "bytes": 57928,
-      "sha256": "8c63b890c48fb31d9418e1c505b2ac8dee1b4b58762802a1b519656c46d0d1d7"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l24-colour-picker-en-dark.png",
-      "bytes": 44189,
-      "sha256": "8b380bea05a76c814f14f9ed9049c358011493d4fb00a9e5291d81e2aa9a0915"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l25-couples-detail-orange-en-dark.png",
-      "bytes": 38042,
-      "sha256": "3b3aa64b7632fa2698c0c9322a1a5beac3db716fac2ef70b2ac380b23549381e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/l26-detail-8nov-en-dark.png",
-      "bytes": 37439,
-      "sha256": "bae6c20be470a93c8bc9668196d5856a8bb7a21c84e7bbec93ee17047f2c5eb4"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m01-home-linkrequest-he-light.png",
-      "bytes": 32463,
-      "sha256": "529ca3e40c4bdfdd0567701fdf881993c661e941604246ce6eee6274be72a05f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m02-selfbook-he-light.png",
-      "bytes": 26938,
-      "sha256": "be0c12918522206d78501fa2f65eb8e29891812c654451d2e68f10a7973284b1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m03-account-he-light.png",
-      "bytes": 24247,
-      "sha256": "7dcb18c1545cec1ce58a553f5f206896ff7d2218dd47870d47ad904f88d482b7"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m04-colours-he-light.png",
-      "bytes": 20330,
-      "sha256": "c6af047eae29726f5479a754b4916ed040c219cc9a63ef8806a107bd93339115"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m05-colourpicker-he-light.png",
-      "bytes": 36627,
-      "sha256": "2ff154270171343f3f8a84136b63793208e7879d1d1b3b2d1478ca8ef31a3771"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m06-colours-changed-he-light.png",
-      "bytes": 20415,
-      "sha256": "49f864bbd6263df6629a71d671129adf64b96a48ab0aa4164670c872796de193"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m07-colours-couples-he-light.png",
-      "bytes": 20483,
-      "sha256": "2dbe1d38619c492861666ef4a35947801247a94b46767faae8431c1611a2fff0"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m08-list-orange-he-light.png",
-      "bytes": 36645,
-      "sha256": "6296e79f005550e704b17a4d1c46e2e2b42b9b5bb1e2b18b98e835431f45f5ce"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m09-detail-orange-he-light.png",
-      "bytes": 21572,
-      "sha256": "e6d8abd955321acbbf9c7e3e651da5c264eb0cd771b24aa38cb61d232b984b76"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m10-detail-picker-he-light.png",
-      "bytes": 37136,
-      "sha256": "394d4d99c6332e27c7b6a83af8a46e16bf06f0393345540fac7ddc6478e77aed"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m11-detail-purple-he-light.png",
-      "bytes": 21528,
-      "sha256": "3dde3038b02023f3808c22c525533e7d3a9b1ab456a6f941815fa93a63ae53fa"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m12-list-purple-he-light.png",
-      "bytes": 35658,
-      "sha256": "c353d28dbe0ad1bd69d95cca4792d25e5e899d98853d473327ae1b274d10cbb3"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m13-list-default-he-light.png",
-      "bytes": 36636,
-      "sha256": "60a308d3bfbd207d8145b48b6321ba0ac34340894ed76088d6f0b4fe66b24c12"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m14-account-en-dark.png",
-      "bytes": 42278,
-      "sha256": "650394427e504d654327f98a76cd8c66ffb49ef207a54c824c777c981087a6a4"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m15-home-linkrequest-en-dark.png",
-      "bytes": 48023,
-      "sha256": "b8b20ca966ea479398ba0840e2071980f6c76320bac7e0ed196170cc5137926a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m16-selfbook-en-dark.png",
-      "bytes": 41385,
-      "sha256": "2cb59c0213720f32accc4c0171347400f20b29e183ce1d7d28535f8f54641bb5"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m17-colours-en-dark.png",
-      "bytes": 38139,
-      "sha256": "28e63b1da4ddabf2bacd6498c9f060109e32dd3f52c3e99d53c79c0d652cc13f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m18-colourpicker-en-dark.png",
-      "bytes": 44878,
-      "sha256": "e4bf2296d86798067d6baaf23b32648ab707c75827d6e4b759890609c2ad3f55"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m19-list-teal-en-dark.png",
-      "bytes": 54021,
-      "sha256": "e556f8436a0ae50d3515eb065e85fc0a5908d8bc2bc055139d46911aa47cada7"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m20-detail-teal-en-dark.png",
-      "bytes": 37210,
-      "sha256": "6f2703485c8092887e5016dc7107bb9284981e9404b3ad847f782c5b96bec525"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m21-detail-picker-en-dark.png",
-      "bytes": 42232,
-      "sha256": "eb880cf916e96adcea140d13b751bd77f10641b63e9f5ee06f86bbed0d03a477"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m22-detail-violet-en-dark.png",
-      "bytes": 37645,
-      "sha256": "32126f18f5f691e6865c45a33bbcd0bccf271f5460b4433696dbf16080456a91"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/m23-colours-reset-en-dark.png",
-      "bytes": 37263,
-      "sha256": "8d83df654432baedac9896ffa3c0943797670bcbf202ff826e735b9891220dca"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r00-home-he-light.png",
-      "bytes": 11011,
-      "sha256": "86c416a8b8da33480ab60ba52fac3eea3ae764d4ba92e01dc4bd79abce5fa49e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r01-detail-he-light.png",
-      "bytes": 27206,
-      "sha256": "1ab0fbabf201d3385242b7d89deba0036e5e806f189515542434095a42785596"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r02-form-types-he-light.png",
-      "bytes": 55391,
-      "sha256": "a11b306ae7898351942cef54beea6360419c5e13dd9304bb4100c6e2774a737a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r03-banner-before-he-light.png",
-      "bytes": 51919,
-      "sha256": "cc8530d4f65a1dba62629edf7569e7080f7271b2b1e288f67bde120a47867ead"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r04-consultant-window-he-light.png",
-      "bytes": 74279,
-      "sha256": "4613bc9e3f11ef8ce7c4ea292daa70298a9ea5b21d7bba5d0c99fa378f86c0a7"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r05-consultant-filled-he-light.png",
-      "bytes": 76182,
-      "sha256": "a5164833d8c689624ffcd1be9fb538953dec1f295af0866fa6339e90ec1c2000"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r06-after-assign-he-light.png",
-      "bytes": 41624,
-      "sha256": "ed163fdc8c8405e78d4eb89b320393b0fc0cd1c8259901ffb0f39a7915d3a087"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r07-membertwo-types-he-light.png",
-      "bytes": 41935,
-      "sha256": "63ab2b9306983e5ed8d85fd5f0c44d00ffe4e99c2546e38cef3b11d2f0806941"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r08-account-he-light.png",
-      "bytes": 24144,
-      "sha256": "cb0efe0635d57d6fd118f0cba9f8d9f8fb8c1d51a52918efd10c36393aeab3c6"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r09-account-en-dark.png",
-      "bytes": 42311,
-      "sha256": "c84f8ff4c58f985b3c9ab53d8eccc11f39c7d7e5f27d0cbc4969cff15b666454"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r10-membertwo-types-en-dark.png",
-      "bytes": 60188,
-      "sha256": "3ea6f1efd921fe04dcb14aae9bd21abdc744a71e7c40cc343aed0fd6436fb199"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r11-memberone-nobanner-en-dark.png",
-      "bytes": 71827,
-      "sha256": "01cf765d7eb26df93d4dc6a757b2483954eb0c927cef8f0d210474048fe3d1da"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r12-detail-en-dark.png",
-      "bytes": 44553,
-      "sha256": "079238556b0ca08c9d0b8b43bb9e648016d6c606f8549696842c2f5fad132f7d"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/r13-fresh-memberone-en-dark.png",
-      "bytes": 59914,
-      "sha256": "ff68f2c779c8c409079f2719f3311c716d1e94ae195f43343a02136cc1fb5e7a"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t01-handoff-trainers-he-light.png",
-      "bytes": 24066,
-      "sha256": "23a71da2998e660168cb44307f5359b6f58139fc617aa089d497a2b737b91e6e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t02-handoff-week-he-light.png",
-      "bytes": 52687,
-      "sha256": "b3cd5f33aa2d214a4d3c8dda6dea3f50d923473852156b580e9a06649cb3c49e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t03-handoff-nextweek-he-light.png",
-      "bytes": 44132,
-      "sha256": "e9be5f72688583014a4647e9846cfd2bd3f0de6ee187bf1942932e166d84a7f1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t04-handoff-filled-he-light.png",
-      "bytes": 45361,
-      "sha256": "102d49ebfd1c15d35676f7a933348643c7e73c533c32e940024c5f9af3f77085"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t05-handoff-confirm-he-light.png",
-      "bytes": 75042,
-      "sha256": "b0a7b255faa1297caa0e0c50c09e90013333045cfb758a7f2ba860a23a825bfa"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t06-handoff-done-he-light.png",
-      "bytes": 23157,
-      "sha256": "03af4bb303b207b2e38e2659557507130a993814fab027428504e403466da952"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t07-length-he-light.png",
-      "bytes": 54369,
-      "sha256": "cef4a95052a20ec4828b1861407e5ab894b2a4de671aafed2b0c1dfaf49f9b33"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t08-length-noreason-he-light.png",
-      "bytes": 54294,
-      "sha256": "4bb641f5d1830f961359e4c3d36bdf92a2dab9427905e1891e05b5c689bc318e"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t09-length-done-he-light.png",
-      "bytes": 37340,
-      "sha256": "ac71ab002d947c85ebda1bace9db0cbde5387ca1768932ca84ab4dc0a7908509"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t10-colour-window-he-light.png",
-      "bytes": 50663,
-      "sha256": "5e3a75c86ceee52c9ee2964ea7a409e0a1e13a2212cb9d6c6240b8f48d8d8250"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t11-colour-violet-he-light.png",
-      "bytes": 37475,
-      "sha256": "b3735d72bfe53dd330178a9e9543c2b17c6a71bde798d7c5b8d4bf448796ae6b"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t12-colour-calendar-he-light.png",
-      "bytes": 38776,
-      "sha256": "026a9ec0c4764aa3e7d013e96cd2aa053a4a37cc82ae5b276f6cb541e898b445"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t13-week-he-light.png",
-      "bytes": 32942,
-      "sha256": "419c8893229bad54aae0dd459449f3f439d631eb774db0ffefebc26d34dc1706"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t14-account-he-light.png",
-      "bytes": 24211,
-      "sha256": "9b58d4cc869399d32645c23dc3e61e6487c0708e4026c9d104f140cdafa08d34"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t15-signin-he-dark.png",
-      "bytes": 19002,
-      "sha256": "44f1f6de894658f4893c316a741d35fc90680f817c0611ee3458d185b66e1332"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t16-handoff-trainers-en-dark.png",
-      "bytes": 66696,
-      "sha256": "efa270998ff5fcebf0ada6182815b9e13241380e6570870572e86c54182a8004"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t17-handoff-confirm-en-dark.png",
-      "bytes": 83043,
-      "sha256": "8e6cf055a6c18c708a69b9645c0c7ab7931dd2e09dfe4ae94095252dbb6d35be"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t18-length-en-dark.png",
-      "bytes": 65339,
-      "sha256": "4a40684030a98f410a53d973ae135369cbe210c50872e84483957eee42d78ad1"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t19-length-noreason-en-dark.png",
-      "bytes": 65019,
-      "sha256": "e745a4e6238184a8adcdf632e78531c6197b07d8238291ba56f9a38e752fb106"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t20-length-done-en-dark.png",
-      "bytes": 59086,
-      "sha256": "8686420fda44052e2e1118c6f3ddd084441e2ea31432791314b65aa13786eceb"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t21-colour-window-en-dark.png",
-      "bytes": 58925,
-      "sha256": "d6d3f0666e401813270a42a8f4b0c6982457091b84615f961a10920f83c59930"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t22-colour-orange-en-dark.png",
-      "bytes": 59548,
-      "sha256": "69d6ae55d3664581809eababdda49589beadf615dcfbb6ebb236a137d914cbac"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t23-colour-calendar-en-dark.png",
-      "bytes": 56931,
-      "sha256": "6ccec74315f3b92b40e2215274e745591dccd1fb19965e789f66ce6f71ad12a6"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/t24-state.png",
-      "bytes": 332817,
-      "sha256": "dd9ba22203466687e5a565bdb08d00c4ca6f4decb09003b9e82a2a984d9fe88f"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u01-book-form-he-light.png",
-      "bytes": 51999,
-      "sha256": "e21e7050ef590d25363907e8848ecb0cd4c38c756c94749c1b20302881a2a1bd"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u02-couples-members-he-light.png",
-      "bytes": 52860,
-      "sha256": "020d9247a5fb28f539a2b0f6851ce1b2ef7f0bccea36a12b5c9754cab846d9b7"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u03-couples-picked-he-light.png",
-      "bytes": 40797,
-      "sha256": "516b72d639e2db501a69f0d02b39f6bd5cbe35bcc30f517749b03a01d7f95c68"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u04-couples-summary-he-light.png",
-      "bytes": 41812,
-      "sha256": "26509e2855419baf5815bf378cf406c4f363637cf1ac301c887ef3f8cce99c60"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u05-couples-confirm-he-light.png",
-      "bytes": 75188,
-      "sha256": "1090dfbd6a6c268e157ec1ef4a5464451ccf4207c918f28884fc62ccbc6be1e3"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u06-couples-booked-he-light.png",
-      "bytes": 28029,
-      "sha256": "f0971720c47dcc3601069b582d46fa5cac32947df073a61df6ea7a7ed2124a33"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u07-week-he-light.png",
-      "bytes": 26401,
-      "sha256": "1e3e99303b6238046723207df0c0b9145d96dd15638be34309c0076e34672f98"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u08-freetime-form-he-light.png",
-      "bytes": 26401,
-      "sha256": "1e3e99303b6238046723207df0c0b9145d96dd15638be34309c0076e34672f98"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u09-day-he-light.png",
-      "bytes": 30013,
-      "sha256": "806744048b86c27f3234a858ed549ef03c680a0669ea17675686da91164b2e66"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u10-freetime-form-he-light.png",
-      "bytes": 52512,
-      "sha256": "8d15fb605d336158f89a06e9bef0ba7775740123e88bfa64b10d98744ab7e34c"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u11-freetime-form-scrolled-he-light.png",
-      "bytes": 41713,
-      "sha256": "a1c6ed39bd66d70a7af5f5310cbff143814b7ff57f47a0e6d32458c5cfd6aa40"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u12-account-en-dark.png",
-      "bytes": 42535,
-      "sha256": "4be2a82e6e3223a492818a0fb516c1bbe720efd26671868349f9b01833cbfcae"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u13-freetime-form-en-dark.png",
-      "bytes": 59739,
-      "sha256": "ed5b41b58761d6af45c287332c94b08f6a0bb94029951ca86a588cbd2d535510"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u14-day-en-dark.png",
-      "bytes": 44321,
-      "sha256": "47b4cef1b7ce3453334084cee2f78e14cf4d0f1f92805a454c902c44a5ad4128"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u15-freetime-form-en-dark.png",
-      "bytes": 72691,
-      "sha256": "b5e8d510790c4d3402df5e54272ec1c24553a29639be6410555b564cc8a170ab"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u16-couples-members-en-dark.png",
-      "bytes": 71187,
-      "sha256": "92c9e9751bfb8563aa9e042ad7cf4eeeaef4c106371a09ba9fbc71acbd55ed88"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u17-couples-picked-en-dark.png",
-      "bytes": 70214,
-      "sha256": "b16219ec11bb284d0513b49e7d6a40c08542e63ad5ce987a19b731453a84fa94"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u18-couples-form-en-dark.png",
-      "bytes": 62375,
-      "sha256": "b83212679c6dbdddee78a893f386f54f0859acff277942664beda28336327bb5"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u19-couples-confirm-en-dark.png",
-      "bytes": 77298,
-      "sha256": "b5c0f924a9270cce8cee322af193e7860d02ab7aad27332adab90b3dfbc01b75"
-    },
-    {
-      "path": "docs/walkthroughs/plan28b/u20-couples-booked-en-dark.png",
-      "bytes": 45331,
-      "sha256": "5ae37234c0c6de55c3f0c85ab922fb4a105d66107cd834246e224640e03c5e1a"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-10-31-followups-28.md",
-      "bytes": 23004,
-      "sha256": "682e3c47f7ea100b82aa2d2f02184690068b5febbe258b1778e0083fe8ce9cbe"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/00-pending-he-light.png",
-      "bytes": 15406,
-      "sha256": "8718a146f67587a962516033848e6de5137d16da013207a617b66f508c932a30"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/01-list-he-light.png",
-      "bytes": 43887,
-      "sha256": "69ce351ceb23829e8bee680aef886f2ce650cb03d657e08b2dc86df92a790224"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/02-colour-window-he-light.png",
-      "bytes": 36818,
-      "sha256": "5ea07daa467a8e987439bc99a7e47345d290d34ad978dd920336a5db966df93a"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/03-day-he-light.png",
-      "bytes": 25337,
-      "sha256": "bba740dc6de4407283c6a6afc3f56363dbf93f83bbc6df6077f957b8504909b2"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/04-week-he-light.png",
-      "bytes": 25476,
-      "sha256": "0de52066e49d0dd5c93b2a159f2212cb64f4634eea0f742282da632888c05023"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/05-handoff-he-light.png",
-      "bytes": 43527,
-      "sha256": "4b426885243cc1f89fb6d389ff81f384eade66f61497a1fd53c89defaf998f65"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/06-handoff-done-he-light.png",
-      "bytes": 23040,
-      "sha256": "4b61f1504418ff71b2620ca1c99fed8e64e35ff3aa5b53a04ad0542481531168"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/07-length-same-he-light.png",
-      "bytes": 54731,
-      "sha256": "95ab19cf835faf8799427e4ef074c0ac1d4cb13f693600968d488ef39bc35793"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/07b-length-plus-he-light.png",
-      "bytes": 53879,
-      "sha256": "f7b3c78415346cce8127cce7c269f848e9c860bee9e7e553d37ac0792175e3e3"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/07c-length-back-he-light.png",
-      "bytes": 54731,
-      "sha256": "95ab19cf835faf8799427e4ef074c0ac1d4cb13f693600968d488ef39bc35793"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/08-length-error-he-light.png",
-      "bytes": 54288,
-      "sha256": "247be1a70a6ba844b001938e702533048bfe35cee3779e37a796541a1d067e34"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/09-length-done-he-light.png",
-      "bytes": 37282,
-      "sha256": "838bb8665a14f9bc76499c793701b0971c49e83da06c2afc54fffea53bfafd1a"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/10-couples-form-he-light.png",
-      "bytes": 45782,
-      "sha256": "d570a93a504cbe78df8820d7d712dba365e0eac015ca44d74e2a422ff6e4e8fe"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/11-after-book-he-light.png",
-      "bytes": 74014,
-      "sha256": "f664da28568071262bf29a60096e289a3d42d927f6cc612d45af818b7e0abc6e"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/12-booked-he-light.png",
-      "bytes": 41385,
-      "sha256": "f3013600a9fce33ac13f89622f5d0e033b2c82f4699ee031b7e0ba2a0fcc71e8"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/13-self-book-he-light.png",
-      "bytes": 18517,
-      "sha256": "531e44b4f38267024db8cbffff8e6895fe8351d2393fa229c76831497874f551"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/14-self-times-he-light.png",
-      "bytes": 35848,
-      "sha256": "603c9fbda52b68870a4d3f66bbc21d41e53682890ecda60f779f8b860dff6f7b"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/15-inbox-before-he-light.png",
-      "bytes": 28533,
-      "sha256": "d35f6eeeffc6397a00c20aac899336d96acde519c93f0f6f25695d0112579902"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/16-inbox-after-he-light.png",
-      "bytes": 28533,
-      "sha256": "d35f6eeeffc6397a00c20aac899336d96acde519c93f0f6f25695d0112579902"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/17-notice-en-dark.png",
-      "bytes": 32060,
-      "sha256": "f2388e59d49d1d4f77281fd8f931eaa5d78e510719b1ffaf259fb22d5b13feb6"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/18-self-times-en-dark.png",
-      "bytes": 54047,
-      "sha256": "6f8d06be690d9bffa17ef804fa1ea506542d5505e214dac2f0ac69258b811d12"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/19-consult-banner-he-light.png",
-      "bytes": 40918,
-      "sha256": "f3d8cf53707dff2ed8447a56a684bccf15986c84fe76beb44db7d6290735e0e9"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/20-consult-type2-he-light.png",
-      "bytes": 41663,
-      "sha256": "fc9529a013d4347a91c951c11f4ce1b7af546c5537b08aefd3d0119513b3f19a"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/21-consultant-window-he-light.png",
-      "bytes": 48803,
-      "sha256": "1ce26d3e21b68db3d1f50179e205a80518954204e8c637d5d4a33eec899e7437"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/22-colour-window-en-dark.png",
-      "bytes": 44899,
-      "sha256": "e8e2b17eb4afda05175ba32c7723e71188814728002ff336998eab48578f7def"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/23-day-en-dark.png",
-      "bytes": 38339,
-      "sha256": "d769f6dd99c1a385a3d3d05f95f8f1e4cfb0d1b6520c1b604272f11721060c0f"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/24-handoff-en-dark.png",
-      "bytes": 60744,
-      "sha256": "8e30abfb70a9727f263e6e8adcef465092053e76c991ead05ca935fd3b9692bf"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/25-handoff-window-en-dark.png",
-      "bytes": 84828,
-      "sha256": "097ebe6c9c31f02c277d8983c098daf6cf7c263a312ea21dc7ac83a22850025d"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/26-length-same-en-dark.png",
-      "bytes": 65283,
-      "sha256": "231df826dd5a365802bd7d3e6d848de10c892884715451b22240598bc5eecc8c"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/27-length-error-en-dark.png",
-      "bytes": 64907,
-      "sha256": "130e8d89573313c6818f2616ce0097d256716ca73056aca4ad031e91c29ed430"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/28-couples-form-en-dark.png",
-      "bytes": 43591,
-      "sha256": "2dfa49557b04f91c739bb83f84fea0fd4abbb56de3b5fec43e0cdae10afd80a5"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/29-list-couples-en-dark.png",
-      "bytes": 58288,
-      "sha256": "1512c68b3ab56caabf240024076a2a964ccacd8775efca419339fba8a5829b04"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/30-handoff-note-en-light.png",
-      "bytes": 16521,
-      "sha256": "803d297063299d28b4583c48b02ae432cd6fd415d90e71b99eb20bcd9afc1085"
-    },
-    {
-      "path": "docs/walkthroughs/followups-28/31-handoff-overlap-en-light.png",
-      "bytes": 12476,
-      "sha256": "b9c74252a26ae12a25b11ca1d6d58c8781a5aca0390ccc12f7b1e10240dc0915"
     }
   ]
 }
