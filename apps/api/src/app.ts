@@ -22,6 +22,7 @@ import { coupleRequestRoutes } from './routes/couple-requests.js';
 import { coupleRoutes } from './routes/couples.js';
 import { mediaRoutes } from './routes/media.js';
 import { memberRoutes } from './routes/members.js';
+import { staffAdminRoutes } from './routes/staff-admin.js';
 import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
@@ -136,6 +137,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', providerAvailabilityRoutes(deps));
   app.route('/api/v1', standingSeriesRoutes(deps));
   app.route('/api/v1', memberRoutes(deps));
+  app.route('/api/v1', staffAdminRoutes(deps));
   app.route('/api/v1', coupleRoutes(deps));
   app.route('/api/v1', coupleRequestRoutes(deps));
   app.route('/api/v1', mediaRoutes(deps));

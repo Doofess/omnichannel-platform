@@ -58,33 +58,32 @@ describe('staff_members.phone_e164 (D167)', () => {
     }
   });
 
-  it('app_api manager cannot change or clear a staff phone, nor insert one; other columns stay editable', async () => {
+  // Plan 30, Task 7: the guard is permission-aware (staff-admin.test.ts covers staff.admin recording a phone). What
+  // stays closed: an account never sets its own staff phone, and a role without staff.admin sets none.
+  it('app_api never changes its own staff phone, a role without staff.admin sets none; other columns stay editable', async () => {
     const b = await seedBranch();
     const manager = await seedStaffActor(b, 'manager', { write: true });
+    const fitness = await seedStaffActor(b, 'fitness_manager', { write: true });
     const other = await seedStaffActor(b, 'trainer');
     const ctx = ctxOf(b, manager);
-    await expectRule(
-      asApi(ctx, (tx) => tx`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${other.staffId!}`),
-      'FORBIDDEN',
-    );
     await expectRule(
       asApi(ctx, (tx) => tx`update app.staff_members set phone_e164 = ${randomPhone()} where id = ${manager.staffId!}`),
       'FORBIDDEN',
     );
     await expectRule(
-      asApi(ctx, (tx) => tx`update app.staff_members set phone_e164 = null where id = ${other.staffId!}`),
+      asApi(ctx, (tx) => tx`update app.staff_members set phone_e164 = null where id = ${manager.staffId!}`),
       'FORBIDDEN',
     );
     await expectRule(
       asApi(
-        ctx,
+        ctxOf(b, fitness),
         (tx) => tx`insert into app.staff_members (organization_id, display_name, state, phone_e164)
           values (${b.orgId}, 'new staff', 'invited', ${randomPhone()})`,
       ),
       'FORBIDDEN',
     );
-    const [row] = await owner`select phone_e164 from app.staff_members where id = ${other.staffId!}`;
-    expect(row?.['phone_e164']).toBe(other.phone);
+    const [row] = await owner`select phone_e164 from app.staff_members where id = ${manager.staffId!}`;
+    expect(row?.['phone_e164']).toBe(manager.phone);
     // unrelated writes still work, and an unchanged phone in the same statement is not a change
     await asApi(ctx, (tx) => tx`update app.staff_members set display_name = 'renamed' where id = ${other.staffId!}`);
     await asApi(
