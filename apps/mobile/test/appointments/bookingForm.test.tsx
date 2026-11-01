@@ -58,6 +58,11 @@ const prov = (id: string, name: string, kind: 'trainer' | 'consultant') => ({
   provider_profiles: [{ id: `pp-${id}`, branch_id: PILOT_BRANCH, kind, enabled: true }],
 });
 
+// The whole file runs at Monday 08:00 in Asia/Jerusalem, pinned before `day` below is computed: tomorrow and the day
+// after are then in the shown week. On a real Friday or Saturday `day` falls in next week and moves the form there (#40).
+const clock = jest.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-26T06:00:00Z'));
+afterAll(() => clock.mockRestore());
+
 const day = addDays(todayLocal(), 2);
 const at = (h: number, d = day) =>
   d.toZonedDateTime({ timeZone: PILOT_TIME_ZONE, plainTime: Temporal.PlainTime.from({ hour: h }) }).toInstant().toString();
@@ -609,18 +614,7 @@ it('stays and says so when nothing is free in the coming month', async () => {
   expect(screen.getByTestId(`week-day-${todayLocal().toString()}`)).toBeTruthy();
 });
 
-// Monday 08:00 in Asia/Jerusalem: tomorrow and the day after are in the shown week whatever day the suite runs.
-let clock: jest.SpyInstance | null = null;
-const pinClock = () => {
-  clock = jest.spyOn(Temporal.Now, 'instant').mockReturnValue(Temporal.Instant.from('2026-10-26T06:00:00Z'));
-};
-afterEach(() => {
-  clock?.mockRestore();
-  clock = null;
-});
-
 it('does not jump when the shown week already has a time', async () => {
-  pinClock();
   const near = addDays(todayLocal(), 1);
   mockApi.availability.mockImplementation(async (_b: string, _r: string, q: { from: string; to: string }) =>
     avail(within_(q, [windowOn(near, 10, 12), windowOn(addDays(todayLocal(), 16), 10, 12)])),

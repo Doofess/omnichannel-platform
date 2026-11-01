@@ -82,6 +82,14 @@ export const FreeWindow = z.object({
 });
 export type FreeWindow = z.output<typeof FreeWindow>;
 
+export const OfferedStart = z.object({
+  starts_at: z.string(),
+  state: open(['draft', 'published_locked'] as const),
+  period_id: z.string(),
+  window_id: z.string().optional(),
+});
+export type OfferedStart = z.output<typeof OfferedStart>;
+
 export const Availability = z.object({
   provider_staff_id: z.string(),
   appointment_type_id: z.string(),
@@ -90,6 +98,8 @@ export const Availability = z.object({
   from: z.string(),
   to: z.string(),
   free_windows: z.array(FreeWindow),
+  /** Bookable starts for `duration_minutes` (plan 27, D274); optional so a response from an older API still parses. */
+  offered_starts: z.array(OfferedStart).optional(),
   eligibility: z.object({
     bookable: z.boolean(),
     reason_codes: z.array(z.string()),

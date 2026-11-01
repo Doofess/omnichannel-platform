@@ -1059,3 +1059,55 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** native Android plan 2 (appointments and booking screens), after design questions. Merge the stack #29-#38 and this PR in order after 2026-11-01.
 
 **Branch/commit state:** `feat/android-foundation` at this docs commit, pushed, PR against `feat/desktop-members-branch` (#38).
+
+## 2026-10-30 — Claude: plan 27 native Android appointments core built
+
+**Changed:** `apps/android` (glass bars, centred windows and depth with Haze (D211, D236, D275); calendar maths ported with parity vectors; appointment blocks and Day, Week, Month and List views; member appointments and self-booking; staff calendar with free time and a provider picker; staff booking with the overlap, other-consultant and zero-credit override confirmations; appointment detail with move, cancel and its return switch, the trainer's prepared WhatsApp reminder and the member's branch contact; Home next appointment; inbox and push into an appointment; screen-level coroutine scopes, a calendar refresh after writes made on other screens, load-once latches, and a role switch that resets the Appointments stack), `apps/api` (availability returns `offered_starts`, D274), `packages/api-contract` and the Kotlin client (appointment routes, `OfferedStart`), `scripts/android` (calendar parity vectors and their gate check), `packages/strings` (`appointments.whatsappMissing`), docs (DECISIONS D273–D275, STATUS, DATA_MODEL_AND_API Availability row, `apps/android/README.md`, plan file, 19 walkthrough screenshots in `docs/walkthroughs/plan27/`, downscaled). No migration.
+
+**Decisions:** D273–D275 record the user's 2026-10-29 answers to the plan's design questions. Task, fix-pass, review and walkthrough rulings are Claude rulings, not user-confirmed; they are in `.superpowers/sdd/2026-10-29-android-appointments/progress.md` (git-ignored) and the PR. Walkthrough rulings:
+- On a device without WhatsApp, `wa.me` opens in the browser (Chrome on the emulator), so `appointments.whatsappMissing` shows only when no app at all handles the link; the plan expected the banner. Accepted for the pilot: the wa.me page offers to install WhatsApp, and the Expo app also opens the link with `Linking.openURL` and no installed-app check (`apps/mobile/src/appointments/AppointmentDetail.tsx:69`).
+- Manager and receptionist Home keeps the coming-soon line, as the plan specifies (no next-appointment card for those roles).
+
+**Verification (2026-10-30, `C:\dev\omni-wt-android`):**
+- Full gate with `GATE_ANDROID=1`, finished 02:44, at `3a44242` or `9ba51d6` (which adds docs only), before the fix pass: typecheck ok; domain 955/955; db 455/455; hooks 207/0; desktop 582/582; Android 358/359 (the AppRootTest sign-out flake, later hardened to click through `SemanticsActions.OnClick` with a 10 s wait). api 1279 passed, 12 skipped, `media-store.test.ts` failed with "Hook timed out in 10000ms" and passed 6/6 alone (known flake). mobile 652/654: `test/appointments/bookingForm.test.tsx` fails 2 tests alone and with `TZ=Asia/Jerusalem`; `apps/mobile` and `packages/client-core` are unchanged on this branch, so the failure is pre-existing and date-dependent, filed as issue #40.
+- Every later commit changed only `apps/android`, `docs` and `FILE_MANIFEST.json` (`git diff --stat 3a44242..HEAD` outside them is empty); `bash scripts/android-gate.sh` after the last fix: 374 tests passed, debug APK, OpenAPI drift, Kotlin models, strings and calendar vectors ok (at `56efad2`).
+- Each fix-pass fix and the member-row and trainer-name walkthrough fixes have a test seen failing on the old code first; the period-header change has no test and was checked on the device (`m22-header-week-en.png`).
+- Two test fixes from the last gates, not product changes: the navigation and staff calendar tests tapped today's 09:00 fixture block, which the Day view's scroll to the current time hides after about 10:30 in Jerusalem, so they now scroll it into view first (`897f2b8`; the two tests failed three runs in a row at 10:50 before); the self-booking rotation test held a read that the one-request-at-a-time fake queued the booking behind, so it timed out under load, and the read is now released after the rotation (`56efad2`; it still fails on the view model before `49ef667`).
+
+**Walkthrough (emulator `omni_pixel` API 36 and `omni_pixel30` API 30, debug APK, local stack, API in `VERIFY_MODE=dev`, synthetic accounts):**
+- PASS member (dark, Hebrew RTL): list, Week and Month; self-booked a published trainer time (workouts 8→7) through the centred blurred confirm; Home shows the next appointment; the detail offers only "message the branch", with no move or cancel.
+- PASS trainer (dark, Hebrew): Day shows free blocks; a free-block tap opens the booking form with the time preselected; after booking, the calendar shows the new session with the toast; move to 14:00 with a reason returns to the detail with the new time; cancel with the return switch (toggles off and on) shows "cancelled", "workout returned" and the reason; the calendar shows the freed time after each write.
+- DEVIATION, ruled above: the trainer's prepared reminder opens wa.me in Chrome (no WhatsApp on the emulator) instead of showing the missing banner; back in the app, the detail shows "WhatsApp opened. Sending itself is not checked."
+- PASS manager (light, English LTR): picks a trainer, books Synthetic Member Four at zero credit through the override window with a reason; the detail shows "No workout (manager approval)" and the cancel window has no return switch (D142); no WhatsApp reminder for the manager (D116 gives it to trainers).
+- PASS inbox: after the worker's outbox step ran for the walkthrough branch only, the member's inbox showed the trainer's booking notice; its detail's "open appointment" opens the appointment. Push dispatch was not run: the local database holds hundreds of live synthetic Expo tokens left by the db tests, and a full worker pass would send them to Expo's push service.
+- PASS API 30: the app runs; the title bar is translucent (content shows through it) instead of blurred.
+- PARTIAL coverage: the theme is a device setting and was switched to light before the manager pass, so the manager screens (override window included), the member inbox list and detail and the API 30 screens were seen in light only, the manager screens in English only; member and trainer screens were seen dark in Hebrew. The bar blur on API 36 was seen on the centred windows (blurred backdrop) but not judged on a bar with content behind it.
+- FIXED during the walkthrough (the first two with a test seen failing first, the third checked on the device): the picked member's name was squeezed to one letter per line because `OmniButton` always fills the width it is given (`9174ff4`); a trainer's booking confirm read "with ," because the stand-in provider had no name, so the name now comes from the trainer's own card (`9c412b1`); the period header's fixed 96 dp buttons broke "Previous day" mid-word in English and wrapped "שבוע הבא" in Hebrew, so they now size to their label (`d38772a`).
+
+**Review and fixes:** Codex read-only review of the whole branch (C1 stale staff calendar, C2 a dialog scope cancelling the SLOT_GONE reload, C3 role switch reusing the Move/Book view models), all verified against the source; a fresh Opus whole-branch review, "with fixes": composable-owned scopes cancelled by the work they started (booking week paging, Month/Week→Day, SLOT_GONE reload, BOOK `onDone`), and the calendar never reloading after writes on other screens. One fix pass (`4f17092`) hoisted scopes to screen level and added an `AppointmentChanges.version` counter; Codex's re-review found two rotation gaps, fixed in `49ef667`. Deferred minors with rulings in the ledger: `selected` stays on yesterday after midnight; retained view models accumulate; the detail keeps the "WhatsApp opened" note until it leaves the screen; dismissing a window mid-send; back during an in-flight confirm cancels it client-side.
+
+**Open items:**
+- (a) Hebrew string for the user's review: 'appointments.whatsappMissing' 'לא נמצאה אפליקציית וואטסאפ במכשיר. התקן/י אותה ונסה/י שוב.' (and the masculine and feminine forms), together with the earlier plan 22–26 strings.
+- (b) Issue #40: the date-dependent `bookingForm.test.tsx` failures in `apps/mobile`.
+- (c) The user actions from plan 26 still stand (Firebase values, Google OAuth client ids, the Supabase redirect URLs).
+- (d) Walkthrough observations left as they are: the period-header title wraps to two lines in English Week view; the header buttons now take their label's width with no cap, so at a large font scale the two English labels could squeeze the title (not checked).
+
+**Manual and deploy steps:** deploy the API with `offered_starts` before shipping an Android build that relies on it; the field is optional in the contract, so older clients ignore it. No migration.
+
+**Unresolved questions:** none that block. The rulings may be overturned by the user.
+
+**Next action:** plan 28. Merge the stack #29–#39 and this PR in order after 2026-11-01.
+
+**Branch/commit state:** `feat/android-appointments` at this docs commit, pushed, PR against `feat/android-foundation` (#39).
+
+## 2026-10-30 — Claude: issue #40, the booking form test pins its clock
+
+**Changed:** `apps/mobile/test/appointments/bookingForm.test.tsx`. The whole file now pins `Temporal.Now.instant` to Monday 2026-10-26 08:00 Asia/Jerusalem when it loads, before the module-level fixture day (`todayLocal() + 2`) is computed. The one-test `pinClock` helper is folded into that pin. Test-only; no app code changed.
+
+**Cause:** on a Friday or Saturday in Jerusalem the fixture day falls in next week, `BookingForm` moves the shown week to the first free day, and two tests then see an extra availability request and a "previous week" button (Codex's diagnosis, confirmed by reproducing it today).
+
+**Verification (Friday 2026-10-30, `C:\dev\omni-wt-android`):** before the fix, `npx jest test/appointments/bookingForm.test.tsx`: 2 failed, 56 passed. After: 58 passed; `npx tsc --noEmit -p .` in `apps/mobile` exit 0. The full mobile suite was not re-run; the spy lives in this one test file.
+
+**Next action:** the stacked PRs below #41 still carry the old test, so their CI fails on a Friday or Saturday; merge them from Sunday to Thursday.
+
+**Branch/commit state:** `feat/android-appointments`, pushed, PR #41.

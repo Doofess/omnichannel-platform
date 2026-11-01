@@ -8,37 +8,71 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import dev.omni.pilot.ui.glass.GlassTopBar
+import dev.omni.pilot.ui.glass.LocalHazeState
+import dev.omni.pilot.ui.glass.TopBarHeight
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
-/** A full-screen page: themed background, safe-area padding, a 16 dp gutter and a scrolling column. */
+/**
+ * The height of the floating bottom bar when tab content runs under it (0 elsewhere). A screen pads its scrolling content
+ * by it, so the last item can scroll clear of the bar while the list shows blurred behind the bar.
+ */
+val LocalBottomInset: ProvidableCompositionLocal<Dp> = compositionLocalOf { 0.dp }
+
+/** The bottom padding of scrolling content: [base], and clear of the bar (or the keyboard when it is taller). */
+@Composable
+fun contentBottomPadding(base: Dp = 24.dp): Dp {
+    val bar = LocalBottomInset.current
+    if (bar <= 0.dp) return base
+    return base + maxOf(bar, WindowInsets.ime.asPaddingValues().calculateBottomPadding())
+}
+
+/**
+ * A full-screen page: themed background, safe-area padding, a 16 dp gutter and a scrolling column. A title is a floating
+ * glass bar over the scrolling content, which is the bar's blur backdrop (D211).
+ */
 @Composable
 fun Screen(title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalOmniColors.current
-    Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    val haze = rememberHazeState()
+    // Under a bottom bar the bottom inset is content padding (below), not outer padding.
+    val underBar = LocalBottomInset.current > 0.dp
+    var sides = WindowInsetsSides.Horizontal
+    if (title == null) sides += WindowInsetsSides.Top
+    if (!underBar) sides += WindowInsetsSides.Bottom
+    val insets = WindowInsets.safeDrawing.only(sides)
+    val top = if (title == null) 24.dp else TopBarHeight + WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
+    Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
+            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (title != null) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = c.text,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
             content()
+        }
+        if (title != null) {
+            CompositionLocalProvider(LocalHazeState provides haze) { GlassTopBar(title, Modifier.align(Alignment.TopCenter)) }
         }
     }
 }

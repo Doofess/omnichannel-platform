@@ -64,4 +64,14 @@ class NotifierTest {
         notifier.show(data - "notification_id")
         assertEquals(0, shadowOf(manager).allNotifications.size)
     }
+
+    @Test fun `the content intent carries the target kind and id when the push has them`() {
+        notifier.show(data + mapOf("target_kind" to "appointment", "target_id" to "a-1"))
+        val intent = shadowOf(shadowOf(manager).allNotifications[0].contentIntent).savedIntent
+        assertEquals("appointment", intent.getStringExtra("target_kind"))
+        assertEquals("a-1", intent.getStringExtra("target_id"))
+        notifier.show(data + ("notification_id" to "n-2"))
+        val plain = shadowOf(shadowOf(manager).allNotifications.last().contentIntent).savedIntent
+        assertEquals(null, plain.getStringExtra("target_kind"))
+    }
 }

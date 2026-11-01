@@ -983,6 +983,1254 @@
         }
       }
     },
+    "/branches/{branch_id}/appointments": {
+      "get": {
+        "operationId": "listAppointments",
+        "summary": "Appointments the caller may see, upcoming or past",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "history",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "confirmed",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "provider_staff_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Appointment"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "bookAppointment",
+        "summary": "Book an appointment",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/calendar": {
+      "get": {
+        "operationId": "calendar",
+        "summary": "Confirmed appointments of the branch inside a time range (staff)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_staff_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appointment_type_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Appointment"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/appointments/{id}": {
+      "get": {
+        "operationId": "getAppointment",
+        "summary": "One appointment",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/appointments/{id}/move": {
+      "post": {
+        "operationId": "moveAppointment",
+        "summary": "Move an appointment",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/appointments/{id}/cancel": {
+      "post": {
+        "operationId": "cancelAppointment",
+        "summary": "Cancel an appointment",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Appointment"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/appointments/{id}/contact": {
+      "get": {
+        "operationId": "appointmentContact",
+        "summary": "The WhatsApp link to reach the trainer or the branch about an appointment",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppointmentContact"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/appointments/{id}/prepared-whatsapp-reminder": {
+      "get": {
+        "operationId": "preparedReminder",
+        "summary": "A prepared WhatsApp reminder for the appointment (opening it is not delivery)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "he",
+                "en"
+              ]
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PreparedReminder"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/appointment-types": {
+      "get": {
+        "operationId": "appointmentTypes",
+        "summary": "Appointment types the caller may book or see",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AppointmentType"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/providers": {
+      "get": {
+        "operationId": "providers",
+        "summary": "Trainers and consultants of the branch",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appointment_type_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Provider"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/availability": {
+      "get": {
+        "operationId": "availability",
+        "summary": "A provider's free windows and bookable starts",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider_staff_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "appointment_type_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "member_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "duration_minutes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "exclude_appointment_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Availability"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/members": {
+      "get": {
+        "operationId": "members",
+        "summary": "Members of the branch (staff)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "phone_e164",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\+[1-9]\\d{7,14}$"
+            }
+          },
+          {
+            "name": "assigned_trainer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,4}$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "page",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Member"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/members/{id}": {
+      "get": {
+        "operationId": "getMember",
+        "summary": "One member (staff)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Member"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/me/card": {
+      "get": {
+        "operationId": "myCard",
+        "summary": "The caller's own trainer or consultant card",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CardEnvelope"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/public/branches/{branch_id}": {
+      "get": {
+        "operationId": "publicBranch",
+        "summary": "The branch page, readable before sign-in",
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/BranchEnvelope"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/operations/{id}": {
       "get": {
         "operationId": "operation",
@@ -1097,6 +2345,338 @@
           "branch_whatsapp_url"
         ]
       },
+      "Appointment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "branch_id": {
+            "type": "string"
+          },
+          "member": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "display_name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          "couple_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partner_member_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partner_display_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": "object",
+            "properties": {
+              "staff_id": {
+                "type": "string"
+              },
+              "display_name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "trainer",
+                  "consultant"
+                ],
+                "x-open-enum": true
+              }
+            },
+            "required": [
+              "staff_id",
+              "kind"
+            ]
+          },
+          "type": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name_he": {
+                "type": "string"
+              },
+              "name_en": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "color": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name_he",
+              "name_en",
+              "color"
+            ]
+          },
+          "colour": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "enum": [
+                  "blue",
+                  "teal",
+                  "violet",
+                  "orange",
+                  "berry",
+                  "graphite"
+                ],
+                "x-open-enum": true
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "appointment",
+                  "type",
+                  "default"
+                ],
+                "x-open-enum": true
+              }
+            },
+            "required": [
+              "key",
+              "source"
+            ]
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "ends_at": {
+            "type": "string"
+          },
+          "duration_minutes": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "cancelled"
+            ],
+            "x-open-enum": true
+          },
+          "version": {
+            "type": "integer"
+          },
+          "history": {
+            "type": "boolean"
+          },
+          "unfunded_legacy": {
+            "type": "boolean"
+          },
+          "allowed_actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "move",
+                "duration",
+                "cancel",
+                "contact",
+                "prepared_reminder"
+              ],
+              "x-open-enum": true
+            }
+          },
+          "credit": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "package",
+                  "manager_override"
+                ],
+                "x-open-enum": true
+              },
+              "package_id": {
+                "type": "string"
+              },
+              "package_expired_now": {
+                "type": "boolean"
+              },
+              "returned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "returned"
+            ]
+          },
+          "partner_credit": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "enum": [
+                  "package",
+                  "manager_override"
+                ],
+                "x-open-enum": true
+              },
+              "package_id": {
+                "type": "string"
+              },
+              "package_expired_now": {
+                "type": "boolean"
+              },
+              "returned": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "source",
+              "returned"
+            ]
+          },
+          "cancel_reason": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "object",
+            "properties": {
+              "actor_id": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "actor_id",
+              "role"
+            ]
+          },
+          "outside_branch_hours": {
+            "type": "boolean"
+          },
+          "hours_revision": {
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "branch_id",
+          "member",
+          "couple_id",
+          "partner_member_id",
+          "partner_display_name",
+          "provider",
+          "type",
+          "colour",
+          "starts_at",
+          "ends_at",
+          "duration_minutes",
+          "status",
+          "version",
+          "history",
+          "unfunded_legacy",
+          "allowed_actions"
+        ]
+      },
+      "AppointmentContact": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "enum": [
+              "trainer",
+              "branch"
+            ],
+            "x-open-enum": true
+          },
+          "whatsapp_url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination",
+          "whatsapp_url"
+        ]
+      },
+      "AppointmentType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "branch_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "trainer_session",
+              "couples_session",
+              "consultant_meeting"
+            ],
+            "x-open-enum": true
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "default_duration_minutes": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "branch_id",
+          "kind",
+          "name_he",
+          "name_en",
+          "color",
+          "default_duration_minutes",
+          "enabled",
+          "version"
+        ]
+      },
       "AuthConfiguration": {
         "type": "object",
         "properties": {
@@ -1123,6 +2703,495 @@
           "signup_methods",
           "passkey_supported",
           "phone_code_digits"
+        ]
+      },
+      "Availability": {
+        "type": "object",
+        "properties": {
+          "provider_staff_id": {
+            "type": "string"
+          },
+          "appointment_type_id": {
+            "type": "string"
+          },
+          "duration_minutes": {
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "free_windows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FreeWindow"
+            }
+          },
+          "offered_starts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferedStart"
+            }
+          },
+          "eligibility": {
+            "type": "object",
+            "properties": {
+              "bookable": {
+                "type": "boolean"
+              },
+              "reason_codes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "min_notice_hours": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "bookable",
+              "reason_codes"
+            ]
+          }
+        },
+        "required": [
+          "provider_staff_id",
+          "appointment_type_id",
+          "duration_minutes",
+          "timezone",
+          "from",
+          "to",
+          "free_windows",
+          "eligibility"
+        ]
+      },
+      "BookBody": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "provider_staff_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "appointment_type_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "starts_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 240,
+            "multipleOf": 15
+          },
+          "credit_override": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "additionalProperties": false
+          },
+          "overlap_confirmation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "other_consultant_confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "provider_staff_id",
+          "appointment_type_id",
+          "starts_at"
+        ],
+        "additionalProperties": false
+      },
+      "BranchEnvelope": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "$ref": "#/components/schemas/BranchInfo"
+          }
+        },
+        "required": [
+          "branch"
+        ]
+      },
+      "BranchInfo": {
+        "type": "object",
+        "properties": {
+          "branch_id": {
+            "type": "string"
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "address_he": {
+            "type": "string"
+          },
+          "address_en": {
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lng": {
+                    "type": "number"
+                  },
+                  "google_place_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lng",
+                  "google_place_id"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "map_links": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "google": {
+                    "type": "string"
+                  },
+                  "waze": {
+                    "type": "string"
+                  },
+                  "apple": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "google",
+                  "waze",
+                  "apple"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phones": {
+            "type": "object",
+            "properties": {
+              "reception": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "e164": {
+                        "type": "string"
+                      },
+                      "tel_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "e164",
+                      "tel_url"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "customer_service": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "e164": {
+                        "type": "string"
+                      },
+                      "tel_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "e164",
+                      "tel_url"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "whatsapp": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "e164": {
+                        "type": "string"
+                      },
+                      "tel_url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "e164",
+                      "tel_url"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "reception",
+              "customer_service",
+              "whatsapp"
+            ]
+          },
+          "whatsapp_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "background": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "media_id": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "application/pdf"
+                    ],
+                    "x-open-enum": true
+                  },
+                  "byte_size": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "media_id",
+                  "url",
+                  "expires_at",
+                  "content_type",
+                  "byte_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gallery": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "media_id": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "expires_at": {
+                  "type": "string"
+                },
+                "content_type": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "image/png",
+                    "application/pdf"
+                  ],
+                  "x-open-enum": true
+                },
+                "byte_size": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "media_id",
+                "url",
+                "expires_at",
+                "content_type",
+                "byte_size"
+              ]
+            }
+          },
+          "hours": {
+            "type": "object",
+            "properties": {
+              "timezone": {
+                "type": "string",
+                "const": "Asia/Jerusalem"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "local_date": {
+                      "type": "string"
+                    },
+                    "weekday": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 6
+                    },
+                    "closed": {
+                      "type": "boolean"
+                    },
+                    "windows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "local_start": {
+                            "type": "string"
+                          },
+                          "local_end": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "local_start",
+                          "local_end"
+                        ]
+                      }
+                    },
+                    "special": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "local_date",
+                    "weekday",
+                    "closed",
+                    "windows",
+                    "special"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "timezone",
+              "days"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "media_complete": {
+            "default": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "branch_id",
+          "name_he",
+          "name_en",
+          "address_he",
+          "address_en",
+          "location",
+          "map_links",
+          "phones",
+          "whatsapp_url",
+          "background",
+          "gallery",
+          "hours",
+          "version"
+        ]
+      },
+      "CancelBody": {
+        "type": "object",
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "return_credit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expected_version",
+          "confirmed",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "CardEnvelope": {
+        "type": "object",
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/StaffCard"
+          }
+        },
+        "required": [
+          "card"
         ]
       },
       "DeskRequestBody": {
@@ -1322,6 +3391,41 @@
           "message"
         ]
       },
+      "FreeWindow": {
+        "type": "object",
+        "properties": {
+          "period_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published_locked"
+            ],
+            "x-open-enum": true
+          },
+          "window_id": {
+            "type": "string"
+          },
+          "period_version": {
+            "type": "integer"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "ends_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "period_id",
+          "state",
+          "period_version",
+          "starts_at",
+          "ends_at"
+        ]
+      },
       "Me": {
         "type": "object",
         "properties": {
@@ -1516,6 +3620,295 @@
           }
         ]
       },
+      "Member": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "branch_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "form_of_address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone_e164": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "membership_expires_on": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "membership_current": {
+            "type": "boolean"
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "admission_state": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "revoked"
+            ],
+            "x-open-enum": true
+          },
+          "assigned_trainer": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "staff_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "staff_id",
+                  "display_name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "couples_credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counselling_credit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemberCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assigned_consultant": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "staff_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "staff_id",
+                  "display_name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "couple_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "member_id": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "member_id",
+                  "display_name"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_couple_request": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "other_member_id": {
+                    "type": "string"
+                  },
+                  "other_display_name": {
+                    "type": "string"
+                  },
+                  "other_form_of_address": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "this_answer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "other_answer": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "other_member_id",
+                  "other_display_name",
+                  "other_form_of_address",
+                  "this_answer",
+                  "other_answer",
+                  "expires_at",
+                  "version"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "branch_id",
+          "display_name",
+          "form_of_address",
+          "phone_e164",
+          "active",
+          "membership_expires_on",
+          "membership_current",
+          "bookable",
+          "admission_state",
+          "assigned_trainer",
+          "credit",
+          "couples_credit",
+          "counselling_credit",
+          "assigned_consultant",
+          "couple_id",
+          "partner",
+          "open_couple_request",
+          "version"
+        ]
+      },
+      "MemberCredit": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "integer"
+          },
+          "expired_unused": {
+            "type": "integer"
+          },
+          "override_consumptions": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "available",
+          "expired_unused",
+          "override_consumptions"
+        ]
+      },
+      "MoveBody": {
+        "type": "object",
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d{1,9})?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "duration_minutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 240,
+            "multipleOf": 15
+          },
+          "provider_staff_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "overlap_confirmation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "starts_at",
+          "expected_version",
+          "confirmed",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "Notification": {
         "type": "object",
         "properties": {
@@ -1585,6 +3978,33 @@
           "read_at"
         ]
       },
+      "OfferedStart": {
+        "type": "object",
+        "properties": {
+          "starts_at": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "published_locked"
+            ],
+            "x-open-enum": true
+          },
+          "period_id": {
+            "type": "string"
+          },
+          "window_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "state",
+          "period_id"
+        ]
+      },
       "Operation": {
         "type": "object",
         "properties": {
@@ -1609,6 +4029,24 @@
         "required": [
           "id",
           "state"
+        ]
+      },
+      "OverlapConflict": {
+        "type": "object",
+        "properties": {
+          "appointment_id": {
+            "type": "string"
+          },
+          "starts_at": {
+            "type": "string"
+          },
+          "ends_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at"
         ]
       },
       "Page": {
@@ -1763,6 +4201,25 @@
         ],
         "additionalProperties": false
       },
+      "PreparedReminder": {
+        "type": "object",
+        "properties": {
+          "whatsapp_url": {
+            "type": "string"
+          },
+          "prepared_text": {
+            "type": "string"
+          },
+          "delivery_status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "whatsapp_url",
+          "prepared_text",
+          "delivery_status"
+        ]
+      },
       "Problem": {
         "type": "object",
         "properties": {
@@ -1835,6 +4292,62 @@
           "request_id"
         ],
         "additionalProperties": {}
+      },
+      "Provider": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "form_of_address": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "provider_profiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "branch_id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "trainer",
+                    "consultant"
+                  ],
+                  "x-open-enum": true
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "branch_id",
+                "kind",
+                "enabled"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "provider_profiles"
+        ]
       },
       "RegisterDeviceBody": {
         "type": "object",
@@ -1958,6 +4471,293 @@
           "expected_version"
         ],
         "additionalProperties": false
+      },
+      "StaffCard": {
+        "type": "object",
+        "properties": {
+          "staff_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "trainer",
+                "consultant"
+              ],
+              "x-open-enum": true
+            }
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "media_id": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "application/pdf"
+                    ],
+                    "x-open-enum": true
+                  },
+                  "byte_size": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "media_id",
+                  "url",
+                  "expires_at",
+                  "content_type",
+                  "byte_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "media_id": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "expires_at": {
+                    "type": "string"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "application/pdf"
+                    ],
+                    "x-open-enum": true
+                  },
+                  "byte_size": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "media_id",
+                  "url",
+                  "expires_at",
+                  "content_type",
+                  "byte_size"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "certificates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "object",
+                  "properties": {
+                    "media_id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "type": "string",
+                      "enum": [
+                        "image/jpeg",
+                        "image/png",
+                        "application/pdf"
+                      ],
+                      "x-open-enum": true
+                    },
+                    "byte_size": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "media_id",
+                    "url",
+                    "expires_at",
+                    "content_type",
+                    "byte_size"
+                  ]
+                },
+                "preview": {
+                  "type": "object",
+                  "properties": {
+                    "media_id": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string"
+                    },
+                    "content_type": {
+                      "type": "string",
+                      "enum": [
+                        "image/jpeg",
+                        "image/png",
+                        "application/pdf"
+                      ],
+                      "x-open-enum": true
+                    },
+                    "byte_size": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "media_id",
+                    "url",
+                    "expires_at",
+                    "content_type",
+                    "byte_size"
+                  ]
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "hidden": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "file",
+                "preview",
+                "position",
+                "version"
+              ]
+            }
+          },
+          "social_links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "instagram",
+                    "facebook",
+                    "tiktok",
+                    "youtube",
+                    "linkedin",
+                    "x",
+                    "threads",
+                    "website"
+                  ],
+                  "x-open-enum": true
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "platform",
+                "url"
+              ]
+            }
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "e164": {
+                    "type": "string"
+                  },
+                  "whatsapp_url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "e164",
+                  "whatsapp_url"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "version": {
+            "type": "integer"
+          },
+          "media_complete": {
+            "default": true,
+            "type": "boolean"
+          },
+          "phone_visible": {
+            "type": "boolean"
+          },
+          "hidden": {
+            "type": "boolean"
+          },
+          "photo_hidden": {
+            "type": "boolean"
+          },
+          "background_hidden": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "staff_id",
+          "display_name",
+          "roles",
+          "bio",
+          "photo",
+          "background",
+          "certificates",
+          "social_links",
+          "phone",
+          "version"
+        ]
       }
     },
     "parameters": {

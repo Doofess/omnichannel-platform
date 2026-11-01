@@ -76,13 +76,15 @@ fun meJson(
     branch: String = "b1",
     form: String? = null,
     language: String = "he",
+    memberId: String? = null,
 ): String {
     val formJson = if (form == null) "" else ""","form_of_address":"$form""""
     val admissionJson = if (admission == null) "" else ""","admission":"$admission""""
+    val memberJson = if (memberId == null) "" else ""","member_id":"$memberId""""
     val staffJson = staff.joinToString(",") { "\"$it\"" }
     return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
         """"profile_completion_required":$profileRequired,"phone_verification_required":$phoneRequired,""" +
         """"verified_phone_e164":"+972501234567","desk_verification":${desk ?: "null"},""" +
-        """"branches":[{"branch_id":"$branch"$admissionJson,"staff_roles":[$staffJson]}],""" +
+        """"branches":[{"branch_id":"$branch"$admissionJson$memberJson,"staff_roles":[$staffJson]}],""" +
         """"capabilities":[],"passkey_enrollment_available":false}"""
 }

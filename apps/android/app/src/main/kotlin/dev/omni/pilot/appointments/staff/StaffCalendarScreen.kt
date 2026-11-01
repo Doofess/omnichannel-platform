@@ -1,0 +1,275 @@
+package dev.omni.pilot.appointments.staff
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.model.FreeWindow
+import dev.omni.pilot.appointments.AppointmentRow
+import dev.omni.pilot.appointments.CalendarView
+import dev.omni.pilot.appointments.WeekStrip
+import dev.omni.pilot.calendar.DayTimeline
+import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.calendar.MonthGrid
+import dev.omni.pilot.calendar.PeriodHeader
+import dev.omni.pilot.calendar.ViewSwitch
+import dev.omni.pilot.calendar.WeekGrid
+import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.calendar.groupByDay
+import dev.omni.pilot.calendar.monthTitle
+import dev.omni.pilot.calendar.weekTitle
+import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.LocalBottomInset
+import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.contentBottomPadding
+import dev.omni.pilot.ui.glass.GlassFab
+import dev.omni.pilot.ui.theme.LocalOmniColors
+import java.time.Instant
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * The first offered start inside [window] (its start included, its end not), or null when none is. [offered] is the
+ * server's list of bookable starts for the day; the app does not work starts out itself (D274).
+ */
+fun firstOfferedStart(window: FreeWindow, offered: List<dev.omni.pilot.api.model.OfferedStart>): String? {
+    val from = Instant.parse(window.starts_at)
+    val to = Instant.parse(window.ends_at)
+    return offered
+        .map { it.starts_at to Instant.parse(it.starts_at) }
+        .filter { (_, at) -> !at.isBefore(from) && at.isBefore(to) }
+        .minByOrNull { it.second }
+        ?.first
+}
+
+/**
+ * The staff Appointments tab: whose calendar (a picker, locked for a trainer), the four views of that provider and a
+ * floating "+" to book. Starts on Day. Free time in the Day view opens booking at its first offered start.
+ * [onBook] gets the day, the start (null when none is chosen) and the provider's id.
+ */
+@Composable
+fun StaffCalendarScreen(
+    vm: StaffCalendarViewModel,
+    onOpen: (String) -> Unit,
+    onBook: (day: LocalDate, start: String?, provider: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by vm.state.collectAsState()
+    val c = LocalOmniColors.current
+    val ctx = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(vm) { vm.start() }
+    LaunchedEffect(vm) { vm.watch() }
+
+    val underBar = LocalBottomInset.current > 0.dp
+    val insets = if (underBar) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal) else WindowInsets.safeDrawing
+    Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets).testTag("staff-calendar")) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                str(K.TABS_APPOINTMENTS),
+                style = MaterialTheme.typography.headlineSmall,
+                color = c.text,
+                modifier = Modifier.padding(top = 24.dp).semantics { heading() },
+            )
+            ProviderPicker(
+                providers = state.providers,
+                providerId = state.provider?.id,
+                onChange = { id -> scope.launch { vm.setProvider(id) } },
+                locked = state.locked,
+            )
+            ViewSwitch(selected = state.view, onSelect = { v -> scope.launch { vm.setView(v) } })
+            state.error?.let { ref ->
+                Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("calendar-error"))
+            }
+            if (state.ready) {
+                val body = Modifier.weight(1f).padding(bottom = contentBottomPadding(8.dp))
+                when (state.view) {
+                    CalendarView.day -> DayBody(vm, state, scope, onOpen, onBook, body)
+                    CalendarView.week -> WeekBody(vm, state, scope, onOpen, body)
+                    CalendarView.month -> MonthBody(vm, state, scope, body)
+                    CalendarView.list -> ListBody(vm, state, scope, onOpen, body)
+                }
+            }
+        }
+        val provider = state.provider
+        if (provider != null && state.canBook) {
+            GlassFab(
+                onClick = { onBook(state.selected, null, provider.id) },
+                contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp)).testTag("add-booking"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CountLine(count: Int, emptyKey: String) {
+    MutedText(
+        when (count) {
+            0 -> str(emptyKey)
+            1 -> str(K.CALENDAR_COUNT_ONE)
+            else -> str(K.CALENDAR_COUNT, "n" to count)
+        },
+        Modifier.testTag("view-count"),
+    )
+}
+
+@Composable
+private fun DayBody(
+    vm: StaffCalendarViewModel,
+    state: StaffCalendarState,
+    scope: CoroutineScope,
+    onOpen: (String) -> Unit,
+    onBook: (LocalDate, String?, String) -> Unit,
+    modifier: Modifier,
+) {
+    val selected = state.selected
+    val week = JerusalemTime.weekOf(selected)
+    val provider = state.provider
+    val onFree: ((FreeWindow) -> Unit)? = if (provider != null && state.canBook) {
+        { window -> onBook(selected, firstOfferedStart(window, state.offered), provider.id) }
+    } else {
+        null
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PeriodHeader(
+            title = dateText(selected),
+            prevLabel = str(K.CALENDAR_PREV_DAY),
+            nextLabel = str(K.CALENDAR_NEXT_DAY),
+            onPrev = { scope.launch { vm.prev() } },
+            onNext = { scope.launch { vm.next() } },
+            onToday = if (JerusalemTime.today() == selected) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
+            testTag = "day-header",
+        )
+        WeekStrip(week, selected, onSelect = { d -> scope.launch { vm.select(d) } })
+        DayTimeline(
+            day = selected,
+            appts = state.appts,
+            free = state.free,
+            onAppointment = onOpen,
+            onFree = onFree,
+            modifier = Modifier.weight(1f),
+            viewer = vm.role,
+        )
+    }
+}
+
+@Composable
+private fun WeekBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, onOpen: (String) -> Unit, modifier: Modifier) {
+    val selected = state.selected
+    val week = JerusalemTime.weekOf(selected)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PeriodHeader(
+            title = weekTitle(week),
+            prevLabel = str(K.APPOINTMENTS_PREV_WEEK),
+            nextLabel = str(K.APPOINTMENTS_NEXT_WEEK),
+            onPrev = { scope.launch { vm.prev() } },
+            onNext = { scope.launch { vm.next() } },
+            onToday = if (JerusalemTime.today() in week) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
+            testTag = "week-header",
+        )
+        if (!state.loading) CountLine(state.appts.size, K.CALENDAR_EMPTY_WEEK)
+        WeekGrid(
+            week, state.appts,
+            onDay = { d -> scope.launch { vm.openDay(d) } },
+            onAppointment = onOpen,
+            modifier = Modifier.weight(1f),
+            viewer = vm.role,
+        )
+    }
+}
+
+@Composable
+private fun MonthBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, modifier: Modifier) {
+    val selected = state.selected
+    val first = selected.withDayOfMonth(1)
+    val counts = remember(state.appts) { state.appts.groupingBy { JerusalemTime.localDate(it.starts_at) }.eachCount() }
+    Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PeriodHeader(
+            title = monthTitle(first.year, first.monthValue),
+            prevLabel = str(K.CALENDAR_PREV_MONTH),
+            nextLabel = str(K.CALENDAR_NEXT_MONTH),
+            onPrev = { scope.launch { vm.prev() } },
+            onNext = { scope.launch { vm.next() } },
+            onToday = if (JerusalemTime.today().withDayOfMonth(1) == first) null else ({ scope.launch { vm.select(JerusalemTime.today()) } }),
+            testTag = "month-header",
+        )
+        if (!state.loading) CountLine(state.appts.size, K.CALENDAR_EMPTY_MONTH)
+        MonthGrid(first.year, first.monthValue, counts, selected, onDay = { d -> scope.launch { vm.openDay(d) } })
+    }
+}
+
+@Composable
+private fun ListBody(vm: StaffCalendarViewModel, state: StaffCalendarState, scope: CoroutineScope, onOpen: (String) -> Unit, modifier: Modifier) {
+    val ctx = LocalStrings.current
+    val c = LocalOmniColors.current
+    val list = state.list
+    LazyColumn(
+        modifier.testTag("appt-list"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(bottom = 8.dp),
+    ) {
+        list.error?.let { ref ->
+            item(key = "error") { Banner(resolveError(ref, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error")) }
+        }
+        if (list.loaded && list.items.isEmpty()) {
+            item(key = "empty") { MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("appt-empty")) }
+        }
+        for (group in groupByDay(list.items)) {
+            item(key = "day-${group.day}") {
+                Text(
+                    dateText(group.day),
+                    color = c.text,
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(top = 8.dp).semantics { heading() }.testTag("appt-day-${group.day}"),
+                )
+            }
+            items(group.items, key = { it.id }) { appt -> AppointmentRow(appt, vm.role, onClick = { onOpen(appt.id) }) }
+        }
+        if (list.hasMore) {
+            item(key = "more") {
+                OmniButton(
+                    str(K.APPOINTMENTS_LOAD_MORE),
+                    onClick = { scope.launch { vm.loadMore() } },
+                    variant = ButtonVariant.Secondary,
+                    busy = list.busy,
+                    modifier = Modifier.testTag("appt-load-more"),
+                )
+            }
+        }
+    }
+}

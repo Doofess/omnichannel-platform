@@ -1,0 +1,99 @@
+package dev.omni.pilot.appointments.staff
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.staff.StaffFixtures.consultant
+import dev.omni.pilot.appointments.staff.StaffFixtures.profile
+import dev.omni.pilot.appointments.staff.StaffFixtures.provider
+import dev.omni.pilot.appointments.staff.StaffFixtures.trainer
+import dev.omni.pilot.appointments.staff.StaffFixtures.type
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ProviderPickerTest {
+    private val t1 = trainer("t1")
+    private val t2 = trainer("t2")
+    private val c1 = consultant("c1")
+    private val c2 = consultant("c2")
+    private val all = listOf(t1, c1, t2, c2)
+
+    private fun ids(list: List<dev.omni.pilot.api.model.Provider>) = list.map { it.id }
+
+    @Test fun `a trainer sees only themselves`() {
+        assertEquals(listOf("t2"), ids(providerChoices(ActingRole.trainer, all, "t2", "b1")))
+        assertTrue("a trainer without a card has nobody", providerChoices(ActingRole.trainer, all, null, "b1").isEmpty())
+    }
+
+    @Test fun `a consultant sees themselves and the trainers`() {
+        assertEquals(listOf("t1", "c1", "t2"), ids(providerChoices(ActingRole.consultant, all, "c1", "b1")))
+    }
+
+    @Test fun `a consultant does not see a trainer whose profile is disabled or at another branch`() {
+        val off = provider("t3", profile("trainer", enabled = false))
+        val elsewhere = provider("t4", profile("trainer", branch = "b2"))
+        assertEquals(listOf("c1", "t1"), ids(providerChoices(ActingRole.consultant, listOf(c1, off, elsewhere, t1, c2), "c1", "b1")))
+    }
+
+    @Test fun `a receptionist and a manager see every provider with an enabled profile at the branch`() {
+        val off = provider("x1", profile("consultant", enabled = false))
+        val elsewhere = provider("x2", profile("trainer", branch = "b2"))
+        val none = provider("x3")
+        val list = all + listOf(off, elsewhere, none)
+        for (role in listOf(ActingRole.receptionist, ActingRole.manager)) {
+            assertEquals(role.wire, listOf("t1", "c1", "t2", "c2"), ids(providerChoices(role, list, null, "b1")))
+        }
+    }
+
+    @Test fun `a member has no providers to pick`() {
+        assertTrue(providerChoices(ActingRole.member, all, null, "b1").isEmpty())
+    }
+
+    private val trainerSession = type("ts", "trainer_session")
+    private val consultantMeeting = type("cm", "consultant_meeting")
+    private val couples = type("cs", "couples_session")
+    private val disabled = type("off", "trainer_session", enabled = false)
+    private val types = listOf(trainerSession, consultantMeeting, couples, disabled)
+
+    private fun typeIds(role: ActingRole, kind: String) = typesForRole(types, role, kind).map { it.id }
+
+    @Test fun `a trainer books trainer sessions`() {
+        assertEquals(listOf("ts"), typeIds(ActingRole.trainer, "trainer"))
+    }
+
+    @Test fun `a consultant books trainer sessions for a trainer and consultant meetings for themselves`() {
+        assertEquals(listOf("ts"), typeIds(ActingRole.consultant, "trainer"))
+        assertEquals(listOf("cm"), typeIds(ActingRole.consultant, "consultant"))
+    }
+
+    @Test fun `a receptionist books consultant meetings`() {
+        assertEquals(listOf("cm"), typeIds(ActingRole.receptionist, "consultant"))
+        assertTrue(typesForRole(listOf(trainerSession), ActingRole.receptionist, "consultant").isEmpty())
+    }
+
+    @Test fun `a manager books the kind that matches the provider`() {
+        assertEquals(listOf("ts"), typeIds(ActingRole.manager, "trainer"))
+        assertEquals(listOf("cm"), typeIds(ActingRole.manager, "consultant"))
+    }
+
+    @Test fun `couples is never offered`() {
+        for (role in ActingRole.entries) {
+            for (kind in listOf("trainer", "consultant")) {
+                assertTrue("$role/$kind", typeIds(role, kind).none { it == "cs" })
+            }
+        }
+    }
+
+    @Test fun `a member books nothing from the staff calendar`() {
+        assertTrue(typeIds(ActingRole.member, "trainer").isEmpty())
+    }
+
+    @Test fun `the provider kind follows the role`() {
+        assertEquals("trainer", providerKindFor(ActingRole.trainer, t1, "t1"))
+        assertEquals("consultant", providerKindFor(ActingRole.receptionist, c1, null))
+        assertEquals("consultant", providerKindFor(ActingRole.consultant, c1, "c1"))
+        assertEquals("trainer", providerKindFor(ActingRole.consultant, t1, "c1"))
+        assertEquals("consultant", providerKindFor(ActingRole.manager, c1, null))
+        assertEquals("trainer", providerKindFor(ActingRole.manager, t1, null))
+        assertEquals("trainer", providerKindFor(ActingRole.manager, provider("both", profile("trainer"), profile("consultant")), null))
+    }
+}

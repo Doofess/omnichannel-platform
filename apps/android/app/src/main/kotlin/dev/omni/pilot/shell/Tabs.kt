@@ -9,20 +9,23 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -30,16 +33,38 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.navigation.compose.rememberNavController
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.markNotificationRead
+import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.appointments.detail.AppointmentDetailScreen
+import dev.omni.pilot.appointments.detail.MoveScreen
+import dev.omni.pilot.appointments.member.MemberAppointmentsScreen
+import dev.omni.pilot.appointments.member.SelfBookingScreen
+import dev.omni.pilot.appointments.staff.BookArgs
+import dev.omni.pilot.appointments.staff.BookingScreen
+import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.inbox.InboxDetailScreen
+import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.inbox.InboxScreen
+import dev.omni.pilot.inbox.routeTap
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.FeedbackHost
+import dev.omni.pilot.ui.LocalBottomInset
+import dev.omni.pilot.ui.glass.GlassNavigationBar
+import dev.omni.pilot.ui.glass.LocalHazeState
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import java.time.LocalDate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 enum class Tab(val key: String, val titleKey: String) {
     Home("home", K.TABS_HOME),
@@ -59,11 +84,54 @@ private fun Tab.icon(): ImageVector = when (this) {
 
 private const val INBOX_DETAIL = "inbox/{id}"
 
-private fun NavHostController.openTab(tab: Tab) = navigate(tab.key) {
+// The Appointments tab's pages. All belong to the tab (their route starts with `appointments`).
+const val APPOINTMENTS = "appointments"
+const val APPOINTMENT = "appointments/{id}"
+const val BOOK = "appointments/book?day={day}&start={start}&provider={provider}"
+const val BOOK_SELF = "appointments/book-self"
+const val MOVE = "appointments/{id}/move"
+
+private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
     restoreState = true
 }
+
+/** Switches to the Appointments tab and opens one appointment on top of it. */
+fun NavController.openAppointment(id: String) {
+    openTab(Tab.Appointments)
+    navigate("appointments/${android.net.Uri.encode(id)}")
+}
+
+/** The Appointments tab: a member's calendar and self-booking, or the staff calendar. */
+@Composable
+fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavController) {
+    if (role == ActingRole.member) {
+        val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+        val vm = services.retained("Home:memberAppointments:${role.wire}") { services.memberAppointments(acting) }
+        MemberAppointmentsScreen(
+            vm, services.prefs,
+            onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
+            onBookSelf = { nav.navigate(BOOK_SELF) },
+        )
+    } else {
+        val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+        val vm = services.retained("Home:staffCalendar:${role.wire}") { services.staffCalendar(acting) }
+        StaffCalendarScreen(
+            vm,
+            onOpen = { id -> nav.navigate("appointments/${android.net.Uri.encode(id)}") },
+            onBook = { day, start, provider -> nav.navigate(bookRoute(day, start, provider)) },
+        )
+    }
+}
+
+/** The booking page for [day] with [provider] and, when one is chosen, its [start] (an ISO instant). */
+fun bookRoute(day: LocalDate, start: String?, provider: String): String =
+    buildString {
+        append("appointments/book?day=").append(day)
+        if (start != null) append("&start=").append(android.net.Uri.encode(start))
+        append("&provider=").append(android.net.Uri.encode(provider))
+    }
 
 /** The signed-in shell: five tabs, each keeping its own state while another is shown. */
 @Composable
@@ -75,20 +143,54 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
-    // A tapped push notification opens its item in the Inbox tab; one for an account that cannot read it shows inbox.gone.
+    // A tapped push notification opens its item in the Inbox tab, or, for an appointment, the appointment (after the
+    // notification is marked read). One the account cannot read shows inbox.gone.
     val graphReady = entry != null
+    // One scope for the shell's own follow-up work (a tap, the calendar's day after a booking): a route that leaves must
+    // not cancel what it started.
+    val shellScope = rememberCoroutineScope()
+    // A new acting role starts the Appointments tab from its root: a booking or move page built for the old role must
+    // not come back under the new one (a member must never see a move form, D104). The first role is not a change; the
+    // flow's first value is the stored role itself, so the default shown before DataStore answers does not count either.
+    val currentRoles by rememberUpdatedState(roles)
+    LaunchedEffect(account) {
+        var previous: ActingRole? = null
+        account.role.map { resolveActingRole(currentRoles, it) }.distinctUntilChanged().collect { next ->
+            if (previous != null && next != previous) {
+                // The saved stack of the tab, and, should the tab be on show, its pages above the root.
+                nav.clearBackStack(Tab.Appointments.key)
+                if (nav.currentDestination?.route?.startsWith("appointments") == true) {
+                    nav.popBackStack(Tab.Appointments.key, inclusive = false)
+                }
+            }
+            previous = next
+        }
+    }
     LaunchedEffect(tap, role, graphReady) {
         val t = tap ?: return@LaunchedEffect
         if (!graphReady || role == null || !services.pendingTap.compareAndSet(t, null)) return@LaunchedEffect
-        nav.openTab(Tab.Inbox)
-        nav.navigate("inbox/${android.net.Uri.encode(t.notificationId)}")
+        // Its own scope: the tap is already taken, so a change of role or tap must not cancel it half way.
+        shellScope.launch {
+            routeTap(
+                t,
+                markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
+                openAppointment = { id -> nav.openAppointment(id) },
+                openInbox = { id ->
+                    nav.openTab(Tab.Inbox)
+                    nav.navigate("inbox/${android.net.Uri.encode(id)}")
+                },
+            )
+        }
     }
     val c = LocalOmniColors.current
+    val haze = rememberHazeState()
+    CompositionLocalProvider(LocalHazeState provides haze) {
     Scaffold(
         modifier = modifier.testTag("tabs-root"),
         containerColor = c.bg,
+        snackbarHost = { FeedbackHost() },
         bottomBar = {
-            NavigationBar(containerColor = c.surface) {
+            GlassNavigationBar {
                 for (tab in Tab.entries) {
                     NavigationBarItem(
                         selected = current == tab.key,
@@ -108,26 +210,89 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.padding(padding)) {
+        // The content runs under the glass bar so it blurs; screens pad their scrolling content by the bar's height.
+        CompositionLocalProvider(LocalBottomInset provides padding.calculateBottomPadding()) {
+        NavHost(nav, startDestination = Tab.Home.key, modifier = Modifier.hazeSource(haze).padding(top = padding.calculateTopPadding())) {
             for (tab in Tab.entries) {
                 composable(tab.key) {
                     when {
                         tab == Tab.Account -> AccountScreen(account, me, roles)
+                        tab == Tab.Home && role != null -> {
+                            val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                            val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) })
+                        }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
                             InboxScreen(vm, onOpen = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") })
                         }
+                        tab == Tab.Appointments && role != null -> AppointmentsTab(role, me, services, nav)
                         else -> PlaceholderScreen(tab.titleKey)
                     }
+                }
+            }
+            // Detail and move belong to the Appointments tab.
+            composable(APPOINTMENT, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                if (role != null && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val vm = services.retained("Home:appointmentDetail:${role.wire}:$id") { services.appointmentDetail(acting, id) }
+                    AppointmentDetailScreen(
+                        vm,
+                        onMove = { moveId -> nav.navigate("appointments/${android.net.Uri.encode(moveId)}/move") },
+                        onBack = { nav.popBackStack() },
+                    )
+                }
+            }
+            composable(
+                BOOK,
+                arguments = listOf("day", "start", "provider").map { name ->
+                    navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
+                },
+            ) { backStack ->
+                if (role != null && role != ActingRole.member) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val calendar = services.retained("Home:staffCalendar:${role.wire}") { services.staffCalendar(acting) }
+                    val given = backStack.arguments
+                    val args = BookArgs(
+                        day = given?.getString("day")?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                        start = given?.getString("start"),
+                        provider = given?.getString("provider"),
+                    )
+                    // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
+                    val vm = services.retained("Home:booking:${role.wire}:${backStack.id}") { services.booking(acting, args) }
+                    BookingScreen(vm, onDone = { day ->
+                        // Back to the calendar, on the day just booked.
+                        nav.popBackStack()
+                        shellScope.launch { calendar.select(day) }
+                    })
+                }
+            }
+            composable(BOOK_SELF) { backStack ->
+                // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old booking.
+                val acting = services.retained("Home:acting:${ActingRole.member.wire}") { services.acting(ActingRole.member, me) }
+                val vm = services.retained("Home:selfBooking:${backStack.id}") { services.selfBooking(acting) }
+                SelfBookingScreen(vm, onDone = { nav.popBackStack() })
+            }
+            composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                // Members never move an appointment (D104), so the page never shows under the member role.
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
+                    val vm = services.retained("Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
+                    MoveScreen(vm, onDone = { nav.popBackStack() }, onBack = { nav.popBackStack() })
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
                     val vm = services.retained("Home:inboxDetail:${role.wire}:$id") { services.inboxDetail(role, id) }
-                    InboxDetailScreen(vm, onBack = { nav.popBackStack() })
+                    InboxDetailScreen(vm, onBack = { nav.popBackStack() }, onOpenAppointment = { appt -> nav.openAppointment(appt) })
                 }
             }
         }
+        }
+    }
     }
 }

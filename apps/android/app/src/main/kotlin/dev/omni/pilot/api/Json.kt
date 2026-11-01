@@ -4,6 +4,7 @@ import dev.omni.pilot.api.model.FieldError
 import dev.omni.pilot.api.model.Page
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 
 /** The one JSON configuration for every request and response: lenient about additions, strict about required fields. */
 object OmniJson {
@@ -30,4 +31,12 @@ data class Problem(
     val field_errors: List<FieldError> = emptyList(),
     val request_id: String? = null,
     val current_version: Int? = null,
+    /** MEMBER_OVERLAP_CONFIRMATION_REQUIRED; read leniently by the call layer, which drops a malformed entry. */
+    val conflicts: JsonElement? = null,
+    val overlap_confirmation: String? = null,
+    /** CONSULTANT_CONFIRMATION_REQUIRED. */
+    val assigned_consultant: JsonElement? = null,
 )
+
+@Serializable
+internal data class ProblemConsultant(val staff_id: String, val display_name: String)

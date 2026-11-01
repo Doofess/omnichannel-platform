@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.appointments.detail.AndroidExternalLinks
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.KeystoreSecretBox
 import dev.omni.pilot.auth.SessionStore
@@ -93,6 +94,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             pilotBranchId = BuildInfo.pilotBranchId, googleClientId = BuildInfo.googleWebClientId,
             scope = scope, clock = System::currentTimeMillis,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
+            external = AndroidExternalLinks(app),
         )
     }
 }

@@ -1,0 +1,183 @@
+package dev.omni.pilot.appointments.detail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Appointment
+import dev.omni.pilot.api.model.AppointmentProviderKind
+import dev.omni.pilot.api.model.AppointmentCreditSource
+import dev.omni.pilot.appointments.ColourBar
+import dev.omni.pilot.appointments.blockLook
+import dev.omni.pilot.appointments.typeName
+import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.calendar.dateText
+import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.launch
+
+/**
+ * One appointment, with only the buttons the server allows this viewer (port of `AppointmentDetail.tsx`). Move leaves
+ * through [onMove]; cancel and a couple's which-member question are centred pop-ups (D236). Opening WhatsApp is not
+ * delivery, so the page only ever says it was opened.
+ * Tags: `appointment-detail`, `appt-back`, `appt-title`, `appt-gone`, `appt-error`, `appt-cancelled`, `appt-member`,
+ * `appt-partner`, `appt-credit`, `appt-credit-expired`, `appt-outside-hours`, `appt-cancel-reason`, `whatsapp-missing`,
+ * `contact-open`, `reminder-open`, `reminder-dialog`, `reminder-member`, `reminder-partner`, `reminder-note`,
+ * `move-open`, `cancel-open`.
+ */
+@Composable
+fun AppointmentDetailScreen(vm: AppointmentDetailViewModel, onMove: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val state by vm.state.collectAsState()
+    val extras by vm.extras.collectAsState()
+    val ctx = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(vm) { vm.load() }
+    LaunchedEffect(vm) { vm.watch() }
+
+    Screen(title = str(K.APPOINTMENTS_DETAIL), modifier = modifier.testTag("appointment-detail")) {
+        OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("appt-back"))
+        when (val s = state) {
+            DetailState.Loading -> Unit
+            DetailState.Gone -> Text(str(K.INBOX_GONE), color = LocalOmniColors.current.text, modifier = Modifier.testTag("appt-gone"))
+            is DetailState.Failed -> {
+                Banner(resolveError(s.error, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error"))
+                OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { vm.load() } }, modifier = Modifier.testTag("appt-retry"))
+            }
+            is DetailState.Loaded -> Body(vm, s.appt, s.viewer, extras, onMove)
+        }
+    }
+
+    val loaded = (state as? DetailState.Loaded)?.appt
+    val form = extras.cancel
+    if (loaded != null && form != null) {
+        CancelDialog(
+            appt = loaded, form = form,
+            onReason = vm::setCancelReason, onReturnCredit = vm::setReturnCredit,
+            onConfirm = { scope.launch { vm.confirmCancel() } }, onDismiss = vm::closeCancel,
+        )
+    }
+    if (loaded != null && extras.choosing && loaded.partner_member_id != null) {
+        val language = ctx.lang.name
+        OmniDialog(title = str(K.APPOINTMENTS_REMINDER), onDismiss = vm::dismissChoosing, testTag = "reminder-dialog") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(str(K.APPOINTMENTS_REMINDER_WHO), color = LocalOmniColors.current.text)
+                OmniButton(
+                    loaded.member.display_name.orEmpty(), onClick = { scope.launch { vm.reminder(loaded.member.id, language) } },
+                    variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reminder-member"),
+                )
+                OmniButton(
+                    loaded.partner_display_name.orEmpty(), onClick = { scope.launch { vm.reminder(loaded.partner_member_id, language) } },
+                    variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reminder-partner"),
+                )
+            }
+        }
+    }
+}
+
+private val LtrStyle = TextStyle(textDirection = TextDirection.Ltr)
+
+@Composable
+private fun Body(vm: AppointmentDetailViewModel, appt: Appointment, viewer: ActingRole, extras: DetailExtras, onMove: (String) -> Unit) {
+    val c = LocalOmniColors.current
+    val ctx = LocalStrings.current
+    val scope = rememberCoroutineScope()
+    val look = blockLook(appt)
+    val staff = viewer != ActingRole.member
+    val counselling = appt.provider.kind == AppointmentProviderKind.CONSULTANT
+    val struck = if (look.cancelled) TextDecoration.LineThrough else null
+
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ColourBar(look)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                typeName(appt), color = c.text, textDecoration = struck, style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() }.testTag("appt-title"),
+            )
+            Text(dateText(JerusalemTime.localDate(appt.starts_at)), color = c.text)
+            Text(JerusalemTime.formatRange(appt.starts_at, appt.ends_at), color = c.text, style = LtrStyle)
+        }
+    }
+    if (look.cancelled) Text(str(K.APPOINTMENTS_CANCELLED), color = c.text, modifier = Modifier.testTag("appt-cancelled"))
+    if (appt.history) MutedText(str(K.APPOINTMENTS_HISTORY_TAG))
+    appt.provider.display_name?.takeIf { it.isNotEmpty() }?.let { Text(str(K.APPOINTMENTS_WITH, "name" to it), color = c.text) }
+
+    if (staff) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(appt.member.display_name.orEmpty(), color = c.text, modifier = Modifier.testTag("appt-member"))
+            if (appt.partner_member_id != null) {
+                Text("+", color = c.text)
+                Text(appt.partner_display_name.orEmpty(), color = c.text, modifier = Modifier.testTag("appt-partner"))
+            }
+        }
+        val credit = appt.credit
+        if (credit != null) {
+            val line = when {
+                credit.returned -> if (counselling) K.APPOINTMENTS_CREDIT_RETURNED_COUNSELLING else K.APPOINTMENTS_CREDIT_RETURNED
+                credit.source == AppointmentCreditSource.MANAGER_OVERRIDE -> if (counselling) K.APPOINTMENTS_CREDIT_OVERRIDE_COUNSELLING else K.APPOINTMENTS_CREDIT_OVERRIDE
+                else -> K.APPOINTMENTS_CREDIT_PACKAGE
+            }
+            Text(str(line), color = c.text, modifier = Modifier.testTag("appt-credit"))
+            if (credit.package_expired_now == true) Text(str(K.APPOINTMENTS_CREDIT_EXPIRED), color = c.text, modifier = Modifier.testTag("appt-credit-expired"))
+        }
+        if (appt.outside_branch_hours == true) Text(str(K.APPOINTMENTS_OUTSIDE_HOURS), color = c.text, modifier = Modifier.testTag("appt-outside-hours"))
+        appt.cancel_reason?.takeIf { it.isNotEmpty() }?.let {
+            Text(str(K.APPOINTMENTS_REASON_LINE, "reason" to it), color = c.text, modifier = Modifier.testTag("appt-cancel-reason"))
+        }
+    }
+
+    extras.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error")) }
+    if (extras.whatsappMissing) Banner(str(K.APPOINTMENTS_WHATSAPP_MISSING), tone = BannerTone.Danger, modifier = Modifier.testTag("whatsapp-missing"))
+
+    for (action in appt.detailActions()) {
+        when (action) {
+            DetailAction.Contact -> extras.contact?.let { contact ->
+                val label = if (contact.destination.value == "branch") K.APPOINTMENTS_MESSAGE_BRANCH else K.APPOINTMENTS_MESSAGE_TRAINER
+                OmniButton(str(label), onClick = { scope.launch { vm.contact() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("contact-open"))
+            }
+            DetailAction.Reminder -> {
+                OmniButton(
+                    str(K.APPOINTMENTS_REMINDER), onClick = { scope.launch { vm.remind(ctx.lang.name) } },
+                    variant = ButtonVariant.Secondary, modifier = Modifier.testTag("reminder-open"),
+                )
+                // Opening WhatsApp shows the prepared text; nothing here knows whether it was sent.
+                if (extras.reminderOpened) Text(str(K.APPOINTMENTS_REMINDER_OPENED), color = c.text, modifier = Modifier.testTag("reminder-note"))
+            }
+            DetailAction.Move -> OmniButton(
+                str(K.APPOINTMENTS_MOVE_ACTION), onClick = { onMove(appt.id) }, variant = ButtonVariant.Secondary,
+                modifier = Modifier.testTag("move-open"),
+            )
+            DetailAction.Cancel -> OmniButton(
+                str(K.APPOINTMENTS_CANCEL_ACTION), onClick = vm::openCancel, variant = ButtonVariant.Danger,
+                modifier = Modifier.testTag("cancel-open"),
+            )
+        }
+    }
+}

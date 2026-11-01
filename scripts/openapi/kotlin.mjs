@@ -12,6 +12,7 @@ const SPEC = join(root, 'packages/api-contract/openapi.json');
 const OUT = join(root, 'apps/android/app/src/main/kotlin/dev/omni/pilot/api/model');
 const SKIP = new Set(['Problem']);
 const KEYWORDS = new Set(['as', 'break', 'class', 'continue', 'do', 'else', 'false', 'for', 'fun', 'if', 'in', 'interface', 'is', 'null', 'object', 'package', 'return', 'super', 'this', 'throw', 'true', 'try', 'typealias', 'typeof', 'val', 'var', 'when', 'while']);
+const PRIMITIVES = new Set(['string', 'number', 'integer', 'boolean']);
 const SECRET_PROPS = new Set(['token', 'access_token', 'refresh_token', 'code']);
 
 const pascal = (s) =>
@@ -37,7 +38,7 @@ function generate(spec) {
       occurrences.push({ parent, prop, values: schema.enum, open: schema['x-open-enum'] === true });
     }
     if (schema.type === 'array' && schema.items) walkEnums(schema.items, parent, singular(prop));
-    for (const [p, s] of Object.entries(schema.properties ?? {})) walkEnums(s, `${parent}${pascal(p)}`, p);
+    for (const [p, s] of Object.entries(schema.properties ?? {})) walkEnums(s, `${parent}${pascal(prop)}`, p);
     for (const s of schema.anyOf ?? []) walkEnums(s, parent, prop);
   };
   const mergedUnions = new Map(); // anyOf-of-components schemas -> member names
@@ -74,6 +75,7 @@ function generate(spec) {
       ['SerialName', 'import kotlinx.serialization.SerialName'],
       ['Serializable', 'import kotlinx.serialization.Serializable'],
       ['JsonElement', 'import kotlinx.serialization.json.JsonElement'],
+      ['JsonPrimitive', 'import kotlinx.serialization.json.JsonPrimitive'],
       ['JsonObject', 'import kotlinx.serialization.json.JsonObject'],
     ];
     const imports = wanted.filter(([word]) => new RegExp(`\\b${word}\\b`).test(body)).map(([, line]) => line);
@@ -105,6 +107,8 @@ function generate(spec) {
     if (schema.$ref) return { type: refName(schema.$ref), nullable: false };
     if (Array.isArray(schema.type)) {
       const rest = schema.type.filter((t) => t !== 'null');
+      // A union of primitives (a number or a string) reads as the JSON primitive that arrived.
+      if (rest.length > 1 && rest.every((t) => PRIMITIVES.has(t))) return { type: 'JsonPrimitive', nullable: schema.type.includes('null') };
       const inner = typeOf({ ...schema, type: rest.length === 1 ? rest[0] : rest }, parent, prop);
       return { type: inner.type, nullable: schema.type.includes('null') };
     }
@@ -112,6 +116,7 @@ function generate(spec) {
       const nonNull = schema.anyOf.filter((m) => m.type !== 'null');
       const hasNull = nonNull.length !== schema.anyOf.length;
       if (nonNull.length === 1) return { type: typeOf(nonNull[0], parent, prop).type, nullable: hasNull };
+      if (nonNull.every((m) => !m.$ref && !m.enum && PRIMITIVES.has(m.type))) return { type: 'JsonPrimitive', nullable: hasNull };
       return { type: 'JsonElement', nullable: hasNull };
     }
     if (schema.oneOf) return { type: 'JsonElement', nullable: false };
@@ -134,8 +139,10 @@ function generate(spec) {
       case 'object': {
         const props = schema.properties ?? {};
         if (Object.keys(props).length === 0) return { type: 'JsonObject', nullable: false };
-        const name = `${pascal(parent)}${pascal(prop)}`;
-        emitClass(name, schema);
+        const derived = `${pascal(parent)}${pascal(prop)}`;
+        // An inline object named like a component (Appointment.type beside AppointmentType) gets a Ref suffix.
+        const name = schemas[derived] ? `${derived}Ref` : derived;
+        emitClass(name, schema, derived);
         return { type: name, nullable: false };
       }
       default:
@@ -153,10 +160,10 @@ function generate(spec) {
     return `${body}\n`;
   };
 
-  function emitClass(name, schema) {
+  function emitClass(name, schema, enumParent = name) {
     const required = new Set(schema.required ?? []);
     const fields = Object.entries(schema.properties ?? {}).map(([p, ps]) => {
-      const t = typeOf(ps, name, p);
+      const t = typeOf(ps, enumParent, p);
       const optional = !required.has(p);
       return { name: p, type: t.type, nullable: t.nullable || optional, optional };
     });

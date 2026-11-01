@@ -18,6 +18,10 @@ import java.util.Locale
 const val EXTRA_NOTIFICATION_ID = "notification_id"
 const val EXTRA_BRANCH_ID = "branch_id"
 
+/** The push data keys the API sends beside the notification id (apps/api/src/worker/push.ts). */
+const val EXTRA_TARGET_KIND = "target_kind"
+const val EXTRA_TARGET_ID = "target_id"
+
 /** Builds the system notification for a push. Contents stay hidden on the lock screen (private visibility). */
 class Notifier(private val context: Context) {
     private val manager get() = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -39,6 +43,8 @@ class Notifier(private val context: Context) {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_NOTIFICATION_ID, id)
             data[EXTRA_BRANCH_ID]?.let { putExtra(EXTRA_BRANCH_ID, it) }
+            data[EXTRA_TARGET_KIND]?.let { putExtra(EXTRA_TARGET_KIND, it) }
+            data[EXTRA_TARGET_ID]?.let { putExtra(EXTRA_TARGET_ID, it) }
         }
         val requestCode = id.hashCode()
         val pending = PendingIntent.getActivity(context, requestCode, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

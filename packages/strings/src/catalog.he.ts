@@ -272,6 +272,11 @@ export const he: Record<StringKey, HeEntry> = {
   'appointments.messageTrainer': 'שליחת הודעה למאמן',
   'appointments.reminder': 'תזכורת בוואטסאפ',
   'appointments.reminderOpened': 'וואטסאפ נפתח. השליחה עצמה לא נבדקת.',
+  'appointments.whatsappMissing': g(
+    'לא נמצאה אפליקציית וואטסאפ במכשיר. התקן אותה ונסה שוב.',
+    'לא נמצאה אפליקציית וואטסאפ במכשיר. התקני אותה ונסי שוב.',
+    'לא נמצאה אפליקציית וואטסאפ במכשיר. התקן/י אותה ונסה/י שוב.',
+  ),
   'appointments.reminderWho': 'אפשר לבחור למי לשלוח את התזכורת.',
   'appointments.cancelAction': 'ביטול התור',
   'appointments.cancelConfirm': 'אישור הביטול',

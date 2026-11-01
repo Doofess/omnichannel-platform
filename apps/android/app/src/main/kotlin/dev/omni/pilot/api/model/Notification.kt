@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Notification(
     val id: String,
-    val kind: Kind,
+    val kind: NotificationKind,
     val title: String,
     val body: String,
     val target: NotificationTarget,

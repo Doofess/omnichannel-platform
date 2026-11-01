@@ -17,6 +17,7 @@
     "strings:kotlin": "tsx packages/strings/scripts/generate-kotlin.ts",
     "openapi:check": "node scripts/openapi/check.mjs",
     "openapi:kotlin": "node scripts/openapi/kotlin.mjs",
+    "android:vectors": "tsx scripts/android/calendar-vectors.ts",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",

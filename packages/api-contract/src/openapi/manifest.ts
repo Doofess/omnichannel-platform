@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { COLOUR_KEYS } from '@omni/booking-domain';
 import { FieldError, Page, Problem } from '../envelope.js';
 import {
   AdmissionCheckBody,
@@ -28,6 +29,23 @@ import {
   Preferences,
   SessionTokens,
 } from '../responses.js';
+import {
+  Appointment as AppointmentWire,
+  AppointmentContact,
+  AppointmentListQuery,
+  AppointmentType,
+  Availability,
+  BookBody,
+  CancelBody,
+  FreeWindow,
+  MoveBody,
+  OfferedStart,
+  OverlapConflict,
+  PreparedReminder,
+  Provider,
+} from '../appointments.js';
+import { Member, MemberCredit, MemberListQuery } from '../members.js';
+import { BranchInfo, StaffCard } from '../profiles.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
 
 // The foundation route manifest (plan 26): the routes the native Android app calls, with the contract schemas each one
@@ -47,6 +65,54 @@ export const Operation = z.object({
   result: z.unknown().optional(),
 });
 export type Operation = z.output<typeof Operation>;
+
+/** `GET /branches/{branch_id}/me/card` answers `{ card }`. */
+export const CardEnvelope = z.object({ card: StaffCard });
+export type CardEnvelope = z.output<typeof CardEnvelope>;
+
+/** `GET /public/branches/{branch_id}` answers `{ branch }`. */
+export const BranchEnvelope = z.object({ branch: BranchInfo });
+export type BranchEnvelope = z.output<typeof BranchEnvelope>;
+
+const openString = <const T extends readonly [string, ...string[]]>(known: T) => z.union([z.enum(known), z.string()]);
+
+/**
+ * The appointment as a client must read it. The server sends a colour key from the palette it has today, and a newer
+ * server may add one (an installed app is older than the API, D119), so the document types the key and source as open
+ * enums. The zod contract keeps the closed enums the TypeScript clients index their palettes with.
+ */
+const AppointmentDocument = AppointmentWire.extend({
+  colour: z.object({
+    key: openString(COLOUR_KEYS),
+    source: openString(['appointment', 'type', 'default'] as const),
+  }),
+});
+
+// Query strings. They stay inline as parameters (never components); every value is text on the wire.
+const CalendarQuery = z.strictObject({
+  from: z.string(),
+  to: z.string(),
+  provider_staff_id: z.string().optional(),
+  appointment_type_id: z.string().optional(),
+  limit: z.string().optional(),
+  cursor: z.string().optional(),
+});
+const PreparedReminderQuery = z.strictObject({ language: z.enum(['he', 'en']).optional(), member_id: z.string().optional() });
+const AppointmentTypesQuery = z.strictObject({ limit: z.string().optional(), cursor: z.string().optional() });
+const ProvidersQuery = z.strictObject({
+  kind: z.string().optional(),
+  appointment_type_id: z.string().optional(),
+  member_id: z.string().optional(),
+});
+const AvailabilityQuery = z.strictObject({
+  provider_staff_id: z.string(),
+  appointment_type_id: z.string(),
+  from: z.string(),
+  to: z.string(),
+  member_id: z.string().optional(),
+  duration_minutes: z.string().optional(),
+  exclude_appointment_id: z.string().optional(),
+});
 
 export type Route = {
   // PATCH widens the plan's 'GET' | 'POST' | 'PUT': the API serves /me/preferences as PATCH.
@@ -90,6 +156,21 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Notification,
   NotificationRead,
   Operation,
+  Appointment: AppointmentDocument,
+  AppointmentType,
+  Provider,
+  FreeWindow,
+  OfferedStart,
+  Availability,
+  AppointmentContact,
+  PreparedReminder,
+  OverlapConflict,
+  Member,
+  MemberCredit,
+  StaffCard,
+  BranchInfo,
+  CardEnvelope,
+  BranchEnvelope,
 };
 
 /** Request bodies, named after their contract export. They convert as input types and stay strict. */
@@ -103,6 +184,9 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   AdmissionCheckBody,
   RegisterDeviceBody,
   RevokeDeviceBody,
+  BookBody,
+  MoveBody,
+  CancelBody,
 };
 
 const mutate = { auth: 'bearer', actingRole: false, idempotent: true } as const;
@@ -249,6 +333,153 @@ export const ROUTES: Route[] = [
     ...branchMutate,
     pathParams: ['branch_id', 'id'],
     response: { kind: 'one', schema: NotificationRead },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/appointments',
+    operationId: 'listAppointments',
+    summary: "Appointments the caller may see, upcoming or past",
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: AppointmentListQuery,
+    response: { kind: 'list', schema: AppointmentDocument },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/calendar',
+    operationId: 'calendar',
+    summary: 'Confirmed appointments of the branch inside a time range (staff)',
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: CalendarQuery,
+    response: { kind: 'list', schema: AppointmentDocument },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/appointments/{id}',
+    operationId: 'getAppointment',
+    summary: 'One appointment',
+    ...branchRead,
+    pathParams: ['branch_id', 'id'],
+    response: { kind: 'one', schema: AppointmentDocument },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/appointments',
+    operationId: 'bookAppointment',
+    summary: 'Book an appointment',
+    ...branchMutate,
+    pathParams: ['branch_id'],
+    body: BookBody,
+    response: { kind: 'one', schema: AppointmentDocument, status: 201 },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/appointments/{id}/move',
+    operationId: 'moveAppointment',
+    summary: 'Move an appointment',
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: MoveBody,
+    response: { kind: 'one', schema: AppointmentDocument },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/appointments/{id}/cancel',
+    operationId: 'cancelAppointment',
+    summary: 'Cancel an appointment',
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: CancelBody,
+    response: { kind: 'one', schema: AppointmentDocument },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/appointments/{id}/contact',
+    operationId: 'appointmentContact',
+    summary: 'The WhatsApp link to reach the trainer or the branch about an appointment',
+    ...branchRead,
+    pathParams: ['branch_id', 'id'],
+    response: { kind: 'one', schema: AppointmentContact },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/appointments/{id}/prepared-whatsapp-reminder',
+    operationId: 'preparedReminder',
+    summary: 'A prepared WhatsApp reminder for the appointment (opening it is not delivery)',
+    ...branchRead,
+    pathParams: ['branch_id', 'id'],
+    query: PreparedReminderQuery,
+    response: { kind: 'one', schema: PreparedReminder },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/appointment-types',
+    operationId: 'appointmentTypes',
+    summary: 'Appointment types the caller may book or see',
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: AppointmentTypesQuery,
+    response: { kind: 'list', schema: AppointmentType },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/providers',
+    operationId: 'providers',
+    summary: 'Trainers and consultants of the branch',
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: ProvidersQuery,
+    response: { kind: 'list', schema: Provider },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/availability',
+    operationId: 'availability',
+    summary: "A provider's free windows and bookable starts",
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: AvailabilityQuery,
+    response: { kind: 'one', schema: Availability },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/members',
+    operationId: 'members',
+    summary: 'Members of the branch (staff)',
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: MemberListQuery,
+    response: { kind: 'list', schema: Member },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/members/{id}',
+    operationId: 'getMember',
+    summary: 'One member (staff)',
+    ...branchRead,
+    pathParams: ['branch_id', 'id'],
+    response: { kind: 'one', schema: Member },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/me/card',
+    operationId: 'myCard',
+    summary: "The caller's own trainer or consultant card",
+    ...branchRead,
+    pathParams: ['branch_id'],
+    response: { kind: 'one', schema: CardEnvelope },
+  },
+  {
+    method: 'GET',
+    path: '/public/branches/{branch_id}',
+    operationId: 'publicBranch',
+    summary: 'The branch page, readable before sign-in',
+    auth: 'none',
+    actingRole: false,
+    idempotent: false,
+    pathParams: ['branch_id'],
+    response: { kind: 'one', schema: BranchEnvelope },
   },
   {
     method: 'GET',

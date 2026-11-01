@@ -25,11 +25,16 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
 
 /**
- * One notification. The target buttons (open the appointment, the member, Home) are left out until the screens they
- * lead to exist.
+ * One notification. An appointment target shows a button that runs [onOpenAppointment] with its id (tag `inbox-open`);
+ * the member and Home targets are left out until the screens they lead to exist.
  */
 @Composable
-fun InboxDetailScreen(vm: InboxDetailViewModel, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun InboxDetailScreen(
+    vm: InboxDetailViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenAppointment: (String) -> Unit = {},
+) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
@@ -50,6 +55,9 @@ fun InboxDetailScreen(vm: InboxDetailViewModel, onBack: () -> Unit, modifier: Mo
                 Text(n.title, style = MaterialTheme.typography.headlineSmall, color = c.text, modifier = Modifier.semantics { heading() })
                 Text(n.body, color = c.text)
                 MutedText(formatWhen(n.created_at, ctx.lang))
+                if (n.target.kind == "appointment") {
+                    OmniButton(str(K.APPOINTMENTS_OPEN_FROM_INBOX), onClick = { onOpenAppointment(n.target.id) }, modifier = Modifier.testTag("inbox-open"))
+                }
             }
         }
     }
