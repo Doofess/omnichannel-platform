@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { STAFF_ROLES } from '@omni/booking-domain';
 
 // Values the server may extend are open: the known ones are listed for the client's switch statements, and any other
 // string still parses (an old app shows a generic row or hides the feature instead of failing the whole response).
 const open = <const T extends readonly [string, ...string[]]>(known: T) => z.union([z.enum(known), z.string()]);
 
 export const SIGNUP_METHODS = ['google', 'email_password', 'apple'] as const;
-export const STAFF_ROLES = ['trainer', 'consultant', 'receptionist', 'manager'] as const;
+export { STAFF_ROLES };
 export const ADMISSION_STATES = ['admitted', 'pending', 'revoked'] as const;
 export const NOTIFICATION_KINDS = ['appointment'] as const;
 
