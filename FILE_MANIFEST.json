@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 45497,
-      "sha256": "f9570bb46dfd98c323e1df40013ceb68d6fca7c92dcb07d2aa308c9c8fb001cd"
+      "bytes": 45621,
+      "sha256": "d3bc80336dbd23747451df6240738e01c4d4ef95d57578f09a7f25520912b093"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 29230,
-      "sha256": "6281554332c9e316d2a738e05a1d5fe94873708dda588023f0be05eb23530063"
+      "bytes": 29345,
+      "sha256": "e31d79c13ef35acae638adc3a1340839f9c1780a01710709637dead86dcd6ff3"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 233482,
-      "sha256": "755423c8e6aa2e95b98ded6e4ccafc19e517bf9f8138d887949519fc9286a3fa"
+      "bytes": 233750,
+      "sha256": "c6f82a504b680a4ab3fa214272882ad261c4cf2e0b55582112a23b8a09568fdd"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
