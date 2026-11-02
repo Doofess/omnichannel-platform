@@ -10,6 +10,7 @@ type Args<K extends keyof ApiClient> = Parameters<ApiClient[K]>;
 const api = () => window.desktop.api;
 
 export const listPackages = (...a: Args<'listPackages'>) => api().call('listPackages', ...a);
+export const priceList = (...a: Args<'priceList'>) => api().call('priceList', ...a);
 export const createPackage = (...a: Args<'createPackage'>) => api().call('createPackage', ...a);
 export const extendPackageExpiry = (...a: Args<'extendPackageExpiry'>) => api().call('extendPackageExpiry', ...a);
 export const reassignTrainer = (...a: Args<'reassignTrainer'>) => api().call('reassignTrainer', ...a);

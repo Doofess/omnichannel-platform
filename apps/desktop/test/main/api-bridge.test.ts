@@ -198,6 +198,14 @@ describe('api bridge: phone verification session', () => {
     expect(reserveUpload).not.toHaveBeenCalled();
   });
 
+  it('priceList is allowed through the bridge', async () => {
+    const prices = [{ price_id: 'p1', kind: 'personal', size: 12, level: 2, price_minor: 210000, version: 1 }];
+    const priceList = vi.fn(async () => ({ prices }));
+    const bridge = createApiBridge(() => ({ priceList }));
+    expect(await bridge.call('priceList', ['b1', 'manager'])).toEqual({ ok: true, data: { prices } });
+    expect(priceList).toHaveBeenCalledWith('b1', 'manager');
+  });
+
   it('standingSeries and saveBranchGallery are allowed', async () => {
     const standingSeries = vi.fn(async () => []);
     const saveBranchGallery = vi.fn(async () => ({ id: 'b1' }));

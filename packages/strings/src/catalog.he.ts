@@ -382,6 +382,10 @@ export const he: Record<StringKey, HeEntry> = {
   'packages.weekBack': 'שבוע קודם',
   'packages.weekFwd': 'שבוע הבא',
   'packages.price': 'מחיר לכל יחידה, ב-₪ (לא חובה)',
+  'packages.priceListLabel': 'חבילה מהמחירון',
+  'packages.choosePrice': 'בחירת חבילה',
+  'packages.priceOption': '{size} אימונים · רמה {level} · ₪{price}',
+  'packages.noPrices': 'אין חבילות זמינות לסוג הזה.',
   'packages.priceInvalid': 'צריך להזין מחיר בין 0 ל-100,000 ₪',
   'packages.couplesNote': 'החבילה נרשמת לשני בני הזוג, גם ל{name}.',
   'packages.firstTrainer': g(

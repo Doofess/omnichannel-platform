@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import type { CreatePackageBody, CreatePackageResult, Member, Provider } from '@omni/api-contract';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { CreatePackageBody, CreatePackageResult, Member, PriceEntry, Provider } from '@omni/api-contract';
 import { defaultPackageExpiry } from '@omni/booking-domain';
 import { todayLocal } from '@omni/client-core';
-import { useFailureText } from '../app/failure';
+import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { fetchProviders } from '../calendar/api';
@@ -10,7 +10,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
-import { createPackage, type ActingRole } from './api';
+import { createPackage, priceList, type ActingRole } from './api';
 import '../appointments/appointments.css';
 
 export type AddKind = 'personal' | 'couples' | 'counselling';
@@ -39,8 +39,8 @@ export type AddPackageDialogProps = {
 };
 
 /**
- * Enter a package (D101, plan 21 ruling 5; the phone's AddPackageSheet): a count of 1 to 200, an expiry (default one
- * year, D161, or none) and an optional price per unit typed in ₪ and sent as agorot. A member with a live partner can
+ * Sell personal/couples packages from the branch price list (plan 31); counselling keeps a count of 1 to 200
+ * and an optional price per unit. Expiry defaults to one year (D161), or none. A member with a live partner can
  * get a couples package, which credits both partners (consultant or manager). A personal package for a member with no
  * trainer needs the first trainer. A press with something missing shows a line under the field and sends nothing
  * (D238). The expiry is a date in Asia/Jerusalem, never before today.
@@ -50,12 +50,16 @@ export function AddPackageDialog({ open, ...rest }: AddPackageDialogProps) {
 }
 
 function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict, onDone, onClose }: Omit<AddPackageDialogProps, 'open'>) {
-  const { t, tAbout } = useLocale();
+  const { t, tAbout, lang } = useLocale();
   const failureText = useFailureText();
   const today = todayLocal().toString();
   const [kind, setKind] = useState<AddKind>(initialKind);
   const [count, setCount] = useState('');
   const [price, setPrice] = useState('');
+  const [prices, setPrices] = useState<PriceEntry[] | null>(null);
+  const [priceFailure, setPriceFailure] = useState<Failure | null>(null);
+  const [priceId, setPriceId] = useState('');
+  const priceSelectId = useId();
   const [expiry, setExpiry] = useState(() => defaultPackageExpiry(todayLocal()).toString());
   const [noExpiry, setNoExpiry] = useState(false);
   const [trainer, setTrainer] = useState<string | null>(null);
@@ -68,6 +72,25 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
 
   const canCouples = initialKind === 'personal' && member.partner !== null && (role === 'consultant' || role === 'manager');
   const needsTrainer = kind === 'personal' && member.assigned_trainer === null;
+  const priced = kind !== 'counselling';
+  const entries = prices?.filter((p) => p.kind === kind) ?? [];
+  const selectedPrice = entries.find((p) => p.price_id === priceId);
+
+  useEffect(() => {
+    if (!priced) return;
+    let live = true;
+    setPrices(null);
+    setPriceFailure(null);
+    setPriceId('');
+    void priceList(branchId, role).then((r) => {
+      if (!live) return;
+      if (r.ok) setPrices(r.data.prices);
+      else setPriceFailure(failureOf(r));
+    });
+    return () => {
+      live = false;
+    };
+  }, [priced, branchId, role]);
 
   useEffect(() => {
     if (!needsTrainer) return;
@@ -88,8 +111,8 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
 
   const confirm = async () => {
     const n = /^\d{1,4}$/.test(count.trim()) ? Number(count.trim()) : 0;
-    const countBad = n < 1 || n > MAX_COUNT;
-    const minor = price.trim() === '' ? undefined : (priceToMinor(price) ?? null);
+    const countBad = !priced && (n < 1 || n > MAX_COUNT);
+    const minor = priced || price.trim() === '' ? undefined : (priceToMinor(price) ?? null);
     const priceBad = minor === null;
     const expiryBad = !noExpiry && (!/^\d{4}-\d{2}-\d{2}$/.test(expiry) || expiry < today);
     const trainerBad = needsTrainer && !trainer;
@@ -97,13 +120,13 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
     setPriceError(priceBad);
     setExpiryError(expiryBad);
     setTrainerError(trainerBad);
-    if (countBad || priceBad || expiryBad || trainerBad) {
+    if ((priced && !selectedPrice) || countBad || priceBad || expiryBad || trainerBad) {
       if (countBad) form.current?.querySelector<HTMLInputElement>('[data-field="count"]')?.focus();
       return;
     }
     const body: CreatePackageBody = {
       kind,
-      count: n,
+      ...(priced ? { price_id: selectedPrice!.price_id } : { count: n }),
       ...(noExpiry ? {} : { expires_on: expiry }),
       ...(minor !== undefined ? { price_per_workout_minor: minor } : {}),
       ...(needsTrainer && trainer ? { first_trainer_staff_id: trainer } : {}),
@@ -128,7 +151,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
           <Button variant="quiet" onClick={close} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button variant="primary" busy={pending} onClick={() => void confirm()}>
+          <Button variant="primary" busy={pending} disabled={priced && !selectedPrice} onClick={() => void confirm()}>
             {t('packages.confirm')}
           </Button>
         </>
@@ -136,12 +159,23 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
     >
       <div className="book-form" ref={form}>
         {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+        {priceFailure ? <Banner tone="danger">{failureText(priceFailure)}</Banner> : null}
         {canCouples ? (
           <div>
             <p className="appt-lead">{t('packages.kindLabel')}</p>
             <div className="chip-row">
               {(['personal', 'couples'] as const).map((k) => (
-                <button key={k} type="button" className="chip" data-kind={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+                <button
+                  key={k}
+                  type="button"
+                  className="chip"
+                  data-kind={k}
+                  aria-pressed={kind === k}
+                  onClick={() => {
+                    setKind(k);
+                    setPriceId('');
+                  }}
+                >
                   {t(`package.kind.${k}`)}
                 </button>
               ))}
@@ -171,19 +205,44 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
             {trainerError ? <p className="field-error">{t('reassign.pickRequired')}</p> : null}
           </div>
         ) : null}
-        <TextField
-          label={t(kind === 'counselling' ? 'packages.countCounselling' : 'packages.countPersonal')}
-          value={count}
-          inputMode="numeric"
-          maxLength={4}
-          autoFocus
-          data-field="count"
-          onChange={(e) => {
-            setCount(e.target.value);
-            setCountError(false);
-          }}
-          {...(countError ? { error: t('packages.countInvalid') } : {})}
-        />
+        {priced ? (
+          <div className="field">
+            <label className="field-label" htmlFor={priceSelectId}>{t('packages.priceListLabel')}</label>
+            <select
+              id={priceSelectId}
+              className="field-input"
+              value={selectedPrice?.price_id ?? ''}
+              disabled={pending || prices === null || entries.length === 0}
+              onChange={(e) => setPriceId(e.target.value)}
+            >
+              <option value="">{t(prices === null && !priceFailure ? 'common.loading' : 'packages.choosePrice')}</option>
+              {entries.map((p) => (
+                <option key={p.price_id} value={p.price_id}>
+                  {t('packages.priceOption', {
+                    size: p.size,
+                    level: p.level,
+                    price: new Intl.NumberFormat(lang === 'he' ? 'he-IL' : 'en-IL', { maximumFractionDigits: 2 }).format(p.price_minor / 100),
+                  })}
+                </option>
+              ))}
+            </select>
+            {prices !== null && entries.length === 0 ? <p className="appt-note" role="status">{t('packages.noPrices')}</p> : null}
+          </div>
+        ) : (
+          <TextField
+            label={t('packages.countCounselling')}
+            value={count}
+            inputMode="numeric"
+            maxLength={4}
+            autoFocus
+            data-field="count"
+            onChange={(e) => {
+              setCount(e.target.value);
+              setCountError(false);
+            }}
+            {...(countError ? { error: t('packages.countInvalid') } : {})}
+          />
+        )}
         {noExpiry ? null : (
           <TextField
             label={t('packages.expiry')}
@@ -208,17 +267,19 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
           />
           <span>{t('packages.noExpiry')}</span>
         </label>
-        <TextField
-          label={t('packages.price')}
-          value={price}
-          inputMode="decimal"
-          maxLength={9}
-          onChange={(e) => {
-            setPrice(e.target.value);
-            setPriceError(false);
-          }}
-          {...(priceError ? { error: t('packages.priceInvalid') } : {})}
-        />
+        {!priced ? (
+          <TextField
+            label={t('packages.price')}
+            value={price}
+            inputMode="decimal"
+            maxLength={9}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              setPriceError(false);
+            }}
+            {...(priceError ? { error: t('packages.priceInvalid') } : {})}
+          />
+        ) : null}
       </div>
     </Dialog>
   );

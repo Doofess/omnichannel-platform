@@ -33,6 +33,7 @@ import {
   Notification,
   NotificationRead,
   Package,
+  PriceList,
   Ok,
   OkList,
   PhoneChallengeIssued,
@@ -505,6 +506,8 @@ export function createApiClient(o: ApiClientOptions) {
     unlinkCouple: (branchId: string, coupleId: string, b: UnlinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
       write('POST', `/branches/${e(branchId)}/couples/${e(coupleId)}/unlink`, CoupleResult, b, role, m),
     // Packages (plan 14, plan 21): every package of the member, newest first; a counselling entry may come from a receptionist.
+    priceList: (branchId: string, role: ActingRole): Promise<PriceList> =>
+      one('GET', `/branches/${e(branchId)}/price-list`, PriceList, { role }),
     listPackages: (branchId: string, memberId: string, role: ActingRole): Promise<Package[]> =>
       allPages(`/branches/${e(branchId)}/members/${e(memberId)}/packages`, Package, role, {}),
     createPackage: (branchId: string, memberId: string, b: CreatePackageBody, role: ActingRole, m?: Mutation): Promise<CreatePackageResult> =>
