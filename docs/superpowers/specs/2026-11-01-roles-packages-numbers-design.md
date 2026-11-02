@@ -53,7 +53,7 @@ The source of truth is one TypeScript map, `ROLE_PERMISSIONS: Record<StaffRole, 
 | `packages.sell` (record a sale; receptionist: counselling only, as today) | | ✓ | counselling | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `packages.extend_expiry` | | | | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `price_list.read` | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `price_list.edit` | | | | ✓ | | | | ✓ |
+| `price_list.edit` (D310: chain admin and the operator; the branch manager reads only) | | | | | | | | ✓ |
 | `history.read_amounts` (NIS in purchase history) | | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `history.read_counts` (packages, workout counts, free workouts) | own trainees | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `reports.branch_totals` | | | | ✓ | ✓ | ✓ | ✓ | ✓ |
