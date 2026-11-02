@@ -276,7 +276,7 @@ describe('change', () => {
     expect(dlg(host, 'Summary').textContent).toContain('0 sessions booked.');
   });
 
-  it('cancel is sent only when it is chosen', async () => {
+  it('cancel is sent only when it is chosen; a requester gives a reason with it (D311)', async () => {
     const { host, call } = mountStanding('trainer', {
       list: [series('sr1')],
       handlers: { changeSeries: () => ({ series: series('sr1'), occurrences: [], cancelled: ['a1', 'a2'] }) },
@@ -284,9 +284,40 @@ describe('change', () => {
     const d = await openOn(host, 'Edit', 'Edit');
     await click(d.querySelector('input[value="cancel"]'));
     await press(d, 'Save');
+    expect(d.textContent).toContain('Please write a reason');
+    expect(calls(call, 'changeSeries')).toHaveLength(0);
+    await typeArea(d.querySelector('textarea'), ' moved away ');
+    await press(d, 'Save');
     await flush();
-    expect((calls(call, 'changeSeries')[0]![4] as { booked_future: string }).booked_future).toBe('cancel');
+    const sent = calls(call, 'changeSeries')[0]![4] as { booked_future: string; reason?: string };
+    expect(sent.booked_future).toBe('cancel');
+    expect(sent.reason).toBe('moved away');
     expect(dlg(host, 'Summary').textContent).toContain('2 sessions cancelled.');
+  });
+
+  it('keeping the booked sessions needs no reason from a requester', async () => {
+    const { host, call } = mountStanding('trainer', {
+      list: [series('sr1')],
+      handlers: { changeSeries: () => ({ series: series('sr1'), occurrences: [], cancelled: [] }) },
+    });
+    const d = await openOn(host, 'Edit', 'Edit');
+    await press(d, 'Save');
+    await flush();
+    expect(calls(call, 'changeSeries')).toHaveLength(1);
+    expect(d.textContent).not.toContain('Please write a reason');
+  });
+
+  it('a role that may cancel without charge sends cancel with no reason', async () => {
+    const { host, call } = mountStanding('trainer', {
+      list: [series('sr1')],
+      noChargeCancel: true,
+      handlers: { changeSeries: () => ({ series: series('sr1'), occurrences: [], cancelled: ['a1'] }) },
+    });
+    const d = await openOn(host, 'Edit', 'Edit');
+    await click(d.querySelector('input[value="cancel"]'));
+    await press(d, 'Save');
+    await flush();
+    expect((calls(call, 'changeSeries')[0]![4] as { reason?: string }).reason).toBeUndefined();
   });
 
   it('after VERSION_CONFLICT the list is read again and the next press sends the new version', async () => {
@@ -337,6 +368,22 @@ describe('stop', () => {
     await flush();
     expect(calls(call, 'stopSeries')[0]![4]).toEqual({ expected_version: 3, booked_future: 'cancel', reason: 'left the gym' });
     expect(dlg(host, 'Summary').textContent).toContain('1 session cancelled.');
+  });
+
+  it('a requester stopping with cancel needs a reason (D311)', async () => {
+    const { host, call } = mountStanding('trainer', {
+      list: [series('sr1')],
+      handlers: { stopSeries: () => ({ series: series('sr1', { state: 'stopped' }), cancelled: ['a1'] }) },
+    });
+    const d = await openOn(host, 'Stop', 'Stop a standing time');
+    await click(d.querySelector('input[value="cancel"]'));
+    await press(d, 'Confirm the stop');
+    expect(d.textContent).toContain('Please write a reason');
+    expect(calls(call, 'stopSeries')).toHaveLength(0);
+    await typeArea(d.querySelector('textarea'), 'left the gym');
+    await press(d, 'Confirm the stop');
+    await flush();
+    expect(calls(call, 'stopSeries')[0]![4]).toEqual({ expected_version: 3, booked_future: 'cancel', reason: 'left the gym' });
   });
 
   it('after VERSION_CONFLICT the dialog stays and the next press sends the refetched version', async () => {

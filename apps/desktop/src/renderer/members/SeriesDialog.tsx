@@ -21,9 +21,18 @@ const TIMES = gridTimes();
 type Row = { weekday: number | null; time: string; minutes: number | null };
 type Booked = 'keep' | 'cancel';
 
+/**
+ * A manager always gives a reason. Cancelling booked sessions without being able to return the workouts files one
+ * no-charge request each, and the API wants the reason for it (D311) from any role without `credits.cancel_no_charge`.
+ */
+const needsReason = (role: ActingRole, booked: Booked | null, noChargeCancel: boolean | undefined): boolean =>
+  role === 'manager' || (booked === 'cancel' && !noChargeCancel);
+
 type Common = {
   branchId: string;
   role: ActingRole;
+  /** The acting role may cancel a workout without charge (`credits.cancel_no_charge`). */
+  noChargeCancel?: boolean | undefined;
   member: Member;
   /** The trainer profile whose series these are. */
   profileId: string;
@@ -63,7 +72,7 @@ function BookedChoice({ value, onChange, disabled }: { value: Booked; onChange: 
   );
 }
 
-/** A manager must give a reason (the contract allows none for a trainer); the line says so, in the viewer's own form. */
+/** A manager must give a reason (the contract allows none for a trainer keeping the booked sessions); the line says so, in the viewer's own form. */
 function ReasonField({
   role,
   value,
@@ -93,7 +102,7 @@ function ReasonField({
  * (D237). The times are Asia/Jerusalem wall time and go out as typed. Mount it only while it is open.
  */
 export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create' | 'change'; series?: StandingSeries | undefined }) {
-  const { branchId, role, member, profileId, fresh, onConflict, onDone, onClose } = rest;
+  const { branchId, role, noChargeCancel, member, profileId, fresh, onConflict, onDone, onClose } = rest;
   const { t, lang } = useLocale();
   const failureText = useFailureText();
   const summary = useSummaryLines(member.form_of_address);
@@ -158,7 +167,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
       setRowsError(true);
       return;
     }
-    if (role === 'manager' && !trimmed) {
+    if (needsReason(role, mode === 'change' ? booked : null, noChargeCancel) && !trimmed) {
       setReasonMissing(true);
       reasonRef.current?.focus();
       return;
@@ -278,7 +287,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
  * manager gives a reason. The press is the confirmation. Mount it only while it is open.
  */
 export function StopSeriesDialog({ series, ...rest }: Common & { series: StandingSeries }) {
-  const { branchId, role, member, profileId, fresh, onConflict, onDone, onClose } = rest;
+  const { branchId, role, noChargeCancel, member, profileId, fresh, onConflict, onDone, onClose } = rest;
   const { t } = useLocale();
   const failureText = useFailureText();
   const summary = useSummaryLines(member.form_of_address);
@@ -303,7 +312,7 @@ export function StopSeriesDialog({ series, ...rest }: Common & { series: Standin
   const trimmed = reason.trim();
   const confirm = async () => {
     if (!fresh) return;
-    if (role === 'manager' && !trimmed) {
+    if (needsReason(role, booked, noChargeCancel) && !trimmed) {
       setReasonMissing(true);
       reasonRef.current?.focus();
       return;

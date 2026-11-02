@@ -252,7 +252,8 @@ class AppointmentDetailViewModel(
                 reason = trimmed,
                 return_credit = when {
                     appt.canReturnCredit(noChargeCancel) -> form.returnCredit
-                    appt.provider.kind == AppointmentProviderKind.TRAINER && appt.credit?.source != AppointmentCreditSource.MANAGER_OVERRIDE -> false
+                    // The API wants return_credit on every trainer session; an override-funded one has nothing to give back (D142).
+                    appt.provider.kind == AppointmentProviderKind.TRAINER -> false
                     else -> null
                 },
             )

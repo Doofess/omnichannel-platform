@@ -15,12 +15,15 @@ export function MembersPage({
   role,
   ownStaffId,
   selectedId,
+  noChargeCancel,
   onOpenAppointment,
 }: {
   branchId: string;
   role: StaffRole | null;
   ownStaffId?: string | null | undefined;
   selectedId?: string | null | undefined;
+  /** The acting role may cancel a workout without charge (`credits.cancel_no_charge`); without it, cancelling a series' booked sessions needs a reason (D311). */
+  noChargeCancel?: boolean | undefined;
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
 }) {
   const t = useT();
@@ -46,6 +49,7 @@ export function MembersPage({
               role={role}
               ownStaffId={ownStaffId}
               memberId={picked}
+              noChargeCancel={noChargeCancel}
               onOpenMember={setPicked}
               onOpenAppointment={onOpenAppointment}
               onMember={setFresh}

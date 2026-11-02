@@ -199,7 +199,7 @@ class AppointmentDetailViewModelTest {
         assertTrue(""""return_credit":true""" in fake.requestsTo("POST", cancel).single().body)
     }
 
-    @Test fun `a manager-override session sends no return_credit`() = runBlocking {
+    @Test fun `a manager-override trainer session sends return_credit false (the API requires it, D142)`() = runBlocking {
         fake.on("GET", PATH, Answer.ok(appt(credit = """{"source":"manager_override","returned":false}""")))
         fake.on("POST", cancel, Answer.ok(appt(status = "cancelled", actions = "[]")))
         val vm = vm(me = noCharge)
@@ -208,7 +208,7 @@ class AppointmentDetailViewModelTest {
         vm.openCancel()
         vm.cancel("no show", true)
         val body = fake.requestsTo("POST", cancel).single().body
-        assertFalse(body, "return_credit" in body)
+        assertTrue(body, """"return_credit":false""" in body)
     }
 
     @Test fun `a retried cancel reuses its key`() = runBlocking {

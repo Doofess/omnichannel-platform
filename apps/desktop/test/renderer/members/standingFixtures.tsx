@@ -45,7 +45,7 @@ export type Role = 'manager' | 'receptionist' | 'consultant' | 'trainer';
 
 export function mountStanding(
   role: Role,
-  opts: { over?: Partial<Member>; list?: StandingSeries[]; own?: string; handlers?: Record<string, Handler> } = {},
+  opts: { over?: Partial<Member>; list?: StandingSeries[]; own?: string; handlers?: Record<string, Handler>; noChargeCancel?: boolean } = {},
 ) {
   let list = opts.list ?? [];
   const call = installApi({
@@ -60,7 +60,7 @@ export function mountStanding(
   });
   const host = render(
     <Providers me={en}>
-      <MembersPage branchId="b1" role={role} ownStaffId={opts.own ?? 'S1'} selectedId="M1" />
+      <MembersPage branchId="b1" role={role} ownStaffId={opts.own ?? 'S1'} selectedId="M1" noChargeCancel={opts.noChargeCancel} />
     </Providers>,
   );
   return {

@@ -145,7 +145,8 @@ async function put<K extends TemplateKey>(
   target: Target,
   opts: { grantOptional?: boolean } = {},
 ): Promise<void> {
-  if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId, opts))) return;
+  const who = opts.grantOptional === true ? { grantOptional: { organizationId: ctx.event.organizationId } } : {};
+  if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId, who))) return;
   const member = 'memberId' in to ? to.memberId : null;
   const staff = 'staffId' in to ? to.staffId : null;
   await ctx.tx.execute(sql`

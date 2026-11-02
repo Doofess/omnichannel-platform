@@ -127,6 +127,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         role={role}
         ownStaffId={ownStaffId}
         selectedId={memberId}
+        noChargeCancel={noChargeCancel}
         onOpenAppointment={(a) => {
           setToOpen(a);
           setSection('calendar');

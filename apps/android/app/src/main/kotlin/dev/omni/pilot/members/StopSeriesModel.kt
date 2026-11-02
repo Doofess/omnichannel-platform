@@ -82,6 +82,12 @@ class StopSeriesModel(
     /** Whether the viewer is a manager (who must give a reason). */
     val manager: Boolean get() = acting.role == ActingRole.manager
 
+    /**
+     * Whether this press needs a reason: a manager always; and any role without `credits.cancel_no_charge` that cancels the
+     * booked sessions, because each one files a no-charge request the API wants a reason for (D311).
+     */
+    private fun needsReason(booked: String): Boolean = manager || (booked == "cancel" && !acting.noChargeCancel)
+
     /** True once the series is missing or no longer active (someone else stopped it) and this window has no answer to show. */
     val gone: Boolean
         get() {
@@ -104,13 +110,13 @@ class StopSeriesModel(
     /** Stops the series. True once it is done. A manager without a reason sends nothing and gets the red line. */
     suspend fun confirm(): Boolean = write.confirm()
 
-    /** The write to send, or null when the series is gone, it was stopped here or a manager's reason is missing. */
+    /** The write to send, or null when the series is gone, it was stopped here or a needed reason is missing. */
     private fun prepare(): StopWrite? {
         val current = series() ?: return null
         val s = _state.value
         if (s.result != null) return null
         val reason = s.reason.trim()
-        if (manager && reason.isEmpty()) {
+        if (needsReason(s.booked) && reason.isEmpty()) {
             _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
             return null
         }

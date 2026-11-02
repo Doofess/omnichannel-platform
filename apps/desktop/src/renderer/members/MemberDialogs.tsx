@@ -33,6 +33,8 @@ export type MemberDialogsProps = {
   action: MemberAction | null;
   branchId: string;
   role: ActingRole;
+  /** The acting role may cancel a workout without charge; without it a series' cancel of booked sessions needs a reason (D311). */
+  noChargeCancel?: boolean | undefined;
   member: Member;
   /** The standing series' trainer profile, when the viewer may manage standing times. */
   profileId: string | null;
@@ -51,7 +53,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, noChargeCancel, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   const finish = (title: string, lines?: string[]) => {
@@ -81,6 +83,7 @@ export function MemberDialogs({ action, branchId, role, member, profileId, stand
   const standingProps = {
     branchId,
     role,
+    noChargeCancel,
     member,
     profileId: profileId ?? '',
     fresh: standingFresh,

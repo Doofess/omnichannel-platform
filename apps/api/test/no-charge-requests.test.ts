@@ -315,9 +315,9 @@ describe('a series stopped with booked_future cancel (D191, D311)', () => {
     for (const sunday of SUNDAYS) await seedPeriod(b, profileId, sunday);
     return { b, trainer, manager, profileId, typeId, memberId, packageId };
   }
-  async function send(x: World, actor: Actor, role: string, path: string, body: Record<string, unknown>): Promise<Res> {
+  async function send(x: World, actor: Actor, role: string, path: string, body: Record<string, unknown>, method: 'POST' | 'PUT' = 'POST'): Promise<Res> {
     const res = await live.app.request(`/api/v1/branches/${x.b.branchId}/providers/${x.profileId}/standing-series${path}`, {
-      method: 'POST',
+      method,
       headers: {
         authorization: `Bearer ${await tokenFor(actor)}`,
         'x-acting-role': role,
@@ -376,6 +376,28 @@ describe('a series stopped with booked_future cancel (D191, D311)', () => {
     expect(await requestsFor(ids)).toHaveLength(0);
     const [row] = await owner`select version::int as version from app.standing_series where id = ${seriesId}`;
     expect(row!['version']).toBe(1);
+  }, 60_000);
+
+  it('a requester saving a series with booked_future cancel needs a reason, then files one request per cancelled occurrence', async () => {
+    const x = await newWorld();
+    const { seriesId, ids } = await started(x);
+    const change = (extra: Record<string, unknown>) =>
+      send(x, x.trainer, 'trainer', `/${seriesId}`, { expected_version: 1, slots: [{ weekday: 1, local_time: '20:00' }], booked_future: 'cancel', ...extra }, 'PUT');
+    for (const extra of [{}, { reason: '   ' }]) expectProblem(await change(extra), 400, 'INVALID_REQUEST', 'reason');
+    expect(await usedOf(x)).toBe(4);
+    expect(await requestsFor(ids)).toHaveLength(0);
+    const [before] = await owner`select version::int as version from app.standing_series where id = ${seriesId}`;
+    expect(before!['version']).toBe(1);
+    const saved = await change({ reason: ' the member changed day ' });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect([...(saved.body['data']['cancelled'] as string[])].sort()).toEqual([...ids].sort());
+    const rows = await owner`select status, cancel_return_credit from app.appointments where id = any(${ids}::uuid[])`;
+    expect(rows.every((r) => r['status'] === 'cancelled' && r['cancel_return_credit'] === false)).toBe(true);
+    const returns = await owner`select count(*)::int as n from app.credit_ledger where appointment_id = any(${ids}::uuid[]) and entry_kind = 'return'`;
+    expect(returns[0]!['n']).toBe(0); // the cancelled four stay used
+    const requests = await requestsFor(ids);
+    expect(requests).toHaveLength(4);
+    for (const r of requests) expect(r).toMatchObject({ state: 'open', reason: 'the member changed day', requested_role: 'trainer' });
   }, 60_000);
 
   it("a manager's stop still returns the workouts and opens no request", async () => {

@@ -1,6 +1,7 @@
 package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
@@ -32,8 +33,8 @@ class StopSeriesModelTest {
     private var current: StandingSeries? = StandingFixtures.series()
     private var conflicts = 0
 
-    private fun model(role: ActingRole = ActingRole.trainer, onConflict: suspend () -> Boolean = { conflicts++; true }) =
-        StopSeriesModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "p-s1", { current }, onConflict)
+    private fun model(role: ActingRole = ActingRole.trainer, me: Me = MemberFixtures.me, onConflict: suspend () -> Boolean = { conflicts++; true }) =
+        StopSeriesModel(fake.api, ActingContext(fake.api, "b1", role, me), appScope(), "p-s1", { current }, onConflict)
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", stopPath)[i].body).jsonObject
 
@@ -68,13 +69,33 @@ class StopSeriesModelTest {
         assertEquals("Moved away", body()["reason"]!!.jsonPrimitive.content)
     }
 
+    @Test fun `a requester cancelling booked sessions needs a reason (D311)`() = runBlocking {
+        fake.on("POST", stopPath, stopped(cancelled = listOf("a1")))
+        val m = model(ActingRole.trainer)
+        m.setBooked("cancel")
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.reasonError)
+        assertTrue(fake.requestsTo("POST", stopPath).isEmpty())
+        m.setReason(" Moved away ")
+        assertTrue(m.confirm())
+        assertEquals("Moved away", body()["reason"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a role that may cancel without charge sends cancel with no reason`() = runBlocking {
+        fake.on("POST", stopPath, stopped(cancelled = listOf("a1")))
+        val m = model(ActingRole.trainer, MemberFixtures.meAllowing(ActingRole.trainer, "credits.cancel_no_charge"))
+        m.setBooked("cancel")
+        assertTrue(m.confirm())
+        assertFalse(body().containsKey("reason"))
+    }
+
     @Test fun `stop after a conflict sends the reloaded version`() = runBlocking {
         fake.on("POST", stopPath, FakeAnswer.problem(409, "VERSION_CONFLICT"), stopped())
-        val m = model(ActingRole.manager) {
+        val m = model(ActingRole.manager, onConflict = {
             conflicts++
             current = StandingFixtures.series(StandingFixtures.seriesJson(version = 4))
             true
-        }
+        })
         m.setReason("Moved")
         assertFalse(m.confirm())
         assertEquals("VERSION_CONFLICT", m.state.value.error)

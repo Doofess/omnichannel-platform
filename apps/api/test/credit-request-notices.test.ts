@@ -5,6 +5,7 @@ import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
   bookTrainerSession,
   seedBranch,
+  seedBranchIn,
   seedMemberActor,
   seedPackage,
   seedPeriod,
@@ -213,6 +214,28 @@ describe('credit request decided', () => {
     await run();
     expect(staffOfNotices(await noticesOf(first), 'credit_request_rejected')).toEqual([lost.staffId]);
     expect(staffOfNotices(await noticesOf(second), 'credit_request_rejected')).toEqual([]);
+  });
+
+  it('a decided event naming staff outside the branch writes no notice; a requester whose grant was only revoked still hears (D314)', async () => {
+    const lost = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+    const sameOrg = (await seedStaffActor(await seedBranchIn(w.b.orgId), 'manager', { write: true })) as Person;
+    const real = await freeRequest(await newMember(), lost);
+    const forgedOrg = await freeRequest(await newMember());
+    const forgedBranch = await freeRequest(await newMember());
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${lost.staffId}`;
+    for (const id of [real, forgedOrg, forgedBranch]) {
+      expect((await http('POST', `/credit-requests/${id}/reject`, w.manager, 'manager', { expected_version: 1, note: 'no' })).status).toBe(200);
+    }
+    // the decided events are forged to name staff with no grant, ever, in this branch: another organization's, and this one's other branch
+    for (const [id, staffId] of [[forgedOrg, alienManager.staffId], [forgedBranch, sameOrg.staffId]] as const) {
+      await owner`
+        update app.outbox_events set payload = jsonb_set(payload, '{requested_by_staff_id}', to_jsonb(${staffId}::text))
+        where aggregate_id = ${id}::uuid and event_kind = 'credit_request.decided'`;
+    }
+    await run();
+    expect(staffOfNotices(await noticesOf(real), 'credit_request_rejected')).toEqual([lost.staffId]);
+    expect(staffOfNotices(await noticesOf(forgedOrg), 'credit_request_rejected')).toEqual([]);
+    expect(staffOfNotices(await noticesOf(forgedBranch), 'credit_request_rejected')).toEqual([]);
   });
 
   it('a no-charge request names its kind in words', async () => {
