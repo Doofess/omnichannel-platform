@@ -20,7 +20,7 @@ paths:
   - "we" for our failures (לא הצלחנו ל…)
   - אימון מתנה (a free workout; never "אימון חינם"), user 2026-11-03
 - Use "ניתן" instead of "אפשר" ("אי אפשר" becomes "לא ניתן"), in new and existing Hebrew copy (user decision, 2026-11-03; all existing texts were rewritten on branch `chore/hebrew-nitan`).
-- Error messages, notices and other messages are short and simple (user, 2026-11-03, D319): one idea per sentence, no explanatory "…, ולכן …" clauses or polite filler. Detailed rules await the research in `docs/research/HEBREW_UX_WRITING.md` and the user's approval.
+- Error messages, notices and other messages are short and simple (user, 2026-11-03, D319): one idea per sentence, no explanatory "…, ולכן …" clauses or polite filler. Detailed rules wait: the research in `docs/research/HEBREW_UX_WRITING.md` is proposals, and the user will look at real Israeli apps and correct the Hebrew later (D319). Don't reword existing copy on your own.
 - English uses "reception" everywhere.
 - Keys in `catalog.en.ts` and `catalog.he.ts` stay in parity. Keep `{placeholders}` identical. Error codes need text in both halves of `errors.ts`.
 - Never leave `// draft copy` markers (a test fails on them). Yellow is never text on white (D143).
