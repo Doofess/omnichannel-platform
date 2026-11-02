@@ -139,7 +139,7 @@ Draft: layout, navigation and wording are proposals. Built in `apps/mobile`, the
 - **Couples booking (rulings 8–9):** couples types for staff and for a linked member; partner refusals use the `PARTNER_*` copy; the manager override was per partner and offered only for no credit (an expired package is refused, D115/D138) until D303 removed it.
 - **Hand-off, duration change, move over own time (rulings 10–12):** hand-off to another trainer from the trainer's availability, minutes −/+ in steps of 15 with a required reason, and a move that may overlap the appointment's own current time (`exclude_appointment_id`).
 - **Pop-ups as centred windows (D236):** the shared `Sheet` opens as a window in the middle of the screen, not a bottom pane; opaque on Android. The plan 17 branch visibility screen is a native form sheet and is listed to change.
-- **Hebrew copy:** copy about a member uses that member's form of address (D149/D152) through `tAbout`. In new copy a free workout is "אימון מתנה" and "ניתן" is preferred over "אפשר" (user, 2026-11-03). Rewriting older strings is an open question (asked 2026-11-03), not a user decision.
+- **Hebrew copy:** copy about a member uses that member's form of address (D149/D152) through `tAbout`. In new copy a free workout is "אימון מתנה" and "ניתן" is preferred over "אפשר" (user, 2026-11-03). The user decided on 2026-11-03 that all existing Hebrew texts use "ניתן" instead of "אפשר" (59 lines; branch `chore/hebrew-nitan`). The one adjective "אפשרי" in `COUPLE_REQUIRED` stays.
 
 ## Usability pass and calendar views (plan 20) — D237, D238, D239, D236
 

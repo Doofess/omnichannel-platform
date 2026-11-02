@@ -6,7 +6,7 @@ paths:
 
 # User-facing copy (Hebrew first, English second)
 
-- Hebrew wording follows D204. When the user knows the form of address, every instruction uses `g(male, female, slash)` in that order (D149, D152). Neutral text uses the impersonal "אפשר / צריך + infinitive" or the past tense ("קיבלת"). Never use plural imperatives.
+- Hebrew wording follows D204. When the user knows the form of address, every instruction uses `g(male, female, slash)` in that order (D149, D152). Neutral text uses the impersonal "ניתן / צריך + infinitive" or the past tense ("קיבלת"). Never use plural imperatives.
 - Slash forms skip words whose masculine form ends in a final letter (המתן/י, רענן/י). Use an impersonal phrase there instead.
 - Buttons use the action noun (gerund): ניסיון חוזר, שליחה חוזרת, אישור. Titles, labels and buttons take no period. Sentences end with one.
 - Fixed terms:
@@ -19,7 +19,8 @@ paths:
   - וואטסאפ
   - "we" for our failures (לא הצלחנו ל…)
   - אימון מתנה (a free workout; never "אימון חינם"), user 2026-11-03
-- In new Hebrew copy prefer "ניתן" over "אפשר" (user, 2026-11-03). Whether older strings (59 lines with "אפשר" in `catalog.he.ts`, `errors.ts`, `messages.ts`) should be rewritten is an open question asked on 2026-11-03; until answered, leave them.
+- Use "ניתן" instead of "אפשר" ("אי אפשר" becomes "לא ניתן"), in new and existing Hebrew copy (user decision, 2026-11-03; all existing texts were rewritten on branch `chore/hebrew-nitan`).
+- Error messages, notices and other messages are short and simple (user, 2026-11-03, D319): one idea per sentence, no explanatory "…, ולכן …" clauses or polite filler. Detailed rules wait: the research in `docs/research/HEBREW_UX_WRITING.md` is proposals, and the user will look at real Israeli apps and correct the Hebrew later (D319). Don't reword existing copy on your own.
 - English uses "reception" everywhere.
 - Keys in `catalog.en.ts` and `catalog.he.ts` stay in parity. Keep `{placeholders}` identical. Error codes need text in both halves of `errors.ts`.
 - Never leave `// draft copy` markers (a test fails on them). Yellow is never text on white (D143).

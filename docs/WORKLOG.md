@@ -1425,3 +1425,21 @@ Purpose: staff who may not cancel without charge or give free workouts ask for i
 **Next action and suggested owner:** Claude pushes `feat/credit-requests` and opens the PR against `main` (plans 30 and 31 are merged) with auto-merge; then plan 34.
 
 **Commit or PR / uncommitted work:** `feat/credit-requests`, committed with this entry; pushed with the PR.
+
+## 2026-11-03 — Claude — Hebrew copy review and couples-link decisions
+
+**Changed files:**
+- `packages/strings/src/catalog.he.ts`, `errors.ts`, `packages/booking-domain/src/messages.ts`: 58 lines "אפשר" → "ניתן" ("אי אפשר" → "לא ניתן"), the word swap only (checked line by line); `COUPLE_REQUIRED` now "ניתן לקבוע אימון זוגי רק למנויים שמקושרים כזוג." (D317). Tests `messages.test.ts`, Android `StringsTest.kt`; `Generated.kt` regenerated.
+- `docs/DECISIONS.md`: D315-D319; D241 marked superseded by D315.
+- `.claude/rules/strings.md`, `docs/FRONTEND_PLAN.md`: the 2026-11-03 copy rules.
+- `docs/research/HEBREW_UX_WRITING.md`: web research on Hebrew UX writing (proposals; government guides unreachable, no Israeli app copy verified first-hand).
+
+**Decisions and their source/status:** D315-D319 are the user's answers of 2026-11-03. D315 (staff link couples directly with a confirmation window), D316 (a couples sale links the couple) and D318 (open link requests withdrawn) are not built yet. The research proposals are not approved; the user will review the Hebrew later and look at real Israeli apps first (D319).
+
+**Verification commands and observed results:** after the swaps and D317: `vitest run --project domain` 531/531; `pnpm --filter desktop test` 594/594; `pnpm run typecheck` exit 0; `bash scripts/android-gate.sh` exit 0, 870 tests, drift, models and strings ok.
+
+**Open questions / blockers:** the deferred Hebrew answers in D319 (name rephrasing, the member's override text, the short-message rule).
+
+**Next action and suggested owner:** Claude plans D315/D316/D318 (couples link without member confirmation) when the user asks; the user corrects the Hebrew later.
+
+**Commit or PR / uncommitted work:** `chore/hebrew-nitan`, committed with this entry; PR with auto-merge.

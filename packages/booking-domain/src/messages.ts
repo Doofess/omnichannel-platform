@@ -503,7 +503,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'פורסמה זמינות חדשה',
-      body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. אפשר להתחיל לקבוע פגישות.`,
+      body: `פורסמה זמינות חדשה אצל ${a.consultant_name} החל מ-${D(a.period_start)}. ניתן להתחיל לקבוע פגישות.`,
     })),
     en: (a) => ({
       title: 'New availability published',
@@ -516,7 +516,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'תזכורת: הזמינות ננעלת ביום שישי',
-      body: `הזמינות שלך לשבוע שמתחיל ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. אפשר לעדכן אותה עד אז.`,
+      body: `הזמינות שלך לשבוע שמתחיל ב-${D(a.period_start)} תינעל ותפורסם ב-${dtHe(a.locks_at)}. ניתן לעדכן אותה עד אז.`,
     })),
     en: (a) => ({
       title: 'Availability locks on Friday',
@@ -529,7 +529,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'אימון קבוע לא נקבע',
-      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. אפשר לקבוע מועד אחר דרך הזמינות.`,
+      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} לא נקבע: ${SKIP_REASON_HE[a.reason]}. ניתן לקבוע מועד אחר דרך הזמינות.`,
     })),
     en: (a) => ({
       title: 'Standing session not booked',
@@ -542,7 +542,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'אימון קבוע מחוץ לשעות הפעילות',
-      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום, אפשר להזיז או לבטל אותו.`,
+      body: `האימון של ${a.member_name} ב${dayHe(a.starts_at)} ${D(a.starts_at)} בשעה ${T(a.starts_at)} נמצא עכשיו מחוץ לשעות הפעילות של המכון. הוא עדיין רשום, ניתן להזיז או לבטל אותו.`,
     })),
     en: (a) => ({
       title: 'Standing session outside opening hours',
@@ -706,7 +706,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'הקישור אושר',
-      body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. אפשר לקבוע אימוני זוגות.`,
+      body: `הקישור עם ${a.partner_name} לאימוני זוגות אושר. ניתן לקבוע אימוני זוגות.`,
     })),
     en: (a) => ({
       title: 'Link confirmed',

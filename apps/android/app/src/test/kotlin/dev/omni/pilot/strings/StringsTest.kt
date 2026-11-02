@@ -40,7 +40,7 @@ class StringsTest {
 
     @Test fun `does not isolate other args`() {
         val text = Strings.t(K.COMMON_TRY_AGAIN_IN, he, mapOf("seconds" to 30))
-        assertEquals("אפשר לנסות שוב בעוד 30 שנ׳", text)
+        assertEquals("ניתן לנסות שוב בעוד 30 שנ׳", text)
     }
 
     @Test fun `a missing arg throws when strict`() {
