@@ -14,8 +14,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.PriceEntry
 import dev.omni.pilot.onboarding.resolveError
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.formFor
@@ -28,6 +30,8 @@ import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.Segmented
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import java.text.NumberFormat
+import java.util.Locale
 
 /**
  * The add-package window (port of `AddPackageSheet.tsx`, a centred pop-up, D244). [onDone] closes it after a package is
@@ -46,12 +50,15 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
     val countAt = rememberFieldTarget()
     val priceAt = rememberFieldTarget()
     val bannerAt = rememberFieldTarget()
+    val priceChoiceAt = rememberFieldTarget()
     LaunchedEffect(done) { if (done) onDone() }
+    LaunchedEffect(Unit) { model.loadPrices() }
     // The first field in error, in the order it shows: the trainer, the count, the price.
     LaunchedEffect(s.focusTick) {
         if (s.focusTick > 0) {
             when {
                 s.trainerError -> trainerAt.reveal()
+                s.priceChoiceError -> priceChoiceAt.reveal()
                 s.countError -> countAt.reveal(focusIt = true)
                 s.priceError -> priceAt.reveal(focusIt = true)
             }
@@ -92,26 +99,32 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
                     }
                 }
             }
-            OmniTextField(
-                value = s.count,
-                onValueChange = model::setCount,
-                label = str(if (s.kind == "counselling") K.PACKAGES_COUNT_COUNSELLING else K.PACKAGES_COUNT_PERSONAL),
-                keyboard = KeyboardType.Number,
-                error = if (s.countError) str(K.PACKAGES_COUNT_INVALID) else null,
-                modifier = Modifier.fieldTarget(countAt, focusable = true).testTag("package-count"),
-            )
+            if (s.kind == "counselling") {
+                OmniTextField(
+                    value = s.count,
+                    onValueChange = model::setCount,
+                    label = str(if (s.kind == "counselling") K.PACKAGES_COUNT_COUNSELLING else K.PACKAGES_COUNT_PERSONAL),
+                    keyboard = KeyboardType.Number,
+                    error = if (s.countError) str(K.PACKAGES_COUNT_INVALID) else null,
+                    modifier = Modifier.fieldTarget(countAt, focusable = true).testTag("package-count"),
+                )
+            } else {
+                PriceChoice(s, model, Modifier.fieldTarget(priceChoiceAt))
+            }
             ExpiryField(
                 value = s.expiry, none = s.noExpiry, onStep = model::stepExpiry, onNone = model::setNoExpiry, prefix = "package",
             )
-            OmniTextField(
-                value = s.price,
-                onValueChange = model::setPrice,
-                label = str(K.PACKAGES_PRICE),
-                keyboard = KeyboardType.Decimal,
-                ltr = true,
-                error = if (s.priceError) str(K.PACKAGES_PRICE_INVALID) else null,
-                modifier = Modifier.fieldTarget(priceAt, focusable = true).testTag("package-price"),
-            )
+            if (s.kind == "counselling") {
+                OmniTextField(
+                    value = s.price,
+                    onValueChange = model::setPrice,
+                    label = str(K.PACKAGES_PRICE),
+                    keyboard = KeyboardType.Decimal,
+                    ltr = true,
+                    error = if (s.priceError) str(K.PACKAGES_PRICE_INVALID) else null,
+                    modifier = Modifier.fieldTarget(priceAt, focusable = true).testTag("package-price"),
+                )
+            }
             OmniButton(
                 str(K.PACKAGES_CONFIRM),
                 onClick = model::submit,
@@ -120,3 +133,38 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
         }
     }
 }
+
+/** The live entries of the chosen kind as one choice (D294); disabled while loading, a note when there are none. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PriceChoice(s: AddPackageState, model: AddPackageModel, modifier: Modifier) {
+    val c = LocalOmniColors.current
+    val lang = LocalStrings.current.lang
+    val entries = s.kindPrices
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        MutedText(str(K.PACKAGES_PRICE_LIST_LABEL))
+        when {
+            entries == null && s.pricesLoading -> MutedText(str(K.PACKAGES_CHOOSE_PRICE), Modifier.testTag("package-price-loading"))
+            entries == null -> Unit
+            entries.isEmpty() -> Text(str(K.PACKAGES_NO_PRICES), color = c.text, modifier = Modifier.testTag("package-no-prices"))
+            else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (p in entries) {
+                    ChoiceChip(priceLabel(p, lang), p.price_id == s.priceId, "package-price-${p.price_id}") { model.pickPrice(p.price_id) }
+                }
+            }
+        }
+        if (s.priceChoiceError && !entries.isNullOrEmpty()) {
+            Text(str(K.PACKAGES_CHOOSE_PRICE), color = c.danger, modifier = Modifier.testTag("package-price-error"))
+        }
+    }
+}
+
+/** The option text: size, level and the price in shekels from agorot, grouped like the app's other amounts. */
+private fun priceLabelAmount(minor: Int, lang: Lang): String =
+    NumberFormat.getNumberInstance(Locale.forLanguageTag(if (lang == Lang.he) "he-IL" else "en-IL")).apply {
+        maximumFractionDigits = 2
+    }.format(minor / 100.0)
+
+@Composable
+private fun priceLabel(p: PriceEntry, lang: Lang): String =
+    str(K.PACKAGES_PRICE_OPTION, "size" to p.size, "level" to p.level, "price" to priceLabelAmount(p.price_minor, lang))

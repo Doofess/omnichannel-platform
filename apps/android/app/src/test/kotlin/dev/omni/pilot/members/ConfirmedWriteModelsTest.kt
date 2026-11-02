@@ -57,7 +57,7 @@ class ConfirmedWriteModelsTest {
     @Test fun `the add package window is busy before its coroutine starts`() = runBlocking {
         val path = "/branches/b1/members/m1/packages"
         fake.on("POST", path, Answer.ok("""{"package":${MemberPageFixtures.packageJson()},"member":${MemberPageFixtures.json()}}"""))
-        val m = AddPackageModel(fake.api, acting(), scope, { MemberPageFixtures.member() }, "personal", emptyList(), { true })
+        val m = AddPackageModel(fake.api, acting(), scope, { MemberPageFixtures.member() }, "counselling", emptyList(), { true })
         m.setCount("5")
         check(path, { m.state.value.busy }) { m.submit() }
     }
@@ -136,7 +136,7 @@ class ConfirmedWriteModelsTest {
         val path = "/branches/b1/members/m1/packages"
         fake.on("POST", path, Answer.NetworkFailure, Answer.ok("""{"package":${MemberPageFixtures.packageJson()},"member":${MemberPageFixtures.json()}}"""))
         var version = 1
-        val m = AddPackageModel(fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member(version = version) }, "personal", emptyList(), { true })
+        val m = AddPackageModel(fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member(version = version) }, "counselling", emptyList(), { true })
         m.setCount("5")
         assertFalse(m.confirm())
         version = 2
@@ -151,7 +151,7 @@ class ConfirmedWriteModelsTest {
         fake.on("POST", path, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok("""{"package":${MemberPageFixtures.packageJson()},"member":${MemberPageFixtures.json()}}"""))
         val reload: suspend () -> Boolean = { false }
         val m = AddPackageModel(
-            fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member() }, "personal", emptyList(), reload,
+            fake.api, acting(), CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined), { MemberPageFixtures.member() }, "counselling", emptyList(), reload,
         )
         m.setCount("5")
         assertFalse(m.confirm())

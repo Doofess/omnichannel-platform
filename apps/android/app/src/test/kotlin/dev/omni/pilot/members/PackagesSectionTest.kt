@@ -201,8 +201,8 @@ class PackagesSectionTest {
     }
 
     @Test fun `confirming without a count shows the line and sends nothing`() {
-        show()
-        openAdd("personal")
+        show(member = MemberPageFixtures.json(counselling = 3))
+        openAdd("counselling")
         rule.onNodeWithTag("package-confirm").performScrollTo().performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasText(hebrew(K.PACKAGES_COUNT_INVALID))).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(fake.requestsTo("POST", packagesPath).isEmpty())

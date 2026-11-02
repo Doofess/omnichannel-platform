@@ -59,10 +59,12 @@ class FieldFixesTest {
     }
 
     @Test fun `add package with no trainer brings the trainer line into view`() {
+        fake.on("GET", "/branches/b1/price-list", FakeAnswer.ok("""{"prices":[{"price_id":"p1","kind":"personal","size":6,"level":1,"price_minor":60000,"version":1}]}"""))
         showPage(MemberPageFixtures.json(trainer = null))
         rule.onNodeWithTag("package-add-personal").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("package-dialog") }
-        rule.onNodeWithTag("package-count").performTextInput("2")
+        rule.waitUntil(5_000) { exists("package-price-p1") }
+        rule.onNodeWithTag("package-price-p1").performScrollTo().performClick()
         rule.onNodeWithTag("package-confirm").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("package-trainer-error") }
         rule.waitForIdle()
@@ -70,11 +72,13 @@ class FieldFixesTest {
     }
 
     @Test fun `a refused add brings the error banner into view`() {
+        fake.on("GET", "/branches/b1/price-list", FakeAnswer.ok("""{"prices":[{"price_id":"p1","kind":"personal","size":6,"level":1,"price_minor":60000,"version":1}]}"""))
         showPage(MemberPageFixtures.json())
         fake.on("POST", packagesPath, FakeAnswer.problem(409, "PROVIDER_UNAVAILABLE"))
         rule.onNodeWithTag("package-add-personal").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("package-dialog") }
-        rule.onNodeWithTag("package-count").performTextInput("2")
+        rule.waitUntil(5_000) { exists("package-price-p1") }
+        rule.onNodeWithTag("package-price-p1").performScrollTo().performClick()
         rule.onNodeWithTag("package-confirm").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("package-error") }
         rule.waitForIdle()
