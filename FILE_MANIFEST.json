@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 45673,
-      "sha256": "aa1e43827b247d33d899b6e6aedd0d842a8fe6b5cc73c23745e70b1e460d24bd"
+      "bytes": 45787,
+      "sha256": "614c0e1dff6b533342a1383cb93966a7dc271f6c1c1aca4d6b683d1617993c93"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -865,8 +865,8 @@
     },
     {
       "path": "packages/booking-domain/src/messages.ts",
-      "bytes": 35555,
-      "sha256": "eb58f9788496989654ec277b4d55eff3bcba1af9896c2ec4c544f24ac3173d08"
+      "bytes": 39490,
+      "sha256": "ea95e0d5a0b6b28d2ce34c69b83b60c196ef32e8f73a22bafe23bdf832115a53"
     },
     {
       "path": "packages/booking-domain/src/notice.ts",
@@ -940,8 +940,8 @@
     },
     {
       "path": "packages/booking-domain/test/messages.test.ts",
-      "bytes": 21834,
-      "sha256": "92e717f3d1814f13c2e96f9f9b60beb6e86ba947deb5d4bbbd641fbd0d658b93"
+      "bytes": 23933,
+      "sha256": "4b5a89b02e8e2246f330453bda414e37d84e04b0fd3a87018a8254ce7aca9c87"
     },
     {
       "path": "packages/booking-domain/test/notice.test.ts",
@@ -1570,13 +1570,13 @@
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 34544,
-      "sha256": "7e055f3da991d995717e70c4371566b8e8b5175171f8338bfdbd2be2e216d409"
+      "bytes": 41249,
+      "sha256": "ba70e2ae22e6ad428f5c972d05ecfaa369541ef6d0a7195e4a825e51355d0233"
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 19001,
-      "sha256": "03ccce07d225861a2408e648632f7302be3251d1aef2b398f5cca12ddb647582"
+      "bytes": 21965,
+      "sha256": "ae6f45aa3631b3f122ce9ec42e4d464573ccc509c8864f9eb0cf1b3f9a94996b"
     },
     {
       "path": "packages/strings/src/index.ts",
