@@ -305,7 +305,7 @@ function allForms<A>(f: (a: A) => Copy): Record<Form, (a: A) => Copy> {
 const STAY_HE = 'אימונים שכבר נקבעו איתך נשארים עד שישונו.';
 const STAY_MEETINGS_HE = 'פגישות שכבר נקבעו איתך נשארות עד שישונו.';
 
-const REQUEST_KIND_HE: Record<CreditRequestKind, string> = { free_workout: 'אימון חינם', no_charge_cancel: 'החזרת אימון שבוטל' };
+const REQUEST_KIND_HE: Record<CreditRequestKind, string> = { free_workout: 'אימון מתנה', no_charge_cancel: 'החזרת אימון שבוטל' };
 const REQUEST_KIND_EN: Record<CreditRequestKind, string> = { free_workout: 'free workout', no_charge_cancel: 'workout return' };
 /** The decider's note as a closing sentence, nothing when there is none. */
 const noteHe = (n: string | null) => (n === null || n.trim() === '' ? '' : ` הערה: ${n.trim()}`);
@@ -731,8 +731,8 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     args: { member_name: 'string', requester_name: 'string' },
     agreement: 'reader',
     he: allForms((a) => ({
-      title: 'בקשה לאימון חינם',
-      body: `התקבלה בקשה מ${a.requester_name} לאימון חינם עבור ${a.member_name}. אפשר לאשר או לדחות.`,
+      title: 'בקשה לאימון מתנה',
+      body: `התקבלה בקשה מ${a.requester_name} לאימון מתנה עבור ${a.member_name}. ניתן לאשר או לדחות.`,
     })),
     en: (a) => ({
       title: 'Free workout request',
@@ -745,7 +745,7 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     agreement: 'reader',
     he: allForms((a) => ({
       title: 'בקשה להחזרת אימון',
-      body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. אפשר לאשר או לדחות.`,
+      body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. ניתן לאשר או לדחות.`,
     })),
     en: (a) => ({
       title: 'Workout return request',

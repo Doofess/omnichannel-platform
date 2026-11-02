@@ -426,7 +426,7 @@ describe('credit request notices (plan 32)', () => {
   });
   it('the_kind_is_words_and_the_note_is_shown_only_when_there_is_one', () => {
     const he: Locale = { language: 'he', form: 'slash' };
-    expect(call('credit_request_approved', he).body).toContain('אימון חינם');
+    expect(call('credit_request_approved', he).body).toContain('אימון מתנה');
     expect(call('credit_request_approved', he).body).toContain('ok');
     expect(call('credit_request_rejected', he).body).toContain('החזרת אימון');
     expect(call('credit_request_rejected', EN).body).toBe('Your workout return request for Avi was rejected.');
