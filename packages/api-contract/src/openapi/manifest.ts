@@ -93,6 +93,19 @@ import {
 } from '../standing.js';
 import { BranchInfo, StaffCard } from '../profiles.js';
 import { CreatePriceBody, PriceEntry, PriceKindInput, PriceList, RetirePriceBody, UpdatePriceBody } from '../prices.js';
+import {
+  FreeWorkoutTotals,
+  MonthKindTotals,
+  MonthlyQuery,
+  MonthlyReport,
+  MonthTotals,
+  PurchaseHistory,
+  PurchaseKindTotals,
+  PurchasePartner,
+  PurchaseRow,
+  PurchaseSeller,
+  PurchaseTotals,
+} from '../sales.js';
 import { CreateStaffBody, DeactivateStaffBody, StaffList, StaffRoleInput, StaffRolesBody, StaffRow } from '../staff.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
 import { SetColourBodySchema as SetColourBody } from '../colours.js';
@@ -249,6 +262,16 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   CreatePackageResult,
   PriceEntry,
   PriceList,
+  PurchaseHistory,
+  PurchaseRow,
+  PurchaseSeller,
+  PurchasePartner,
+  PurchaseTotals,
+  PurchaseKindTotals,
+  FreeWorkoutTotals,
+  MonthlyReport,
+  MonthTotals,
+  MonthKindTotals,
   Assignment,
   ReassignResult,
   Couple,
@@ -712,6 +735,25 @@ export const ROUTES: Route[] = [
     pathParams: ['branch_id', 'id'],
     body: CreatePackageBody,
     response: { kind: 'one', schema: CreatePackageResult, status: 201 },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/members/{id}/purchases',
+    operationId: 'memberPurchases',
+    summary: "A member's purchase history and totals; amounts only with history.read_amounts, a trainer only for a current trainee",
+    ...branchRead,
+    pathParams: ['branch_id', 'id'],
+    response: { kind: 'one', schema: PurchaseHistory },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/reports/monthly',
+    operationId: 'monthlyTotals',
+    summary: "The branch's sales per month, packages and NIS by kind and free workouts (reports.branch_totals)",
+    ...branchRead,
+    pathParams: ['branch_id'],
+    query: MonthlyQuery,
+    response: { kind: 'one', schema: MonthlyReport },
   },
   {
     method: 'POST',

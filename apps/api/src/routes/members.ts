@@ -28,6 +28,7 @@ import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { grantFreeWorkout } from '../sales/free-workout.js';
+import { memberPurchases } from '../sales/history.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
 import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
@@ -126,6 +127,14 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const now = nowOf(deps);
     const result = await withActor(deps.db, actor, (tx) => listCredits(tx, actor, id, after, limit));
     return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
+  });
+
+  // Sales, imports and free workouts of a member with totals (plan 31, Task 6): history.read_counts, a trainer only for a trainee.
+  routes.get('/branches/:branch_id/members/:id/purchases', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('FORBIDDEN');
+    return ok(c, await withActor(deps.db, actor, (tx) => memberPurchases(tx, actor, id)));
   });
 
   // Whatever the body says (D305): the branch manager, vice manager, area manager and chain admin change a client number.

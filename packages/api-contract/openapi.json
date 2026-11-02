@@ -2936,6 +2936,146 @@
         }
       }
     },
+    "/branches/{branch_id}/members/{id}/purchases": {
+      "get": {
+        "operationId": "memberPurchases",
+        "summary": "A member's purchase history and totals; amounts only with history.read_amounts, a trainer only for a current trainee",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseHistory"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/reports/monthly": {
+      "get": {
+        "operationId": "monthlyTotals",
+        "summary": "The branch's sales per month, packages and NIS by kind and free workouts (reports.branch_totals)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MonthlyReport"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/members/{id}/free-workouts": {
       "post": {
         "operationId": "giveFreeWorkout",
@@ -6183,6 +6323,21 @@
           "couples"
         ]
       },
+      "FreeWorkoutTotals": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "type": "integer"
+          },
+          "couples": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personal",
+          "couples"
+        ]
+      },
       "Me": {
         "type": "object",
         "properties": {
@@ -6656,6 +6811,58 @@
           "available",
           "expired_unused",
           "override_consumptions"
+        ]
+      },
+      "MonthKindTotals": {
+        "type": "object",
+        "properties": {
+          "packages": {
+            "type": "integer"
+          },
+          "total_minor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "packages",
+          "total_minor"
+        ]
+      },
+      "MonthTotals": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "personal": {
+            "$ref": "#/components/schemas/MonthKindTotals"
+          },
+          "couples": {
+            "$ref": "#/components/schemas/MonthKindTotals"
+          },
+          "free_workouts": {
+            "$ref": "#/components/schemas/FreeWorkoutTotals"
+          }
+        },
+        "required": [
+          "month",
+          "personal",
+          "couples",
+          "free_workouts"
+        ]
+      },
+      "MonthlyReport": {
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthTotals"
+            }
+          }
+        },
+        "required": [
+          "months"
         ]
       },
       "MoveBody": {
@@ -7298,6 +7505,172 @@
           "id",
           "display_name",
           "provider_profiles"
+        ]
+      },
+      "PurchaseHistory": {
+        "type": "object",
+        "properties": {
+          "sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PurchaseTotals"
+          }
+        },
+        "required": [
+          "sales",
+          "totals"
+        ]
+      },
+      "PurchaseKindTotals": {
+        "type": "object",
+        "properties": {
+          "packages": {
+            "type": "integer"
+          },
+          "workouts": {
+            "type": "integer"
+          },
+          "total_minor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "packages",
+          "workouts"
+        ]
+      },
+      "PurchasePartner": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "display_name"
+        ]
+      },
+      "PurchaseRow": {
+        "type": "object",
+        "properties": {
+          "sale_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "import",
+              "free_workout"
+            ],
+            "x-open-enum": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "couples"
+            ],
+            "x-open-enum": true
+          },
+          "size": {
+            "type": "integer"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_minor": {
+            "type": "integer"
+          },
+          "sold_on": {
+            "type": "string"
+          },
+          "sold_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseSeller"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePartner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sale_id",
+          "source",
+          "kind",
+          "size",
+          "level",
+          "sold_on",
+          "sold_by",
+          "reason",
+          "partner"
+        ]
+      },
+      "PurchaseSeller": {
+        "type": "object",
+        "properties": {
+          "staff_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_id",
+          "display_name"
+        ]
+      },
+      "PurchaseTotals": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "$ref": "#/components/schemas/PurchaseKindTotals"
+          },
+          "couples": {
+            "$ref": "#/components/schemas/PurchaseKindTotals"
+          },
+          "free_workouts": {
+            "$ref": "#/components/schemas/FreeWorkoutTotals"
+          }
+        },
+        "required": [
+          "personal",
+          "couples",
+          "free_workouts"
         ]
       },
       "ReassignBody": {
