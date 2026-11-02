@@ -187,3 +187,20 @@ Implemented. The Windows staff app signs in with email and password, then a What
 Notes. Any token the server cannot use (never issued, malformed, revoked, expired, replaced, or its account disabled, recovery-locked, epoch-bumped, without a verified phone or without a staff grant) is `DESKTOP_DEVICE_UNKNOWN`; the app then forgets that PC's user and never sends a code. The failed-check cap per phone number (10 in 24 hours) and the hourly send caps count desktop codes together with phone-step codes. The quick-session and device routes are not recorded for idempotency, because their responses carry tokens; the challenge is single use instead. `SUPABASE_SECRET_KEY` (server only) mints the quick session; it is required unless `VERIFY_MODE=disabled`.
 
 New error codes: `DESKTOP_DEVICE_UNKNOWN` (401), `DESKTOP_CODE_REQUIRED` (403).
+
+## Staff administration and client numbers (plan 30, D137, D286, D297, D305-D307)
+
+Implemented in `apps/api/src/routes/staff-admin.ts`, `staff/admin.ts` and the members client-number route; contract in `packages/api-contract/src/staff.ts` and `members.ts`. Paths are under `/api/v1`. Bodies are strict JSON. Writes need an `Idempotency-Key` (a replay returns the stored result; the same key with a different body is `IDEMPOTENCY_CONFLICT`) and the `X-Acting-Role` of a role holding the permission.
+
+| Method | Path | Permission | Body → response data | Errors |
+|---|---|---|---|---|
+| GET | `/branches/{branch_id}/staff` | `staff.admin` | → `{staff: StaffRow[]}` (staff with a live grant in the branch, by staff number) | `FORBIDDEN` |
+| POST | `/branches/{branch_id}/staff` | `staff.admin`, `mayGrant` per role | `{display_name,phone_e164,form_of_address?,roles}` → `StaffRow`. **201** for a new person (`invited`, linked at once if the phone's account is already verified). **200** when the organization already has that phone: the missing grants are added in this branch, or nothing changes. | `PHONE_INVALID`,`INVALID_REQUEST`,`ROLE_GRANT_FORBIDDEN`,`STAFF_PHONE_TAKEN`,`IDEMPOTENCY_KEY_REQUIRED` |
+| POST | `/branches/{branch_id}/staff/{id}/roles` | `staff.admin` | `{add,remove,reason,expected_version}` → `StaffRow` (200) | `ROLE_GRANT_FORBIDDEN`,`LAST_OWN_MANAGER_ROLE`,`VERSION_CONFLICT`,`NOT_FOUND` |
+| POST | `/branches/{branch_id}/staff/{id}/deactivate` | `staff.admin` | `{reason,expected_version}` → `StaffRow` (200); revokes this branch's grants, `disabled` only when none remain anywhere | `ROLE_GRANT_FORBIDDEN`,`LAST_OWN_MANAGER_ROLE`,`VERSION_CONFLICT`,`NOT_FOUND` |
+| PATCH | `/branches/{branch_id}/members/{id}/client-number` | `members.edit_client_number` | `{client_number,reason,expected_member_version}` → `Member` (200) | `CLIENT_NUMBER_INVALID`,`CLIENT_NUMBER_TAKEN`,`VERSION_CONFLICT`,`NOT_FOUND`,`FORBIDDEN` |
+| POST | `/branches/{branch_id}/members` | (existing) | now also requires `client_number` | `CLIENT_NUMBER_INVALID`,`CLIENT_NUMBER_TAKEN` |
+
+Notes. `expected_version` is the `StaffRow.version` last read; `expected_member_version` is the member card version. A no-op role change neither bumps the version nor writes an audit row. The caller's permission is checked first, whatever the body says; `ROLE_GRANT_FORBIDDEN` applies per role on add and on remove, and when the person already holds a role above the caller's ceiling. A person whose grants are all in other branches is `NOT_FOUND` on roles and deactivate. Staff rows holding an `area_manager` or `chain_admin` grant are not editable through the API. The OpenAPI document lists create as 201 only (the 200 is in its summary), and the client-number PATCH and register field are not in the manifest, like other member writes. Member-facing responses never carry `client_number` or `staff_number`.
+
+New error codes: `CLIENT_NUMBER_INVALID` (400), `CLIENT_NUMBER_TAKEN` (409), `ROLE_GRANT_FORBIDDEN` (403), `STAFF_PHONE_TAKEN` (409), `LAST_OWN_MANAGER_ROLE` (409). `CLIENT_NUMBER_REQUIRED` is an internal database guard answered as `INTERNAL_ERROR` (500). `GET /me` branches also carry `role_permissions`.
