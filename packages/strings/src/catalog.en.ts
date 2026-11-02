@@ -112,7 +112,7 @@ export const en = {
   'account.role.vice_manager': 'Vice manager',
   'account.role.fitness_manager': 'Fitness manager',
   'account.role.area_manager': 'Area manager',
-  'account.role.chain_admin': 'Chain admin',
+  'account.role.chain_admin': 'CEO',
   'account.signOut': 'Sign out',
   'media.tooLarge': 'The file is too large. Choose a smaller file.',
   'media.uploadFailed': 'We could not upload the file. You can try again.',

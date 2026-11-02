@@ -143,12 +143,11 @@ export const he: Record<StringKey, HeEntry> = {
   'account.role.trainer': g('מאמן', 'מאמנת', 'מאמן/ת'),
   'account.role.consultant': g('יועץ', 'יועצת', 'יועץ/ת'),
   'account.role.receptionist': 'צוות קבלה',
-  // Pending Hebrew review: the manager label and the four new roles below.
   'account.role.manager': g('מנהל סניף', 'מנהלת סניף', 'מנהל/ת סניף'),
   'account.role.vice_manager': g('סגן מנהל', 'סגנית מנהל', 'סגן/ית מנהל'),
-  'account.role.fitness_manager': g('מנהל כושר', 'מנהלת כושר', 'מנהל/ת כושר'),
+  'account.role.fitness_manager': g('מנהל מקצועי', 'מנהלת מקצועית', 'מנהל/ת מקצועי/ת'),
   'account.role.area_manager': g('מנהל אזור', 'מנהלת אזור', 'מנהל/ת אזור'),
-  'account.role.chain_admin': g('מנהל רשת', 'מנהלת רשת', 'מנהל/ת רשת'),
+  'account.role.chain_admin': g('מנכ״ל', 'מנכ״לית', 'מנכ״ל/ית'),
   'account.signOut': 'התנתקות', // verbatim
 
   'media.tooLarge': 'הקובץ גדול מדי. אפשר לבחור קובץ קטן יותר.',
