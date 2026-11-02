@@ -4,8 +4,10 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.createPackage
+import dev.omni.pilot.api.priceList
 import dev.omni.pilot.api.model.CreatePackageBody
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.PriceEntry
 import dev.omni.pilot.api.model.PackageKindInput
 import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.api.newIdempotencyKey
@@ -16,6 +18,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,6 +36,10 @@ data class AddPackageState(
     val expiry: LocalDate,
     val noExpiry: Boolean = false,
     val trainerId: String? = null,
+    val prices: List<PriceEntry>? = null,
+    val pricesLoading: Boolean = false,
+    val priceId: String? = null,
+    val priceChoiceError: Boolean = false,
     val countError: Boolean = false,
     val priceError: Boolean = false,
     val trainerError: Boolean = false,
@@ -40,6 +47,12 @@ data class AddPackageState(
     val error: String? = null,
     val focusTick: Int = 0,
 )
+
+/** Personal and couples are sold from the price list; counselling is typed. */
+private fun fromPriceList(kind: String) = kind == "personal" || kind == "couples"
+
+/** The live entries of the chosen kind, once the list is loaded (null while it is not). */
+val AddPackageState.kindPrices: List<PriceEntry>? get() = prices?.filter { it.kind.value == kind }
 
 private const val COUNT_CHARS = 4
 private const val PRICE_CHARS = 9
@@ -84,7 +97,7 @@ class AddPackageModel(
         reload = onConflict,
         onBusy = { busy ->
             _state.update {
-                if (busy) it.copy(busy = true, error = null, countError = false, priceError = false, trainerError = false) else it.copy(busy = false)
+                if (busy) it.copy(busy = true, error = null, countError = false, priceError = false, trainerError = false, priceChoiceError = false) else it.copy(busy = false)
             }
         },
         newKey = newKey,
@@ -112,7 +125,23 @@ class AddPackageModel(
         write.inputsChanged()
     }
 
-    fun setKind(kind: String) = edit { it.copy(kind = kind, trainerError = false) }
+    fun setKind(kind: String) = edit { it.copy(kind = kind, trainerError = false, priceId = null, priceChoiceError = false) }
+
+    fun pickPrice(priceId: String) = edit { it.copy(priceId = priceId, priceChoiceError = false) }
+
+    /** Reads the live price entries once, for personal and couples; a failure shows in the window's banner. */
+    suspend fun loadPrices() {
+        if (_state.value.prices != null) return
+        _state.update { it.copy(pricesLoading = true) }
+        try {
+            val list = api.priceList(acting.branchId, acting.role).prices
+            _state.update { it.copy(prices = list, pricesLoading = false) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _state.update { it.copy(pricesLoading = false, error = errorRef(e)) }
+        }
+    }
 
     fun setCount(text: String) = edit { it.copy(count = text.filter(Char::isDigit).take(COUNT_CHARS), countError = false) }
 
@@ -138,20 +167,26 @@ class AddPackageModel(
         val s = _state.value
         val countText = s.count.trim()
         val n = if (Regex("""^\d{1,4}$""").matches(countText)) countText.toInt() else 0
-        val countBad = n < 1 || n > PackageRules.MAX_COUNT
-        val minor = if (s.price.isBlank()) null else PackageRules.priceToMinor(s.price)
-        val priceBad = s.price.isNotBlank() && minor == null
+        val listed = fromPriceList(s.kind)
+        val countBad = !listed && (n < 1 || n > PackageRules.MAX_COUNT)
+        val minor = if (listed || s.price.isBlank()) null else PackageRules.priceToMinor(s.price)
+        val priceBad = !listed && s.price.isNotBlank() && minor == null
         val trainerBad = needsTrainer && s.trainerId == null
-        if (countBad || priceBad || trainerBad) {
+        val choiceBad = listed && s.kindPrices?.any { it.price_id == s.priceId } != true
+        if (countBad || priceBad || trainerBad || choiceBad) {
             _state.update {
-                it.copy(countError = countBad, priceError = priceBad, trainerError = trainerBad, focusTick = it.focusTick + 1)
+                it.copy(
+                    countError = countBad, priceError = priceBad, trainerError = trainerBad, priceChoiceError = choiceBad,
+                    focusTick = it.focusTick + 1,
+                )
             }
             return null
         }
         val current = member()
         val body = CreatePackageBody(
             kind = PackageKindInput.valueOf(s.kind),
-            count = n,
+            price_id = if (listed) s.priceId else null,
+            count = if (listed) null else n,
             expires_on = if (s.noExpiry) null else s.expiry.toString(),
             price_per_workout_minor = minor?.toInt(),
             first_trainer_staff_id = if (needsTrainer) s.trainerId else null,

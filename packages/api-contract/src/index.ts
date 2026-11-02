@@ -3,6 +3,8 @@ export * from './requests.js';
 export * from './responses.js';
 export * from './members.js';
 export * from './staff.js';
+export * from './prices.js';
+export * from './sales.js';
 export * from './couples.js';
 export * from './profiles.js';
 export * from './appointments.js';

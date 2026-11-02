@@ -31,7 +31,7 @@ const MATRIX: [Permission, StaffRole[]][] = [
   ['packages.sell_counselling', ['consultant', 'receptionist', ...MGR]],
   ['packages.extend_expiry', MGR],
   ['price_list.read', ['consultant', 'receptionist', ...MGR]],
-  ['price_list.edit', ['manager', 'chain_admin']],
+  ['price_list.edit', ['chain_admin']],
   ['history.read_amounts', ['consultant', 'receptionist', ...MGR]],
   ['history.read_counts', ['trainer', 'consultant', 'receptionist', ...MGR]],
   ['reports.branch_totals', MGR],

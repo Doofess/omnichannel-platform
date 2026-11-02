@@ -73,6 +73,23 @@ export async function asApi<T>(
   })) as T;
 }
 
+/**
+ * Runs `fn` in a transaction on the `app_operator` login itself, with no `SET ROLE`: what the operator's own tooling
+ * does when it calls the operator functions, which are granted to `app_operator` only. Sets the operator context.
+ */
+export async function asOperatorLogin<T>(
+  ctx: { orgId: string; branchId: string; operatorId: string },
+  fn: (tx: postgres.TransactionSql) => Promise<T>,
+): Promise<T> {
+  return (await operator().begin(async (tx) => {
+    await tx`select set_config('app.org_id', ${ctx.orgId}, true)`;
+    await tx`select set_config('app.branch_id', ${ctx.branchId}, true)`;
+    await tx`select set_config('app.acting_role', 'operator', true)`;
+    await tx`select set_config('app.operator_id', ${ctx.operatorId}, true)`;
+    return fn(tx);
+  })) as T;
+}
+
 /** Like `asApi` but sets only the role, with no actor context. */
 export async function asApiRaw<T>(fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
   return (await owner.begin(async (tx) => {

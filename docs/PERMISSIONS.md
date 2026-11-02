@@ -153,7 +153,7 @@ Permissions listed per role (an empty cell means not granted). Trainer and consu
 | `packages.sell_counselling` | | yes | yes | yes | yes | yes | yes | yes |
 | `packages.extend_expiry` | | | | yes | yes | yes | yes | yes |
 | `price_list.read` | | yes | yes | yes | yes | yes | yes | yes |
-| `price_list.edit` | | | | yes | | | | yes |
+| `price_list.edit` (D310; the operator also edits, through `app.operator_set_price` and `app.operator_retire_price`) | | | | | | | | yes |
 | `history.read_amounts` | | yes | yes | yes | yes | yes | yes | yes |
 | `history.read_counts` | yes (see note) | yes | yes | yes | yes | yes | yes | yes |
 | `reports.branch_totals` | | | | yes | yes | yes | yes | yes |

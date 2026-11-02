@@ -68,7 +68,7 @@ const GRANTS = {
   'packages.sell_counselling': [C, R, ...FAMILY],
   'packages.extend_expiry': FAMILY,
   'price_list.read': [C, R, ...FAMILY],
-  'price_list.edit': [M, X],
+  'price_list.edit': [X],
   'history.read_amounts': [C, R, ...FAMILY],
   // The trainer's "own trainees" limit is relational and comes with plan 31.
   'history.read_counts': [T, C, R, ...FAMILY],

@@ -83,6 +83,7 @@ export const ALLOWED_METHODS = [
   'approveDeskRequest',
   'declineDeskRequest',
   'listPackages',
+  'priceList',
   'createPackage',
   'extendPackageExpiry',
   'reassignTrainer',

@@ -54,13 +54,13 @@ class AddPackageModelTest {
 
     @Test fun `add package sends agorot and the default expiry`() = runBlocking {
         fake.on("POST", path, created())
-        val m = model()
+        val m = model(kind = "counselling")
         assertEquals(LocalDate.of(2027, 10, 30), m.state.value.expiry)
         m.setCount("12")
         m.setPrice("99,5")
         assertTrue(m.confirm())
         val b = body()
-        assertEquals("personal", b["kind"]!!.jsonPrimitive.content)
+        assertEquals("counselling", b["kind"]!!.jsonPrimitive.content)
         assertEquals("12", b["count"]!!.jsonPrimitive.content)
         assertEquals("2027-10-30", b["expires_on"]!!.jsonPrimitive.content)
         assertEquals("9950", b["price_per_workout_minor"]!!.jsonPrimitive.content)
@@ -70,7 +70,7 @@ class AddPackageModelTest {
 
     @Test fun `no expiry leaves the date out`() = runBlocking {
         fake.on("POST", path, created())
-        val m = model()
+        val m = model(kind = "counselling")
         m.setCount("5")
         m.setNoExpiry(true)
         assertTrue(m.confirm())
@@ -79,7 +79,7 @@ class AddPackageModelTest {
     }
 
     @Test fun `a missing count shows the line and sends nothing`() = runBlocking {
-        val m = model()
+        val m = model(kind = "counselling")
         assertFalse(m.confirm())
         assertTrue(m.state.value.countError)
         m.setCount("201")
@@ -101,8 +101,10 @@ class AddPackageModelTest {
 
     @Test fun `a member without a trainer must pick one, which is sent as first_trainer_staff_id`() = runBlocking {
         fake.on("POST", path, created())
+        fake.on("GET", pricePath, priceList(Triple("p1", "personal", 120000)))
         val m = model(member = { MemberPageFixtures.member(trainer = null) }, trainers = listOf(trainer("s9")))
-        m.setCount("5")
+        m.loadPrices()
+        m.pickPrice("p1")
         assertFalse(m.confirm())
         assertTrue(m.state.value.trainerError)
         assertTrue(fake.requestsTo("POST", path).isEmpty())
@@ -127,9 +129,11 @@ class AddPackageModelTest {
         val heard = mutableListOf<String>()
         val job = launch(start = CoroutineStart.UNDISPATCHED) { MemberChanges.events.collect { heard += it } }
         try {
+            fake.on("GET", pricePath, priceList(Triple("c1", "couples", 200000)))
             val m = model(member = { MemberPageFixtures.member(partner = "m2" to "Lior") })
+            m.loadPrices()
             m.setKind("couples")
-            m.setCount("10")
+            m.pickPrice("c1")
             assertTrue(m.confirm())
             awaitUntil { heard.size >= 2 }
             assertEquals("couples", body()["kind"]!!.jsonPrimitive.content)
@@ -142,7 +146,7 @@ class AddPackageModelTest {
     @Test fun `version conflict reloads and keeps the input`() = runBlocking {
         var version = 1
         fake.on("POST", path, Answer.problem(409, "VERSION_CONFLICT"), created())
-        val m = model(member = { MemberPageFixtures.member(version = version) })
+        val m = model(kind = "counselling", member = { MemberPageFixtures.member(version = version) })
         m.setCount("7")
         m.setPrice("50")
         assertFalse(m.confirm())
@@ -159,7 +163,7 @@ class AddPackageModelTest {
 
     @Test fun `a dropped connection retries with the same key, a changed count with a new one`() = runBlocking {
         fake.on("POST", path, Answer.NetworkFailure, Answer.NetworkFailure, created())
-        val m = model()
+        val m = model(kind = "counselling")
         m.setCount("7")
         assertFalse(m.confirm())
         assertFalse(m.confirm())
@@ -175,5 +179,68 @@ class AddPackageModelTest {
         assertEquals(today, m.state.value.expiry)
         m.stepExpiry(1, 0)
         assertEquals(today.plusWeeks(1), m.state.value.expiry)
+    }
+
+    private val pricePath = "/branches/b1/price-list"
+
+    private fun priceList(vararg entries: Triple<String, String, Int>) = Answer.ok(
+        """{"prices":[""" + entries.joinToString(",") { (id, kind, minor) ->
+            """{"price_id":"$id","kind":"$kind","size":12,"level":2,"price_minor":$minor,"version":1}"""
+        } + "]}",
+    )
+
+    @Test fun `the model loads the price list and filters it by kind`() = runBlocking {
+        fake.on("GET", pricePath, priceList(Triple("p1", "personal", 120000), Triple("c1", "couples", 200000)))
+        val m = model(member = { MemberPageFixtures.member(partner = "m2" to "Lior") })
+        m.loadPrices()
+        assertEquals(listOf("p1"), m.state.value.kindPrices!!.map { it.price_id })
+        m.setKind("couples")
+        assertEquals(listOf("c1"), m.state.value.kindPrices!!.map { it.price_id })
+    }
+
+    @Test fun `a personal package sends price_id and no count or unit price`() = runBlocking {
+        fake.on("GET", pricePath, priceList(Triple("p1", "personal", 120000)))
+        fake.on("POST", path, created())
+        val m = model()
+        m.loadPrices()
+        m.pickPrice("p1")
+        assertTrue(m.confirm())
+        val b = body()
+        assertEquals("p1", b["price_id"]!!.jsonPrimitive.content)
+        assertFalse(b.containsKey("count"))
+        assertFalse(b.containsKey("price_per_workout_minor"))
+    }
+
+    @Test fun `a couples entry sends its price_id and switching kind clears the pick`() = runBlocking {
+        fake.on("GET", pricePath, priceList(Triple("p1", "personal", 120000), Triple("c1", "couples", 200000)))
+        fake.on("POST", path, created())
+        val m = model(member = { MemberPageFixtures.member(partner = "m2" to "Lior") })
+        m.loadPrices()
+        m.pickPrice("p1")
+        m.setKind("couples")
+        assertNull(m.state.value.priceId)
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.priceChoiceError)
+        m.pickPrice("c1")
+        assertTrue(m.confirm())
+        assertEquals("couples", body()["kind"]!!.jsonPrimitive.content)
+        assertEquals("c1", body()["price_id"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `an empty list for the kind blocks submit`() = runBlocking {
+        fake.on("GET", pricePath, priceList(Triple("c1", "couples", 200000)))
+        val m = model()
+        m.loadPrices()
+        assertEquals(emptyList<String>(), m.state.value.kindPrices!!.map { it.price_id })
+        assertFalse(m.confirm())
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+    }
+
+    @Test fun `a failed load shows the error and blocks submit`() = runBlocking {
+        fake.on("GET", pricePath, Answer.problem(500, "INTERNAL"))
+        val m = model()
+        m.loadPrices()
+        assertTrue(m.state.value.error != null)
+        assertFalse(m.confirm())
     }
 }

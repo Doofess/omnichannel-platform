@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Member, Package } from '@omni/api-contract';
+import type { Member, Package, PriceEntry } from '@omni/api-contract';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
@@ -40,12 +40,25 @@ const pkg = (over: Partial<Package> = {}): Package =>
     ...over,
   }) as Package;
 
+const prices: PriceEntry[] = [
+  { price_id: 'personal-price', kind: 'personal', size: 12, level: 2, price_minor: 210000, version: 1 },
+  { price_id: 'couples-price', kind: 'couples', size: 6, level: 1, price_minor: 162000, version: 1 },
+];
+async function choosePrice(scope: ParentNode, id = 'personal-price') {
+  const select = must(scope.querySelector('select'), 'price select');
+  await act(async () => {
+    select.value = id;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
 function mount(role: 'manager' | 'receptionist' | 'consultant', over: Partial<Member> = {}, handlers: Record<string, Handler> = {}) {
   let version = 3;
   const call = installApi({
     members: () => ({ data: [member({ id: 'M1' })], next_cursor: null }),
     member: () => member({ id: 'M1', version, ...over }),
     listPackages: () => [pkg()],
+    priceList: () => ({ prices }),
     providers: () => PROVIDERS,
     standingSeries: () => [],
     appointments: () => ({ data: [], next_cursor: null }),
@@ -99,15 +112,19 @@ describe('add a package', () => {
     await typeInto(field(d, 'Number of sessions'), '4');
     await press(d, 'Add the package');
     await flush();
-    expect(calls(call, 'createPackage')[0]![3]).toMatchObject({ kind: 'counselling', count: 4 });
+    expect(calls(call, 'createPackage')[0]![3]).toEqual({ kind: 'counselling', count: 4, expires_on: '2027-10-20', expected_member_version: 3 });
+    expect(calls(call, 'priceList')).toHaveLength(0);
   });
 
-  it('sends the count, the default expiry in the Jerusalem date, the price in agorot and the member version', async () => {
+  it('lists personal prices and sends only the price id, Jerusalem expiry and member version', async () => {
     const { host, call } = mount('manager');
     const d = await openAdd(host);
-    await typeInto(field(d, 'Number of workouts'), '10');
+    await choosePrice(d);
     expect(field(d, 'Valid until').value).toBe('2027-10-20');
-    await typeInto(field(d, 'Price per unit, in ₪ (optional)'), '45.5');
+    expect([...d.querySelectorAll('option')].map((o) => o.textContent)).toContain('12 workouts · level 2 · ₪2,100');
+    expect(d.textContent).not.toContain('6 workouts · level 1');
+    expect(d.textContent).not.toContain('Number of workouts');
+    expect(d.textContent).not.toContain('Price per unit');
     await press(d, 'Add the package');
     await flush();
     expect(calls(call, 'createPackage')).toHaveLength(1);
@@ -115,24 +132,24 @@ describe('add a package', () => {
       'createPackage',
       'b1',
       'M1',
-      { kind: 'personal', count: 10, expires_on: '2027-10-20', price_per_workout_minor: 4550, expected_member_version: 3 },
+      { kind: 'personal', price_id: 'personal-price', expires_on: '2027-10-20', expected_member_version: 3 },
     ]);
   });
 
   it('no expiry leaves the expiry out', async () => {
     const { host, call } = mount('manager');
     const d = await openAdd(host);
-    await typeInto(field(d, 'Number of workouts'), '5');
+    await choosePrice(d);
     await click(field(d, 'No expiry'));
     await press(d, 'Add the package');
     await flush();
-    expect(calls(call, 'createPackage')[0]![3]).toEqual({ kind: 'personal', count: 5, expected_member_version: 3 });
+    expect(calls(call, 'createPackage')[0]![3]).toEqual({ kind: 'personal', price_id: 'personal-price', expected_member_version: 3 });
   });
 
   it('expiry before today is refused locally', async () => {
     const { host, call } = mount('manager');
     const d = await openAdd(host);
-    await typeInto(field(d, 'Number of workouts'), '5');
+    await choosePrice(d);
     await typeInto(field(d, 'Valid until'), '2026-10-19');
     await press(d, 'Add the package');
     await flush();
@@ -147,13 +164,13 @@ describe('add a package', () => {
 
   it('a missing count and a bad price show a line and send nothing', async () => {
     const { host, call } = mount('manager');
-    const d = await openAdd(host);
+    const d = await openAdd(host, 'counselling');
     await press(d, 'Add the package');
     expect(d.textContent).toContain('Enter a whole number from 1 to 200');
-    await typeInto(field(d, 'Number of workouts'), '201');
+    await typeInto(field(d, 'Number of sessions'), '201');
     await press(d, 'Add the package');
     expect(d.textContent).toContain('Enter a whole number from 1 to 200');
-    await typeInto(field(d, 'Number of workouts'), '5');
+    await typeInto(field(d, 'Number of sessions'), '5');
     await typeInto(field(d, 'Price per unit, in ₪ (optional)'), '100001');
     await press(d, 'Add the package');
     expect(d.textContent).toContain('Enter a price from 0 to 100,000 ₪');
@@ -163,12 +180,56 @@ describe('add a package', () => {
   it('a couples package is offered with a partner (consultant, manager) and says both partners get it', async () => {
     const { host, call } = mount('manager', { couple_id: 'c1', partner: { member_id: 'M2', display_name: 'Eli' } });
     const d = await openAdd(host);
+    await choosePrice(d);
     await press(d, 'Couples workouts');
     expect(d.textContent).toContain('The package is added for both partners, including Eli.');
-    await typeInto(field(d, 'Number of workouts'), '8');
+    expect(d.querySelector('select')!.value).toBe('');
+    expect(buttonByText(d, 'Add the package')?.disabled).toBe(true);
+    await choosePrice(d, 'couples-price');
+    expect(d.textContent).not.toContain('12 workouts · level 2');
     await press(d, 'Add the package');
     await flush();
-    expect(calls(call, 'createPackage')[0]![3]).toMatchObject({ kind: 'couples', count: 8 });
+    expect(calls(call, 'createPackage')[0]![3]).toEqual({ kind: 'couples', price_id: 'couples-price', expires_on: '2027-10-20', expected_member_version: 3 });
+  });
+
+  it('disables the select and submit until prices load', async () => {
+    let release!: (value: { prices: PriceEntry[] }) => void;
+    const gate = new Promise<{ prices: PriceEntry[] }>((resolve) => { release = resolve; });
+    const { host, call } = mount('manager', {}, { priceList: () => gate });
+    const d = await openAdd(host);
+    expect(d.querySelector('select')?.disabled).toBe(true);
+    expect(buttonByText(d, 'Add the package')?.disabled).toBe(true);
+    await act(async () => release({ prices }));
+    await flush();
+    expect(d.querySelector('select')?.disabled).toBe(false);
+    expect(calls(call, 'priceList')[0]).toEqual(['priceList', 'b1', 'manager']);
+  });
+
+  it('shows an empty message and disables submit when this kind has no prices', async () => {
+    const { host } = mount('manager', {}, { priceList: () => ({ prices: prices.filter((p) => p.kind === 'couples') }) });
+    const d = await openAdd(host);
+    expect(d.textContent).toContain('No packages are available for this kind.');
+    expect(buttonByText(d, 'Add the package')?.disabled).toBe(true);
+  });
+
+  it('shows a failed price-list read and cannot submit', async () => {
+    const { host, call } = mount('manager', {}, { priceList: () => ({ ok: false, network: true }) });
+    const d = await openAdd(host);
+    expect(d.textContent).toContain('No connection. Check your internet and try again.');
+    expect(d.querySelector('select')?.disabled).toBe(true);
+    expect(buttonByText(d, 'Add the package')?.disabled).toBe(true);
+    expect(calls(call, 'createPackage')).toHaveLength(0);
+  });
+
+  it('shows PRICE_RETIRED through the normal server error banner', async () => {
+    const { host } = mount('manager', {}, {
+      createPackage: () => ({ ok: false, problem: { status: 409, code: 'PRICE_RETIRED', fieldErrors: [] } }),
+    });
+    const d = await openAdd(host);
+    await choosePrice(d);
+    await press(d, 'Add the package');
+    await flush();
+    expect(d.textContent).toContain('This entry was removed from the price list. Refresh and choose again.');
   });
 
   it('no couples choice without a partner', async () => {
@@ -180,7 +241,7 @@ describe('add a package', () => {
   it('a member with no trainer needs the first trainer', async () => {
     const { host, call } = mount('manager', { assigned_trainer: null });
     const d = await openAdd(host);
-    await typeInto(field(d, 'Number of workouts'), '5');
+    await choosePrice(d);
     await press(d, 'Add the package');
     expect(d.textContent).toContain('Please choose a trainer');
     expect(calls(call, 'createPackage')).toHaveLength(0);
@@ -204,15 +265,15 @@ describe('add a package', () => {
     });
     const d = await openAdd(host);
     const before = calls(call, 'member').length;
-    await typeInto(field(d, 'Number of workouts'), '7');
+    await choosePrice(d);
     await press(d, 'Add the package');
     await flush();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
     expect(d.isConnected).toBe(true);
-    expect(field(d, 'Number of workouts').value).toBe('7');
+    expect(d.querySelector('select')!.value).toBe('personal-price');
     await press(d, 'Add the package');
     await flush();
-    expect(calls(call, 'createPackage')[1]![3]).toMatchObject({ count: 7, expected_member_version: 4 });
+    expect(calls(call, 'createPackage')[1]![3]).toMatchObject({ price_id: 'personal-price', expected_member_version: 4 });
   });
 
   it('two presses send one createPackage', async () => {
@@ -225,7 +286,7 @@ describe('add a package', () => {
       },
     });
     const d = await openAdd(host);
-    await typeInto(field(d, 'Number of workouts'), '5');
+    await choosePrice(d);
     const confirm = must(buttonByText(d, 'Add the package'), 'confirm');
     await click(confirm);
     await click(confirm);
@@ -237,7 +298,7 @@ describe('add a package', () => {
   it('the D238 summary window shows after success', async () => {
     const { host } = mount('manager');
     const d = await openAdd(host);
-    await typeInto(field(d, 'Number of workouts'), '5');
+    await choosePrice(d);
     await press(d, 'Add the package');
     await flush();
     expect(dialogOf(host, 'Add a package')).toBeNull();

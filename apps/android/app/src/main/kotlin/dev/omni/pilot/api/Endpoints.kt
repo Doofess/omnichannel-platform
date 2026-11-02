@@ -19,6 +19,7 @@ import dev.omni.pilot.api.model.CoupleRequestAnswered
 import dev.omni.pilot.api.model.CoupleResult
 import dev.omni.pilot.api.model.CreateCoupleRequestBody
 import dev.omni.pilot.api.model.CreatePackageBody
+import dev.omni.pilot.api.model.PriceList
 import dev.omni.pilot.api.model.CreatePackageResult
 import dev.omni.pilot.api.model.CreateSeriesBody
 import dev.omni.pilot.api.model.DeskAnswerCoupleRequestBody
@@ -350,6 +351,10 @@ suspend fun ApiClient.packages(branchId: String, role: ActingRole, memberId: Str
             },
         )
     }
+
+/** The branch's live price entries (D294), for selling personal and couples packages. */
+suspend fun ApiClient.priceList(branchId: String, role: ActingRole): PriceList =
+    one("GET", branchPath(branchId, "/price-list"), PriceList.serializer(), role = role)
 
 suspend fun ApiClient.createPackage(branchId: String, role: ActingRole, memberId: String, body: CreatePackageBody, m: Mutation): CreatePackageResult =
     one("POST", memberPath(branchId, memberId, "/packages"), CreatePackageResult.serializer(), body, CreatePackageBody.serializer(), role = role, mutation = m)

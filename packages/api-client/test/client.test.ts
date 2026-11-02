@@ -24,6 +24,15 @@ const prefs = { language: 'he', version: 1, updated_at: '2026-10-22T00:00:00Z' }
 const okPrefs = { data: prefs, request_id: 'r1' };
 
 describe('api client', () => {
+  it('reads the branch price list with the acting role and parses the response envelope', async () => {
+    const prices = [{ price_id: 'p1', kind: 'personal', size: 12, level: 2, price_minor: 210000, version: 1 }];
+    const { client, calls } = setup(() => json({ data: { prices }, request_id: 'r1' }));
+    expect(await client.priceList('b/1', 'consultant')).toEqual({ prices });
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b%2F1/price-list');
+    expect(calls[0]!.init.method).toBe('GET');
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('consultant');
+  });
+
   it('targets /api/v1 with a bearer token', async () => {
     const { client, calls } = setup(() => json(okPrefs));
     await client.patchPreferences({ language: 'he', expected_version: 1 });

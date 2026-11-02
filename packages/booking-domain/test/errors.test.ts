@@ -12,9 +12,11 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.CONFIGURATION_INCOMPLETE).toBe(503);
     expect(ERROR_HTTP_STATUS.INVALID_LOCAL_TIME).toBe(400);
     expect(ERROR_HTTP_STATUS.STAFF_PHONE_MISMATCH).toBe(403);
+    expect(ERROR_HTTP_STATUS.PRICE_TAKEN).toBe(409);
+    expect(ERROR_HTTP_STATUS.PRICE_RETIRED).toBe(409);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(99);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(101);
   });
   it('couples codes take their counterpart statuses', () => {
     expect(ERROR_HTTP_STATUS.PARTNER_INACTIVE).toBe(ERROR_HTTP_STATUS.MEMBER_INACTIVE);

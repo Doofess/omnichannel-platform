@@ -52,6 +52,8 @@ const APPEND_ONLY = [
   'appointment_events',
   'audit_log',
   'published_availability_windows',
+  // D294: a sale is a record, never edited
+  'package_sales',
 ] as const;
 
 // Tables app_api updates only through column grants (periods, templates) or not at all (windows: replaced by delete and
@@ -63,6 +65,8 @@ const COLUMN_GRANTED_UPDATE = [
   'availability_override_windows',
   // D286: only client_number is updatable (members.edit_client_number)
   'customer_numbers',
+  // D310: the price and the retirement only (the guard trigger holds the rest)
+  'package_prices',
 ] as const;
 
 // Worker-owned or written only through SECURITY DEFINER functions: app_api may only read these, never write.
@@ -92,6 +96,9 @@ const CONFIG_DELETABLE = [
   'user_type_colours',
   'user_appointment_colours',
 ] as const;
+
+// Functions app_api must not execute: the operator's price edits (granted to app_operator) and the owner-only seed.
+const OPERATOR_ONLY_FUNCTIONS = ['operator_set_price', 'operator_retire_price', 'seed_default_prices'];
 
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
@@ -140,6 +147,8 @@ const SCOPE_BRANCH = [
   'member_records',
   'notification_inbox',
   'outbox_events',
+  'package_prices',
+  'package_sales',
   'period_publish_failures',
   'phone_registry',
   'provider_profiles',
@@ -723,6 +732,11 @@ describe('roles and grants', () => {
     );
     expect(rows.length).toBeGreaterThan(20);
     for (const r of rows) {
+      // plan 31: the operator edits prices through functions granted to app_operator only (package-prices.test.ts)
+      if (OPERATOR_ONLY_FUNCTIONS.includes(String(r['name']))) {
+        expect(r, String(r['sig'])).toMatchObject({ api: false, anon: false, authenticated: false, service_role: false, public_execute: false });
+        continue;
+      }
       expect(r, String(r['sig'])).toMatchObject({
         api: true,
         anon: false,
@@ -782,6 +796,8 @@ describe('roles and grants', () => {
       'availability_templates.revision',
       'customer_numbers.client_number',
       'notification_inbox.read_at',
+      'package_prices.price_minor',
+      'package_prices.retired_at',
     ]);
     // the Data API is configured without the app schema
     const config = readFileSync(new URL('../../../supabase/config.toml', import.meta.url), 'utf8');

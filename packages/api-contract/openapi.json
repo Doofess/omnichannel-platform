@@ -2861,7 +2861,7 @@
       },
       "post": {
         "operationId": "createPackage",
-        "summary": "Enter a purchased package",
+        "summary": "Sell a package from the price list (personal, couples) or enter counselling by count",
         "security": [
           {
             "bearer": []
@@ -2918,6 +2918,505 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/CreatePackageResult"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/members/{id}/purchases": {
+      "get": {
+        "operationId": "memberPurchases",
+        "summary": "A member's purchase history and totals; amounts only with history.read_amounts, a trainer only for a current trainee",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PurchaseHistory"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/reports/monthly": {
+      "get": {
+        "operationId": "monthlyTotals",
+        "summary": "The branch's sales per month, packages and NIS by kind and free workouts (reports.branch_totals)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19|20)\\d{2}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19|20)\\d{2}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/MonthlyReport"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/members/{id}/free-workouts": {
+      "post": {
+        "operationId": "giveFreeWorkout",
+        "summary": "Give a free workout (personal, or one couples workout per partner), credits.grant_free_workout",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FreeWorkoutBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CreatePackageResult"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/price-list": {
+      "get": {
+        "operationId": "priceList",
+        "summary": "The branch's live package price list (price_list.read)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PriceList"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createPrice",
+        "summary": "Add a price list entry (price_list.edit)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PriceEntry"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/price-list/{id}": {
+      "patch": {
+        "operationId": "updatePrice",
+        "summary": "Change a price list entry's price (price_list.edit)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePriceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PriceEntry"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/price-list/{id}/retire": {
+      "post": {
+        "operationId": "retirePrice",
+        "summary": "Take a price list entry off the list (price_list.edit)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetirePriceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PriceEntry"
                     },
                     "operation_id": {
                       "type": "string"
@@ -5244,6 +5743,11 @@
           "kind": {
             "$ref": "#/components/schemas/PackageKindInput"
           },
+          "price_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
           "count": {
             "type": "integer",
             "minimum": 1,
@@ -5275,7 +5779,6 @@
           }
         },
         "required": [
-          "count",
           "expected_member_version"
         ],
         "additionalProperties": false
@@ -5324,6 +5827,61 @@
             ]
           }
         ]
+      },
+      "CreatePriceBody": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PriceKindInput"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 1
+              },
+              {
+                "type": "number",
+                "const": 6
+              },
+              {
+                "type": "number",
+                "const": 12
+              },
+              {
+                "type": "number",
+                "const": 24
+              },
+              {
+                "type": "number",
+                "const": 48
+              }
+            ]
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9
+          },
+          "price_minor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "kind",
+          "size",
+          "level",
+          "price_minor",
+          "reason"
+        ],
+        "additionalProperties": false
       },
       "CreateSeriesBody": {
         "type": "object",
@@ -5728,6 +6286,56 @@
           "period_version",
           "starts_at",
           "ends_at"
+        ]
+      },
+      "FreeWorkoutBody": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/FreeWorkoutKind"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expires_on": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "expected_member_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "kind",
+          "reason",
+          "expected_member_version"
+        ],
+        "additionalProperties": false
+      },
+      "FreeWorkoutKind": {
+        "type": "string",
+        "enum": [
+          "personal",
+          "couples"
+        ]
+      },
+      "FreeWorkoutTotals": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "type": "integer"
+          },
+          "couples": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "personal",
+          "couples"
         ]
       },
       "Me": {
@@ -6205,6 +6813,58 @@
           "override_consumptions"
         ]
       },
+      "MonthKindTotals": {
+        "type": "object",
+        "properties": {
+          "packages": {
+            "type": "integer"
+          },
+          "total_minor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "packages",
+          "total_minor"
+        ]
+      },
+      "MonthTotals": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "personal": {
+            "$ref": "#/components/schemas/MonthKindTotals"
+          },
+          "couples": {
+            "$ref": "#/components/schemas/MonthKindTotals"
+          },
+          "free_workouts": {
+            "$ref": "#/components/schemas/FreeWorkoutTotals"
+          }
+        },
+        "required": [
+          "month",
+          "personal",
+          "couples",
+          "free_workouts"
+        ]
+      },
+      "MonthlyReport": {
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthTotals"
+            }
+          }
+        },
+        "required": [
+          "months"
+        ]
+      },
       "MoveBody": {
         "type": "object",
         "properties": {
@@ -6661,6 +7321,63 @@
           "delivery_status"
         ]
       },
+      "PriceEntry": {
+        "type": "object",
+        "properties": {
+          "price_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "couples"
+            ],
+            "x-open-enum": true
+          },
+          "size": {
+            "type": "integer"
+          },
+          "level": {
+            "type": "integer"
+          },
+          "price_minor": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "price_id",
+          "kind",
+          "size",
+          "level",
+          "price_minor",
+          "version"
+        ]
+      },
+      "PriceKindInput": {
+        "type": "string",
+        "enum": [
+          "personal",
+          "couples"
+        ]
+      },
+      "PriceList": {
+        "type": "object",
+        "properties": {
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceEntry"
+            }
+          }
+        },
+        "required": [
+          "prices"
+        ]
+      },
       "Problem": {
         "type": "object",
         "properties": {
@@ -6790,6 +7507,172 @@
           "provider_profiles"
         ]
       },
+      "PurchaseHistory": {
+        "type": "object",
+        "properties": {
+          "sales": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/PurchaseTotals"
+          }
+        },
+        "required": [
+          "sales",
+          "totals"
+        ]
+      },
+      "PurchaseKindTotals": {
+        "type": "object",
+        "properties": {
+          "packages": {
+            "type": "integer"
+          },
+          "workouts": {
+            "type": "integer"
+          },
+          "total_minor": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "packages",
+          "workouts"
+        ]
+      },
+      "PurchasePartner": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "member_id",
+          "display_name"
+        ]
+      },
+      "PurchaseRow": {
+        "type": "object",
+        "properties": {
+          "sale_id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "sale",
+              "import",
+              "free_workout"
+            ],
+            "x-open-enum": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "couples"
+            ],
+            "x-open-enum": true
+          },
+          "size": {
+            "type": "integer"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_minor": {
+            "type": "integer"
+          },
+          "sold_on": {
+            "type": "string"
+          },
+          "sold_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseSeller"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePartner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sale_id",
+          "source",
+          "kind",
+          "size",
+          "level",
+          "sold_on",
+          "sold_by",
+          "reason",
+          "partner"
+        ]
+      },
+      "PurchaseSeller": {
+        "type": "object",
+        "properties": {
+          "staff_id": {
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "staff_id",
+          "display_name"
+        ]
+      },
+      "PurchaseTotals": {
+        "type": "object",
+        "properties": {
+          "personal": {
+            "$ref": "#/components/schemas/PurchaseKindTotals"
+          },
+          "couples": {
+            "$ref": "#/components/schemas/PurchaseKindTotals"
+          },
+          "free_workouts": {
+            "$ref": "#/components/schemas/FreeWorkoutTotals"
+          }
+        },
+        "required": [
+          "personal",
+          "couples",
+          "free_workouts"
+        ]
+      },
       "ReassignBody": {
         "type": "object",
         "properties": {
@@ -6895,6 +7778,25 @@
           "transport",
           "token",
           "permission_state"
+        ],
+        "additionalProperties": false
+      },
+      "RetirePriceBody": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "reason",
+          "expected_version"
         ],
         "additionalProperties": false
       },
@@ -7677,6 +8579,31 @@
           }
         },
         "required": [
+          "reason",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "UpdatePriceBody": {
+        "type": "object",
+        "properties": {
+          "price_minor": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "price_minor",
           "reason",
           "expected_version"
         ],
