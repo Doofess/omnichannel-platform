@@ -466,4 +466,108 @@ describe('monthly branch totals', () => {
       ['2026-11', { packages: 1, total_minor: 840000 }],
     ]);
   });
+  it('another organization selling in the same months is never counted', async () => {
+    const before = await monthly(mgr, 'manager', 'from=2026-10&to=2026-11', mb);
+    const foreign = await seedBranch();
+    const foreignMgr = (await seedStaffActor(foreign, 'manager', { write: true })) as Person;
+    const fm = (await seedMember(foreign)).memberId;
+    await seedSale({ branch: foreign, staff: foreignMgr.staffId!, memberId: fm, soldOn: '2026-10-31', size: 48, level: 3, priceMinor: 840000 });
+    await seedSale({ branch: foreign, staff: foreignMgr.staffId!, memberId: fm, soldOn: '2026-11-01', size: 48, level: 3, priceMinor: 840000 });
+    const after = await monthly(mgr, 'manager', 'from=2026-10&to=2026-11', mb);
+    expect(after.status, JSON.stringify(after.body)).toBe(200);
+    expect(after.body['data']).toEqual(before.body['data']);
+    const theirs = await monthly(foreignMgr, 'manager', 'from=2026-10&to=2026-11', foreign);
+    expect(theirs.body['data']['months'].map((m: Json) => m['personal'])).toEqual([
+      { packages: 1, total_minor: 840000 },
+      { packages: 1, total_minor: 840000 },
+    ]);
+  });
+});
+
+describe('purchase history: branch and organization isolation', () => {
+  let sibling: Branch;
+  let foreign: Branch;
+  let siblingMember: MemberPerson;
+  let foreignMember: MemberPerson;
+  let siblingConsultant: Person;
+  let foreignConsultant: Person;
+
+  beforeAll(async () => {
+    sibling = await seedBranchIn(b.orgId);
+    await owner`select app.seed_default_prices(${sibling.branchId}::uuid)`;
+    siblingConsultant = (await seedStaffActor(sibling, 'consultant', { write: true })) as Person;
+    siblingMember = (await seedMemberActor(sibling)) as MemberPerson;
+    await seedSale({ branch: sibling, staff: siblingConsultant.staffId!, memberId: siblingMember.memberId, soldOn: '2026-10-10' });
+    foreign = await seedBranch();
+    foreignConsultant = (await seedStaffActor(foreign, 'consultant', { write: true })) as Person;
+    foreignMember = (await seedMemberActor(foreign)) as MemberPerson;
+    await seedSale({ branch: foreign, staff: foreignConsultant.staffId!, memberId: foreignMember.memberId, soldOn: '2026-10-10' });
+  });
+
+  it('a consultant of branch A asking for a member of sibling branch B (same organization) gets NOT_FOUND', async () => {
+    const res = await history(consultant, 'consultant', siblingMember.memberId);
+    expectProblem(res, 404, 'NOT_FOUND');
+    expect(JSON.stringify(res.body)).not.toContain('2026-10-10');
+  });
+
+  it("the URL's branch B with branch A's acting context leaks nothing", async () => {
+    const res = await history(consultant, 'consultant', siblingMember.memberId, sibling);
+    expectProblem(res, 403, 'STAFF_GRANT_REQUIRED');
+    expect(JSON.stringify(res.body)).not.toContain('2026-10-10');
+    // and the same for a member of branch A under URL branch B
+    const mine = await newMember();
+    await seedSale({ memberId: mine.memberId, soldOn: '2026-10-11' });
+    const mixed = await history(consultant, 'consultant', mine.memberId, sibling);
+    expectProblem(mixed, 403, 'STAFF_GRANT_REQUIRED');
+  });
+
+  it('a consultant of another organization asking for a member of this one, and the reverse, gets NOT_FOUND', async () => {
+    const m = await newMember();
+    await seedSale({ memberId: m.memberId, soldOn: '2026-10-12' });
+    expectProblem(await history(foreignConsultant, 'consultant', m.memberId, foreign), 404, 'NOT_FOUND');
+    expectProblem(await history(consultant, 'consultant', foreignMember.memberId), 404, 'NOT_FOUND');
+  });
+
+  it("another organization's branch in the URL with this organization's actor leaks nothing", async () => {
+    const res = await history(consultant, 'consultant', foreignMember.memberId, foreign);
+    expectProblem(res, 403, 'STAFF_GRANT_REQUIRED');
+    expect(JSON.stringify(res.body)).not.toContain('2026-10-10');
+  });
+});
+
+describe('purchase history: the partner is hidden from a reader who may not see them', () => {
+  it('a trainer who never trained the unlinked partner sees the couples sale with partner null; a consultant still sees the partner', async () => {
+    const t = (await seedStaffActor(b, 'trainer', { write: true })) as Person;
+    await addProfile(b, t.staffId!, 'trainer');
+    const a = await newMember(trainerA);
+    const partner = await newMember(trainerA);
+    const link = await linkCouple(b, a.memberId, partner.memberId, manager.staffId!);
+    await seedSale({
+      kind: 'couples', size: 6, level: 1, priceMinor: 162000, soldOn: '2026-10-20', memberId: a.memberId,
+      credited: [a.memberId, partner.memberId], coupleId: link.coupleId,
+    });
+    const version = (await owner`select version::int as v from app.couples where id = ${link.coupleId}`)[0]!['v'] as number;
+    const unlinked = await callApi(app, b.branchId, manager, 'manager', 'POST', `couples/${link.coupleId}/unlink`, {
+      expected_version: version, reason: 'ended',
+    });
+    expect(unlinked.status, JSON.stringify(unlinked.body)).toBe(200);
+    // A moves from trainerA to t; the partner never has an appointment or assignment with t
+    await owner`update app.trainer_assignments set valid_until = now() - interval '1 minute' where member_id = ${a.memberId}`;
+    await owner`
+      insert into app.trainer_assignments
+        (organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_role)
+      values (${b.orgId}, ${b.branchId}, ${a.memberId}, ${t.staffId}, now() - interval '30 seconds', 'test assignment', 'manager')`;
+
+    const asTrainer = await history(t, 'trainer', a.memberId);
+    expect(asTrainer.status, JSON.stringify(asTrainer.body)).toBe(200);
+    expect(asTrainer.body['data']['sales']).toHaveLength(1);
+    expect(asTrainer.body['data']['sales'][0]).toMatchObject({ kind: 'couples', size: 6, partner: null });
+    expect(JSON.stringify(asTrainer.body)).not.toContain(partner.memberId);
+
+    const asConsultant = await history(consultant, 'consultant', a.memberId);
+    expect(asConsultant.status, JSON.stringify(asConsultant.body)).toBe(200);
+    expect(asConsultant.body['data']['sales'][0]['partner']).toMatchObject({
+      member_id: partner.memberId, display_name: await nameOf(partner.memberId),
+    });
+  });
 });
