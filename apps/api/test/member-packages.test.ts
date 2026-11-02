@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { seedMemberActor, seedStaffActor, seedPackage, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import { seedBranchIn, seedMemberActor, seedStaffActor, seedPackage, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { addWindow, assignTrainer, at, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
 import { linkViaRequest } from './support/couples.js';
+import { priceIdOf, retiredPriceIn, seedPricesIn } from './support/prices.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 14, Task 5: package entry, package expiry extension and the package and credit reads over HTTP, against the
@@ -11,19 +12,29 @@ import { testApp, tokenFor } from './support/harness.js';
 
 const { app, db } = testApp({ now: () => new Date('2027-01-03T06:00:00Z') });
 let w: BookingWorld;
+let chainAdmin: Actor;
+let P1: string; // personal 1x L1
+let P6: string; // personal 6x L1
+let P12L2: string; // personal 12x L2, 210000
+let C6: string; // couples 6x L1, 162000
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Res = { status: number; body: Json };
 
 beforeAll(async () => {
   w = await seedBookingWorld();
+  chainAdmin = await seedStaffActor(w.b, 'chain_admin', { write: true });
+  P1 = await priceIdOf(w.b.branchId, 'personal', 1, 1);
+  P6 = await priceIdOf(w.b.branchId, 'personal', 6, 1);
+  P12L2 = await priceIdOf(w.b.branchId, 'personal', 12, 2);
+  C6 = await priceIdOf(w.b.branchId, 'couples', 6, 1);
 }, 120_000);
 afterAll(async () => {
   await db.$client.end({ timeout: 1 });
 });
 
 async function send(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PATCH',
   actor: Actor,
   role: string,
   path: string,
@@ -55,15 +66,19 @@ const versionOf = async (memberId: string): Promise<number> =>
   (await owner`select version::int as v from app.member_records where id = ${memberId}`)[0]!['v'] as number;
 const createPackage = async (actor: Actor, role: string, memberId: string, body: Record<string, unknown>): Promise<Res> =>
   send('POST', actor, role, `members/${memberId}/packages`, body);
+const priceVersion = async (id: string): Promise<number> =>
+  (await owner`select version::int as v from app.package_prices where id = ${id}`)[0]!['v'] as number;
+/** The chain admin's price list writes: POST to the list (id null), POST `{id}/retire`, or PATCH `{id}`. */
+const priceCall = async (method: 'POST' | 'PATCH', idPath: string | null, body: Record<string, unknown>): Promise<Res> =>
+  send(method, chainAdmin, 'chain_admin', idPath === null ? 'price-list' : `price-list/${idPath}`, body);
 const extend = async (actor: Actor, role: string, memberId: string, pkg: string, body: Record<string, unknown>): Promise<Res> =>
   send('POST', actor, role, `members/${memberId}/packages/${pkg}/extend-expiry`, body);
 
 describe('create', () => {
-  it('a consultant enters 10 workouts at 15000 agorot with first_trainer for a member with no trainer', async () => {
+  it('a consultant sells personal 12x L2 from the list with first_trainer for a member with no trainer', async () => {
     const m = await newMember();
     const res = await createPackage(w.consultant, 'consultant', m.memberId, {
-      count: 10,
-      price_per_workout_minor: 15000,
+      price_id: P12L2,
       expires_on: '2027-06-30',
       first_trainer_staff_id: w.trainerA.staffId,
       expected_member_version: await versionOf(m.memberId),
@@ -73,26 +88,26 @@ describe('create', () => {
     const { package: p, member } = res.body['data'];
     expect(p).toMatchObject({
       member_id: m.memberId,
-      count: 10,
+      count: 12,
       used: 0,
-      remaining: 10,
+      remaining: 12,
       expires_on: '2027-06-30',
       expired_now: false,
-      price_per_workout_minor: 15000,
+      price_per_workout_minor: null,
     });
     expect(p['purchased_at']).toEqual(expect.any(String));
     expect(p['version']).toBeGreaterThanOrEqual(1);
     expect(member).toMatchObject({
       id: m.memberId,
       assigned_trainer: { staff_id: w.trainerA.staffId },
-      credit: { available: 10, expired_unused: 0 },
+      credit: { available: 12, expired_unused: 0 },
     });
 
     const ledger = await owner`
       select entry_kind, delta::int as delta, package_id::text as package_id, actor_role, actor_staff_id::text as staff
       from app.credit_ledger where member_id = ${m.memberId}`;
     expect(ledger).toHaveLength(1);
-    expect(ledger[0]).toMatchObject({ entry_kind: 'opening', delta: 10, package_id: p['id'], actor_role: 'consultant', staff: w.consultant.staffId });
+    expect(ledger[0]).toMatchObject({ entry_kind: 'opening', delta: 12, package_id: p['id'], actor_role: 'consultant', staff: w.consultant.staffId });
     const assignments = await owner`
       select trainer_staff_id::text as trainer, valid_until, actor_role from app.trainer_assignments where member_id = ${m.memberId}`;
     expect(assignments).toHaveLength(1);
@@ -102,20 +117,137 @@ describe('create', () => {
     expect(row?.['workout_history_state']).toBe('has_purchase');
     expect(member['version']).toBe(row?.['v']);
     const [pk] = await owner`
-      select entered_by_staff_id::text as staff, source, price_per_workout_minor from app.workout_packages where id = ${p['id']}`;
-    expect(pk).toMatchObject({ staff: w.consultant.staffId, source: 'consultant_entry', price_per_workout_minor: 15000 });
+      select entered_by_staff_id::text as staff, source, price_per_workout_minor, sale_id::text as sale_id
+      from app.workout_packages where id = ${p['id']}`;
+    expect(pk).toMatchObject({ staff: w.consultant.staffId, source: 'consultant_entry', price_per_workout_minor: null });
+    // the sale copies the list price and the Jerusalem date of the test clock (2027-01-03 08:00 local)
+    const sales = await owner`
+      select id::text as id, source, kind, size, level, price_minor::int as price_minor, price_id::text as price_id,
+             sold_on::text as sold_on, member_id::text as member_id, couple_id, sold_by_staff_id::text as staff
+      from app.package_sales where member_id = ${m.memberId}`;
+    expect(sales).toHaveLength(1);
+    expect(sales[0]).toMatchObject({
+      id: pk?.['sale_id'], source: 'sale', kind: 'personal', size: 12, level: 2, price_minor: 210000, price_id: P12L2,
+      sold_on: '2027-01-03', couple_id: null, staff: w.consultant.staffId,
+    });
     const audit = await owner`
       select action, subject_kind, actor_role, reason, after_redacted from app.audit_log where subject_id = ${p['id']}`;
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({ action: 'package.create', actor_role: 'consultant', reason: 'first purchase' });
-    expect(audit[0]?.['after_redacted']).toMatchObject({ count: 10, expires_on: '2027-06-30', price_per_workout_minor: 15000 });
+    const after = audit[0]?.['after_redacted'] as Json;
+    expect(after).toMatchObject({
+      expires_on: '2027-06-30', price_id: P12L2, price_minor: 210000, size: 12, level: 2, sale_id: pk?.['sale_id'],
+    });
+    expect(after).not.toHaveProperty('count');
+    expect(after).not.toHaveProperty('price_per_workout_minor');
+  });
+
+  it('a price changed after the sale leaves the sale at the price it sold for (Review Focus 3)', async () => {
+    const m = await newMember({ trainer: w.trainerA.staffId });
+    const res = await createPackage(w.consultant, 'consultant', m.memberId, { price_id: P12L2, expected_member_version: await versionOf(m.memberId) });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const saleRows = () => owner`select id::text as id, price_minor::int as price_minor, sold_on::text as sold_on from app.package_sales where member_id = ${m.memberId}`;
+    const before = await saleRows();
+    const edit = await priceCall('PATCH', P12L2, { price_minor: 230000, reason: 'new list', expected_version: await priceVersion(P12L2) });
+    expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+    try {
+      expect(await saleRows()).toEqual(before);
+      expect(before[0]).toMatchObject({ price_minor: 210000 });
+      // a new sale sells at the current list price; the body never carries a price
+      const m2 = await newMember({ trainer: w.trainerA.staffId });
+      const again = await createPackage(w.consultant, 'consultant', m2.memberId, { price_id: P12L2, expected_member_version: await versionOf(m2.memberId) });
+      expect(again.status, JSON.stringify(again.body)).toBe(201);
+      expect((await owner`select price_minor::int as p from app.package_sales where member_id = ${m2.memberId}`)[0]!['p']).toBe(230000);
+    } finally {
+      // restore the list for the other tests
+      const back = await priceCall('PATCH', P12L2, { price_minor: 210000, reason: 'restore', expected_version: await priceVersion(P12L2) });
+      expect(back.status, JSON.stringify(back.body)).toBe(200);
+    }
+  });
+
+  it('count with a price_id, or no price_id for a personal sale, is PACKAGE_INVALID with nothing written', async () => {
+    const m = await newMember({ trainer: w.trainerA.staffId });
+    const v = await versionOf(m.memberId);
+    for (const body of [
+      { price_id: P6, count: 6 },
+      { price_id: P6, price_per_workout_minor: 15000 },
+      { count: 6 },
+      { kind: 'personal', count: 6 },
+      { kind: 'couples', count: 6 },
+      { kind: 'counselling', price_id: P6 },
+      { kind: 'counselling' },
+      {},
+      // a kind that disagrees with the entry's kind
+      { kind: 'couples', price_id: P6 },
+      { kind: 'personal', price_id: C6 },
+    ]) {
+      expectProblem(await createPackage(w.consultant, 'consultant', m.memberId, { ...body, expected_member_version: v }), 400, 'PACKAGE_INVALID');
+    }
+    expect((await owner`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId}`)[0]!['n']).toBe(0);
+    expect((await owner`select count(*)::int as n from app.package_sales where member_id = ${m.memberId}`)[0]!['n']).toBe(0);
+  });
+
+  it('an unknown or other-branch price_id is PACKAGE_INVALID; a past expiry is judged before the lookup', async () => {
+    const m = await newMember({ trainer: w.trainerA.staffId });
+    const v = await versionOf(m.memberId);
+    expectProblem(await createPackage(w.consultant, 'consultant', m.memberId, { price_id: randomUUID(), expected_member_version: v }), 400, 'PACKAGE_INVALID');
+    const other = await seedBranchIn(w.b.orgId);
+    await seedPricesIn(other.branchId);
+    const foreign = await priceIdOf(other.branchId, 'personal', 6, 1);
+    expectProblem(await createPackage(w.consultant, 'consultant', m.memberId, { price_id: foreign, expected_member_version: v }), 400, 'PACKAGE_INVALID');
+    // a past expiry comes before the entry lookup: a retired entry with a past expiry is PACKAGE_INVALID, not PRICE_RETIRED
+    const retired = await retiredPriceIn(w.b.orgId, w.b.branchId);
+    expectProblem(await createPackage(w.consultant, 'consultant', m.memberId, { price_id: retired, expires_on: '2027-01-02', expected_member_version: v }), 400, 'PACKAGE_INVALID');
+  });
+
+  it('a retired entry is PRICE_RETIRED and writes no package, sale, ledger or audit row (Review Focus 4)', async () => {
+    const m = await newMember({ trainer: w.trainerA.staffId });
+    const v = await versionOf(m.memberId);
+    const retired = await retiredPriceIn(w.b.orgId, w.b.branchId);
+    expectProblem(await createPackage(w.consultant, 'consultant', m.memberId, { price_id: retired, expected_member_version: v }), 409, 'PRICE_RETIRED');
+    expect((await owner`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId}`)[0]!['n']).toBe(0);
+    expect((await owner`select count(*)::int as n from app.package_sales where member_id = ${m.memberId}`)[0]!['n']).toBe(0);
+    expect((await owner`select count(*)::int as n from app.credit_ledger where member_id = ${m.memberId}`)[0]!['n']).toBe(0);
+    expect((await owner`select count(*)::int as n from app.audit_log where action = 'package.create' and after_redacted->>'member_id' = ${m.memberId}`)[0]!['n']).toBe(0);
+    expect(await versionOf(m.memberId)).toBe(v);
+  });
+
+  it('a retired entry is refused before the member version and the trainer rules', async () => {
+    const m = await newMember();
+    const retired = await retiredPriceIn(w.b.orgId, w.b.branchId);
+    expectProblem(await createPackage(w.consultant, 'consultant', m.memberId, { price_id: retired, expected_member_version: 999 }), 409, 'PRICE_RETIRED');
+  });
+
+  it('retiring an entry after a sale leaves that sale, and selling the retired entry again is PRICE_RETIRED', async () => {
+    const m = await newMember({ trainer: w.trainerA.staffId });
+    const live = await priceCall('POST', null, { kind: 'personal', size: 6, level: 8, price_minor: 111000, reason: 'temp' });
+    expect(live.status, JSON.stringify(live.body)).toBe(201);
+    const id = live.body['data']['price_id'] as string;
+    const sold = await createPackage(w.consultant, 'consultant', m.memberId, { price_id: id, expected_member_version: await versionOf(m.memberId) });
+    expect(sold.status, JSON.stringify(sold.body)).toBe(201);
+    const retire = await priceCall('POST', `${id}/retire`, { reason: 'gone', expected_version: await priceVersion(id) });
+    expect(retire.status, JSON.stringify(retire.body)).toBe(200);
+    // the earlier sale is untouched; selling the retired entry again is refused
+    expect((await owner`select count(*)::int as n from app.package_sales where member_id = ${m.memberId}`)[0]!['n']).toBe(1);
+    expectProblem(await createPackage(w.consultant, 'consultant', m.memberId, { price_id: id, expected_member_version: await versionOf(m.memberId) }), 409, 'PRICE_RETIRED');
+  });
+
+  it('counselling with count still works and writes no sale', async () => {
+    const m = await newMember();
+    const res = await createPackage(w.receptionist, 'receptionist', m.memberId, {
+      kind: 'counselling', count: 5, expected_member_version: await versionOf(m.memberId),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']['package']).toMatchObject({ kind: 'counselling', count: 5 });
+    expect((await owner`select count(*)::int as n from app.package_sales where member_id = ${m.memberId}`)[0]!['n']).toBe(0);
+    expect((await owner`select sale_id from app.workout_packages where member_id = ${m.memberId}`)[0]!['sale_id']).toBeNull();
   });
 
   it('a member who already has a trainer needs no first_trainer_staff_id, and the trainer stays', async () => {
     const m = await newMember({ trainer: w.trainerA.staffId });
-    const res = await createPackage(w.manager, 'manager', m.memberId, { count: 5, expected_member_version: await versionOf(m.memberId) });
+    const res = await createPackage(w.manager, 'manager', m.memberId, { price_id: P6, expected_member_version: await versionOf(m.memberId) });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(res.body['data']['package']).toMatchObject({ count: 5, remaining: 5, expires_on: null, price_per_workout_minor: null });
+    expect(res.body['data']['package']).toMatchObject({ count: 6, remaining: 6, expires_on: null, price_per_workout_minor: null });
     expect(res.body['data']['member']['assigned_trainer']).toMatchObject({ staff_id: w.trainerA.staffId });
     const n = (await owner`select count(*)::int as n from app.trainer_assignments where member_id = ${m.memberId}`)[0]!['n'];
     expect(n).toBe(1);
@@ -124,7 +256,7 @@ describe('create', () => {
   it('no current trainer and no first_trainer_staff_id is TRAINER_NOT_ASSIGNED, with nothing written', async () => {
     const m = await newMember();
     expectProblem(
-      await createPackage(w.consultant, 'consultant', m.memberId, { count: 5, expected_member_version: await versionOf(m.memberId) }),
+      await createPackage(w.consultant, 'consultant', m.memberId, { price_id: P6, expected_member_version: await versionOf(m.memberId) }),
       422,
       'TRAINER_NOT_ASSIGNED',
     );
@@ -135,7 +267,7 @@ describe('create', () => {
   it('first_trainer_staff_id while a trainer is assigned is INVALID_REQUEST (field first_trainer_staff_id)', async () => {
     const m = await newMember({ trainer: w.trainerA.staffId });
     const res = await createPackage(w.consultant, 'consultant', m.memberId, {
-      count: 5,
+      price_id: P6,
       first_trainer_staff_id: w.trainerB.staffId,
       expected_member_version: await versionOf(m.memberId),
     });
@@ -148,7 +280,7 @@ describe('create', () => {
     const noProfile = (await seedStaffActor(w.b, 'trainer', { write: true })) as Actor & { staffId: string };
     const v = await versionOf(m.memberId);
     expectProblem(
-      await createPackage(w.consultant, 'consultant', m.memberId, { count: 5, first_trainer_staff_id: noProfile.staffId, expected_member_version: v }),
+      await createPackage(w.consultant, 'consultant', m.memberId, { price_id: P6, first_trainer_staff_id: noProfile.staffId, expected_member_version: v }),
       422,
       'PROVIDER_UNAVAILABLE',
     );
@@ -157,13 +289,13 @@ describe('create', () => {
       insert into app.provider_profiles (organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
       values (${w.b.orgId}, ${w.b.branchId}, ${disabled.staffId}, 'trainer', false, false)`;
     expectProblem(
-      await createPackage(w.consultant, 'consultant', m.memberId, { count: 5, first_trainer_staff_id: disabled.staffId, expected_member_version: v }),
+      await createPackage(w.consultant, 'consultant', m.memberId, { price_id: P6, first_trainer_staff_id: disabled.staffId, expected_member_version: v }),
       422,
       'PROVIDER_UNAVAILABLE',
     );
     // a staff member who is not a trainer at all (a receptionist) is no trainer either
     expectProblem(
-      await createPackage(w.consultant, 'consultant', m.memberId, { count: 5, first_trainer_staff_id: w.receptionist.staffId, expected_member_version: v }),
+      await createPackage(w.consultant, 'consultant', m.memberId, { price_id: P6, first_trainer_staff_id: w.receptionist.staffId, expected_member_version: v }),
       422,
       'PROVIDER_UNAVAILABLE',
     );
@@ -174,8 +306,8 @@ describe('create', () => {
   it('expires_on before today is PACKAGE_INVALID; today itself is accepted', async () => {
     const m = await newMember({ trainer: w.trainerA.staffId });
     const v = await versionOf(m.memberId);
-    expectProblem(await createPackage(w.manager, 'manager', m.memberId, { count: 5, expires_on: '2027-01-02', expected_member_version: v }), 400, 'PACKAGE_INVALID');
-    const ok = await createPackage(w.manager, 'manager', m.memberId, { count: 5, expires_on: '2027-01-03', expected_member_version: v });
+    expectProblem(await createPackage(w.manager, 'manager', m.memberId, { price_id: P6, expires_on: '2027-01-02', expected_member_version: v }), 400, 'PACKAGE_INVALID');
+    const ok = await createPackage(w.manager, 'manager', m.memberId, { price_id: P6, expires_on: '2027-01-03', expected_member_version: v });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     expect(ok.body['data']['package']).toMatchObject({ expires_on: '2027-01-03', expired_now: false });
   });
@@ -187,14 +319,14 @@ describe('create', () => {
       { count: 0, expected_member_version: v },
       { count: 501, expected_member_version: v },
       { count: 1.5, expected_member_version: v },
-      { count: 5, price_per_workout_minor: -1, expected_member_version: v },
-      { count: 5, price_per_workout_minor: 10000001, expected_member_version: v },
-      { count: 5, expires_on: '2027-02-30', expected_member_version: v },
-      { count: 5, expires_on: 'soon', expected_member_version: v },
-      { count: 5, expected_member_version: 0 },
-      { count: 5 },
-      { count: 5, expected_member_version: v, reason: '   ' },
-      { count: 5, expected_member_version: v, bogus: 1 },
+      { price_id: P6, price_per_workout_minor: -1, expected_member_version: v },
+      { price_id: P6, price_per_workout_minor: 10000001, expected_member_version: v },
+      { price_id: P6, expires_on: '2027-02-30', expected_member_version: v },
+      { price_id: P6, expires_on: 'soon', expected_member_version: v },
+      { price_id: P6, expected_member_version: 0 },
+      { price_id: P6 },
+      { price_id: P6, expected_member_version: v, reason: '   ' },
+      { price_id: P6, expected_member_version: v, bogus: 1 },
     ]) {
       expectProblem(await createPackage(w.manager, 'manager', m.memberId, bad), 400, 'INVALID_REQUEST');
     }
@@ -203,8 +335,8 @@ describe('create', () => {
   it('a stale expected_member_version is VERSION_CONFLICT', async () => {
     const m = await newMember({ trainer: w.trainerA.staffId });
     const v = await versionOf(m.memberId);
-    expect((await createPackage(w.manager, 'manager', m.memberId, { count: 1, expected_member_version: v })).status).toBe(201);
-    expectProblem(await createPackage(w.manager, 'manager', m.memberId, { count: 1, expected_member_version: v }), 409, 'VERSION_CONFLICT');
+    expect((await createPackage(w.manager, 'manager', m.memberId, { price_id: P1, expected_member_version: v })).status).toBe(201);
+    expectProblem(await createPackage(w.manager, 'manager', m.memberId, { price_id: P1, expected_member_version: v }), 409, 'VERSION_CONFLICT');
     const n = (await owner`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId}`)[0]!['n'];
     expect(n).toBe(1);
   });
@@ -212,19 +344,19 @@ describe('create', () => {
   it('a receptionist, a trainer and a member are refused; a manager succeeds; an inactive member may receive a package', async () => {
     const m = await newMember({ trainer: w.trainerA.staffId, active: false });
     const v = await versionOf(m.memberId);
-    expectProblem(await createPackage(w.receptionist, 'receptionist', m.memberId, { count: 5, expected_member_version: v }), 403, 'FORBIDDEN');
-    expectProblem(await createPackage(w.trainerA, 'trainer', m.memberId, { count: 5, expected_member_version: v }), 403, 'FORBIDDEN');
-    expect((await createPackage(m, 'member', m.memberId, { count: 5, expected_member_version: v })).status).toBe(403);
+    expectProblem(await createPackage(w.receptionist, 'receptionist', m.memberId, { price_id: P6, expected_member_version: v }), 403, 'FORBIDDEN');
+    expectProblem(await createPackage(w.trainerA, 'trainer', m.memberId, { price_id: P6, expected_member_version: v }), 403, 'FORBIDDEN');
+    expect((await createPackage(m, 'member', m.memberId, { price_id: P6, expected_member_version: v })).status).toBe(403);
     const none = (await owner`select count(*)::int as n from app.workout_packages where member_id = ${m.memberId}`)[0]!['n'];
     expect(none).toBe(0);
-    const res = await createPackage(w.manager, 'manager', m.memberId, { count: 5, expected_member_version: v });
+    const res = await createPackage(w.manager, 'manager', m.memberId, { price_id: P6, expected_member_version: v });
     expect(res.status, JSON.stringify(res.body)).toBe(201);
-    expect(res.body['data']['member']).toMatchObject({ active: false, bookable: false, credit: { available: 5 } });
+    expect(res.body['data']['member']).toMatchObject({ active: false, bookable: false, credit: { available: 6 } });
   });
 
   it('an unknown member is NOT_FOUND', async () => {
-    expectProblem(await createPackage(w.manager, 'manager', randomUUID(), { count: 5, expected_member_version: 1 }), 404, 'NOT_FOUND');
-    expectProblem(await send('POST', w.manager, 'manager', 'members/not-a-uuid/packages', { count: 5, expected_member_version: 1 }), 404, 'NOT_FOUND');
+    expectProblem(await createPackage(w.manager, 'manager', randomUUID(), { price_id: P6, expected_member_version: 1 }), 404, 'NOT_FOUND');
+    expectProblem(await send('POST', w.manager, 'manager', 'members/not-a-uuid/packages', { price_id: P6, expected_member_version: 1 }), 404, 'NOT_FOUND');
   });
 
   it('replaying one Idempotency-Key creates one package', async () => {
@@ -240,7 +372,7 @@ describe('create', () => {
           'content-type': 'application/json',
           'idempotency-key': key,
         },
-        body: JSON.stringify({ count: 4, expected_member_version: v }),
+        body: JSON.stringify({ price_id: P6, expected_member_version: v }),
       });
     const a = await go();
     const b = await go();
@@ -277,14 +409,14 @@ describe('create', () => {
         return { status: res.status, body: (await res.json()) as Json };
       };
       const [pkg, booked] = await Promise.all([
-        createPackage(w.manager, 'manager', m.memberId, { count: 5, expected_member_version: v }),
+        createPackage(w.manager, 'manager', m.memberId, { price_id: P6, expected_member_version: v }),
         book(),
       ]);
       expect([pkg.status, booked.status], JSON.stringify([pkg.body, booked.body])).toEqual([201, 201]);
       const [r] = await owner`
         select coalesce(sum(count), 0)::int as total, coalesce(sum(used), 0)::int as used
         from app.workout_packages where member_id = ${m.memberId}`;
-      expect(r).toMatchObject({ total: 8, used: 1 });
+      expect(r).toMatchObject({ total: 9, used: 1 });
     }
   });
 });
@@ -469,6 +601,12 @@ describe('reads', () => {
 // Plan 15, Task 4: couples packages (D205, D218, D222). A couples purchase is two rows, one per partner, equal in count,
 // price and expiry; the personal credit is untouched.
 describe('couples packages', () => {
+  let C1: string;
+  let C12: string;
+  beforeAll(async () => {
+    C1 = await priceIdOf(w.b.branchId, 'couples', 1, 1);
+    C12 = await priceIdOf(w.b.branchId, 'couples', 12, 1);
+  });
   const linkPair = async (a: MemberPerson, b: MemberPerson): Promise<Json> => {
     return (await linkViaRequest(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b)).couple;
   };
@@ -485,8 +623,7 @@ describe('couples packages', () => {
   const enter = async (a: MemberPerson, body: Record<string, unknown> = {}): Promise<Res> =>
     createPackage(w.consultant, 'consultant', a.memberId, {
       kind: 'couples',
-      count: 10,
-      price_per_workout_minor: 15000,
+      price_id: C6,
       expires_on: '2027-03-01',
       expected_member_version: await versionOf(a.memberId),
       ...body,
@@ -502,26 +639,61 @@ describe('couples packages', () => {
     expect(packages[0]).toMatchObject({
       member_id: a.memberId,
       kind: 'couples',
-      count: 10,
+      count: 6,
       used: 0,
-      remaining: 10,
+      remaining: 6,
       expires_on: '2027-03-01',
-      price_per_workout_minor: 15000,
+      price_per_workout_minor: null,
     });
-    expect(packages[1]).toMatchObject({ member_id: b.memberId, kind: 'couples', count: 10, expires_on: '2027-03-01', price_per_workout_minor: 15000 });
+    expect(packages[1]).toMatchObject({ member_id: b.memberId, kind: 'couples', count: 6, expires_on: '2027-03-01', price_per_workout_minor: null });
     expect(packages[0].couple_purchase_id).toEqual(expect.any(String));
     expect(packages[1].couple_purchase_id).toBe(packages[0].couple_purchase_id);
-    expect(member).toMatchObject({ id: a.memberId, couples_credit: { available: 10 }, credit: { available: 4 } });
+    expect(member).toMatchObject({ id: a.memberId, couples_credit: { available: 6 }, credit: { available: 4 } });
 
     for (const p of packages as Json[]) {
       const ledger = await owner`
         select entry_kind, delta::int as delta, member_id::text as member_id from app.credit_ledger where package_id = ${p['id']}`;
-      expect(ledger).toEqual([{ entry_kind: 'opening', delta: 10, member_id: p['member_id'] }]);
+      expect(ledger).toEqual([{ entry_kind: 'opening', delta: 6, member_id: p['member_id'] }]);
     }
-    expect(await card(a.memberId)).toMatchObject({ couples_credit: { available: 10 }, credit: { available: 4 } });
-    expect(await card(b.memberId)).toMatchObject({ couples_credit: { available: 10 }, credit: { available: 0 } });
+    expect(await card(a.memberId)).toMatchObject({ couples_credit: { available: 6 }, credit: { available: 4 } });
+    expect(await card(b.memberId)).toMatchObject({ couples_credit: { available: 6 }, credit: { available: 0 } });
     const audit = await owner`select count(*)::int as n from app.audit_log where action = 'package.create' and subject_id in (${packages[0].id}, ${packages[1].id})`;
     expect(audit[0]!['n']).toBe(2);
+  });
+
+  it('a couples entry sold with kind omitted creates the couples sale and both packages (the entry decides)', async () => {
+    const { a, b } = await newPair();
+    const res = await createPackage(w.consultant, 'consultant', a.memberId, {
+      price_id: C6, expected_member_version: await versionOf(a.memberId),
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const { packages } = res.body['data'];
+    expect(packages).toHaveLength(2);
+    expect(packages.map((p: Json) => [p['member_id'], p['kind'], p['count']])).toEqual([
+      [a.memberId, 'couples', 6],
+      [b.memberId, 'couples', 6],
+    ]);
+    const sales = await owner`
+      select id::text as id, kind, size, level, price_minor::int as price_minor, couple_id::text as couple_id,
+             member_id::text as member_id, sold_on::text as sold_on
+      from app.package_sales where member_id in (${a.memberId}, ${b.memberId})`;
+    expect(sales).toHaveLength(1);
+    expect(sales[0]).toMatchObject({ kind: 'couples', size: 6, level: 1, price_minor: 162000, member_id: a.memberId, sold_on: '2027-01-03' });
+    expect(sales[0]!['couple_id']).toEqual(expect.any(String));
+    const linked = await owner`select sale_id::text as sale_id, couple_purchase_id::text as purchase from app.workout_packages where id in (${packages[0].id}, ${packages[1].id})`;
+    expect(linked.map((r) => r['sale_id'])).toEqual([sales[0]!['id'], sales[0]!['id']]);
+    expect(linked[0]!['purchase']).toBe(linked[1]!['purchase']);
+    // a personal-kind body naming a couples entry is refused, as is the reverse
+    expectProblem(await createPackage(w.consultant, 'consultant', a.memberId, { kind: 'personal', price_id: C6, expected_member_version: await versionOf(a.memberId) }), 400, 'PACKAGE_INVALID');
+  });
+
+  it('a personal entry sold to a member of a couple stays a personal sale for that member alone', async () => {
+    const { a, b } = await newPair();
+    const res = await createPackage(w.consultant, 'consultant', a.memberId, { price_id: P6, expected_member_version: await versionOf(a.memberId) });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body['data']['package']).toMatchObject({ member_id: a.memberId, kind: 'personal', count: 6 });
+    expect((await owner`select count(*)::int as n from app.workout_packages where member_id = ${b.memberId}`)[0]!['n']).toBe(0);
+    expect((await owner`select couple_id from app.package_sales where member_id = ${a.memberId}`)[0]!['couple_id']).toBeNull();
   });
 
   it('the package list and the credit entries carry the kind and the purchase', async () => {
@@ -558,8 +730,8 @@ describe('couples packages', () => {
     const { a } = await newPair();
     const v = await versionOf(a.memberId);
     expectProblem(await enter(a, { expected_member_version: v + 5 }), 409, 'VERSION_CONFLICT');
-    expectProblem(await createPackage(w.receptionist, 'receptionist', a.memberId, { kind: 'couples', count: 2, expected_member_version: v }), 403, 'FORBIDDEN');
-    expectProblem(await createPackage(w.trainerA, 'trainer', a.memberId, { kind: 'couples', count: 2, expected_member_version: v }), 403, 'FORBIDDEN');
+    expectProblem(await createPackage(w.receptionist, 'receptionist', a.memberId, { kind: 'couples', price_id: C6, expected_member_version: v }), 403, 'FORBIDDEN');
+    expectProblem(await createPackage(w.trainerA, 'trainer', a.memberId, { kind: 'couples', price_id: C6, expected_member_version: v }), 403, 'FORBIDDEN');
     expect((await owner`select count(*)::int as n from app.workout_packages where member_id = ${a.memberId}`)[0]!['n']).toBe(0);
   });
 
@@ -601,7 +773,7 @@ describe('couples packages', () => {
 
   it('unlink then relink A with C (Review Focus 4): the leftover credit stays, a new purchase credits A and C, never B', async () => {
     const { a, b, couple } = await newPair();
-    const first = await enter(a, { count: 5 });
+    const first = await enter(a, { price_id: C1 });
     expect(first.status, JSON.stringify(first.body)).toBe(201);
     const unlinked = await send('POST', w.consultant, 'consultant', `couples/${couple['id']}/unlink`, {
       reason: 'they stopped training together',
@@ -609,20 +781,20 @@ describe('couples packages', () => {
     });
     expect(unlinked.status, JSON.stringify(unlinked.body)).toBe(200);
     // unlinked: the leftover credit is still on both cards, and a couples entry needs a partner
-    expect(await card(a.memberId)).toMatchObject({ couple_id: null, couples_credit: { available: 5 } });
-    expect(await card(b.memberId)).toMatchObject({ couple_id: null, couples_credit: { available: 5 } });
+    expect(await card(a.memberId)).toMatchObject({ couple_id: null, couples_credit: { available: 1 } });
+    expect(await card(b.memberId)).toMatchObject({ couple_id: null, couples_credit: { available: 1 } });
     expectProblem(await enter(a), 409, 'COUPLE_REQUIRED');
 
     const c = await newMember({ trainer: w.trainerA.staffId });
     await linkPair(a, c);
-    expect(await card(a.memberId)).toMatchObject({ partner: { member_id: c.memberId }, couples_credit: { available: 5 } });
-    const second = await enter(a, { count: 8 });
+    expect(await card(a.memberId)).toMatchObject({ partner: { member_id: c.memberId }, couples_credit: { available: 1 } });
+    const second = await enter(a, { price_id: C12 });
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     const [pa, pc] = second.body['data']['packages'] as Json[];
     expect([pa!['member_id'], pc!['member_id']]).toEqual([a.memberId, c.memberId]);
     expect(await card(a.memberId)).toMatchObject({ couples_credit: { available: 13 } });
-    expect(await card(c.memberId)).toMatchObject({ couples_credit: { available: 8 } });
-    expect(await card(b.memberId)).toMatchObject({ couples_credit: { available: 5 } });
+    expect(await card(c.memberId)).toMatchObject({ couples_credit: { available: 12 } });
+    expect(await card(b.memberId)).toMatchObject({ couples_credit: { available: 1 } });
     expect((await owner`select count(*)::int as n from app.workout_packages where member_id = ${b.memberId}`)[0]!['n']).toBe(1);
   });
 });

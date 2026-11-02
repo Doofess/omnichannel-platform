@@ -7,6 +7,8 @@ import { currentTrainer, loadMember, loadProfile, loadViewer, packageKindOf, pag
 import { requirePermission } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
+import { lockEntryForSale, type SaleEntry } from '../sales/prices.js';
+import { insertSale } from '../sales/sales.js';
 import { loadMemberView } from './project.js';
 
 // Package entry, expiry extension and the package and credit reads (plan 14, Task 5).
@@ -161,7 +163,16 @@ export async function createPackage(
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  requirePermission(actor.role, body.kind === 'counselling' ? 'packages.sell_counselling' : 'packages.sell');
+  const priced = body.price_id !== undefined;
+  requirePermission(actor.role, !priced && body.kind === 'counselling' ? 'packages.sell_counselling' : 'packages.sell');
+  // A personal or couples sale names a list entry and carries no count or per-workout price; counselling is the reverse.
+  if (priced) {
+    if (body.count !== undefined || body.price_per_workout_minor !== undefined || body.kind === 'counselling') {
+      throw new DomainError('PACKAGE_INVALID');
+    }
+  } else if (body.kind !== 'counselling' || body.count === undefined) {
+    throw new DomainError('PACKAGE_INVALID');
+  }
   // the expiry date itself still counts, so only an earlier date is refused
   if (body.expires_on !== undefined && Temporal.PlainDate.compare(Temporal.PlainDate.from(body.expires_on), today) < 0) {
     throw new DomainError('PACKAGE_INVALID');
@@ -169,8 +180,14 @@ export async function createPackage(
   const viewer = await loadViewer(tx, actor);
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   const staffId = viewer.staffId;
-  if (body.kind === 'couples') return createCouplesPackage(tx, actor, { org, branch, staffId }, memberId, body, operationId, today);
-  if (body.kind === 'counselling') return createCounsellingPackage(tx, actor, { org, branch, staffId }, memberId, body, operationId, today);
+  const who = { org, branch, staffId };
+  if (!priced) return createCounsellingPackage(tx, actor, who, memberId, body, operationId, today);
+
+  // The entry comes first (live, in this branch, FOR SHARE) and its own kind decides the path; a body kind that
+  // disagrees with it is refused.
+  const entry = await lockEntryForSale(tx, actor, body.price_id!);
+  if (body.kind !== undefined && body.kind !== entry.kind) throw new DomainError('PACKAGE_INVALID');
+  if (entry.kind === 'couples') return createCouplesPackage(tx, actor, who, memberId, body, entry, operationId, today);
 
   const version = await lockMember(tx, memberId);
   if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
@@ -188,19 +205,23 @@ export async function createPackage(
     throw new InvalidRequestError([{ field: 'first_trainer_staff_id', message: 'The member already has a trainer.' }]);
   }
 
+  // the sale row first; the package carries its sale_id from the INSERT (the guard refuses a later change)
+  const saleId = await insertSale(tx, {
+    org, branch, source: 'sale', kind: 'personal', size: entry.size, level: entry.level, priceMinor: entry.priceMinor,
+    priceId: entry.id, soldOn: today, memberId, coupleId: null, staffId, reason: null,
+  });
   const packageId = randomUUID();
   await tx.execute(sql`
     insert into app.workout_packages
       (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source, entered_by_staff_id,
-       price_per_workout_minor)
-    values (${packageId}::uuid, ${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${body.count}, 0,
-            ${body.expires_on ?? null}::date, now(), 'consultant_entry', ${staffId}::uuid,
-            ${body.price_per_workout_minor ?? null}::int)`);
+       price_per_workout_minor, sale_id)
+    values (${packageId}::uuid, ${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${entry.size}, 0,
+            ${body.expires_on ?? null}::date, now(), 'consultant_entry', ${staffId}::uuid, null, ${saleId}::uuid)`);
   await tx.execute(sql`
     insert into app.credit_ledger
       (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
        actor_role, actor_session_id, operation_id)
-    values (${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${packageId}::uuid, 'opening', ${body.count},
+    values (${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${packageId}::uuid, 'opening', ${entry.size},
             ${body.reason ?? 'package entry'}, app.ctx_account(), ${staffId}::uuid, app.ctx_role(), app.ctx_session(),
             ${operationId}::uuid)`);
   if (trainer === null) {
@@ -220,9 +241,12 @@ export async function createPackage(
     before: null,
     after: {
       member_id: memberId,
-      count: body.count,
+      price_id: entry.id,
+      price_minor: entry.priceMinor,
+      size: entry.size,
+      level: entry.level,
+      sale_id: saleId,
       expires_on: body.expires_on ?? null,
-      price_per_workout_minor: body.price_per_workout_minor ?? null,
       first_trainer_staff_id: trainer === null ? (body.first_trainer_staff_id ?? null) : null,
     },
     reason: body.reason ?? null,
@@ -250,6 +274,7 @@ async function createCounsellingPackage(
   if (body.first_trainer_staff_id !== undefined) {
     throw new InvalidRequestError([{ field: 'first_trainer_staff_id', message: 'A counselling entry takes no trainer.' }]);
   }
+  const count = body.count!; // createPackage refused a counselling entry without one
   const version = await lockMember(tx, memberId);
   if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
   // member_records_touch_version bumps the version on any update, so a retry with the old version is refused.
@@ -261,14 +286,14 @@ async function createCounsellingPackage(
     insert into app.workout_packages
       (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source, entered_by_staff_id,
        price_per_workout_minor, kind)
-    values (${packageId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${memberId}::uuid, ${body.count}, 0,
+    values (${packageId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${memberId}::uuid, ${count}, 0,
             ${body.expires_on ?? null}::date, now(), 'consultant_entry', ${who.staffId}::uuid,
             ${body.price_per_workout_minor ?? null}::int, 'counselling')`);
   await tx.execute(sql`
     insert into app.credit_ledger
       (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
        actor_role, actor_session_id, operation_id)
-    values (${who.org}::uuid, ${who.branch}::uuid, ${memberId}::uuid, ${packageId}::uuid, 'opening', ${body.count},
+    values (${who.org}::uuid, ${who.branch}::uuid, ${memberId}::uuid, ${packageId}::uuid, 'opening', ${count},
             ${body.reason ?? 'package entry'}, app.ctx_account(), ${who.staffId}::uuid, app.ctx_role(), app.ctx_session(),
             ${operationId}::uuid)`);
   await audit(tx, actor, {
@@ -278,7 +303,7 @@ async function createCounsellingPackage(
     after: {
       member_id: memberId,
       kind: 'counselling',
-      count: body.count,
+      count,
       expires_on: body.expires_on ?? null,
       price_per_workout_minor: body.price_per_workout_minor ?? null,
     },
@@ -292,9 +317,9 @@ async function createCounsellingPackage(
 }
 
 /**
- * A couples purchase (plan 15, D205): the same count, price and expiry credited to both partners of the member's live
- * couple, as two rows of one purchase. The member's own row comes first. The couple already has its trainer (D224), so a
- * first trainer is refused. The database's deferred check (app.check_couple_purchase) is the final guard on the pair.
+ * A couples sale (plan 15, D205; plan 31): one sale row at the list price of a couples entry, and the entry's size and the
+ * expiry credited to both partners of the member's live couple, as two rows of one purchase sharing the sale_id. The
+ * member's own row comes first. The couple already has its trainer (D224), so a first trainer is refused. The database's deferred check (app.check_couple_purchase) is the final guard on the pair.
  */
 async function createCouplesPackage(
   tx: Tx,
@@ -302,6 +327,7 @@ async function createCouplesPackage(
   who: { org: string; branch: string; staffId: string },
   memberId: string,
   body: CreatePackageBody,
+  entry: SaleEntry,
   operationId: string,
   today: Temporal.PlainDate,
 ): Promise<CreatePackageResult> {
@@ -318,6 +344,18 @@ async function createCouplesPackage(
   await lockPackagesOf(tx, [memberId, partnerId]);
   await lockAssignmentsOf(tx, [memberId, partnerId]);
 
+  const [lo, hi] = [memberId, partnerId].sort() as [string, string];
+  const couples = await tx.execute<{ id: string }>(sql`
+    select c.id::text as id from app.couples c
+    where c.member_a = ${lo}::uuid and c.member_b = ${hi}::uuid and c.unlinked_at is null`);
+  if (couples[0] === undefined) throw new DomainError('COUPLE_REQUIRED');
+  // the sale row first, then the two packages with its id (one sale per couple purchase, D300)
+  const saleId = await insertSale(tx, {
+    org: who.org, branch: who.branch, source: 'sale', kind: 'couples', size: entry.size, level: entry.level,
+    priceMinor: entry.priceMinor, priceId: entry.id, soldOn: today, memberId, coupleId: couples[0].id,
+    staffId: who.staffId, reason: null,
+  });
+
   const purchaseId = randomUUID();
   const packageIds: string[] = [];
   for (const owner of [memberId, partnerId]) {
@@ -326,15 +364,15 @@ async function createCouplesPackage(
     await tx.execute(sql`
       insert into app.workout_packages
         (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source, entered_by_staff_id,
-         price_per_workout_minor, kind, couple_purchase_id)
-      values (${packageId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${owner}::uuid, ${body.count}, 0,
+         price_per_workout_minor, kind, couple_purchase_id, sale_id)
+      values (${packageId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${owner}::uuid, ${entry.size}, 0,
               ${body.expires_on ?? null}::date, now(), 'consultant_entry', ${who.staffId}::uuid,
-              ${body.price_per_workout_minor ?? null}::int, 'couples', ${purchaseId}::uuid)`);
+              null, 'couples', ${purchaseId}::uuid, ${saleId}::uuid)`);
     await tx.execute(sql`
       insert into app.credit_ledger
         (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
          actor_role, actor_session_id, operation_id)
-      values (${who.org}::uuid, ${who.branch}::uuid, ${owner}::uuid, ${packageId}::uuid, 'opening', ${body.count},
+      values (${who.org}::uuid, ${who.branch}::uuid, ${owner}::uuid, ${packageId}::uuid, 'opening', ${entry.size},
               ${body.reason ?? 'package entry'}, app.ctx_account(), ${who.staffId}::uuid, app.ctx_role(), app.ctx_session(),
               ${operationId}::uuid)`);
     await audit(tx, actor, {
@@ -345,9 +383,12 @@ async function createCouplesPackage(
         member_id: owner,
         kind: 'couples',
         couple_purchase_id: purchaseId,
-        count: body.count,
+        price_id: entry.id,
+        price_minor: entry.priceMinor,
+        size: entry.size,
+        level: entry.level,
+        sale_id: saleId,
         expires_on: body.expires_on ?? null,
-        price_per_workout_minor: body.price_per_workout_minor ?? null,
       },
       reason: body.reason ?? null,
       operationId,

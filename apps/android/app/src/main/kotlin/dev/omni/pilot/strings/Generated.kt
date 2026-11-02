@@ -1912,6 +1912,8 @@ internal object ErrorsEn {
         "NOT_FOUND" to "Not found.",
         "CLIENT_NUMBER_TAKEN" to "This client number already belongs to another member.",
         "STAFF_PHONE_TAKEN" to "This number already belongs to another staff member.",
+        "PRICE_TAKEN" to "This price is already on the list.",
+        "PRICE_RETIRED" to "This entry was removed from the price list. Refresh and choose again.",
         "LAST_OWN_MANAGER_ROLE" to "You cannot remove your own last management role in this branch. Ask another manager to do it.",
         "PHONE_ALREADY_REGISTERED" to "This number is already registered.",
         "PHONE_ALREADY_BOUND" to "This number is already linked to another account.",
@@ -1957,11 +1959,11 @@ internal object ErrorsEn {
         "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
         "MEMBER_INACTIVE" to "The membership is inactive, so no new booking can be made. Please contact reception.",
         "TRAINER_NOT_ASSIGNED" to "You can only book with your assigned trainer.",
-        "PROVIDER_UNAVAILABLE" to "The provider is not available at this time.",
-        "PARTNER_NO_CREDIT" to "Your partner has no couples workout available for this date.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "PROVIDER_UNAVAILABLE" to "The provider is not available at this time.",
+        "PARTNER_NO_CREDIT" to "Your partner has no couples workout available for this date.",
         "NO_CREDIT" to "No workouts left. Please contact reception.",
         "PACKAGE_EXPIRED" to "The package has expired, so no new booking can be made.",
         "PARTNER_PACKAGE_EXPIRED" to "Your partner's couples package has expired, so no new couples workout can be booked.",
@@ -2021,6 +2023,8 @@ internal object ErrorsHe {
         "NOT_FOUND" to HeEntry.Plain("הפריט לא נמצא."),
         "CLIENT_NUMBER_TAKEN" to HeEntry.Plain("מספר הלקוח הזה כבר שייך ללקוח אחר."),
         "STAFF_PHONE_TAKEN" to HeEntry.Plain("המספר הזה כבר שייך לעובד אחר."),
+        "PRICE_TAKEN" to HeEntry.Plain("המחיר הזה כבר קיים במחירון."),
+        "PRICE_RETIRED" to HeEntry.Plain("הפריט הזה הוסר מהמחירון. יש לרענן ולבחור שוב."),
         "LAST_OWN_MANAGER_ROLE" to HeEntry.Forms("אי אפשר להסיר ממך את תפקיד ההנהלה האחרון שלך בסניף. בקש ממנהל אחר לעשות זאת.", "אי אפשר להסיר ממך את תפקיד ההנהלה האחרון שלך בסניף. בקשי ממנהל אחר לעשות זאת.", "אי אפשר להסיר ממך את תפקיד ההנהלה האחרון שלך בסניף. בקש/י ממנהל אחר לעשות זאת."),
         "PHONE_ALREADY_REGISTERED" to HeEntry.Plain("המספר הזה כבר רשום."),
         "PHONE_ALREADY_BOUND" to HeEntry.Plain("המספר הזה כבר מקושר לחשבון אחר."),
@@ -2066,11 +2070,11 @@ internal object ErrorsHe {
         "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן אי אפשר לקבוע אימון זוגי חדש."),
         "MEMBER_INACTIVE" to HeEntry.Forms("המנוי אינו פעיל, ולכן אי אפשר לקבוע אימון חדש. פנה לקבלה.", "המנוי אינו פעיל, ולכן אי אפשר לקבוע אימון חדש. פני לקבלה.", "המנוי אינו פעיל, ולכן אי אפשר לקבוע אימון חדש. פנה/י לקבלה."),
         "TRAINER_NOT_ASSIGNED" to HeEntry.Plain("אפשר לקבוע אימון רק עם המאמן שהוקצה לך."),
-        "PROVIDER_UNAVAILABLE" to HeEntry.Plain("אין זמינות במועד הזה. כדאי לבחור מועד אחר."),
-        "PARTNER_NO_CREDIT" to HeEntry.Plain("לבן/בת הזוג לא נשאר אימון זוגי בחבילה."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "PROVIDER_UNAVAILABLE" to HeEntry.Plain("אין זמינות במועד הזה. כדאי לבחור מועד אחר."),
+        "PARTNER_NO_CREDIT" to HeEntry.Plain("לבן/בת הזוג לא נשאר אימון זוגי בחבילה."),
         "NO_CREDIT" to HeEntry.Forms("לא נשארו אימונים בחבילה. פנה לקבלה.", "לא נשארו אימונים בחבילה. פני לקבלה.", "לא נשארו אימונים בחבילה. פנה/י לקבלה."),
         "PACKAGE_EXPIRED" to HeEntry.Plain("תוקף החבילה פג, ולכן אי אפשר לקבוע אימון חדש."),
         "PARTNER_PACKAGE_EXPIRED" to HeEntry.Plain("תוקף החבילה הזוגית של בן/בת הזוג פג, ולכן אי אפשר לקבוע אימון זוגי חדש."),

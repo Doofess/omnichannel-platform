@@ -54,6 +54,7 @@ import {
 } from '../../../tests/integration/db/support/fixtures.js';
 import { assignTrainer, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
 import { newUser, testApp, tokenFor } from './support/harness.js';
+import { priceIdOf } from './support/prices.js';
 
 // The contract package describes what the API sends and accepts. Here every in-scope route is called once on its
 // success path and its body is parsed with the STRICT form of the contract schema, so a field the server adds or
@@ -333,6 +334,7 @@ describe('member routes', () => {
     const base = `/branches/${b.branchId}/members/${m.memberId}`;
 
     expect(CreatePackageBody.safeParse({ count: 10, expected_member_version: 1 }).success).toBe(true);
+    expect(CreatePackageBody.safeParse({ price_id: randomUUID(), expected_member_version: 1 }).success).toBe(true);
     expect(CreatePackageBody.safeParse({ count: 0, expected_member_version: 1 }).success).toBe(false);
     expect(ExtendExpiryBody.safeParse({ expires_on: null, expected_version: 1, reason: 'x' }).success).toBe(true);
     expect(ExtendExpiryBody.safeParse({ expires_on: null, expected_version: 1 }).success).toBe(false);
@@ -343,19 +345,19 @@ describe('member routes', () => {
         'POST',
         `${base}/packages`,
         mgr,
-        { count: 10, expires_on: '2027-06-30', price_per_workout_minor: 15000, first_trainer_staff_id: trainer.staffId, expected_member_version: v, reason: 'first' },
+        { price_id: await priceIdOf(b.branchId, 'personal', 12, 2), expires_on: '2027-06-30', first_trainer_staff_id: trainer.staffId, expected_member_version: v, reason: 'first' },
         { role: 'manager' },
       ),
       201,
       Ok(z.object({ package: strict.package, member: strict.member }).strict()),
     );
-    expect(created.data.package).toMatchObject({ count: 10, remaining: 10, expires_on: '2027-06-30', price_per_workout_minor: 15000 });
+    expect(created.data.package).toMatchObject({ count: 12, remaining: 12, expires_on: '2027-06-30', price_per_workout_minor: null });
     const pkgId = created.data.package.id;
 
     const pkgs = await parsed(await send('GET', `${base}/packages`, mgr, undefined, { role: 'manager' }), 200, OkList(strict.package));
     expect(pkgs.data.map((p) => p.id)).toEqual([pkgId]);
     const credits = await parsed(await send('GET', `${base}/credits`, mgr, undefined, { role: 'manager' }), 200, OkList(strict.creditEntry));
-    expect(credits.data[0]).toMatchObject({ kind: 'opening', delta: 10, package_id: pkgId, actor: { role: 'manager' } });
+    expect(credits.data[0]).toMatchObject({ kind: 'opening', delta: 12, package_id: pkgId, actor: { role: 'manager' } });
     const own = await parsed(await send('GET', `${base}/credits`, await tokenFor(m), undefined, { role: 'member' }), 200, OkList(strict.creditEntry));
     expect(own.data[0]).not.toHaveProperty('reason');
     expect(own.data[0]).not.toHaveProperty('actor');

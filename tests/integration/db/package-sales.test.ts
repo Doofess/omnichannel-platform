@@ -144,7 +144,7 @@ async function trainerActor(b: Branch) {
   const actor = await seedStaffActor(b, 'trainer', { write: true });
   await owner`
     insert into app.provider_profiles (organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
-    values (${b.orgId}, ${b.branchId}, ${actor.staffId}, 'trainer', true, false)`;
+    values (${b.orgId}, ${b.branchId}, ${actor.staffId!}, 'trainer', true, false)`;
   return actor;
 }
 

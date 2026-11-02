@@ -169,14 +169,18 @@ export const UpdateClientNumberBody = z.strictObject({
 export type UpdateClientNumberBody = z.output<typeof UpdateClientNumberBody>;
 
 /**
- * Enter a purchased package (D101). `first_trainer_staff_id` is required exactly when the member has no current trainer.
- * A `couples` entry (plan 15) credits both partners of the member's couple with the same count, price and expiry; it
- * needs a partner and takes no first trainer. A `counselling` entry (plan 21) credits fitness counselling sessions to the
- * member alone; it takes no first trainer, and receptionists may enter it.
+ * Enter a purchased package (D101). A `personal` or `couples` entry is sold from the branch price list (plan 31): it names
+ * a `price_id`, takes no `count` or `price_per_workout_minor`, and the entry's own kind decides whether it is a personal
+ * or a couples sale (a `kind` that disagrees is refused). A couples sale credits both partners of the member's live couple
+ * with the entry's size and needs a partner. A `counselling` entry (plan 21) takes a `count` and no `price_id`, credits
+ * fitness counselling sessions to the member alone, and receptionists may enter it. `first_trainer_staff_id` is required
+ * exactly when a personal sale goes to a member with no current trainer. `count` stays optional so older clients compile;
+ * the server refuses it on a priced sale.
  */
 export const CreatePackageBody = z.strictObject({
   kind: PackageKindInput.optional(),
-  count: z.number().int().min(1).max(500),
+  price_id: z.guid().optional(),
+  count: z.number().int().min(1).max(500).optional(),
   expires_on: LOCAL_DATE.optional(),
   price_per_workout_minor: z.number().int().min(0).max(10_000_000).optional(),
   first_trainer_staff_id: z.guid().optional(),

@@ -150,7 +150,8 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     // only (plan 21, ruling 5): packages.sell_counselling is hers and packages.sell is not.
     if (!hasPermission(actor.role, 'packages.sell_counselling')) throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), CreatePackageBody);
-    requirePermission(actor.role, body.kind === 'counselling' ? 'packages.sell_counselling' : 'packages.sell');
+    // a sale from the price list is packages.sell; only a counselling entry without a price_id is the counselling grant
+    requirePermission(actor.role, body.price_id === undefined && body.kind === 'counselling' ? 'packages.sell_counselling' : 'packages.sell');
     return runIdempotent(c, 'package.create', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 201, data: await createPackage(tx, actor, id, body, operationId, today) };
