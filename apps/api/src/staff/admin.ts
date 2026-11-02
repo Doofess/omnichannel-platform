@@ -269,12 +269,14 @@ export async function changeStaffRoles(
   const current = await lockStaff(tx, staffId);
   await assertReach(tx, staffId, true);
 
+  if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
+
   const live = await liveRolesHere(tx, staffId);
   const toAdd = unique(body.add).filter((r) => !live.includes(r));
   const toRemove = unique(body.remove).filter((r) => live.includes(r));
+  // A remove entry the person does not hold is a no-op, so only the roles actually removed need the ceiling.
+  for (const role of toRemove) if (!mayGrant(staffRoleOf(actor), role)) throw new DomainError('ROLE_GRANT_FORBIDDEN');
   assertKeepsOwnManagerRole(staffId, who, live, [...live.filter((r) => !toRemove.includes(r)), ...toAdd]);
-  for (const role of body.remove) if (!mayGrant(staffRoleOf(actor), role)) throw new DomainError('ROLE_GRANT_FORBIDDEN');
-  if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
   if (toAdd.length === 0 && toRemove.length === 0) return loadRow(tx, staffId);
 
   const before = snapshot(await loadRow(tx, staffId));
@@ -310,10 +312,11 @@ export async function deactivateStaff(
   const current = await lockStaff(tx, staffId);
   await assertReach(tx, staffId, true);
 
+  if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
+
   const live = await liveRolesHere(tx, staffId);
   assertKeepsOwnManagerRole(staffId, who, live, []);
   for (const role of live) if (!mayGrant(staffRoleOf(actor), role)) throw new DomainError('ROLE_GRANT_FORBIDDEN');
-  if (current.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
 
   const before = snapshot(await loadRow(tx, staffId));
   if (live.length === 0) {

@@ -7709,7 +7709,11 @@
             "trainer",
             "consultant",
             "receptionist",
-            "manager"
+            "manager",
+            "vice_manager",
+            "fitness_manager",
+            "area_manager",
+            "chain_admin"
           ]
         }
       },

@@ -340,10 +340,32 @@ describe('POST /staff/{id}/roles', () => {
     expect(await liveRoles(sub.staffId!)).toEqual(['manager']);
   });
 
-  it('a manager removing their own only manager-family role gets LAST_OWN_MANAGER_ROLE', async () => {
+  it('a stale expected_version is VERSION_CONFLICT even when a remove entry is above the actor', async () => {
+    // The target is within reach (a trainer); the remove entry names a role above the actor that the target does not
+    // hold. Version comes before the per-role ceiling, and an unheld remove entry is never ROLE_GRANT_FORBIDDEN.
+    // (A target who outranks the actor is refused by the reach pre-check before the version check, by design.)
+    const person = await invitedTrainer();
+    expectProblem(
+      await rolesCall(vice, 'vice_manager', person['staff_id'], { add: [], remove: ['manager'], expected_version: person['version'] + 5 }),
+      409,
+      'VERSION_CONFLICT',
+    );
+    expect(await liveRoles(person['staff_id'])).toEqual(['trainer']);
+  });
+
+  it('removing a role the person does not hold is a no-op: 200, no version bump, no audit row', async () => {
+    const person = await invitedTrainer();
+    const res = await rolesCall(vice, 'vice_manager', person['staff_id'], { add: [], remove: ['manager'], expected_version: person['version'] });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']['version']).toBe(person['version']);
+    expect(await liveRoles(person['staff_id'])).toEqual(['trainer']);
+    expect((await auditRows(person['staff_id'])).map((r) => r['action'])).toEqual(['staff.create']);
+  });
+
+  it('the last manager-family role of the actor cannot be dropped: LAST_OWN_MANAGER_ROLE (a manager removing their own manager role meets the grant ceiling first)', async () => {
     const me = await seedStaffActor(w.b, 'manager', { write: true });
     const row = await staffRow(me.staffId!);
-    expectProblem(await rolesCall(me, 'manager', me.staffId!, { add: [], remove: ['manager'], expected_version: row['version'] }), 409, 'LAST_OWN_MANAGER_ROLE');
+    expectProblem(await rolesCall(me, 'manager', me.staffId!, { add: [], remove: ['manager'], expected_version: row['version'] }), 403, 'ROLE_GRANT_FORBIDDEN');
     expectProblem(await deactivate(me, 'manager', me.staffId!, { expected_version: row['version'] }), 409, 'LAST_OWN_MANAGER_ROLE');
     const vm = await seedStaffActor(w.b, 'vice_manager', { write: true });
     const vrow = await staffRow(vm.staffId!);

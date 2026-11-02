@@ -177,6 +177,16 @@ describe('bridge ipc', () => {
     expect(s.media.discard).toHaveBeenCalledTimes(1);
   });
 
+  it('lets the new staff roles through the upload role check and refuses an unknown one', async () => {
+    for (const role of ['vice_manager', 'chain_admin']) {
+      expect(await invoke(CHANNELS.mediaUpload, trusted, 'tok', 'staff_photo', role)).toEqual({ ok: true, data: { media_id: 'm1' } });
+      expect(s.media.upload).toHaveBeenLastCalledWith('tok', 'staff_photo', role);
+    }
+    s.media.upload.mockClear();
+    expect(await invoke(CHANNELS.mediaUpload, trusted, 'tok', 'staff_photo', 'admin')).toMatchObject({ ok: false, problem: { code: 'INVALID_REQUEST' } });
+    expect(s.media.upload).not.toHaveBeenCalled();
+  });
+
   it('answers the unread count from the inbox service', async () => {
     expect(await invoke(CHANNELS.inboxUnreadCount, trusted)).toEqual({ ok: true, data: 3 });
   });

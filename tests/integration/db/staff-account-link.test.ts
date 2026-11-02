@@ -158,6 +158,25 @@ describe('app.complete_phone_attach links invited staff (D306)', () => {
     expect(await linkedAudit(invited)).toHaveLength(0);
   });
 
+  it('a disabled row linked to another account is skipped: the new holder of the phone verifies it and the row is unchanged', async () => {
+    const [b1, b2] = [await seedBranch(), await seedBranch()];
+    const phone = randomPhone();
+    const old = await staffRow(b1, phone, 'disabled');
+    const invited = await staffRow(b2, phone);
+    const previous = await seedAccount();
+    await owner`update app.staff_members set account_id = ${previous} where id = ${old}`;
+    const before = await rowOf(old);
+    const b = await waitingActor();
+
+    await attach(b, phone);
+
+    expect(await phoneOf(b.accountId)).toBe(phone);
+    expect(await rowOf(old)).toEqual(before);
+    expect(before).toMatchObject({ state: 'disabled', account_id: previous });
+    expect(await linkedAudit(old)).toHaveLength(0);
+    expect(await rowOf(invited)).toMatchObject({ state: 'active', account_id: b.accountId });
+  });
+
   it('an account that already has a staff row in the organization gets STAFF_PHONE_TAKEN, not a unique violation', async () => {
     const b = await seedBranch();
     const phone = randomPhone();
@@ -227,6 +246,22 @@ describe('app.desk_request_approve links invited staff (D306, D203)', () => {
     await attach(a, phone);
     expect((await rowOf(r3)).account_id).toBe(a.accountId);
     expect((await rowOf(r4)).account_id).toBe(a.accountId);
+  });
+
+  it('a disabled row linked to another account does not block desk approval and is left unchanged', async () => {
+    const b = await seedBranch();
+    const w = await world(b);
+    const old = await staffRow(b, w.phone, 'disabled');
+    const previous = await seedAccount();
+    await owner`update app.staff_members set account_id = ${previous} where id = ${old}`;
+    const before = await rowOf(old);
+
+    await approve(b, w.desk, w.requestId, w.memberId);
+
+    expect(await phoneOf(w.waiting.accountId)).toBe(w.phone);
+    expect(await rowOf(old)).toEqual(before);
+    expect(before).toMatchObject({ state: 'disabled', account_id: previous });
+    expect(await linkedAudit(old)).toHaveLength(0);
   });
 
   it('an account already linked to another staff row of the organization is STAFF_PHONE_TAKEN: nothing is verified, the request stays open', async () => {
