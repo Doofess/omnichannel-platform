@@ -1314,3 +1314,23 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** open the PR for `feat/roles-permissions` (it includes `chore/retire-expo` if #50 is not yet merged), then plan 31 (price list, sales, free-workout grants, purchase history).
 
 **Branch/commit state:** `feat/roles-permissions`, worktree `C:/dev/omni-wt-roles`; committed with this entry (`docs: plan 30 roles, permissions and numbers`); not pushed yet, PR next.
+
+## 2026-11-02 — Claude: plan 30 review fix wave
+
+**Changed files:**
+- `supabase/migrations/20261101000700_review_fixes.sql`, `tests/integration/db/staff-account-link.test.ts`: a disabled (recycled-phone) staff row no longer blocks linking by verified phone (review finding #1).
+- `apps/desktop/src/main/ipc.ts`, `apps/desktop/src/main/media-upload.ts` (+ tests): the main-process role lists include the four new manager roles (#2).
+- `packages/api-contract/src/openapi/build.ts`, `openapi.json` (+ test): the `x-acting-role` enum lists every acting role (#3).
+- `apps/api/src/http/problem.ts` (+ test): `STAFF_NUMBER_FIXED` is an internal guard answered as `INTERNAL_ERROR` (#7).
+- `apps/api/src/staff/admin.ts`, `apps/api/test/staff-admin.test.ts`: change-roles and deactivate check reach first, then `expected_version`, then the grant ceiling only for roles the person actually holds; a `remove` entry they do not hold is a no-op (#8).
+- `docs/API.md` (staff notes) and `docs/pilot/DATA_MODEL_AND_API.md` (`ROLE_GRANT_FORBIDDEN` row) describe that order.
+
+**Source and status of decisions:** the fixes follow the `/code-review high` findings on the branch. Two Claude rulings: a manager removing their own `manager` role is now 403 `ROLE_GRANT_FORBIDDEN` (the ceiling comes before the last-own-manager-role check), and a vice manager removing their own role is still 409 `LAST_OWN_MANAGER_ROLE`. One test was corrected: its target outranked the actor, so the reach check refused it before the version check; it now uses a trainer target with an unheld `remove: ['manager']`. Acknowledged, not fixed: #4 client `role === 'manager'` gates (plans 34/35; vice manager series edit is 400 until then); #5 override on `cancel_no_charge` (plan 32 removes it, D303); #6 desk approval refused whole when invited staff outrank the approver (ruling stands; the WhatsApp code path remains); #9 cosmetic; #10 coarse `credit_ledger`/`credit_overrides` manager-family arm (plan 32).
+
+**Verification (local, after `db:reset` with the new migration):** db Test Files 56 passed (56), Tests 1073 passed (1073). api Tests 1 failed | 1376 passed | 6 skipped (1383), the failure being the test corrected above; after the correction `staff-admin.test.ts` 45 passed (45). domain 517 passed (517). desktop 585 passed (585). hooks tests 212, fail 0. typecheck exit 0; `openapi:check` exit 0; Kotlin models and strings current. `android-gate.sh`: 857 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+
+**Unresolved questions:** Hebrew review of the plan 30 strings (role labels; `CLIENT_NUMBER_INVALID`, `CLIENT_NUMBER_TAKEN`, `ROLE_GRANT_FORBIDDEN`, `STAFF_PHONE_TAKEN`, `LAST_OWN_MANAGER_ROLE` texts), as listed in the previous entry.
+
+**Next action:** human Hebrew review, then merge the PR; plan 31.
+
+**Branch/commit state:** `feat/roles-permissions` (worktree `C:/dev/omni-wt-roles`), level with `origin/main`; pushed with this entry, PR against `main`.

@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 13984,
-      "sha256": "e8fecd4162aefe19d9582387e424770913799d2c56f4c4519429be87f4902b70"
+      "bytes": 14146,
+      "sha256": "732f2b7ed31c0ead6d093f0c219731594881fbeeaefe62824d47ac6b842dd0d1"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 210585,
-      "sha256": "f3bd1b8d4e876787cd652b39a68baf4917c34a10aecea1e597971ea434a15d55"
+      "bytes": 210669,
+      "sha256": "2ea97094ea94fc318a2db5dda11d504d1a7afd7075a5965a9056668ac416add2"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 214044,
-      "sha256": "163959996cd33b9acba915dc5038421412f88aaa091aa1ede3117a1d9feee831"
+      "bytes": 216999,
+      "sha256": "4c61dac7d72a44962f3a9f792dc0c76da3a73adbccadf1581f0a7d3e47e9504b"
     },
     {
       "path": "FILE_MANIFEST.json",
