@@ -176,8 +176,9 @@ describe('credit entries never reference a consultant meeting', () => {
     const w = await world();
     const meetingId = await bookConsultantMeeting(owner, w.b, meetingArgs(w, '10:00'));
     const opId = await seedOperation(w.b);
+    // as the owner: app_api no longer writes overrides (plan 32, D303), the trigger still guards the old rows
     await expectRule(
-      asApi(ctxOf(w.b, w.actor), async (tx) => {
+      owner.begin(async (tx) => {
         const overrideId = await insertOverride(tx, w, meetingId);
         await overrideConsumeEntry(tx, w, overrideId, meetingId, opId);
       }),
@@ -244,8 +245,8 @@ describe('override_consume names the appointment of its override', () => {
       const overrideId = await insertOverride(tx, w, a); // the override belongs to A ...
       await overrideConsumeEntry(tx, w, overrideId, b, opB); // ... but its debit funds B
     };
+    // owner only: app_api no longer writes overrides (plan 32, D303)
     await expectRule(owner.begin(run), 'LEDGER_MISMATCH');
-    await expectRule(asApi(ctxOf(w.b, w.actor), run), 'LEDGER_MISMATCH');
   });
 
   it('override_for_a_meeting_cannot_fund_a_session', async () => {
@@ -258,14 +259,13 @@ describe('override_consume names the appointment of its override', () => {
       await overrideConsumeEntry(tx, w, overrideId, b, opId);
     };
     await expectRule(owner.begin(run), 'LEDGER_MISMATCH');
-    await expectRule(asApi(ctxOf(w.b, w.actor), run), 'LEDGER_MISMATCH');
   });
 
   it('an_override_funds_its_own_appointment', async () => {
     const w = await world();
     const opId = await seedOperation(w.b);
     await expect(
-      asApi(ctxOf(w.b, w.actor), async (tx) => {
+      owner.begin(async (tx) => {
         const a = await insertSession(tx, w, '10:00');
         const overrideId = await insertOverride(tx, w, a);
         await overrideConsumeEntry(tx, w, overrideId, a, opId);

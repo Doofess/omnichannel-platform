@@ -964,7 +964,7 @@ describe('standing series columns', () => {
 // Plan 15, Task 6: a couples session can mix a package-funded side and an override-funded side, and the actor's one
 // "give the workout back" choice can be false while the override is still reversed (D142).
 describe('cancelling a couples session (ledger returns)', () => {
-  /** Cancels as the trainer with the given choice, then writes the given reversal for `member` inside the same transaction. */
+  /** Cancels (as a manager for a package return, as the trainer otherwise) with the given choice, then writes the given reversal for `member` inside the same transaction. */
   async function cancelAndReverse(
     w: World,
     appointmentId: string,
@@ -977,7 +977,9 @@ describe('cancelling a couples session (ledger returns)', () => {
       from app.credit_ledger where appointment_id = ${appointmentId} and member_id = ${member}
         and entry_kind in ('consume', 'override_consume')`;
     const operationId = await seedOperation(w.b);
-    await asApi(ctxOf(w.b, w.trainer), async (tx) => {
+    // a package return is written by a manager since plan 32 (credits.cancel_no_charge); an override_return stays the trainer's
+    const writer = kind === 'return' ? await seedStaffActor(w.b, 'manager', { write: true }) : w.trainer;
+    await asApi(ctxOf(w.b, writer), async (tx) => {
       await tx`
         update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
           cancel_return_credit = ${cancelReturnCredit} where id = ${appointmentId}`;
