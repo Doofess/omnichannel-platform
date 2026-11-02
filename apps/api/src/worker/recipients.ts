@@ -35,6 +35,8 @@ export async function resolveRecipient(
   tx: Tx,
   who: { memberId: string } | { staffId: string },
   branchId: string,
+  /** `grantOptional`: a staff member counts while their record is active, with or without a live grant (D314). */
+  opts: { grantOptional?: boolean } = {},
 ): Promise<Recipient | null> {
   if ('memberId' in who) {
     const rows = await tx.execute<Row>(sql`
@@ -65,8 +67,9 @@ export async function resolveRecipient(
     from app.staff_members s
     left join app.app_accounts a on a.id = s.account_id
     where s.id = ${who.staffId}::uuid and s.state = 'active'
-      and exists (select 1 from app.staff_role_grants g
-                  where g.staff_id = s.id and g.branch_id = ${branchId}::uuid and g.revoked_at is null)`);
+      and (${opts.grantOptional === true}::boolean
+           or exists (select 1 from app.staff_role_grants g
+                      where g.staff_id = s.id and g.branch_id = ${branchId}::uuid and g.revoked_at is null))`);
   const r = rows[0];
   if (r === undefined) return null;
   return {

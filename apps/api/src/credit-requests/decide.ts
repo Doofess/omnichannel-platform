@@ -14,7 +14,7 @@ import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
 import { lockMember } from '../members/packages.js';
 import { applyFreeWorkout } from '../sales/free-workout.js';
-import { auditCreditRequest } from './create.js';
+import { auditCreditRequest, emitCreditRequestEvent } from './create.js';
 import { loadCreditRequest } from './list.js';
 
 // Deciding credit requests (plan 32, Task 4; D291, D303, D311-D314). A decider approves or rejects an open request; the
@@ -109,6 +109,16 @@ async function close(
     returning id::text as id`);
   if (done[0] === undefined) throw new DomainError('REQUEST_CLOSED');
 }
+
+/** Tells the requester the decision (D314: also once they lost the role). The notice itself is the worker's. */
+const emitDecided = (tx: Tx, actor: ActorContext, row: Peek, state: 'approved' | 'rejected', note: string | undefined) =>
+  emitCreditRequestEvent(tx, actor, row.id, 'decided', {
+    kind: row.kind,
+    state,
+    member_id: row.member_id,
+    requested_by_staff_id: row.requested_by,
+    note: note?.trim() || null,
+  });
 
 // ------------------------------------------------------------------------------------------------------ approve
 
@@ -214,6 +224,7 @@ export async function approveCreditRequest(
     after = { kind: row.kind, state: 'approved', appointment_id: row.appointment_id, returned_member_ids: returned };
   }
   await auditCreditRequest(tx, actor, id, 'credit_request_approved', { state: 'open' }, after, body.note?.trim() || null, operationId);
+  await emitDecided(tx, actor, row, 'approved', body.note);
   return loadCreditRequest(tx, id);
 }
 
@@ -240,6 +251,7 @@ export async function rejectCreditRequest(
     body.note?.trim() || null,
     operationId,
   );
+  await emitDecided(tx, actor, row, 'rejected', body.note);
   return loadCreditRequest(tx, id);
 }
 

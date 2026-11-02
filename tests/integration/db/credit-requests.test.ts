@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
-import { asApi, expectRule, expectSqlState, owner, type ApiContext } from './support/db.js';
+import { asApi, expectRule, expectSqlState, owner, withWorker, type ApiContext } from './support/db.js';
 import {
   assignTrainer,
   bookTrainerSession,
@@ -1148,5 +1148,63 @@ describe('credit_requests: hardening', () => {
       ),
       'FORBIDDEN',
     );
+  });
+});
+
+// Plan 32, Task 5: the outbox insert policy admits credit_request events for staff whose acting role holds the matching
+// permission (a request permission for `created`, a decide permission for `decided`), as pending rows of the branch only.
+describe('credit request outbox events', () => {
+  const insertEvent = (
+    b: Branch,
+    eventKind: string,
+    over: { state?: string; aggregateKind?: string; branch?: Branch } = {},
+  ) => (tx: Tx) => tx`
+    insert into app.outbox_events
+      (organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+       payload, dedup_key, occurred_at, available_at, state)
+    values (${(over.branch ?? b).orgId}, ${(over.branch ?? b).branchId}, ${over.aggregateKind ?? 'credit_request'},
+            ${randomUUID()}, 1, ${eventKind}, 1, '{}'::jsonb, ${'dedup-' + randomUUID()}, now(), now(), ${over.state ?? 'pending'})`;
+
+  it('created is admitted for a role holding a request permission', async () => {
+    const b = await seedBranch();
+    for (const role of ['trainer', 'consultant', 'receptionist'] as const) {
+      const actor = await staffOf(b, role);
+      await dry(b, actor, async (tx) => {
+        await insertEvent(b, 'credit_request.created')(tx);
+      });
+    }
+    // a decider that holds no request permission is no requester
+    await expectSqlState(dry(b, await staffOf(b, 'manager'), insertEvent(b, 'credit_request.created')), '42501');
+  });
+
+  it('decided is admitted for a role holding a decide permission, refused for the others', async () => {
+    const b = await seedBranch();
+    for (const role of ['manager', 'vice_manager', 'fitness_manager'] as const) {
+      const actor = await staffOf(b, role);
+      await dry(b, actor, async (tx) => {
+        await insertEvent(b, 'credit_request.decided')(tx);
+      });
+    }
+    for (const role of ['trainer', 'consultant', 'receptionist'] as const) {
+      const actor = await staffOf(b, role);
+      await expectSqlState(dry(b, actor, insertEvent(b, 'credit_request.decided')), '42501');
+    }
+  });
+
+  it('a member, another aggregate, another event kind, a non-pending row and another branch are refused', async () => {
+    const b = await seedBranch();
+    const other = await seedBranchIn(b.orgId);
+    const trainer = await staffOf(b, 'trainer');
+    const member = await seedMemberActor(b);
+    await expectSqlState(dry(b, member, insertEvent(b, 'credit_request.created')), '42501');
+    await expectSqlState(dry(b, trainer, insertEvent(b, 'credit_request.created', { aggregateKind: 'couple_request' })), '42501');
+    await expectSqlState(dry(b, trainer, insertEvent(b, 'credit_request.withdrawn')), '42501');
+    await expectSqlState(dry(b, trainer, insertEvent(b, 'credit_request.created', { state: 'processed' })), '42501');
+    await expectSqlState(dry(b, trainer, insertEvent(b, 'credit_request.created', { branch: other })), '42501');
+  });
+
+  it('the worker reads role_permissions', async () => {
+    const rows = await withWorker((tx) => tx`select count(*)::int as n from app.role_permissions where permission = 'requests.decide_no_charge'`);
+    expect(rows[0]!['n']).toBeGreaterThan(0);
   });
 });

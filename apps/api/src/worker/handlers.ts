@@ -130,7 +130,7 @@ async function subjectNames(
 }
 
 type To = { memberId: string } | { staffId: string };
-type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member' | 'couple' | 'couple_request'; id: string };
+type Target = { kind: 'appointment' | 'period' | 'standing_series' | 'member' | 'couple' | 'couple_request' | 'credit_request'; id: string };
 
 /**
  * One inbox row (`on conflict do nothing`: a replayed event writes it once). `not_before` is the processing instant. No row
@@ -143,8 +143,9 @@ async function put<K extends TemplateKey>(
   args: TemplateArgs[K],
   category: 'appointment' | 'credit' | 'availability' | 'standing' | 'assignment' | 'couple',
   target: Target,
+  opts: { grantOptional?: boolean } = {},
 ): Promise<void> {
-  if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId))) return;
+  if (!mayReceive(await resolveRecipient(ctx.tx, to, ctx.event.branchId, opts))) return;
   const member = 'memberId' in to ? to.memberId : null;
   const staff = 'staffId' in to ? to.staffId : null;
   await ctx.tx.execute(sql`
@@ -671,6 +672,67 @@ const coupleLinked: Handler = async (ctx) => {
   await put(ctx, { staffId }, 'couple_link_done', { member_a_name: a.displayName, member_b_name: b.displayName }, 'couple', target);
 };
 
+const REQUEST_KINDS = ['free_workout', 'no_charge_cancel'] as const;
+const requestKind = (v: unknown): (typeof REQUEST_KINDS)[number] => {
+  if (v === 'free_workout' || v === 'no_charge_cancel') return v;
+  throw new WorkerError('PAYLOAD_INVALID', 'kind');
+};
+
+/**
+ * credit_request.created (plan 32, D311-D314): every active staff member of the branch whose live grant's role may decide
+ * the request's kind hears of it, once however many such roles they hold; never the requester, never another branch.
+ */
+const creditRequestCreated: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const kind = requestKind(event.payload['kind']);
+  const requesterId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
+  const permission = kind === 'free_workout' ? 'requests.decide_free_workout' : 'requests.decide_no_charge';
+  const member = await resolveRecipient(tx, { memberId: str(event.payload['member_id'], 'member_id') }, event.branchId);
+  if (member === null) return;
+  const requesterName = await staffName(tx, requesterId);
+  const deciders = await tx.execute<{ id: string }>(sql`
+    select s.id::text as id
+    from app.staff_members s
+    where s.organization_id = ${event.organizationId}::uuid and s.state = 'active' and s.id <> ${requesterId}::uuid
+      and exists (select 1 from app.staff_role_grants g
+                  join app.role_permissions rp on rp.role = g.role and rp.permission = ${permission}
+                  where g.staff_id = s.id and g.branch_id = ${event.branchId}::uuid and g.revoked_at is null)
+    order by s.id`);
+  const target: Target = { kind: 'credit_request', id: str(event.payload['request_id'], 'request_id') };
+  for (const d of deciders) {
+    if (kind === 'free_workout') {
+      await put(ctx, { staffId: d.id }, 'credit_request_free_workout', { member_name: member.displayName, requester_name: requesterName }, 'credit', target);
+    } else {
+      await put(
+        ctx,
+        { staffId: d.id },
+        'credit_request_no_charge',
+        { member_name: member.displayName, requester_name: requesterName, starts_at: instant(event.payload['starts_at'], 'starts_at') },
+        'credit',
+        target,
+      );
+    }
+  }
+};
+
+/**
+ * credit_request.decided: the requester hears the outcome, also after losing the role they filed it in (D314), while their
+ * staff record is active.
+ */
+const creditRequestDecided: Handler = async (ctx) => {
+  const { tx, event } = ctx;
+  const kind = requestKind(event.payload['kind']);
+  const state = event.payload['state'];
+  if (state !== 'approved' && state !== 'rejected') throw new WorkerError('PAYLOAD_INVALID', 'state');
+  const member = await resolveRecipient(tx, { memberId: str(event.payload['member_id'], 'member_id') }, event.branchId);
+  if (member === null) return;
+  const note = event.payload['note'];
+  const args = { member_name: member.displayName, request_kind: kind, note: typeof note === 'string' ? note : null };
+  const target: Target = { kind: 'credit_request', id: str(event.payload['request_id'], 'request_id') };
+  const to = { staffId: str(event.payload['requested_by_staff_id'], 'requested_by_staff_id') };
+  await put(ctx, to, state === 'approved' ? 'credit_request_approved' : 'credit_request_rejected', args, 'credit', target, { grantOptional: true });
+};
+
 export const HANDLERS: Handlers = {
   'appointment.created': created,
   'appointment.moved': changed,
@@ -687,4 +749,6 @@ export const HANDLERS: Handlers = {
   'couple_request.created': coupleRequestCreated,
   'couple_request.declined': coupleRequestDeclined,
   'couple.unlinked': coupleRecorded,
+  'credit_request.created': creditRequestCreated,
+  'credit_request.decided': creditRequestDecided,
 };

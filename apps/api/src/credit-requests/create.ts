@@ -1,8 +1,31 @@
 import type { FreeWorkoutRequestBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { loadViewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
+
+/**
+ * The outbox event of one step of a request (D311-D314), in the caller's transaction, so the notice is written exactly when
+ * the step commits. The worker writes the inbox rows from the payload alone. No RETURNING: the outbox is not readable by the
+ * API role.
+ */
+export async function emitCreditRequestEvent(
+  tx: Tx,
+  actor: ActorContext,
+  requestId: string,
+  step: 'created' | 'decided',
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await tx.execute(sql`
+    insert into app.outbox_events
+      (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version,
+       payload, dedup_key, occurred_at, available_at)
+    values (${randomUUID()}::uuid, ${actor.orgId}::uuid, ${actor.branchId}::uuid, 'credit_request', ${requestId}::uuid,
+            ${step === 'created' ? 1 : 2}::bigint, ${`credit_request.${step}`}, 1,
+            ${JSON.stringify({ request_id: requestId, ...payload })}::text::jsonb,
+            ${`credit_request.${step}:${requestId}`}, now(), now())`);
+}
 
 /**
  * Files a no-charge cancel request for an appointment that was just cancelled keeping its credit (D311): the request
@@ -20,13 +43,14 @@ export async function insertNoChargeRequest(
   const orgId = actor.orgId;
   const branchId = actor.branchId;
   const trimmed = reason.trim();
-  const inserted = await tx.execute<{ id: string }>(sql`
+  const inserted = await tx.execute<{ id: string; staff: string }>(sql`
     insert into app.credit_requests
       (organization_id, branch_id, kind, member_id, couple_id, appointment_id, requested_by_staff_id, requested_role, reason)
     values (${orgId}::uuid, ${branchId}::uuid, 'no_charge_cancel', ${appointment.member_id}::uuid,
             ${appointment.couple_id}::uuid, ${appointment.id}::uuid, app.actor_staff_id(), app.ctx_role(), ${trimmed})
-    returning id::text as id`);
+    returning id::text as id, requested_by_staff_id::text as staff`);
   const id = inserted[0]!.id;
+  const staff = inserted[0]!.staff;
   await auditCreditRequest(
     tx,
     actor,
@@ -43,6 +67,14 @@ export async function insertNoChargeRequest(
     trimmed,
     operationId,
   );
+  const starts = await tx.execute<{ starts_at: string }>(sql`
+    select to_char(starts_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as starts_at from app.appointments where id = ${appointment.id}::uuid`);
+  await emitCreditRequestEvent(tx, actor, id, 'created', {
+    kind: 'no_charge_cancel',
+    member_id: appointment.member_id,
+    requested_by_staff_id: staff,
+    starts_at: starts[0]?.starts_at ?? null,
+  });
   return id;
 }
 
@@ -79,13 +111,14 @@ export async function insertFreeWorkoutRequest(
   operationId: string,
 ): Promise<string> {
   const trimmed = reason.trim();
-  const inserted = await tx.execute<{ id: string }>(sql`
+  const inserted = await tx.execute<{ id: string; staff: string }>(sql`
     insert into app.credit_requests
       (organization_id, branch_id, kind, member_id, couple_id, workout_kind, requested_by_staff_id, requested_role, reason)
     values (${actor.orgId}::uuid, ${actor.branchId}::uuid, 'free_workout', ${request.memberId}::uuid,
             ${request.coupleId}::uuid, ${request.workoutKind}, app.actor_staff_id(), app.ctx_role(), ${trimmed})
-    returning id::text as id`);
+    returning id::text as id, requested_by_staff_id::text as staff`);
   const id = inserted[0]!.id;
+  const staff = inserted[0]!.staff;
   await auditCreditRequest(
     tx,
     actor,
@@ -102,6 +135,11 @@ export async function insertFreeWorkoutRequest(
     trimmed,
     operationId,
   );
+  await emitCreditRequestEvent(tx, actor, id, 'created', {
+    kind: 'free_workout',
+    member_id: request.memberId,
+    requested_by_staff_id: staff,
+  });
   return id;
 }
 

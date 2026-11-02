@@ -15,6 +15,7 @@ export type Form = 'masculine' | 'feminine' | 'slash';
 export type Locale = { language: Language; form: Form };
 export type Copy = { title: string; body: string };
 export type { AppointmentKind };
+export type CreditRequestKind = 'free_workout' | 'no_charge_cancel';
 export type CreditOutcome = 'returned' | 'kept' | 'override_reversed' | 'none';
 
 /** Map an account/profile `form_of_address` to a copy form. Null, unknown or prefer_not_to_say give 'slash' (D152). */
@@ -108,6 +109,14 @@ export type TemplateArgs = {
   couple_linked: { partner_name: string };
   /** Requesting-staff-facing: both members confirmed and are now linked. */
   couple_link_done: { member_a_name: string; member_b_name: string };
+  /** Decider-facing: `requester_name` asks for a free workout for `member_name`. */
+  credit_request_free_workout: { member_name: string; requester_name: string };
+  /** Decider-facing: `requester_name` cancelled `member_name`'s workout at `starts_at` keeping the credit and asks to return it. */
+  credit_request_no_charge: { member_name: string; requester_name: string; starts_at: Temporal.Instant };
+  /** Requester-facing: the request was approved. `note` is the decider's note, null when there is none. */
+  credit_request_approved: { member_name: string; request_kind: CreditRequestKind; note: string | null };
+  /** Requester-facing: the request was rejected. */
+  credit_request_rejected: { member_name: string; request_kind: CreditRequestKind; note: string | null };
 };
 
 export type TemplateKey = keyof TemplateArgs;
@@ -140,6 +149,10 @@ export const TEMPLATE_KEYS = [
   'couple_link_declined',
   'couple_linked',
   'couple_link_done',
+  'credit_request_free_workout',
+  'credit_request_no_charge',
+  'credit_request_approved',
+  'credit_request_rejected',
 ] as const satisfies readonly TemplateKey[];
 
 // --- formatting -----------------------------------------------------------------------------
@@ -245,7 +258,7 @@ const creditEn = (a: Kind & { credit_outcome: CreditOutcome }): string => (meeti
 
 // --- argument validation --------------------------------------------------------------------
 
-type ArgKind = 'string' | 'skip_reason' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind' | 'form';
+type ArgKind = 'string' | 'skip_reason' | 'instant' | 'number' | 'credit_outcome' | 'appointment_kind' | 'form' | 'request_kind' | 'note';
 type Schema<A> = { [P in keyof A]-?: ArgKind };
 
 function checkArg(kind: ArgKind, v: unknown): boolean {
@@ -264,6 +277,10 @@ function checkArg(kind: ArgKind, v: unknown): boolean {
       return typeof v === 'string' && (STANDING_SKIP_REASONS as readonly string[]).includes(v);
     case 'form':
       return typeof v === 'string' && Object.hasOwn(OTHER_TRAINER_HE, v);
+    case 'request_kind':
+      return v === 'free_workout' || v === 'no_charge_cancel';
+    case 'note':
+      return v === null || typeof v === 'string';
   }
 }
 
@@ -287,6 +304,12 @@ function allForms<A>(f: (a: A) => Copy): Record<Form, (a: A) => Copy> {
 /** Closing sentence of trainee_reassigned_from_you (D124). */
 const STAY_HE = 'אימונים שכבר נקבעו איתך נשארים עד שישונו.';
 const STAY_MEETINGS_HE = 'פגישות שכבר נקבעו איתך נשארות עד שישונו.';
+
+const REQUEST_KIND_HE: Record<CreditRequestKind, string> = { free_workout: 'אימון חינם', no_charge_cancel: 'החזרת אימון שבוטל' };
+const REQUEST_KIND_EN: Record<CreditRequestKind, string> = { free_workout: 'free workout', no_charge_cancel: 'workout return' };
+/** The decider's note as a closing sentence, nothing when there is none. */
+const noteHe = (n: string | null) => (n === null || n.trim() === '' ? '' : ` הערה: ${n.trim()}`);
+const noteEn = (n: string | null) => (n === null || n.trim() === '' ? '' : ` Note: ${n.trim()}`);
 
 const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
   appointment_booked_by_staff: {
@@ -701,6 +724,58 @@ const MESSAGES: { [K in TemplateKey]: Entry<TemplateArgs[K]> } = {
     en: (a) => ({
       title: 'Link completed',
       body: `Both members confirmed. ${a.member_a_name} and ${a.member_b_name} are now linked for couples workouts.`,
+    }),
+  },
+
+  credit_request_free_workout: {
+    args: { member_name: 'string', requester_name: 'string' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'בקשה לאימון חינם',
+      body: `התקבלה בקשה מ${a.requester_name} לאימון חינם עבור ${a.member_name}. אפשר לאשר או לדחות.`,
+    })),
+    en: (a) => ({
+      title: 'Free workout request',
+      body: `${a.requester_name} asked for a free workout for ${a.member_name}. You can approve or reject it.`,
+    }),
+  },
+
+  credit_request_no_charge: {
+    args: { member_name: 'string', requester_name: 'string', starts_at: 'instant' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'בקשה להחזרת אימון',
+      body: `התקבלה בקשה מ${a.requester_name} להחזיר את האימון של ${a.member_name} ב-${dtHe(a.starts_at)}, שבוטל בלי להחזיר אותו. אפשר לאשר או לדחות.`,
+    })),
+    en: (a) => ({
+      title: 'Workout return request',
+      body: `${a.requester_name} asked to return ${a.member_name}'s workout on ${dtEn(a.starts_at)}, which was cancelled without returning it. You can approve or reject it.`,
+    }),
+  },
+
+  credit_request_approved: {
+    args: { member_name: 'string', request_kind: 'request_kind', note: 'note' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'הבקשה אושרה',
+      body: `הבקשה ל${REQUEST_KIND_HE[a.request_kind]} עבור ${a.member_name} אושרה.${noteHe(a.note)}`,
+    })),
+    en: (a) => ({
+      title: 'Request approved',
+      body: `Your ${REQUEST_KIND_EN[a.request_kind]} request for ${a.member_name} was approved.${noteEn(a.note)}`,
+    }),
+  },
+
+  credit_request_rejected: {
+    args: { member_name: 'string', request_kind: 'request_kind', note: 'note' },
+    agreement: 'reader',
+    he: allForms((a) => ({
+      title: 'הבקשה נדחתה',
+      body: `הבקשה ל${REQUEST_KIND_HE[a.request_kind]} עבור ${a.member_name} נדחתה.${noteHe(a.note)}`,
+    })),
+    en: (a) => ({
+      title: 'Request rejected',
+      body: `Your ${REQUEST_KIND_EN[a.request_kind]} request for ${a.member_name} was rejected.${noteEn(a.note)}`,
     }),
   },
 };
