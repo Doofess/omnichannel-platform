@@ -38,9 +38,9 @@ class AppointmentDetailScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun show(role: ActingRole, canOpen: Boolean = true) {
+    private fun show(role: ActingRole, canOpen: Boolean = true, me: dev.omni.pilot.api.model.Me = MemberFixtures.me) {
         val vm = AppointmentDetailViewModel(
-            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "a1",
+            fake.api, ActingContext(fake.api, "b1", role, me), "a1",
             external = { url -> opened += url; canOpen },
             scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
         )
@@ -96,9 +96,17 @@ class AppointmentDetailScreenTest {
         assertFalse(exists("cancel-return-credit"))
     }
 
-    @Test fun `the return switch shows for a funded workout and a reason is required`() {
+    @Test fun `the return switch is hidden for a workout when the role lacks the no-charge permission`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""")))
         show(ActingRole.manager)
+        rule.onNodeWithTag("cancel-open").performClick()
+        rule.waitUntil(5_000) { exists("cancel-dialog") }
+        assertFalse(exists("cancel-return-credit"))
+    }
+
+    @Test fun `the return switch shows for a funded workout and a reason is required`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""")))
+        show(ActingRole.manager, me = MemberFixtures.meAllowing(ActingRole.manager, "credits.cancel_no_charge"))
         rule.onNodeWithTag("cancel-open").performClick()
         rule.waitUntil(5_000) { exists("cancel-dialog") }
         assertTrue(exists("cancel-return-credit"))

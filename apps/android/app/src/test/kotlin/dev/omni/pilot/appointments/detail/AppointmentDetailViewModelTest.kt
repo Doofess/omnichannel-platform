@@ -42,8 +42,9 @@ class AppointmentDetailViewModelTest {
         role: ActingRole = ActingRole.manager,
         canOpen: Boolean = true,
         keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator(),
+        me: dev.omni.pilot.api.model.Me = MemberFixtures.me,
     ) = AppointmentDetailViewModel(
-        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), "a1",
+        fake.api, ActingContext(fake.api, "b1", role, me), "a1",
         external = { url -> opened += url; canOpen },
         scope = CoroutineScope(Dispatchers.Unconfined),
         newKey = { keys.next() },
@@ -128,10 +129,12 @@ class AppointmentDetailViewModelTest {
         assertEquals("VERSION_CONFLICT", model.state.value.error)
     }
 
+    private val noCharge = MemberFixtures.meAllowing(ActingRole.manager, "credits.cancel_no_charge")
+
     @Test fun `cancel sends version, confirmed and reason`() = runBlocking {
         fake.on("GET", PATH, Answer.ok(appt(version = 3)))
         fake.on("POST", cancel, Answer.ok(appt(version = 4, status = "cancelled", actions = "[]", cancelReason = "sick")))
-        val vm = vm()
+        val vm = vm(me = noCharge)
         vm.load()
         val event = async(start = CoroutineStart.UNDISPATCHED) { AppointmentChanges.events.first() }
         vm.openCancel()
@@ -157,12 +160,51 @@ class AppointmentDetailViewModelTest {
         assertTrue(vm.extras.value.cancel!!.reasonMissing)
     }
 
-    @Test fun `a manager-override session sends no return_credit`() = runBlocking {
-        fake.on("GET", PATH, Answer.ok(appt(credit = """{"source":"manager_override","returned":false}""")))
+    @Test fun `a workout cancelled by a role without the no-charge permission sends return_credit false`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm(role = ActingRole.trainer, me = MemberFixtures.meAllowing(ActingRole.trainer, "credits.request_no_charge"))
+        vm.load()
+        assertFalse("no choice is offered", loaded(vm).appt.canReturnCredit(vm.noChargeCancel))
+        vm.openCancel()
+        vm.cancel("sick", true)
+        val body = fake.requestsTo("POST", cancel).single().body
+        assertTrue(body, """"return_credit":false""" in body)
+    }
+
+    @Test fun `a missing role_permissions list is no permission`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
         fake.on("POST", cancel, Answer.ok(appt(status = "cancelled", actions = "[]")))
         val vm = vm()
         vm.load()
-        assertFalse(loaded(vm).appt.canReturnCredit())
+        assertFalse(vm.noChargeCancel)
+        vm.openCancel()
+        vm.cancel("sick", true)
+        assertTrue(""""return_credit":false""" in fake.requestsTo("POST", cancel).single().body)
+    }
+
+    @Test fun `a permission held by another role does not count`() = runBlocking {
+        val vm = vm(role = ActingRole.trainer, me = MemberFixtures.meAllowing(ActingRole.manager, "credits.cancel_no_charge"))
+        assertFalse(vm.noChargeCancel)
+    }
+
+    @Test fun `a consultant meeting keeps its choice without the permission`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(kind = "consultant")))
+        fake.on("POST", cancel, Answer.ok(appt(kind = "consultant", status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        assertTrue(loaded(vm).appt.canReturnCredit(vm.noChargeCancel))
+        vm.openCancel()
+        vm.cancel("sick", true)
+        assertTrue(""""return_credit":true""" in fake.requestsTo("POST", cancel).single().body)
+    }
+
+    @Test fun `a manager-override session sends no return_credit`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(credit = """{"source":"manager_override","returned":false}""")))
+        fake.on("POST", cancel, Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm(me = noCharge)
+        vm.load()
+        assertFalse(loaded(vm).appt.canReturnCredit(vm.noChargeCancel))
         vm.openCancel()
         vm.cancel("no show", true)
         val body = fake.requestsTo("POST", cancel).single().body

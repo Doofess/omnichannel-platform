@@ -37,6 +37,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 @Composable
 fun CancelDialog(
     appt: Appointment,
+    noChargeCancel: Boolean,
     form: CancelForm,
     onReason: (String) -> Unit,
     onReturnCredit: (Boolean) -> Unit,
@@ -55,7 +56,7 @@ fun CancelDialog(
                 error = if (form.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
                 modifier = Modifier.testTag("cancel-reason"),
             )
-            if (appt.canReturnCredit()) {
+            if (appt.canReturnCredit(noChargeCancel)) {
                 val label = str(if (appt.provider.kind == AppointmentProviderKind.CONSULTANT) K.APPOINTMENTS_RETURN_COUNSELLING else K.APPOINTMENTS_RETURN_CREDIT)
                 Row(
                     Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)

@@ -227,36 +227,28 @@ class BookingViewModelTest {
         assertEquals("a9", vm.state.value.done?.id)
     }
 
-    @Test fun `a manager at zero credit is offered the override and sends the reason`() = runBlocking {
+    @Test fun `a manager at zero credit sees NO_CREDIT and no override`() = runBlocking {
         program()
-        // With member_id the server leaves out every time the unfunded member cannot pay; the provider's own times remain.
-        fake.on("GET", availability) { r ->
-            if ("member_id" in r.query) Answer.ok(MemberFixtures.availability(emptyList(), bookable = false, reasons = listOf("NO_CREDIT")))
-            else Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10))))
-        }
-        fake.on("POST", book, Answer.problem(409, "NO_CREDIT"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        // With member_id the server leaves out every time the unfunded member cannot pay; there is no override to fall back on.
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(emptyList(), bookable = false, reasons = listOf("NO_CREDIT"))))
         val vm = vm()
         vm.load()
         vm.pickMember(member(credit = 0))
-        val asked = fake.requestsTo("GET", availability).map { query(it.query) }
-        assertEquals("m1", asked[1]["member_id"])
-        assertFalse("the manager then reads the provider's free time", asked[2].containsKey("member_id"))
-        assertEquals(listOf(mon9, mon10), vm.state.value.starts.getValue(monday).map { it.starts_at })
-        vm.choose(vm.state.value.starts.getValue(monday).first())
-        vm.openConfirm()
+        assertEquals("one read, with the member", "m1", fake.requestsTo("GET", availability).map { query(it.query) }.last()["member_id"])
+        assertTrue("the manager is not shown the provider's free time", vm.state.value.starts.isEmpty())
+        assertEquals(listOf("NO_CREDIT"), vm.state.value.notices)
+        assertTrue(fake.requestsTo("POST", book).isEmpty())
+    }
+
+    @Test fun `a book body never carries credit_override`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "NO_CREDIT"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
         vm.confirm()
-        assertEquals(ConfirmStep.Override, vm.state.value.confirm)
-        assertFalse("the first send has no override", "credit_override" in fake.requestsTo("POST", book).single().body)
-        // A reason is required: 1 to 500 characters, trimmed.
-        vm.setOverrideReason("   ")
-        vm.confirmOverride()
-        assertTrue(vm.state.value.reasonMissing)
-        assertEquals(1, fake.requestsTo("POST", book).size)
-        vm.setOverrideReason("  comp for the delay  ")
-        vm.confirmOverride()
-        val sent = fake.requestsTo("POST", book)[1].body
-        assertTrue(sent, """"credit_override":{"reason":"comp for the delay"}""" in sent)
-        assertEquals("a9", vm.state.value.done?.id)
+        assertEquals("NO_CREDIT", vm.state.value.error)
+        assertEquals("no override window for a manager", ConfirmStep.Summary, vm.state.value.confirm)
+        vm.confirm()
+        fake.requestsTo("POST", book).forEach { assertFalse(it.body, "credit_override" in it.body) }
     }
 
     @Test fun `a trainer at zero credit sees NO_CREDIT and no override`() = runBlocking {
@@ -267,13 +259,11 @@ class BookingViewModelTest {
         vm.pickMember(member(credit = 0))
         assertEquals("the zero-credit line is NO_CREDIT's message", listOf("NO_CREDIT"), vm.state.value.notices)
         assertNotNull(Strings.errorMessage("NO_CREDIT", StringContext(Lang.he, Form.slash)))
-        assertFalse(vm.state.value.canOverride)
         vm.choose(vm.state.value.starts.getValue(monday).first())
         vm.openConfirm()
         vm.confirm()
         assertEquals("NO_CREDIT", vm.state.value.error)
         assertEquals("no override window for a trainer", ConfirmStep.Summary, vm.state.value.confirm)
-        assertFalse(vm.state.value.canOverride)
         assertNull(vm.state.value.done)
     }
 
@@ -340,23 +330,6 @@ class BookingViewModelTest {
         assertTrue("overlap_confirmation" !in bodies[0])
         assertTrue("tok-1" in bodies[1] && "tok-1" in bodies[2])
         assertEquals("a9", vm.state.value.done?.id)
-    }
-
-    @Test fun `a changed override reason is a new booking with a new key`() = runBlocking {
-        program()
-        fake.on("POST", book, Answer.problem(409, "NO_CREDIT"), Answer.NetworkFailure, Answer.NetworkFailure, Answer.ok(MemberFixtures.appointment("a9", mon9)))
-        val vm = ready(vm())
-        vm.confirm()
-        vm.setOverrideReason("late")
-        vm.confirmOverride()
-        vm.confirmOverride()
-        vm.setOverrideReason("late again")
-        vm.confirmOverride()
-        val keys = postKeys()
-        assertEquals(4, keys.size)
-        assertEquals("a network retry of the same reason", keys[1], keys[2])
-        assertNotEquals(keys[0], keys[1])
-        assertNotEquals("another reason is another booking", keys[2], keys[3])
     }
 
     @Test fun `a double tap books once`() = runBlocking {
@@ -538,23 +511,7 @@ class BookingViewModelTest {
         assertFalse(body, "partner" in body || "m2" in body)
     }
 
-    @Test fun `PARTNER_NO_CREDIT offers a manager the override`() = runBlocking {
-        program()
-        fake.on("POST", book, Answer.problem(409, "PARTNER_NO_CREDIT"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
-        val vm = vm()
-        vm.load()
-        vm.setType("t3")
-        ready(vm, member(partner = "Eli", couplesCredit = 2))
-        vm.confirm()
-        assertEquals(ConfirmStep.Override, vm.state.value.confirm)
-        assertEquals("PARTNER_NO_CREDIT", vm.state.value.error)
-        vm.setOverrideReason("goodwill")
-        vm.confirmOverride()
-        assertEquals("a9", vm.state.value.done?.id)
-        assertTrue(""""credit_override"""" in fake.requestsTo("POST", book).last().body)
-    }
-
-    @Test fun `PARTNER_NO_CREDIT is only an error for a trainer`() = runBlocking {
+    @Test fun `PARTNER_NO_CREDIT is only an error, for a trainer or a manager`() = runBlocking {
         program()
         fake.on("POST", book, Answer.problem(409, "PARTNER_NO_CREDIT"))
         val vm = vm(role = ActingRole.trainer)

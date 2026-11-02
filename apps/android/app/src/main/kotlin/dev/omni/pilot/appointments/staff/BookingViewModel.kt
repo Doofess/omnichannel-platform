@@ -15,7 +15,6 @@ import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.api.model.BookBody
-import dev.omni.pilot.api.model.BookBodyCreditOverride
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.api.model.MemberCredit
 import dev.omni.pilot.api.model.OfferedStart
@@ -60,27 +59,19 @@ sealed interface ConfirmStep {
 
     /** A counselling meeting with a consultant other than the member's regular [name]. */
     data class OtherConsultant(val name: String) : ConfirmStep
-
-    /** A manager books without taking a session from the package: a reason is asked for. */
-    data object Override : ConfirmStep
 }
 
 /** The time was taken, or is no longer offered (Review Focus 2): the choice goes and the times are read again. */
 private val SLOT_GONE = setOf("SLOT_GONE", "SLOT_UNAVAILABLE", "OUTSIDE_AVAILABILITY", "PROVIDER_UNAVAILABLE")
 
-/** A manager may book these without taking a session from the package; an expired package blocks everyone (D115, D138). */
-private val FUNDING = setOf("NO_CREDIT", "PARTNER_NO_CREDIT")
 private const val OVERLAP = "MEMBER_OVERLAP_CONFIRMATION_REQUIRED"
 private const val OTHER_CONSULTANT = "CONSULTANT_CONFIRMATION_REQUIRED"
-
-/** The longest override reason the server takes. */
-const val OVERRIDE_REASON_MAX = 500
 
 /**
  * What the staff booking form shows. [types] are the types this role may book on [provider]'s calendar; [providers] the
  * calendars it may book on. [starts] are the server's offered starts of the week on show ([shown]) by local day, [day] the
  * selected one and [chosen] the picked start. [reasons] are the availability answer's refusal codes for [member].
- * [error] is an errorRef (a message key or an error code); [canOverride] says the role may book without a credit.
+ * [error] is an errorRef (a message key or an error code).
  */
 data class BookingState(
     val loaded: Boolean = false,
@@ -103,10 +94,7 @@ data class BookingState(
     val timesLoaded: Boolean = false,
     val chosen: OfferedStart? = null,
     val reasons: List<String> = emptyList(),
-    val canOverride: Boolean = false,
     val confirm: ConfirmStep? = null,
-    val overrideReason: String = "",
-    val reasonMissing: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
     val done: Appointment? = null,
@@ -152,12 +140,12 @@ data class BookingState(
     }
 
     /**
-     * The refusals to show above the times (errorRefs): the server's reasons for this member, and for a role that cannot
-     * override, a member at zero credit even when the server did not refuse (the same words as NO_CREDIT).
+     * The refusals to show above the times (errorRefs): the server's reasons for this member, and a member at zero credit
+     * even when the server did not refuse (the same words as NO_CREDIT). Nobody can book without a credit (D311).
      */
     val notices: List<String> get() {
         val list = reasons.map { fundingRef(it, counselling) }.toMutableList()
-        if (member != null && credit?.available == 0 && !canOverride && "NO_CREDIT" !in reasons) list += fundingRef("NO_CREDIT", counselling)
+        if (member != null && credit?.available == 0 && "NO_CREDIT" !in reasons) list += fundingRef("NO_CREDIT", counselling)
         return list
     }
 
@@ -174,11 +162,11 @@ internal fun fundingRef(code: String, counselling: Boolean): String = when {
 
 /**
  * The staff booking form (port of `BookingForm.tsx`): type, provider, member, day and time, then a confirm window that
- * may turn into an overlap, other-consultant or override window. Actions are suspend; each returns when its loads are done.
+ * may turn into an overlap or other-consultant window. Actions are suspend; each returns when its loads are done.
  *
  * One write is one user intent: its key is made when the confirm window opens and reused for every retry (a dropped
  * connection, a double tap). Any answer from the server ends the intent, so the next send (the overlap token, the other
- * consultant flag, the override reason) is a new one; so is a changed reason.
+ * consultant flag) is a new one.
  */
 class BookingViewModel(
     private val api: ApiClient,
@@ -191,7 +179,7 @@ class BookingViewModel(
 ) {
     private val role: ActingRole get() = acting.role
 
-    private val _state = MutableStateFlow(BookingState(canOverride = acting.role == ActingRole.manager, today = today()))
+    private val _state = MutableStateFlow(BookingState(today = today()))
     val state: StateFlow<BookingState> = _state.asStateFlow()
 
     private val mutex = Mutex()
@@ -209,7 +197,6 @@ class BookingViewModel(
     // What a first answer added to the body. It belongs to one booking: any change of choice drops it.
     private var overlapToken: String? = null
     private var otherConfirmed = false
-    private var reason: String? = null
 
     /** True once a load has succeeded: a second call (the screen is set again after a rotation) must not wipe the choices. */
     private var loadedOnce = false
@@ -444,16 +431,11 @@ class BookingViewModel(
         val week = JerusalemTime.weekOf(shown)
         val range = JerusalemTime.rangeOf(week.first(), week.last())
         try {
-            var answer = api.availability(
+            val answer = api.availability(
                 acting.branchId, role,
                 AvailabilityQuery(provider.id, type.id, range.from, range.to, memberId = s.member?.id),
             )
             val reasons = if (s.member != null) answer.eligibility.reason_codes else emptyList()
-            // With member_id the server leaves out every time an unfunded member cannot pay. A manager may still book by
-            // override, so the manager picks from the provider's own free time and the override follows from NO_CREDIT.
-            if (s.member != null && role == ActingRole.manager && reasons.any { it in FUNDING }) {
-                answer = api.availability(acting.branchId, role, AvailabilityQuery(provider.id, type.id, range.from, range.to))
-            }
             if (mine != timesGen.get()) return true
             val byDay = startsByDay(answer.offered_starts.orEmpty())
             val preset = presetStart
@@ -485,19 +467,14 @@ class BookingViewModel(
         if (s.member == null || s.chosen == null || s.provider == null || s.type == null) return
         resetExtras()
         key = newKey()
-        _state.update { it.copy(confirm = ConfirmStep.Summary, error = null, reasonMissing = false) }
+        _state.update { it.copy(confirm = ConfirmStep.Summary, error = null) }
     }
 
-    /** Closes the window. From the override window it goes back to the first one without the reason. */
+    /** Closes the window. */
     fun dismissConfirm() {
-        if (_state.value.confirm == ConfirmStep.Override) {
-            reason = null
-            _state.update { it.copy(confirm = ConfirmStep.Summary, overrideReason = "", reasonMissing = false, error = null) }
-        } else {
-            resetExtras()
-            key = null
-            _state.update { it.copy(confirm = null, error = null) }
-        }
+        resetExtras()
+        key = null
+        _state.update { it.copy(confirm = null, error = null) }
     }
 
     /** Books the chosen time. A second press while the first is out does nothing. */
@@ -520,30 +497,9 @@ class BookingViewModel(
         send()
     }
 
-    /** The reason is part of the booking: another reason is another booking, with a key of its own. */
-    fun setOverrideReason(text: String) {
-        val next = text.take(OVERRIDE_REASON_MAX)
-        if (next == _state.value.overrideReason) return
-        key = newKey()
-        _state.update { it.copy(overrideReason = next, reasonMissing = if (next.isNotBlank()) false else it.reasonMissing) }
-    }
-
-    /** Books without taking a session from the package. A blank reason sends nothing. */
-    suspend fun confirmOverride() {
-        if (_state.value.confirm != ConfirmStep.Override) return
-        val trimmed = _state.value.overrideReason.trim()
-        if (trimmed.isEmpty()) {
-            _state.update { it.copy(reasonMissing = true) }
-            return
-        }
-        reason = trimmed
-        send()
-    }
-
     private fun resetExtras() {
         overlapToken = null
         otherConfirmed = false
-        reason = null
         key = null
     }
 
@@ -562,7 +518,6 @@ class BookingViewModel(
                 provider_staff_id = provider.id,
                 appointment_type_id = type.id,
                 starts_at = chosen.starts_at,
-                credit_override = reason?.let { BookBodyCreditOverride(it) },
                 overlap_confirmation = overlapToken,
                 other_consultant_confirmed = if (otherConfirmed) true else null,
             )
@@ -600,7 +555,7 @@ class BookingViewModel(
         when {
             code in SLOT_GONE -> {
                 resetExtras()
-                _state.update { it.copy(chosen = null, confirm = null, overrideReason = "", error = errorRef(e)) }
+                _state.update { it.copy(chosen = null, confirm = null, error = errorRef(e)) }
                 return true
             }
             code == OVERLAP && problem?.overlapConfirmation != null -> {
@@ -609,10 +564,6 @@ class BookingViewModel(
             code == OTHER_CONSULTANT -> {
                 val name = problem?.assignedConsultant?.displayName ?: _state.value.member?.assigned_consultant?.display_name.orEmpty()
                 _state.update { it.copy(confirm = ConfirmStep.OtherConsultant(name), error = null) }
-            }
-            code != null && code in FUNDING && role == ActingRole.manager -> {
-                // The override window replaces an Overlap one; the overlap token stays for the resend.
-                _state.update { it.copy(confirm = ConfirmStep.Override, reasonMissing = false, error = fundingRef(code, counselling)) }
             }
             else -> _state.update { it.copy(error = if (code != null) fundingRef(code, counselling) else errorRef(e)) }
         }

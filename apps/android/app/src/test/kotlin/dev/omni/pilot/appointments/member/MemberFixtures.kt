@@ -4,6 +4,7 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.MeFixtures
 import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.MeBranchRolePermission
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
@@ -14,6 +15,10 @@ import kotlinx.coroutines.delay
 /** Server bodies for the member appointment tests. */
 object MemberFixtures {
     val me: Me = OmniJson.json.decodeFromString(Me.serializer(), MeFixtures.withAdmission("admitted"))
+
+    /** [me] where [role] holds [permissions] at every branch (the `/me` role_permissions list). */
+    fun meAllowing(role: ActingRole, vararg permissions: String): Me =
+        me.copy(branches = me.branches.map { it.copy(role_permissions = listOf(MeBranchRolePermission(role.wire, permissions.toList()))) })
 
     fun acting(fake: FakeApi) = ActingContext(fake.api, "b1", ActingRole.member, me)
 
