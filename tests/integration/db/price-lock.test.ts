@@ -58,3 +58,38 @@ describe('app.lock_price_for_sale', () => {
     expect(r!['config']).toContain('search_path=""');
   });
 });
+
+describe('app.lock_price_for_sale locking', () => {
+  // The owner pool is a separate connection from asApi's, so an owner transaction opened inside the seller's callback
+  // really contends with the seller's row lock. lock_timeout turns waiting into SQLSTATE 55P03.
+  const updatePrice = (id: string, price: number): Promise<unknown> =>
+    owner.begin(async (tx) => {
+      await tx`set local lock_timeout = '300ms'`;
+      await tx`update app.package_prices set price_minor = ${price} where id = ${id}::uuid`;
+    });
+
+  it("a seller's open transaction blocks an update of the price, and the update succeeds after it ends", async () => {
+    const b = await seedBranch();
+    const id = await priceOf(b);
+    const seller = await seedStaffActor(b, 'consultant', { write: true });
+    await asApi(ctxOf(b, seller), async (tx) => {
+      expect(await tx`select id from app.lock_price_for_sale(${id}::uuid)`).toHaveLength(1);
+      await expect(updatePrice(id, 211000)).rejects.toMatchObject({ code: '55P03' });
+    });
+    await updatePrice(id, 211000);
+    const [row] = await owner`select price_minor::int as p from app.package_prices where id = ${id}::uuid`;
+    expect(row?.['p']).toBe(211000);
+  });
+
+  it('a refused caller (a trainer) leaves the row unlocked', async () => {
+    const b = await seedBranch();
+    const id = await priceOf(b);
+    const trainer = await seedStaffActor(b, 'trainer', { write: true });
+    await asApi(ctxOf(b, trainer), async (tx) => {
+      expect(await tx`select id from app.lock_price_for_sale(${id}::uuid)`).toHaveLength(0);
+      await updatePrice(id, 212000);
+    });
+    const [row] = await owner`select price_minor::int as p from app.package_prices where id = ${id}::uuid`;
+    expect(row?.['p']).toBe(212000);
+  });
+});
