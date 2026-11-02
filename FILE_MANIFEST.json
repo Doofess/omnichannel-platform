@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 165161,
-      "sha256": "131c78ec0240e8e91cd4e9800023d5a8792f19ba677bf8673b0e20edad4091e8"
+      "bytes": 166595,
+      "sha256": "d7409017d2eeb9ce35698a6f1fa20ceafc3f17b314825ae9b5307a930afb3e42"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1767,6 +1767,11 @@
       "path": "docs/superpowers/plans/2026-11-02-package-sales.md",
       "bytes": 25056,
       "sha256": "a3ee49ec9a611a66f338a5490b27ac9785d9e296c8cff5c7ba8da639f7611a99"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-02-credit-requests.md",
+      "bytes": 22820,
+      "sha256": "23ac582694c5ab0f1324ab95fbe612f536ea074ada828e6688557b071525d6ed"
     }
   ]
 }
