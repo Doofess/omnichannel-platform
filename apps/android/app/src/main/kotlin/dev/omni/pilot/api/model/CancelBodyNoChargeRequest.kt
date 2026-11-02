@@ -4,6 +4,6 @@ package dev.omni.pilot.api.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class BookBodyCreditOverride(
+data class CancelBodyNoChargeRequest(
     val reason: String,
 )

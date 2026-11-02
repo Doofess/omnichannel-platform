@@ -9,4 +9,5 @@ data class CancelBody(
     val confirmed: Boolean,
     val reason: String,
     val return_credit: Boolean? = null,
+    val no_charge_request: CancelBodyNoChargeRequest? = null,
 )
