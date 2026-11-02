@@ -52,7 +52,8 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
     val bannerAt = rememberFieldTarget()
     val priceChoiceAt = rememberFieldTarget()
     LaunchedEffect(done) { if (done) onDone() }
-    LaunchedEffect(Unit) { model.loadPrices() }
+    // Only personal and couples sell from the list; counselling never reads it (a failed read would show a stray banner).
+    LaunchedEffect(s.kind) { if (s.kind != "counselling") model.loadPrices() }
     // The first field in error, in the order it shows: the trainer, the count, the price.
     LaunchedEffect(s.focusTick) {
         if (s.focusTick > 0) {
@@ -128,7 +129,10 @@ fun AddPackageDialog(model: AddPackageModel, member: Member, onDone: () -> Unit,
             OmniButton(
                 str(K.PACKAGES_CONFIRM),
                 onClick = model::submit,
-                busy = s.busy, modifier = Modifier.testTag("package-confirm"),
+                busy = s.busy,
+                // nothing to sell when the list has no live entry of this kind
+                enabled = s.kind == "counselling" || s.kindPrices?.isEmpty() != true,
+                modifier = Modifier.testTag("package-confirm"),
             )
         }
     }
