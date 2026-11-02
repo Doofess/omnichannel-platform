@@ -43,7 +43,7 @@ CREATE TABLE app.package_sales (
   CONSTRAINT package_sales_kind_check CHECK (kind IN ('personal', 'couples')),
   CONSTRAINT package_sales_size_check CHECK (size IN (1, 6, 12, 24, 48)),
   CONSTRAINT package_sales_level_check CHECK (level IS NULL OR level BETWEEN 1 AND 9),
-  CONSTRAINT package_sales_price_check CHECK (price_minor >= 0),
+  CONSTRAINT package_sales_price_check CHECK (price_minor >= 0 AND price_minor <= 100000000),
   CONSTRAINT package_sales_sale_check CHECK (
     source <> 'sale'
     OR (price_id IS NOT NULL AND level IS NOT NULL AND sold_by_staff_id IS NOT NULL AND price_minor > 0)),

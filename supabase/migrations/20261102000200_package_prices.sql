@@ -20,7 +20,7 @@ CREATE TABLE app.package_prices (
   CONSTRAINT package_prices_kind_check CHECK (kind IN ('personal', 'couples')),
   CONSTRAINT package_prices_size_check CHECK (size IN (1, 6, 12, 24, 48)),
   CONSTRAINT package_prices_level_check CHECK (level BETWEEN 1 AND 9),
-  CONSTRAINT package_prices_price_check CHECK (price_minor > 0),
+  CONSTRAINT package_prices_price_check CHECK (price_minor > 0 AND price_minor <= 100000000),
   CONSTRAINT package_prices_version_check CHECK (version >= 1)
 );
 -- one live entry per combination; a retired one frees the slot

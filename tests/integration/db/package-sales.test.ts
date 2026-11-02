@@ -239,6 +239,11 @@ describe('package_sales: row checks per source', () => {
       '23514',
       'package_sales_price_check',
     );
+    await expectSqlState(
+      insertSaleRow(owner, b, { source: 'import', memberId: m.memberId, importRowId: importRow, level: 2, priceMinor: 100000001 }),
+      '23514',
+      'package_sales_price_check',
+    );
   });
 
   it('the member, the price, the couple and the import row must exist in the same branch', async () => {

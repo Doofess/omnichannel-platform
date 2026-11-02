@@ -132,14 +132,21 @@ Implemented. Details of behaviour are in `docs/pilot/DATA_MODEL_AND_API.md` sect
 
 **Policies.** `package_prices`: select `price_list.read` or `packages.sell`; insert and update `price_list.edit`. `package_sales`: select `history.read_counts` and `staff_sees_sale(id)`; insert by source (`sale` and `packages.sell`, `free_workout` and `credits.grant_free_workout`, each with `sold_by_staff_id = actor_staff_id()`; `import` operator only).
 
-**Operator runbook: editing the price list.** The platform operator connects as `app_operator` (the owner-side login, not through the API; no `SET ROLE app_api`) and calls the functions directly. Prices are integer agorot; `kind` is `'personal'` or `'couples'`; the casts are needed because the arguments are `smallint`:
+**Operator runbook: editing the price list.** The platform operator connects as `app_operator` (the owner-side login, not through the API; no `SET ROLE app_api`) and calls the functions directly, in one transaction that first sets the operator context (without it every call answers `FORBIDDEN`). Prices are integer agorot; `kind` is `'personal'` or `'couples'`; the casts are needed because the arguments are `smallint`:
 
 ```sql
+BEGIN;
+-- both settings are required: app.actor_is_operator() checks them, and the audit row records the operator id
+SELECT set_config('app.acting_role', 'operator', true),
+       set_config('app.operator_id', '<your operator uuid>', true);
 -- add an entry, or change the price of the live entry with that kind, size and level; returns the price id
 SELECT app.operator_set_price('<branch uuid>', 'personal', 12::smallint, 2::smallint, 210000, 'reason for the change');
 -- take a live entry off the list for good (sales already made keep their price); returns nothing
 SELECT app.operator_retire_price('<price uuid>', 'reason for the retirement');
--- give a new branch the 15 default entries (owner login; returns the number inserted, 0 when it already has prices)
+COMMIT;
+
+-- separately, as the owner login (not app_operator): give a new branch the 15 default entries
+-- (returns the number inserted, 0 when it already has prices)
 SELECT app.seed_default_prices('<branch uuid>');
 ```
 

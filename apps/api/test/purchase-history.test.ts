@@ -439,6 +439,7 @@ describe('monthly branch totals', () => {
       'to=2026-11',
       '',
       'from=2026-09&to=2026-11&extra=1',
+      'from=0000-01&to=0000-02', // the date type has no year 0: a 400, never a database error
     ]) {
       expectProblem(await monthly(mgr, 'manager', q, mb), 400, 'INVALID_REQUEST');
     }

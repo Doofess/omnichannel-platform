@@ -60,7 +60,8 @@ export const PurchaseHistory = z.object({ sales: z.array(PurchaseRow), totals: P
 export type PurchaseHistory = z.output<typeof PurchaseHistory>;
 
 /** Query of the monthly totals: both months are `YYYY-MM`, `to` not before `from`, at most 24 months. */
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+// Years 1900-2099: a year the date type rejects (0000) must answer 400, not a database error.
+const MONTH = /^(19|20)\d{2}-(0[1-9]|1[0-2])$/;
 export const MonthlyQuery = z.strictObject({
   from: z.string().regex(MONTH, 'Must be a month, YYYY-MM.'),
   to: z.string().regex(MONTH, 'Must be a month, YYYY-MM.'),

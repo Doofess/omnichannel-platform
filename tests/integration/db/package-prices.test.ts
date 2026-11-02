@@ -115,6 +115,8 @@ describe('package_prices: constraints', () => {
     await expectSqlState(insertPrice(b, 'personal', 6, 10), '23514', 'package_prices_level_check');
     await expectSqlState(insertPrice(b, 'counselling', 6, 1), '23514', 'package_prices_kind_check');
     await expectSqlState(insertPrice(b, 'personal', 6, 1, 0), '23514', 'package_prices_price_check');
+    // capped at ₪1,000,000 like the API body, so every reader's int cast and Android's Int stay safe
+    await expectSqlState(insertPrice(b, 'personal', 6, 1, 100000001), '23514', 'package_prices_price_check');
     await expectSqlState(insertPrice(b, 'personal', 6, 1, -5), '23514', 'package_prices_price_check');
   });
 
