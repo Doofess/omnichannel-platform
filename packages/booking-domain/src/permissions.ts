@@ -1,9 +1,10 @@
 import { Temporal } from 'temporal-polyfill';
 import { DomainError } from './errors.js';
 import { isWorkoutKind, type AppointmentKind } from './kinds.js';
+import { can, type StaffRole } from './roles.js';
 
 export type Actor = {
-  role: 'member' | 'trainer' | 'consultant' | 'receptionist' | 'manager';
+  role: StaffRole | 'member';
   staffId: string | null;
   memberId: string | null;
   /** The trainer currently has this appointment's member as an assigned trainee (D124/D171). */
@@ -41,8 +42,13 @@ function entitled(actor: Actor, appt: ApptFacts): ApptAction[] {
       return appt.kind === 'consultant_meeting' && isProvider ? ['move', 'duration', 'cancel'] : [];
     case 'receptionist':
       return appt.kind === 'consultant_meeting' ? ['move', 'cancel'] : [];
-    case 'manager':
-      return ['move', 'duration', 'cancel'];
+    default: {
+      // Manager family: a permission lookup, not a role name (D290).
+      const mayEdit = isWorkoutKind(appt.kind)
+        ? can(actor.role, 'appointments.manage_workouts')
+        : can(actor.role, 'appointments.manage_consultant_meetings');
+      return mayEdit ? ['move', 'duration', 'cancel'] : [];
+    }
   }
 }
 
@@ -54,14 +60,14 @@ function isPast(appt: ApptFacts, now: Temporal.Instant): boolean {
 export function allowedActions(actor: Actor, appt: ApptFacts, now: Temporal.Instant): ApptAction[] {
   if (appt.status === 'cancelled') return [];
   const past = isPast(appt, now);
-  return entitled(actor, appt).filter((a) => !(past && actor.role !== 'manager' && EDIT_ACTIONS.includes(a)));
+  return entitled(actor, appt).filter((a) => !(past && !can(actor.role, 'appointments.correct_after_start') && EDIT_ACTIONS.includes(a)));
 }
 
 /** Throws FORBIDDEN, APPOINTMENT_CANCELLED or APPOINTMENT_IN_PAST (D141), in that order. */
 export function assertCan(action: ApptAction, actor: Actor, appt: ApptFacts, now: Temporal.Instant): void {
   if (!entitled(actor, appt).includes(action)) throw new DomainError('FORBIDDEN');
   if (appt.status === 'cancelled') throw new DomainError('APPOINTMENT_CANCELLED');
-  if (EDIT_ACTIONS.includes(action) && actor.role !== 'manager' && isPast(appt, now)) {
+  if (EDIT_ACTIONS.includes(action) && !can(actor.role, 'appointments.correct_after_start') && isPast(appt, now)) {
     throw new DomainError('APPOINTMENT_IN_PAST');
   }
 }

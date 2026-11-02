@@ -4,6 +4,7 @@ import { Temporal } from 'temporal-polyfill';
 import { periodKindFor, periodSchedule, type PeriodKind } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
 import type { ActingRole } from '../../../../apps/api/src/db/client.js';
+import type { StaffRole } from '../../../../packages/booking-domain/src/roles.js';
 import { owner } from './db.js';
 
 export type Branch = { orgId: string; branchId: string };
@@ -59,10 +60,20 @@ export async function seedAccount(): Promise<string> {
   return id;
 }
 
-/** A customer plus its member record in the branch (active unless `active: false`). */
+let clientNumberCounter = 0;
+
+/**
+ * The next synthetic client number (D305: 4 or 5 digits), 10000-99999 in turn, so numbers never collide inside one
+ * organization (a test file seeds far fewer than 90000 customers per organization).
+ */
+export function nextClientNumber(): string {
+  return String(10000 + (clientNumberCounter++ % 90000));
+}
+
+/** A customer, its client number and its member record in the branch (active unless `active: false`). */
 export async function seedMember(
   b: Branch,
-  opts: { active?: boolean; phone?: string } = {},
+  opts: { active?: boolean; phone?: string; clientNumber?: string } = {},
 ): Promise<{ customerId: string; memberId: string }> {
   const customerId = randomUUID();
   const memberId = randomUUID();
@@ -71,6 +82,9 @@ export async function seedMember(
     await tx`
       insert into app.customers (id, organization_id, display_name)
       values (${customerId}, ${b.orgId}, ${'member-' + customerId})`;
+    await tx`
+      insert into app.customer_numbers (organization_id, customer_id, client_number)
+      values (${b.orgId}, ${customerId}, ${opts.clientNumber ?? nextClientNumber()})`;
     await tx`
       insert into app.member_records
         (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state)
@@ -537,7 +551,7 @@ export async function seedImportRow(
 // Actors (plan 2): a verified account, its Supabase Auth session and the staff or member record behind it.
 
 /** The roles an actor can act as. `operator` is test-only: the API never uses it. */
-export type TestRole = ActingRole | 'operator';
+export type TestRole = ActingRole | StaffRole | 'operator';
 
 export type Actor = {
   accountId: string;
@@ -579,7 +593,7 @@ export async function seedSession(accountId: string): Promise<string> {
  */
 export async function seedStaffActor(
   b: Branch,
-  role: 'trainer' | 'consultant' | 'receptionist' | 'manager',
+  role: StaffRole,
   opts: { write?: boolean; phone?: string | null; staffPhone?: string | null } = {},
 ): Promise<Actor & { phone: string | null }> {
   const accountId = await seedAccount();

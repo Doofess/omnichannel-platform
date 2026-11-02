@@ -5,6 +5,9 @@ import {
   effectiveWindows,
   localDateOf,
   type LocalWindow,
+  ROLE,
+  PROVIDER_KIND,
+  isManagerFamily,
 } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -58,7 +61,7 @@ export function bookingContactRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.get('/branches/:branch_id/appointments/outside-branch-hours', async (c) => {
     const actor = c.get('actor');
     // Managers see the branch; a trainer or consultant only the appointments they provide (D154). Nobody else.
-    if (actor.role !== 'manager' && actor.role !== 'trainer' && actor.role !== 'consultant') {
+    if (!isManagerFamily(actor.role) && actor.role !== ROLE.trainer && actor.role !== ROLE.consultant) {
       throw new DomainError('STAFF_GRANT_REQUIRED');
     }
     const q = c.req.query();
@@ -79,7 +82,7 @@ export function bookingContactRoutes(deps: AppDeps): Hono<AppEnv> {
         sql`app.appointment_outside_branch_hours(a)`,
       ];
       // The filter only narrows: a provider's own scope is a separate predicate, not replaced by the filter.
-      if (viewer.role !== 'manager') where.push(sql`a.provider_staff_id = ${viewer.staffId}::uuid`);
+      if (!isManagerFamily(viewer.role)) where.push(sql`a.provider_staff_id = ${viewer.staffId}::uuid`);
       if (providerId !== undefined) where.push(sql`a.provider_staff_id = ${providerId}::uuid`);
       const rows = await selectAppointments(tx, { asOf: now, where, order: 'asc', after, limit: limit + 1 });
       const p = paginate(rows, limit, (r) => [r.starts_at, r.id]);
@@ -122,7 +125,7 @@ export function bookingContactRoutes(deps: AppDeps): Hono<AppEnv> {
         );
         trainerPhone = r[0]?.phone ?? null;
       }
-      if (trainerPhone !== null) return { destination: 'trainer', whatsapp_url: waUrl(trainerPhone) };
+      if (trainerPhone !== null) return { destination: PROVIDER_KIND.trainer, whatsapp_url: waUrl(trainerPhone) };
       const branch = await loadBranch(tx, row.branch_id);
       if (branch === undefined || branch.whatsapp_phone_e164 === null) throw new DomainError('CONTACT_UNAVAILABLE');
       return { destination: 'branch', whatsapp_url: waUrl(branch.whatsapp_phone_e164) };

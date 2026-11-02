@@ -1,3 +1,4 @@
+import { STAFF_ROLES } from '@omni/booking-domain';
 import { z } from 'zod';
 import pkg from '../../package.json' with { type: 'json' };
 import { BODY_SCHEMAS, COMPONENT_SCHEMAS, type Route } from './manifest.js';
@@ -21,7 +22,7 @@ export interface OpenApiDocument {
   };
 }
 
-const ACTING_ROLES = ['member', 'trainer', 'consultant', 'receptionist', 'manager'];
+const ACTING_ROLES: string[] = ['member', ...STAFF_ROLES];
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
 
 const isRecord = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);

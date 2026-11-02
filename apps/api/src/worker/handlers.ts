@@ -12,6 +12,8 @@ import {
   type StandingSkipReason,
   type TemplateArgs,
   type TemplateKey,
+  PROVIDER_KIND,
+  ROLE,
 } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
@@ -397,7 +399,7 @@ const availabilityPublished: Handler = async (ctx) => {
   const name = await staffName(tx, period.staff_id);
   const target: Target = { kind: 'period', id: periodId };
 
-  if (period.provider_kind === 'trainer') {
+  if (period.provider_kind === PROVIDER_KIND.trainer) {
     // X13: the trainer's trainees as of the event's occurred_at (inactive members included, D098)
     const members = await tx.execute<{ member_id: string }>(sql`
       select distinct a.member_id::text as member_id from app.trainer_assignments a
@@ -412,7 +414,7 @@ const availabilityPublished: Handler = async (ctx) => {
     const staff = await tx.execute<{ id: string }>(sql`
       select distinct s.id::text as id from app.staff_members s
       join app.staff_role_grants g on g.staff_id = s.id
-      where g.branch_id = ${event.branchId}::uuid and g.role = 'receptionist' and g.revoked_at is null and s.state = 'active'
+      where g.branch_id = ${event.branchId}::uuid and g.role = ${ROLE.receptionist} and g.revoked_at is null and s.state = 'active'
       order by 1`);
     for (const s of staff) {
       await put(ctx, { staffId: s.id }, 'slots_published_consultant', { consultant_name: name, period_start: periodStart }, 'availability', target);

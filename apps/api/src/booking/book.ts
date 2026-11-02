@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import {
   DomainError,
   PILOT_TIME_ZONE,
+  PROVIDER_KIND,
+  ROLE,
+  can,
   isFundedKind,
   isWorkoutKind,
   localDateOf,
@@ -11,6 +14,7 @@ import {
   packageKindFor,
   selectCouplesFunding,
   selectFundingPackage,
+  type AppointmentKind,
   type FundingPackage,
   type FundingResult,
 } from '@omni/booking-domain';
@@ -37,6 +41,7 @@ import {
   partnerActiveOn,
   partnerHasOverlap,
   type CoupleRef,
+  type Viewer,
   type MemberBusyRow,
   type AppointmentRow,
 } from './load.js';
@@ -60,12 +65,22 @@ export type CreateAppointmentBody = {
 
 const GRID_MINUTES = 30;
 const TS = `YYYY-MM-DD"T"HH24:MI:SS.US"Z"`;
-// Who may book which kind of appointment; the database insert policies enforce the same table.
-const MAY_BOOK = {
-  trainer_session: ['member', 'trainer', 'consultant', 'manager'],
-  couples_session: ['member', 'trainer', 'consultant', 'manager'],
-  consultant_meeting: ['receptionist', 'consultant', 'manager'],
-} as const;
+/**
+ * Who may book which kind of appointment; the database insert policies enforce the same table. A member books a
+ * workout for themself, a trainer one of their own trainees' workouts (the relational check follows below), a
+ * consultant any kind (D103), and every other role through the permission for the kind (spec 3).
+ */
+function mayBook(role: Viewer['role'], kind: AppointmentKind): boolean {
+  const workout = isWorkoutKind(kind);
+  if (role === ROLE.member || role === ROLE.trainer) return workout;
+  if (role === ROLE.consultant) return true;
+  return can(role, workout ? 'appointments.manage_workouts' : 'appointments.manage_consultant_meetings');
+}
+
+/** The zero-credit override (D142) keeps its old holder set, M, A and X. Temporary: plan 32 removes the override (D303). */
+function mayOverrideCredit(role: Viewer['role']): boolean {
+  return can(role, 'credits.cancel_no_charge');
+}
 
 function invalid(field: string, message: string): never {
   throw new InvalidRequestError([{ field, message }]);
@@ -103,18 +118,18 @@ export async function bookAppointment(
   } else {
     if (body.member_id === undefined) invalid('member_id', 'Required.');
     memberId = body.member_id;
-    if (body.credit_override !== undefined && viewer.role !== 'manager') throw new DomainError('FORBIDDEN');
+    if (body.credit_override !== undefined && !mayOverrideCredit(viewer.role)) throw new DomainError('FORBIDDEN');
   }
 
   // ---- the type is read first only to know whether one or two members are locked; it is judged below, after the locks
   const type = await loadType(tx, body.appointment_type_id);
   const isCouples = type?.kind === 'couples_session';
-  if (isCouples && !(MAY_BOOK.couples_session as readonly string[]).includes(viewer.role)) throw new DomainError('FORBIDDEN');
+  if (isCouples && !mayBook(viewer.role, 'couples_session')) throw new DomainError('FORBIDDEN');
   // A trainer who is not the named member's trainer cannot read that member's couple: refuse it as every other booking
   // by an untrained trainer is refused, before the couple lookup could answer NOT_FOUND. Re-checked under the locks below.
   if (
     isCouples &&
-    viewer.role === 'trainer' &&
+    viewer.role === ROLE.trainer &&
     (body.provider_staff_id !== viewer.staffId || (await currentTrainer(tx, memberId)) !== viewer.staffId)
   ) {
     throw new DomainError('FORBIDDEN');
@@ -150,23 +165,23 @@ export async function bookAppointment(
   }
 
   if (type === undefined || !type.enabled) throw new DomainError('NOT_FOUND');
-  if (!(MAY_BOOK[type.kind] as readonly string[]).includes(viewer.role)) throw new DomainError('FORBIDDEN');
+  if (!mayBook(viewer.role, type.kind)) throw new DomainError('FORBIDDEN');
   const workout = isWorkoutKind(type.kind);
   const funded = isFundedKind(type.kind); // a workout, or a counselling meeting (plan 21)
-  const providerKind = workout ? 'trainer' : 'consultant';
+  const providerKind = workout ? PROVIDER_KIND.trainer : PROVIDER_KIND.consultant;
 
   // ---- provider
   let profileId: string;
   let minNotice: number | null = null;
   if (isMember) {
-    const assigned = (await memberDirectory(tx)).find((r) => r.assigned && r.provider_kind === 'trainer');
+    const assigned = (await memberDirectory(tx)).find((r) => r.assigned && r.provider_kind === PROVIDER_KIND.trainer);
     if (assigned === undefined || assigned.staff_id !== body.provider_staff_id) throw new DomainError('TRAINER_NOT_ASSIGNED');
     if (assigned.profile_id === null || assigned.enabled !== true || !assigned.eligible) throw new DomainError('PROVIDER_UNAVAILABLE');
     profileId = assigned.profile_id;
     minNotice = assigned.min_notice_hours;
     if (minNotice === null) throw new DomainError('NOTICE_NOT_CONFIGURED');
   } else {
-    if (viewer.role === 'trainer') {
+    if (viewer.role === ROLE.trainer) {
       // a couples session needs the trainer to train both partners (they share one, D224)
       if (
         body.provider_staff_id !== viewer.staffId ||
@@ -295,7 +310,7 @@ export async function bookAppointment(
     const funding = selectFundingPackage(pkgs, startDate, packageKind);
     if (funding.ok) {
       sides.push({ memberId, packageId: funding.packageId, overrideId: null, partnerSide: false });
-    } else if (funding.code === 'NO_CREDIT' && viewer.role === 'manager' && body.credit_override !== undefined) {
+    } else if (funding.code === 'NO_CREDIT' && mayOverrideCredit(viewer.role) && body.credit_override !== undefined) {
       sides.push({ memberId, packageId: null, overrideId: randomUUID(), partnerSide: false });
     } else {
       throw new DomainError(funding.code);
@@ -319,7 +334,7 @@ export async function bookAppointment(
       const partnerSide = id === partnerId;
       if (res.ok) {
         sides.push({ memberId: id, packageId: res.packageId, overrideId: null, partnerSide });
-      } else if (res.code === 'NO_CREDIT' && viewer.role === 'manager' && body.credit_override !== undefined) {
+      } else if (res.code === 'NO_CREDIT' && mayOverrideCredit(viewer.role) && body.credit_override !== undefined) {
         sides.push({ memberId: id, packageId: null, overrideId: randomUUID(), partnerSide });
       } else {
         throw new DomainError(partnerSide ? partnerCodeOf(res.code) : res.code);

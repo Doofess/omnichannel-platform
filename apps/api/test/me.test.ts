@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
+import { ROLE_PERMISSIONS, STAFF_ROLES } from '@omni/booking-domain';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import {
   randomPhone,
@@ -175,7 +176,29 @@ describe('GET /me', () => {
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'trainer', true, false)`;
     const data = await me(await actorToken(s));
-    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), staff_step_up_required: false }]);
+    expect(data['branches']).toEqual([{ branch_id: b.branchId, staff_roles: ['manager', 'trainer'], staff_id: s.staffId, staff_display_name: expect.any(String), role_permissions: [{ role: 'manager', permissions: expect.any(Array) }, { role: 'trainer', permissions: expect.any(Array) }], staff_step_up_required: false }]);
+  });
+
+  it('role_permissions has one entry per live grant and equals ROLE_PERMISSIONS[role] (plan 30)', async () => {
+    const b = await seedBranch();
+    const s = await seedStaffActor(b, 'vice_manager', { write: true });
+    for (const role of ['fitness_manager', 'trainer', 'receptionist']) {
+      await owner`
+        insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+        values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, ${role}, true, false)`;
+    }
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write, revoked_at)
+      values (${b.orgId}, ${b.branchId}, ${s.staffId ?? null}, 'consultant', true, false, now())`;
+    const rows = (await me(await actorToken(s)))['branches'] as { staff_roles: string[]; role_permissions: { role: string; permissions: string[] }[] }[];
+    expect(rows).toHaveLength(1);
+    const entry = rows[0]!;
+    expect(entry.role_permissions.map((r) => r.role).sort()).toEqual([...entry.staff_roles].sort());
+    expect(entry.role_permissions.map((r) => r.role).sort()).toEqual(['fitness_manager', 'receptionist', 'trainer', 'vice_manager']);
+    for (const r of entry.role_permissions) {
+      expect(STAFF_ROLES as readonly string[]).toContain(r.role);
+      expect([...r.permissions].sort()).toEqual([...ROLE_PERMISSIONS[r.role as (typeof STAFF_ROLES)[number]]].sort());
+    }
   });
 
   it('every branch carries staff_step_up_required false for pre-plan-12 builds', async () => {

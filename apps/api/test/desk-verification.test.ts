@@ -54,7 +54,7 @@ async function registered(b: Branch) {
   await registerPhone(b, memberId);
   return { memberId, customerId, phone };
 }
-async function staff(b: Branch, role: 'receptionist' | 'manager' | 'trainer') {
+async function staff(b: Branch, role: 'receptionist' | 'manager' | 'trainer' | 'area_manager') {
   const s = await seedStaffActor(b, role, { write: true });
   return { ...s, token: await tokenFor(s) };
 }
@@ -152,6 +152,74 @@ describe('desk verification over the API (D201)', () => {
     expect((await json(approved)).data).toEqual({ state: 'approved', member_id: null, staff_id: staffId });
     const after = await json(await send('GET', '/api/v1/me', member.token));
     expect(after.data).toMatchObject({ phone_verification_required: false, desk_verification: null });
+  });
+
+  it('a staff-only invited phone is approved at the desk and its row is linked; an account already linked in the organization is 409 STAFF_PHONE_TAKEN (D306, D203)', async () => {
+    const b = await seedBranch();
+    const rec = await staff(b, 'receptionist');
+    const invite = async (phone: string) => {
+      const id = randomUUID();
+      await owner`insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+        values (${id}, ${b.orgId}, 'invited', 'invited', ${phone})`;
+      await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+        values (${b.orgId}, ${b.branchId}, ${id}, 'trainer', true, true)`;
+      return id;
+    };
+    const approveFor = async (phone: string, staffId: string, prelink?: (accountId: string) => Promise<void>) => {
+      const member = await waiting();
+      await prelink?.(member.accountId);
+      expect((await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: phone })).status).toBe(201);
+      const item = (await listItems(b, rec.token, 'receptionist')).find((i) => i['phone_e164'] === phone);
+      expect(item?.['member']).toBeNull();
+      expect((item?.['staff'] as Record<string, unknown>)?.['id']).toBe(staffId);
+      const res = await send('POST', `${listPath(b)}/${item?.['id'] as string}/approve`, rec.token, { member_id: null, staff_id: staffId }, { role: 'receptionist' });
+      return { member, res };
+    };
+
+    const phone = randomPhone();
+    const invited = await invite(phone);
+    const done = await approveFor(phone, invited);
+    expect(done.res.status).toBe(200);
+    expect((await json(done.res)).data).toEqual({ state: 'approved', member_id: null, staff_id: invited });
+    const [linked] = await owner`select state, account_id from app.staff_members where id = ${invited}`;
+    expect(linked).toMatchObject({ state: 'active', account_id: done.member.accountId });
+
+    const phone2 = randomPhone();
+    const row = await invite(phone2);
+    // the account is already a staff member of this organization under another phone
+    const refused = await approveFor(phone2, row, async (accountId) => {
+      const existing = await seedStaff(b.orgId);
+      await owner`update app.staff_members set account_id = ${accountId} where id = ${existing}`;
+    });
+    expect(refused.res.status).toBe(409);
+    expect((await json(refused.res)).code).toBe('STAFF_PHONE_TAKEN');
+    const [still] = await owner`select verified_phone_e164 from app.app_accounts where id = ${refused.member.accountId}`;
+    expect(still?.['verified_phone_e164']).toBeNull();
+  });
+
+  it('a receptionist cannot desk-approve an invited manager row (403 ROLE_GRANT_FORBIDDEN); an area manager can (D297)', async () => {
+    const b = await seedBranch();
+    const rec = await staff(b, 'receptionist');
+    const mgr = await staff(b, 'area_manager');
+    const phone = randomPhone();
+    const id = randomUUID();
+    await owner`insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+      values (${id}, ${b.orgId}, 'invited', 'invited', ${phone})`;
+    await owner`insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${id}, 'manager', true, true)`;
+    const member = await waiting();
+    expect((await send('POST', OPEN, member.token, { branch_id: b.branchId, phone_e164: phone })).status).toBe(201);
+    const requestId = (await listItems(b, rec.token, 'receptionist'))[0]?.['id'] as string;
+    const path = `${listPath(b)}/${requestId}/approve`;
+    const refused = await send('POST', path, rec.token, { member_id: null, staff_id: id }, { role: 'receptionist' });
+    expect(refused.status).toBe(403);
+    expect((await json(refused)).code).toBe('ROLE_GRANT_FORBIDDEN');
+    const [row] = await owner`select state, account_id from app.staff_members where id = ${id}`;
+    expect(row).toMatchObject({ state: 'invited', account_id: null });
+    const ok = await send('POST', path, mgr.token, { member_id: null, staff_id: id }, { role: 'area_manager' });
+    expect(ok.status).toBe(200);
+    const [after] = await owner`select state, account_id from app.staff_members where id = ${id}`;
+    expect(after).toMatchObject({ state: 'active', account_id: member.accountId });
   });
 
   it('the approve body needs at least one subject and rejects unknown fields (INVALID_REQUEST)', async () => {

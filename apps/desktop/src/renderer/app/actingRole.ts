@@ -26,7 +26,7 @@ function write(accountId: string, role: StaffRole): void {
 
 /**
  * The role this window acts as. The desktop is staff-only, so `member` is left out; with several staff roles the
- * stored choice is used while it is still held, otherwise the highest (manager, receptionist, consultant, trainer).
+ * stored choice is used while it is still held, otherwise the highest (STAFF_ORDER).
  */
 export function useActingRole(
   roles: readonly ActingRole[],

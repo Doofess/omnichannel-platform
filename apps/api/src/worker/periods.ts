@@ -8,6 +8,7 @@ import {
   periodStartsToMaterialize,
   publicationSnapshot,
   type PeriodKind,
+  type ProviderKind,
 } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
@@ -22,7 +23,7 @@ import { dbWorkerClock, withWorker, type WorkerClock, type WorkerDb } from './db
 
 const TS = sql.raw(`'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`);
 
-type ProfileRow = { id: string; organization_id: string; branch_id: string; provider_kind: 'trainer' | 'consultant' };
+type ProfileRow = { id: string; organization_id: string; branch_id: string; provider_kind: ProviderKind };
 
 /**
  * `errors` are notes of a normal outcome (none are produced at present); `failures` are error codes of branches whose

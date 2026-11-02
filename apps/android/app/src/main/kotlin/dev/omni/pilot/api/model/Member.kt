@@ -10,6 +10,7 @@ data class Member(
     val display_name: String,
     val form_of_address: String?,
     val phone_e164: String,
+    val client_number: String? = null,
     val active: Boolean,
     val membership_expires_on: String?,
     val membership_current: Boolean,

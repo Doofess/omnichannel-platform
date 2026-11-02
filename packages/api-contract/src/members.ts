@@ -7,6 +7,8 @@ import { OkList } from './envelope.js';
 const open = <const T extends readonly [string, ...string[]]>(known: T) => z.union([z.enum(known), z.string()]);
 
 export const MEMBER_ADMISSION_STATES = ['registered', 'revoked'] as const;
+/** The gym's own member number (D286, D305): 4 or 5 digits, leading zeros kept, so always text. */
+export const CLIENT_NUMBER = /^[0-9]{4,5}$/;
 const FORM_OF_ADDRESS = z.enum(['masculine', 'feminine', 'prefer_not_to_say']);
 
 export const MemberCredit = z.object({
@@ -32,6 +34,11 @@ export const Member = z.object({
   display_name: z.string(),
   form_of_address: z.string().nullable(),
   phone_e164: z.string(),
+  /**
+   * The client ID number (D286), 4 or 5 digits. Staff responses only: the key is left out for a member viewer, and for
+   * every account acting as member.
+   */
+  client_number: z.string().optional(),
   active: z.boolean(),
   membership_expires_on: z.string().nullable(),
   membership_current: z.boolean(),
@@ -73,16 +80,21 @@ export type Member = z.output<typeof Member>;
 export const MemberList = OkList(Member);
 export type MemberList = z.output<typeof MemberList>;
 
-/** The phone is checked by hand first (a malformed number is PHONE_INVALID); a new member starts inactive (D220). */
+/**
+ * The phone is checked by hand first (a malformed number is PHONE_INVALID), then the client number (CLIENT_NUMBER_INVALID);
+ * a new member starts inactive (D220). `client_number` is required (D286): staff type in the gym's own member number.
+ */
 export const RegisterMemberBody = z.strictObject({
   display_name: z.string().trim().min(1).max(120),
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
+  client_number: z.string().regex(CLIENT_NUMBER, 'Must be 4 or 5 digits.'),
   form_of_address: FORM_OF_ADDRESS.optional(),
 });
 export type RegisterMemberBody = z.output<typeof RegisterMemberBody>;
 
 /** Member list query string; every value is text on the wire. `limit` (1-100) and `cursor` are checked by the API. */
 export const MemberListQuery = z.strictObject({
+  /** Matches the name anywhere, the phone by prefix, and, when the term is all digits, the client number by prefix. */
   search: z.string().optional(),
   phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.').optional(),
   assigned_trainer_id: z.guid().optional(),
@@ -144,6 +156,17 @@ export const CreditEntryList = OkList(CreditEntry);
 
 const LOCAL_DATE = z.iso.date({ error: 'Must be a date as YYYY-MM-DD.' });
 const REASON = z.string().trim().min(1).max(500);
+
+/**
+ * Change a member's client number (D305): members.edit_client_number, a reason, and the member card version the caller
+ * saw. The new number is checked by hand first (CLIENT_NUMBER_INVALID).
+ */
+export const UpdateClientNumberBody = z.strictObject({
+  client_number: z.string().regex(CLIENT_NUMBER, 'Must be 4 or 5 digits.'),
+  reason: REASON,
+  expected_member_version: z.number().int().min(1),
+});
+export type UpdateClientNumberBody = z.output<typeof UpdateClientNumberBody>;
 
 /**
  * Enter a purchased package (D101). `first_trainer_staff_id` is required exactly when the member has no current trainer.

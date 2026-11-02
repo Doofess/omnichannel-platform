@@ -1,12 +1,13 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
+import type { StaffRole } from '@omni/booking-domain';
 
 export type Db = PostgresJsDatabase & { $client: postgres.Sql };
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 /** The roles a request can act as. `operator` is not an API role: it belongs to the `app_operator` login. */
-export type ActingRole = 'account' | 'member' | 'trainer' | 'consultant' | 'receptionist' | 'manager';
+export type ActingRole = 'account' | 'member' | StaffRole;
 
 export interface ActorContext {
   accountId: string;

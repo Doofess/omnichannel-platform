@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ActingRole } from '@omni/api-client';
+import { STAFF_ROLES } from '@omni/booking-domain';
 import { checkUploadRequest, MEDIA_RULES, sniffContentType, type MediaContentType, type MediaPurpose } from '@omni/booking-domain/profile';
 import { MAX_INPUT_BYTES, type BridgeResult, type Chosen, type FileKind, type PreparedRef } from '../shared/bridge';
 import { problemResult, toBridgeResult, type ApiClientLike } from './api-bridge';
@@ -22,7 +23,7 @@ const PURPOSES_OF: Record<FileKind, readonly MediaPurpose[]> = {
   preview: ['certificate_preview'],
 };
 const KINDS = Object.keys(PURPOSES_OF);
-const ROLES: readonly string[] = ['member', 'trainer', 'consultant', 'receptionist', 'manager'] satisfies ActingRole[];
+const ROLES: readonly string[] = ['member', ...STAFF_ROLES] satisfies ActingRole[];
 const IMAGE_TYPES: readonly MediaContentType[] = ['image/jpeg', 'image/png'];
 
 const invalid = () => problemResult(400, 'MEDIA_INVALID');

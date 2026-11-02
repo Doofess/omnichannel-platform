@@ -105,6 +105,13 @@ async function account(id: string) {
   return r as { phone_verified_at: Date | null; verified_phone_e164: string | null; phone_proof_revision: string };
 }
 const sentCount = () => fake.sent.length;
+/** An invited staff row (a manager recorded the number) in an organization of its own, with no account. */
+async function seedInvitedStaff(phone: string): Promise<string> {
+  const id = randomUUID();
+  await owner`insert into app.staff_members (id, organization_id, display_name, state, phone_e164)
+    values (${id}, ${await seedOrg()}, 'invited', 'invited', ${phone})`;
+  return id;
+}
 async function aged(accountId: string, sessionId: string, phone: string, minutes: number, attempts = 0) {
   await owner`
     insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after, created_at)
@@ -186,6 +193,38 @@ describe('POST /auth/phone-challenges', () => {
     await expectProblem(await issue(u, randomPhone()), 409, 'PHONE_CHANGE_NOT_ALLOWED');
     expect(fake.sent).toHaveLength(sent);
     expect((await issue(u, first.phone)).status).toBe(201);
+  });
+
+  it('a correct code links the invited staff rows that recorded the number, in any organization (D306)', async () => {
+    const u = await newUser();
+    // the number is recorded only on invited rows (no active staff, no member): they alone make it code-eligible
+    const phone = unregisteredPhone();
+    const invited = await seedInvitedStaff(phone);
+    const second = await seedInvitedStaff(phone);
+    const res = await issue(u, phone);
+    expect(res.status).toBe(201);
+    expect(fake.sent).toEqual([{ phoneE164: phone, code: '123456', locale: 'he' }]);
+    const id = ((await json(res)).data?.['challenge_id'] as string);
+    expect((await verify(u, id, '123456')).status).toBe(200);
+    expect((await owner`select account_id from app.staff_members where id = ${second}`)[0]?.['account_id']).toBe(u.userId);
+    const [row] = await owner`select state, account_id from app.staff_members where id = ${invited}`;
+    expect(row).toMatchObject({ state: 'active', account_id: u.userId });
+  });
+
+  it('a number whose staff row belongs to another account answers 409 STAFF_PHONE_TAKEN and verifies nothing (D306)', async () => {
+    const u = await newUser();
+    const phone = unregisteredPhone();
+    const invited = await seedInvitedStaff(phone);
+    // the conflicting row: an active staff row of another organization already linked to someone else
+    const taken = await seedStaff(await seedOrg(), phone);
+    await owner`update app.staff_members set account_id = ${await seedAccount()} where id = ${taken}`;
+    const res = await issue(u, phone);
+    expect(res.status).toBe(201);
+    const id = ((await json(res)).data?.['challenge_id'] as string);
+    await expectProblem(await verify(u, id, '123456'), 409, 'STAFF_PHONE_TAKEN');
+    expect((await account(u.userId)).verified_phone_e164).toBeNull();
+    const [row] = await owner`select state, account_id from app.staff_members where id = ${invited}`;
+    expect(row).toMatchObject({ state: 'invited', account_id: null });
   });
 
   it('verify refuses a change when the account gained a different verified number meanwhile', async () => {

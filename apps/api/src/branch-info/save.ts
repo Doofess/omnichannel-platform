@@ -8,6 +8,7 @@ import { VersionConflictError } from '../http/problem.js';
 import type { ObjectStore } from '../media/store.js';
 import { retireMedia } from '../media/uploads.js';
 import { freezeBranchInfo, readBranchInfo, type StoredBranchInfo } from './load.js';
+import { requirePermission } from '../auth/permissions.js';
 
 // Managers write the branch information page (plan 16, Task 5; D208, D231, rulings 7 and 10). The profile row is locked
 // first and its version checked, then the media rows are locked in id order; a new file was looked at before the
@@ -34,10 +35,10 @@ const uuidArray = (v: string[] | string): string[] =>
 
 const lower = (id: string): string => id.toLowerCase();
 
-/** The manager's staff id; FORBIDDEN unless the actor is a manager with a write grant here. */
+/** The editor's staff id; FORBIDDEN unless the acting role holds branch.hours_and_info with a write grant here. */
 async function requireManager(tx: Tx, actor: ActorContext): Promise<string> {
-  if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
-  const write = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_has_role('manager', true) as ok`);
+  requirePermission(actor.role, 'branch.hours_and_info');
+  const write = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_can('branch.hours_and_info') as ok`);
   const staffId = (await loadViewer(tx, actor)).staffId;
   if (write[0]?.ok !== true || staffId === null) throw new DomainError('FORBIDDEN');
   return staffId;

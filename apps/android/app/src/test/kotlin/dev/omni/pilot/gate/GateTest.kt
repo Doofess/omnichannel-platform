@@ -108,6 +108,14 @@ class GateTest {
         assertEquals(listOf(ActingRole.member, ActingRole.trainer), rolesAt(m, branch))
     }
 
+    @Test fun `rolesAt keeps a vice manager and defaultRole prefers manager over vice manager`() {
+        val m = me(branches = listOf(branchEntry(roles = listOf(StaffRole.VICE_MANAGER))))
+        assertEquals(listOf(ActingRole.vice_manager), rolesAt(m, branch))
+        assertEquals(ActingRole.manager, defaultRole(listOf(ActingRole.vice_manager, ActingRole.manager)))
+        assertEquals(ActingRole.chain_admin, defaultRole(listOf(ActingRole.manager, ActingRole.chain_admin, ActingRole.area_manager)))
+        assertEquals(ActingRole.fitness_manager, defaultRole(listOf(ActingRole.receptionist, ActingRole.fitness_manager)))
+    }
+
     @Test fun `rolesAt is empty for a missing branch entry and ignores unknown staff roles`() {
         assertEquals(emptyList<ActingRole>(), rolesAt(me(branches = emptyList()), branch))
         val m = me(branches = listOf(branchEntry(roles = listOf(StaffRole.TRAINER, StaffRole("janitor")))))

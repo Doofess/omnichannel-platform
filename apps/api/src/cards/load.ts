@@ -1,5 +1,5 @@
 import type { Certificate, MediaRef, StaffCard, TeamMember } from '@omni/api-contract';
-import { whatsappUrl } from '@omni/booking-domain';
+import { whatsappUrl, isManagerFamily } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { loadViewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
@@ -24,7 +24,7 @@ export async function cardAccess(tx: Tx, actor: ActorContext, staffId: string): 
   const viewer = await loadViewer(tx, actor);
   const isStaffRole = actor.role !== 'member' && actor.role !== 'account';
   const isOwner = isStaffRole && viewer.staffId !== null && viewer.staffId === staffId;
-  const isManager = actor.role === 'manager';
+  const isManager = isManagerFamily(actor.role);
   return { viewerStaffId: viewer.staffId, isOwner, isManager, privileged: isOwner || isManager };
 }
 
@@ -235,7 +235,7 @@ interface TeamData {
 export async function readTeam(tx: Tx, actor: ActorContext): Promise<TeamData> {
   const viewer = await loadViewer(tx, actor);
   const isStaffRole = actor.role !== 'member' && actor.role !== 'account';
-  const isManager = actor.role === 'manager';
+  const isManager = isManagerFamily(actor.role);
   const own = isStaffRole ? viewer.staffId : null;
   const rows = await tx.execute<
     TeamRow & {

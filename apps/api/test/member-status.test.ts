@@ -78,6 +78,7 @@ describe('activity', () => {
   it('a manager switches a new member on: bookable, activity_changed_at moves, reactivate and audit rows exist', async () => {
     const reg = await send('POST', w.receptionist, 'receptionist', 'members', {
       display_name: 'Synthetic New Member',
+      client_number: String(40000 + Math.floor(Math.random() * 50_000)),
       phone_e164: `+9725${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
     });
     expect(reg.status, JSON.stringify(reg.body)).toBe(201);

@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 7481,
-      "sha256": "e9e866e7d37bf9543f4da7f06bd8160bf4673ccb3da2c3854d5b44624b067e33"
+      "bytes": 14146,
+      "sha256": "732f2b7ed31c0ead6d093f0c219731594881fbeeaefe62824d47ac6b842dd0d1"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 7639,
-      "sha256": "cefabc28a859f230955e5a41ad0b3ae56a4ff6fe57667c8c81ee57cfd903a6bb"
+      "bytes": 11821,
+      "sha256": "fd4abe7f874b5ad1d028b3ed597ddf5cdaed4b348b023cb44d618d7891ddc4ba"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 158742,
-      "sha256": "832705e3942fb9e11351ab34593ba3d05f98e169cb4c2578d68c4c91263f648a"
+      "bytes": 162128,
+      "sha256": "aae17f7c0068cdfe9d81d41242e9d86a472eeb5d36d3ad6a6618e15273af3679"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 21289,
-      "sha256": "859e664587a4b49cf5571a117d4419e34a24612b09832f969b647036f67e4c14"
+      "bytes": 27828,
+      "sha256": "5deb7c2c2b19c0e1f3e0633be8943d3ebce102e8245b2e5e72160f8a34301822"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 202615,
-      "sha256": "713b31e87b0deaf0d2e1f1032ba3d9fa652b49c4130d5127734fc024891e63ff"
+      "bytes": 210669,
+      "sha256": "2ea97094ea94fc318a2db5dda11d504d1a7afd7075a5965a9056668ac416add2"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 47262,
-      "sha256": "d0ccfda9e63a0f424ed551a85180522ccf1b2c121e863627e43ee38e8615eaf6"
+      "bytes": 48247,
+      "sha256": "9698c167101c6d25db6b2aede84efb915a4e62f7ae2b9144c9946b8eb85fb95c"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 210269,
-      "sha256": "d4e3b5d4922714e5474fba4effd40efd2245c1555faf0dfa3cea9f3acbff59ed"
+      "bytes": 216999,
+      "sha256": "4c61dac7d72a44962f3a9f792dc0c76da3a73adbccadf1581f0a7d3e47e9504b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1752,6 +1752,16 @@
       "path": "docs/superpowers/plans/2026-10-27-colours-and-holidays.md",
       "bytes": 37433,
       "sha256": "e5e0a0591f219cbc4b5d537ceb519f5069b5ef10e4180a7f5d2c41a678224aa7"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-01-roles-permissions.md",
+      "bytes": 33281,
+      "sha256": "6b63aab86155e1c142e161e960f9888e3324b2ff65db00ca288a2c8e44636869"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md",
+      "bytes": 25962,
+      "sha256": "2a4e13a86a23b57e881ddbb072b0bcb978c200914a096e34f0e9c3b89ac1e555"
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ROLE_PERMISSIONS } from '../../../packages/booking-domain/src/roles.js';
 import { asApi, owner } from './support/db.js';
 import { seedBranch, seedMemberActor, seedStaffActor, type Actor } from './support/fixtures.js';
 
@@ -19,6 +20,7 @@ describe('app.me_branches() staff identity', () => {
         staff_roles: ['manager'],
         staff_id: s.staffId,
         staff_display_name: 'staff-' + s.staffId,
+        role_permissions: [{ role: 'manager', permissions: [...ROLE_PERMISSIONS.manager].sort() }],
       },
     ]);
   });

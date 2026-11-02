@@ -334,6 +334,14 @@ describe('media upload: uploading', () => {
     }
   });
 
+  it('accepts every staff role, the new ones included', async () => {
+    const s = setup();
+    const c = await chosen(s.media.fromBytes('photo', bytesOf(JPEG, 80)));
+    for (const role of ['vice_manager', 'fitness_manager', 'area_manager', 'chain_admin'] as const) {
+      expect((await s.media.upload(c.file.token, 'staff_photo', role)).ok).toBe(true);
+    }
+  });
+
   it('refuses a role that is not an acting role', async () => {
     const s = setup();
     const c = await chosen(s.media.fromBytes('photo', bytesOf(JPEG, 80)));

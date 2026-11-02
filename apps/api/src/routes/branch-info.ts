@@ -17,6 +17,8 @@ import { InvalidRequestError } from '../http/problem.js';
 import { ok, okList } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { nowOf, ts } from './booking-read.js';
+import { requirePermission } from '../auth/permissions.js';
+import type { ActingRole } from '../db/client.js';
 
 // The branch information page (plan 16, Task 5; D208, D231, rulings 6-9). The two reads under /public/ are open to
 // everyone and are on the allowlist in app.ts; the three writes are for managers and audited.
@@ -52,9 +54,7 @@ export function branchInfoRoutes(deps: AppDeps): Hono<AppEnv> {
   });
 
   const base = '/branches/:branch_id/branch-info';
-  const managerOnly = (role: string): void => {
-    if (role !== 'manager') throw new DomainError('FORBIDDEN');
-  };
+  const managerOnly = (role: ActingRole): void => requirePermission(role, 'branch.hours_and_info');
 
   routes.put(base, async (c) => {
     const actor = c.get('actor');

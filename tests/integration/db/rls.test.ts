@@ -22,6 +22,7 @@ import {
   bookTrainerSession,
   insertAppointment,
   managerActor,
+  nextClientNumber,
   seedAccount,
   seedBranch,
   seedBranchIn,
@@ -60,6 +61,8 @@ const COLUMN_GRANTED_UPDATE = [
   'availability_templates',
   'availability_template_windows',
   'availability_override_windows',
+  // D286: only client_number is updatable (members.edit_client_number)
+  'customer_numbers',
 ] as const;
 
 // Worker-owned or written only through SECURITY DEFINER functions: app_api may only read these, never write.
@@ -70,12 +73,13 @@ const WORKER_WRITTEN = [
   'standing_series_slots',
 ] as const;
 
-// D201: reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
+// D201 (and D287's org_counters): reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
 // (desk-verification.test.ts asserts it).
-const FUNCTION_ONLY = ['desk_verification_requests', 'desktop_devices'] as const;
+const FUNCTION_ONLY = ['desk_verification_requests', 'desktop_devices', 'org_counters'] as const;
 
-// plan 22: shared reference data, readable by every app_api session, written by nobody (observances.test.ts covers it).
-const GLOBAL_READ_ONLY = ['observances'] as const;
+// Shared reference data, readable by every app_api session, written by nobody (observances.test.ts and
+// roles-permissions.test.ts cover them).
+const GLOBAL_READ_ONLY = ['observances', 'role_permissions'] as const;
 
 // Configuration tables the API edits by replacement: the only app tables app_api may DELETE from.
 const CONFIG_DELETABLE = [
@@ -93,6 +97,8 @@ const CONFIG_DELETABLE = [
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
 const SCOPE_SELF_BRANCH = ['branches'] as const; // organization_id = ctx_org and id = ctx_branch
 const SCOPE_ORG = ['customers', 'staff_members', 'trainer_settings'] as const;
+// D286: written org-wide (register, edit), read only for a member record in the acting branch, so ctx_branch may appear
+const SCOPE_ORG_READ_BY_BRANCH = ['customer_numbers'] as const;
 const SCOPE_ACCOUNT = [
   'app_accounts',
   'session_access',
@@ -299,6 +305,7 @@ describe('rls structure: every app table', () => {
       ...SCOPE_SELF_ORG,
       ...SCOPE_SELF_BRANCH,
       ...SCOPE_ORG,
+      ...SCOPE_ORG_READ_BY_BRANCH,
       ...SCOPE_ACCOUNT,
       ...SCOPE_BRANCH,
       ...FUNCTION_ONLY,
@@ -323,6 +330,7 @@ describe('rls structure: every app table', () => {
       if ((SCOPE_SELF_ORG as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_branch', 'ctx_account']];
       if ((SCOPE_SELF_BRANCH as readonly string[]).includes(t)) return [['ctx_org', 'ctx_branch'], ['ctx_account']];
       if ((SCOPE_ORG as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_branch', 'ctx_account']];
+      if ((SCOPE_ORG_READ_BY_BRANCH as readonly string[]).includes(t)) return [['ctx_org'], ['ctx_account']];
       if ((SCOPE_ACCOUNT as readonly string[]).includes(t)) return [['ctx_account'], ['ctx_org', 'ctx_branch']];
       return [['ctx_org', 'ctx_branch'], ['ctx_account']];
     };
@@ -418,10 +426,14 @@ describe('no context', () => {
       asApiRaw((tx) => tx`insert into app.organizations (name) values ('no-context-org')`),
       '42501',
     );
+    // the number goes in the same transaction, so the refusal is the customers policy and not the missing number
     await expectSqlState(
-      asApiRaw(
-        (tx) => tx`insert into app.customers (organization_id, display_name) values (${w.b.orgId}, 'no-context')`,
-      ),
+      asApiRaw(async (tx) => {
+        const id = randomUUID();
+        await tx`insert into app.customers (id, organization_id, display_name) values (${id}, ${w.b.orgId}, 'no-context')`;
+        await tx`insert into app.customer_numbers (organization_id, customer_id, client_number)
+                 values (${w.b.orgId}, ${id}, ${nextClientNumber()})`;
+      }),
       '42501',
     );
     const r = await asApiRaw((tx) => tx`update app.customers set display_name = 'hijacked' where organization_id = ${w.b.orgId}`);
@@ -453,7 +465,12 @@ describe('tenant isolation', () => {
 
     // writes: another tenant's id is rejected on insert and invisible to update
     await expectSqlState(
-      asApi(a.ctx, (tx) => tx`insert into app.customers (organization_id, display_name) values (${b.b.orgId}, 'x')`),
+      asApi(a.ctx, async (tx) => {
+        const id = randomUUID();
+        await tx`insert into app.customers (id, organization_id, display_name) values (${id}, ${b.b.orgId}, 'x')`;
+        await tx`insert into app.customer_numbers (organization_id, customer_id, client_number)
+                 values (${b.b.orgId}, ${id}, ${nextClientNumber()})`;
+      }),
       '42501',
     );
     await expectSqlState(
@@ -745,7 +762,7 @@ describe('roles and grants', () => {
             or has_table_privilege('service_role', c.oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER'))`,
     );
     expect(tables.map((r) => r['t'])).toEqual([]);
-    // no column-level grants except the two preference columns of app_accounts, notification_inbox.read_at, the one column of a period and the three of a template the API sets (they would sidestep the
+    // no column-level grants except the two preference columns of app_accounts, notification_inbox.read_at, customer_numbers.client_number (D286), the one column of a period and the three of a template the API sets (they would sidestep the
     // table-level matrix); security state is written by SECURITY DEFINER functions only
     const cols = await asApiRaw(
       (tx) => tx`select c.relname::text || '.' || a.attname::text as col
@@ -763,6 +780,7 @@ describe('roles and grants', () => {
       'availability_templates.explicitly_cleared',
       'availability_templates.initialized_from_hours_revision',
       'availability_templates.revision',
+      'customer_numbers.client_number',
       'notification_inbox.read_at',
     ]);
     // the Data API is configured without the app schema

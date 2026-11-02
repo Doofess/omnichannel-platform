@@ -5,7 +5,7 @@ import { ZodError } from 'zod';
 // Integrity alarms raised by triggers: logged, never shown.
 const INTEGRITY_ALARMS = new Set(['LEDGER_MISMATCH', 'FUNDING_MISMATCH', 'APPEND_ONLY']);
 // Guards only an API defect can trip: the client gets INTERNAL_ERROR (500), the cause stays in the log.
-const INTERNAL_GUARDS = new Set(['CHALLENGE_IMMUTABLE', 'FUNDING_MISMATCH', 'LEDGER_MISMATCH']);
+const INTERNAL_GUARDS = new Set(['CHALLENGE_IMMUTABLE', 'FUNDING_MISMATCH', 'LEDGER_MISMATCH', 'CLIENT_NUMBER_REQUIRED', 'STAFF_NUMBER_FIXED']);
 const SQLSTATE = /^[0-9A-Z]{5}$/;
 
 function isErrorCode(value: unknown): value is ErrorCode {
@@ -28,6 +28,20 @@ function findPgError(err: unknown): { code: string; message?: unknown } | undefi
 /** The SQLSTATE of a database error, bare or wrapped, if there is one. */
 export function pgSqlState(err: unknown): string | undefined {
   return findPgError(err)?.code;
+}
+
+/**
+ * The name of the constraint a database error names (`constraint_name`), bare or wrapped, if there is one. Callers match
+ * on this, never on the message text, to tell two unique constraints of one table apart.
+ */
+export function pgConstraint(err: unknown): string | undefined {
+  let cur: unknown = err;
+  for (let depth = 0; depth < 5 && typeof cur === 'object' && cur !== null; depth += 1) {
+    const name = (cur as { constraint_name?: unknown }).constraint_name;
+    if (typeof name === 'string' && name !== '') return name;
+    cur = (cur as { cause?: unknown }).cause;
+  }
+  return undefined;
 }
 
 // Maps a database error to a §6 code. Anything that is not a known

@@ -5,6 +5,7 @@ import { asApi, expectRule, expectSqlState, owner, withWorker } from './support/
 import {
   bookConsultantMeeting,
   randomPhone,
+  nextClientNumber,
   seedBranch,
   seedMember,
   seedMemberActor,
@@ -171,6 +172,8 @@ describe('member_records admin guard', () => {
       const phone = randomPhone();
       await tx`insert into app.customers (id, organization_id, display_name)
                values (${customerId}, ${b.orgId}, 'synthetic')`;
+      await tx`insert into app.customer_numbers (organization_id, customer_id, client_number)
+               values (${b.orgId}, ${customerId}, ${nextClientNumber()})`;
       await tx`insert into app.member_records
                  (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state)
                values (${memberId}, ${b.orgId}, ${b.branchId}, ${customerId}, ${phone}, ${active}, 'none')`;

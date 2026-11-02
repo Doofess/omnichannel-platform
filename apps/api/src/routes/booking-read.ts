@@ -11,6 +11,7 @@ import {
   type FundingPackage,
   type FundingResult,
   type Window,
+  PROVIDER_KIND,
 } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -62,7 +63,7 @@ import { ok, okList } from '../http/respond.js';
 
 const MAX_RANGE_DAYS = 31;
 const RANGE_NS = BigInt(MAX_RANGE_DAYS) * 86_400n * 1_000_000_000n;
-const KINDS = ['trainer', 'consultant'] as const;
+const KINDS = [PROVIDER_KIND.trainer, PROVIDER_KIND.consultant] as const;
 const TYPE_KINDS = ['trainer_session', 'couples_session', 'consultant_meeting'] as const;
 const VIEWS = ['upcoming', 'history', 'all'] as const;
 const STATUSES = ['confirmed', 'cancelled'] as const;
@@ -225,20 +226,20 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
         if (viewer.role === 'member' && type.kind === 'couples_session' && (await liveCoupleOf(tx, viewer, viewer.memberId!)) == null) {
           throw new DomainError('COUPLE_REQUIRED');
         }
-        const implied = isWorkoutKind(type.kind) ? 'trainer' : 'consultant';
+        const implied = isWorkoutKind(type.kind) ? PROVIDER_KIND.trainer : PROVIDER_KIND.consultant;
         if (kind !== undefined && kind !== implied) return [];
         kind = implied;
       }
       if (viewer.role === 'member') {
         // a member sees its assigned trainer and nobody else
-        if (kind === 'consultant') return [];
+        if (kind === PROVIDER_KIND.consultant) return [];
         const dir = (await memberDirectory(tx)).filter(
-          (r) => r.assigned && r.profile_id !== null && r.provider_kind === 'trainer' && r.enabled === true && r.eligible,
+          (r) => r.assigned && r.profile_id !== null && r.provider_kind === PROVIDER_KIND.trainer && r.enabled === true && r.eligible,
         );
         return dir.map((r) => ({
           id: r.staff_id,
           display_name: r.display_name,
-          provider_profiles: [{ id: r.profile_id, branch_id: branchId, kind: 'trainer', enabled: true }],
+          provider_profiles: [{ id: r.profile_id, branch_id: branchId, kind: PROVIDER_KIND.trainer, enabled: true }],
         }));
       }
       let trainerOnlyFor: string | null | undefined;
@@ -303,7 +304,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       if (isMember && isCouples && (await liveCoupleOf(tx, viewer, viewer.memberId!)) == null) {
         throw new DomainError('COUPLE_REQUIRED');
       }
-      const providerKind = isWorkoutKind(type.kind) ? 'trainer' : 'consultant';
+      const providerKind = isWorkoutKind(type.kind) ? PROVIDER_KIND.trainer : PROVIDER_KIND.consultant;
       const duration = isMember ? type.default_duration_minutes : (durationParam ?? type.default_duration_minutes);
       const head = {
         provider_staff_id: providerId,
@@ -319,7 +320,7 @@ export function bookingReadRoutes(deps: AppDeps): Hono<AppEnv> {
       let minNotice: number | null = null;
       if (isMember) {
         targetMemberId = viewer.memberId;
-        const assigned = (await memberDirectory(tx)).find((r) => r.assigned && r.provider_kind === 'trainer');
+        const assigned = (await memberDirectory(tx)).find((r) => r.assigned && r.provider_kind === PROVIDER_KIND.trainer);
         if (assigned === undefined || assigned.staff_id !== providerId) {
           // Any other provider looks the same whether it exists or not: no windows, no detail.
           return {

@@ -1,4 +1,5 @@
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { STAFF_ROLES } from '@omni/booking-domain';
 import type { MediaPurpose } from '@omni/booking-domain/profile';
 import { CHANNELS, type BridgeResult, type FileKind } from '../shared/bridge';
 import { invalidRequest, type ApiBridge } from './api-bridge';
@@ -27,7 +28,7 @@ const link = (v: unknown): v is string => typeof v === 'string' && v.length > 0 
 const locale = (v: unknown): v is 'he' | 'en' => v === 'he' || v === 'en';
 const fileKind = (v: unknown): v is FileKind => v === 'photo' || v === 'certificate' || v === 'preview';
 const PURPOSES: readonly string[] = ['staff_photo', 'staff_background', 'certificate_file', 'certificate_preview', 'branch_background', 'branch_gallery'] satisfies MediaPurpose[];
-const ROLES = ['member', 'trainer', 'consultant', 'receptionist', 'manager'] as const;
+const ROLES = ['member', ...STAFF_ROLES] as const;
 // Dropped bytes are checked for size (and everything else) in main; the IPC layer only checks the type.
 
 /**

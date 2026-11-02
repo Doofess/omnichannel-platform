@@ -90,6 +90,7 @@ import {
   StopSeriesBody,
 } from '../standing.js';
 import { BranchInfo, StaffCard } from '../profiles.js';
+import { CreateStaffBody, DeactivateStaffBody, StaffList, StaffRoleInput, StaffRolesBody, StaffRow } from '../staff.js';
 import { Device, DeviceRegistered, DeviceRevoked, RegisterDeviceBody, RevokeDeviceBody } from '../devices.js';
 import { SetColourBodySchema as SetColourBody } from '../colours.js';
 
@@ -234,6 +235,8 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Member,
   MemberCredit,
   StaffCard,
+  StaffRow,
+  StaffList,
   BranchInfo,
   CardEnvelope,
   BranchEnvelope,
@@ -279,6 +282,10 @@ export const BODY_SCHEMAS: Record<string, z.ZodType> = {
   ExtendExpiryBody,
   ReassignBody,
   ReassignConsultantBody,
+  StaffRoleInput,
+  CreateStaffBody,
+  StaffRolesBody,
+  DeactivateStaffBody,
   CreateCoupleRequestBody,
   WithdrawCoupleRequestBody,
   CoupleRequestAnswer,
@@ -606,6 +613,45 @@ export const ROUTES: Route[] = [
     ...branchRead,
     pathParams: ['branch_id', 'id'],
     response: { kind: 'one', schema: Member },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/staff',
+    operationId: 'staff',
+    summary: 'Staff with a live role in the branch (staff.admin)',
+    ...branchRead,
+    pathParams: ['branch_id'],
+    response: { kind: 'one', schema: StaffList },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/staff',
+    operationId: 'createStaff',
+    summary: 'Invite a staff member with roles in the branch; a phone already known adds the roles and answers 200',
+    ...branchMutate,
+    pathParams: ['branch_id'],
+    body: CreateStaffBody,
+    response: { kind: 'one', schema: StaffRow, status: 201 },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/staff/{id}/roles',
+    operationId: 'changeStaffRoles',
+    summary: "Add and remove a staff member's roles in the branch",
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: StaffRolesBody,
+    response: { kind: 'one', schema: StaffRow },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/staff/{id}/deactivate',
+    operationId: 'deactivateStaff',
+    summary: "Revoke a staff member's roles in the branch",
+    ...branchMutate,
+    pathParams: ['branch_id', 'id'],
+    body: DeactivateStaffBody,
+    response: { kind: 'one', schema: StaffRow },
   },
   {
     method: 'GET',

@@ -8,6 +8,7 @@ import {
   type StandingSkipReason,
   type StandingSlot,
   type Window,
+  PROVIDER_KIND,
 } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
@@ -100,7 +101,7 @@ export async function bookStandingOccurrence(
   if (!type.enabled) return skip('TYPE_DISABLED', range.startsAt);
   // the same three conditions as book.ts; app_worker may read these columns (provider_profiles, staff_members state,
   // staff_role_grants), so the check stays on the TypeScript side
-  const profile = await loadProfile(tx, lock.branch_id, lock.provider_staff_id, 'trainer');
+  const profile = await loadProfile(tx, lock.branch_id, lock.provider_staff_id, PROVIDER_KIND.trainer);
   if (profile === undefined || !profile.enabled || profile.state !== 'active' || !profile.granted) {
     return skip('PROVIDER_UNAVAILABLE', range.startsAt);
   }

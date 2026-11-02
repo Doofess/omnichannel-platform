@@ -1,17 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { MEDIA_CONTENT_TYPES, UploadBody } from '@omni/api-contract';
-import { DomainError, checkUploadRequest, type MediaPurpose } from '@omni/booking-domain';
+import { DomainError, checkUploadRequest, type MediaPurpose, ROLE, isManagerFamily } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { jsonObject, parseBody } from '../http/body.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { hasPermission } from '../auth/permissions.js';
+import type { ActingRole } from '../db/client.js';
 
 // Signed upload URLs for profile and branch-page files (plan 16, Task 3; D229, D230). The route only reserves the file: a
 // pending row and a URL to PUT the bytes to. Nothing is trusted until verifyUpload/attachMedia look at the object.
 
 const BRANCH_PURPOSES: readonly MediaPurpose[] = ['branch_background', 'branch_gallery'];
-const CARD_ROLES = new Set(['trainer', 'consultant', 'manager']);
+/** Card files are a trainer's or consultant's own, or a manager-family role's. */
+const mayUploadCardFile = (role: ActingRole): boolean => role === ROLE.trainer || role === ROLE.consultant || isManagerFamily(role);
 
 export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
@@ -27,7 +30,7 @@ export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
     const body = parseBody(raw, UploadBody);
 
     // Branch page files are the manager's; card files are the trainer's or consultant's own (or a manager's).
-    const allowed = BRANCH_PURPOSES.includes(body.purpose) ? actor.role === 'manager' : CARD_ROLES.has(actor.role);
+    const allowed = BRANCH_PURPOSES.includes(body.purpose) ? hasPermission(actor.role, 'branch.hours_and_info') : mayUploadCardFile(actor.role);
     if (!allowed) throw new DomainError('FORBIDDEN');
     if (!checkUploadRequest(body.purpose, body.content_type, body.byte_size).ok) throw new DomainError('MEDIA_INVALID');
 

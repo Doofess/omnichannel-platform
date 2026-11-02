@@ -12,6 +12,7 @@ export * from './overlap.js';
 export * from './package-expiry.js';
 export * from './availability.js';
 export * from './availability-edit.js';
+export * from './roles.js';
 export * from './permissions.js';
 export * from './standing.js';
 export * from './membership.js';

@@ -127,4 +127,8 @@ private fun roleKey(role: ActingRole): String = when (role) {
     ActingRole.consultant -> K.ACCOUNT_ROLE_CONSULTANT
     ActingRole.receptionist -> K.ACCOUNT_ROLE_RECEPTIONIST
     ActingRole.manager -> K.ACCOUNT_ROLE_MANAGER
+    ActingRole.vice_manager -> K.ACCOUNT_ROLE_VICE_MANAGER
+    ActingRole.fitness_manager -> K.ACCOUNT_ROLE_FITNESS_MANAGER
+    ActingRole.area_manager -> K.ACCOUNT_ROLE_AREA_MANAGER
+    ActingRole.chain_admin -> K.ACCOUNT_ROLE_CHAIN_ADMIN
 }

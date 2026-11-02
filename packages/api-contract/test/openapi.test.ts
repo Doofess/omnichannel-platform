@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ROUTES } from '../src/openapi/manifest.js';
 import { buildOpenApi } from '../src/openapi/build.js';
 import { MyColoursResponseSchema } from '../src/colours.js';
+import { STAFF_ROLES } from '@omni/booking-domain';
 import { z } from 'zod';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -147,6 +148,9 @@ describe('generated OpenAPI document', () => {
     expect(mine.properties.data).toEqual({ type: 'array', items: { $ref: '#/components/schemas/MemberCoupleRequest' } });
     expect(mine.required).not.toContain('page');
     expect(mine.properties.page).toBeUndefined();
+  });
+  it('the x-acting-role header enum is member plus every staff role', () => {
+    expect(doc.components.parameters.XActingRole.schema.enum).toEqual(['member', ...STAFF_ROLES]);
   });
   it('changeDuration is a branch mutation returning Appointment', () => {
     const op = doc.paths['/branches/{branch_id}/appointments/{id}/duration'].patch;

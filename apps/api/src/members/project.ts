@@ -1,8 +1,9 @@
 import type { CouplePartner, Member } from '@omni/api-contract';
-import { DomainError, creditSummary, memberActiveOn, type FundingPackage } from '@omni/booking-domain';
+import { DomainError, ROLE, creditSummary, memberActiveOn, type FundingPackage } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
-import type { ActorContext, Tx } from '../db/client.js';
+import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
+import type { ActingRole, ActorContext, Tx } from '../db/client.js';
 import { loadViewer, memberDirectory, packageKindOf, type Viewer } from '../booking/load.js';
 
 // The Member card (plan 14, section 5.5). Every query runs inside withActor, so RLS decides which members and which
@@ -14,6 +15,11 @@ export type MemberCardRow = {
   display_name: string;
   form_of_address: string | null;
   phone_e164: string;
+  /**
+   * The client ID number (D286). Read through app.customer_numbers, whose policies show it to staff only, so it is null
+   * for a member viewer; `projectMember` also leaves it out unless the viewer is staff.
+   */
+  client_number?: string | null;
   active: boolean;
   membership_expires_on: string | null;
   admission_state: string;
@@ -27,7 +33,7 @@ export type MemberCardRow = {
 };
 
 export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_id, c.display_name, c.form_of_address,
-  m.phone_e164, m.active, m.membership_expires_on::text as membership_expires_on, m.admission_state,
+  m.phone_e164, cn.client_number, m.active, m.membership_expires_on::text as membership_expires_on, m.admission_state,
   m.version::int as version, ta.trainer_staff_id::text as trainer_id,
   (select s.display_name from app.staff_members s where s.id = ta.trainer_staff_id) as trainer_name,
   ca.consultant_staff_id::text as consultant_id,
@@ -37,6 +43,7 @@ export const MEMBER_COLUMNS = sql`m.id::text as id, m.branch_id::text as branch_
 /** The member's customer and current trainer assignment (database clock), the base of every member query. */
 export const MEMBER_FROM = sql`app.member_records m
   join app.customers c on c.id = m.customer_id
+  left join app.customer_numbers cn on cn.customer_id = c.id
   left join lateral (
     select a.trainer_staff_id from app.trainer_assignments a
     where a.member_id = m.id and a.valid_from <= now() and (a.valid_until is null or a.valid_until > now())
@@ -52,16 +59,24 @@ export const MEMBER_FROM = sql`app.member_records m
  */
 export type CreditPair = { credit: Member['credit']; couplesCredit: Member['credit']; counsellingCredit: Member['credit'] };
 
+/** Who is looking: an account acting as member, or any staff role. Decided by the acting role, never by the account. */
+export type MemberViewer = 'staff' | 'member';
+
+/** The viewer kind of an acting role: `member` is a member viewer, every other role is staff. */
+export const viewerOf = (role: ActingRole): MemberViewer => (role === 'member' ? 'member' : 'staff');
+
 /**
  * The wire body of a member; the credits are null where the actor may not see them. `partner` is the live partner's name,
- * which a member viewer gets only from app.member_partner() (D225).
+ * which a member viewer gets only from app.member_partner() (D225). `client_number` is in the body only for a staff
+ * viewer (D286): for a member the key is absent, not null.
  */
 export function projectMember(
   row: MemberCardRow,
   today: Temporal.PlainDate,
   credits: CreditPair,
   partner: CouplePartner | null,
-  openCoupleRequest: Member['open_couple_request'] = null,
+  openCoupleRequest: Member['open_couple_request'],
+  viewer: MemberViewer,
 ): Member {
   const expiry = row.membership_expires_on === null ? null : Temporal.PlainDate.from(row.membership_expires_on);
   return {
@@ -70,6 +85,7 @@ export function projectMember(
     display_name: row.display_name,
     form_of_address: row.form_of_address,
     phone_e164: row.phone_e164,
+    ...(viewer === 'staff' && typeof row.client_number === 'string' ? { client_number: row.client_number } : {}),
     active: row.active,
     membership_expires_on: row.membership_expires_on,
     membership_current: expiry === null || Temporal.PlainDate.compare(today, expiry) <= 0,
@@ -94,13 +110,10 @@ function seesCredit(viewer: Viewer, row: MemberCardRow): boolean {
   switch (viewer.role) {
     case 'member':
       return viewer.memberId === row.id;
-    case 'trainer':
+    case ROLE.trainer:
       return viewer.staffId !== null && viewer.staffId === row.trainer_id;
-    case 'consultant':
-    case 'manager':
-      return true;
     default:
-      return false;
+      return seesWorkoutCredit(viewer.role);
   }
 }
 
@@ -109,12 +122,8 @@ function seesCounselling(viewer: Viewer, row: MemberCardRow): boolean {
   switch (viewer.role) {
     case 'member':
       return viewer.memberId === row.id;
-    case 'receptionist':
-    case 'consultant':
-    case 'manager':
-      return true;
     default:
-      return false;
+      return seesCounsellingCredit(viewer.role);
   }
 }
 
@@ -152,7 +161,7 @@ export async function loadMemberViews(
             couplesCredit: seesCredit(viewer, r) ? all.couplesCredit : null,
             counsellingCredit: seesCounselling(viewer, r) ? all.counsellingCredit : null,
           };
-    return projectMember(r, today, pair, partners.get(r.id) ?? null, requests.get(r.id) ?? null);
+    return projectMember(r, today, pair, partners.get(r.id) ?? null, requests.get(r.id) ?? null, viewerOf(viewer.role));
   });
 }
 

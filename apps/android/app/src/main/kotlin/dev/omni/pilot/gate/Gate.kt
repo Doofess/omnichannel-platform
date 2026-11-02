@@ -32,8 +32,17 @@ fun nextRoute(input: GateInput): GateRoute = when (input) {
     }
 }
 
-/** manager, receptionist, consultant, trainer: the order that picks the default acting role. */
-val STAFF_ORDER: List<ActingRole> = listOf(ActingRole.manager, ActingRole.receptionist, ActingRole.consultant, ActingRole.trainer)
+/** chain_admin down to trainer: the order that picks the default acting role. */
+val STAFF_ORDER: List<ActingRole> = listOf(
+    ActingRole.chain_admin,
+    ActingRole.area_manager,
+    ActingRole.manager,
+    ActingRole.vice_manager,
+    ActingRole.fitness_manager,
+    ActingRole.receptionist,
+    ActingRole.consultant,
+    ActingRole.trainer,
+)
 
 /** The roles this account holds at one branch: `member` when admitted, then each known staff role. */
 fun rolesAt(me: Me, branchId: String): List<ActingRole> {

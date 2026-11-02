@@ -1290,3 +1290,47 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** plan 30 (roles and permissions, staff serial, staff admin API, client ID).
 
 **Branch/commit state:** `chore/retire-expo`, pushed, PR against `main`.
+
+## 2026-11-02 — Claude: plan 30, roles, permissions, staff and client numbers
+
+**Changed files:**
+- Database (`supabase/migrations/20261101000100` to `20261101000610`): the four new roles and `app.role_permissions`; `actor_can`; the role-aware rewrite of policies and functions; `guard_staff_member_ceiling`; `staff_number` and `org_counters`; `customer_numbers`; `staff_members_org_phone_key` and the permission-aware phone guard; staff linking by verified phone (`link_staff_rows`, `link_staff_by_phone`, `link_staff_for_phone`) with invited staff code- and desk-eligible.
+- Domain and contract: `packages/booking-domain/src/roles.ts` (`ROLE_PERMISSIONS`, `can`, `mayGrant`, `ROLE`), five new error codes, `packages/api-contract` (`staff.ts`, client-number fields, `MeBranch.role_permissions`), OpenAPI and generated Kotlin models.
+- API: permission checks replace role literals; staff administration routes; client-number register field, PATCH and member search; staff-only projection of `client_number`.
+- Clients: desktop and Android recognise the new roles (no new screens; plans 34 and 35).
+- Docs: `docs/PERMISSIONS.md`, `docs/pilot/DATA_MODEL_AND_API.md` (2.2a, 5.6a, section 6 error rows), `docs/API.md`, `docs/DATABASE.md`, `docs/STATUS.md`, `docs/DECISIONS.md` (plan 30 rulings bullet), this entry, `FILE_MANIFEST.json`.
+
+**Source and status of decisions:** D286-D307 are the user's explicit answers of 2026-11-01 (D305 client ID format, D306 staff linking by verified phone, D307 deactivation). The rulings are Claude's and are listed in the DECISIONS.md "Plan 30 rulings" bullet; none is new D-numbered.
+
+**Verification (per task, local, from the SDD ledger):**
+- T1 domain 515/515. T2 db 967 passed plus 1 expected fail. T3b db 1014/1014, api 1280 passed | 12 skipped. T4 api 1295 passed | 6 skipped. T5 db 1020 then rls and staff-numbers 197/197. T6 db 1040/1040, api 1323 passed | 6 skipped. T7 db 1048/1048, api 1361 passed | 6 skipped. T8 db 1071/1071, api 1374 passed | 6 skipped. T9 desktop 583/583, strings 30, Android `testDebugUnitTest` 857 with 0 failures, typecheck 0.
+- GATE (`GATE_ANDROID=1 bash scripts/gate.sh` after `db:reset`, at 0c3aa7e plus these docs): typecheck ok; db Test Files 56 passed (56), Tests 1071 passed (1071); domain Tests 516 passed (516); desktop Tests 583 passed (583); hooks tests 212, fail 0; android 857 tests passed, drift, kotlin models, strings and calendar vectors ok. api: Tests 2 failed | 1372 passed | 6 skipped (1380), both in `book.test.ts` with 598 s and 32,138 s durations (the PC slept overnight mid-run); re-run alone: Test Files 4 passed (4), Tests 143 passed (143). Android `lintDebug` first failed on a hand-written, git-ignored `apps/android/local.properties` with an unescaped drive colon (PropertyEscape); after deleting it so `android-gate.sh` regenerates it escaped, `lintDebug --rerun` passed and `android-gate.sh` reported "tests ok".
+
+**Unresolved questions:**
+- Hebrew review of the new strings: the role labels (branch manager, vice manager, fitness manager, area manager, chain admin) and the error texts for `CLIENT_NUMBER_INVALID`, `CLIENT_NUMBER_TAKEN`, `ROLE_GRANT_FORBIDDEN`, `STAFF_PHONE_TAKEN` and `LAST_OWN_MANAGER_ROLE`.
+- When a chain-role admin path exists, so area managers can edit their own staff row (today only the operator).
+- The trainer "own trainees" limit on `history.read_counts` (plan 31).
+
+**Next action:** open the PR for `feat/roles-permissions` (it includes `chore/retire-expo` if #50 is not yet merged), then plan 31 (price list, sales, free-workout grants, purchase history).
+
+**Branch/commit state:** `feat/roles-permissions`, worktree `C:/dev/omni-wt-roles`; committed with this entry (`docs: plan 30 roles, permissions and numbers`); not pushed yet, PR next.
+
+## 2026-11-02 — Claude: plan 30 review fix wave
+
+**Changed files:**
+- `supabase/migrations/20261101000700_review_fixes.sql`, `tests/integration/db/staff-account-link.test.ts`: a disabled (recycled-phone) staff row no longer blocks linking by verified phone (review finding #1).
+- `apps/desktop/src/main/ipc.ts`, `apps/desktop/src/main/media-upload.ts` (+ tests): the main-process role lists include the four new manager roles (#2).
+- `packages/api-contract/src/openapi/build.ts`, `openapi.json` (+ test): the `x-acting-role` enum lists every acting role (#3).
+- `apps/api/src/http/problem.ts` (+ test): `STAFF_NUMBER_FIXED` is an internal guard answered as `INTERNAL_ERROR` (#7).
+- `apps/api/src/staff/admin.ts`, `apps/api/test/staff-admin.test.ts`: change-roles and deactivate check reach first, then `expected_version`, then the grant ceiling only for roles the person actually holds; a `remove` entry they do not hold is a no-op (#8).
+- `docs/API.md` (staff notes) and `docs/pilot/DATA_MODEL_AND_API.md` (`ROLE_GRANT_FORBIDDEN` row) describe that order.
+
+**Source and status of decisions:** the fixes follow the `/code-review high` findings on the branch. Two Claude rulings: a manager removing their own `manager` role is now 403 `ROLE_GRANT_FORBIDDEN` (the ceiling comes before the last-own-manager-role check), and a vice manager removing their own role is still 409 `LAST_OWN_MANAGER_ROLE`. One test was corrected: its target outranked the actor, so the reach check refused it before the version check; it now uses a trainer target with an unheld `remove: ['manager']`. Acknowledged, not fixed: #4 client `role === 'manager'` gates (plans 34/35; vice manager series edit is 400 until then); #5 override on `cancel_no_charge` (plan 32 removes it, D303); #6 desk approval refused whole when invited staff outrank the approver (ruling stands; the WhatsApp code path remains); #9 cosmetic; #10 coarse `credit_ledger`/`credit_overrides` manager-family arm (plan 32).
+
+**Verification (local, after `db:reset` with the new migration):** db Test Files 56 passed (56), Tests 1073 passed (1073). api Tests 1 failed | 1376 passed | 6 skipped (1383), the failure being the test corrected above; after the correction `staff-admin.test.ts` 45 passed (45). domain 517 passed (517). desktop 585 passed (585). hooks tests 212, fail 0. typecheck exit 0; `openapi:check` exit 0; Kotlin models and strings current. `android-gate.sh`: 857 tests passed; drift, Kotlin models, strings and calendar vectors ok.
+
+**Unresolved questions:** Hebrew review of the plan 30 strings (role labels; `CLIENT_NUMBER_INVALID`, `CLIENT_NUMBER_TAKEN`, `ROLE_GRANT_FORBIDDEN`, `STAFF_PHONE_TAKEN`, `LAST_OWN_MANAGER_ROLE` texts), as listed in the previous entry.
+
+**Next action:** human Hebrew review, then merge the PR; plan 31.
+
+**Branch/commit state:** `feat/roles-permissions` (worktree `C:/dev/omni-wt-roles`), level with `origin/main`; pushed with this entry, PR against `main`.

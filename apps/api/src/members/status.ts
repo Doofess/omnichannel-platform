@@ -1,8 +1,9 @@
 import type { ActivityBody, Member, MembershipExpiryBody, RevokeBody } from '@omni/api-contract';
-import { DomainError } from '@omni/booking-domain';
+import { DomainError, type Permission } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
 import { loadViewer } from '../booking/load.js';
+import { hasPermission } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { loadMemberView } from './project.js';
 
@@ -22,18 +23,18 @@ async function lockState(tx: Tx, memberId: string): Promise<State> {
   return rows[0];
 }
 
-type Who = { org: string; branch: string; staffId: string };
+export type Who = { org: string; branch: string; staffId: string };
 
-async function whoIs(tx: Tx, actor: ActorContext): Promise<Who> {
+export async function whoIs(tx: Tx, actor: ActorContext, permission: Permission): Promise<Who> {
   const org = actor.orgId;
   const branch = actor.branchId;
-  if (org === undefined || branch === undefined || actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  if (org === undefined || branch === undefined || !hasPermission(actor.role, permission)) throw new DomainError('FORBIDDEN');
   const viewer = await loadViewer(tx, actor);
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   return { org, branch, staffId: viewer.staffId };
 }
 
-async function audit(
+export async function audit(
   tx: Tx,
   actor: ActorContext,
   who: Who,
@@ -72,7 +73,7 @@ export async function setActivity(
   operationId: string,
   today: Temporal.PlainDate,
 ): Promise<Member> {
-  const who = await whoIs(tx, actor);
+  const who = await whoIs(tx, actor, 'members.activity');
   const state = await lockState(tx, memberId);
   if (state.active === body.active) return loadMemberView(tx, actor, memberId, today);
   if (state.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
@@ -105,7 +106,7 @@ export async function setMembershipExpiry(
   operationId: string,
   today: Temporal.PlainDate,
 ): Promise<Member> {
-  const who = await whoIs(tx, actor);
+  const who = await whoIs(tx, actor, 'members.activity');
   const state = await lockState(tx, memberId);
   if (state.expires_on === body.expires_on) return loadMemberView(tx, actor, memberId, today);
   if (state.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');
@@ -135,7 +136,7 @@ export async function revokeAdmission(
   operationId: string,
   today: Temporal.PlainDate,
 ): Promise<Member> {
-  const who = await whoIs(tx, actor);
+  const who = await whoIs(tx, actor, 'members.admission');
   const state = await lockState(tx, memberId);
   if (state.admission_state === 'revoked') return loadMemberView(tx, actor, memberId, today);
   if (state.version !== body.expected_version) throw new DomainError('VERSION_CONFLICT');

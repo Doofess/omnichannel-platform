@@ -1,7 +1,7 @@
 import type { ActingRole } from '@omni/api-client';
 import type { Me } from '@omni/api-contract';
 
-export const STAFF_ORDER = ['manager', 'receptionist', 'consultant', 'trainer'] as const;
+export const STAFF_ORDER = ['chain_admin', 'area_manager', 'manager', 'vice_manager', 'fitness_manager', 'receptionist', 'consultant', 'trainer'] as const;
 const KNOWN_STAFF: readonly string[] = STAFF_ORDER;
 
 /** The roles this account holds at one branch: `member` when admitted, then each known staff role. */
@@ -15,7 +15,7 @@ export function rolesAt(me: Me, branchId: string): ActingRole[] {
   return roles;
 }
 
-/** manager, receptionist, consultant, trainer, otherwise member. */
+/** The highest held staff role (STAFF_ORDER), otherwise member. */
 export function defaultRole(roles: readonly ActingRole[]): ActingRole | null {
   return STAFF_ORDER.find((r) => roles.includes(r)) ?? (roles.includes('member') ? 'member' : null);
 }

@@ -1,5 +1,6 @@
 import {
   ActivityBody,
+  CLIENT_NUMBER,
   CreatePackageBody,
   ExtendExpiryBody,
   MemberListQuery,
@@ -10,8 +11,9 @@ import {
   ReassignConsultantBody,
   RegisterMemberBody,
   RevokeBody,
+  UpdateClientNumberBody,
 } from '@omni/api-contract';
-import { DomainError, PILOT_TIME_ZONE, localDateOf } from '@omni/booking-domain';
+import { DomainError, PILOT_TIME_ZONE, localDateOf, STAFF_ROLES, type Permission } from '@omni/booking-domain';
 import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
@@ -21,12 +23,15 @@ import { UUID, idParam, jsonObject, parseBody, parseQuery, stringField } from '.
 import { ok, okList } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { listAssignments, reassignTrainer } from '../members/assignments.js';
+import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
 import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
 import { nowOf, ts } from './booking-read.js';
+import { hasPermission, requirePermission, mayHandleConsultants } from '../auth/permissions.js';
+import type { ActingRole } from '../db/client.js';
 
 // Member list, member card and phone registration (plan 14, Task 4; DATA_MODEL_AND_API.md section 5.5), and package
 // entry, expiry extension and the package and credit reads (Task 5), and trainer assignments and reassignment (Task 6),
@@ -34,7 +39,7 @@ import { nowOf, ts } from './booking-read.js';
 // Who sees which member is the row policies' job (a trainer: trainees and members with an appointment with them);
 // credit is projected in members/project.ts.
 
-const STAFF = new Set(['trainer', 'consultant', 'receptionist', 'manager']);
+const STAFF: ReadonlySet<string> = new Set(STAFF_ROLES);
 
 export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
@@ -53,8 +58,10 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
       // `position` is a plain substring test, so % and _ in the search text are literal.
       if (query.search !== undefined && query.search !== '') {
         const term = query.search;
+        // An all-digit term also matches the client number by prefix (D286). It is digits only, so it holds no LIKE wildcard.
+        const byNumber = /^[0-9]+$/.test(term) ? sql` or cn.client_number like ${term + '%'}` : sql``;
         where.push(
-          sql`(position(lower(${term}::text) in lower(c.display_name)) > 0 or starts_with(m.phone_e164, ${term}::text))`,
+          sql`(position(lower(${term}::text) in lower(c.display_name)) > 0 or starts_with(m.phone_e164, ${term}::text)${byNumber})`,
         );
       }
       if (query.phone_e164 !== undefined) where.push(sql`m.phone_e164 = ${query.phone_e164}`);
@@ -85,8 +92,10 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const actor = c.get('actor');
     if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
     const raw = await jsonObject(c);
-    // By hand first: a malformed number is PHONE_INVALID, before the rest of the body is looked at.
+    // By hand first: a malformed phone is PHONE_INVALID, then a malformed client number CLIENT_NUMBER_INVALID, before
+    // the rest of the body is looked at. A missing or non-text number is INVALID_REQUEST (stringField).
     if (!PHONE_E164.test(stringField(raw, 'phone_e164'))) throw new DomainError('PHONE_INVALID');
+    if (!CLIENT_NUMBER.test(stringField(raw, 'client_number'))) throw new DomainError('CLIENT_NUMBER_INVALID');
     const body = parseBody(raw, RegisterMemberBody);
     return runIdempotent(c, 'member.register', body, async (tx) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
@@ -117,15 +126,31 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return okList(c, result.rows, { next_cursor: result.next_cursor, has_more: result.has_more, as_of: ts(now) });
   });
 
+  // Whatever the body says (D305): the branch manager, vice manager, area manager and chain admin change a client number.
+  routes.patch('/branches/:branch_id/members/:id/client-number', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    requirePermission(actor.role, 'members.edit_client_number');
+    const raw = await jsonObject(c);
+    // By hand first, as at registration: a malformed number is CLIENT_NUMBER_INVALID, not a field error.
+    if (!CLIENT_NUMBER.test(stringField(raw, 'client_number'))) throw new DomainError('CLIENT_NUMBER_INVALID');
+    const body = parseBody(raw, UpdateClientNumberBody);
+    return runIdempotent(c, 'member.client_number', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 200, data: await updateClientNumber(tx, actor, id, body, operationId, today) };
+    });
+  });
+
   routes.post('/branches/:branch_id/members/:id/packages', async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
     if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
     // Authority first: a trainer is refused whatever the body says (D101). A receptionist may enter a counselling package
-    // only (plan 21, ruling 5): createPackage refuses any other kind for them before it reads the member.
-    if (actor.role !== 'receptionist' && actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    // only (plan 21, ruling 5): packages.sell_counselling is hers and packages.sell is not.
+    if (!hasPermission(actor.role, 'packages.sell_counselling')) throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), CreatePackageBody);
-    if (actor.role === 'receptionist' && body.kind !== 'counselling') throw new DomainError('FORBIDDEN');
+    requirePermission(actor.role, body.kind === 'counselling' ? 'packages.sell_counselling' : 'packages.sell');
     return runIdempotent(c, 'package.create', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 201, data: await createPackage(tx, actor, id, body, operationId, today) };
@@ -138,7 +163,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const packageId = c.req.param('package_id');
     if (!UUID.test(packageId)) throw new DomainError('NOT_FOUND');
     if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
-    if (actor.role !== 'manager') throw new DomainError('FORBIDDEN'); // D115, D222
+    requirePermission(actor.role, 'packages.extend_expiry'); // D115, D222
     const body = parseBody(await jsonObject(c), ExtendExpiryBody);
     return runIdempotent(c, 'package.extend_expiry', { member_id: id, package_id: packageId, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
@@ -161,7 +186,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const actor = c.get('actor');
     const id = idParam(c);
     // Authority first: only consultants and managers assign or reassign trainers, whatever the body says (D124).
-    if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    requirePermission(actor.role, 'members.reassign_trainer');
     const body = parseBody(await jsonObject(c), ReassignBody);
     return runIdempotent(c, 'member.reassign_trainer', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
@@ -184,7 +209,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     const actor = c.get('actor');
     const id = idParam(c);
     // Authority first: receptionists, consultants and managers assign consultants, whatever the body says (plan 21).
-    if (actor.role !== 'receptionist' && actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    if (!mayHandleConsultants(actor.role)) throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), ReassignConsultantBody);
     return runIdempotent(c, 'member.reassign_consultant', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
@@ -192,15 +217,14 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     });
   });
 
-  // Manager only, whatever the body says (D098, D213); the member_records guard trigger says the same.
-  const managerOnly = (actor: { role: string }): void => {
-    if (actor.role !== 'manager') throw new DomainError('FORBIDDEN');
-  };
+  // Whatever the body says (D098, D213): the activity switch and the membership expiry need members.activity, the
+  // revocation members.admission; the member_records guard trigger says the same.
+  const managerOnly = (actor: { role: ActingRole }, permission: Permission): void => requirePermission(actor.role, permission);
 
   routes.post('/branches/:branch_id/members/:id/activity', async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
-    managerOnly(actor);
+    managerOnly(actor, 'members.activity');
     const body = parseBody(await jsonObject(c), ActivityBody);
     return runIdempotent(c, 'member.activity', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
@@ -211,7 +235,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.post('/branches/:branch_id/members/:id/membership-expiry', async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
-    managerOnly(actor);
+    managerOnly(actor, 'members.activity');
     const body = parseBody(await jsonObject(c), MembershipExpiryBody);
     return runIdempotent(c, 'member.membership_expiry', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
@@ -222,7 +246,7 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.post('/branches/:branch_id/members/:id/revoke-admission', async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
-    managerOnly(actor);
+    managerOnly(actor, 'members.admission');
     const body = parseBody(await jsonObject(c), RevokeBody);
     return runIdempotent(c, 'member.revoke_admission', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);

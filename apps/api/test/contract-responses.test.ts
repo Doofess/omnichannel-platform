@@ -304,17 +304,21 @@ describe('member routes', () => {
     expect(own.data.credit).toEqual({ available: 0, expired_unused: 0, override_consumptions: 0 });
 
     const phone = randomPhone();
-    expect(RegisterMemberBody.safeParse({ display_name: '  Dana  ', phone_e164: phone }).data?.display_name).toBe('Dana');
-    expect(RegisterMemberBody.safeParse({ display_name: ' ', phone_e164: phone }).success).toBe(false);
-    expect(RegisterMemberBody.safeParse({ display_name: 'D', phone_e164: '0501' }).success).toBe(false);
+    const client_number = String(40000 + Math.floor(Math.random() * 50_000));
+    expect(RegisterMemberBody.safeParse({ display_name: '  Dana  ', phone_e164: phone, client_number }).data?.display_name).toBe('Dana');
+    expect(RegisterMemberBody.safeParse({ display_name: ' ', phone_e164: phone, client_number }).success).toBe(false);
+    expect(RegisterMemberBody.safeParse({ display_name: 'D', phone_e164: '0501', client_number }).success).toBe(false);
+    expect(RegisterMemberBody.safeParse({ display_name: 'Dana', phone_e164: phone }).success).toBe(false);
+    expect(RegisterMemberBody.safeParse({ display_name: 'Dana', phone_e164: phone, client_number: '123' }).success).toBe(false);
     const created = await parsed(
-      await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone }, { role: 'manager' }),
+      await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number }, { role: 'manager' }),
       201,
       Ok(strict.member),
     );
-    expect(created.data).toMatchObject({ active: false, bookable: false, phone_e164: phone });
-    await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: '0501' }, { role: 'manager' }), 'PHONE_INVALID');
-    await invalid(await send('POST', base, mgr, { display_name: '', phone_e164: phone }, { role: 'manager' }));
+    expect(created.data).toMatchObject({ active: false, bookable: false, phone_e164: phone, client_number });
+    await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: '0501', client_number }, { role: 'manager' }), 'PHONE_INVALID');
+    await invalid(await send('POST', base, mgr, { display_name: '', phone_e164: phone, client_number }, { role: 'manager' }));
+    await invalid(await send('POST', base, mgr, { display_name: 'Dana', phone_e164: phone, client_number: '12' }, { role: 'manager' }), 'CLIENT_NUMBER_INVALID');
   });
 
   it('package entry, expiry extension and the package and credit reads parse with the strict contract', async () => {

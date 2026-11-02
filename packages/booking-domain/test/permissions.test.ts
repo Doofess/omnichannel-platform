@@ -207,3 +207,26 @@ describe('couples sessions follow trainer-session rules (D104, D141)', () => {
     expect(codeOf(() => assertCan('move', t, couples(), AFTER))).toBe('APPOINTMENT_IN_PAST');
   });
 });
+
+describe('manager family (D288-D290)', () => {
+  const FAMILY_AS_MANAGER = ['vice_manager', 'fitness_manager'] as const;
+
+  it.each(FAMILY_AS_MANAGER)('%s gets the manager actions on a workout and a consultant meeting', (role) => {
+    for (const appt of [session(), couples(), meeting()]) {
+      expect(sorted(allowedActions(actor(role), appt, BEFORE))).toEqual(
+        sorted(allowedActions(actor('manager'), appt, BEFORE)),
+      );
+    }
+  });
+
+  it.each(FAMILY_AS_MANAGER)('%s may still correct an appointment after it started', (role) => {
+    expect(codeOf(() => assertCan('move', actor(role), session(), AFTER))).toBe('NONE');
+    expect(sorted(allowedActions(actor(role), session(), AFTER))).toEqual(sorted(EDITS));
+  });
+
+  it('receptionist behaves as before: consultant meetings only, move and cancel, nothing after start', () => {
+    expect(sorted(allowedActions(actor('receptionist'), meeting(), BEFORE))).toEqual(['cancel', 'move']);
+    expect(allowedActions(actor('receptionist'), session(), BEFORE)).toEqual([]);
+    expect(allowedActions(actor('receptionist'), meeting(), AFTER)).toEqual([]);
+  });
+});

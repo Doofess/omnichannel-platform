@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { STAFF_ROLES } from '@omni/booking-domain';
 
 // Values the server may extend are open: the known ones are listed for the client's switch statements, and any other
 // string still parses (an old app shows a generic row or hides the feature instead of failing the whole response).
 const open = <const T extends readonly [string, ...string[]]>(known: T) => z.union([z.enum(known), z.string()]);
 
 export const SIGNUP_METHODS = ['google', 'email_password', 'apple'] as const;
-export const STAFF_ROLES = ['trainer', 'consultant', 'receptionist', 'manager'] as const;
+export { STAFF_ROLES };
 export const ADMISSION_STATES = ['admitted', 'pending', 'revoked'] as const;
 export const NOTIFICATION_KINDS = ['appointment'] as const;
 
@@ -28,6 +29,8 @@ export const MeBranch = z.object({
   // Present exactly when staff_roles is not empty; optional so an older server still parses.
   staff_id: z.string().optional(),
   staff_display_name: z.string().optional(),
+  // The permissions of each live grant role in this branch (plan 30); absent from an older server.
+  role_permissions: z.array(z.object({ role: z.string(), permissions: z.array(z.string()) })).optional(),
 });
 export type MeBranch = z.output<typeof MeBranch>;
 

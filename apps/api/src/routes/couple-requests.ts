@@ -14,6 +14,7 @@ import { withActor } from '../db/client.js';
 import { idParam, jsonObject, optionalJsonObject, parseBody } from '../http/body.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
+import { requirePermission, mayAnswerAtDesk } from '../auth/permissions.js';
 
 // Couple link requests (plan 21, Task 7; rulings 7-10, D201). Consultants and managers ask and withdraw; a member answers
 // their own side; a receptionist or manager records a member's answer given at the desk. Every write is idempotent. The
@@ -26,7 +27,7 @@ export function coupleRequestRoutes(deps: AppDeps): Hono<AppEnv> {
 
   routes.post(base, async (c) => {
     const actor = c.get('actor');
-    if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    requirePermission(actor.role, 'members.couples');
     const body = parseBody(await jsonObject(c), CreateCoupleRequestBody);
     return runIdempotent(c, 'couple_request.create', body, async (tx) => ({
       status: 201,
@@ -37,7 +38,7 @@ export function coupleRequestRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.post(`${base}/:id/withdraw`, async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
-    if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    requirePermission(actor.role, 'members.couples');
     const body = parseBody(await jsonObject(c), WithdrawCoupleRequestBody);
     return runIdempotent(c, 'couple_request.withdraw', { id, ...body }, async (tx) => ({
       status: 200,
@@ -48,7 +49,7 @@ export function coupleRequestRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.post(`${base}/:id/desk-answer`, async (c) => {
     const actor = c.get('actor');
     const id = idParam(c);
-    if (actor.role !== 'receptionist' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+    if (!mayAnswerAtDesk(actor.role)) throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), DeskAnswerCoupleRequestBody);
     return runIdempotent(c, 'couple_request.desk_answer', { id, ...body }, async (tx, operationId) => ({
       status: 200,

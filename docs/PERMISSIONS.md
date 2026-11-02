@@ -129,3 +129,54 @@ After reassignment, the old trainer sees only sessions still with them and their
 Defaults start at maximum slots and providers trim/edit upcoming periods before lock (D139). D150 confirms maximum slots mean branch opening hours: Sun–Thu 06:00–23:00, Fri 07:00–17:00, Sat 08:00–13:00 and 17:00–22:00, Asia/Jerusalem. Managers maintain regular hours and per-date special hours/closures; provider defaults shrink to the special hours on those dates (D151). D153 blocks booking, moving and hand-off outside effective branch hours or on closed dates for every role, including managers; a manager first changes that date's hours. D154 keeps affected existing appointments and flags them for providers and managers to move or cancel; no automatic cancellation/refund. Removed time is no longer bookable, including locked/published availability and explicit provider replacements. Manager hours maintenance supports pilot booking; member hours display and broadcasts remain deferred. Deliberate provider clearing or a manager-set dated closure may yield empty effective availability (D139/D151); missing configuration is an error. New providers get no special first-availability notice; regular Friday publication notifies usual recipients (D134). D147 confirms the shared launch-Sunday consultant-cycle anchor.
 
 D140: developer/Claude runs a template import as one all-or-nothing batch; a manager reviews and approves its validation report before go-live. There is no in-app import screen; post-launch fixes use authorized manual app actions. Exact mapping, cutover, correction/re-import safeguards and operational approval capture remain planning work. No import, product implementation or readiness approval occurs here.
+
+## Roles and permissions: plan 30 (D288-D290, D297, D304)
+
+This section is the maintained permission table. Where it differs from the five-role matrix above (written for the single D090 manager), this section controls. The source of truth in code is `ROLE_PERMISSIONS` in `packages/booking-domain/src/roles.ts`; the design is `docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md` section 3.
+
+**Roles.** The stored and wire value `manager` means **branch manager** (existing grants keep their meaning). New stored values: `vice_manager`, `fitness_manager`, `area_manager`, `chain_admin`. Area managers and chain admins hold one grant per branch, like every other role, and have no screens yet (D289). The platform operator is not a staff role. The manager family is `manager`, `vice_manager`, `fitness_manager`, `area_manager`, `chain_admin`.
+
+Permissions listed per role (an empty cell means not granted). Trainer and consultant rows marked "relational" also need the relation (own current trainees, own meetings) that `entitled()` in `packages/booking-domain/src/permissions.ts` keeps. Columns: T trainer, C consultant, R receptionist, M branch manager, V vice, F fitness, A area, X chain.
+
+| Permission | T | C | R | M | V | F | A | X |
+|---|---|---|---|---|---|---|---|---|
+| `appointments.manage_workouts` | relational | book only (D103) | | yes | yes | yes | yes | yes |
+| `appointments.manage_consultant_meetings` | | own (relational) | yes | yes | yes | yes | yes | yes |
+| `appointments.correct_after_start` (D141) | | | | yes | yes | yes | yes | yes |
+| `credits.cancel_no_charge` | | | | yes | | | yes | yes |
+| `credits.request_no_charge` | yes | yes | | | yes | yes | | |
+| `credits.grant_free_workout` | | | | yes | yes | yes | yes | yes |
+| `credits.request_free_workout` | yes | yes | yes | | | | | |
+| `requests.decide_free_workout` | | | | yes | yes | yes | yes | yes |
+| `requests.decide_no_charge` | | | | yes | | | yes | yes |
+| `packages.sell` | | yes | | yes | yes | yes | yes | yes |
+| `packages.sell_counselling` | | yes | yes | yes | yes | yes | yes | yes |
+| `packages.extend_expiry` | | | | yes | yes | yes | yes | yes |
+| `price_list.read` | | yes | yes | yes | yes | yes | yes | yes |
+| `price_list.edit` | | | | yes | | | | yes |
+| `history.read_amounts` | | yes | yes | yes | yes | yes | yes | yes |
+| `history.read_counts` | yes (see note) | yes | yes | yes | yes | yes | yes | yes |
+| `reports.branch_totals` | | | | yes | yes | yes | yes | yes |
+| `members.register` (D094) | yes | yes | yes | yes | yes | yes | yes | yes |
+| `members.edit_client_number` (D305) | | | | yes | yes | | yes | yes |
+| `members.reassign_trainer` (D124) | | yes | | yes | yes | yes | yes | yes |
+| `members.couples` (D205) | | yes | | yes | yes | yes | yes | yes |
+| `members.activity` (D098, D213) | | | | yes | yes | | yes | yes |
+| `members.admission` (D094, D097) | | | | yes | yes | | yes | yes |
+| `members.desk_verify` (D201, D203) | | | yes | yes | yes | | yes | yes |
+| `availability.manage_any` (D185), `standing.manage_any` (D188) | | | | yes | yes | yes | yes | yes |
+| `branch.hours_and_info` (D150) | | | | yes | yes | | yes | yes |
+| `catalog.manage` (D099) | | | | yes | yes | | yes | yes |
+| `import.approve` (D140) | | | | yes | yes | | yes | yes |
+| `staff.admin` | | | | yes | yes | | yes | yes |
+| `staff.grant_branch_manager` | | | | | | | yes | yes |
+
+Notes. `history.read_counts` for a trainer is the flat grant in code today; the "own trainees only" limit comes with plan 31 (history reads). The price-list, sale, history, report and request permissions are in the table and the database mirror but have no endpoints until plans 31 and 32. The receptionist's counselling-only sale is `packages.sell_counselling`; every role with `packages.sell` also has it. The fitness manager has couples (package matter, D304) but not desk verification (admission).
+
+**Granting rule and ceiling (D297).** `area_manager` and `chain_admin` grants are operator-only: nobody grants them through the API. A `manager` grant needs `staff.grant_branch_manager` (area manager, chain admin). Every other role needs `staff.admin` and a rank not above the granter's (`ROLE_RANK`: chain admin 5, area manager 4, branch manager 3, vice manager 2, all others 1), so a vice manager may grant a vice manager but not a branch manager. `mayGrant(granter, role)` in `roles.ts` is the one function. Nobody removes their own last manager-family grant (`LAST_OWN_MANAGER_ROLE`). Staff rows that hold an `area_manager` or `chain_admin` grant are not editable through the API by anyone, the holder included.
+
+**Enforcement.**
+- The API checks every operation through `can(role, permission)` / `requirePermission` (`apps/api/src/auth/permissions.ts`) on the acting role (`X-Acting-Role`), never a union of the account's roles. A test fails if a role literal appears in `apps/api/src` outside the allowed files. `GET /me` returns `MeBranch.role_permissions` (`{role, permissions[]}` per live grant) so clients gate controls the same way.
+- RLS checks through `app.actor_can(permission)` against the table `app.role_permissions`, which mirrors `ROLE_PERMISSIONS` (a db test fails on any difference). `app.actor_has_role('manager')` matches any manager-family acting role with a live grant; tables where the family differs use `actor_can` (staff grants and rows, branch hours and info, catalog, import batches, member activity and admission, desk decisions, client numbers). The remaining coarse manager checks are a stated defense-in-depth limit backed by the API.
+- The trigger `guard_staff_member_ceiling` (on `staff_members`, for `app_api` only) refuses an update to a staff row that holds a grant above the actor's ceiling, that has no live grant in the actor's branch (unless it has none anywhere), or that changes `account_id` or `organization_id`, and refuses any insert with an `account_id`. Together with the grant-insert policy it keeps a vice manager from disabling or rebinding a branch manager.
+- A staff link grants roles, so it obeys the same ceiling. Desk approval (`app.desk_request_approve`) links only the approving organization's invited staff rows and refuses with `ROLE_GRANT_FORBIDDEN`, rolling back the whole approval, when the invited row outranks the approver (a branch manager cannot desk-approve an invited branch manager; an area manager or the operator does). WhatsApp code linking (`app.complete_phone_attach`) crosses organizations, because the verified code is proof of possession of the phone.

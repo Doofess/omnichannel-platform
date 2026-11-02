@@ -111,6 +111,14 @@ describe('problem+json mapping', () => {
     expect(mapPgError({ code: 'P0001', message: 'SOMETHING_NEW' }).code).toBe('TEMPORARILY_UNAVAILABLE');
   });
 
+  it('STAFF_NUMBER_FIXED and CLIENT_NUMBER_REQUIRED are internal guards: INTERNAL_ERROR, not a retryable 503', () => {
+    for (const message of ['STAFF_NUMBER_FIXED', 'CLIENT_NUMBER_REQUIRED']) {
+      const err = mapPgError({ code: 'P0001', message });
+      expect(err.code, message).toBe('INTERNAL_ERROR');
+      expect(errorLog).toHaveBeenCalledWith(expect.stringContaining(message));
+    }
+  });
+
   it('an internal guard code becomes INTERNAL_ERROR (500), is logged, and never shows its name', async () => {
     expect(mapPgError({ code: 'P0001', message: 'CHALLENGE_IMMUTABLE' }).code).toBe('INTERNAL_ERROR');
     expect(errorLog).toHaveBeenCalledWith(expect.stringContaining('internal_guard_violation'));

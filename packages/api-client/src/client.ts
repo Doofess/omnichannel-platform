@@ -92,7 +92,7 @@ import {
 } from '@omni/api-contract';
 import { newIdempotencyKey as defaultKey } from './idempotency.js';
 
-export type ActingRole = 'member' | 'trainer' | 'consultant' | 'receptionist' | 'manager';
+export type ActingRole = 'member' | 'trainer' | 'consultant' | 'receptionist' | 'manager' | 'vice_manager' | 'fitness_manager' | 'area_manager' | 'chain_admin';
 
 export interface ApiClientOptions {
   baseUrl: string;

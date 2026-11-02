@@ -14,6 +14,7 @@ import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
 import { lockMemberPair } from '../members/packages.js';
 import { currentTrainers } from './link.js';
+import { requirePermission, mayAnswerAtDesk } from '../auth/permissions.js';
 
 // Couple link requests (plan 21, Task 7; rulings 7-10, D201, D224). Linking is no longer one staff command: a consultant
 // or manager asks, each member confirms in the app (or a receptionist or manager records the answer at the desk), and the
@@ -33,7 +34,7 @@ async function requester(tx: Tx, actor: ActorContext): Promise<Staff> {
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  if (actor.role !== 'consultant' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  requirePermission(actor.role, 'members.couples');
   const viewer = await loadViewer(tx, actor);
   if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
   return { org, branch, staffId: viewer.staffId };
@@ -172,7 +173,7 @@ export async function answerAtDesk(
   body: DeskAnswerCoupleRequestBody,
   operationId: string,
 ): Promise<CoupleRequest> {
-  if (actor.role !== 'receptionist' && actor.role !== 'manager') throw new DomainError('FORBIDDEN');
+  if (!mayAnswerAtDesk(actor.role)) throw new DomainError('FORBIDDEN');
   await answer(tx, requestId, body.member_id.toLowerCase(), body.answer === 'confirm' ? 'confirmed' : 'declined', 'desk', operationId);
   return loadCoupleRequest(tx, requestId);
 }

@@ -3,9 +3,18 @@ import type { Member, RegisterMemberBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import type { Temporal } from 'temporal-polyfill';
+import { seesCounsellingCredit, seesWorkoutCredit } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
-import { pgSqlState } from '../http/problem.js';
+import { pgConstraint, pgSqlState } from '../http/problem.js';
 import { projectMember } from './project.js';
+
+/** The unique constraint on (organization, client number); a 23505 that names it is a taken number, not a taken phone. */
+export const CLIENT_NUMBER_KEY = 'customer_numbers_org_number_key';
+
+/** A unique violation on the client number key becomes CLIENT_NUMBER_TAKEN; anything else is the caller's to handle. */
+export function throwIfClientNumberTaken(err: unknown): void {
+  if (pgSqlState(err) === '23505' && pgConstraint(err) === CLIENT_NUMBER_KEY) throw new DomainError('CLIENT_NUMBER_TAKEN');
+}
 
 /**
  * Registers a phone as a new, inactive member (D094, D220), in the caller's transaction.
@@ -37,6 +46,18 @@ export async function registerMember(
   await tx.execute(sql`
     insert into app.customers (id, organization_id, display_name, form_of_address)
     values (${customerId}::uuid, ${org}::uuid, ${body.display_name}, ${form})`);
+  // The client number goes in right after its customer (the deferred customers_require_number trigger checks it at
+  // commit), in its own savepoint so that its unique violation is told apart from a phone conflict by constraint name.
+  try {
+    await tx.transaction(async (sp) => {
+      await sp.execute(sql`
+        insert into app.customer_numbers (organization_id, customer_id, client_number)
+        values (${org}::uuid, ${customerId}::uuid, ${body.client_number})`);
+    });
+  } catch (err) {
+    throwIfClientNumberTaken(err);
+    throw err;
+  }
   // A savepoint turns a unique violation into the business answer without aborting the transaction. The phone lock
   // makes the competing row a committed one, so the constraint, not a read, decides.
   try {
@@ -67,6 +88,7 @@ export async function registerMember(
       display_name: body.display_name,
       form_of_address: form,
       phone_e164: body.phone_e164,
+      client_number: body.client_number,
       active: false,
       membership_expires_on: null,
       admission_state: 'registered',
@@ -81,13 +103,15 @@ export async function registerMember(
     // a new member has no packages; a receptionist and a trainer who is not their trainer never see workout credit
     // (D133); a receptionist sees counselling credit and a trainer does not (plan 21, ruling 4)
     {
-      credit: actor.role === 'consultant' || actor.role === 'manager' ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
-      couplesCredit: actor.role === 'consultant' || actor.role === 'manager' ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      credit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
+      couplesCredit: seesWorkoutCredit(actor.role) ? { available: 0, expired_unused: 0, override_consumptions: 0 } : null,
       counsellingCredit:
-        actor.role === 'consultant' || actor.role === 'manager' || actor.role === 'receptionist'
+        seesCounsellingCredit(actor.role)
           ? { available: 0, expired_unused: 0, override_consumptions: 0 }
           : null,
     },
     null,
+    null,
+    'staff',
   );
 }
