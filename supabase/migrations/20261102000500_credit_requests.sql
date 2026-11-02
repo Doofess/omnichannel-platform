@@ -226,7 +226,12 @@ BEGIN
             OR NEW.decision_note IS DISTINCT FROM OLD.decision_note) THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
     END IF;
+    -- Only for a caller who can pass the update policy (a decider naming themselves and their acting role): anyone
+    -- else gets the policy's refusal, with no word about the sale (as check_sale_price does).
     IF NEW.kind = 'free_workout' AND NEW.state = 'approved' AND NEW.sale_id IS NOT NULL
+       AND COALESCE(app.actor_can('requests.decide_free_workout'), false)
+       AND NEW.decided_by_staff_id IS NOT DISTINCT FROM app.actor_staff_id()
+       AND NEW.decided_role IS NOT DISTINCT FROM app.ctx_role()
        AND NOT app.credit_request_sale_fits(
              NEW.organization_id, NEW.branch_id, NEW.sale_id, NEW.workout_kind, NEW.member_id, NEW.couple_id,
              NEW.decided_by_staff_id) THEN

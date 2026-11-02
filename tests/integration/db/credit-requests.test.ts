@@ -487,6 +487,30 @@ describe('credit_requests: decisions', () => {
     expect(await decide(w.b, vice, free, 'approved', { saleId: mine })).toHaveLength(1);
   });
 
+  it('a caller who may not decide gets the policy refusal, not a sale-fit answer', async () => {
+    const w = await world();
+    const receptionist = await staffOf(w.b, 'receptionist');
+    const free = await openFree(w.b, w.memberId, receptionist.staffId!);
+    const stranger = await seedMember(w.b);
+    const mismatched = await freeSale(w.b, stranger.memberId, { soldBy: receptionist.staffId! });
+    const approveAs = (actor: Actor, decidedBy: string, decidedRole: string) =>
+      asApi(ctxOf(w.b, actor), (tx) =>
+        tx`update app.credit_requests
+              set state = 'approved', decided_by_staff_id = ${decidedBy}, decided_role = ${decidedRole},
+                  decided_at = now(), sale_id = ${mismatched}
+            where id = ${free}`,
+      );
+    // the requester (no decide permission) names someone else as decider, or themselves
+    await expectSqlState(approveAs(receptionist, await seedStaff(w.b.orgId), 'manager'), '42501');
+    await expectSqlState(approveAs(receptionist, receptionist.staffId!, 'receptionist'), '42501');
+    // a decider who names the wrong staff member or role gets the same refusal
+    const vice = await staffOf(w.b, 'vice_manager');
+    await expectSqlState(approveAs(vice, receptionist.staffId!, 'vice_manager'), '42501');
+    await expectSqlState(approveAs(vice, vice.staffId!, 'manager'), '42501');
+    // while a real decider with the same bad sale still hears INVALID_REQUEST
+    await expectRule(approveAs(vice, vice.staffId!, 'vice_manager'), 'INVALID_REQUEST');
+  });
+
   it('a couples free workout needs a sale of that couple; a personal request needs a personal one', async () => {
     const w = await world();
     const vice = await staffOf(w.b, 'vice_manager');
