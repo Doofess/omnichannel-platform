@@ -52,6 +52,8 @@ const APPEND_ONLY = [
   'appointment_events',
   'audit_log',
   'published_availability_windows',
+  // D294: a sale is a record, never edited
+  'package_sales',
 ] as const;
 
 // Tables app_api updates only through column grants (periods, templates) or not at all (windows: replaced by delete and
@@ -146,6 +148,7 @@ const SCOPE_BRANCH = [
   'notification_inbox',
   'outbox_events',
   'package_prices',
+  'package_sales',
   'period_publish_failures',
   'phone_registry',
   'provider_profiles',
