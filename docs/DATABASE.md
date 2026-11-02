@@ -151,3 +151,24 @@ SELECT app.seed_default_prices('<branch uuid>');
 ```
 
 A reason is required and lands in `audit_log` (`price.create`, `price.update`, `price.retire`, `actor_role 'operator'`). An entry's kind, size and level never change: to change them, retire the entry and set a new one. The chain admin does the same through the API (`docs/API.md`).
+
+## Credit requests: plan 32 (migrations `20261102000500`, `20261102000510`, `20261102000600`)
+
+Implemented. Details of behaviour are in `docs/pilot/DATA_MODEL_AND_API.md` sections 2.2c and 5.6c.
+
+**Migrations.** `20261102000500` the table, the ledger link, the guards, the ledger insert policy and the override retirement; `20261102000510` hardening after the Task 2 review (scoped helpers, withdraw in the requested role, immutable `id`); `20261102000600` the outbox policy and the worker's read of `role_permissions`.
+
+**Tables.**
+- `app.credit_requests (id, organization_id, branch_id, kind, member_id, couple_id, workout_kind, appointment_id, requested_by_staff_id, requested_role, reason, state, decided_by_staff_id, decided_role, decision_note, decided_at, expires_on, sale_id, created_at, updated_at, version)`: kinds `free_workout` and `no_charge_cancel`, states `open`, `approved`, `rejected`, `withdrawn`. `CHECK` that decider differs from requester (D313). Unique open no-charge request per appointment; unique `sale_id`. A closed request is immutable; no delete. Forced RLS.
+- `app.credit_ledger.credit_request_id` (nullable composite FK; only `return` entries carry it; unique `(credit_request_id, member_id)`).
+
+**Functions** (`search_path = ''`; D = `SECURITY DEFINER`, because a trainer's or member's session cannot read the rows the check needs):
+- `app.credit_request_problem(org, branch, kind, member, couple, appointment)` D: NULL when a new request is well formed, else `INVALID_REQUEST`. Answers only for the context organization and branch and to a staff actor.
+- `app.credit_request_sale_fits(...)` D: the sale an approval points at is the free-workout sale of that member or couple by the deciding staff member.
+- `app.ledger_request_return_allowed(request, appointment, member)` D: a linked `return` passes the commit-time guard when its request is an approved no-charge cancel of that appointment.
+- `app.guard_credit_request_insert()`, `app.guard_credit_request_update()` (trigger functions; API sessions only): the insert check and the column limits of a decision or withdrawal.
+- `app.check_ledger_return_cancelled()` redefined: a linked return passes when its request allows it; every other return keeps the unlinked rule.
+
+**Policies.** `credit_requests`: select for the requester or a `requests.decide_*` role by kind; insert open, as the acting staff member and role holding `credits.request_*`; update only an open request, by a decider of that kind or by the requester withdrawing in the requested role. `credit_ledger_insert` redefined (a `return` on a trainer or couples session needs `credits.cancel_no_charge`; `override_consume` is no longer written by `app_api`). `credit_overrides_insert` dropped (D303); existing rows and the update policy stay. `outbox_events_insert` adds the `credit_request` events. `role_permissions_worker_select` lets `app_worker` read `app.role_permissions` (only).
+
+**Note.** The comment at `20261101000210:23` is stale after this plan; the applied migration is not edited.

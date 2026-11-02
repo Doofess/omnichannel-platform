@@ -226,7 +226,9 @@ class SeriesFormViewModel(
             return null
         }
         val reason = s.reason.trim()
-        if (role == ActingRole.manager && reason.isEmpty()) {
+        // A manager always; and cancelling booked sessions without the no-charge permission files requests, which need one (D311).
+        val cancelling = seriesId != null && s.booked == "cancel"
+        if ((role == ActingRole.manager || (cancelling && !acting.noChargeCancel)) && reason.isEmpty()) {
             _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
             return null
         }

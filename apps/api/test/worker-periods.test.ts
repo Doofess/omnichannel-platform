@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyApiContext, connect, owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
   bookConsultantMeeting,
-  fundByOverride,
+  actorColumns,
   insertAppointment,
   managerActor,
   seedAccount,
@@ -12,6 +12,7 @@ import {
   seedMember,
   seedMemberActor,
   seedPackage,
+  seedOperation,
   seedPeriod,
   seedRegularHours,
   seedSpecialHours,
@@ -451,6 +452,8 @@ describe('publishDuePeriods', () => {
     const { memberId } = await seedMember(w.b);
     const manager: Actor = await managerActor(w.b);
     const ctx = { orgId: w.b.orgId, branchId: w.b.branchId, actor: manager };
+    const counselling = await seedPackage(w.b, memberId, { count: 3, kind: 'counselling' });
+    const operationId = await seedOperation(w.b);
 
     // Connection A is a booking transaction: it takes the booking scope locks, inserts a draft booking, and has not committed.
     const a = connect();
@@ -467,8 +470,15 @@ describe('publishDuePeriods', () => {
         memberId, staffId: w.consultant.staffId, profileId: w.consultantProfile, typeId, periodId: p,
         startsAt: '2026-01-04T10:00:00+02:00', minutes: 60, accountId: manager.accountId, role: 'consultant',
       });
-      // plan 21: a consultant meeting that is not legacy needs one debit; a manager override is the simplest
-      await fundByOverride(tx, w.b, memberId, apptId, manager);
+      // plan 21: a consultant meeting that is not legacy needs one debit: a counselling session, as the manager
+      const actor = await actorColumns(tx, { account: manager.accountId, staff: manager.staffId!, role: 'manager' });
+      await tx`update app.workout_packages set used = used + 1 where id = ${counselling}`;
+      await tx`
+        insert into app.credit_ledger
+          (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta,
+           reason, actor_user_id, actor_staff_id, actor_role, operation_id)
+        values (${w.b.orgId}, ${w.b.branchId}, ${memberId}, ${counselling}, ${apptId}, 'consume', -1,
+                'booking', ${actor.account}, ${actor.staff}, ${actor.role}, ${operationId})`;
       held();
       await gate;
     });

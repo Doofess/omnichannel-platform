@@ -343,9 +343,9 @@ describe('details pane actions', () => {
   });
 
   describe('cancel', () => {
-    const open = async (over: Partial<Appointment> = {}, handlers: Parameters<typeof installBookApi>[0] = {}) => {
+    const open = async (over: Partial<Appointment> = {}, handlers: Parameters<typeof installBookApi>[0] = {}, noCharge = true) => {
       const call = installBookApi({ calendar: () => [row()], appointment: () => fresh({ allowed_actions: ['cancel'], ...over }), ...handlers });
-      const host = mountCalendar();
+      const host = mountCalendar({ noChargeCancel: noCharge });
       const pane = await openA1(host);
       await press(pane, 'Cancel appointment');
       await flush();
@@ -374,6 +374,19 @@ describe('details pane actions', () => {
       await typeText(reasonOf(d), 'Late');
       await press(d, 'Confirm cancellation');
       expect(callsOf(call, 'cancelAppointment')[0]![3]).toMatchObject({ return_credit: false });
+    });
+
+    it('a workout cancelled by a role without credits.cancel_no_charge has no return choice and sends return_credit: false', async () => {
+      const { call, d } = await open({}, { cancelAppointment: () => fresh({ version: 8, status: 'cancelled' }) }, false);
+      expect(d.querySelector('input[type="checkbox"]')).toBeNull();
+      await typeText(reasonOf(d), 'Late');
+      await press(d, 'Confirm cancellation');
+      expect(callsOf(call, 'cancelAppointment')[0]![3]).toEqual({ expected_version: 7, confirmed: true, reason: 'Late', return_credit: false });
+    });
+
+    it('counselling keeps the return choice without the permission', async () => {
+      const { d } = await open({ provider: { staff_id: 'C1', display_name: 'Noa', kind: 'consultant' } }, {}, false);
+      expect(d.querySelector('input[type="checkbox"]')).not.toBeNull();
     });
 
     it('a legacy consultant meeting has nothing to return and sends no return_credit', async () => {

@@ -10,7 +10,6 @@ data class BookBody(
     val appointment_type_id: String,
     val starts_at: String,
     val duration_minutes: Int? = null,
-    val credit_override: BookBodyCreditOverride? = null,
     val overlap_confirmation: String? = null,
     val other_consultant_confirmed: Boolean? = null,
 )

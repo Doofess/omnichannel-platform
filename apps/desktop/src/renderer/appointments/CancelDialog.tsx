@@ -18,6 +18,8 @@ export type CancelDialogProps = {
   branchId: string;
   role: ActingRole;
   appt: Appointment;
+  /** The acting role holds `credits.cancel_no_charge` (from `/me` role_permissions); only then may it choose to return a workout. */
+  noChargeCancel?: boolean | undefined;
   onDone: (appt: Appointment) => void;
   /** Someone else changed the appointment first (VERSION_CONFLICT): reload what the owner shows. */
   onConflict?: (() => void) | undefined;
@@ -33,7 +35,7 @@ export function CancelDialog({ open, ...rest }: CancelDialogProps) {
   return open ? <CancelForm {...rest} /> : null;
 }
 
-function CancelForm({ branchId, role, appt, onDone, onConflict, onClose }: Omit<CancelDialogProps, 'open'>) {
+function CancelForm({ branchId, role, appt, noChargeCancel = false, onDone, onConflict, onClose }: Omit<CancelDialogProps, 'open'>) {
   const { t } = useLocale();
   const failureText = useFailureText();
   const { fresh, failure: readFailure, reread } = useFreshAppointment(branchId, appt.id, role);
@@ -54,7 +56,10 @@ function CancelForm({ branchId, role, appt, onDone, onConflict, onClose }: Omit<
   // A workout, or a funded counselling meeting: a legacy meeting took nothing, so it has nothing to return.
   const workout = (fresh ?? appt).provider.kind === 'trainer';
   const counselling = (fresh ?? appt).provider.kind === 'consultant' && !(fresh ?? appt).unfunded_legacy;
-  const returnable = workout || counselling;
+  // A trainer or couples session returns its workout only by a role with the no-charge permission (plan 32); the API
+  // refuses `return_credit: true` from anyone else, so the others send false. Counselling keeps its choice (D312).
+  const returnable = counselling || workout;
+  const mayChoose = counselling || (workout && noChargeCancel);
 
   const { submit, pending, failure } = useSubmit<CancelBody, Appointment>(async (body, m) => {
     const r = await cancel(branchId, appt.id, body, role, m);
@@ -76,7 +81,7 @@ function CancelForm({ branchId, role, appt, onDone, onConflict, onClose }: Omit<
       expected_version: fresh.version,
       confirmed: true,
       reason: trimmed,
-      ...(returnable ? { return_credit: returnCredit } : {}),
+      ...(returnable ? { return_credit: mayChoose ? returnCredit : false } : {}),
     };
     const r = await submit(body);
     if (r?.ok && alive.current) onDone(r.data);
@@ -107,7 +112,7 @@ function CancelForm({ branchId, role, appt, onDone, onConflict, onClose }: Omit<
               onChange={setReason}
               {...(attempted && !trimmed ? { error: t('common.reasonRequired') } : {})}
             />
-            {returnable ? (
+            {mayChoose ? (
               <label className="check-row">
                 <input type="checkbox" checked={returnCredit} onChange={(e) => setReturnCredit(e.target.checked)} />
                 <span>{t(counselling ? 'appointments.returnCounselling' : 'appointments.returnCredit')}</span>

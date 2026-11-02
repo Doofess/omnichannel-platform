@@ -63,6 +63,12 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const roles = rolesAt(me, branchId);
   const acting = useActingRole(roles, me.account_id);
   const role = acting.role;
+  // Without role_permissions (an older API) nobody may choose to return a workout.
+  const noChargeCancel =
+    me.branches
+      .find((b) => b.branch_id === branchId)
+      ?.role_permissions?.find((r) => r.role === role)
+      ?.permissions.includes('credits.cancel_no_charge') ?? false;
   // The desk belongs to receptionists and managers: acting as anything else leaves it for the calendar.
   const shown: Section = section === 'desk' && !hasDesk(role) ? 'calendar' : section;
 
@@ -111,6 +117,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         ownStaffId={ownStaffId}
         accountId={me.account_id}
         openAppointment={toOpen}
+        noChargeCancel={noChargeCancel}
       />
     );
   else if (shown === 'members')
@@ -120,6 +127,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         role={role}
         ownStaffId={ownStaffId}
         selectedId={memberId}
+        noChargeCancel={noChargeCancel}
         onOpenAppointment={(a) => {
           setToOpen(a);
           setSection('calendar');

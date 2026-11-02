@@ -139,6 +139,7 @@ const SCOPE_BRANCH = [
   'couples',
   'credit_ledger',
   'credit_overrides',
+  'credit_requests',
   'import_batches',
   'import_rows',
   'import_source_links',
@@ -1046,34 +1047,22 @@ describe('triggers run under app_api and still see the rows they read (Review Fo
     );
   });
 
-  it('credit_overrides_need_a_manager_grant_and_a_debit_under_context', async () => {
+  it('credit_overrides_are_not_written_under_context_any_more', async () => {
+    // plan 32 (D303) retired the zero-credit override: no insert policy, so even a manager's session is refused
+    // (the override triggers still guard the rows the owner seeds; see hardening3.test.ts)
     const w = await world({ count: 1 });
     const managerId = await seedManager(w.b);
-    const overrideBooking = async (staffForOverride: string, startsAt: string, fund: boolean) => {
-      const overrideId = randomUUID();
-      const opId = await seedOperation(w.b);
-      return asApi(w.ctx, async (tx) => {
-        const id = await insertAppointment(tx, w.b, { ...w.book(startsAt), role: 'trainer' });
+    await expectSqlState(
+      asApi(w.ctx, async (tx) => {
+        const id = await insertAppointment(tx, w.b, { ...w.book(at(SUN, '10:00')), role: 'trainer' });
         await tx`
           insert into app.credit_overrides
             (id, organization_id, branch_id, member_id, appointment_id, manager_staff_id, reason)
-          values (${overrideId}, ${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${id}, ${staffForOverride},
+          values (${randomUUID()}, ${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${id}, ${managerId},
                   'goodwill exception')`;
-        if (fund) {
-          await tx`
-            insert into app.credit_ledger
-              (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta,
-               reason, actor_user_id, actor_staff_id, actor_role, operation_id)
-            values (${w.b.orgId}, ${w.b.branchId}, ${w.memberId}, ${overrideId}, ${id},
-                    'override_consume', -1, 'manager exception', app.ctx_account(), app.actor_staff_id(),
-                    coalesce(app.ctx_role(), 'manager'), ${opId})`;
-        }
-        return id;
-      });
-    };
-    await expectRule(overrideBooking(w.staffId, at(SUN, '10:00'), true), 'STAFF_GRANT_REQUIRED');
-    await expectRule(overrideBooking(managerId, at(SUN, '10:00'), false), 'FUNDING_MISMATCH');
-    await expect(overrideBooking(managerId, at(SUN, '10:00'), true)).resolves.toBeTypeOf('string');
+      }),
+      '42501',
+    );
   });
 
   it('trainer_assignment_guard_reads_the_provider_profile_under_context', async () => {

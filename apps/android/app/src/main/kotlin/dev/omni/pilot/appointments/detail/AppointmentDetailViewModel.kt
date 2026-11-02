@@ -76,10 +76,10 @@ fun Appointment.detailActions(viewer: ActingRole): List<DetailAction> {
  * A workout, or a funded counselling meeting (a legacy meeting took nothing), can be returned on cancelling. A session a
  * manager booked without a workout has nothing to give back: the override is reversed instead (D138).
  */
-fun Appointment.canReturnCredit(): Boolean {
+fun Appointment.canReturnCredit(noChargeCancel: Boolean): Boolean {
     if (credit?.source == AppointmentCreditSource.MANAGER_OVERRIDE) return false
     return when (provider.kind) {
-        AppointmentProviderKind.TRAINER -> true
+        AppointmentProviderKind.TRAINER -> noChargeCancel
         AppointmentProviderKind.CONSULTANT -> !unfunded_legacy
         else -> false
     }
@@ -136,6 +136,9 @@ class AppointmentDetailViewModel(
 ) {
     private val branchId get() = acting.branchId
     private val role get() = acting.role
+
+    /** True when the acting role may choose to return a workout; otherwise a workout is never returned (D312). */
+    val noChargeCancel: Boolean get() = acting.noChargeCancel
 
     private val _state = MutableStateFlow<DetailState>(DetailState.Loading)
     val state: StateFlow<DetailState> = _state.asStateFlow()
@@ -247,7 +250,12 @@ class AppointmentDetailViewModel(
                 expected_version = appt.version,
                 confirmed = true,
                 reason = trimmed,
-                return_credit = if (appt.canReturnCredit()) form.returnCredit else null,
+                return_credit = when {
+                    appt.canReturnCredit(noChargeCancel) -> form.returnCredit
+                    // The API wants return_credit on every trainer session; an override-funded one has nothing to give back (D142).
+                    appt.provider.kind == AppointmentProviderKind.TRAINER -> false
+                    else -> null
+                },
             )
             updateForm { it.copy(busy = true, error = null) }
             try {

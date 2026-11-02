@@ -692,7 +692,7 @@ describe('booking RLS: credit_ledger insert', () => {
     );
   });
 
-  it('override entries are manager only (trainer and consultant refused, manager passes the policy)', async () => {
+  it('app_api writes no override_consume entry: trainer, consultant and manager are all refused (plan 32, D303)', async () => {
     const w = await world();
     const operationId = await seedOperation(w.b);
     const over = await overrideFundedSession(w);
@@ -702,11 +702,11 @@ describe('booking RLS: credit_ledger insert', () => {
     await expectSqlState(dry(w.b, w.trainer, row(w.trainer)), '42501');
     await expectSqlState(dry(w.b, cons, row(cons)), '42501');
     const m = await seedStaffActor(w.b, 'manager', { write: true });
-    // the policy admits the manager: the duplicate debit then hits the one-debit unique index instead
-    await expectSqlState(dry(w.b, m, row(m)), '23505');
+    // the manager used to pass the policy (the duplicate debit then hit the one-debit unique index); no longer
+    await expectSqlState(dry(w.b, m, row(m)), '42501');
   });
 
-  it('trainer writes consume and return for an own trainee, not for a non-trainee or a retained session', async () => {
+  it('trainer writes a consume for an own trainee, but no return any more (credits.cancel_no_charge, plan 32); a manager still returns', async () => {
     const w = await world();
     const operationId = await seedOperation(w.b);
     const funded = await fundedSession(w, 'trainer');
@@ -717,13 +717,22 @@ describe('booking RLS: credit_ledger insert', () => {
       })),
       '42501',
     );
-    const ret = await dry(w.b, w.trainer, async (tx) => {
-      await ledgerRow(w, w.trainer, {
-        entryKind: 'return', appointmentId: funded.appointmentId, operationId, packageId: w.packageId, reverses: funded.consumeId,
-      })(tx);
+    const returnAs = (actor: Actor) =>
+      dry(w.b, actor, async (tx) => {
+        await ledgerRow(w, actor, {
+          entryKind: 'return', appointmentId: funded.appointmentId, operationId, packageId: w.packageId, reverses: funded.consumeId,
+        })(tx);
+        return true;
+      });
+    await expectSqlState(returnAs(w.trainer), '42501');
+    expect(await returnAs(await seedStaffActor(w.b, 'manager', { write: true }))).toBe(true);
+    const consumed = await dry(w.b, w.trainer, async (tx) => {
+      const id = await rawInsert(tx, w.b, sessionAs(w, {
+        startsAt: LATER, accountId: w.trainer.accountId, createdByStaffId: w.trainer.staffId!, role: 'trainer' }));
+      await ledgerRow(w, w.trainer, { entryKind: 'consume', appointmentId: id, operationId, packageId: w.packageId })(tx);
       return true;
     });
-    expect(ret).toBe(true);
+    expect(consumed).toBe(true);
   });
 
   it('receptionist cannot write a ledger consume for a trainer session', async () => {
@@ -843,21 +852,22 @@ describe('booking RLS: full transactions commit', () => {
     expect(counts).toMatchObject({ appts: 1, used: 1, consumes: 1, events: 1, outbox: 1, staff: null });
   });
 
-  it('a trainer cancel returns the credit: cancelled row, used -1, return ledger, event, outbox, committed', async () => {
+  it('a manager cancel returns the credit: cancelled row, used -1, return ledger, event, outbox, committed', async () => {
     const w = await world();
     const funded = await fundedSession(w, 'trainer');
     const operationId = await seedOperation(w.b);
-    await asApi(ctxOf(w.b, w.trainer), async (tx) => {
+    const manager = await seedStaffActor(w.b, 'manager', { write: true });
+    await asApi(ctxOf(w.b, manager), async (tx) => {
       const cancelled = await tx`
         update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
           cancel_return_credit = true where id = ${funded.appointmentId} returning id`;
       expect(cancelled).toHaveLength(1);
       const dec = await tx`update app.workout_packages set used = used - 1 where id = ${w.packageId} and used > 0 returning id`;
       expect(dec).toHaveLength(1);
-      await ledgerRow(w, w.trainer, {
+      await ledgerRow(w, manager, {
         entryKind: 'return', appointmentId: funded.appointmentId, operationId, packageId: w.packageId, reverses: funded.consumeId,
       })(tx);
-      await eventRow(w, w.trainer, funded.appointmentId, operationId, 'cancelled', 2)(tx);
+      await eventRow(w, manager, funded.appointmentId, operationId, 'cancelled', 2)(tx);
       await outboxRow(w, 'appointment', funded.appointmentId)(tx);
     });
     const [row] = await owner`select used from app.workout_packages where id = ${w.packageId}`;
@@ -1164,21 +1174,25 @@ describe('booking RLS: credit_ledger, remaining predicates', () => {
 
 // ---- security hardening: returns tied to a cancellation, pinned actor attribution, narrow outbox ----
 
-/** Commits a trainer transaction that (optionally) cancels the session, takes the credit back and writes a return. */
+/**
+ * Commits a transaction that (optionally) cancels the session, takes the credit back and writes a return. The writer is
+ * a manager: since plan 32 only credits.cancel_no_charge writes a return for a workout.
+ */
 async function trainerReturn(
   w: World,
   funded: { appointmentId: string; consumeId: string },
   p: { cancel?: { returnCredit: boolean }; reverses?: string },
 ): Promise<void> {
   const operationId = await seedOperation(w.b);
-  await asApi(ctxOf(w.b, w.trainer), async (tx) => {
+  const manager = await seedStaffActor(w.b, 'manager', { write: true });
+  await asApi(ctxOf(w.b, manager), async (tx) => {
     if (p.cancel) {
       await tx`
         update app.appointments set status = 'cancelled', cancelled_at = now(), cancel_reason = 'sick',
           cancel_return_credit = ${p.cancel.returnCredit} where id = ${funded.appointmentId}`;
     }
     await tx`update app.workout_packages set used = used - 1 where id = ${w.packageId} and used > 0`;
-    await ledgerRow(w, w.trainer, {
+    await ledgerRow(w, manager, {
       entryKind: 'return', appointmentId: funded.appointmentId, operationId,
       packageId: w.packageId, reverses: p.reverses ?? funded.consumeId,
     })(tx);

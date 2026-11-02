@@ -214,7 +214,7 @@ async function book(m: Seeded, startsAt: string): Promise<string> {
 }
 async function trainerCancel(id: string, version: number): Promise<void> {
   const res = await http('POST', `/appointments/${id}/cancel`, w.trainerA, 'trainer', {
-    expected_version: version, confirmed: true, reason: 'member is ill', return_credit: true,
+    expected_version: version, confirmed: true, reason: 'member is ill', return_credit: false,
   });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
 }

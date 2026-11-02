@@ -143,7 +143,6 @@ export const BookBody = z.strictObject({
   appointment_type_id: uuid,
   starts_at: instant,
   duration_minutes: duration.optional(),
-  credit_override: z.strictObject({ reason }).optional(),
   overlap_confirmation: z.string().min(1).max(256).optional(),
   /** A counselling meeting with a consultant other than the member's assigned one (CONSULTANT_CONFIRMATION_REQUIRED). */
   other_consultant_confirmed: z.literal(true).optional(),
@@ -175,6 +174,8 @@ export const CancelBody =z.strictObject({
   confirmed: z.literal(true),
   reason,
   return_credit: z.boolean().optional(),
+  /** A requester (trainer, consultant, vice or fitness manager) keeps the credit and asks a decider to return it (D311). */
+  no_charge_request: z.strictObject({ reason }).optional(),
 });
 export type CancelBody = z.output<typeof CancelBody>;
 

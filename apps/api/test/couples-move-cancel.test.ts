@@ -110,7 +110,7 @@ async function http(method: string, path: string, actor: Actor, role: string, bo
   return { status: res.status, body: json };
 }
 
-/** Books a couples session through the API as a manager (optionally with a credit override). */
+/** Books a couples session through the API as a manager. */
 async function book(p: Pair, startsAt: string = origin(), extra: Record<string, unknown> = {}): Promise<string> {
   const res = await http('POST', '/appointments', w.manager, 'manager', {
     member_id: p.A.memberId,
@@ -243,6 +243,48 @@ async function overridePair(opts: { expiresOn?: string } = {}): Promise<Pair> {
   return p;
 }
 
+/**
+ * A future couples session of an overridePair as the API no longer creates it (D303): A funded by their couples
+ * package, B by a manager override. Seeded as the db owner, in a published window of trainer A.
+ */
+async function overrideBooking(p: Pair): Promise<string> {
+  const startsAt = origin();
+  const windowId = futureWindows[Number(startsAt.slice(8, 10)) - 18]!;
+  const op = await seedOperation(w.b);
+  return (await owner.begin(async (tx) => {
+    const id = randomUUID();
+    await tx`
+      insert into app.appointments
+        (id, organization_id, branch_id, member_id, partner_member_id, couple_id, provider_staff_id,
+         provider_profile_id, appointment_type_id, kind, starts_at, ends_at, availability_period_id,
+         availability_window_id, type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
+         created_by_account_id, created_by_staff_id, created_by_role)
+      select ${id}, ${w.b.orgId}, ${w.b.branchId}, ${p.A.memberId}, ${p.B.memberId}, ${p.coupleId},
+             ${w.trainerA.staffId}, ${w.profA}, t.id, t.kind, ${startsAt}::timestamptz,
+             ${startsAt}::timestamptz + interval '60 minutes', ${futurePeriod}, ${windowId}::uuid, t.name_he, t.name_en,
+             t.color, 60, ${w.manager.accountId}, ${w.manager.staffId}, 'manager'
+      from app.appointment_types t where t.id = ${coupleType}`;
+    await tx`update app.workout_packages set used = used + 1 where id = ${p.couples[p.A.memberId]!}`;
+    await tx`
+      insert into app.credit_ledger
+        (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason,
+         actor_user_id, actor_staff_id, actor_role, operation_id)
+      values (${w.b.orgId}, ${w.b.branchId}, ${p.A.memberId}, ${p.couples[p.A.memberId]!}, ${id}, 'consume', -1,
+              'booking', ${w.manager.accountId}, ${w.manager.staffId}, 'manager', ${op})`;
+    const overrideId = randomUUID();
+    await tx`
+      insert into app.credit_overrides (id, organization_id, branch_id, member_id, appointment_id, manager_staff_id, reason)
+      values (${overrideId}, ${w.b.orgId}, ${w.b.branchId}, ${p.B.memberId}, ${id}, ${w.manager.staffId}, 'seed')`;
+    await tx`
+      insert into app.credit_ledger
+        (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta, reason,
+         actor_staff_id, actor_role, operation_id)
+      values (${w.b.orgId}, ${w.b.branchId}, ${p.B.memberId}, ${overrideId}, ${id}, 'override_consume', -1,
+              'booking_credit_override', ${w.manager.staffId}, 'manager', ${op})`;
+    return id;
+  })) as string;
+}
+
 // =============================================================================================================
 describe('couples session: move, duration and hand-off', () => {
   it('a staff move writes one event and one outbox row for the couple, and keeps both debits', async () => {
@@ -361,7 +403,7 @@ describe('couples session: cancel', () => {
   it("return_credit true returns each partner's workout to its own package", async () => {
     const p = await pair();
     const id = await book(p);
-    const res = await cancel(w.trainerA, 'trainer', id, cb(1, { return_credit: true }));
+    const res = await cancel(w.manager, 'manager', id, cb(1, { return_credit: true }));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']).toMatchObject({
       status: 'cancelled',
@@ -471,7 +513,7 @@ describe('couples session: cancel', () => {
 
   it('B was override-funded: the override is reversed with no workout added, and A follows return_credit true', async () => {
     const p = await overridePair();
-    const id = await book(p, origin(), { credit_override: { reason: 'one-off for the couple' } });
+    const id = await overrideBooking(p);
     const res = await cancel(w.manager, 'manager', id, cb(1, { return_credit: true }));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']).toMatchObject({
@@ -490,7 +532,7 @@ describe('couples session: cancel', () => {
 
   it("B was override-funded and return_credit is false: B's override is still reversed, A keeps the debit (D142)", async () => {
     const p = await overridePair();
-    const id = await book(p, origin(), { credit_override: { reason: 'one-off for the couple' } });
+    const id = await overrideBooking(p);
     const res = await cancel(w.trainerA, 'trainer', id, cb(1, { return_credit: false }));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const l = await ledger(id);
@@ -511,7 +553,7 @@ describe('couples session: cancel', () => {
     const id = await book(p, startsAt);
     lateIso = Temporal.Instant.from(startsAt).add({ minutes: 1 }).toString();
     try {
-      expectProblem(await cancel(w.trainerA, 'trainer', id, cb(1, { return_credit: true })), 409, 'APPOINTMENT_IN_PAST');
+      expectProblem(await cancel(w.trainerA, 'trainer', id, cb(1, { return_credit: false })), 409, 'APPOINTMENT_IN_PAST');
       expect(await row(id)).toMatchObject({ status: 'confirmed' });
       const res = await cancel(w.manager, 'manager', id, cb(1, { return_credit: true }));
       expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -527,7 +569,7 @@ describe('couples session: cancel', () => {
     const p = await pair();
     const id = await book(p);
     await owner`update app.member_records set active = false where id = ${p.B.memberId}`;
-    const res = await cancel(w.trainerA, 'trainer', id, cb(1, { return_credit: true }));
+    const res = await cancel(w.manager, 'manager', id, cb(1, { return_credit: true }));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(await used(p.couples[p.B.memberId]!)).toBe(0);
   });

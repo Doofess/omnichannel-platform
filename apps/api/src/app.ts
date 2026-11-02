@@ -20,6 +20,7 @@ import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
 import { coupleRequestRoutes } from './routes/couple-requests.js';
 import { coupleRoutes } from './routes/couples.js';
+import { creditRequestRoutes } from './routes/credit-requests.js';
 import { mediaRoutes } from './routes/media.js';
 import { memberRoutes } from './routes/members.js';
 import { priceListRoutes } from './routes/price-list.js';
@@ -144,6 +145,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', reportRoutes(deps));
   app.route('/api/v1', coupleRoutes(deps));
   app.route('/api/v1', coupleRequestRoutes(deps));
+  app.route('/api/v1', creditRequestRoutes(deps));
   app.route('/api/v1', mediaRoutes(deps));
   app.route('/api/v1', cardRoutes(deps));
   app.route('/api/v1', branchInfoRoutes(deps));

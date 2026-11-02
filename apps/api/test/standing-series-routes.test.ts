@@ -269,7 +269,8 @@ describe('standing series routes', () => {
     expect(mondays).toHaveLength(4);
     expect(await used(w)).toBe(4);
 
-    const changed = await send(w, 'PUT', w.trainer, 'trainer', w.profileId, `/${seriesId}`, {
+    const changed = await send(w, 'PUT', w.manager, 'manager', w.profileId, `/${seriesId}`, {
+      reason: 'trainer asked by phone',
       expected_version: 1,
       slots: [{ weekday: 2, local_time: '19:00' }],
       booked_future: 'cancel',
@@ -299,8 +300,8 @@ describe('standing series routes', () => {
     const cancel = await app.request(`/api/v1/branches/${w.b.branchId}/appointments/${hand['id'] as string}/cancel`, {
       method: 'POST',
       headers: {
-        authorization: `Bearer ${await tokenFor(w.trainer)}`,
-        'x-acting-role': 'trainer',
+        authorization: `Bearer ${await tokenFor(w.manager)}`,
+        'x-acting-role': 'manager',
         'content-type': 'application/json',
         'idempotency-key': randomUUID(),
       },
@@ -309,7 +310,8 @@ describe('standing series routes', () => {
     expect(cancel.status, JSON.stringify(await cancel.json())).toBe(200);
     expect(await used(w)).toBe(3);
 
-    const changed = await send(w, 'PUT', w.trainer, 'trainer', w.profileId, `/${seriesId}`, {
+    const changed = await send(w, 'PUT', w.manager, 'manager', w.profileId, `/${seriesId}`, {
+      reason: 'trainer asked by phone',
       expected_version: 1,
       slots: [{ weekday: 1, local_time: '19:00' }, { weekday: 4, local_time: '17:00' }],
       booked_future: 'cancel',
@@ -386,7 +388,8 @@ describe('standing series routes', () => {
     const handed = mondays[1]!;
     await handOff(w, handed);
 
-    const changed = await send(w, 'PUT', w.trainer, 'trainer', w.profileId, `/${seriesId}`, {
+    const changed = await send(w, 'PUT', w.manager, 'manager', w.profileId, `/${seriesId}`, {
+      reason: 'trainer asked by phone',
       expected_version: 1,
       slots: [{ weekday: 2, local_time: '19:00' }],
       booked_future: 'cancel',
@@ -406,7 +409,8 @@ describe('standing series routes', () => {
     const mondays = (await confirmedOf(seriesId)).map((r) => r['id'] as string);
     const handed = mondays[0]!;
     await handOff(w, handed);
-    const stopped = await send(w, 'POST', w.trainer, 'trainer', w.profileId, `/${seriesId}/stop`, {
+    const stopped = await send(w, 'POST', w.manager, 'manager', w.profileId, `/${seriesId}/stop`, {
+      reason: 'trainer asked by phone',
       expected_version: 1,
       booked_future: 'cancel',
     });
@@ -415,14 +419,15 @@ describe('standing series routes', () => {
     expect(await used(w)).toBe(1);
   }, 60_000);
 
-  it('a vice manager stopping a series with booked_future cancel is FORBIDDEN before any write (ruling 11)', async () => {
+  it('a vice manager (a requester) stopping a series with booked_future cancel needs a reason, before any write (D311)', async () => {
     const w = await newWorld();
     const vice = (await seedStaffActor(w.b, 'vice_manager', { write: true })) as Person;
     const created = await create(w, w.trainer, 'trainer', { slots: [{ weekday: 1, local_time: '19:00' }] });
     const seriesId = created.body['data']['series']['id'] as string;
     const usedBefore = await used(w);
     const stopped = await send(w, 'POST', vice, 'vice_manager', w.profileId, `/${seriesId}/stop`, { expected_version: 1, booked_future: 'cancel' });
-    expect({ status: stopped.status, code: stopped.body['code'] }).toEqual({ status: 403, code: 'FORBIDDEN' });
+    expect({ status: stopped.status, code: stopped.body['code'] }).toEqual({ status: 400, code: 'INVALID_REQUEST' });
+    expect(stopped.body['field_errors']).toEqual([expect.objectContaining({ field: 'reason' })]);
     expect(await used(w)).toBe(usedBefore);
     const [row] = await owner`select version::int as version from app.standing_series where id = ${seriesId}`;
     expect(row!['version']).toBe(1);
@@ -465,7 +470,8 @@ describe('standing series routes', () => {
     const all = (await confirmedOf(seriesId)).map((r) => r['id'] as string);
     expect(all).toHaveLength(8);
 
-    const stopped = await send(w, 'POST', w.trainer, 'trainer', w.profileId, `/${seriesId}/stop`, {
+    const stopped = await send(w, 'POST', w.manager, 'manager', w.profileId, `/${seriesId}/stop`, {
+      reason: 'trainer asked by phone',
       expected_version: 1,
       booked_future: 'cancel',
     });

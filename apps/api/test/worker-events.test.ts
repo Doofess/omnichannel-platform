@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
   assignConsultant,
+  fundByOverride,
+  insertAppointment,
   seedMemberActor,
   seedPackage,
   seedStaffActor,
@@ -130,6 +132,17 @@ async function staffBook(world: BookingWorld, m: Seeded, startsAt = slot(world),
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body['data']['id'] as string;
 }
+/** An old override-funded draft booking of trainer A, seeded as the db owner: the API creates none now (D303). */
+async function overrideSeed(world: BookingWorld, m: Seeded, startsAt: string): Promise<string> {
+  return (await owner.begin(async (tx) => {
+    const id = await insertAppointment(tx, world.b, {
+      memberId: m.memberId, staffId: world.trainerA.staffId, profileId: world.profA, typeId: world.typeT,
+      periodId: world.perA2, startsAt, minutes: 90, accountId: world.trainerA.accountId, role: 'trainer',
+    });
+    await fundByOverride(tx, world.b, m.memberId, id, world.manager);
+    return id;
+  })) as string;
+}
 async function selfBook(world: BookingWorld, m: Seeded, startsAt = slot(world)): Promise<string> {
   const res = await http(world, 'POST', '/appointments', m, 'member', {
     provider_staff_id: world.trainerA.staffId,
@@ -145,8 +158,10 @@ async function trainerMove(world: BookingWorld, id: string, version: number, sta
   });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
 }
+/** Cancels as the trainer keeping the credit, or, to return it, as a manager: only a decider returns a workout (D311). */
 async function trainerCancel(world: BookingWorld, id: string, version: number, returnCredit: boolean): Promise<void> {
-  const res = await http(world, 'POST', `/appointments/${id}/cancel`, world.trainerA, 'trainer', {
+  const [actor, role] = returnCredit ? ([world.manager, 'manager'] as const) : ([world.trainerA, 'trainer'] as const);
+  const res = await http(world, 'POST', `/appointments/${id}/cancel`, actor, role, {
     expected_version: version, confirmed: true, reason: 'member is ill', return_credit: returnCredit,
   });
   expect(res.status, JSON.stringify(res.body)).toBe(200);
@@ -284,18 +299,6 @@ describe('appointment.created', () => {
     expect(all).toHaveLength(2);
     expect(new Set(all.map((r) => r['src'])).size).toBe(2);
     expect(all.every((r) => r['member'] === m.memberId)).toBe(true);
-  });
-
-  it('override-funded booking: no threshold event', async () => {
-    const m = await newMember(w, null);
-    const id = await staffBook(w, m, DRAFT_LATE, { credit_override: { reason: 'manager approved a one-off session' } });
-    const [ev] = await eventsOf(id);
-    expect(ev!['payload']).toMatchObject({ funded_by: 'override', usable_after: 0 });
-    await run(w);
-    await run(w);
-    expect((await eventsOf(id)).map((e) => e['event_kind'])).toEqual(['appointment.created']);
-    expect(keys(await inboxOf(id))).toEqual(['appointment_booked_by_staff']);
-    await trainerCancel(w, id, 1, false); // frees the draft slot for the next test
   });
 
   it('a consultant meeting is staff-booked: payload funded_by package, member notice names the meeting kind', async () => {
@@ -467,7 +470,7 @@ describe('appointment.moved, appointment.duration_changed, appointment.cancelled
     const id2 = await staffBook(w, m2);
     await trainerCancel(w, id2, 1, false);
     const m3 = await newMember(w, null);
-    const id3 = await staffBook(w, m3, DRAFT_LATE, { credit_override: { reason: 'manager approved a one-off session' } });
+    const id3 = await overrideSeed(w, m3, DRAFT_LATE);
     await trainerCancel(w, id3, 1, false);
     await run(w);
     await run(w);

@@ -30,6 +30,7 @@ export function MemberPane({
   role,
   ownStaffId,
   memberId,
+  noChargeCancel,
   onOpenMember,
   onOpenAppointment,
   onMember,
@@ -38,6 +39,8 @@ export function MemberPane({
   role: StaffRole;
   ownStaffId?: string | null | undefined;
   memberId: string;
+  /** The acting role may cancel a workout without charge; passed to the standing-time dialogs (D311). */
+  noChargeCancel?: boolean | undefined;
   onOpenMember: (memberId: string) => void;
   /** Opens an appointment in the calendar. */
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
@@ -219,6 +222,7 @@ export function MemberPane({
         action={action}
         branchId={branchId}
         role={role}
+        noChargeCancel={noChargeCancel}
         member={member}
         profileId={standing.profileId}
         standingSeries={standing.series}

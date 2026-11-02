@@ -96,7 +96,7 @@ fun AppointmentDetailScreen(
     val form = extras.cancel
     if (loaded != null && form != null) {
         CancelDialog(
-            appt = loaded, form = form,
+            appt = loaded, noChargeCancel = vm.noChargeCancel, form = form,
             onReason = vm::setCancelReason, onReturnCredit = vm::setReturnCredit,
             onConfirm = { scope.launch { vm.confirmCancel() } }, onDismiss = vm::closeCancel,
         )

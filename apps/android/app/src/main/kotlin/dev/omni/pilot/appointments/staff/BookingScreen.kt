@@ -60,9 +60,9 @@ import kotlinx.coroutines.launch
 
 /**
  * The staff booking form: the type, the provider, the member, a day and a time, then a centred confirm window (D236) that
- * becomes the overlap, other-consultant or override window when the server asks. [onDone] gets the booked day.
+ * becomes the overlap or other-consultant window when the server asks. [onDone] gets the booked day.
  * Tags: `booking`, `book-type-<id>`, `member-picked`, `member-change`, `book-sessions-left`, `book-notice`, `book-error`,
- * `week-header`, `book-open`, and per window `book-dialog`, `overlap-dialog`, `other-consultant-dialog`, `override-dialog`.
+ * `week-header`, `book-open`, and per window `book-dialog`, `overlap-dialog`, `other-consultant-dialog`.
  */
 // One scope for the whole screen: the parts below hide themselves when a call changes the state (paging hides the times,
 // a refused time closes the window), and a scope of their own would cancel the read that follows.
@@ -280,25 +280,6 @@ private fun Windows(vm: BookingViewModel, state: BookingState, step: ConfirmStep
                 )
                 OmniButton(str(K.BOOKING_OTHER_CONSULTANT_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOtherConsultant() } }, busy = state.busy, modifier = Modifier.testTag("other-consultant-confirm"))
                 OmniButton(str(K.COMMON_BACK), onClick = vm::dismissConfirm, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("other-consultant-back"))
-            }
-        }
-
-        ConfirmStep.Override -> OmniDialog(
-            title = str(if (state.counselling) K.APPOINTMENTS_OVERRIDE_OFFER_COUNSELLING else K.APPOINTMENTS_OVERRIDE_OFFER),
-            onDismiss = vm::dismissConfirm, canDismiss = { !vm.state.value.busy },
-            testTag = "override-dialog",
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                error?.let { Banner(it, tone = BannerTone.Danger, modifier = Modifier.testTag("override-error")) }
-                Text(str(if (state.counselling) K.APPOINTMENTS_OVERRIDE_HELP_COUNSELLING else K.APPOINTMENTS_OVERRIDE_HELP), color = c.text)
-                OmniTextField(
-                    value = state.overrideReason,
-                    onValueChange = vm::setOverrideReason,
-                    label = str(K.APPOINTMENTS_REASON),
-                    error = if (state.reasonMissing) str(K.COMMON_REASON_REQUIRED) else null,
-                    modifier = Modifier.testTag("override-reason"),
-                )
-                OmniButton(str(K.APPOINTMENTS_BOOK_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOverride() } }, busy = state.busy, modifier = Modifier.testTag("override-confirm"))
             }
         }
     }

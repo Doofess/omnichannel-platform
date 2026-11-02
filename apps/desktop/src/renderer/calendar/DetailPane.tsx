@@ -40,6 +40,7 @@ export function DetailPane({
   appt,
   branchId,
   role,
+  noChargeCancel,
   onClose,
   onChanged,
   onFresh,
@@ -47,6 +48,8 @@ export function DetailPane({
   appt: Appointment;
   branchId: string;
   role: ActingRole;
+  /** The acting role may return a cancelled workout (`credits.cancel_no_charge`). */
+  noChargeCancel?: boolean | undefined;
   onClose: () => void;
   onChanged?: (changed?: Appointment) => void;
   /** The pane's latest re-read (null while there is none, and once it closes): the calendar drags only what it allows. */
@@ -251,7 +254,7 @@ export function DetailPane({
       {fresh && dialog === 'move' ? <MoveDialog open branchId={branchId} role={role} appt={fresh} onMoved={finished('moved')} onConflict={conflict} onClose={close} /> : null}
       {fresh && dialog === 'handoff' ? <HandoffDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('handedOff')} onConflict={conflict} onClose={close} /> : null}
       {fresh && dialog === 'duration' ? <DurationDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('duration')} onConflict={conflict} onClose={close} /> : null}
-      {fresh && dialog === 'cancel' ? <CancelDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('cancelled')} onConflict={conflict} onClose={close} /> : null}
+      {fresh && dialog === 'cancel' ? <CancelDialog open branchId={branchId} role={role} appt={fresh} noChargeCancel={noChargeCancel} onDone={finished('cancelled')} onConflict={conflict} onClose={close} /> : null}
       {fresh && dialog === 'colour' ? <ColourDialog open current={fresh.colour} inherited={inherited} onPick={(k) => void pickColour(k)} onClose={close} /> : null}
     </aside>
   );

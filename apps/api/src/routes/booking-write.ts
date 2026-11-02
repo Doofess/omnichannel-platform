@@ -43,7 +43,6 @@ const CreateAppointment = z.strictObject({
   appointment_type_id: uuid,
   starts_at: instant,
   duration_minutes: durationMinutes.optional(),
-  credit_override: z.strictObject({ reason: z.string().trim().min(1).max(500) }).optional(),
   overlap_confirmation: z.string().min(1).max(256).optional(),
   other_consultant_confirmed: z.literal(true).optional(),
 });
@@ -53,6 +52,7 @@ const CancelAppointment = z.strictObject({
   confirmed: z.literal(true),
   reason: z.string().trim().min(1).max(500),
   return_credit: z.boolean().optional(),
+  no_charge_request: z.strictObject({ reason: z.string().trim().min(1).max(500) }).optional(),
 });
 
 const MoveAppointment = z.strictObject({

@@ -231,7 +231,7 @@ describe('stopping and changing', () => {
     const w = await newWorld();
     const seriesId = await createdSeries(w);
     expect(await usedOf(w.couples[w.A]!)).toBe(4);
-    const res = await series(w, 'POST', w.trainer, 'trainer', `/${seriesId}/stop`, { expected_version: 1, booked_future: 'cancel' });
+    const res = await series(w, 'POST', w.manager, 'manager', `/${seriesId}/stop`, { expected_version: 1, booked_future: 'cancel', reason: 'couple paused' });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']['cancelled']).toHaveLength(4);
     expect(await usedOf(w.couples[w.A]!)).toBe(0);
@@ -255,10 +255,11 @@ describe('stopping and changing', () => {
   it('change with cancel returns both partners workouts and books the new weekday for both', async () => {
     const w = await newWorld();
     const seriesId = await createdSeries(w);
-    const res = await series(w, 'PUT', w.trainer, 'trainer', `/${seriesId}`, {
+    const res = await series(w, 'PUT', w.manager, 'manager', `/${seriesId}`, {
       expected_version: 1,
       slots: [{ weekday: 2, local_time: '19:00' }],
       booked_future: 'cancel',
+      reason: 'couple changed days',
     });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']['cancelled']).toHaveLength(4);
@@ -269,11 +270,11 @@ describe('stopping and changing', () => {
 });
 
 describe('unlinking and reassigning the couple', () => {
-  /** Cancels every future session of the series by hand (the unlink needs none left), credits returned. */
+  /** Cancels every future session of the series by hand as a manager (the unlink needs none left), credits returned (D311). */
   async function cancelAll(w: World, seriesId: string): Promise<void> {
     for (const row of await confirmedOf(seriesId)) {
       const [v] = await owner`select version::int as v from app.appointments where id = ${row['id'] as string}`;
-      const res = await send(w, 'POST', w.trainer, 'trainer', `appointments/${row['id'] as string}/cancel`, {
+      const res = await send(w, 'POST', w.manager, 'manager', `appointments/${row['id'] as string}/cancel`, {
         expected_version: v!['v'], confirmed: true, reason: 'by hand', return_credit: true,
       });
       expect(res.status, JSON.stringify(res.body)).toBe(200);

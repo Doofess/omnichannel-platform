@@ -36,6 +36,7 @@ const clock = async (): Promise<Temporal.Instant> => workerNow;
 
 let w: BookingWorld;
 let coupleType: string;
+const windowOfDay: Record<string, string> = {};
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 type Res = { status: number; body: Json };
@@ -48,7 +49,7 @@ beforeAll(async () => {
   w = await seedBookingWorld();
   coupleType = await seedType(w.b, 'couples_session', 60);
   await owner`update app.outbox_events set state = 'processed', processed_at = now() where branch_id = ${w.b.branchId}::uuid`;
-  for (const day of [WED, THU]) await addWindow(w.b, w.perA1, w.trainerA.staffId, at(day, '08:00'), at(day, '22:00'));
+  for (const day of [WED, THU]) windowOfDay[day] = await addWindow(w.b, w.perA1, w.trainerA.staffId, at(day, '08:00'), at(day, '22:00'));
   await addWindow(w.b, w.perB1, w.trainerB.staffId, at(WED, '08:00'), at(WED, '22:00'));
 }, 180_000);
 // Each test starts with no live jobs: a later worker clock would otherwise settle the earlier tests' leftover reminders.
@@ -234,7 +235,7 @@ describe('couples session: staff book, move, resize and cancel', () => {
     const p = await pair();
     const id = await staffBook(p);
     await drain();
-    ok(await http('POST', `/appointments/${id}/cancel`, w.trainerA, 'trainer', { expected_version: 1, confirmed: true, reason: 'ill', return_credit: true }), 200);
+    ok(await http('POST', `/appointments/${id}/cancel`, w.manager, 'manager', { expected_version: 1, confirmed: true, reason: 'ill', return_credit: true }), 200);
     await drain();
     const cancelled = (await inboxOf(id)).filter((r) => r['template_key'] === 'appointment_cancelled');
     expect(brief(cancelled, labels(p))).toEqual(['A:appointment_cancelled', 'B:appointment_cancelled']);
@@ -243,7 +244,7 @@ describe('couples session: staff book, move, resize and cancel', () => {
 
   it("B's side was a manager override: A keeps the workout, B's override is reversed, and each hears their own outcome", async () => {
     const p = await overridePair();
-    const id = await staffBook(p, slot(), { credit_override: { reason: 'one-off for the couple' } });
+    const id = await overrideBooking(p);
     await drain();
     ok(await http('POST', `/appointments/${id}/cancel`, w.trainerA, 'trainer', { expected_version: 1, confirmed: true, reason: 'ill', return_credit: false }), 200);
     await drain();
@@ -297,15 +298,6 @@ describe('couples workouts left', () => {
     const id = await selfBook(p.B);
     await drain();
     expect(brief(lows(await inboxOf(id)), labels(p))).toEqual(['A:couples_workouts_low', 'B:couples_workouts_low']);
-  });
-
-  it("an override for B alone: A (package-funded, now at 0) hears, B does not", async () => {
-    const p = await overridePair(); // A has its one couples workout left, B has none
-    const id = await staffBook(p, slot(), { credit_override: { reason: 'one-off for the couple' } });
-    await drain();
-    const rows = lows(await inboxOf(id));
-    expect(brief(rows, labels(p))).toEqual(['A:couples_workouts_low']);
-    expect(rows[0]!['template_args']).toEqual({ usable: 0 });
   });
 
   it('personal low-workout notices are unchanged: a personal booking counts personal packages only', async () => {
@@ -547,6 +539,47 @@ async function overridePair(): Promise<Pair> {
               'booking_credit_override', ${w.manager.staffId}, 'manager', ${op})`;
   });
   return p;
+}
+
+/**
+ * A future couples session of an overridePair as the API no longer books one (D303): A funded by their couples package,
+ * B by a manager override. Seeded as the db owner, in the big published window of its day.
+ */
+async function overrideBooking(p: Pair): Promise<string> {
+  const startsAt = slot();
+  const op = await seedOperation(w.b);
+  return (await owner.begin(async (tx) => {
+    const id = randomUUID();
+    await tx`
+      insert into app.appointments
+        (id, organization_id, branch_id, member_id, partner_member_id, couple_id, provider_staff_id,
+         provider_profile_id, appointment_type_id, kind, starts_at, ends_at, availability_period_id,
+         availability_window_id, type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes,
+         created_by_account_id, created_by_staff_id, created_by_role)
+      select ${id}, ${w.b.orgId}, ${w.b.branchId}, ${p.A.memberId}, ${p.B.memberId}, ${p.coupleId},
+             ${w.trainerA.staffId}, ${w.profA}, t.id, t.kind, ${startsAt}::timestamptz,
+             ${startsAt}::timestamptz + interval '60 minutes', ${w.perA1}, ${windowOfDay[startsAt.slice(0, 10)]!}::uuid,
+             t.name_he, t.name_en, t.color, 60, ${w.manager.accountId}, ${w.manager.staffId}, 'manager'
+      from app.appointment_types t where t.id = ${coupleType}`;
+    await tx`update app.workout_packages set used = used + 1 where id = ${p.couples[p.A.memberId]!}`;
+    await tx`
+      insert into app.credit_ledger
+        (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason,
+         actor_user_id, actor_staff_id, actor_role, operation_id)
+      values (${w.b.orgId}, ${w.b.branchId}, ${p.A.memberId}, ${p.couples[p.A.memberId]!}, ${id}, 'consume', -1,
+              'booking', ${w.manager.accountId}, ${w.manager.staffId}, 'manager', ${op})`;
+    const overrideId = randomUUID();
+    await tx`
+      insert into app.credit_overrides (id, organization_id, branch_id, member_id, appointment_id, manager_staff_id, reason)
+      values (${overrideId}, ${w.b.orgId}, ${w.b.branchId}, ${p.B.memberId}, ${id}, ${w.manager.staffId}, 'seed')`;
+    await tx`
+      insert into app.credit_ledger
+        (organization_id, branch_id, member_id, override_id, appointment_id, entry_kind, delta, reason,
+         actor_staff_id, actor_role, operation_id)
+      values (${w.b.orgId}, ${w.b.branchId}, ${p.B.memberId}, ${overrideId}, ${id}, 'override_consume', -1,
+              'booking_credit_override', ${w.manager.staffId}, 'manager', ${op})`;
+    return id;
+  })) as string;
 }
 
 // =============================================================================================================

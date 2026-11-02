@@ -19,6 +19,11 @@ class ActingContext(
     /** The member id of this account at this branch, when it has one. */
     val memberId: String? = me.branches.firstOrNull { it.branch_id == branchId }?.member_id
 
+    /** Whether this role may choose to return a workout on cancelling (`credits.cancel_no_charge`). A missing list is no permission. */
+    val noChargeCancel: Boolean = me.branches.firstOrNull { it.branch_id == branchId }
+        ?.role_permissions?.firstOrNull { it.role == role.wire }
+        ?.permissions?.contains("credits.cancel_no_charge") ?: false
+
     private val mutex = Mutex()
     private var read = false
     private var card: StaffCard? = null

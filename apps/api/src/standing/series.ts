@@ -96,9 +96,19 @@ export async function assertMayUse(tx: Tx, actor: ActorContext, profile: Availab
   throw new DomainError('FORBIDDEN');
 }
 
-/** `booked_future: 'cancel'` returns each cancelled workout's credit (D191), which is the no-charge rule (ruling 11). Refused before any write. */
-function assertMayCancelBooked(actor: ActorContext, mode: 'keep' | 'cancel' | undefined): void {
-  if (mode === 'cancel' && !mayReturnWorkoutCredit(actor.role)) throw new DomainError('FORBIDDEN');
+/**
+ * `booked_future: 'cancel'` is a run of workout cancels. A decider returns each credit (D191, the no-charge rule); a
+ * requester (the own trainer) keeps them and files one no-charge request per cancelled session, with the reason it
+ * needs here (D311). Anyone else is refused. Refused before any write; the request reason is returned (null when none is filed).
+ */
+function assertMayCancelBooked(actor: ActorContext, mode: 'keep' | 'cancel' | undefined, body: { reason?: string | undefined }): string | null {
+  if (mode !== 'cancel' || mayReturnWorkoutCredit(actor.role)) return null;
+  if (!hasPermission(actor.role, 'credits.request_no_charge')) throw new DomainError('FORBIDDEN');
+  const reason = body.reason?.trim() ?? '';
+  if (reason.length < 1 || reason.length > 500) {
+    throw new InvalidRequestError([{ field: 'reason', message: 'Cancelling booked sessions without returning the workouts needs a reason, 1 to 500 characters.' }]);
+  }
+  return reason;
 }
 
 const SLOT_FIELD: Record<string, string> = { localTime: 'local_time', durationMinutes: 'duration_minutes' };
@@ -205,7 +215,8 @@ export async function lockSeriesScope(
 }
 
 /**
- * The series' confirmed appointments that start after now, cancelled one by one with the credit returned (D191). One
+ * The series' confirmed appointments that start after now, cancelled one by one with the credit returned (D191), or, for
+ * a requester (`requestReason` set), kept and each asked for as a no-charge request (D311). One
  * that was handed to another provider now belongs to that provider (its cancellation is not the series trainer's to
  * make), so only appointments still with the series' trainer are cancelled.
  */
@@ -215,6 +226,7 @@ async function cancelFuture(
   seriesId: string,
   trainerStaffId: string,
   reason: string,
+  requestReason: string | null,
   clock: Clock,
   operationId: string,
 ): Promise<string[]> {
@@ -227,11 +239,23 @@ async function cancelFuture(
     order by a.starts_at, a.id`);
   const cancelled: string[] = [];
   for (const row of rows) {
+    // an occurrence funded only by an override has nothing to ask for: its cancel reverses the override (D142) either way
+    const used =
+      requestReason !== null &&
+      (await tx.execute<{ id: string }>(sql`
+        select l.id::text as id from app.credit_ledger l
+        where l.appointment_id = ${row.id}::uuid and l.entry_kind = 'consume' limit 1`)).length > 0;
     await cancelAppointment(
       tx,
       actor,
       row.id,
-      { expected_version: row.version, confirmed: true, reason, return_credit: true },
+      {
+        expected_version: row.version,
+        confirmed: true,
+        reason,
+        return_credit: requestReason === null,
+        ...(used ? { no_charge_request: { reason: requestReason! } } : {}),
+      },
       now,
       clock,
       operationId,
@@ -460,7 +484,7 @@ async function keepBooksFrom(tx: Tx, branchId: string, profileId: string, today:
 export async function changeSeries(env: Env, seriesId: string | undefined, body: z.output<typeof ChangeSeriesBody>) {
   const { tx, actor, profile, operationId, clock } = env;
   await assertMayUse(tx, actor, profile);
-  assertMayCancelBooked(actor, body.booked_future);
+  const requestReason = assertMayCancelBooked(actor, body.booked_future, body);
   const reason = reasonOf(actor, body);
   const current = await loadSeries(tx, seriesId, profile.id);
   if (body.expected_version !== current.version) throw new VersionConflictError(current.version);
@@ -474,7 +498,7 @@ export async function changeSeries(env: Env, seriesId: string | undefined, body:
   const before = await seriesView(tx, current.id);
   const mode = body.booked_future ?? 'keep';
   const cancelled =
-    mode === 'cancel' ? await cancelFuture(tx, actor, current.id, current.trainer_staff_id, reason ?? 'standing series changed', clock, operationId) : [];
+    mode === 'cancel' ? await cancelFuture(tx, actor, current.id, current.trainer_staff_id, reason ?? requestReason ?? 'standing series changed', requestReason, clock, operationId) : [];
   // keep: only weeks created from now on (the old bookings stay), or the series' own start if later;
   // cancel: today on, or the series' own start if later
   let booksFrom: Temporal.PlainDate;
@@ -510,7 +534,7 @@ export async function changeSeries(env: Env, seriesId: string | undefined, body:
 export async function stopSeries(env: Env, seriesId: string | undefined, body: z.output<typeof StopSeriesBody>) {
   const { tx, actor, profile, operationId, clock } = env;
   await assertMayUse(tx, actor, profile);
-  assertMayCancelBooked(actor, body.booked_future);
+  const requestReason = assertMayCancelBooked(actor, body.booked_future, body);
   const reason = reasonOf(actor, body);
   const current = await loadSeries(tx, seriesId, profile.id);
   if (body.expected_version !== current.version) throw new VersionConflictError(current.version);
@@ -520,7 +544,7 @@ export async function stopSeries(env: Env, seriesId: string | undefined, body: z
   const before = await seriesView(tx, current.id);
   const cancelled =
     (body.booked_future ?? 'keep') === 'cancel'
-      ? await cancelFuture(tx, actor, current.id, current.trainer_staff_id, reason ?? 'standing series stopped', clock, operationId)
+      ? await cancelFuture(tx, actor, current.id, current.trainer_staff_id, reason ?? requestReason ?? 'standing series stopped', requestReason, clock, operationId)
       : [];
   await tx.execute(sql`
     select app.stop_standing_series(${current.id}::uuid, ${body.expected_version}::bigint, 'stopped_by_staff'::text)`);

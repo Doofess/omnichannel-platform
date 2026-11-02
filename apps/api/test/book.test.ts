@@ -405,7 +405,7 @@ describe('POST /appointments: a member books', () => {
     expect(staff.body['field_errors'][0]['field']).toBe('starts_at');
   });
 
-  it('duration_minutes and credit_override are INVALID_REQUEST for a member; another member id is FORBIDDEN', async () => {
+  it('duration_minutes is INVALID_REQUEST for a member, credit_override an unknown field for anyone (D303); another member id is FORBIDDEN', async () => {
     const m = await newMember(w);
     const other = await newMember(w);
     const slot = await publishedSlot(w);
@@ -414,7 +414,7 @@ describe('POST /appointments: a member books', () => {
     expect(d.body['field_errors']).toEqual([{ field: 'duration_minutes', message: expect.any(String) }]);
     const o = await post(w, m, 'member', typeBody(w, slot.startsAt, { credit_override: { reason: 'free' } }));
     expectProblem(o, 400, 'INVALID_REQUEST');
-    expect(o.body['field_errors']).toEqual([{ field: 'credit_override', message: expect.any(String) }]);
+    expect(o.body['field_errors']).toEqual([{ field: 'credit_override', message: 'Unknown field.' }]);
     expectProblem(await post(w, m, 'member', typeBody(w, slot.startsAt, { member_id: other.memberId })), 403, 'FORBIDDEN');
     // its own id is accepted
     expect((await post(w, m, 'member', typeBody(w, slot.startsAt, { member_id: m.memberId }))).status).toBe(201);
@@ -639,7 +639,6 @@ describe('POST /appointments: request shape', () => {
     expectProblem(await post(w, m, 'member', { ...typeBody(w, slot.startsAt), provider_staff_id: 'nope' }), 400, 'INVALID_REQUEST');
     expectProblem(await post(w, m, 'member', typeBody(w, '2027-01-07T08:00:00')), 400, 'INVALID_REQUEST');
     expectProblem(await post(w, m, 'member', { provider_staff_id: w.trainerA.staffId }), 400, 'INVALID_REQUEST');
-    expectProblem(await post(w, w.manager, 'manager', staffBody(w, m, slot.startsAt, { credit_override: { reason: '  ' } })), 400, 'INVALID_REQUEST');
     expect((await leftovers(m.memberId)).appointments).toBe(0);
   });
 
@@ -818,55 +817,15 @@ describe('POST /appointments: overlap acknowledgment', () => {
 
 // =============================================================================================================
 describe('POST /appointments: funding', () => {
-  it('a manager books a member with no credit using credit_override: override_consume, no package touched', async () => {
+  it('the zero-credit override is gone (D303): credit_override is an unknown field, and no credit is plain NO_CREDIT for a manager too', async () => {
     const m = await newMember(w, { packages: [] });
-    const reason = 'goodwill session for a long-time member';
     const slot = await publishedSlot(w);
-    const res = await post(w, w.manager, 'manager', staffBody(w, m, slot.startsAt, { credit_override: { reason } }));
-    expect(res.status).toBe(201);
-    expect(res.body['data']['credit']).toEqual({ source: 'manager_override', package_expired_now: false, returned: false });
-    expect(JSON.stringify(res.body)).not.toContain(reason);
-    const t = await trail(res.body['data']['id']);
-    expect(t.ledger).toHaveLength(1);
-    expect(t.ledger[0]).toMatchObject({
-      entry_kind: 'override_consume',
-      delta: -1,
-      package_id: null,
-      actor_role: 'manager',
-      actor_staff_id: w.manager.staffId,
-      operation_id: res.body['operation_id'],
-    });
-    const [ov] = await owner`
-      select id::text as id, manager_staff_id::text as manager, appointment_id::text as appointment, reason
-      from app.credit_overrides where member_id = ${m.memberId}`;
-    expect(ov).toMatchObject({ manager: w.manager.staffId, appointment: res.body['data']['id'], reason });
-    expect(t.ledger[0]!['override_id']).toBe(ov!['id']);
-  });
-
-  it('the override applies to NO_CREDIT only: an expired package stays PACKAGE_EXPIRED; with credit the package is used', async () => {
-    const expired = await newMember(w, { packages: [{ count: 3, expiresOn: '2027-01-05' }] });
-    const slot = await publishedSlot(w);
-    expectProblem(
-      await post(w, w.manager, 'manager', staffBody(w, expired, slot.startsAt, { credit_override: { reason: 'please' } })),
-      422,
-      'PACKAGE_EXPIRED',
-    );
-    expect((await leftovers(expired.memberId)).overrides).toBe(0);
-
-    const funded = await newMember(w);
-    const res = await post(w, w.manager, 'manager', staffBody(w, funded, slot.startsAt, { credit_override: { reason: 'please' } }));
-    expect(res.status).toBe(201);
-    expect(res.body['data']['credit']).toMatchObject({ source: 'package', package_id: funded.pkgs[0] });
-    expect((await leftovers(funded.memberId)).overrides).toBe(0);
-    expect(await used(funded.pkgs[0]!)).toBe(1);
-  });
-
-  it('only a manager may pass credit_override', async () => {
-    const m = await newMember(w, { packages: [] });
-    const body = (start: string) => staffBody(w, m, start, { duration_minutes: 30, credit_override: { reason: 'please' } });
-    expectProblem(await post(w, w.trainerA, 'trainer', body(draftSlot(w))), 403, 'FORBIDDEN');
-    expectProblem(await post(w, w.consultant, 'consultant', body(draftSlot(w))), 403, 'FORBIDDEN');
-    expect((await leftovers(m.memberId)).appointments).toBe(0);
+    const withOverride = await post(w, w.manager, 'manager', staffBody(w, m, slot.startsAt, { credit_override: { reason: 'goodwill' } }));
+    expectProblem(withOverride, 400, 'INVALID_REQUEST');
+    expect(withOverride.body['field_errors']).toEqual([{ field: 'credit_override', message: 'Unknown field.' }]);
+    expectProblem(await post(w, w.manager, 'manager', staffBody(w, m, slot.startsAt)), 422, 'NO_CREDIT');
+    const left = await leftovers(m.memberId);
+    expect({ appointments: left.appointments, overrides: left.overrides }).toEqual({ appointments: 0, overrides: 0 });
   });
 
   it('funding picks the earliest expiry, then the older purchase', async () => {

@@ -1,7 +1,8 @@
 import { DomainError, assertCan, isFundedKind, isWorkoutKind, type Actor, type ApptFacts } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
-import { mayReturnWorkoutCredit } from '../auth/permissions.js';
+import { hasPermission, mayReturnWorkoutCredit } from '../auth/permissions.js';
+import { insertNoChargeRequest } from '../credit-requests/create.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
 import { compareIds, lockScope } from './containment.js';
@@ -28,6 +29,8 @@ export type CancelBody = {
   confirmed: true;
   reason: string;
   return_credit?: boolean | undefined;
+  /** A requester keeps the credit and asks a decider to return it (D311); workouts only, with `return_credit: false`. */
+  no_charge_request?: { reason: string } | undefined;
 };
 
 function invalid(field: string, message: string): never {
@@ -106,9 +109,17 @@ export async function cancelAppointment(
           : 'Required for a trainer session.',
     );
   }
-  // Returning a workout directly is the no-charge cancel (D291, ruling 11); counselling keeps today's rule.
+  // Returning a workout directly is the no-charge cancel (D291, D311): the deciders only; counselling keeps today's rule.
   if (body.return_credit === true && isWorkoutKind(row.kind) && !mayReturnWorkoutCredit(viewer.role)) {
     throw new DomainError('FORBIDDEN');
+  }
+  // A requester keeps the credit and files a request instead (D311); counselling and consultant meetings have none (D312).
+  const request = body.no_charge_request;
+  if (request !== undefined) {
+    if (!isWorkoutKind(row.kind)) invalid('no_charge_request', 'Only for a trainer or couples session.');
+    if (mayReturnWorkoutCredit(viewer.role)) invalid('no_charge_request', 'Not needed: this role returns the workout itself.');
+    if (!hasPermission(viewer.role, 'credits.request_no_charge')) throw new DomainError('FORBIDDEN');
+    if (body.return_credit !== false) invalid('return_credit', 'Must be false with a no-charge request.');
   }
   if (body.expected_version !== row.version) throw new VersionConflictError(row.version);
 
@@ -124,6 +135,10 @@ export async function cancelAppointment(
       order by l.member_id`);
     funding.push(...found);
     if (funding.length !== (isCouples ? 2 : 1)) throw new DomainError('INTERNAL_ERROR');
+  }
+  // an override-funded session returns nothing to ask for (D142): the request needs a consume entry to keep
+  if (request !== undefined && !funding.some((f) => f.override_id === null)) {
+    invalid('no_charge_request', 'Nothing to return: no workout was used from a package.');
   }
   // Override funding is always reversed (D142), so for a trainer session the recorded choice is "returned"; a package
   // keeps the debit only when the actor chose so (every actor states return_credit on a workout session; the UI default
@@ -180,6 +195,9 @@ export async function cancelAppointment(
               ${side.id}::uuid, ${overrideFunded ? 'cancel_override_reversal' : 'cancel_return'},
               app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${operationId}::uuid)`);
     outcomeOf.set(side.member_id, overrideFunded ? 'override_reversed' : 'returned');
+  }
+  if (request !== undefined) {
+    await insertNoChargeRequest(tx, actor, row, request.reason, operationId);
   }
   // `credit` is the first (stored) member's outcome, `partner_credit` the second's; both are absent for a meeting.
   const outcome = isWorkout ? (outcomeOf.get(row.member_id) ?? 'none') : 'none';

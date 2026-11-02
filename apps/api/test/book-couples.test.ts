@@ -409,35 +409,15 @@ describe("Review Focus 2: a partner's last couples workout", () => {
     expect(await used(p.couples[p.A.memberId]!)).toBe(0);
   });
 
-  it('a manager override for the partner without credit: A is debited, B gets an override, one override row', async () => {
+  it('the override is gone (D303): a manager booking while B has no couples workout gets PARTNER_NO_CREDIT, and credit_override is an unknown field', async () => {
     const p = await pair({ count: 1 });
     await exhaust(p, p.B, p.couples);
+    const before = await leftovers(p);
+    expectProblem(await post(w.manager, 'manager', body(await slot(), { member_id: p.A.memberId })), 422, 'PARTNER_NO_CREDIT');
     const res = await post(w.manager, 'manager', body(await slot(), { member_id: p.A.memberId, credit_override: { reason: 'owner approved' } }));
-    expect(res.status, JSON.stringify(res.body)).toBe(201);
-    const id = res.body['data']['id'];
-    expect(await used(p.couples[p.A.memberId]!)).toBe(1);
-    expect(await used(p.couples[p.B.memberId]!)).toBe(1); // unchanged by this booking
-    const t = await trail(id);
-    expect(t.ledger.map((l) => [l['member_id'], l['entry_kind']]).sort()).toEqual(
-      [
-        [p.A.memberId, 'consume'],
-        [p.B.memberId, 'override_consume'],
-      ].sort(),
-    );
-    const overrides = await owner`select member_id::text as member_id from app.credit_overrides where appointment_id = ${id}`;
-    expect(overrides).toEqual([{ member_id: p.B.memberId }]);
-    expect(t.events[0]!['after_redacted']).toMatchObject({ funding: 'manager_override' });
-    expect(t.outbox[0]!['payload']).toMatchObject({ funded_by: 'override', partner_usable_after: 0 });
-  });
-
-  it('a credit_override is manager only', async () => {
-    const p = await pair({ count: 1 });
-    await exhaust(p, p.B, p.couples);
-    expectProblem(
-      await post(w.trainerA, 'trainer', body(await slot(), { member_id: p.A.memberId, credit_override: { reason: 'x' } })),
-      403,
-      'FORBIDDEN',
-    );
+    expectProblem(res, 400, 'INVALID_REQUEST');
+    expect(res.body['field_errors']).toEqual([{ field: 'credit_override', message: 'Unknown field.' }]);
+    expect(await leftovers(p)).toEqual(before);
   });
 });
 

@@ -34,6 +34,10 @@ const ARGS: { [K in TemplateKey]: TemplateArgs[K] } = {
   couple_link_declined: { member_name: 'Avi' },
   couple_linked: { partner_name: 'Dana' },
   couple_link_done: { member_a_name: 'Avi', member_b_name: 'Dana' },
+  credit_request_free_workout: { member_name: 'Avi', requester_name: 'Dana' },
+  credit_request_no_charge: { member_name: 'Avi', requester_name: 'Dana', starts_at: T },
+  credit_request_approved: { member_name: 'Avi', request_kind: 'free_workout', note: 'ok' },
+  credit_request_rejected: { member_name: 'Avi', request_kind: 'no_charge_cancel', note: null },
 };
 
 const EN: Locale = { language: 'en', form: 'slash' };
@@ -85,7 +89,7 @@ describe('assignment notices (D124)', () => {
 describe('render', () => {
   it('covers_every_key', () => {
     expect([...TEMPLATE_KEYS].sort()).toEqual(Object.keys(ARGS).sort());
-    expect(TEMPLATE_KEYS).toHaveLength(27);
+    expect(TEMPLATE_KEYS).toHaveLength(31);
   });
 
   for (const key of Object.keys(ARGS) as TemplateKey[]) {
@@ -405,5 +409,34 @@ describe('counselling and couple-link notices (plan 21)', () => {
   });
   it('missing_args_throw', () => {
     expect(() => call('couple_link_done', EN, { member_a_name: 'Avi' })).toThrow();
+  });
+});
+
+describe('credit request notices (plan 32)', () => {
+  const HE_FORMS = ['masculine', 'feminine', 'slash'] as const;
+  it('every_key_renders_in_all_forms_and_en_without_placeholders', () => {
+    for (const key of ['credit_request_free_workout', 'credit_request_no_charge', 'credit_request_approved', 'credit_request_rejected'] as const) {
+      expect(TEMPLATE_KEYS).toContain(key);
+      for (const locale of [...HE_FORMS.map((form) => ({ language: 'he', form })), EN] as Locale[]) {
+        const r = call(key, locale);
+        expect(`${r.title} ${r.body}`).not.toMatch(/undefined|null|[{}]|free_workout|no_charge_cancel/);
+        expect(r.body).toContain('Avi');
+      }
+    }
+  });
+  it('the_kind_is_words_and_the_note_is_shown_only_when_there_is_one', () => {
+    const he: Locale = { language: 'he', form: 'slash' };
+    expect(call('credit_request_approved', he).body).toContain('אימון מתנה');
+    expect(call('credit_request_approved', he).body).toContain('ok');
+    expect(call('credit_request_rejected', he).body).toContain('החזרת אימון');
+    expect(call('credit_request_rejected', EN).body).toBe('Your workout return request for Avi was rejected.');
+    expect(call('credit_request_approved', EN).body).toBe('Your free workout request for Avi was approved. Note: ok');
+  });
+  it('the_start_is_shown_in_israel_time', () => {
+    expect(call('credit_request_no_charge', EN).body).toContain('10/11 at 08:05');
+    expect(call('credit_request_no_charge', { language: 'he', form: 'feminine' }).body).toContain('10/11 בשעה 08:05');
+  });
+  it('a_bad_kind_throws', () => {
+    expect(() => call('credit_request_approved', EN, { member_name: 'Avi', request_kind: 'other', note: null })).toThrow();
   });
 });

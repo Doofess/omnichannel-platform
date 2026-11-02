@@ -3,6 +3,7 @@ package dev.omni.pilot.members
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.api.model.SeriesWriteResult
+import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.member.MemberFixtures
@@ -42,8 +43,8 @@ class SeriesFormViewModelTest {
         StandingFixtures.program(fake, *series)
     }
 
-    private fun vm(role: ActingRole = ActingRole.trainer, seriesId: String? = null) =
-        SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1", seriesId)
+    private fun vm(role: ActingRole = ActingRole.trainer, seriesId: String? = null, me: Me = MemberFixtures.me) =
+        SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, me), appScope(), "m1", seriesId)
 
     private fun posted(method: String = "POST", path: String = StandingFixtures.SERIES, i: Int = 0): JsonObject =
         Json.parseToJsonElement(fake.requestsTo(method, path)[i].body).jsonObject
@@ -155,9 +156,37 @@ class SeriesFormViewModelTest {
         assertEquals("keep", posted("PUT", put)["booked_future"]!!.jsonPrimitive.content)
         assertFalse(posted("PUT", put).containsKey("member_id"))
         v.setBooked("cancel")
+        v.setReason("moved away")
         assertTrue(v.save())
         assertEquals("cancel", posted("PUT", put, 1)["booked_future"]!!.jsonPrimitive.content)
         assertEquals(0, fake.requestsTo("POST", StandingFixtures.SERIES).size)
+    }
+
+    @Test fun `a requester cancelling booked sessions needs a reason (D311)`() = runBlocking {
+        program(MemberPageFixtures.json(), StandingFixtures.seriesJson())
+        val put = "${StandingFixtures.SERIES}/sr1"
+        fake.on("PUT", put, StandingFixtures.written())
+        val v = vm(seriesId = "sr1")
+        v.load()
+        v.setBooked("cancel")
+        assertFalse(v.save())
+        assertTrue(v.state.value.reasonError)
+        assertTrue(v.state.value.focusTick > 0)
+        assertTrue(fake.requestsTo("PUT", put).isEmpty())
+        v.setReason("  moved away  ")
+        assertTrue(v.save())
+        assertEquals("moved away", posted("PUT", put)["reason"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `a role that may cancel without charge sends cancel with no reason`() = runBlocking {
+        program(MemberPageFixtures.json(), StandingFixtures.seriesJson())
+        val put = "${StandingFixtures.SERIES}/sr1"
+        fake.on("PUT", put, StandingFixtures.written())
+        val v = vm(seriesId = "sr1", me = MemberFixtures.meAllowing(ActingRole.trainer, "credits.cancel_no_charge"))
+        v.load()
+        v.setBooked("cancel")
+        assertTrue(v.save())
+        assertFalse(posted("PUT", put).containsKey("reason"))
     }
 
     @Test fun `edit waits for the stored series`() = runBlocking {

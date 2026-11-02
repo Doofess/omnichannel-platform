@@ -94,13 +94,6 @@ describe('vice_manager', () => {
     const [row] = await owner`select status, version::int as version from app.appointments where id = ${id}`;
     expect(row).toMatchObject({ status: 'confirmed', version: 1 });
   });
-
-  it('may not use the zero-credit override (branch manager, area manager and chain admin only, until plan 32)', async () => {
-    const m = (await seedMemberActor(w.b)) as MemberPerson;
-    await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
-    const res = await http('POST', '/appointments', vice, 'vice_manager', { ...workoutBody(m), credit_override: { reason: 'one-off' } });
-    expectProblem(res, 403, 'FORBIDDEN');
-  });
 });
 
 describe('fitness_manager', () => {
