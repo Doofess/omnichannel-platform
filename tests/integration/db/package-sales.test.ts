@@ -139,6 +139,15 @@ async function tryInsert(ctx: ApiContext, b: Branch, s: SaleSpec): Promise<'allo
 
 const forStaff = async (b: Branch, role: StaffRole) => seedStaffActor(b, role, { write: true });
 
+/** A trainer actor that is also an enabled provider (a trainer assignment needs the provider profile). */
+async function trainerActor(b: Branch) {
+  const actor = await seedStaffActor(b, 'trainer', { write: true });
+  await owner`
+    insert into app.provider_profiles (organization_id, branch_id, staff_id, provider_kind, enabled, whatsapp_opt_in)
+    values (${b.orgId}, ${b.branchId}, ${actor.staffId}, 'trainer', true, false)`;
+  return actor;
+}
+
 describe('package_sales: row checks per source', () => {
   it('a valid sale, free workout and import each commit with their one package', async () => {
     const b = await seedBranch();
@@ -162,7 +171,7 @@ describe('package_sales: row checks per source', () => {
     await bad({ priceId: null });
     await bad({ level: null, priceId: await priceIdOf(b) });
     await bad({ soldBy: null });
-    await bad({ priceMinor: 0 });
+    await expectRule(insertSaleRow(owner, b, { ...base, priceMinor: 0, priceId: await priceIdOf(b) }), 'PRICE_MISMATCH');
   });
 
   it('free_workout: size 1, no level, price 0, no price_id, a reason and a seller', async () => {
@@ -224,7 +233,12 @@ describe('package_sales: row checks per source', () => {
       '23514',
       'package_sales_kind_check',
     );
-    await expectSqlState(insertSaleRow(owner, b, { ...base, priceMinor: -1 }), '23514', 'package_sales_price_check');
+    const importRow = await seedImportRow(b, await seedImportBatch(b));
+    await expectSqlState(
+      insertSaleRow(owner, b, { source: 'import', memberId: m.memberId, importRowId: importRow, level: 2, priceMinor: -1 }),
+      '23514',
+      'package_sales_price_check',
+    );
   });
 
   it('the member, the price, the couple and the import row must exist in the same branch', async () => {
@@ -452,14 +466,76 @@ describe('package_sales: who inserts and reads (RLS)', () => {
     );
   });
 
-  it.each(['trainer', 'consultant', 'receptionist', 'manager', 'vice_manager'] as StaffRole[])(
-    '%s can select (coarse; the API narrows)',
+  it.each(['consultant', 'receptionist', 'manager', 'vice_manager'] as StaffRole[])(
+    '%s sees every sale of the branch',
     async (role) => {
       const b = await seedBranch();
       const m = await seedMember(b);
+      const m2 = await seedMember(b);
       await sell(b, { memberId: m.memberId }, [{ memberId: m.memberId, count: 12 }]);
+      await sell(b, { memberId: m2.memberId }, [{ memberId: m2.memberId, count: 12 }]);
       const actor = await forStaff(b, role);
-      expect(await asApi(ctxOf(b, actor), (tx) => tx`select id from app.package_sales`)).toHaveLength(1);
+      expect(await asApi(ctxOf(b, actor), (tx) => tx`select id from app.package_sales`)).toHaveLength(2);
+    },
+  );
+
+  it('a trainer sees a trainee sale and not a non-trainee sale', async () => {
+    const b = await seedBranch();
+    const trainee = await seedMember(b);
+    const stranger = await seedMember(b);
+    const trainer = await trainerActor(b);
+    await assignTrainer(b, trainee.memberId, trainer.staffId!);
+    const mine = await sell(b, { memberId: trainee.memberId }, [{ memberId: trainee.memberId, count: 12 }]);
+    await sell(b, { memberId: stranger.memberId }, [{ memberId: stranger.memberId, count: 12 }]);
+    const rows = await asApi(ctxOf(b, trainer), (tx) => tx`select id from app.package_sales`);
+    expect(rows.map((r) => r['id'])).toEqual([mine]);
+  });
+
+  it.each(['first', 'second'] as const)(
+    'a couples sale is visible to the trainer of the %s partner only, and to no other trainer',
+    async (which) => {
+      const b = await seedBranch();
+      const A = await seedMember(b);
+      const B = await seedMember(b);
+      const trainer = await trainerActor(b);
+      await assignTrainer(b, A.memberId, trainer.staffId!);
+      await assignTrainer(b, B.memberId, trainer.staffId!);
+      const c = await linkCouple(b, A.memberId, B.memberId);
+      const outsider = await trainerActor(b);
+      const purchaseId = randomUUID();
+      // the sale row stores member A whichever partner stays with the trainer
+      const saleId = await sell(
+        b,
+        {
+          kind: 'couples',
+          level: 1,
+          priceMinor: 288000,
+          priceId: await priceIdOf(b, 'couples', 12, 1),
+          memberId: A.memberId,
+          coupleId: c.coupleId,
+        },
+        [A, B].map((m) => ({
+          memberId: m.memberId,
+          count: 12,
+          kind: 'couples' as const,
+          purchaseId,
+          expiresOn: '2027-06-30',
+        })),
+      );
+      // a later unlink (a soft update, the sale keeps its couple) lets one partner leave the trainer
+      await owner.begin(async (tx) => {
+        await tx`
+          update app.couples set unlinked_at = now(), unlinked_by_staff_id = ${await seedStaff(b.orgId)},
+                 unlink_reason = 'ended'
+          where id = ${c.coupleId}`;
+        await tx`update app.member_records set couple_id = null where id in (${A.memberId}, ${B.memberId})`;
+      });
+      const dropped = which === 'first' ? B : A;
+      await owner`update app.trainer_assignments set valid_until = now() - interval '1 hour'
+                  where member_id = ${dropped.memberId}`;
+      const rows = await asApi(ctxOf(b, trainer), (tx) => tx`select id from app.package_sales`);
+      expect(rows.map((r) => r['id'])).toEqual([saleId]);
+      expect(await asApi(ctxOf(b, outsider), (tx) => tx`select id from app.package_sales`)).toHaveLength(0);
     },
   );
 });
@@ -489,5 +565,151 @@ describe('package_sales: branch and organization scope', () => {
     expect(await asApi(ctxOf(b, f), (tx) => tx`select id from app.package_sales`)).toHaveLength(0);
     await expectSqlState(tryInsert(ctxOf(b, f), b, { memberId: m.memberId }), '42501');
     await expectSqlState(tryInsert(ctxOf(foreign, f), b, { memberId: m.memberId }), '42501');
+  });
+});
+
+describe('package_sales: a sale is bound to its price list entry', () => {
+  it('a price of another branch is refused', async () => {
+    const b = await seedBranch();
+    const b2 = await seedBranchIn(b.orgId);
+    await owner`select app.seed_default_prices(${b2.branchId})`;
+    const m = await seedMember(b);
+    await expectSqlState(
+      insertSaleRow(owner, b, { memberId: m.memberId, priceId: await priceIdOf(b2) }),
+      '23503',
+      'package_sales_price_fk',
+    );
+  });
+
+  it('a same-branch price of another kind, size or level is refused', async () => {
+    const b = await seedBranch();
+    const m = await seedMember(b);
+    // the sale is a personal 12-pack at level 2; each price below differs in exactly one of kind, size, level
+    // (the default list has couples at level 1 only, so a couples 12-pack at level 2 is added for the kind case)
+    const [couples2] = await owner`
+      insert into app.package_prices (organization_id, branch_id, kind, size, level, price_minor)
+      values (${b.orgId}, ${b.branchId}, 'couples', 12, 2, 210000) returning id`;
+    const other = [
+      couples2!['id'] as string,
+      await priceIdOf(b, 'personal', 24, 2),
+      await priceIdOf(b, 'personal', 12, 3),
+    ];
+    for (const priceId of other) {
+      await expectSqlState(insertSaleRow(owner, b, { memberId: m.memberId, priceId }), '23503', 'package_sales_price_fk');
+    }
+  });
+
+  it('a retired price is refused with PRICE_RETIRED', async () => {
+    const b = await seedBranch();
+    const m = await seedMember(b);
+    const priceId = await priceIdOf(b);
+    await owner`update app.package_prices set retired_at = now() where id = ${priceId}`;
+    await expectRule(insertSaleRow(owner, b, { memberId: m.memberId, priceId }), 'PRICE_RETIRED');
+  });
+
+  it('a price that differs from the list is refused with PRICE_MISMATCH, also after an in-place list edit', async () => {
+    const b = await seedBranch();
+    const m = await seedMember(b);
+    const priceId = await priceIdOf(b);
+    await expectRule(insertSaleRow(owner, b, { memberId: m.memberId, priceId, priceMinor: 209999 }), 'PRICE_MISMATCH');
+    await owner`update app.package_prices set price_minor = 215000 where id = ${priceId}`;
+    await expectRule(insertSaleRow(owner, b, { memberId: m.memberId, priceId }), 'PRICE_MISMATCH');
+    await sell(b, { memberId: m.memberId, priceId, priceMinor: 215000 }, [{ memberId: m.memberId, count: 12 }]);
+  });
+
+  it('the staff insert path reaches the same refusal (the trigger reads the price past the seller policy)', async () => {
+    const b = await seedBranch();
+    const m = await seedMember(b);
+    const consultant = await forStaff(b, 'consultant');
+    await expectRule(tryInsert(ctxOf(b, consultant), b, { memberId: m.memberId, priceMinor: 1 }), 'PRICE_MISMATCH');
+  });
+
+  it('import and free_workout rows are not checked against the list', async () => {
+    const b = await seedBranch();
+    const m = await seedMember(b);
+    const row = await seedImportRow(b, await seedImportBatch(b));
+    await sell(b, { source: 'import', memberId: m.memberId, importRowId: row, level: 2, priceMinor: 1 }, [
+      { memberId: m.memberId, count: 12 },
+    ]);
+    await sell(b, { source: 'free_workout', memberId: m.memberId }, [{ memberId: m.memberId, count: 1 }]);
+  });
+
+  it('a couple of another branch is refused', async () => {
+    const b = await seedBranch();
+    const b2 = await seedBranchIn(b.orgId);
+    const { c } = await seedCouple(b2);
+    const m = await seedMember(b);
+    await expectSqlState(
+      insertSaleRow(owner, b, {
+        memberId: m.memberId,
+        kind: 'couples',
+        level: 1,
+        priceId: await priceIdOf(b, 'couples', 12, 1),
+        priceMinor: 288000,
+        coupleId: c.coupleId,
+      }),
+      '23503',
+      'package_sales_couple_fk',
+    );
+  });
+});
+
+describe('workout_packages: a sold package keeps its identity', () => {
+  async function soldCouple() {
+    const b = await seedBranch();
+    const { A, B, c } = await seedCouple(b);
+    const purchaseId = randomUUID();
+    const saleId = await sell(
+      b,
+      {
+        kind: 'couples',
+        level: 1,
+        priceMinor: 288000,
+        priceId: await priceIdOf(b, 'couples', 12, 1),
+        memberId: A.memberId,
+        coupleId: c.coupleId,
+      },
+      [A, B].map((m) => ({
+        memberId: m.memberId,
+        count: 12,
+        kind: 'couples' as const,
+        purchaseId,
+        expiresOn: '2027-06-30',
+      })),
+    );
+    const [pkg] = await owner`select id from app.workout_packages where sale_id = ${saleId} and member_id = ${A.memberId}`;
+    return { b, saleId, packageId: pkg!['id'] as string };
+  }
+
+  it.each(['manager', 'vice_manager', 'consultant'] as StaffRole[])(
+    'a %s cannot change sale_id, kind or couple_purchase_id',
+    async (role) => {
+      const { b, packageId } = await soldCouple();
+      const actor = await forStaff(b, role);
+      const run = (f: (tx: postgres.TransactionSql) => PromiseLike<unknown>) =>
+        asApi(ctxOf(b, actor), async (tx) => {
+          await f(tx);
+        });
+      await expectRule(run((tx) => tx`update app.workout_packages set sale_id = null where id = ${packageId}`), 'FORBIDDEN');
+      await expectRule(
+        run((tx) => tx`update app.workout_packages set sale_id = ${randomUUID()} where id = ${packageId}`),
+        'FORBIDDEN',
+      );
+      await expectRule(run((tx) => tx`update app.workout_packages set kind = 'personal' where id = ${packageId}`), 'FORBIDDEN');
+      await expectRule(
+        run((tx) => tx`update app.workout_packages set couple_purchase_id = ${randomUUID()} where id = ${packageId}`),
+        'FORBIDDEN',
+      );
+    },
+  );
+
+  it('a manager moves expires_on on both couples packages together', async () => {
+    const { b, saleId } = await soldCouple();
+    const manager = await forStaff(b, 'manager');
+    await asApi(ctxOf(b, manager), (tx) =>
+      tx`update app.workout_packages set expires_on = '2027-09-30' where sale_id = ${saleId}`,
+    );
+    const rows = await owner`select distinct expires_on::text as e from app.workout_packages where sale_id = ${saleId}`;
+    expect(rows.map((r) => r['e'])).toEqual(['2027-09-30']);
   });
 });
