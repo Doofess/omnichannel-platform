@@ -5110,20 +5110,6 @@
             "maximum": 240,
             "multipleOf": 15
           },
-          "credit_override": {
-            "type": "object",
-            "properties": {
-              "reason": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 500
-              }
-            },
-            "required": [
-              "reason"
-            ],
-            "additionalProperties": false
-          },
           "overlap_confirmation": {
             "type": "string",
             "minLength": 1,
@@ -5485,6 +5471,20 @@
           },
           "return_credit": {
             "type": "boolean"
+          },
+          "no_charge_request": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "reason"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

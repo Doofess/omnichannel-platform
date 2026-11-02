@@ -41,10 +41,9 @@ export function mayAnswerAtDesk(role: ActingRole): boolean {
 }
 
 /**
- * Returning a workout's credit when it is cancelled (the no-charge cancel, D291, ruling 11). A manager-family role needs
- * credits.cancel_no_charge, the rule the credit_ledger policy states for a `return` row on a trainer or couples session.
- * Trainers and consultants keep their choice until plan 32 replaces it with the request path.
+ * Returning a workout's credit when it is cancelled (the no-charge cancel, D291, D311): the deciders only. A requester
+ * (trainer, consultant, vice or fitness manager) cancels keeping the credit and files a request instead.
  */
 export function mayReturnWorkoutCredit(role: ActingRole): boolean {
-  return !isManagerFamily(role) || hasPermission(role, 'credits.cancel_no_charge');
+  return hasPermission(role, 'credits.cancel_no_charge');
 }

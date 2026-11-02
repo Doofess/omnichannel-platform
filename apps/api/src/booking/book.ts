@@ -48,8 +48,8 @@ import {
 import { overlapToken, overlapTokenMatches } from './overlap-token.js';
 
 // POST /appointments (plan 3, Task 5). One transaction, in this order (X1): locks, checks, funding, the guarded package
-// debit (or the credit override), the appointment, the ledger row, the created event, the outbox event. The ledger's
-// appointment foreign key is not deferrable, so the appointment must exist before its ledger row; the override's is.
+// debit, the appointment, the ledger row, the created event, the outbox event. The ledger's
+// appointment foreign key is not deferrable, so the appointment must exist before its ledger row.
 
 export type CreateAppointmentBody = {
   member_id?: string | undefined;
@@ -57,7 +57,6 @@ export type CreateAppointmentBody = {
   appointment_type_id: string;
   starts_at: string;
   duration_minutes?: number | undefined;
-  credit_override?: { reason: string } | undefined;
   overlap_confirmation?: string | undefined;
   /** Counselling only: book with a consultant other than the member's assigned one (ruling 6). */
   other_consultant_confirmed?: true | undefined;
@@ -75,11 +74,6 @@ function mayBook(role: Viewer['role'], kind: AppointmentKind): boolean {
   if (role === ROLE.member || role === ROLE.trainer) return workout;
   if (role === ROLE.consultant) return true;
   return can(role, workout ? 'appointments.manage_workouts' : 'appointments.manage_consultant_meetings');
-}
-
-/** The zero-credit override (D142) keeps its old holder set, M, A and X. Temporary: plan 32 removes the override (D303). */
-function mayOverrideCredit(role: Viewer['role']): boolean {
-  return can(role, 'credits.cancel_no_charge');
 }
 
 function invalid(field: string, message: string): never {
@@ -112,13 +106,11 @@ export async function bookAppointment(
   if (isMember) {
     if (viewer.memberId === null) throw new DomainError('FORBIDDEN');
     if (body.duration_minutes !== undefined) invalid('duration_minutes', 'Not allowed for a member.');
-    if (body.credit_override !== undefined) invalid('credit_override', 'Not allowed for a member.');
     if (body.member_id !== undefined && body.member_id !== viewer.memberId) throw new DomainError('FORBIDDEN');
     memberId = viewer.memberId;
   } else {
     if (body.member_id === undefined) invalid('member_id', 'Required.');
     memberId = body.member_id;
-    if (body.credit_override !== undefined && !mayOverrideCredit(viewer.role)) throw new DomainError('FORBIDDEN');
   }
 
   // ---- the type is read first only to know whether one or two members are locked; it is judged below, after the locks
@@ -299,7 +291,7 @@ export async function bookAppointment(
   // the definer, which also returns the partner's couples packages): one global order keeps it deadlock-free against a
   // personal booking, which holds its member row first.
   const appointmentId = randomUUID();
-  type Side = { memberId: string; packageId: string | null; overrideId: string | null; partnerSide: boolean };
+  type Side = { memberId: string; packageId: string; partnerSide: boolean };
   const sides: Side[] = [];
   const packagesOf = new Map<string, FundingPackage[]>();
   if (funded && couple === null) {
@@ -309,9 +301,7 @@ export async function bookAppointment(
     packagesOf.set(memberId, pkgs);
     const funding = selectFundingPackage(pkgs, startDate, packageKind);
     if (funding.ok) {
-      sides.push({ memberId, packageId: funding.packageId, overrideId: null, partnerSide: false });
-    } else if (funding.code === 'NO_CREDIT' && mayOverrideCredit(viewer.role) && body.credit_override !== undefined) {
-      sides.push({ memberId, packageId: null, overrideId: randomUUID(), partnerSide: false });
+      sides.push({ memberId, packageId: funding.packageId, partnerSide: false });
     } else {
       throw new DomainError(funding.code);
     }
@@ -333,30 +323,22 @@ export async function bookAppointment(
       const res = resultOf(id);
       const partnerSide = id === partnerId;
       if (res.ok) {
-        sides.push({ memberId: id, packageId: res.packageId, overrideId: null, partnerSide });
-      } else if (res.code === 'NO_CREDIT' && mayOverrideCredit(viewer.role) && body.credit_override !== undefined) {
-        sides.push({ memberId: id, packageId: null, overrideId: randomUUID(), partnerSide });
+        sides.push({ memberId: id, packageId: res.packageId, partnerSide });
       } else {
         throw new DomainError(partnerSide ? partnerCodeOf(res.code) : res.code);
       }
     }
     // package debits in ascending package id, whichever side they belong to
-    sides.sort((x, y) => compareIds(x.packageId ?? '', y.packageId ?? ''));
+    sides.sort((x, y) => compareIds(x.packageId, y.packageId));
   }
   // The debits. A member's partner side waits for the appointment row (below): the definer function that debits it
   // needs the appointment, and the ledger's appointment foreign key is immediate.
   for (const side of sides) {
-    if (side.packageId !== null && !(isMember && side.partnerSide)) {
+    if (!(isMember && side.partnerSide)) {
       const debited = await tx.execute<{ id: string }>(sql`
         update app.workout_packages set used = used + 1
         where id = ${side.packageId}::uuid and used < count returning id::text as id`);
       if (debited[0] === undefined) throw new DomainError(side.partnerSide ? 'PARTNER_NO_CREDIT' : 'NO_CREDIT');
-    }
-    if (side.overrideId !== null) {
-      await tx.execute(sql`
-        insert into app.credit_overrides (id, organization_id, branch_id, member_id, appointment_id, manager_staff_id, reason)
-        values (${side.overrideId}::uuid, ${orgId}::uuid, ${branchId}::uuid, ${side.memberId}::uuid, ${appointmentId}::uuid,
-                ${viewer.staffId}::uuid, ${body.credit_override!.reason})`);
     }
   }
 
@@ -383,15 +365,13 @@ export async function bookAppointment(
     }
     await tx.execute(sql`
       insert into app.credit_ledger
-        (organization_id, branch_id, member_id, package_id, override_id, appointment_id, entry_kind, delta, reason,
+        (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason,
          actor_user_id, actor_staff_id, actor_role, actor_session_id, operation_id)
-      values (${orgId}::uuid, ${branchId}::uuid, ${side.memberId}::uuid, ${side.packageId}::uuid, ${side.overrideId}::uuid,
-              ${appointmentId}::uuid, ${side.overrideId === null ? 'consume' : 'override_consume'}, -1,
-              ${side.overrideId === null ? 'booking' : 'booking_credit_override'},
+      values (${orgId}::uuid, ${branchId}::uuid, ${side.memberId}::uuid, ${side.packageId}::uuid,
+              ${appointmentId}::uuid, 'consume', -1, 'booking',
               app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${operationId}::uuid)`);
   }
 
-  const anyOverride = sides.some((x) => x.overrideId !== null);
   const after = JSON.stringify({
     status: 'confirmed',
     kind: type.kind,
@@ -400,7 +380,7 @@ export async function bookAppointment(
     starts_at: startsAt.toString(),
     ends_at: endsAt.toString(),
     duration_minutes: duration,
-    funding: funded ? (anyOverride ? 'manager_override' : 'package') : 'none',
+    funding: funded ? 'package' : 'none',
     ...(couple === null ? {} : { couple_id: couple.coupleId, partner_member_id: storedPartnerId }),
   });
   await tx.execute(sql`
@@ -422,14 +402,11 @@ export async function bookAppointment(
         const debited = sides.some((x) => x.memberId === member && x.packageId === p.id);
         return sum + Math.max(p.count - p.used - (debited ? 1 : 0), 0);
       }, 0);
-  const fundingOf = (member: string): 'package' | 'override' | null => {
-    const side = sides.find((x) => x.memberId === member);
-    return side === undefined ? null : side.overrideId !== null ? 'override' : 'package';
-  };
+  const fundingOf = (member: string): 'package' | null => (sides.some((x) => x.memberId === member) ? 'package' : null);
   const payload = JSON.stringify({
     appointment_id: appointmentId,
     member_id: storedMemberId,
-    funded_by: funded ? (anyOverride ? 'override' : 'package') : null,
+    funded_by: funded ? 'package' : null,
     usable_after: funded ? usableAfter(storedMemberId) : null,
     partner_member_id: storedPartnerId,
     partner_usable_after: storedPartnerId === null ? null : usableAfter(storedPartnerId),

@@ -6,6 +6,7 @@ import {
   assignConsultant,
   assignTrainer,
   bookConsultantMeeting,
+  fundByOverride,
   seedMemberActor,
   seedPackage,
   seedPeriod,
@@ -74,6 +75,25 @@ async function newMember(
   const assigned = opts.consultant === undefined ? w.consultant : opts.consultant;
   if (assigned !== null) await assignConsultant(w.b, m.memberId, assigned.staffId);
   return Object.assign(m, { pkg, personalPkg });
+}
+
+/** An old manager-override-funded counselling meeting (a funded, not legacy, meeting), seeded as the db owner: the API creates none now (D303). */
+async function overrideMeeting(m: { memberId: string }): Promise<string> {
+  return (await owner.begin(async (tx) => {
+    const id = randomUUID();
+    const startsAt = slot();
+    await tx`
+      insert into app.appointments
+        (id, organization_id, branch_id, member_id, provider_staff_id, provider_profile_id, appointment_type_id, kind,
+         starts_at, ends_at, availability_period_id, type_name_he_snapshot, type_name_en_snapshot, color_snapshot,
+         duration_minutes, created_by_account_id, created_by_staff_id, created_by_role, unfunded_legacy)
+      select ${id}, ${w.b.orgId}, ${w.b.branchId}, ${m.memberId}, ${w.consultant.staffId}, ${w.profC}, t.id, t.kind,
+             ${startsAt}::timestamptz, ${startsAt}::timestamptz + interval '30 minutes', ${w.perC1}, t.name_he, t.name_en, t.color, 30,
+             ${w.manager.accountId}, ${w.manager.staffId}, 'manager', false
+      from app.appointment_types t where t.id = ${w.typeC}`;
+    await fundByOverride(tx, w.b, m.memberId, id, w.manager);
+    return id;
+  })) as string;
 }
 
 async function http(method: string, path: string, actor: Actor, role: string, body?: Json): Promise<Res> {
@@ -159,24 +179,19 @@ describe('booking a counselling meeting', () => {
     expect(await used(m.pkg!)).toBe(0);
   });
 
-  it('zero sessions: receptionist gets NO_CREDIT, manager override with reason books', async () => {
+  it('zero sessions: NO_CREDIT for a receptionist and a manager alike (the override is gone, D303); credit_override is an unknown field', async () => {
     const m = await newMember({ count: 1 });
     await bookOk(w.receptionist, 'receptionist', meetingBody(m)); // the one session
     expectProblem(await book(w.receptionist, 'receptionist', meetingBody(m)), 422, 'NO_CREDIT');
-    // only a manager overrides
-    expectProblem(
-      await book(w.receptionist, 'receptionist', meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } })),
-      403,
-      'FORBIDDEN',
-    );
-    const before = await owner`select count(*)::int as n from app.appointments where member_id = ${m.memberId}`;
-    const a = await bookOk(w.manager, 'manager', meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } }));
-    expect(a).toMatchObject({ credit: { source: 'manager_override', returned: false }, unfunded_legacy: false });
+    expectProblem(await book(w.manager, 'manager', meetingBody(m)), 422, 'NO_CREDIT');
+    for (const [who, role] of [[w.receptionist, 'receptionist'], [w.manager, 'manager']] as const) {
+      const res = await book(who, role, meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } }));
+      expectProblem(res, 400, 'INVALID_REQUEST');
+      expect(res.body['field_errors']).toEqual([{ field: 'credit_override', message: 'Unknown field.' }]);
+    }
+    const left = await owner`select count(*)::int as n from app.appointments where member_id = ${m.memberId}`;
+    expect(left[0]!['n']).toBe(1); // the refused bookings left nothing behind
     expect(await used(m.pkg!)).toBe(1);
-    const ledger = await ledgerOf(a['id']);
-    expect(ledger).toHaveLength(1);
-    expect(ledger[0]).toMatchObject({ entry_kind: 'override_consume', package_id: null, actor_role: 'manager' });
-    expect(before[0]!['n']).toBe(1); // the refused bookings left nothing behind
   });
 
   it('expired counselling package gives PACKAGE_EXPIRED', async () => {
@@ -259,7 +274,7 @@ describe('cancelling a counselling meeting', () => {
   it('cancelling an override returns nothing', async () => {
     const m = await newMember({ count: 1 });
     await bookOk(w.receptionist, 'receptionist', meetingBody(m));
-    const a = await bookOk(w.manager, 'manager', meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } }));
+    const a = { id: await overrideMeeting(m) };
     const res = await cancel(a['id'], w.manager, 'manager', { return_credit: false });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']).toMatchObject({ status: 'cancelled', credit: { source: 'manager_override', returned: true } });
@@ -276,7 +291,7 @@ describe('cancelling a counselling meeting', () => {
   ] as const)('a %s cancels a manager override-funded meeting and nothing returns to a package', async (role, who) => {
     const m = await newMember({ count: 1 });
     await bookOk(w.receptionist, 'receptionist', meetingBody(m));
-    const a = await bookOk(w.manager, 'manager', meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } }));
+    const a = { id: await overrideMeeting(m) };
     const res = await cancel(a['id'], who(), role, { return_credit: false });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     expect(res.body['data']).toMatchObject({ status: 'cancelled', credit: { source: 'manager_override', returned: true } });
@@ -388,16 +403,6 @@ describe('counselling notices', () => {
     expect(other).toHaveLength(0);
   });
 
-  it('a manager override books without a counselling_low', async () => {
-    const m = await newMember({ count: 1 });
-    await bookOk(w.receptionist, 'receptionist', meetingBody(m)); // 0 left: counselling_low {0}
-    await drain();
-    expect(await lowOf(m.memberId)).toHaveLength(1);
-    await bookOk(w.manager, 'manager', meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } }));
-    await drain();
-    expect(await lowOf(m.memberId)).toHaveLength(1); // still the one
-  });
-
   it('the cancel notice carries the credit outcome of a funded meeting', async () => {
     const m = await newMember();
     const a = await bookOk(w.receptionist, 'receptionist', meetingBody(m));
@@ -505,7 +510,7 @@ describe('counselling packages and the member card', () => {
   it('an override on a counselling meeting counts as a counselling override only', async () => {
     const m = await newMember({ count: 1 });
     await bookOk(w.receptionist, 'receptionist', meetingBody(m));
-    await bookOk(w.manager, 'manager', meetingBody(m, slot(), { credit_override: { reason: 'goodwill' } }));
+    await overrideMeeting(m);
     const res = await http('GET', `/members/${m.memberId}`, w.manager, 'manager');
     expect(res.body['data']).toMatchObject({
       counselling_credit: { available: 0, override_consumptions: 1 },

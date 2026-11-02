@@ -2,7 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { bookTrainerSession, seedMemberActor, seedPackage, seedPeriod, type Actor } from '../../../tests/integration/db/support/fixtures.js';
+import {
+  bookTrainerSession,
+  fundByOverride,
+  insertAppointment,
+  seedMemberActor,
+  seedPackage,
+  seedPeriod,
+  type Actor,
+} from '../../../tests/integration/db/support/fixtures.js';
 import {
   addWindow,
   assignTrainer,
@@ -17,7 +25,7 @@ import { testApp, tokenFor } from './support/harness.js';
 // Plan 3, Task 6: POST /branches/{branch_id}/appointments/{id}/cancel over HTTP against the real database. Time is
 // pinned through deps.now (Sunday 2027-01-03 08:00 local). Every test books its own session for its own member, so the
 // tests do not depend on each other; sessions are seeded through the owner connection (the booking endpoint has its
-// own tests) except override-funded ones, which a manager books through the API.
+// own tests), override-funded ones too (the API no longer creates overrides, D303).
 
 const nowIso = '2027-01-03T06:00:00Z';
 // While `lateIso` is set, a clock read made from cancel.ts (the post-lock read) returns it instead of nowIso.
@@ -113,29 +121,17 @@ function expectProblem(res: Res, status: number, code: string): void {
   expect({ status: res.status, code: res.body['code'] }).toEqual({ status, code });
 }
 
-/** A manager books a draft-slot session for a member with no package, funded by a credit override (API path). */
-let overrideSlot = 0;
+/** A trainer-A session funded by a manager override, seeded as the db owner (old data: the API creates no overrides now). */
 async function overrideSession(m: Seeded): Promise<string> {
-  const hour = 9 + overrideSlot++; // trainer A's draft period: Monday 2027-01-11 09:00-12:00
-  const res = await app.request(`/api/v1/branches/${w.b.branchId}/appointments`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${await tokenFor(w.manager)}`,
-      'content-type': 'application/json',
-      'x-acting-role': 'manager',
-      'idempotency-key': randomUUID(),
-    },
-    body: JSON.stringify({
-      member_id: m.memberId,
-      provider_staff_id: w.trainerA.staffId,
-      appointment_type_id: w.typeT,
-      starts_at: at('2027-01-11', hh(hour)),
-      credit_override: { reason: 'manager approved a one-off session' },
-    }),
-  });
-  const json = (await res.json()) as Json;
-  expect(res.status, JSON.stringify(json)).toBe(201);
-  return json['data']['id'] as string;
+  const slotArgs = futureSlot();
+  return (await owner.begin(async (tx) => {
+    const id = await insertAppointment(tx, w.b, {
+      memberId: m.memberId, staffId: w.trainerA.staffId, profileId: w.profA, typeId: w.typeT, periodId: futurePeriod,
+      startsAt: slotArgs.startsAt, windowId: slotArgs.windowId, minutes: 60, accountId: w.trainerA.accountId, role: 'trainer',
+    });
+    await fundByOverride(tx, w.b, m.memberId, id, w.manager);
+    return id;
+  })) as string;
 }
 
 async function trail(id: string) {
@@ -165,12 +161,12 @@ const used = async (pkg: string): Promise<number> =>
 
 // =============================================================================================================
 describe('POST /appointments/:id/cancel: package-funded trainer sessions', () => {
-  it('trainer cancels an own trainee session with return: used -1, one return row, event, outbox, 200 cancelled', async () => {
+  it('a manager cancels a trainee session with return: used -1, one return row, event, outbox, 200 cancelled', async () => {
     const m = await newMember();
     const id = await session(m);
     expect(await used(m.pkgs[0]!)).toBe(1);
 
-    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
+    const res = await call(w.manager, 'manager', id, cancelBody(1, { return_credit: true }));
     expect(res.status).toBe(200);
     expect(res.body['data']).toMatchObject({
       id,
@@ -192,9 +188,9 @@ describe('POST /appointments/:id/cancel: package-funded trainer sessions', () =>
       package_id: m.pkgs[0],
       override_id: null,
       reverses: await ledgerId(id, 'consume'),
-      actor_role: 'trainer',
-      actor_staff_id: w.trainerA.staffId,
-      actor_user_id: w.trainerA.accountId,
+      actor_role: 'manager',
+      actor_staff_id: w.manager.staffId,
+      actor_user_id: w.manager.accountId,
       operation_id: res.body['operation_id'],
     });
     expect(ret!['actor_session_id']).not.toBeNull();
@@ -202,7 +198,7 @@ describe('POST /appointments/:id/cancel: package-funded trainer sessions', () =>
     expect(t.events.map((e) => e['event_kind'])).toEqual(['cancelled']);
     expect(t.events[0]).toMatchObject({
       version: 2,
-      actor_role: 'trainer',
+      actor_role: 'manager',
       operation_id: res.body['operation_id'],
       after_redacted: { status: 'cancelled', cancel_return_credit: true, credit: 'returned' },
     });
@@ -260,7 +256,7 @@ describe('POST /appointments/:id/cancel: package-funded trainer sessions', () =>
   it('the return goes to the source package even when it has expired since (D138)', async () => {
     const m = await newMember(2, '2027-01-01'); // already expired on the pinned day
     const id = await session(m);
-    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
+    const res = await call(w.manager, 'manager', id, cancelBody(1, { return_credit: true }));
     expect(res.status).toBe(200);
     expect(res.body['data']['credit']).toMatchObject({ package_id: m.pkgs[0], package_expired_now: true, returned: true });
     expect(await used(m.pkgs[0]!)).toBe(0);
@@ -272,7 +268,7 @@ describe('POST /appointments/:id/cancel: package-funded trainer sessions', () =>
     const m = await newMember();
     const id = await session(m);
     await owner`update app.appointments set version = version where id = ${id}`; // touch trigger bumps it to 2
-    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
+    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: false }));
     expectProblem(res, 409, 'VERSION_CONFLICT');
     expect(res.body['current_version']).toBe(2);
     expect(await used(m.pkgs[0]!)).toBe(1);
@@ -287,8 +283,8 @@ describe('POST /appointments/:id/cancel: replay and races (Review Focus 3)', () 
   it('a second cancel with a new key is 409 APPOINTMENT_CANCELLED and still one return row', async () => {
     const m = await newMember();
     const id = await session(m);
-    expect((await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }))).status).toBe(200);
-    const again = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
+    expect((await call(w.manager, 'manager', id, cancelBody(1, { return_credit: true }))).status).toBe(200);
+    const again = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: false }));
     expectProblem(again, 409, 'APPOINTMENT_CANCELLED');
     const manager = await call(w.manager, 'manager', id, cancelBody(2));
     expectProblem(manager, 409, 'APPOINTMENT_CANCELLED');
@@ -304,11 +300,11 @@ describe('POST /appointments/:id/cancel: replay and races (Review Focus 3)', () 
     const id = await session(m);
     const other = await session(m);
     const key = randomUUID();
-    const first = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }), { key });
-    const replay = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }), { key });
+    const first = await call(w.manager, 'manager', id, cancelBody(1, { return_credit: true }), { key });
+    const replay = await call(w.manager, 'manager', id, cancelBody(1, { return_credit: true }), { key });
     expect(first.status).toBe(200);
     expect({ ...replay, body: { ...replay.body, request_id: null } }).toEqual({ ...first, body: { ...first.body, request_id: null } });
-    expectProblem(await call(w.trainerA, 'trainer', other, cancelBody(1, { return_credit: true }), { key }), 409, 'IDEMPOTENCY_CONFLICT');
+    expectProblem(await call(w.manager, 'manager', other, cancelBody(1, { return_credit: true }), { key }), 409, 'IDEMPOTENCY_CONFLICT');
     expect(await used(m.pkgs[0]!)).toBe(1); // two sessions, one returned
     expect((await trail(other)).appt).toMatchObject({ status: 'confirmed' });
   });
@@ -317,8 +313,8 @@ describe('POST /appointments/:id/cancel: replay and races (Review Focus 3)', () 
     const m = await newMember();
     const id = await session(m);
     const results = await Promise.all([
-      call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true })),
       call(w.manager, 'manager', id, cancelBody(1, { return_credit: true })),
+      call(w.manager, 'manager', id, cancelBody(1, { return_credit: true }), { key: randomUUID() }),
     ]);
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     const loser = results.find((r) => r.status !== 200)!;
@@ -356,7 +352,7 @@ describe('POST /appointments/:id/cancel: override funding', () => {
   it('the trainer of an override-funded session can cancel it too; the member is not given a workout', async () => {
     const m = await newMember(null);
     const id = await overrideSession(m);
-    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
+    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: false }));
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const t = await trail(id);
     expect(t.ledger.map((r) => r['entry_kind'])).toEqual(['override_consume', 'override_return']);
@@ -425,7 +421,7 @@ describe('POST /appointments/:id/cancel: who may cancel', () => {
       insert into app.trainer_assignments
         (organization_id, branch_id, member_id, trainer_staff_id, valid_from, reason, actor_role)
       values (${w.b.orgId}, ${w.b.branchId}, ${m.memberId}, ${w.trainerB.staffId}, now(), 'reassigned', 'manager')`;
-    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
+    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: false }));
     expectProblem(res, 403, 'FORBIDDEN');
     expect(await used(m.pkgs[0]!)).toBe(1);
     expect((await trail(id)).appt).toMatchObject({ status: 'confirmed' });
@@ -434,7 +430,7 @@ describe('POST /appointments/:id/cancel: who may cancel', () => {
   it('another trainer cannot cancel a trainee session of trainer A', async () => {
     const m = await newMember();
     const id = await session(m);
-    const res = await call(w.trainerB, 'trainer', id, cancelBody(1, { return_credit: true }));
+    const res = await call(w.trainerB, 'trainer', id, cancelBody(1, { return_credit: false }));
     expect([403, 404]).toContain(res.status);
     expect((await trail(id)).appt).toMatchObject({ status: 'confirmed' });
   });
@@ -448,7 +444,7 @@ describe('POST /appointments/:id/cancel: after the start (D141)', () => {
   it('a trainer gets APPOINTMENT_IN_PAST and nothing changes', async () => {
     const m = await newMember();
     const id = await pastSession(m);
-    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true }));
+    const res = await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: false }));
     expectProblem(res, 409, 'APPOINTMENT_IN_PAST');
     expect(await used(m.pkgs[0]!)).toBe(1);
     expect((await trail(id)).appt).toMatchObject({ status: 'confirmed' });
@@ -460,7 +456,7 @@ describe('POST /appointments/:id/cancel: after the start (D141)', () => {
     const id = await session(m, s);
     lateIso = Temporal.Instant.from(s.startsAt).add({ minutes: 1 }).toString();
     try {
-      expectProblem(await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: true })), 409, 'APPOINTMENT_IN_PAST');
+      expectProblem(await call(w.trainerA, 'trainer', id, cancelBody(1, { return_credit: false })), 409, 'APPOINTMENT_IN_PAST');
     } finally {
       lateIso = null;
     }
