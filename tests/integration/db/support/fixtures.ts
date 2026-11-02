@@ -16,8 +16,11 @@ export async function seedOrg(): Promise<string> {
   return id;
 }
 
-/** A fresh organization, branch and branch_pilot_settings row (random UUIDs, synthetic data). */
-export async function seedBranch(): Promise<Branch> {
+/**
+ * A fresh organization, branch and branch_pilot_settings row (random UUIDs, synthetic data), with Landmark TLV's
+ * default package price list (D294) unless `prices: false`.
+ */
+export async function seedBranch(opts: { prices?: boolean } = {}): Promise<Branch> {
   const orgId = await seedOrg();
   const branchId = randomUUID();
   await owner.begin(async (tx) => {
@@ -27,6 +30,9 @@ export async function seedBranch(): Promise<Branch> {
     await tx`
       insert into app.branch_pilot_settings (organization_id, branch_id)
       values (${orgId}, ${branchId})`;
+    if (opts.prices !== false) {
+      await tx`select app.seed_default_prices(${branchId})`;
+    }
   });
   return { orgId, branchId };
 }
