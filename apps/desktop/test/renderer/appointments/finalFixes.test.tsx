@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Appointment } from '@omni/api-contract';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { ConsultantDialog } from '../../../src/renderer/appointments/ConsultantDialog';
-import { OverrideDialog } from '../../../src/renderer/appointments/OverrideDialog';
 import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 import { flush } from '../calendar/fakeApi';
 import { booked, dialogOf, en, installBookApi, member, mountCalendar, must, PROVIDERS } from './bookFixtures';
@@ -116,18 +115,6 @@ describe('6. an empty reason gets the cursor', () => {
     const d = dlg(host, 'Change duration');
     await click(must(d.querySelector('button[aria-label="Add 15 minutes"]'), 'plus'));
     await press(d, 'Confirm the change');
-    expect(d.textContent).toContain('Please write a reason');
-    expect(document.activeElement).toBe(reasonOf(d));
-  });
-
-  it('Override: Confirm with no reason focuses the reason field', async () => {
-    const host = render(
-      <Providers me={en}>
-        <OverrideDialog open onConfirm={() => {}} onClose={() => {}} />
-      </Providers>,
-    );
-    const d = must(host.querySelector('dialog'), 'override dialog');
-    await press(d, 'Confirm booking');
     expect(d.textContent).toContain('Please write a reason');
     expect(document.activeElement).toBe(reasonOf(d));
   });

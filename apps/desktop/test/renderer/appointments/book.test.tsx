@@ -172,9 +172,8 @@ describe('book dialog', () => {
   });
 
   describe('funding problems', () => {
-    it('offer the override to a manager, with a required reason', async () => {
-      let n = 0;
-      const call = installBookApi({ book: () => (++n === 1 ? problem('NO_CREDIT') : booked()) });
+    it('a manager at zero credit sees NO_CREDIT, no override button, and no credit_override is ever sent', async () => {
+      const call = installBookApi({ book: () => problem('NO_CREDIT') });
       const host = mountCalendar();
       await flush();
       await clickColumn(host, '2026-10-26', NINE);
@@ -183,20 +182,9 @@ describe('book dialog', () => {
       await confirmBook(host);
       const form = must(dialogOf(host), 'book dialog');
       expect(form.textContent).toContain('No workouts left');
-      await click(must(buttonByText(form, 'Book without a package workout'), 'override button'));
-      const o = must(dialogOf(host, 'Book without a package workout'), 'override dialog');
-      await click(must(buttonByText(o, 'Confirm booking'), 'override confirm'));
-      expect(o.textContent).toContain('Please write a reason');
+      expect(buttonByText(form, 'Book without a package workout')).toBeNull();
       expect(bookCalls(call)).toHaveLength(1);
-      const area = must(o.querySelector('textarea'), 'reason');
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, '  Freebie from the desk  ');
-        area.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-      await click(must(buttonByText(o, 'Confirm booking'), 'override confirm'));
-      expect(bookCalls(call)).toHaveLength(2);
-      expect(bookCalls(call)[1]![2]).toMatchObject({ credit_override: { reason: 'Freebie from the desk' } });
-      expect(dialogOf(host)).toBeNull();
+      expect(JSON.stringify(bookCalls(call)[0]![2])).not.toContain('credit_override');
     });
 
     it('do not offer the override to a receptionist', async () => {

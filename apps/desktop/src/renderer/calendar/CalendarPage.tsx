@@ -57,9 +57,12 @@ export function CalendarPage({
   ownStaffId,
   accountId,
   openAppointment,
+  noChargeCancel,
 }: {
   branchId: string;
   roles: readonly ActingRole[];
+  /** The acting role holds `credits.cancel_no_charge`; false when `/me` carries no role_permissions. */
+  noChargeCancel?: boolean | undefined;
   /** The role the user chose to act as (Account); the default of `roles` when absent. */
   role?: ActingRole | null | undefined;
   initialDay?: string;
@@ -256,7 +259,7 @@ export function CalendarPage({
             <ListView hiddenTypes={filtering ? typeFilter.hidden : undefined} branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
           ) : null}
         </div>
-        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
+        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} noChargeCancel={noChargeCancel} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
       </div>
       {moving ? (
         <MoveDialog

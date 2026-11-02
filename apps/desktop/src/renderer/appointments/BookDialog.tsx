@@ -17,7 +17,6 @@ import { ConsultantDialog } from './ConsultantDialog';
 import { MemberSearch } from './MemberSearch';
 import { OtherConsultantDialog } from './OtherConsultantDialog';
 import { OverlapDialog } from './OverlapDialog';
-import { OverrideDialog } from './OverrideDialog';
 import { TimePicker } from './TimePicker';
 import { book, fetchAppointmentTypes } from './api';
 import './appointments.css';
@@ -26,9 +25,6 @@ export type BookInitial = { date: PlainDate; minutes?: number; providerId?: stri
 
 // The slot was taken, or is no longer offered (Review Focus 3 of the phone): clear only the chosen time and read the week again.
 const SLOT_GONE = new Set(['SLOT_UNAVAILABLE', 'OUTSIDE_AVAILABILITY', 'PROVIDER_UNAVAILABLE']);
-// A manager may book these without taking a workout from the package. The server honours credit_override for these
-// two only: an expired package blocks new bookings for everyone (D115, D138).
-const FUNDING = new Set(['NO_CREDIT', 'PARTNER_NO_CREDIT']);
 const OVERLAP = 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED';
 const OTHER_CONSULTANT = 'CONSULTANT_CONFIRMATION_REQUIRED';
 
@@ -45,9 +41,9 @@ export function typesForRole(types: readonly AppointmentType[], role: StaffRole)
 
 const hasProfile = (p: Provider, kind: 'trainer' | 'consultant') => p.provider_profiles.some((x) => x.enabled && x.kind === kind);
 
-type Step = 'form' | 'overlap' | 'override' | 'other';
+type Step = 'form' | 'overlap' | 'other';
 // What was added to the body after a first answer. It belongs to one body only, so it carries that body's key.
-type Extras = { key: string; overlap?: string | undefined; reason?: string | undefined; other?: true | undefined };
+type Extras = { key: string; overlap?: string | undefined; other?: true | undefined };
 
 /**
  * Book an appointment for a member (D100-D104): member, type, provider and time, then confirm. It opens blank from the
@@ -202,7 +198,6 @@ function BookForm({
   const [otherAssigned, setOtherAssigned] = useState<string | null>(null);
   const [overlap, setOverlap] = useState<{ conflicts: OverlapConflict[]; token: string } | null>(null);
   const [extras, setExtras] = useState<Extras | null>(null);
-  const [offerOverride, setOfferOverride] = useState(false);
 
   const base: BookBody | null =
     member && providerId && type && time && timeFree !== false
@@ -213,7 +208,6 @@ function BookForm({
   const withExtras = (ex: Extras | null): BookBody => ({
     ...base!,
     ...(ex?.overlap ? { overlap_confirmation: ex.overlap } : {}),
-    ...(ex?.reason ? { credit_override: { reason: ex.reason } } : {}),
     ...(ex?.other ? { other_consultant_confirmed: true as const } : {}),
   });
 
@@ -227,16 +221,12 @@ function BookForm({
       setPickerKey((n) => n + 1);
       setStep('form');
       setOverlap(null);
-      setOfferOverride(false);
     } else if (p.code === OVERLAP && p.overlapConfirmation) {
       setOverlap({ conflicts: (p.conflicts ?? []) as OverlapConflict[], token: p.overlapConfirmation });
       setStep('overlap');
     } else if (p.code === OTHER_CONSULTANT) {
       setOtherAssigned(p.assignedConsultant?.display_name ?? null);
       setStep('other');
-    } else if (FUNDING.has(p.code) && role === 'manager') {
-      setOfferOverride(true);
-      setStep((s) => (s === 'overlap' ? 'form' : s));
     }
     return r;
   });
@@ -261,7 +251,6 @@ function BookForm({
     setStep('form');
     setOverlap(null);
     setExtras(null);
-    setOfferOverride(false);
     setOtherAssigned(null);
   };
 
@@ -358,7 +347,7 @@ function BookForm({
               </div>
             </div>
           ) : null}
-          {member && atZero && role !== 'manager' && !offerOverride ? <Banner tone="info">{codeText('NO_CREDIT')}</Banner> : null}
+          {member && atZero ? <Banner tone="info">{codeText('NO_CREDIT')}</Banner> : null}
 
           {type && providerId ? (
             <TimePicker
@@ -376,18 +365,6 @@ function BookForm({
           ) : null}
 
           {summary ? <p className="book-summary">{summary}</p> : null}
-          {role === 'manager' && (offerOverride || atZero) ? (
-            <div>
-              <Button
-                onClick={() => {
-                  reset();
-                  setStep('override');
-                }}
-              >
-                {t(counselling ? 'appointments.overrideOfferCounselling' : 'appointments.overrideOffer')}
-              </Button>
-            </div>
-          ) : null}
         </div>
       </Dialog>
 
@@ -399,7 +376,7 @@ function BookForm({
           banner={banner}
           onClose={closeAll}
           onConfirm={() => {
-            const ex: Extras = { key: baseKey, overlap: overlap.token, reason: active?.reason, other: active?.other };
+            const ex: Extras = { key: baseKey, overlap: overlap.token, other: active?.other };
             setExtras(ex);
             void run(ex);
           }}
@@ -415,26 +392,7 @@ function BookForm({
           banner={banner}
           onClose={closeAll}
           onConfirm={() => {
-            const ex: Extras = { key: baseKey, overlap: active?.overlap, reason: active?.reason, other: true };
-            setExtras(ex);
-            void run(ex);
-          }}
-        />
-      ) : null}
-      {step === 'override' ? (
-        <OverrideDialog
-          open
-          counselling={counselling}
-          pending={pending}
-          banner={banner}
-          onClose={() => {
-            // Back to the form without the override; a reason typed there is not kept.
-            reset();
-            setExtras((e) => (e ? { ...e, reason: undefined } : e));
-            setStep('form');
-          }}
-          onConfirm={(reason) => {
-            const ex: Extras = { key: baseKey, overlap: active?.overlap, reason, other: active?.other };
+            const ex: Extras = { key: baseKey, overlap: active?.overlap, other: true };
             setExtras(ex);
             void run(ex);
           }}
