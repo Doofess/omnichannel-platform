@@ -247,6 +247,16 @@ describe('package_prices: branch and organization scope', () => {
     expect(
       await asApi(ctxOf(b2, admin2), (tx) => tx`select id from app.package_prices where branch_id = ${b.branchId}`),
     ).toHaveLength(0);
+    // own context: an update aimed at the other branch's rows touches nothing
+    expect(
+      await asApi(
+        ctxOf(b2, admin2),
+        (tx) => tx`update app.package_prices set price_minor = 5 where branch_id = ${b.branchId} returning id`,
+      ),
+    ).toHaveLength(0);
+    expect(
+      await owner`select id from app.package_prices where branch_id = ${b.branchId} and price_minor = 5`,
+    ).toHaveLength(0);
     // in its own branch the admin writes
     await asApi(
       ctxOf(b2, admin2),
@@ -270,6 +280,19 @@ describe('package_prices: branch and organization scope', () => {
     );
     expect(
       await asApi(ctxOf(b, adminF), (tx) => tx`update app.package_prices set price_minor = 5 returning id`),
+    ).toHaveLength(0);
+    // own context: the other organization's rows are invisible and untouched
+    expect(
+      await asApi(ctxOf(foreign, adminF), (tx) => tx`select id from app.package_prices where organization_id = ${b.orgId}`),
+    ).toHaveLength(0);
+    expect(
+      await asApi(
+        ctxOf(foreign, adminF),
+        (tx) => tx`update app.package_prices set price_minor = 5 where organization_id = ${b.orgId} returning id`,
+      ),
+    ).toHaveLength(0);
+    expect(
+      await owner`select id from app.package_prices where organization_id = ${b.orgId} and price_minor = 5`,
     ).toHaveLength(0);
     // a mixed-up row (own context, other organization's branch) is refused too
     await expectSqlState(
