@@ -2044,7 +2044,7 @@ internal object ErrorsHe {
         "AVAILABILITY_HAS_BOOKINGS" to HeEntry.Plain("לא ניתן להסיר זמינות שכבר נקבעו בה תורים."),
         "MEMBER_SELF_BOOKING_OVERLAP" to HeEntry.Plain("יש לך כבר תור בשעה הזו"),
         "PARTNER_OVERLAP" to HeEntry.Plain("לבן/בת הזוג יש כבר תור בשעה הזו."),
-        "COUPLE_REQUIRED" to HeEntry.Plain("אימון זוגי אפשרי רק למנויים שמקושרים כזוג."),
+        "COUPLE_REQUIRED" to HeEntry.Plain("ניתן לקבוע אימון זוגי רק למנויים שמקושרים כזוג."),
         "MEMBER_ALREADY_LINKED" to HeEntry.Plain("המנוי כבר מקושר לבן/בת זוג."),
         "COUPLE_TRAINER_MISMATCH" to HeEntry.Plain("בני הזוג צריכים להיות משויכים לאותו מאמן."),
         "COUPLE_HAS_FUTURE_SESSIONS" to HeEntry.Plain("לא ניתן לבטל את הקישור כשיש אימונים זוגיים עתידיים."),

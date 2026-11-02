@@ -61,7 +61,7 @@ export const heErrors: Record<ErrorCode, HeEntry> = {
   AVAILABILITY_HAS_BOOKINGS: 'לא ניתן להסיר זמינות שכבר נקבעו בה תורים.',
   MEMBER_SELF_BOOKING_OVERLAP: 'יש לך כבר תור בשעה הזו', // from SCREEN_JOURNEYS M-02 (verbatim)
   PARTNER_OVERLAP: 'לבן/בת הזוג יש כבר תור בשעה הזו.',
-  COUPLE_REQUIRED: 'אימון זוגי אפשרי רק למנויים שמקושרים כזוג.',
+  COUPLE_REQUIRED: 'ניתן לקבוע אימון זוגי רק למנויים שמקושרים כזוג.',
   MEMBER_ALREADY_LINKED: 'המנוי כבר מקושר לבן/בת זוג.',
   COUPLE_TRAINER_MISMATCH: 'בני הזוג צריכים להיות משויכים לאותו מאמן.',
   COUPLE_HAS_FUTURE_SESSIONS: 'לא ניתן לבטל את הקישור כשיש אימונים זוגיים עתידיים.',
