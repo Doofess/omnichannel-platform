@@ -1401,3 +1401,27 @@ Purpose: staff who may not cancel without charge or give free workouts ask for i
 
 **Next action and suggested owner:** the controller records the gate counts in the next entry, then pushes and opens the PR for `feat/credit-requests` against `feat/package-sales` (retarget to `main` as the stack merges) with the Hebrew list above; auto-merge only after the stack allows. Then plan 33 (importer) and plans 34-35 (screens). Owner: Claude.
 **Commit or PR / uncommitted work:** `feat/credit-requests`, committed with this entry (`docs: plan 32 credit requests`); not pushed.
+
+## 2026-11-03 — Claude — plan 32 gate, final review and fixes
+
+**Changed files:**
+- `apps/desktop/src/renderer/members/SeriesDialog.tsx` (+ `App.tsx`, `MembersPage.tsx`, `MemberPane.tsx`, `MemberDialogs.tsx` pass `noChargeCancel`), `apps/android/.../members/StopSeriesModel.kt`, `SeriesFormViewModel.kt`: a requester's series stop or save with booked sessions cancelled now asks for the reason the API requires (D311).
+- `apps/android/.../appointments/detail/AppointmentDetailViewModel.kt`: an override-funded trainer session cancel sends `return_credit: false` (the API requires the field; D142 still reverses the override).
+- `apps/api/src/worker/recipients.ts`, `handlers.ts`: the decided-notice recipient keeps the D314 exception but must belong to the event's organization and hold or have held a grant at the branch.
+- Docs (`facde53`): lines that still described the zero-credit override as current are marked removed by D303 in `docs/pilot/DATA_MODEL_AND_API.md`, `docs/PERMISSIONS.md` and `docs/FRONTEND_PLAN.md`.
+- Tests: `no-charge-requests.test.ts` (requester series save), `credit-request-notices.test.ts` (forged decided events), desktop `standing.test.tsx`, Android `StopSeriesModelTest`, `SeriesFormViewModelTest`, `AppointmentDetailViewModelTest`.
+
+**Decisions and their source/status:** no new decisions. Review rulings are Claude's: requesters get the existing reason-required error without the manager-only hint line (no new Hebrew); the create-series form is unchanged (no booked sessions).
+
+**Verification commands and observed results:**
+- `npx -y pnpm@12.4.1 run db:reset`, then `GATE_ANDROID=1 bash scripts/gate.sh` at `a798c95`: exit 0. typecheck ok; db 1198/1198; api 1485 passed, 6 skipped; domain 531/531; desktop 591/591; hooks 212, 0 failed; Android 866 tests, lint, debug APK, drift, models, strings and calendar vectors ok.
+- Final whole-branch review (Opus, read-only): no blockers; the five Review Focus scenarios are implemented and tested. Three findings fixed in `cced7ff`; one deferred (below).
+- After the fixes (`cced7ff`): api project 1487 passed, 6 skipped (worker); controller re-ran `vitest run --project api no-charge-requests credit-request-notices credit-requests` 50/50, desktop 594/594, `pnpm run typecheck` exit 0, `bash scripts/android-gate.sh` exit 0 with 870 tests.
+
+**Open questions / blockers:**
+- Deferred (minor): withdrawing with a read-only grant answers `REQUEST_CLOSED` instead of `FORBIDDEN` (`apps/api/src/credit-requests/decide.ts` checks the static matrix; the database needs a writable grant). Plan 34 (request UI) should align it.
+- The clients have no request form, list or decision screen until plans 34-35.
+
+**Next action and suggested owner:** Claude pushes `feat/credit-requests` and opens the PR against `main` (plans 30 and 31 are merged) with auto-merge; then plan 34.
+
+**Commit or PR / uncommitted work:** `feat/credit-requests`, committed with this entry; pushed with the PR.
