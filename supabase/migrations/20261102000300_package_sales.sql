@@ -76,10 +76,19 @@ AS $$
 DECLARE
   v_price app.package_prices%ROWTYPE;
 BEGIN
+  -- This definer trigger runs before RLS WITH CHECK. An API caller who may not sell in this branch learns nothing
+  -- here (no PRICE_RETIRED/PRICE_MISMATCH oracle); the insert policy refuses the row afterwards.
+  IF app.ctx_org() IS NOT NULL
+     AND NOT COALESCE(NEW.organization_id = app.ctx_org() AND NEW.branch_id = app.ctx_branch()
+                      AND app.actor_can('packages.sell'), false) THEN
+    RETURN NEW;
+  END IF;
+  -- FOR SHARE: a concurrent retire or price edit waits for this sale (or this sale re-reads the committed edit).
   SELECT * INTO v_price
     FROM app.package_prices p
    WHERE p.organization_id = NEW.organization_id AND p.branch_id = NEW.branch_id AND p.id = NEW.price_id
-     AND p.kind = NEW.kind AND p.size = NEW.size AND p.level = NEW.level;
+     AND p.kind = NEW.kind AND p.size = NEW.size AND p.level = NEW.level
+     FOR SHARE;
   IF NOT FOUND THEN
     RETURN NEW;
   END IF;

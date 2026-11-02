@@ -624,6 +624,16 @@ describe('package_sales: a sale is bound to its price list entry', () => {
     await expectRule(tryInsert(ctxOf(b, consultant), b, { memberId: m.memberId, priceMinor: 1 }), 'PRICE_MISMATCH');
   });
 
+  it('a caller who may not sell learns nothing about the price: RLS refuses before any price rule', async () => {
+    const b = await seedBranch();
+    const m = await seedMember(b);
+    const trainer = await forStaff(b, 'trainer');
+    await expectSqlState(tryInsert(ctxOf(b, trainer), b, { memberId: m.memberId, priceMinor: 1 }), '42501');
+    const priceId = await priceIdOf(b);
+    await owner`update app.package_prices set retired_at = now() where id = ${priceId}`;
+    await expectSqlState(tryInsert(ctxOf(b, trainer), b, { memberId: m.memberId, priceId }), '42501');
+  });
+
   it('import and free_workout rows are not checked against the list', async () => {
     const b = await seedBranch();
     const m = await seedMember(b);
