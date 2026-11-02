@@ -1,4 +1,7 @@
+import type { FreeWorkoutRequestBody } from '@omni/api-contract';
+import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
+import { loadViewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
 
 /**
@@ -24,19 +27,106 @@ export async function insertNoChargeRequest(
             ${appointment.couple_id}::uuid, ${appointment.id}::uuid, app.actor_staff_id(), app.ctx_role(), ${trimmed})
     returning id::text as id`);
   const id = inserted[0]!.id;
-  const after = JSON.stringify({
-    kind: 'no_charge_cancel',
-    state: 'open',
-    appointment_id: appointment.id,
-    member_id: appointment.member_id,
-    ...(appointment.couple_id === null ? {} : { couple_id: appointment.couple_id }),
-  });
+  await auditCreditRequest(
+    tx,
+    actor,
+    id,
+    'credit_request_created',
+    null,
+    {
+      kind: 'no_charge_cancel',
+      state: 'open',
+      appointment_id: appointment.id,
+      member_id: appointment.member_id,
+      ...(appointment.couple_id === null ? {} : { couple_id: appointment.couple_id }),
+    },
+    trimmed,
+    operationId,
+  );
+  return id;
+}
+
+/** The audit row of one step of a request's life, in the caller's transaction. */
+export async function auditCreditRequest(
+  tx: Tx,
+  actor: ActorContext,
+  requestId: string,
+  action: 'credit_request_created' | 'credit_request_approved' | 'credit_request_rejected' | 'credit_request_withdrawn',
+  before: Record<string, unknown> | null,
+  after: Record<string, unknown>,
+  reason: string | null,
+  operationId: string,
+): Promise<void> {
   await tx.execute(sql`
     insert into app.audit_log
       (organization_id, branch_id, subject_kind, subject_id, action, actor_user_id, actor_staff_id, actor_role,
        actor_session_id, operation_id, before_redacted, after_redacted, reason)
-    values (${orgId}::uuid, ${branchId}::uuid, 'credit_request', ${id}::uuid, 'credit_request_created',
+    values (${actor.orgId}::uuid, ${actor.branchId}::uuid, 'credit_request', ${requestId}::uuid, ${action},
             app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${operationId}::uuid,
-            null, ${after}::text::jsonb, ${trimmed})`);
+            ${before === null ? null : JSON.stringify(before)}::text::jsonb, ${JSON.stringify(after)}::text::jsonb, ${reason})`);
+}
+
+/**
+ * Files a free-workout request (D303): open, by the acting staff member in their acting role, with its audit row, in the
+ * caller's transaction. A couples request carries the member's live couple. The database checks the couple and that the
+ * acting role may ask (credits.request_free_workout). Returns the request id.
+ */
+export async function insertFreeWorkoutRequest(
+  tx: Tx,
+  actor: ActorContext,
+  request: { memberId: string; workoutKind: 'personal' | 'couples'; coupleId: string | null },
+  reason: string,
+  operationId: string,
+): Promise<string> {
+  const trimmed = reason.trim();
+  const inserted = await tx.execute<{ id: string }>(sql`
+    insert into app.credit_requests
+      (organization_id, branch_id, kind, member_id, couple_id, workout_kind, requested_by_staff_id, requested_role, reason)
+    values (${actor.orgId}::uuid, ${actor.branchId}::uuid, 'free_workout', ${request.memberId}::uuid,
+            ${request.coupleId}::uuid, ${request.workoutKind}, app.actor_staff_id(), app.ctx_role(), ${trimmed})
+    returning id::text as id`);
+  const id = inserted[0]!.id;
+  await auditCreditRequest(
+    tx,
+    actor,
+    id,
+    'credit_request_created',
+    null,
+    {
+      kind: 'free_workout',
+      state: 'open',
+      member_id: request.memberId,
+      workout_kind: request.workoutKind,
+      ...(request.coupleId === null ? {} : { couple_id: request.coupleId }),
+    },
+    trimmed,
+    operationId,
+  );
   return id;
+}
+
+/**
+ * Asks a decider for a free workout for a member (credits.request_free_workout, checked by the route). The member is read
+ * under the caller's own row policy first (the foreign key would not): a member the caller cannot see is NOT_FOUND. A
+ * couples request needs the member's live couple (COUPLE_REQUIRED). Returns the request id.
+ */
+export async function requestFreeWorkout(
+  tx: Tx,
+  actor: ActorContext,
+  memberId: string,
+  body: FreeWorkoutRequestBody,
+  operationId: string,
+): Promise<string> {
+  if (actor.orgId === undefined || actor.branchId === undefined) throw new DomainError('FORBIDDEN');
+  const viewer = await loadViewer(tx, actor);
+  if (viewer.staffId === null) throw new DomainError('STAFF_GRANT_REQUIRED');
+  const rows = await tx.execute<{ couple_id: string | null }>(sql`
+    select c.id::text as couple_id
+    from app.member_records m
+    left join app.couples c on c.id = m.couple_id and c.unlinked_at is null
+    where m.id = ${memberId}::uuid`);
+  if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
+  const coupleId = body.kind === 'couples' ? rows[0].couple_id : null;
+  if (body.kind === 'couples' && coupleId === null) throw new DomainError('COUPLE_REQUIRED');
+  return insertFreeWorkoutRequest(tx, actor, { memberId, workoutKind: body.kind, coupleId }, body.reason, operationId);
 }

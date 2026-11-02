@@ -16,7 +16,7 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.PRICE_RETIRED).toBe(409);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(101);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(103);
   });
   it('couples codes take their counterpart statuses', () => {
     expect(ERROR_HTTP_STATUS.PARTNER_INACTIVE).toBe(ERROR_HTTP_STATUS.MEMBER_INACTIVE);
@@ -37,6 +37,10 @@ describe('error catalogue (§6)', () => {
     ] as const) {
       expect(ERROR_HTTP_STATUS[c]).toBe(409);
     }
+  });
+  it('credit request codes: closed is 409, deciding your own is 403', () => {
+    expect(ERROR_HTTP_STATUS.REQUEST_CLOSED).toBe(409);
+    expect(ERROR_HTTP_STATUS.REQUEST_OWN).toBe(403);
   });
   it('DomainError carries its code', () => {
     const e = new DomainError('NO_CREDIT');

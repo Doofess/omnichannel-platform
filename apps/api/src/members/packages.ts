@@ -148,21 +148,21 @@ export async function audit(
 
 /**
  * The locks of a couples write on the member's live couple (plan 15): the partner (COUPLE_REQUIRED when unlinked), both
- * member rows FOR UPDATE in id order, the version check (VERSION_CONFLICT), the couple row FOR SHARE, both partners'
+ * member rows FOR UPDATE in id order, the version check (VERSION_CONFLICT; skipped without an expected version), the couple row FOR SHARE, both partners'
  * packages and both current assignments. Shared by a couples sale and a couples free workout. Returns the partner and
  * the live couple's id.
  */
 export async function lockCouplePair(
   tx: Tx,
   memberId: string,
-  expectedVersion: number,
+  expectedVersion: number | undefined,
 ): Promise<{ partnerId: string; coupleId: string }> {
   const partnerId = await livePartnerOf(tx, memberId);
   if (partnerId === null) throw new DomainError('COUPLE_REQUIRED');
   const versions = await lockMemberPair(tx, [memberId, partnerId]);
   // the link may have changed before the locks were taken
   if ((await livePartnerOf(tx, memberId)) !== partnerId) throw new DomainError('COUPLE_REQUIRED');
-  if (versions.get(memberId) !== expectedVersion) throw new DomainError('VERSION_CONFLICT');
+  if (expectedVersion !== undefined && versions.get(memberId) !== expectedVersion) throw new DomainError('VERSION_CONFLICT');
   await shareCouples(tx, [memberId, partnerId]);
   await lockPackagesOf(tx, [memberId, partnerId]);
   await lockAssignmentsOf(tx, [memberId, partnerId]);

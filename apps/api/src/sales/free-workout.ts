@@ -24,9 +24,10 @@ import { insertSale } from './sales.js';
 // is the giver's (D309), and the workout history state does not change: a free workout is not a purchase.
 
 /**
- * Gives a free workout to a member. Order: permission, an expiry before today's Asia/Jerusalem date (PACKAGE_INVALID),
- * the member lock and version (VERSION_CONFLICT), then for couples the live link (COUPLE_REQUIRED, checked first
- * because the partner's id is needed to take both locks in order). Exported for plan 32's approvals.
+ * Gives a free workout to a member (credits.grant_free_workout). Order: permission, then everything in
+ * `applyFreeWorkout`: an expiry before today's Asia/Jerusalem date (PACKAGE_INVALID), the member lock, for couples the
+ * live link (COUPLE_REQUIRED, checked first because the partner's id is needed to take both locks in order) and the
+ * caller's member version (VERSION_CONFLICT).
  */
 export async function grantFreeWorkout(
   tx: Tx,
@@ -36,10 +37,37 @@ export async function grantFreeWorkout(
   operationId: string,
   today: Temporal.PlainDate,
 ): Promise<CreatePackageResult> {
+  if (actor.orgId === undefined || actor.branchId === undefined) throw new DomainError('FORBIDDEN');
+  requirePermission(actor.role, 'credits.grant_free_workout');
+  return applyFreeWorkout(
+    tx,
+    actor,
+    memberId,
+    { kind: body.kind, reason: body.reason, ...(body.expires_on === undefined ? {} : { expires_on: body.expires_on }) },
+    operationId,
+    today,
+    body.expected_member_version,
+  );
+}
+
+/**
+ * The locked grant, shared by the direct grant and by an approved free-workout request (plan 32, D303). It checks no
+ * permission: the caller has. The sale is sold by the acting staff member. With `expectedMemberVersion` the member's
+ * version must match (the direct grant); without it (an approval) the member's current version is taken as it stands
+ * under the lock.
+ */
+export async function applyFreeWorkout(
+  tx: Tx,
+  actor: ActorContext,
+  memberId: string,
+  body: { kind: 'personal' | 'couples'; reason: string; expires_on?: string },
+  operationId: string,
+  today: Temporal.PlainDate,
+  expectedMemberVersion?: number,
+): Promise<CreatePackageResult> {
   const org = actor.orgId;
   const branch = actor.branchId;
   if (org === undefined || branch === undefined) throw new DomainError('FORBIDDEN');
-  requirePermission(actor.role, 'credits.grant_free_workout');
   // the expiry date itself still counts, so only an earlier date is refused
   if (body.expires_on !== undefined && Temporal.PlainDate.compare(Temporal.PlainDate.from(body.expires_on), today) < 0) {
     throw new DomainError('PACKAGE_INVALID');
@@ -52,12 +80,12 @@ export async function grantFreeWorkout(
   const owners: string[] = [memberId];
   let coupleId: string | null = null;
   if (body.kind === 'couples') {
-    const pair = await lockCouplePair(tx, memberId, body.expected_member_version);
+    const pair = await lockCouplePair(tx, memberId, expectedMemberVersion);
     owners.push(pair.partnerId);
     coupleId = pair.coupleId;
   } else {
     const version = await lockMember(tx, memberId);
-    if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
+    if (expectedMemberVersion !== undefined && version !== expectedMemberVersion) throw new DomainError('VERSION_CONFLICT');
     await lockPackages(tx, memberId);
   }
 
