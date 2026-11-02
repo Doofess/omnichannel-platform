@@ -2,6 +2,7 @@ import {
   ActivityBody,
   CLIENT_NUMBER,
   CreatePackageBody,
+  FreeWorkoutBody,
   ExtendExpiryBody,
   MemberListQuery,
   MemberPageQuery,
@@ -26,6 +27,7 @@ import { listAssignments, reassignTrainer } from '../members/assignments.js';
 import { updateClientNumber } from '../members/client-number.js';
 import { listConsultantAssignments, reassignConsultant } from '../members/consultants.js';
 import { createPackage, extendExpiry, listCredits, listPackages } from '../members/packages.js';
+import { grantFreeWorkout } from '../sales/free-workout.js';
 import { loadMemberView, loadMemberViews } from '../members/project.js';
 import { registerMember } from '../members/register.js';
 import { revokeAdmission, setActivity, setMembershipExpiry } from '../members/status.js';
@@ -155,6 +157,19 @@ export function memberRoutes(deps: AppDeps): Hono<AppEnv> {
     return runIdempotent(c, 'package.create', { member_id: id, ...body }, async (tx, operationId) => {
       const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
       return { status: 201, data: await createPackage(tx, actor, id, body, operationId, today) };
+    });
+  });
+
+  routes.post('/branches/:branch_id/members/:id/free-workouts', async (c) => {
+    const actor = c.get('actor');
+    const id = idParam(c);
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    // body shape first, then the permission (plan 31, Task 5): the manager family gives free workouts (D303)
+    const body = parseBody(await jsonObject(c), FreeWorkoutBody);
+    requirePermission(actor.role, 'credits.grant_free_workout');
+    return runIdempotent(c, 'package.free_workout', { member_id: id, ...body }, async (tx, operationId) => {
+      const today = localDateOf(nowOf(deps), PILOT_TIME_ZONE);
+      return { status: 201, data: await grantFreeWorkout(tx, actor, id, body, operationId, today) };
     });
   });
 

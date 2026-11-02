@@ -41,7 +41,7 @@ const PACKAGE_COLUMNS = sql`p.id::text as id, p.member_id::text as member_id, p.
   to_char(p.purchased_at at time zone 'UTC', ${TS}) as purchased_at, p.version::int as version,
   to_char(p.created_at at time zone 'UTC', ${TS}) as created_at`;
 
-function toPackage(row: PackageRow, today: Temporal.PlainDate): Package {
+export function toPackage(row: PackageRow, today: Temporal.PlainDate): Package {
   return {
     id: row.id,
     member_id: row.member_id,
@@ -59,7 +59,7 @@ function toPackage(row: PackageRow, today: Temporal.PlainDate): Package {
   };
 }
 
-async function selectPackage(tx: Tx, id: string): Promise<PackageRow | undefined> {
+export async function selectPackage(tx: Tx, id: string): Promise<PackageRow | undefined> {
   const rows = await tx.execute<PackageRow>(sql`select ${PACKAGE_COLUMNS} from app.workout_packages p where p.id = ${id}::uuid`);
   return rows[0];
 }
@@ -99,7 +99,7 @@ export async function shareCouples(tx: Tx, ids: readonly [string, string]): Prom
 }
 
 /** Both partners' packages FOR UPDATE in id order. Returns their ids. */
-async function lockPackagesOf(tx: Tx, ids: readonly [string, string]): Promise<string[]> {
+export async function lockPackagesOf(tx: Tx, ids: readonly [string, string]): Promise<string[]> {
   const rows = await tx.execute<{ id: string }>(sql`
     select p.id::text as id from app.workout_packages p
     where p.member_id in (${ids[0]}::uuid, ${ids[1]}::uuid) order by p.id for update`);
@@ -107,7 +107,7 @@ async function lockPackagesOf(tx: Tx, ids: readonly [string, string]): Promise<s
 }
 
 /** Both partners' current trainer assignments FOR UPDATE (database clock), in id order. */
-async function lockAssignmentsOf(tx: Tx, ids: readonly [string, string]): Promise<void> {
+export async function lockAssignmentsOf(tx: Tx, ids: readonly [string, string]): Promise<void> {
   await tx.execute(sql`
     select ta.id from app.trainer_assignments ta
     where ta.member_id in (${ids[0]}::uuid, ${ids[1]}::uuid) and ta.valid_from <= now()
@@ -116,7 +116,7 @@ async function lockAssignmentsOf(tx: Tx, ids: readonly [string, string]): Promis
 }
 
 /** Step 2: every package of the member, ascending id. Returns their ids. */
-async function lockPackages(tx: Tx, memberId: string): Promise<string[]> {
+export async function lockPackages(tx: Tx, memberId: string): Promise<string[]> {
   const rows = await tx.execute<{ id: string }>(sql`
     select p.id::text as id from app.workout_packages p where p.member_id = ${memberId}::uuid order by p.id for update`);
   return rows.map((r) => r.id);
@@ -131,10 +131,10 @@ async function lockCurrentTrainer(tx: Tx, memberId: string): Promise<string | nu
   return rows[0]?.trainer ?? null;
 }
 
-async function audit(
+export async function audit(
   tx: Tx,
   actor: ActorContext,
-  a: { subjectId: string; action: 'package.create' | 'package.extend_expiry'; before: unknown; after: unknown; reason: string | null; operationId: string },
+  a: { subjectId: string; action: 'package.create' | 'package.extend_expiry' | 'package.free_workout'; before: unknown; after: unknown; reason: string | null; operationId: string },
 ): Promise<void> {
   const before = a.before === null ? null : JSON.stringify(a.before);
   await tx.execute(sql`
@@ -144,6 +144,72 @@ async function audit(
     values (${actor.orgId}::uuid, ${actor.branchId}::uuid, 'package', ${a.subjectId}::uuid, ${a.action},
             app.ctx_account(), app.actor_staff_id(), app.ctx_role(), app.ctx_session(), ${a.operationId}::uuid,
             ${before}::text::jsonb, ${JSON.stringify(a.after)}::text::jsonb, ${a.reason})`);
+}
+
+/**
+ * The locks of a couples write on the member's live couple (plan 15): the partner (COUPLE_REQUIRED when unlinked), both
+ * member rows FOR UPDATE in id order, the version check (VERSION_CONFLICT), the couple row FOR SHARE, both partners'
+ * packages and both current assignments. Shared by a couples sale and a couples free workout. Returns the partner and
+ * the live couple's id.
+ */
+export async function lockCouplePair(
+  tx: Tx,
+  memberId: string,
+  expectedVersion: number,
+): Promise<{ partnerId: string; coupleId: string }> {
+  const partnerId = await livePartnerOf(tx, memberId);
+  if (partnerId === null) throw new DomainError('COUPLE_REQUIRED');
+  const versions = await lockMemberPair(tx, [memberId, partnerId]);
+  // the link may have changed before the locks were taken
+  if ((await livePartnerOf(tx, memberId)) !== partnerId) throw new DomainError('COUPLE_REQUIRED');
+  if (versions.get(memberId) !== expectedVersion) throw new DomainError('VERSION_CONFLICT');
+  await shareCouples(tx, [memberId, partnerId]);
+  await lockPackagesOf(tx, [memberId, partnerId]);
+  await lockAssignmentsOf(tx, [memberId, partnerId]);
+
+  const [lo, hi] = [memberId, partnerId].sort() as [string, string];
+  const couples = await tx.execute<{ id: string }>(sql`
+    select c.id::text as id from app.couples c
+    where c.member_a = ${lo}::uuid and c.member_b = ${hi}::uuid and c.unlinked_at is null`);
+  if (couples[0] === undefined) throw new DomainError('COUPLE_REQUIRED');
+  return { partnerId, coupleId: couples[0].id };
+}
+
+/**
+ * One package of a sale (or free workout) with its opening ledger entry: `count` workouts for the member, the sale's id
+ * on the INSERT (the guard refuses a later change), no per-workout price. A couples package carries the couple purchase
+ * id its partner's package shares. Returns the package id.
+ */
+export async function insertSalePackage(
+  tx: Tx,
+  p: {
+    org: string;
+    branch: string;
+    staffId: string;
+    memberId: string;
+    count: number;
+    expiresOn: string | null;
+    saleId: string;
+    couplePurchaseId: string | null;
+    reason: string;
+    operationId: string;
+  },
+): Promise<string> {
+  const packageId = randomUUID();
+  await tx.execute(sql`
+    insert into app.workout_packages
+      (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source, entered_by_staff_id,
+       price_per_workout_minor, kind, couple_purchase_id, sale_id)
+    values (${packageId}::uuid, ${p.org}::uuid, ${p.branch}::uuid, ${p.memberId}::uuid, ${p.count}, 0,
+            ${p.expiresOn}::date, now(), 'consultant_entry', ${p.staffId}::uuid, null,
+            ${p.couplePurchaseId === null ? 'personal' : 'couples'}, ${p.couplePurchaseId}::uuid, ${p.saleId}::uuid)`);
+  await tx.execute(sql`
+    insert into app.credit_ledger
+      (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
+       actor_role, actor_session_id, operation_id)
+    values (${p.org}::uuid, ${p.branch}::uuid, ${p.memberId}::uuid, ${packageId}::uuid, 'opening', ${p.count}, ${p.reason},
+            app.ctx_account(), ${p.staffId}::uuid, app.ctx_role(), app.ctx_session(), ${p.operationId}::uuid)`);
+  return packageId;
 }
 
 // ------------------------------------------------------------------------------------------------------ writes
@@ -210,20 +276,10 @@ export async function createPackage(
     org, branch, source: 'sale', kind: 'personal', size: entry.size, level: entry.level, priceMinor: entry.priceMinor,
     priceId: entry.id, soldOn: today, memberId, coupleId: null, staffId, reason: null,
   });
-  const packageId = randomUUID();
-  await tx.execute(sql`
-    insert into app.workout_packages
-      (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source, entered_by_staff_id,
-       price_per_workout_minor, sale_id)
-    values (${packageId}::uuid, ${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${entry.size}, 0,
-            ${body.expires_on ?? null}::date, now(), 'consultant_entry', ${staffId}::uuid, null, ${saleId}::uuid)`);
-  await tx.execute(sql`
-    insert into app.credit_ledger
-      (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
-       actor_role, actor_session_id, operation_id)
-    values (${org}::uuid, ${branch}::uuid, ${memberId}::uuid, ${packageId}::uuid, 'opening', ${entry.size},
-            ${body.reason ?? 'package entry'}, app.ctx_account(), ${staffId}::uuid, app.ctx_role(), app.ctx_session(),
-            ${operationId}::uuid)`);
+  const packageId = await insertSalePackage(tx, {
+    org, branch, staffId, memberId, count: entry.size, expiresOn: body.expires_on ?? null, saleId, couplePurchaseId: null,
+    reason: body.reason ?? 'package entry', operationId,
+  });
   if (trainer === null) {
     await tx.execute(sql`
       insert into app.trainer_assignments
@@ -334,47 +390,23 @@ async function createCouplesPackage(
   if (body.first_trainer_staff_id !== undefined) {
     throw new InvalidRequestError([{ field: 'first_trainer_staff_id', message: 'A couples entry uses the trainer of the couple.' }]);
   }
-  const partnerId = await livePartnerOf(tx, memberId);
-  if (partnerId === null) throw new DomainError('COUPLE_REQUIRED');
-  const versions = await lockMemberPair(tx, [memberId, partnerId]);
-  // the link may have changed before the locks were taken
-  if ((await livePartnerOf(tx, memberId)) !== partnerId) throw new DomainError('COUPLE_REQUIRED');
-  if (versions.get(memberId) !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
-  await shareCouples(tx, [memberId, partnerId]);
-  await lockPackagesOf(tx, [memberId, partnerId]);
-  await lockAssignmentsOf(tx, [memberId, partnerId]);
-
-  const [lo, hi] = [memberId, partnerId].sort() as [string, string];
-  const couples = await tx.execute<{ id: string }>(sql`
-    select c.id::text as id from app.couples c
-    where c.member_a = ${lo}::uuid and c.member_b = ${hi}::uuid and c.unlinked_at is null`);
-  if (couples[0] === undefined) throw new DomainError('COUPLE_REQUIRED');
+  const { partnerId, coupleId } = await lockCouplePair(tx, memberId, body.expected_member_version);
   // the sale row first, then the two packages with its id (one sale per couple purchase, D300)
   const saleId = await insertSale(tx, {
     org: who.org, branch: who.branch, source: 'sale', kind: 'couples', size: entry.size, level: entry.level,
-    priceMinor: entry.priceMinor, priceId: entry.id, soldOn: today, memberId, coupleId: couples[0].id,
+    priceMinor: entry.priceMinor, priceId: entry.id, soldOn: today, memberId, coupleId,
     staffId: who.staffId, reason: null,
   });
 
   const purchaseId = randomUUID();
   const packageIds: string[] = [];
   for (const owner of [memberId, partnerId]) {
-    const packageId = randomUUID();
+    const packageId = await insertSalePackage(tx, {
+      org: who.org, branch: who.branch, staffId: who.staffId, memberId: owner, count: entry.size,
+      expiresOn: body.expires_on ?? null, saleId, couplePurchaseId: purchaseId, reason: body.reason ?? 'package entry',
+      operationId,
+    });
     packageIds.push(packageId);
-    await tx.execute(sql`
-      insert into app.workout_packages
-        (id, organization_id, branch_id, member_id, count, used, expires_on, purchased_at, source, entered_by_staff_id,
-         price_per_workout_minor, kind, couple_purchase_id, sale_id)
-      values (${packageId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${owner}::uuid, ${entry.size}, 0,
-              ${body.expires_on ?? null}::date, now(), 'consultant_entry', ${who.staffId}::uuid,
-              null, 'couples', ${purchaseId}::uuid, ${saleId}::uuid)`);
-    await tx.execute(sql`
-      insert into app.credit_ledger
-        (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_user_id, actor_staff_id,
-         actor_role, actor_session_id, operation_id)
-      values (${who.org}::uuid, ${who.branch}::uuid, ${owner}::uuid, ${packageId}::uuid, 'opening', ${entry.size},
-              ${body.reason ?? 'package entry'}, app.ctx_account(), ${who.staffId}::uuid, app.ctx_role(), app.ctx_session(),
-              ${operationId}::uuid)`);
     await audit(tx, actor, {
       subjectId: packageId,
       action: 'package.create',

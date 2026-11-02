@@ -189,6 +189,21 @@ export const CreatePackageBody = z.strictObject({
 });
 export type CreatePackageBody = z.output<typeof CreatePackageBody>;
 
+/**
+ * A free workout given by the manager family (plan 31, D303, D308, D309): one workout for the member, or one couples
+ * workout for each partner of the member's live couple. No price and no trainer are involved; the reason is required and
+ * `expires_on` is optional (none means no expiry; a couples workout gives both partners the same date). The answer has
+ * the shape of a package entry.
+ */
+export const FreeWorkoutKind = z.enum(['personal', 'couples']);
+export const FreeWorkoutBody = z.strictObject({
+  kind: FreeWorkoutKind,
+  reason: REASON,
+  expires_on: LOCAL_DATE.optional(),
+  expected_member_version: z.number().int().min(1),
+});
+export type FreeWorkoutBody = z.output<typeof FreeWorkoutBody>;
+
 /** A personal entry returns `package`; a couples entry returns `packages`: the requested member's row, then the partner's. */
 export const createPackageResultOf = <P extends z.ZodType>(pkg: P) =>
   z.union([z.object({ package: pkg, member: Member }), z.object({ packages: z.tuple([pkg, pkg]), member: Member })]);
