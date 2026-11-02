@@ -104,3 +104,43 @@ Implemented. Details of behaviour are in `docs/pilot/DATA_MODEL_AND_API.md` sect
 **Triggers.** `guard_staff_member_ceiling` (BEFORE INSERT OR UPDATE on `staff_members`, INVOKER, judged on `current_user = 'app_api'`: refuses an insert with an account, an update of `account_id` or `organization_id`, a row above the actor's ceiling, or a row outside the actor's branch); `guard_staff_phone` (redefined: a phone write needs `staff.admin`, never on the actor's own row); `staff_members_number_assign` and `staff_members_number_guard` (numbering, fixed once assigned); `customers_require_number` (deferred constraint trigger, DEFINER, so the check sees the number table); `customer_numbers_touch_version`.
 
 **Policies.** The unlisted coarse manager checks stay `actor_has_role('manager', ...)`. Moved to `actor_can`: `staff_role_grants` and `staff_members` writes (`staff.admin`, with the D297 ceiling in WITH CHECK), branch hours and info, `appointment_types` writes (`catalog.manage`), import batches, member activity and admission, desk decisions, client numbers, `credit_ledger` and `credit_overrides` inserts.
+
+
+## Price list and package sales: plan 31 (migrations `20261102000100` to `20261102000400`)
+
+Implemented. Details of behaviour are in `docs/pilot/DATA_MODEL_AND_API.md` sections 2.2b and 5.6b.
+
+**Migrations.** `20261102000100` moves `price_list.edit` to the chain admin only (D310; it deletes the branch manager's `price_list.edit` row from `role_permissions`); `20261102000200` the price list; `20261102000300` the sales and `workout_packages.sale_id`; `20261102000400` the lock function.
+
+**Tables.**
+- `app.package_prices (id, organization_id, branch_id, kind, size, level, price_minor, retired_at, created_at, updated_at, version)`: prices in integer agorot (`> 0`), kinds `personal` and `couples`, sizes 1, 6, 12, 24, 48, levels 1-9. Partial unique index `package_prices_live_key (branch_id, kind, size, level) WHERE retired_at IS NULL`; `UNIQUE (organization_id, id)` and `UNIQUE (organization_id, branch_id, id, kind, size, level)`. Forced RLS; `app_api` has `SELECT`, `INSERT` and `UPDATE (price_minor, retired_at)`; every policy carries the organization and branch predicates.
+- `app.package_sales (id, organization_id, branch_id, source, kind, size, level, price_minor, price_id, sold_on, member_id, couple_id, sold_by_staff_id, reason, import_row_id, created_at)`: append only (`deny_change`), `app_api` has `SELECT` and `INSERT`. The price FK `(organization_id, branch_id, price_id, kind, size, level)` binds a sale to its list entry.
+- `app.workout_packages.sale_id` (nullable composite FK to `package_sales`, partial index `workout_packages_sale_idx`).
+
+**Functions** (all with `search_path = ''`; `SECURITY DEFINER` marked D, and why):
+- `app.seed_default_prices(branch)` D: inserts Landmark TLV's 15 default rows (D294) when the branch has no price rows at all (retired ones count), under an advisory lock; returns the number inserted. Owner only (`REVOKE ... FROM PUBLIC`, no grant); the migration runs it for every branch and the db test fixture calls it.
+- `app.operator_set_price(branch, kind, size, level, price_minor, reason)` D: the operator's price edit; updates the live entry or creates one and returns its id; `FORBIDDEN` unless `actor_is_operator()`, `INVALID_REQUEST` for a blank reason, `NOT_FOUND` for an unknown branch. Writes an `audit_log` row (`price.update` or `price.create`, `actor_role 'operator'`). `EXECUTE` to `app_operator` only.
+- `app.operator_retire_price(price_id, reason)` D: retires a live entry (`NOT_FOUND`; `INVALID_REQUEST` when already retired or the reason is blank) and audits `price.retire`. `EXECUTE` to `app_operator` only.
+- `app.lock_price_for_sale(price_id)` D: returns the price row `FOR SHARE` to an actor with `packages.sell` in the context branch, nothing to anyone else. Definer because the lock applies the UPDATE policy (chain admin only), which would hide the row from every seller.
+- `app.check_sale_price()` D (trigger function): the `FOR SHARE` read, `PRICE_RETIRED` and `PRICE_MISMATCH`; silent for an API caller who may not sell in the branch.
+- `app.check_sale_packages()` D (trigger function): the deferred check that a sale has exactly its packages. Definer because a member's session never reads the partner's package row.
+- `app.staff_sees_sale(sale)` D: sale visibility, trainers by current trainees (see section 2.2b).
+- `app.guard_package_price()` (trigger function, invoker): the immutable identity of a price entry and of `retired_at`.
+- `app.guard_package_admin_update()` redefined: also refuses a change of `sale_id`, `kind` and `couple_purchase_id` by `app_api`.
+
+**Triggers.** `package_prices_touch_version`, `package_prices_guard` (BEFORE UPDATE); `package_sales_immutable` (BEFORE UPDATE OR DELETE); `package_sales_price_check` (BEFORE INSERT, `source = 'sale'` only); constraint triggers `package_sales_packages_trigger` (AFTER INSERT on sales), `workout_packages_sale_insert_trigger` and `workout_packages_sale_update_trigger` (`UPDATE OF sale_id, count, member_id, expires_on`), all deferred.
+
+**Policies.** `package_prices`: select `price_list.read` or `packages.sell`; insert and update `price_list.edit`. `package_sales`: select `history.read_counts` and `staff_sees_sale(id)`; insert by source (`sale` and `packages.sell`, `free_workout` and `credits.grant_free_workout`, each with `sold_by_staff_id = actor_staff_id()`; `import` operator only).
+
+**Operator runbook: editing the price list.** The platform operator connects as `app_operator` (the owner-side login, not through the API; no `SET ROLE app_api`) and calls the functions directly. Prices are integer agorot; `kind` is `'personal'` or `'couples'`; the casts are needed because the arguments are `smallint`:
+
+```sql
+-- add an entry, or change the price of the live entry with that kind, size and level; returns the price id
+SELECT app.operator_set_price('<branch uuid>', 'personal', 12::smallint, 2::smallint, 210000, 'reason for the change');
+-- take a live entry off the list for good (sales already made keep their price); returns nothing
+SELECT app.operator_retire_price('<price uuid>', 'reason for the retirement');
+-- give a new branch the 15 default entries (owner login; returns the number inserted, 0 when it already has prices)
+SELECT app.seed_default_prices('<branch uuid>');
+```
+
+A reason is required and lands in `audit_log` (`price.create`, `price.update`, `price.retire`, `actor_role 'operator'`). An entry's kind, size and level never change: to change them, retire the entry and set a new one. The chain admin does the same through the API (`docs/API.md`).

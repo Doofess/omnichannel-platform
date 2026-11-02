@@ -1334,3 +1334,33 @@ Earlier in the plan, a security finding was fixed: links never carry adopted tok
 **Next action:** human Hebrew review, then merge the PR; plan 31.
 
 **Branch/commit state:** `feat/roles-permissions` (worktree `C:/dev/omni-wt-roles`), level with `origin/main`; pushed with this entry, PR against `main`.
+
+
+## 2026-11-02 — Claude: plan 31, price list, package sales, free workouts and purchase history
+
+Date/time and timezone: 2026-11-02, Asia/Jerusalem.
+Agent: Claude (Opus controller; Sonnet workers; Codex as reviewer and for Task 7).
+Task / branch / starting commit: plan 31 on `feat/package-sales` (worktree `C:/dev/omni-wt-sales`), stacked on PR #51 (`feat/roles-permissions`); starting commit `f57a881`.
+Purpose: a per-branch package price list, personal and couples sales at list price, free workouts given by the manager family, each member's purchase history and monthly branch totals.
+
+**Changed files:**
+- `supabase/migrations/20261102000100` to `20261102000400`: `price_list.edit` for the chain admin only; `package_prices` with the 15 Landmark TLV defaults, `seed_default_prices` and the operator functions; immutable `package_sales`, `workout_packages.sale_id` and the sale checks; `lock_price_for_sale`.
+- `packages/booking-domain` (roles, errors), `packages/api-contract` (`prices.ts`, `sales.ts`, `members.ts`, OpenAPI), `packages/strings` (errors and four package strings): `PRICE_TAKEN`, `PRICE_RETIRED`, the price fields.
+- `apps/api/src/sales/*`, `routes/price-list.ts`, `routes/reports.ts`, the members routes: price list CRUD, selling from `price_id`, free workouts, purchases and monthly totals.
+- `apps/desktop` (sell from the price list) and `apps/android` (Task 8, committed on `wip/plan31-t8-android`, cherry-picked in by the controller): the price-list picker in the package forms.
+- Tests under `tests/integration/db`, `apps/api/test`, desktop and the Android suite.
+- Docs: `docs/pilot/DATA_MODEL_AND_API.md` (section 2.2b, 5.6b and the two error rows), `docs/API.md`, `docs/DATABASE.md` (with the operator runbook for `operator_set_price` and `operator_retire_price`), `docs/DECISIONS.md` (plan 31 rulings), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:**
+- D308-D310 are the user's answers of 2026-11-02: a free workout needs no trainer, it has an optional expiry, and only the chain admin and the operator edit the price list. D294, D295, D300 and D303 are earlier user answers.
+- The plan 31 rulings are Claude's and not user-confirmed; see the "Plan 31 rulings" bullet in `docs/DECISIONS.md` (sale bound to a live same-branch list entry at list price; purchases unpaginated; free workout leaves `workout_history_state`; legacy packages not in history; reports at most 24 months; partner null when not visible; `consultant_entry` source kept; couples free workout checks the link before the version; trainers read only current trainees' sales).
+- Hebrew: the user approved on PR #51 (2026-11-02) the role labels (`fitness_manager` מנהל מקצועי, `chain_admin` מנכ״ל / CEO), and the same day plan 31's Hebrew: `PRICE_TAKEN`, `PRICE_RETIRED` and the four package strings, including "1 אימונים" for a single workout. No Hebrew review is left for this PR.
+- Codex was used as a read-only reviewer on Tasks 2, 3, 4, 5 and 6 and wrote Task 7 (desktop); every finding was verified and the real ones fixed (price read race, price binding, test gaps, `sold_on` and expiry date tests, isolation tests). Its Task 7 sandbox had no `npx`, so the controller regenerated Kotlin strings and ran the checks.
+
+**Verification commands and observed results:** GATE: pending
+
+**Open questions / blockers:**
+- Two load-only API flakes were seen in the full run: `worker-events.test.ts` (cancel notices) and `worker-periods.test.ts`. Each passes alone (30/30 and 27/27) and neither touches sales; issue #46 is related. Watch them in CI.
+
+**Next action and suggested owner:** open the PR for `feat/package-sales` against `feat/roles-permissions` (retarget to `main` once #51 merges), then plans 32-35 per the design section 1. Owner: Claude.
+**Commit or PR / uncommitted work:** `feat/package-sales`, committed with this entry (`docs: plan 31 price list, sales and purchase history`); not pushed.
