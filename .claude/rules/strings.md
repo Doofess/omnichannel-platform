@@ -18,6 +18,8 @@ paths:
   - מנוי
   - וואטסאפ
   - "we" for our failures (לא הצלחנו ל…)
+  - אימון מתנה (a free workout; never "אימון חינם"), user 2026-11-03
+- In new Hebrew copy prefer "ניתן" over "אפשר" (user, 2026-11-03). Do not rewrite older strings to match.
 - English uses "reception" everywhere.
 - Keys in `catalog.en.ts` and `catalog.he.ts` stay in parity. Keep `{placeholders}` identical. Error codes need text in both halves of `errors.ts`.
 - Never leave `// draft copy` markers (a test fails on them). Yellow is never text on white (D143).

@@ -1364,3 +1364,40 @@ Purpose: a per-branch package price list, personal and couples sales at list pri
 
 **Next action and suggested owner:** open the PR for `feat/package-sales` against `feat/roles-permissions` (retarget to `main` once #51 merges), then plans 32-35 per the design section 1. Owner: Claude.
 **Commit or PR / uncommitted work:** `feat/package-sales`, committed with this entry (`docs: plan 31 price list, sales and purchase history`); not pushed.
+
+## 2026-11-03 — Claude: plan 32, credit requests and approvals
+
+Date/time and timezone: 2026-11-03, Asia/Jerusalem.
+Agent: Claude (Opus controller; Sonnet workers; Codex as read-only reviewer).
+Task / branch / starting commit: plan 32 on `feat/credit-requests` (worktree `C:/dev/omni-wt-credits`), stacked on plan 31 (`feat/package-sales`, base `d998276`); first commit `8beef0d`.
+Purpose: staff who may not cancel without charge or give free workouts ask for it; the branch manager family approves or rejects; approval returns the workout or grants the free workout; both sides get notices. The zero-credit booking override is removed.
+
+**Changed files:**
+- `supabase/migrations/20261102000500_credit_requests.sql`, `20261102000510_credit_requests_hardening.sql`, `20261102000600_credit_request_outbox.sql`: `app.credit_requests`, `credit_ledger.credit_request_id`, the approved-return guard, scoped helpers, the ledger insert policy, retirement of `credit_overrides` inserts for `app_api`, the outbox policy and the worker's read of `role_permissions`.
+- `packages/booking-domain` (errors, messages), `packages/api-contract` (`credit-requests.ts`, `appointments.ts`, OpenAPI manifest and `openapi.json`), `packages/strings` (errors): `REQUEST_OWN`, `REQUEST_CLOSED`, four notice templates; `BookBody.credit_override` removed, `CancelBody.no_charge_request` added.
+- `apps/api/src/credit-requests/*`, `routes/credit-requests.ts`, `booking/cancel.ts`, `standing/series.ts`, `sales/free-workout.ts`, `worker/handlers.ts`, `worker/recipients.ts`: create a free-workout request, list, approve, reject, withdraw; the no-charge request on cancel and on series stop or save; the notices.
+- `apps/desktop` (override dialog removed; return choice only for roles with `credits.cancel_no_charge`) and `apps/android` (same; regenerated models and strings).
+- Tests under `tests/integration/db`, `apps/api/test`, `packages/booking-domain/test`, desktop and the Android suite.
+- Docs: `docs/pilot/DATA_MODEL_AND_API.md` (sections 2.2c, 5.6c, the cancel and `CreateAppointment` rows, two error rows), `docs/API.md`, `docs/DATABASE.md`, `docs/PERMISSIONS.md` (the no-charge rule), `docs/DECISIONS.md` (plan 32 rulings), `docs/STATUS.md`, `docs/FRONTEND_PLAN.md` and `.claude/rules/strings.md` (the Hebrew copy preference), this entry, `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:**
+- D311-D314 are the user's answers of 2026-11-02 (recommended options): one request per session on a requester's series stop, the approval rule covers workouts only, nobody decides their own request, requests stay open when the requester loses the role. D291, D292, D301 and D303 are earlier user answers. The user also said on 2026-11-02 that the apps get no interim request form (plans 34-35).
+- The plan 32 rulings are Claude's and not user-confirmed; see the "Plan 32 rulings" bullet in `docs/DECISIONS.md` (a series stop files requests only for occurrences with a `consume` entry; a receptionist's workout `return_credit: true` is `FORBIDDEN`; a consultant holds the request permission but cannot use it; helpers scoped to the context and to staff; withdraw needs the requested role; the list shows what the row policy shows; impersonal notices; created and decided events not matched to the request kind in the outbox policy; a requester with no grant left gets the inbox row but no push).
+- Hebrew reviewed and approved by the user on 2026-11-03 with changes (commit `a798c95`): a free workout is "אימון מתנה" (not "אימון חינם") and "ניתן" replaces "אפשר". Final texts:
+  - `REQUEST_OWN`: "לא ניתן להחליט על בקשה שהגשת בעצמך."
+  - `REQUEST_CLOSED`: "הבקשה כבר לא פתוחה."
+  - `credit_request_free_workout`: title "בקשה לאימון מתנה"; body "התקבלה בקשה מ{requester_name} לאימון מתנה עבור {member_name}. ניתן לאשר או לדחות."
+  - `credit_request_no_charge`: title "בקשה להחזרת אימון"; body "התקבלה בקשה מ{requester_name} להחזיר את האימון של {member_name} ב-{date and time}, שבוטל בלי להחזיר אותו. ניתן לאשר או לדחות."
+  - `credit_request_approved`: title "הבקשה אושרה"; body "הבקשה ל{אימון מתנה | החזרת אימון שבוטל} עבור {member_name} אושרה." plus " הערה: {note}" when the decider wrote one.
+  - `credit_request_rejected`: title "הבקשה נדחתה"; body "הבקשה ל{אימון מתנה | החזרת אימון שבוטל} עבור {member_name} נדחתה." plus the same note sentence.
+  - The user's copy preference is recorded in `docs/FRONTEND_PLAN.md` and `.claude/rules/strings.md`: in new Hebrew copy a free workout is "אימון מתנה" and "ניתן" is preferred over "אפשר". Older strings are not rewritten.
+- Codex was used as a read-only reviewer on Tasks 2, 3, 5 and 6; every finding was verified and the real ones fixed (scoped helpers, withdraw in the requested role, immutable `id`); the consultant and no-grant edge cases are recorded as rulings.
+
+**Verification commands and observed results:** gate: see the next entry.
+
+**Open questions / blockers:**
+- The clients have no request form, list or decision screen until plans 34-35; requests are made and decided through the API only.
+- Minor, deferred (Codex): the desktop permission tests inject `noChargeCancel` directly, with no App-level test of the `/me` lookup across several roles, a role switch or missing `role_permissions`; the "zero credit" book test mocks `NO_CREDIT` on submit with no pre-submit zero-balance assertion. The API enforces `FORBIDDEN` regardless.
+
+**Next action and suggested owner:** the controller records the gate counts in the next entry, then pushes and opens the PR for `feat/credit-requests` against `feat/package-sales` (retarget to `main` as the stack merges) with the Hebrew list above; auto-merge only after the stack allows. Then plan 33 (importer) and plans 34-35 (screens). Owner: Claude.
+**Commit or PR / uncommitted work:** `feat/credit-requests`, committed with this entry (`docs: plan 32 credit requests`); not pushed.
