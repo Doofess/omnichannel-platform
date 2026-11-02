@@ -7,7 +7,9 @@ import {
   bookTrainerSession,
   linkCouple,
   seedBranch,
+  seedBranchIn,
   seedMember,
+  seedCouplesPackage,
   seedMemberActor,
   seedOperation,
   seedPackage,
@@ -160,29 +162,51 @@ const openNoCharge = (w: World, over: Partial<ReqSpec> = {}) =>
 const openFree = async (b: Branch, memberId: string, requestedBy: string, requestedRole = 'receptionist') =>
   insertRequest(owner, b, { kind: 'free_workout', memberId, requestedBy, requestedRole, reason: 'goodwill' });
 
-/** A free-workout sale (one package, one opening entry), committed: what an approved free workout points at. */
-async function freeSale(b: Branch, memberId: string): Promise<string> {
+/**
+ * A sale of one workout (one package, one opening entry), committed: what an approved free workout points at. By
+ * default a free-workout sale of the member, sold by a staff member of its own; `soldBy` names the seller, `source`
+ * 'sale' makes it an ordinary list-price sale instead.
+ */
+async function freeSale(
+  b: Branch,
+  memberId: string,
+  opts: { soldBy?: string; source?: 'free_workout' | 'sale' } = {},
+): Promise<string> {
   const saleId = randomUUID();
-  const staffId = await seedStaff(b.orgId);
+  const staffId = opts.soldBy ?? (await seedStaff(b.orgId));
   const operationId = await seedOperation(b);
+  const source = opts.source ?? 'free_workout';
+  const [price] = await owner`
+    select id, price_minor, size, level from app.package_prices
+     where branch_id = ${b.branchId} and kind = 'personal' and retired_at is null order by size limit 1`;
+  const size = source === 'sale' ? (price!['size'] as number) : 1;
   await owner.begin(async (tx) => {
-    await tx`
-      insert into app.package_sales
-        (id, organization_id, branch_id, source, kind, size, level, price_minor, price_id, sold_on, member_id,
-         sold_by_staff_id, reason)
-      values (${saleId}, ${b.orgId}, ${b.branchId}, 'free_workout', 'personal', 1, null, 0, null, '2026-11-02',
-              ${memberId}, ${staffId}, 'goodwill')`;
+    if (source === 'sale') {
+      await tx`
+        insert into app.package_sales
+          (id, organization_id, branch_id, source, kind, size, level, price_minor, price_id, sold_on, member_id,
+           sold_by_staff_id)
+        values (${saleId}, ${b.orgId}, ${b.branchId}, 'sale', 'personal', ${size}, ${price!['level'] as number},
+                ${price!['price_minor'] as string}, ${price!['id'] as string}, '2026-11-02', ${memberId}, ${staffId})`;
+    } else {
+      await tx`
+        insert into app.package_sales
+          (id, organization_id, branch_id, source, kind, size, level, price_minor, price_id, sold_on, member_id,
+           sold_by_staff_id, reason)
+        values (${saleId}, ${b.orgId}, ${b.branchId}, 'free_workout', 'personal', 1, null, 0, null, '2026-11-02',
+                ${memberId}, ${staffId}, 'goodwill')`;
+    }
     const packageId = randomUUID();
     await tx`
       insert into app.workout_packages
         (id, organization_id, branch_id, member_id, count, used, source, entered_by_staff_id, kind, sale_id)
-      values (${packageId}, ${b.orgId}, ${b.branchId}, ${memberId}, 1, 0, 'consultant_entry', ${staffId}, 'personal',
-              ${saleId})`;
+      values (${packageId}, ${b.orgId}, ${b.branchId}, ${memberId}, ${size}, 0, 'consultant_entry', ${staffId},
+              'personal', ${saleId})`;
     await tx`
       insert into app.credit_ledger
         (organization_id, branch_id, member_id, package_id, entry_kind, delta, reason, actor_staff_id, actor_role,
          operation_id)
-      values (${b.orgId}, ${b.branchId}, ${memberId}, ${packageId}, 'opening', 1, 'free workout', ${staffId},
+      values (${b.orgId}, ${b.branchId}, ${memberId}, ${packageId}, 'opening', ${size}, 'free workout', ${staffId},
               'consultant', ${operationId})`;
   });
   return saleId;
@@ -339,6 +363,33 @@ describe('credit_requests: insert', () => {
     );
   });
 
+  it('a caller who may not file the request learns nothing about the session (policy before the row checks)', async () => {
+    const w = await world();
+    const receptionist = await staffOf(w.b, 'receptionist');
+    const live = await bookTrainerSession(owner, w.b, {
+      memberId: w.memberId,
+      staffId: w.trainer.staffId!,
+      profileId: w.trainer.profileId,
+      typeId: w.typeId,
+      periodId: w.periodId,
+      packageId: w.packageId,
+      startsAt: '2027-01-03T12:00:00+02:00',
+      minutes: 60,
+      accountId: w.trainer.accountId,
+    });
+    // a live session and a cancelled one answer alike: 42501, never INVALID_REQUEST
+    for (const appointmentId of [live, w.appointmentId]) {
+      await expectSqlState(
+        dry(w.b, receptionist, (tx) => insertRequest(tx, w.b, fileAs(w, receptionist, { appointmentId }))),
+        '42501',
+      );
+    }
+    // a row naming another branch than the context
+    const otherBranch = await seedBranch();
+    const trainer = await staffOf(otherBranch, 'trainer');
+    await expectSqlState(dry(otherBranch, trainer, (tx) => insertRequest(tx, w.b, fileAs(w, trainer))), '42501');
+  });
+
   it('couples: a free workout of couples kind needs the couple the member belongs to', async () => {
     const w = await world();
     const c = await couple(w.b, w.trainer.staffId!);
@@ -391,7 +442,7 @@ describe('credit_requests: decisions', () => {
 
     const receptionist = await staffOf(w.b, 'receptionist');
     const free = await openFree(w.b, w.memberId, receptionist.staffId!);
-    const saleId = await freeSale(w.b, w.memberId);
+    const saleId = await freeSale(w.b, w.memberId, { soldBy: vice.staffId! });
     const rows = await decide(w.b, vice, free, 'approved', { saleId });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ state: 'approved' });
@@ -409,12 +460,64 @@ describe('credit_requests: decisions', () => {
     await expectSqlState(decide(w.b, manager, noCharge, 'approved', { saleId }), '23514', 'credit_requests_sale_check');
   });
 
+  it('approving a free workout needs a sale that fits: a free-workout sale of this member, sold by the decider', async () => {
+    const w = await world();
+    const vice = await staffOf(w.b, 'vice_manager');
+    const receptionist = await staffOf(w.b, 'receptionist');
+    const free = await openFree(w.b, w.memberId, receptionist.staffId!);
+    const stranger = await seedMember(w.b);
+    // another member's free-workout sale
+    const othersSale = await freeSale(w.b, stranger.memberId, { soldBy: vice.staffId! });
+    await expectRule(decide(w.b, vice, free, 'approved', { saleId: othersSale }), 'INVALID_REQUEST');
+    // an ordinary sale of this member
+    const listSale = await freeSale(w.b, w.memberId, { soldBy: vice.staffId!, source: 'sale' });
+    await expectRule(decide(w.b, vice, free, 'approved', { saleId: listSale }), 'INVALID_REQUEST');
+    // a free-workout sale of this member that somebody else sold
+    const foreign = await freeSale(w.b, w.memberId, { soldBy: await seedStaff(w.b.orgId) });
+    await expectRule(decide(w.b, vice, free, 'approved', { saleId: foreign }), 'INVALID_REQUEST');
+    // a sale of another branch
+    const elsewhere = await seedBranchIn(w.b.orgId);
+    const alien = await seedMember(elsewhere);
+    const alienSale = await freeSale(elsewhere, alien.memberId, { soldBy: vice.staffId! });
+    await expectRule(decide(w.b, vice, free, 'approved', { saleId: alienSale }), 'INVALID_REQUEST');
+    const [still] = await owner`select state from app.credit_requests where id = ${free}`;
+    expect(still!['state']).toBe('open');
+    // the right one goes through
+    const mine = await freeSale(w.b, w.memberId, { soldBy: vice.staffId! });
+    expect(await decide(w.b, vice, free, 'approved', { saleId: mine })).toHaveLength(1);
+  });
+
+  it('a couples free workout needs a sale of that couple; a personal request needs a personal one', async () => {
+    const w = await world();
+    const vice = await staffOf(w.b, 'vice_manager');
+    const receptionist = await staffOf(w.b, 'receptionist');
+    const c = await couple(w.b, w.trainer.staffId!);
+    const couplesReq = await insertRequest(owner, w.b, {
+      kind: 'free_workout', memberId: c.A, workoutKind: 'couples', coupleId: c.coupleId,
+      requestedBy: receptionist.staffId!, requestedRole: 'receptionist', reason: 'goodwill',
+    });
+    // a personal free-workout sale of the member does not fit a couples request
+    const personal = await freeSale(w.b, c.A, { soldBy: vice.staffId! });
+    await expectRule(decide(w.b, vice, couplesReq, 'approved', { saleId: personal }), 'INVALID_REQUEST');
+  });
+
+  it('one sale approves one request', async () => {
+    const w = await world();
+    const vice = await staffOf(w.b, 'vice_manager');
+    const receptionist = await staffOf(w.b, 'receptionist');
+    const first = await openFree(w.b, w.memberId, receptionist.staffId!);
+    const second = await openFree(w.b, w.memberId, receptionist.staffId!);
+    const saleId = await freeSale(w.b, w.memberId, { soldBy: vice.staffId! });
+    expect(await decide(w.b, vice, first, 'approved', { saleId })).toHaveLength(1);
+    await expectSqlState(decide(w.b, vice, second, 'approved', { saleId }), '23505', 'credit_requests_sale_key');
+  });
+
   it('nobody decides their own request (decided_by_staff_id must differ from requested_by_staff_id)', async () => {
     const w = await world();
     const vice = await staffOf(w.b, 'vice_manager');
     // a requester who later gained the power to decide
     const id = await openFree(w.b, w.memberId, vice.staffId!, 'vice_manager');
-    const saleId = await freeSale(w.b, w.memberId);
+    const saleId = await freeSale(w.b, w.memberId, { soldBy: vice.staffId! });
     await expectSqlState(decide(w.b, vice, id, 'approved', { saleId }), '23514', 'credit_requests_decider_check');
     await expectSqlState(decide(w.b, vice, id, 'rejected'), '23514', 'credit_requests_decider_check');
   });
@@ -733,6 +836,93 @@ describe('credit_ledger: the approved-return path', () => {
     await row(w.appointmentId, consume!, id);
     // the same member, the same request, another appointment: the owner is not guarded, the unique index is
     await expectSqlState(row(second, consume2!, id), '23505', 'credit_ledger_request_member_key');
+  });
+});
+
+describe('credit_ledger: a couples session', () => {
+  /** A cancelled couples session of a linked pair (member_id = member_a), one consume per partner, credit kept. */
+  async function couplesSession(w: World) {
+    const A = await seedMember(w.b);
+    const B = await seedMember(w.b);
+    await assignTrainer(w.b, A.memberId, w.trainer.staffId!);
+    await assignTrainer(w.b, B.memberId, w.trainer.staffId!);
+    const c = await linkCouple(w.b, A.memberId, B.memberId);
+    const packages = await seedCouplesPackage(w.b, c.memberA, c.memberB, { count: 3 });
+    const typeId = await seedType(w.b, 'couples_session', 60);
+    const operationId = await seedOperation(w.b);
+    const id = randomUUID();
+    await owner.begin(async (tx) => {
+      await tx`
+        insert into app.appointments
+          (id, organization_id, branch_id, member_id, partner_member_id, couple_id, provider_staff_id,
+           provider_profile_id, appointment_type_id, kind, starts_at, ends_at, availability_period_id,
+           type_name_he_snapshot, type_name_en_snapshot, color_snapshot, duration_minutes, created_by_account_id,
+           created_by_staff_id, created_by_role)
+        select ${id}, ${w.b.orgId}, ${w.b.branchId}, ${c.memberA}, ${c.memberB}, ${c.coupleId}, ${w.trainer.staffId!},
+               ${w.trainer.profileId}, t.id, t.kind, '2027-01-03T18:00:00+02:00'::timestamptz,
+               '2027-01-03T19:00:00+02:00'::timestamptz, ${w.periodId}, t.name_he, t.name_en, t.color, 60,
+               ${w.trainer.accountId}, ${w.trainer.staffId!}, 'trainer'
+          from app.appointment_types t where t.id = ${typeId}`;
+      for (const m of [c.memberA, c.memberB]) {
+        await tx`update app.workout_packages set used = used + 1 where id = ${packages[m]!}`;
+        await tx`
+          insert into app.credit_ledger
+            (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reason,
+             actor_staff_id, actor_role, operation_id)
+          values (${w.b.orgId}, ${w.b.branchId}, ${m}, ${packages[m]!}, ${id}, 'consume', -1, 'booking',
+                  ${w.trainer.staffId!}, 'trainer', ${operationId})`;
+      }
+    });
+    await owner`
+      update app.appointments
+         set status = 'cancelled', cancelled_at = now(), cancel_reason = 'x', cancel_return_credit = false
+       where id = ${id}`;
+    return { ...c, appointmentId: id, packages };
+  }
+
+  it('one request covers both partners: it is accepted for the session, and a return commits for each partner', async () => {
+    const w = await world();
+    const s = await couplesSession(w);
+    const manager = await staffOf(w.b, 'manager');
+    const operationId = await seedOperation(w.b);
+    const spec = (over: Partial<ReqSpec> = {}): ReqSpec => ({
+      memberId: s.memberA,
+      coupleId: s.coupleId,
+      appointmentId: s.appointmentId,
+      requestedBy: w.trainer.staffId!,
+      requestedRole: 'trainer',
+      ...over,
+    });
+    // the request names the session's member, its couple and the appointment, all three
+    await expectRule(dry(w.b, w.trainer, (tx) => insertRequest(tx, w.b, spec({ coupleId: null }))), 'INVALID_REQUEST');
+    await expectRule(dry(w.b, w.trainer, (tx) => insertRequest(tx, w.b, spec({ memberId: s.memberB }))), 'INVALID_REQUEST');
+    const id = await asApi(ctxOf(w.b, w.trainer), (tx) => insertRequest(tx, w.b, spec()));
+
+    await asApi(ctxOf(w.b, manager), async (tx) => {
+      await tx`
+        update app.credit_requests set state = 'approved', decided_by_staff_id = ${manager.staffId!},
+               decided_role = 'manager', decided_at = now() where id = ${id}`;
+      for (const m of [s.memberA, s.memberB]) {
+        const [consume] = await tx`
+          select id from app.credit_ledger where appointment_id = ${s.appointmentId} and member_id = ${m}
+             and entry_kind = 'consume'`;
+        await tx`update app.workout_packages set used = used - 1 where id = ${s.packages[m]!}`;
+        await tx`
+          insert into app.credit_ledger
+            (organization_id, branch_id, member_id, package_id, appointment_id, entry_kind, delta, reverses_entry_id,
+             reason, actor_user_id, actor_staff_id, actor_role, operation_id, credit_request_id)
+          values (${w.b.orgId}, ${w.b.branchId}, ${m}, ${s.packages[m]!}, ${s.appointmentId}, 'return', 1,
+                  ${consume!['id'] as string}, 'no charge', ${manager.accountId}, ${manager.staffId!}, 'manager',
+                  ${operationId}, ${id})`;
+      }
+    });
+    const rows = await owner`
+      select member_id::text as m from app.credit_ledger where credit_request_id = ${id} order by 1`;
+    expect(rows.map((r) => r['m'])).toEqual([s.memberA, s.memberB].sort());
+    for (const m of [s.memberA, s.memberB]) {
+      const [p] = await owner`select used from app.workout_packages where id = ${s.packages[m]!}`;
+      expect(p!['used']).toBe(0);
+    }
   });
 });
 

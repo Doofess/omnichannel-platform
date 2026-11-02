@@ -83,6 +83,8 @@ CREATE INDEX credit_requests_decided_by_idx ON app.credit_requests (organization
   WHERE decided_by_staff_id IS NOT NULL;
 CREATE INDEX credit_requests_sale_idx ON app.credit_requests (organization_id, branch_id, sale_id)
   WHERE sale_id IS NOT NULL;
+-- one sale approves one request
+CREATE UNIQUE INDEX credit_requests_sale_key ON app.credit_requests (sale_id) WHERE sale_id IS NOT NULL;
 CREATE INDEX credit_requests_open_idx ON app.credit_requests (organization_id, branch_id, created_at, id)
   WHERE state = 'open';
 -- one open no-charge request per cancelled appointment
@@ -156,6 +158,16 @@ DECLARE
   v_problem text;
 BEGIN
   IF current_user = 'app_api' AND session_user <> 'app_operator' THEN
+    -- A caller whom the insert policy will refuse learns nothing from the row checks below (no oracle on the
+    -- appointment's state): leave the refusal to the policy, which runs after this trigger.
+    IF NEW.organization_id IS DISTINCT FROM app.ctx_org() OR NEW.branch_id IS DISTINCT FROM app.ctx_branch()
+       OR NOT COALESCE(
+            CASE NEW.kind
+              WHEN 'no_charge_cancel' THEN app.actor_can('credits.request_no_charge')
+              WHEN 'free_workout' THEN app.actor_can('credits.request_free_workout')
+            END, false) THEN
+      RETURN NEW;
+    END IF;
     v_problem := app.credit_request_problem(
       NEW.organization_id, NEW.branch_id, NEW.kind, NEW.member_id, NEW.couple_id, NEW.appointment_id);
     IF v_problem IS NOT NULL THEN
@@ -167,6 +179,25 @@ END
 $$;
 CREATE TRIGGER credit_requests_insert_guard BEFORE INSERT ON app.credit_requests
   FOR EACH ROW EXECUTE FUNCTION app.guard_credit_request_insert();
+
+-- The sale an approval points at must be the free workout that approval grants: a free-workout sale of this branch,
+-- of this kind, for this member (personal) or this couple (couples), sold by the staff member who decides. Definer: the
+-- decider's own policy on package_sales may hide the row.
+CREATE FUNCTION app.credit_request_sale_fits(
+  p_org uuid, p_branch uuid, p_sale uuid, p_workout_kind text, p_member uuid, p_couple uuid, p_seller uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM app.package_sales s
+     WHERE s.organization_id = p_org AND s.branch_id = p_branch AND s.id = p_sale
+       AND s.source = 'free_workout' AND s.kind = p_workout_kind AND s.sold_by_staff_id = p_seller
+       AND ((p_workout_kind = 'personal' AND s.member_id = p_member AND s.couple_id IS NULL)
+            OR (p_workout_kind = 'couples' AND s.couple_id = p_couple)))
+$$;
+REVOKE ALL ON FUNCTION app.credit_request_sale_fits(uuid, uuid, uuid, text, uuid, uuid, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.credit_request_sale_fits(uuid, uuid, uuid, text, uuid, uuid, uuid) TO app_api;
 
 -- Through the API only a decision changes a request (state, decider, note, decided_at, and for an approved free
 -- workout the sale and the expiry the package was granted with); everything the requester wrote stays as filed.
@@ -194,6 +225,12 @@ BEGIN
             OR NEW.expires_on IS DISTINCT FROM OLD.expires_on
             OR NEW.decision_note IS DISTINCT FROM OLD.decision_note) THEN
       RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'FORBIDDEN';
+    END IF;
+    IF NEW.kind = 'free_workout' AND NEW.state = 'approved' AND NEW.sale_id IS NOT NULL
+       AND NOT app.credit_request_sale_fits(
+             NEW.organization_id, NEW.branch_id, NEW.sale_id, NEW.workout_kind, NEW.member_id, NEW.couple_id,
+             NEW.decided_by_staff_id) THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'INVALID_REQUEST';
     END IF;
   END IF;
   RETURN NEW;

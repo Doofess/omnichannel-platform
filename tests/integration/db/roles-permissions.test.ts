@@ -113,7 +113,7 @@ const ALLOWED: Record<string, string> = {
   'policy:consultant_assignments.consultant_assignments_select': 'relational arms for member, trainer, consultant and receptionist; the manager family goes through role_in_manager_family and actor_can',
   'policy:consultant_assignments.consultant_assignments_update': 'relational arms for member, trainer, consultant and receptionist; the manager family goes through role_in_manager_family and actor_can',
   'policy:couple_link_requests.couple_link_requests_select': 'relational arms for member, trainer, consultant and receptionist; the manager family goes through role_in_manager_family and actor_can',
-  'policy:credit_ledger.credit_ledger_insert': 'relational arms for consultant, receptionist and trainer plus the credits.cancel_no_charge block for the manager family',
+  'policy:credit_ledger.credit_ledger_insert': 'relational arms for consultant, receptionist and trainer plus the credits.cancel_no_charge block on a trainer or couples session return, for every role',
   'policy:credit_ledger.credit_ledger_select': 'receptionist sees counselling entries and packages only',
   'policy:credit_overrides.credit_overrides_update': 'coarse manager-family check (spec §3)',
   'policy:customers.customers_update': 'excludes trainers only; the activity, expiry, admission and couple fields are guarded by guard_member_admin_update',
