@@ -1051,3 +1051,102 @@ describe('credit_ledger: policy changes', () => {
     );
   });
 });
+
+/**
+ * Plan 32, Task 2b (hardening from the Task 2 review): the definer helpers answer only for rows of the caller's own
+ * org and branch and only to a staff actor; a withdrawal needs the requested role; a request keeps its id.
+ */
+describe('credit_requests: hardening', () => {
+  type Q = (tx: Tx) => Promise<unknown>;
+
+  it('the three definer helpers answer alike for an out-of-scope caller, whether the rows exist or not', async () => {
+    const w = await world();
+    const manager = await staffOf(w.b, 'manager');
+    const requestId = await openNoCharge(w, { state: 'approved', decidedBy: manager.staffId!, decidedRole: 'manager' });
+    const saleId = await freeSale(w.b, w.memberId, { soldBy: manager.staffId! });
+
+    const problem = (b: Branch, appointmentId: string, memberId: string): Q => (tx) =>
+      tx`select app.credit_request_problem(${b.orgId}, ${b.branchId}, 'no_charge_cancel', ${memberId}, null,
+                                           ${appointmentId}) as v`.then((r) => r[0]!['v']);
+    const fits = (b: Branch, sale: string, memberId: string): Q => (tx) =>
+      tx`select app.credit_request_sale_fits(${b.orgId}, ${b.branchId}, ${sale}, 'personal', ${memberId}, null,
+                                             ${manager.staffId!}) as v`.then((r) => r[0]!['v']);
+    const returnAllowed = (b: Branch, request: string, appointmentId: string, memberId: string): Q => (tx) =>
+      tx`select app.ledger_request_return_allowed(${request}, ${appointmentId}, ${memberId}) as v`.then(
+        (r) => r[0]!['v'],
+      );
+
+    // in scope, a staff actor: the real answers
+    expect(await dry(w.b, w.trainer, problem(w.b, w.appointmentId, w.memberId))).toBeNull();
+    expect(await dry(w.b, manager, fits(w.b, saleId, w.memberId))).toBe(true);
+    expect(await dry(w.b, manager, returnAllowed(w.b, requestId, w.appointmentId, w.memberId))).toBe(true);
+
+    const otherOrg = await seedBranch();
+    const otherBranch = await seedBranchIn(w.b.orgId);
+    const callers: [string, Branch, Actor][] = [
+      ['a member of the branch', w.b, await seedMemberActor(w.b)],
+      ['staff of another org', otherOrg, await staffOf(otherOrg, 'manager')],
+      ['staff of another branch', otherBranch, await staffOf(otherBranch, 'manager')],
+    ];
+    for (const [label, b, actor] of callers) {
+      // the ids are the real ones of the world's branch; the context is the caller's
+      const asIn = (fn: (b: Branch) => Q): Promise<unknown> => dry(b, actor, fn(w.b));
+      const real = [
+        await asIn((x) => problem(x, w.appointmentId, w.memberId)),
+        await asIn((x) => fits(x, saleId, w.memberId)),
+        await asIn((x) => returnAllowed(x, requestId, w.appointmentId, w.memberId)),
+      ];
+      const missing = [
+        await asIn((x) => problem(x, randomUUID(), randomUUID())),
+        await asIn((x) => fits(x, randomUUID(), randomUUID())),
+        await asIn((x) => returnAllowed(x, randomUUID(), randomUUID(), randomUUID())),
+      ];
+      expect(real, label).toEqual(['INVALID_REQUEST', false, false]);
+      expect(missing, label).toEqual(real);
+      // the caller's own branch ids, but the context belongs to another branch (rows exist, scope differs)
+      const mismatched = await dry(b, actor, problem(w.b, w.appointmentId, w.memberId));
+      expect(mismatched, label).toBe('INVALID_REQUEST');
+    }
+  });
+
+  it('a requester who lost the trainer grant but holds consultant cannot withdraw as consultant', async () => {
+    const w = await world();
+    const id = await openNoCharge(w);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${w.b.orgId}, ${w.b.branchId}, ${w.trainer.staffId!}, 'consultant', true, true)`;
+    // the consultant role also holds the request permission, so only the requested role can refuse this
+    await owner`update app.staff_role_grants set revoked_at = now() where staff_id = ${w.trainer.staffId!} and role = 'trainer'`;
+    await expectSqlState(withdraw(w.b, { ...w.trainer, role: 'consultant' }, id), '42501');
+    const [row] = await owner`select state from app.credit_requests where id = ${id}`;
+    expect(row!['state']).toBe('open');
+  });
+
+  it('a requester who holds both roles still withdraws as the role they filed in', async () => {
+    const w = await world();
+    const id = await openNoCharge(w);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${w.b.orgId}, ${w.b.branchId}, ${w.trainer.staffId!}, 'consultant', true, true)`;
+    const rows = await withdraw(w.b, w.trainer, id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ state: 'withdrawn' });
+  });
+
+  it('an open request keeps its id', async () => {
+    const w = await world();
+    const id = await openNoCharge(w);
+    await expectRule(
+      asApi(ctxOf(w.b, w.trainer), (tx) => tx`update app.credit_requests set id = ${randomUUID()} where id = ${id}`),
+      'FORBIDDEN',
+    );
+    const manager = await staffOf(w.b, 'manager');
+    await expectRule(
+      asApi(ctxOf(w.b, manager), (tx) =>
+        tx`update app.credit_requests set id = ${randomUUID()}, state = 'rejected', decided_by_staff_id = ${manager.staffId!},
+                  decided_role = 'manager', decided_at = now() where id = ${id}`,
+      ),
+      'FORBIDDEN',
+    );
+  });
+});
