@@ -1782,6 +1782,11 @@
       "path": "docs/superpowers/plans/2026-11-03-couples-direct-link.md",
       "bytes": 31542,
       "sha256": "1409a82b75c167e187c9bb6d595b09113a433882a32f43b59f8669d0135fcebe"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-03-requests-free-workouts-ui.md",
+      "bytes": 49853,
+      "sha256": "26fb51e34b1fb8c528b63362dd9c68e5f6708cf4c28686f351d97926d08f8355"
     }
   ]
 }
