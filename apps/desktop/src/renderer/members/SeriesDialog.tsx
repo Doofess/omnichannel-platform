@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type Ref } from 'react';
 import type { AppointmentType, ChangeSeriesBody, CreateSeriesBody, Member, SeriesWriteResult, StandingSeries, StopSeriesBody } from '@omni/api-contract';
 import { clampMinutes, gridTimes, MAX_MINUTES, MIN_MINUTES, STEP_MINUTES } from '@omni/client-core';
+import type { StaffPowers } from '@omni/client-core/staff';
 import type { StringKey } from '@omni/strings';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -25,12 +26,14 @@ type Booked = 'keep' | 'cancel';
  * A manager always gives a reason. Cancelling booked sessions without being able to return the workouts files one
  * no-charge request each, and the API wants the reason for it (D311) from any role without `credits.cancel_no_charge`.
  */
-const needsReason = (role: ActingRole, booked: Booked | null, noChargeCancel: boolean | undefined): boolean =>
-  role === 'manager' || (booked === 'cancel' && !noChargeCancel);
+const needsReason = (staff: StaffPowers, booked: Booked | null, noChargeCancel: boolean | undefined): boolean =>
+  staff.managesAvailability || (booked === 'cancel' && !noChargeCancel);
 
 type Common = {
   branchId: string;
   role: ActingRole;
+  /** The acting role's staff powers: `availability.manage_any` always gives a reason (D335). */
+  staff: StaffPowers;
   /** The acting role may cancel a workout without charge (`credits.cancel_no_charge`). */
   noChargeCancel?: boolean | undefined;
   member: Member;
@@ -72,15 +75,15 @@ function BookedChoice({ value, onChange, disabled }: { value: Booked; onChange: 
   );
 }
 
-/** A manager must give a reason (the contract allows none for a trainer keeping the booked sessions); the line says so, in the viewer's own form. */
+/** A provider-management role (`availability.manage_any`) must give a reason (the contract allows none for a trainer keeping the booked sessions); the line says so, in the viewer's own form. */
 function ReasonField({
-  role,
+  always,
   value,
   onChange,
   missing,
   fieldRef,
 }: {
-  role: ActingRole;
+  always: boolean;
   value: string;
   onChange: (v: string) => void;
   missing: boolean;
@@ -90,7 +93,7 @@ function ReasonField({
   return (
     <>
       <TextArea ref={fieldRef} label={t('appointments.reason')} value={value} onChange={onChange} {...(missing ? { error: t('common.reasonRequired') } : {})} />
-      {role === 'manager' ? <p className="appt-note">{t('standing.managerReason')}</p> : null}
+      {always ? <p className="appt-note">{t('standing.managerReason')}</p> : null}
     </>
   );
 }
@@ -102,7 +105,7 @@ function ReasonField({
  * (D237). The times are Asia/Jerusalem wall time and go out as typed. Mount it only while it is open.
  */
 export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create' | 'change'; series?: StandingSeries | undefined }) {
-  const { branchId, role, noChargeCancel, member, profileId, fresh, onConflict, onDone, onClose } = rest;
+  const { branchId, role, staff, noChargeCancel, member, profileId, fresh, onConflict, onDone, onClose } = rest;
   const { t, lang } = useLocale();
   const failureText = useFailureText();
   const summary = useSummaryLines(member.form_of_address);
@@ -167,7 +170,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
       setRowsError(true);
       return;
     }
-    if (needsReason(role, mode === 'change' ? booked : null, noChargeCancel) && !trimmed) {
+    if (needsReason(staff, mode === 'change' ? booked : null, noChargeCancel) && !trimmed) {
       setReasonMissing(true);
       reasonRef.current?.focus();
       return;
@@ -268,7 +271,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
 
         {mode === 'change' ? <BookedChoice value={booked} onChange={setBooked} disabled={pending} /> : null}
         <ReasonField
-          role={role}
+          always={staff.managesAvailability}
           value={reason}
           onChange={(v) => {
             setReason(v);
@@ -287,7 +290,7 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
  * manager gives a reason. The press is the confirmation. Mount it only while it is open.
  */
 export function StopSeriesDialog({ series, ...rest }: Common & { series: StandingSeries }) {
-  const { branchId, role, noChargeCancel, member, profileId, fresh, onConflict, onDone, onClose } = rest;
+  const { branchId, role, staff, noChargeCancel, member, profileId, fresh, onConflict, onDone, onClose } = rest;
   const { t } = useLocale();
   const failureText = useFailureText();
   const summary = useSummaryLines(member.form_of_address);
@@ -312,7 +315,7 @@ export function StopSeriesDialog({ series, ...rest }: Common & { series: Standin
   const trimmed = reason.trim();
   const confirm = async () => {
     if (!fresh) return;
-    if (needsReason(role, booked, noChargeCancel) && !trimmed) {
+    if (needsReason(staff, booked, noChargeCancel) && !trimmed) {
       setReasonMissing(true);
       reasonRef.current?.focus();
       return;
@@ -347,7 +350,7 @@ export function StopSeriesDialog({ series, ...rest }: Common & { series: Standin
         <p className="appt-lead">{member.display_name}</p>
         <BookedChoice value={booked} onChange={setBooked} disabled={pending} />
         <ReasonField
-          role={role}
+          always={staff.managesAvailability}
           value={reason}
           onChange={(v) => {
             setReason(v);

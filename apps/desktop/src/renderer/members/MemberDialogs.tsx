@@ -2,6 +2,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect } from 'react';
 import type { Member, Package, StandingSeries } from '@omni/api-contract';
 import type { RequestPowers } from '@omni/client-core/requests';
+import type { StaffPowers } from '@omni/client-core/staff';
 import { useLocale } from '../app/Providers';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { ConsultantDialog } from '../appointments/ConsultantDialog';
@@ -32,6 +33,8 @@ export type MemberDialogsProps = {
   action: MemberAction | null;
   branchId: string;
   role: ActingRole;
+  /** The acting role's staff powers (D335): every gate here is a permission, not a role name. */
+  staff: StaffPowers;
   /** The acting role may cancel a workout without charge; without it a series' cancel of booked sessions needs a reason (D311). */
   noChargeCancel?: boolean | undefined;
   /** The acting role has `members.couples`: it links and unlinks couples and may choose a couples sale (D323). */
@@ -58,7 +61,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   // A sale or a free workout changes the purchase totals the page shows. The client is optional: a tree without one has no totals.
@@ -70,12 +73,12 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCoupl
     purchasesChanged();
     success(title, lines);
   };
-  // The role checks repeat the page's: trainer reassignment is for consultants and managers; couple changes and personal sales follow the role's permissions (D323).
-  const mayReassign = role === 'consultant' || role === 'manager';
+  // The checks repeat the page's, all by permission (D335): trainer reassignment, counselling sales, expiry, consultants; couple changes and personal sales follow the role's permissions (D323).
+  const mayReassign = staff.reassignsTrainer;
   // Defence in depth: the page offers a personal package to roles with `packages.sell` only (a receptionist adds counselling).
-  const mayAdd = action?.kind === 'addPackage' && (action.packageKind === 'counselling' ? role !== 'trainer' : maySell);
-  // Standing times are for a manager and the member's own trainer (D188); `profileId` is only set for them.
-  const mayStand = profileId !== null && (role === 'manager' || role === 'trainer');
+  const mayAdd = action?.kind === 'addPackage' && (action.packageKind === 'counselling' ? staff.sellsCounselling : maySell);
+  // Standing times are for `standing.manage_any` and the member's own trainer (D188); `profileId` is only set for them.
+  const mayStand = profileId !== null;
   // The series as the page has it now, so a press after a VERSION_CONFLICT sends the new version. One that is no longer
   // in the list (or no longer active) is gone: the dialog closes itself.
   const current = (s: StandingSeries): StandingSeries => (standingSeries ? (standingSeries.find((x) => x.id === s.id) ?? { ...s, state: 'stopped' }) : s);
@@ -90,6 +93,7 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCoupl
   const standingProps = {
     branchId,
     role,
+    staff,
     noChargeCancel,
     member,
     profileId: profileId ?? '',
@@ -116,7 +120,7 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCoupl
         }}
         onClose={close}
       />
-      {action?.kind === 'extendExpiry' && role === 'manager' && livePkg ? (
+      {action?.kind === 'extendExpiry' && staff.extendsExpiry && livePkg ? (
         <ExtendExpiryDialog
           open
           branchId={branchId}
@@ -142,7 +146,7 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCoupl
           onClose={close}
         />
       ) : null}
-      {action?.kind === 'consultant' && role !== 'trainer' ? (
+      {action?.kind === 'consultant' && staff.handlesConsultants ? (
         <ConsultantAction
           branchId={branchId}
           role={role}

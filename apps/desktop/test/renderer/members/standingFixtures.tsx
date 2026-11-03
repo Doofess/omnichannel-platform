@@ -42,7 +42,7 @@ export const series = (id: string, over: Partial<StandingSeries> = {}): Standing
     ...over,
   }) as StandingSeries;
 
-export type Role = 'manager' | 'receptionist' | 'consultant' | 'trainer';
+export type Role = 'manager' | 'receptionist' | 'consultant' | 'trainer' | 'vice_manager' | 'fitness_manager';
 
 export function mountStanding(
   role: Role,

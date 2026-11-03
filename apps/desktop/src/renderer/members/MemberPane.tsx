@@ -71,7 +71,7 @@ export function MemberPane({
   useEffect(() => {
     if (member) onMember?.(member);
   }, [member, onMember]);
-  const standing = useStanding(branchId, role, ownStaffId, member);
+  const standing = useStanding(branchId, role, ownStaffId, member, staff);
   const upcoming = useUpcoming(branchId, memberId, role, member);
   const { success } = useFeedback();
   const whenLines = useWhenLines();
@@ -95,13 +95,13 @@ export function MemberPane({
     );
   }
 
-  const canReassign = role === 'consultant' || role === 'manager';
-  const canSeeConsultant = role === 'receptionist' || canReassign;
+  const canReassign = staff.reassignsTrainer;
+  const canSeeConsultant = staff.handlesConsultants;
   const trainer = member.assigned_trainer;
   const consultant = member.assigned_consultant;
   const credits = { personal: member.credit, couples: member.couples_credit, counselling: member.counselling_credit };
   const shown = KINDS.filter((k) => credits[k] !== null);
-  const canAdd = (k: Kind) => (k === 'counselling' ? role !== 'trainer' : k === 'personal' && maySell === true);
+  const canAdd = (k: Kind) => (k === 'counselling' ? staff.sellsCounselling : k === 'personal' && maySell === true);
   const ask = (a: MemberAction) => () => setAction(a);
 
   const formKey = { masculine: 'account.form.masculine', feminine: 'account.form.feminine', prefer_not_to_say: 'account.form.preferNotToSay' } as const;
@@ -152,7 +152,7 @@ export function MemberPane({
                         : t('packages.rowNoExpiry', { used: p.used, count: p.count })}
                     </span>
                     {p.expired_now ? <span className="mp-expired">{t('packages.expiredTag')}</span> : null}
-                    {role === 'manager' && p.expires_on ? (
+                    {staff.extendsExpiry && p.expires_on ? (
                       <Button onClick={ask({ kind: 'extendExpiry', pkg: p })}>{t('packages.extend')}</Button>
                     ) : null}
                   </div>
@@ -245,6 +245,7 @@ export function MemberPane({
         action={action}
         branchId={branchId}
         role={role}
+        staff={staff}
         noChargeCancel={noChargeCancel}
         mayCouples={mayCouples}
         maySell={maySell}
