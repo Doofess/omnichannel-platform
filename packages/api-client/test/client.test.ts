@@ -789,4 +789,66 @@ describe('appointment action client (plan 19)', () => {
     expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/members/m1/trainer-assignments');
     expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
   });
+  describe('credit requests and free workouts (plan 34)', () => {
+    const req = {
+      id: 'r1', kind: 'free_workout', state: 'open', member: { member_id: ID, display_name: 'M' }, partner: null, workout_kind: 'personal',
+      appointment: null, reason: 'x', requested_by: { staff_id: ID, display_name: 'S' }, requested_role: 'trainer', decided_by: null,
+      decision_note: null, created_at: '2026-11-01T08:00:00Z', decided_at: null, sale_id: null, version: 1,
+    };
+    const path = (c: Recorded) => new URL(c.url).pathname + new URL(c.url).search;
+
+    it('creditRequests unwraps the list and sends state and role', async () => {
+      const { client, calls } = setup(() => wrap({ requests: [req] }));
+      const out = await client.creditRequests('b1', 'manager', { state: 'approved' });
+      expect(out).toHaveLength(1);
+      expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['GET', '/api/v1/branches/b1/credit-requests?state=approved']);
+      expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+    });
+
+    it('creditRequest reads one row', async () => {
+      const { client, calls } = setup(() => wrap(req));
+      expect((await client.creditRequest('b1', 'r1', 'manager')).id).toBe('r1');
+      expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['GET', '/api/v1/branches/b1/credit-requests/r1']);
+      expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+    });
+
+    it('approve, reject and withdraw POST their body with a key and the role', async () => {
+      const { client, calls } = setup(() => wrap(req));
+      await client.approveCreditRequest('b1', 'r1', { expected_version: 1, note: 'ok' }, 'manager', { idempotencyKey: 'k1' });
+      await client.rejectCreditRequest('b1', 'r1', { expected_version: 1, note: 'no' }, 'manager', { idempotencyKey: 'k2' });
+      await client.withdrawCreditRequest('b1', 'r1', { expected_version: 1 }, 'trainer', { idempotencyKey: 'k3' });
+      expect(calls.map((c) => [c.init.method, path(c)])).toEqual([
+        ['POST', '/api/v1/branches/b1/credit-requests/r1/approve'],
+        ['POST', '/api/v1/branches/b1/credit-requests/r1/reject'],
+        ['POST', '/api/v1/branches/b1/credit-requests/r1/withdraw'],
+      ]);
+      expect(calls.map((c) => JSON.parse(c.init.body as string))).toEqual([
+        { expected_version: 1, note: 'ok' }, { expected_version: 1, note: 'no' }, { expected_version: 1 },
+      ]);
+      expect(calls.map((c) => headers(c).get('idempotency-key'))).toEqual(['k1', 'k2', 'k3']);
+      expect(calls.map((c) => headers(c).get('x-acting-role'))).toEqual(['manager', 'manager', 'trainer']);
+    });
+
+    it('requestFreeWorkout POSTs the request', async () => {
+      const { client, calls } = setup(() => wrap(req, 201));
+      await client.requestFreeWorkout('b1', 'm1', { kind: 'personal', reason: 'why' }, 'receptionist', { idempotencyKey: 'k' });
+      expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['POST', '/api/v1/branches/b1/members/m1/free-workout-requests']);
+      expect(JSON.parse(calls[0]!.init.body as string)).toEqual({ kind: 'personal', reason: 'why' });
+      expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
+      expect(headers(calls[0]!).get('x-acting-role')).toBe('receptionist');
+    });
+
+    it('giveFreeWorkout POSTs and returns the package result', async () => {
+      const pkg = {
+        id: ID, member_id: ID, count: 1, used: 0, remaining: 1, expires_on: null, expired_now: false, price_per_workout_minor: null,
+        kind: 'personal', couple_purchase_id: null, purchased_at: null, version: 1,
+      };
+      const { client, calls } = setup(() => wrap({ package: pkg, member: memberCard }, 201));
+      const out = await client.giveFreeWorkout('b1', 'm1', { kind: 'personal', reason: 'r', expected_member_version: 1 }, 'manager', { idempotencyKey: 'k' });
+      expect('package' in out && out.package.id).toBe(ID);
+      expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['POST', '/api/v1/branches/b1/members/m1/free-workouts']);
+      expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
+      expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+    });
+  });
 });

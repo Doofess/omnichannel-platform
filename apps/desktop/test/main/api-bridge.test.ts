@@ -13,6 +13,13 @@ describe('api bridge', () => {
     expect(me).not.toHaveBeenCalled();
   });
 
+  it('the plan 34 request methods are allowlisted', async () => {
+    const creditRequests = vi.fn(async () => []);
+    const bridge = createApiBridge(() => ({ creditRequests }));
+    expect(await bridge.call('creditRequests', ['b1', 'manager', { state: 'open' }])).toEqual({ ok: true, data: [] });
+    expect(creditRequests).toHaveBeenCalledWith('b1', 'manager', { state: 'open' });
+  });
+
   it('args must be an array', async () => {
     const me = vi.fn();
     const bridge = createApiBridge(() => ({ me }));
