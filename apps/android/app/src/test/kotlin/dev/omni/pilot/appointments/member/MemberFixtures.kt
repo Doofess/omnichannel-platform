@@ -24,6 +24,16 @@ object MemberFixtures {
     fun meFor(role: ActingRole): Me =
         if (role == ActingRole.consultant || role == ActingRole.manager) meAllowing(role, "members.couples", "packages.sell") else me
 
+    /** [me] where [role] holds the appointment permissions of ROLE_PERMISSIONS (manage_workouts, manage_consultant_meetings). */
+    fun meStaff(role: ActingRole): Me {
+        val family = setOf(ActingRole.manager, ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin)
+        val perms = buildList {
+            if (role in family) add("appointments.manage_workouts")
+            if (role in family || role == ActingRole.receptionist) add("appointments.manage_consultant_meetings")
+        }
+        return meAllowing(role, *perms.toTypedArray())
+    }
+
     fun acting(fake: FakeApi) = ActingContext(fake.api, "b1", ActingRole.member, me)
 
     /** A Sunday; the week of 2026-11-01 is Jerusalem winter time (UTC+2). */

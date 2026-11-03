@@ -62,7 +62,7 @@ class HandoffScreenTest {
         """{"id":"$id","display_name":"$name","provider_profiles":[{"id":"pp-$id","branch_id":"b1","kind":"trainer","enabled":true}]}"""
 
     private fun vm() = MoveViewModel(
-        fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", MoveMode.Handoff,
+        fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), "a1", MoveMode.Handoff,
         today = { LocalDate.of(2026, 11, 1) },
     )
 
@@ -114,7 +114,7 @@ class HandoffScreenTest {
         fake.on("GET", PATH, Answer.ok(appt(version = 3, actions = actions)))
         Feedback.clear()
         val detail = AppointmentDetailViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1",
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), "a1",
             external = { false }, scope = CoroutineScope(Dispatchers.Unconfined),
         )
         // The real path: the detail opens the hand-off page, which pops itself once done, and the note shows over the detail.

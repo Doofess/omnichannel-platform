@@ -86,14 +86,24 @@ fun meJson(
     form: String? = null,
     language: String = "he",
     memberId: String? = null,
+    /** Give each staff role its appointment permissions (ROLE_PERMISSIONS of roles.ts) in `role_permissions`. */
+    appointmentGrants: Boolean = false,
 ): String {
     val formJson = if (form == null) "" else ""","form_of_address":"$form""""
     val admissionJson = if (admission == null) "" else ""","admission":"$admission""""
     val memberJson = if (memberId == null) "" else ""","member_id":"$memberId""""
     val staffJson = staff.joinToString(",") { "\"$it\"" }
+    val family = setOf("manager", "vice_manager", "fitness_manager", "area_manager", "chain_admin")
+    val grantsJson = if (!appointmentGrants) "" else staff.joinToString(",", prefix = ""","role_permissions":[""", postfix = "]") { r ->
+        val perms = buildList {
+            if (r in family) add("appointments.manage_workouts")
+            if (r in family || r == "receptionist") add("appointments.manage_consultant_meetings")
+        }
+        """{"role":"$r","permissions":[${perms.joinToString(",") { "\"$it\"" }}]}"""
+    }
     return """{"account_id":"a1","account_version":$version,"language":"$language"$formJson,""" +
         """"profile_completion_required":$profileRequired,"phone_verification_required":$phoneRequired,""" +
         """"verified_phone_e164":"+972501234567","desk_verification":${desk ?: "null"},""" +
-        """"branches":[{"branch_id":"$branch"$admissionJson$memberJson,"staff_roles":[$staffJson]}],""" +
+        """"branches":[{"branch_id":"$branch"$admissionJson$memberJson,"staff_roles":[$staffJson]$grantsJson}],""" +
         """"capabilities":[],"passkey_enrollment_available":false}"""
 }

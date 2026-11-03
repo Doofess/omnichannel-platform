@@ -206,10 +206,10 @@ class StaffCalendarViewModel(
         shownAvailability = null
         listKey = null
         _state.update { s ->
-            val kind = providerKindFor(acting.role, provider, ownStaffId)
+            val kind = providerKindFor(acting.role, acting.staff, provider, ownStaffId)
             s.copy(
                 provider = provider,
-                bookable = if (provider == null) emptyList() else typesForRole(s.types, acting.role, kind, couples = false),
+                bookable = if (provider == null) emptyList() else typesForRole(s.types, acting.role, acting.staff, kind, couples = false),
                 appts = emptyList(), free = emptyList(), offered = emptyList(), list = ListState(),
             )
         }
@@ -225,9 +225,9 @@ class StaffCalendarViewModel(
             val all = if (locked) {
                 ownStaffId?.let { listOf(standInProvider(it, acting.branchId, acting.ownName().orEmpty())) }.orEmpty()
             } else {
-                api.providers(acting.branchId, acting.role, kind = if (acting.role == ActingRole.receptionist) "consultant" else null)
+                api.providers(acting.branchId, acting.role, kind = if (acting.staff.meetingsOnly) "consultant" else null)
             }
-            val choices = providerChoices(acting.role, all, ownStaffId, acting.branchId)
+            val choices = providerChoices(acting.role, acting.staff, all, ownStaffId, acting.branchId)
             val storedId = if (locked) null else prefs.calendarProvider(acting.role).first()
             val chosen = if (locked) {
                 choices.firstOrNull()

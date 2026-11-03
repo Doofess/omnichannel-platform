@@ -1,6 +1,7 @@
 package dev.omni.pilot.home
 
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.AppointmentQuery
 import dev.omni.pilot.api.appointments
@@ -38,7 +39,7 @@ class HomeViewModel(
     /** Whether this role has a Sales section, so Home shows its card (by permission, never by role name). */
     val seesSales: Boolean get() = acting.sales.sees
 
-    val showsNext: Boolean get() = acting.role == ActingRole.member || isProvider
+    val showsNext: Boolean get() = !acting.role.isStaff() || isProvider
 
     private val isProvider get() = acting.role == ActingRole.trainer || acting.role == ActingRole.consultant
 

@@ -1,6 +1,7 @@
 package dev.omni.pilot.inbox
 
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
@@ -42,7 +43,7 @@ class InboxDetailViewModel(
     val state: StateFlow<InboxDetailState> = _state.asStateFlow()
 
     /** True for the member role. */
-    val isMember: Boolean get() = role == ActingRole.member
+    val isMember: Boolean get() = !role.isStaff()
 
     private val mutex = Mutex()
     private var markAttempted = false

@@ -66,7 +66,7 @@ class HandoffViewModelTest {
 
     private fun vm(keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator()) =
         MoveViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), "a1", MoveMode.Handoff,
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), "a1", MoveMode.Handoff,
             newKey = { keys.next() }, today = { today },
         )
 

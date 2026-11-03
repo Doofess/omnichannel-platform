@@ -87,7 +87,7 @@ class AppointmentsNavigationTest {
         val fake = e.fake
         val today = JerusalemTime.today()
         fun at(h: Int, m: Int) = ZonedDateTime.of(today, LocalTime.of(h, m), JerusalemTime.ZONE).toInstant().toString()
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"))))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"), appointmentGrants = true)))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
         fake.on("GET", "/branches/b1/calendar", page(emptyList()))
@@ -148,7 +148,7 @@ class AppointmentsNavigationTest {
         val fake = e.fake
         val today = JerusalemTime.today()
         fun at(h: Int, m: Int) = ZonedDateTime.of(today, LocalTime.of(h, m), JerusalemTime.ZONE).toInstant().toString()
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"))))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"), appointmentGrants = true)))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
         val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
@@ -186,7 +186,7 @@ class AppointmentsNavigationTest {
         val fake = e.fake
         val booked = AtomicBoolean(false)
         val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"))))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"), appointmentGrants = true)))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
         fake.on("GET", "/branches/b1/calendar") { if (booked.get()) page(listOf(appt)) else page(emptyList()) }
@@ -228,7 +228,7 @@ class AppointmentsNavigationTest {
         val fake = e.fake
         val cancelled = AtomicBoolean(false)
         val appt = DetailFixtures.appt(actions = """["cancel"]""", startsAt = at(9, 0), endsAt = at(10, 0))
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"))))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager"), appointmentGrants = true)))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
         fake.on("GET", "/branches/b1/calendar") { if (cancelled.get()) page(emptyList()) else page(listOf(appt)) }
@@ -259,7 +259,7 @@ class AppointmentsNavigationTest {
     @Test fun `a role switch with BOOK on the stack sends nothing as the old role`() {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         val fake = e.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager", "trainer"))))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("manager", "trainer"), appointmentGrants = true)))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
@@ -299,7 +299,7 @@ class AppointmentsNavigationTest {
     private fun staffEnv(vararg roles: String): Pair<TestEnv, AppServices> {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         val fake = e.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList())))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList(), appointmentGrants = true)))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))

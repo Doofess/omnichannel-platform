@@ -76,7 +76,7 @@ fun DayTimeline(
     onAppointment: (String) -> Unit,
     onFree: ((FreeWindow) -> Unit)?,
     modifier: Modifier = Modifier,
-    viewer: ActingRole = ActingRole.manager,
+    viewer: ActingRole,
 ) {
     val c = LocalOmniColors.current
     val layout = remember(day, appts, free, pxPerHour) { layoutDay(day, appts, free, START_HOUR, END_HOUR, pxPerHour) }

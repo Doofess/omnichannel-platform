@@ -74,7 +74,7 @@ class TabStackNavigationTest {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
         val fake = e.fake
         val appt = DetailFixtures.appt(actions = """["move"]""", startsAt = at(9, 0), endsAt = at(10, 0))
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList())))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = roles.toList(), appointmentGrants = true)))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s1", "trainer", "Noa"))))
         fake.on("GET", "/branches/b1/appointment-types", page(listOf(StaffFixtures.typeJson("t1", "trainer_session"))))
@@ -327,7 +327,7 @@ class TabStackNavigationTest {
         val s = staff("manager")
         val fake = env!!.fake
         val lang = java.util.concurrent.atomic.AtomicReference("he")
-        fake.on("GET", "/me") { Answer.ok(meJson(admission = "admitted", staff = listOf("manager"), language = lang.get())) }
+        fake.on("GET", "/me") { Answer.ok(meJson(admission = "admitted", staff = listOf("manager"), appointmentGrants = true, language = lang.get())) }
         fake.on("GET", "/branches/b1/me/notifications") { list(notice(if (lang.get() == "he") "שונה" else "Moved", "2026-10-29T10:01:00Z")) }
         fake.on("GET", "/branches/b1/me/notifications/n1") { Answer.ok(notice(if (lang.get() == "he") "שונה" else "Moved", "2026-10-29T10:01:00Z")) }
         tab("inbox")

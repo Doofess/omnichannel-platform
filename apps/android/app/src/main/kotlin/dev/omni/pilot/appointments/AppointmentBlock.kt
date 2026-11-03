@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.Status
 import dev.omni.pilot.calendar.JerusalemTime
@@ -79,7 +80,7 @@ internal fun typeName(lang: Lang, nameHe: String, nameEn: String?): String = if 
 
 /** A member sees who they train with; staff see the member (and a couple's partner). */
 internal fun otherParty(appt: Appointment, viewer: ActingRole): String =
-    if (viewer == ActingRole.member) {
+    if (!viewer.isStaff()) {
         appt.provider.display_name.orEmpty()
     } else {
         listOfNotNull(appt.member.display_name, appt.partner_display_name).filter { it.isNotEmpty() }.joinToString(" + ")

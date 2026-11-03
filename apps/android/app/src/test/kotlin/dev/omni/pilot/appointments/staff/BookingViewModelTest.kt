@@ -97,7 +97,7 @@ class BookingViewModelTest {
         args: BookArgs = BookArgs(),
         keys: Iterator<String> = generateSequence(1) { it + 1 }.map { "key-$it" }.iterator(),
     ) = BookingViewModel(
-        f.api, ActingContext(f.api, "b1", role, MemberFixtures.me), args,
+        f.api, ActingContext(f.api, "b1", role, MemberFixtures.meStaff(role)), args,
         scope = appScope(), newKey = { keys.next() }, today = { today }, debounceMs = 0,
     )
 
@@ -147,7 +147,7 @@ class BookingViewModelTest {
     @Test fun `typing sends one search after the pause`() = runBlocking {
         program()
         val slow = BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(), appScope(), debounceMs = 150,
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), BookArgs(), appScope(), debounceMs = 150,
         )
         slow.load()
         val before = fake.requestsTo("GET", members).size

@@ -58,7 +58,7 @@ class AppointmentDetailViewModelTest {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["move","teleport"]""")))
         val vm = vm()
         vm.load()
-        assertEquals(listOf(DetailAction.Move), loaded(vm).appt.detailActions(ActingRole.receptionist))
+        assertEquals(listOf(DetailAction.Move), loaded(vm).appt.detailActions(ActingRole.receptionist, dev.omni.pilot.staff.rolePowers(ActingRole.receptionist)))
     }
 
     @Test fun `actions keep Expo's order`() = runBlocking {
@@ -67,13 +67,13 @@ class AppointmentDetailViewModelTest {
         vm.load()
         assertEquals(
             listOf(DetailAction.Contact, DetailAction.Reminder, DetailAction.Move, DetailAction.Handoff, DetailAction.Duration, DetailAction.Cancel),
-            loaded(vm).appt.detailActions(ActingRole.manager),
+            loaded(vm).appt.detailActions(ActingRole.manager, dev.omni.pilot.staff.rolePowers(ActingRole.manager)),
         )
     }
 
     @Test fun `detail actions by viewer`() {
         fun actions(role: ActingRole, kind: String = "trainer", allowed: String = """["move","cancel"]""") =
-            OmniJson.json.decodeFromString(dev.omni.pilot.api.model.Appointment.serializer(), appt(actions = allowed, kind = kind)).detailActions(role)
+            OmniJson.json.decodeFromString(dev.omni.pilot.api.model.Appointment.serializer(), appt(actions = allowed, kind = kind)).detailActions(role, dev.omni.pilot.staff.rolePowers(role))
         assertTrue(DetailAction.Handoff in actions(ActingRole.trainer))
         assertTrue(DetailAction.Handoff in actions(ActingRole.manager))
         assertFalse(DetailAction.Handoff in actions(ActingRole.receptionist))
