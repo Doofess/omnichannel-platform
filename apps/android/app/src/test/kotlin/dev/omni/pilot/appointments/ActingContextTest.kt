@@ -78,4 +78,33 @@ class ActingContextTest {
         assertEquals(dev.omni.pilot.requests.RequestPowers(false, false, false, false, false, false), powers)
         assertEquals(false, powers.sees)
     }
+
+    // Sales (plan 35): the powers come straight from the acting role's permission list in /me.
+    @Test fun `a receptionist's sales powers are prices, history and amounts`() {
+        val me = dev.omni.pilot.requests.RequestFixtures.me(ActingRole.receptionist, "s2", "price_list.read", "history.read_counts", "history.read_amounts")
+        val sales = ActingContext(fake.api, "b1", ActingRole.receptionist, me).sales
+        assertEquals(dev.omni.pilot.sales.SalesPowers(seesTotals = false, seesPrices = true, editsPrices = false, seesHistory = true, seesAmounts = true), sales)
+        assertEquals(true, sales.sees)
+    }
+
+    @Test fun `only the acting role's list counts for sales`() {
+        // The account also holds a manager grant, but the acting role is a trainer.
+        val both = dev.omni.pilot.appointments.member.MemberFixtures.me.let { m ->
+            m.copy(branches = m.branches.map {
+                it.copy(role_permissions = listOf(
+                    dev.omni.pilot.api.model.MeBranchRolePermission("manager", listOf("reports.branch_totals", "price_list.edit")),
+                    dev.omni.pilot.api.model.MeBranchRolePermission("trainer", listOf("history.read_counts")),
+                ))
+            })
+        }
+        val sales = ActingContext(fake.api, "b1", ActingRole.trainer, both).sales
+        assertEquals(dev.omni.pilot.sales.SalesPowers(false, false, false, true, false), sales)
+        assertEquals(false, sales.sees)
+    }
+
+    @Test fun `a missing role_permissions list gives no sales power`() {
+        val sales = context(ActingRole.manager).sales
+        assertEquals(dev.omni.pilot.sales.SalesPowers(false, false, false, false, false), sales)
+        assertEquals(false, sales.sees)
+    }
 }

@@ -68,6 +68,7 @@ import dev.omni.pilot.members.MemberPageScreen
 import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.members.SeriesFormScreen
 import dev.omni.pilot.requests.RequestScreen
+import dev.omni.pilot.sales.SalesScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
@@ -104,6 +105,9 @@ private const val INBOX_DETAIL = "inbox/{id}"
 
 // A credit request opened from Home, from its inbox notice or from a push (D327). It belongs to the Home tab.
 const val REQUEST_DETAIL = "request/{id}"
+
+// The Sales section, opened from a Home card (D328). It belongs to the Home tab.
+const val SALES = "sales"
 
 // The Account tab's page.
 const val COLOURS = "account/colours"
@@ -191,6 +195,9 @@ fun NavController.openRequest(id: String) {
     navigate("request/${android.net.Uri.encode(id)}")
 }
 
+/** Opens the Sales section on top of Home; a second tap while it is open does not push another. */
+fun NavController.openSales() = navigate(SALES) { launchSingleTop = true }
+
 /** Switches to the Appointments tab and opens one appointment on top of it. */
 fun NavController.openAppointment(id: String) {
     openTab(Tab.Appointments)
@@ -260,7 +267,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     // The inbox detail belongs to the Inbox tab; a request page belongs to Home.
-    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request") Tab.Home.key else it }
+    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request" || it == SALES) Tab.Home.key else it }
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
@@ -351,7 +358,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, requests = requests, scope = services.scope)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, requests = requests, scope = services.scope)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -497,6 +504,16 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // One model per visit (keyed by the back stack entry): it never carries an old row.
                     val vm = backStack.retainedModel(services, "Home:requestDetail:${role.wire}:${backStack.id}") { services.requestDetail(acting, id) }
                     RequestScreen(vm, services.scope, onBack = { nav.popResumed() }, now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                }
+            }
+            composable(SALES) { backStack ->
+                if (role != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // The gate is the permission, not the role. One model per visit (keyed by the back stack entry).
+                    if (acting.sales.sees) {
+                        val vm = backStack.retainedModel(services, "Home:monthly:${role.wire}:${backStack.id}") { services.monthly(acting) }
+                        SalesScreen(vm, acting.sales, onBack = { nav.popResumed() })
+                    }
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->

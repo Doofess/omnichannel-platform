@@ -108,6 +108,42 @@ class HomeScreenTest {
         assertTrue(exists("request-withdraw"))
     }
 
+    // Sales (plan 35): the card shows by permission, never by role name, and needs no request or next-appointment card.
+    @Test fun `a manager's Home shows the Sales card and opens it`() {
+        val me = RequestFixtures.me(ActingRole.manager, "s1", "reports.branch_totals", "price_list.read", "history.read_counts")
+        var opened = 0
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, me)), onOpen = {}, onSales = { opened++ }) }
+        rule.waitUntil(5_000) { exists("home-sales") }
+        assertTrue(shown(hebrew(K.SALES_TITLE)))
+        assertTrue("the card replaces the coming-soon line", !shown(hebrew(K.TABS_COMING_SOON)))
+        rule.onNodeWithTag("home-sales").performClick()
+        assertEquals(1, opened)
+        assertEquals(0, fake.requests.size)
+    }
+
+    @Test fun `a receptionist with only the price list sees the Sales card`() {
+        val me = RequestFixtures.me(ActingRole.receptionist, "s2", "price_list.read", "history.read_counts", "history.read_amounts")
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.receptionist, me)), onOpen = {}) }
+        rule.waitUntil(5_000) { exists("home-sales") }
+    }
+
+    @Test fun `a trainer's Home has no Sales card`() {
+        fake.on("GET", "/branches/b1/me/card", card)
+        fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))
+        rule.setOmni {
+            HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.trainer, trainerMe)), onOpen = {})
+        }
+        rule.waitUntil(5_000) { exists("next-appointment") }
+        assertTrue(!exists("home-sales"))
+    }
+
+    @Test fun `a member's Home has no Sales card`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        rule.setOmni { HomeScreen(vm(ActingRole.member), onOpen = {}) }
+        rule.waitUntil(5_000) { shown(hebrew(K.APPOINTMENTS_EMPTY_UPCOMING)) }
+        assertTrue(!exists("home-sales"))
+    }
+
     @Test fun `a role with no request permission keeps today's Home and reads no requests`() {
         homeWith(ActingRole.manager, MemberFixtures.me)
         rule.waitForIdle()

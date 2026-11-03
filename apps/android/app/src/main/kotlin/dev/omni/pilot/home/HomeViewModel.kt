@@ -35,6 +35,9 @@ class HomeViewModel(
     /** Whose Home this is, so the card names the other party. */
     val role: ActingRole get() = acting.role
 
+    /** Whether this role has a Sales section, so Home shows its card (by permission, never by role name). */
+    val seesSales: Boolean get() = acting.sales.sees
+
     val showsNext: Boolean get() = acting.role == ActingRole.member || isProvider
 
     private val isProvider get() = acting.role == ActingRole.trainer || acting.role == ActingRole.consultant

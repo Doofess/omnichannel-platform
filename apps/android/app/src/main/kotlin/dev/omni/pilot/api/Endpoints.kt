@@ -21,6 +21,7 @@ import dev.omni.pilot.api.model.CoupleResult
 import dev.omni.pilot.api.model.CreatePackageBody
 import dev.omni.pilot.api.model.PriceList
 import dev.omni.pilot.api.model.CreatePackageResult
+import dev.omni.pilot.api.model.CreatePriceBody
 import dev.omni.pilot.api.model.CreateSeriesBody
 import dev.omni.pilot.api.model.DeskRequestBody
 import dev.omni.pilot.api.model.DeskRequestOpened
@@ -36,6 +37,7 @@ import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.MonthlyReport
 import dev.omni.pilot.api.model.MoveBody
 import dev.omni.pilot.api.model.MyColours
 import dev.omni.pilot.api.model.Notification
@@ -49,13 +51,16 @@ import dev.omni.pilot.api.model.PhoneVerifyBody
 import dev.omni.pilot.api.model.Preferences
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.model.PreparedReminder
+import dev.omni.pilot.api.model.PriceEntry
 import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.api.model.PurchaseHistory
 import dev.omni.pilot.api.model.ReassignBody
 import dev.omni.pilot.api.model.ReassignConsultantBody
 import dev.omni.pilot.api.model.ReassignResult
 import dev.omni.pilot.api.model.RegisterDeviceBody
 import dev.omni.pilot.api.model.RejectCreditRequestBody
 import dev.omni.pilot.api.model.RevokeDeviceBody
+import dev.omni.pilot.api.model.RetirePriceBody
 import dev.omni.pilot.api.model.SeriesList
 import dev.omni.pilot.api.model.SeriesWriteResult
 import dev.omni.pilot.api.model.SignoutBody
@@ -64,6 +69,7 @@ import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StopSeriesBody
 import dev.omni.pilot.api.model.UnlinkCoupleBody
+import dev.omni.pilot.api.model.UpdatePriceBody
 import dev.omni.pilot.api.model.WithdrawCreditRequestBody
 import java.net.URLEncoder
 import kotlinx.serialization.builtins.ListSerializer
@@ -440,3 +446,24 @@ suspend fun ApiClient.requestFreeWorkout(branchId: String, role: ActingRole, mem
 
 suspend fun ApiClient.giveFreeWorkout(branchId: String, role: ActingRole, memberId: String, body: FreeWorkoutBody, m: Mutation): CreatePackageResult =
     one("POST", memberPath(branchId, memberId, "/free-workouts"), CreatePackageResult.serializer(), body, FreeWorkoutBody.serializer(), role = role, mutation = m)
+
+// Price list edits, purchase history and monthly totals (plan 35, D328-D331).
+
+private fun pricePath(branchId: String, id: String, rest: String = "") = branchPath(branchId, "/price-list/${enc(id)}$rest")
+
+suspend fun ApiClient.createPrice(branchId: String, role: ActingRole, body: CreatePriceBody, m: Mutation): PriceEntry =
+    one("POST", branchPath(branchId, "/price-list"), PriceEntry.serializer(), body, CreatePriceBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.updatePrice(branchId: String, role: ActingRole, id: String, body: UpdatePriceBody, m: Mutation): PriceEntry =
+    one("PATCH", pricePath(branchId, id), PriceEntry.serializer(), body, UpdatePriceBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.retirePrice(branchId: String, role: ActingRole, id: String, body: RetirePriceBody, m: Mutation): PriceEntry =
+    one("POST", pricePath(branchId, id, "/retire"), PriceEntry.serializer(), body, RetirePriceBody.serializer(), role = role, mutation = m)
+
+/** One member's sales and free workouts, newest first, with totals. A trainer's reply leaves the amounts out. */
+suspend fun ApiClient.purchases(branchId: String, role: ActingRole, memberId: String): PurchaseHistory =
+    one("GET", memberPath(branchId, memberId, "/purchases"), PurchaseHistory.serializer(), role = role)
+
+/** Branch sales per month, [from] to [to] (`YYYY-MM`, both included, at most 24 months), oldest first. */
+suspend fun ApiClient.monthlyTotals(branchId: String, role: ActingRole, from: String, to: String): MonthlyReport =
+    one("GET", branchPath(branchId, "/reports/monthly"), MonthlyReport.serializer(), role = role, query = mapOf("from" to from, "to" to to))
