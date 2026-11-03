@@ -73,16 +73,16 @@ async function peek(tx: Tx, id: string): Promise<Peek> {
   return rows[0];
 }
 
-/**
- * Locks the request row and checks it is still open at the version the caller saw. A closed row is not updatable under
- * the row policy, so a decision that closed it while this waited for the lock leaves no row to lock: REQUEST_CLOSED.
- */
 /** A read-only grant (can_write false) may not act on requests, whatever the role permits. */
 export async function requireWritable(tx: Tx, p: Permission): Promise<void> {
   const rows = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_can(${p}) as ok`);
   if (rows[0]?.ok !== true) throw new DomainError('FORBIDDEN');
 }
 
+/**
+ * Locks the request row and checks it is still open at the version the caller saw. A closed row is not updatable under
+ * the row policy, so a decision that closed it while this waited for the lock leaves no row to lock: REQUEST_CLOSED.
+ */
 async function lockOpen(tx: Tx, id: string, expectedVersion: number): Promise<void> {
   const rows = await tx.execute<{ state: string; version: number }>(sql`
     select r.state, r.version::int as version from app.credit_requests r where r.id = ${id}::uuid for update`);

@@ -3,10 +3,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CreditRequest } from '@omni/api-contract';
 import { mayDecide, recentDecisions, seesRequests, type RequestPowers } from '@omni/client-core/requests';
 import { failureOf, type Failure } from '../app/failure';
+import type { BridgeResult } from '../../shared/bridge';
 import { creditRequests, type ActingRole } from './api';
 
 /** How often the open list (and so the sidebar badge) is re-read. */
 const REFRESH_MS = 60_000;
+
+/** A non-ok list read, carrying the bridge result so the failure text can name the cause. */
+class ReadFailed extends Error {
+  constructor(readonly result: BridgeResult<unknown>) {
+    super('read failed');
+  }
+}
 
 /**
  * The open requests the acting role may see: the rows it can decide plus its own. One query per branch and role, so the
@@ -20,17 +28,21 @@ export function useOpenRequests(branchId: string, role: ActingRole | null, power
     refetchOnWindowFocus: true,
     refetchInterval: REFRESH_MS,
     retry: false,
-    queryFn: () => creditRequests(branchId, role!, { state: 'open' }),
+    // A failed read throws, so react-query keeps the last good rows as `data` and reports the error beside them.
+    queryFn: async () => {
+      const r = await creditRequests(branchId, role!, { state: 'open' });
+      if (!r.ok) throw new ReadFailed(r);
+      return r.data;
+    },
   });
-  const result = q.data;
-  const open: CreditRequest[] = result?.ok ? result.data : [];
-  const failure: Failure | null = result ? failureOf(result) : q.isError ? { kind: 'other' } : null;
+  const open: CreditRequest[] = q.data ?? [];
+  const failure: Failure | null = q.isError ? ((q.error instanceof ReadFailed ? failureOf(q.error.result) : null) ?? { kind: 'other' }) : null;
   const decidable = open.filter((r) => mayDecide(r, powers, ownStaffId)).length;
   const refetch = q.refetch;
   const reload = useCallback(async () => {
     await refetch();
   }, [refetch]);
-  return { open, decidable, failure, loaded: result !== undefined, reload };
+  return { open, decidable, failure, loaded: q.data !== undefined, reload };
 }
 
 /** Approved and rejected rows, read when the page mounts and after each decision (no polling). */

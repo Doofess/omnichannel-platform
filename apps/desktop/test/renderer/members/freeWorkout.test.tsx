@@ -184,9 +184,12 @@ describe('give', () => {
     await press(dlg(host, 'Add a free workout'), 'Add');
     await flush();
     expect(calls(call, 'member').length).toBeGreaterThan(before);
-    expect(dlg(host, 'Add a free workout').querySelector('[role="alert"]')).not.toBeNull();
+    // The confirmation closes: the person is back on the form, with the error, and nothing more is sent without a new confirm.
+    expect(dialogOf(host, 'Add a free workout')).toBeNull();
+    expect(d.querySelector('[role="alert"]')).not.toBeNull();
     expect(chips(d)).toEqual(['personal']);
     expect(d.querySelector('[data-kind="personal"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(calls(call, 'giveFreeWorkout')).toHaveLength(1);
   });
 
   it('VERSION_CONFLICT reloads, and the next Confirm sends the new version', async () => {

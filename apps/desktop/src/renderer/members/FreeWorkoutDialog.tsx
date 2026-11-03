@@ -56,6 +56,8 @@ export function FreeWorkoutDialog({ branchId, role, member, mode, onDone, onConf
   const { submit, pending, failure, reset } = useSubmit<FreeWorkoutBody | { kind: Kind; reason: string }, unknown>(async (body, m) => {
     const r = give ? await giveFreeWorkout(branchId, member.id, body as FreeWorkoutBody, role, m) : await requestFreeWorkout(branchId, member.id, body as { kind: Kind; reason: string }, role, m);
     if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'COUPLE_REQUIRED')) onConflict();
+    // The partner is gone: back to the form (error shown, no couples choice) so the kind is never switched under a confirm.
+    if (!r.ok && 'problem' in r && r.problem.code === 'COUPLE_REQUIRED') setConfirming(false);
     return r;
   });
 

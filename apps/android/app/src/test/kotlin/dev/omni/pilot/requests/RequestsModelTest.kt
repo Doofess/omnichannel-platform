@@ -71,6 +71,26 @@ class RequestsModelTest {
         assertEquals(now, m.now())
     }
 
+    @Test fun `a row the other decider approved leaves open and shows under recent with the winner's name`() = runBlocking {
+        // Review Focus 1: after the loser's REQUEST_CLOSED the reload finds the row approved by the winner.
+        var decided = false
+        fake.on("GET", BASE) { r ->
+            when (r.query) {
+                "state=open" -> if (decided) RequestFixtures.list() else RequestFixtures.list(json(id = "r1"))
+                "state=approved" -> if (decided) RequestFixtures.list(json(id = "r1", state = "approved", decidedBy = "Mia Boss", decidedAt = "2026-11-03T07:00:00Z")) else RequestFixtures.list()
+                else -> RequestFixtures.list()
+            }
+        }
+        val m = model()
+        m.refresh()
+        assertEquals(listOf("r1"), m.state.value.open.map { it.id })
+        decided = true
+        m.refresh()
+        assertTrue(m.state.value.open.isEmpty())
+        assertEquals(listOf("r1"), m.state.value.recent.map { it.id })
+        assertEquals("Mia Boss", m.state.value.recent[0].decided_by?.display_name)
+    }
+
     @Test fun `a failed read keeps the rows and shows the error`() = runBlocking {
         fake.on("GET", BASE, RequestFixtures.list(json()))
         val m = model()

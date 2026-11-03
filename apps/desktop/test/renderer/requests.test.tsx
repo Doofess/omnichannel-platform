@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
@@ -8,6 +8,7 @@ import { requestPowers } from '@omni/client-core/requests';
 import { App } from '../../src/renderer/app/App';
 import { Providers } from '../../src/renderer/app/Providers';
 import { InboxPage } from '../../src/renderer/inbox/InboxPage';
+import { useOpenRequests } from '../../src/renderer/requests/useRequests';
 import { RequestsPage } from '../../src/renderer/requests/RequestsPage';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
 import { dialogOf, en, must } from './appointments/bookFixtures';
@@ -337,6 +338,31 @@ describe('races', () => {
     expect(host.querySelector('[data-section="open"] [data-request="r1"]')).toBeNull();
   });
 
+  it('the row the winner approved shows under Recent decisions with the winner name after the loser is told it is closed', async () => {
+    const won = { ...R_FREE, state: 'approved', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(1) } as CreditRequest;
+    let gone = false;
+    const { host } = mountPage('manager', MANAGER, [R_FREE], {
+      approveCreditRequest: () => {
+        gone = true;
+        return closed;
+      },
+      creditRequests: (_b, _r, q) => {
+        const s = stateOf(q);
+        if (s === 'open') return gone ? [] : [R_FREE];
+        if (s === 'approved') return gone ? [won] : [];
+        return [];
+      },
+    });
+    await flush();
+    await press(card(host, 'r1'), 'Approve');
+    await flush();
+    await press(must(dialogOf(host, 'Approve the request'), 'dialog'), 'Approve');
+    await flush();
+    const recent = must(host.querySelector<HTMLElement>('[data-section="recent"]'), 'recent');
+    expect(idsIn(recent)).toEqual(['r1']);
+    expect(recent.textContent).toContain('Decided by Mia Boss');
+  });
+
   it('VERSION_CONFLICT reloads and the next Confirm sends the reloaded version', async () => {
     let version = 1;
     let n = 0;
@@ -405,6 +431,43 @@ describe('races', () => {
   });
 });
 
+describe('a failed background read', () => {
+  it('keeps the open row, the window and Confirm, and a retry press replays the same key and body', async () => {
+    let listFails = false;
+    let n = 0;
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], {
+      creditRequests: (_b, _r, q) => (listFails ? { ok: false, network: true } : stateOf(q) === 'open' ? [R_FREE] : []),
+      approveCreditRequest: () => {
+        n += 1;
+        return n === 1 ? { ok: false, network: true } : { ...R_FREE, state: 'approved' };
+      },
+    });
+    await flush();
+    await press(card(host, 'r1'), 'Approve');
+    await flush();
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    await press(d, 'Approve');
+    await flush();
+    listFails = true;
+    const before = calls(call, 'creditRequests').length;
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await flush();
+    expect(calls(call, 'creditRequests').length).toBeGreaterThan(before);
+    expect(d.textContent).not.toContain('The request is no longer open.');
+    expect(buttonByText(d, 'Approve')!.disabled).toBe(false);
+    expect(host.querySelector('[data-section="open"] [data-request="r1"]')).not.toBeNull();
+    await press(d, 'Approve');
+    await flush();
+    const sent = calls(call, 'approveCreditRequest');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]![3]).toEqual(sent[0]![3]);
+    expect(sent[1]![5]).toEqual(sent[0]![5]);
+  });
+});
+
 describe('inbox', () => {
   const notice = (over: Record<string, unknown> = {}) => ({
     id: 'n1',
@@ -452,6 +515,48 @@ describe('inbox', () => {
     await press(must(dialogOf(host, 'Approve the request'), 'd'), 'Approve');
     await flush();
     expect(calls(call, 'approveCreditRequest')[0]![3]).toEqual({ expected_version: 1 });
+  });
+
+  it('a decision made in the window reads the shared open list again, so the badge count drops', async () => {
+    const { host } = (() => {
+      const items = [notice()];
+      const s = store([R_FREE]);
+      const rows = s.rows;
+      installApi({
+        ...s.handlers,
+        notifications: () => ({ data: items, page: { has_more: false, next_cursor: null } }),
+        notification: () => items[0],
+        markNotificationRead: (_b, _r, id) => ({ id, read_at: '2026-11-03T10:02:00Z' }),
+        approveCreditRequest: () => {
+          rows[0] = { ...R_FREE, state: 'approved' };
+          return rows[0];
+        },
+      });
+      const powers = requestPowers(MANAGER);
+      function Badge() {
+        const { decidable } = useOpenRequests('b1', 'manager', powers, 'S1');
+        return <span data-badge>{decidable}</span>;
+      }
+      return {
+        host: render(
+          wrap(
+            <>
+              <Badge />
+              <InboxPage branchId="b1" role="manager" openId="n1" onOpenRequest={vi.fn()} requestPowers={powers} ownStaffId="S1" />
+            </>,
+          ),
+        ),
+      };
+    })();
+    await flush();
+    expect(host.querySelector('[data-badge]')!.textContent).toBe('1');
+    await press(host, 'Open request');
+    await flush();
+    await press(must(dialogOf(host, 'Requests'), 'window'), 'Approve');
+    await flush();
+    await press(must(dialogOf(host, 'Approve the request'), 'd'), 'Approve');
+    await flush();
+    expect(host.querySelector('[data-badge]')!.textContent).toBe('0');
   });
 
   it('a decided row is read-only with state, decider and note', async () => {
