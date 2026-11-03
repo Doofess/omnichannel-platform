@@ -665,6 +665,7 @@ object K {
     const val PRICES_PRICE = "prices.price"
     const val PRICES_REASON = "prices.reason"
     const val PRICES_REASON_REQUIRED = "prices.reasonRequired"
+    const val PRICES_PRICE_INVALID = "prices.priceInvalid"
     const val PRICES_TAKEN_HINT = "prices.takenHint"
     const val PRICES_NEXT = "prices.next"
     const val PRICES_BACK = "prices.back"
@@ -1374,6 +1375,7 @@ internal object CatalogEn {
         "prices.price" to "Price (₪)",
         "prices.reason" to "Reason",
         "prices.reasonRequired" to "A reason is required.",
+        "prices.priceInvalid" to "Enter a price above 0, up to 1,000,000 ₪",
         "prices.takenHint" to "Already on the list.",
         "prices.next" to "Continue",
         "prices.back" to "Back",
@@ -1389,7 +1391,7 @@ internal object CatalogEn {
         "purchases.packages" to "Packages",
         "purchases.workouts" to "Workouts",
         "purchases.amount" to "Amount (₪)",
-        "purchases.freeCounts" to "{personal} personal · {couples} couples",
+        "purchases.freeCounts" to "Free workouts: personal {personal} · couples {couples}",
         "purchases.empty" to "No purchases yet.",
         "purchases.freeItem" to "Free workout, {kind}",
         "purchases.soldBy" to "Sold by {name}",
@@ -2086,6 +2088,7 @@ internal object CatalogHe {
         "prices.price" to HeEntry.Plain("מחיר (₪)"),
         "prices.reason" to HeEntry.Plain("סיבה"),
         "prices.reasonRequired" to HeEntry.Plain("צריך לכתוב סיבה."),
+        "prices.priceInvalid" to HeEntry.Plain("צריך להזין מחיר גדול מ-0 ועד 1,000,000 ₪"),
         "prices.takenHint" to HeEntry.Plain("כבר קיים במחירון."),
         "prices.next" to HeEntry.Plain("המשך"),
         "prices.back" to HeEntry.Plain("חזרה"),
@@ -2101,7 +2104,7 @@ internal object CatalogHe {
         "purchases.packages" to HeEntry.Plain("חבילות"),
         "purchases.workouts" to HeEntry.Plain("אימונים"),
         "purchases.amount" to HeEntry.Plain("סכום (₪)"),
-        "purchases.freeCounts" to HeEntry.Plain("{personal} אישיים · {couples} זוגיים"),
+        "purchases.freeCounts" to HeEntry.Plain("אימוני מתנה: אישי {personal} · זוגי {couples}"),
         "purchases.empty" to HeEntry.Plain("אין רכישות עדיין."),
         "purchases.freeItem" to HeEntry.Plain("אימון מתנה, {kind}"),
         "purchases.soldBy" to HeEntry.Plain("נמכר על ידי {name}"),

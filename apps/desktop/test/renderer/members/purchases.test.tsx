@@ -131,7 +131,7 @@ describe('the totals', () => {
     const couples = must(s.querySelector('[data-row="couples"]'), 'couples row');
     expect(couples.textContent).toContain('Couples');
     expect(couples.textContent).toContain('900');
-    expect(s.textContent).toContain('1 personal · 2 couples');
+    expect(s.textContent).toContain('Free workouts: personal 1 · couples 2');
   });
 });
 
@@ -241,5 +241,33 @@ describe('after a write', () => {
     await click(must(buttonByText(must(dialogOf(host, 'Add a free workout'), 'confirm'), 'Add'), 'confirm add'));
     await until(() => expect(calls(call, 'giveFreeWorkout')).toHaveLength(1));
     await until(() => expect(calls(call, 'purchases').length).toBeGreaterThan(1));
+  });
+});
+
+describe('purchases cache per role', () => {
+  it('a role switch never shows the history the previous role read', async () => {
+    const { createRoot } = await import('react-dom/client');
+    const { usePurchases } = await import('../../../src/renderer/members/usePurchases');
+    installApi({
+      // The trainer's answer never arrives: only a cached copy could show anything.
+      purchases: (_b: unknown, _m: unknown, role: unknown) => (role === 'trainer' ? new Promise(() => {}) : HISTORY),
+    });
+    const client = new QueryClient();
+    function Probe({ role }: { role: 'manager' | 'trainer' }) {
+      const { data } = usePurchases('B1', role, 'M1', true);
+      return <span data-testid="probe">{data ? String(data.sales.length) : 'none'}</span>;
+    }
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const show = (role: 'manager' | 'trainer') =>
+      act(() => root.render(<QueryClientProvider client={client}><Probe role={role} /></QueryClientProvider>));
+    show('manager');
+    await until(() => expect(host.textContent).toBe('4'));
+    show('trainer');
+    await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+    expect(host.textContent).toBe('none');
+    act(() => root.unmount());
+    host.remove();
   });
 });

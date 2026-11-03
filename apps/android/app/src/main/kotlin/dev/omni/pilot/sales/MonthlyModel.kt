@@ -42,16 +42,16 @@ class MonthlyModel(
     /** What the acting role may see in the Sales section. */
     val powers: SalesPowers get() = acting.sales
 
-    /** Moves the start of the range by [n] months (negative goes back). */
+    /** Moves the start of the range by [n] months (negative goes back). The old range's rows go: they are not this range's. */
     fun stepFrom(n: Int) = _state.update { s ->
         val from = addMonths(s.from, n)
-        s.copy(from = from, problem = rangeProblem(from, s.to))
+        s.copy(from = from, problem = rangeProblem(from, s.to), months = emptyList(), loaded = false, error = null)
     }
 
-    /** Moves the end of the range by [n] months (negative goes back). */
+    /** Moves the end of the range by [n] months (negative goes back). The old range's rows go: they are not this range's. */
     fun stepTo(n: Int) = _state.update { s ->
         val to = addMonths(s.to, n)
-        s.copy(to = to, problem = rangeProblem(s.from, to))
+        s.copy(to = to, problem = rangeProblem(s.from, to), months = emptyList(), loaded = false, error = null)
     }
 
     /**

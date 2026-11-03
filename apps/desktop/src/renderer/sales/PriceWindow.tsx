@@ -218,7 +218,7 @@ export function PriceWindow({ branchId, role, mode, entry, prices, onStale, onDo
                   setPriceText(e.target.value);
                   setPriceError(false);
                 }}
-                {...(priceError ? { error: t('packages.priceInvalid') } : {})}
+                {...(priceError ? { error: t('prices.priceInvalid') } : {})}
               />
             ) : null}
             <TextArea

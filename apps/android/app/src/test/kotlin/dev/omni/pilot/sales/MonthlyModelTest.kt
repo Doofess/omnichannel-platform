@@ -101,6 +101,21 @@ class MonthlyModelTest {
         assertNull("a good read clears the error", m.state.value.error)
     }
 
+    @Test fun `a new range drops the old range's rows, even when its read fails`() = runBlocking {
+        var fail = false
+        fake.on("GET", MONTHLY) { if (fail) Answer.problem(500, "INTERNAL") else SalesFixtures.report(SalesFixtures.month("2026-11", p = 2 to 200)) }
+        val m = model()
+        m.load()
+        assertEquals(listOf("2026-11"), m.state.value.months.map { it.month })
+        m.stepTo(-1)
+        assertTrue("the old range's rows are gone", m.state.value.months.isEmpty())
+        assertFalse(m.state.value.loaded)
+        fail = true
+        m.load()
+        assertTrue("a failed read for the new range shows no old rows", m.state.value.months.isEmpty())
+        assertNotNull(m.state.value.error)
+    }
+
     @Test fun `a first read that fails shows an error and no rows`() = runBlocking {
         fake.on("GET", MONTHLY, Answer.problem(500, "INTERNAL"))
         val m = model()

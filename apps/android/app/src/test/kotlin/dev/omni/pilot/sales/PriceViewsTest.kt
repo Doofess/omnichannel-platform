@@ -147,7 +147,7 @@ class PriceViewsTest {
         type("price-price", "abc")
         type("price-reason", "Annual review")
         tap("price-next")
-        rule.waitUntil(5_000) { shown(hebrew(K.PACKAGES_PRICE_INVALID)) }
+        rule.waitUntil(5_000) { shown(hebrew(K.PRICES_PRICE_INVALID)) }
         assertFalse(exists("price-summary"))
         assertEquals(0, fake.requestsTo("PATCH", "$PRICES/p1").size)
     }

@@ -110,7 +110,7 @@ describe('change', () => {
     await typeText(field(w, 'Price (₪)'), 'abc');
     await typeText(field(w, 'Reason'), 'Annual review');
     await press(w, 'Continue');
-    expect(w.textContent).toContain('Enter a price from 0 to 100,000 ₪');
+    expect(w.textContent).toContain('Enter a price above 0, up to 1,000,000 ₪');
     await typeText(field(w, 'Price (₪)'), '1,200');
     await typeText(field(w, 'Reason'), '   ');
     await press(w, 'Continue');

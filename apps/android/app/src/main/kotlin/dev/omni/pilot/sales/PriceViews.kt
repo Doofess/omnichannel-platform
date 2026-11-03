@@ -162,7 +162,7 @@ fun PriceDialog(model: PriceWindowModel, onDone: () -> Unit, onDismiss: () -> Un
                     OmniTextField(
                         value = s.price, onValueChange = model::setPrice, label = str(K.PRICES_PRICE),
                         keyboard = KeyboardType.Decimal, ltr = true,
-                        error = if (s.priceError) str(K.PACKAGES_PRICE_INVALID) else null,
+                        error = if (s.priceError) str(K.PRICES_PRICE_INVALID) else null,
                         modifier = Modifier.testTag("price-price"),
                     )
                 }

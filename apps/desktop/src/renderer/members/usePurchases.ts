@@ -6,11 +6,12 @@ import { purchases, type ActingRole, type BridgeResult } from './api';
 /**
  * A member's purchase totals and history (D329). `enabled` is the role's `history.read_counts`: without it no call is
  * made. `forbidden` is a trainer opening a member who is not their trainee: the page then shows nothing at all. A write
- * on the page invalidates `['purchases', branchId, memberId]`.
+ * on the page invalidates the `['purchases', branchId, memberId]` prefix (every role's copy); the role is in the key so a
+ * role switch never shows another role's cached reply.
  */
 export function usePurchases(branchId: string, role: ActingRole, memberId: string, enabled: boolean) {
   const q = useQuery({
-    queryKey: ['purchases', branchId, memberId],
+    queryKey: ['purchases', branchId, memberId, role],
     enabled,
     retry: false,
     queryFn: async (): Promise<PurchaseHistory> => {
