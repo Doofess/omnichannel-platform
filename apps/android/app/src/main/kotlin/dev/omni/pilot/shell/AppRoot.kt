@@ -56,6 +56,8 @@ import dev.omni.pilot.onboarding.SignInScreen
 import dev.omni.pilot.onboarding.SignInViewModel
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.push.RequestNotificationPermissionOnce
+import dev.omni.pilot.requests.RequestDetailModel
+import dev.omni.pilot.requests.RequestsModel
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
@@ -112,6 +114,8 @@ class AppServices(
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)
+    fun requests(acting: ActingContext) = RequestsModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
+    fun requestDetail(acting: ActingContext, id: String) = RequestDetailModel(api, acting, id)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
         InboxDetailViewModel(api, pilotBranchId, role, id, onRead)

@@ -14,6 +14,7 @@ data class CreditRequest(
     val appointment: CreditRequestAppointment?,
     val reason: String,
     val requested_by: CreditRequestStaff,
+    val requested_role: String,
     val decided_by: CreditRequestStaff?,
     val decision_note: String?,
     val created_at: String,

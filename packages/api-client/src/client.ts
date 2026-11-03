@@ -11,6 +11,8 @@ import {
   Couple,
   CoupleResult,
   CreatePackageResult,
+  CreditRequest,
+  CreditRequestList,
   DeskDecision,
   DeskRequestList,
   DeskRequestOpened,
@@ -54,7 +56,13 @@ import {
   type ChangeSeriesBody,
   type ColourKeyWire,
   type CreatePackageBody,
+  type ApproveCreditRequestBody,
   type CreateSeriesBody,
+  type CreditRequestListQuery,
+  type FreeWorkoutBody,
+  type FreeWorkoutRequestBody,
+  type RejectCreditRequestBody,
+  type WithdrawCreditRequestBody,
   type DurationBody,
   type ExtendExpiryBody,
   type LinkCoupleBody,
@@ -538,5 +546,20 @@ export function createApiClient(o: ApiClientOptions) {
       role: ActingRole,
       m?: Mutation,
     ): Promise<SeriesWriteResult> => write('POST', seriesPath(branchId, profileId, `/${e(seriesId)}/stop`), SeriesWriteResult, b, role, m),
+    // Credit requests and free workouts (plan 34)
+    creditRequests: async (branchId: string, role: ActingRole, q?: CreditRequestListQuery): Promise<CreditRequest[]> =>
+      (await one('GET', `/branches/${e(branchId)}/credit-requests${qs(q)}`, CreditRequestList, { role })).requests,
+    creditRequest: (branchId: string, id: string, role: ActingRole): Promise<CreditRequest> =>
+      one('GET', `/branches/${e(branchId)}/credit-requests/${e(id)}`, CreditRequest, { role }),
+    approveCreditRequest: (branchId: string, id: string, b: ApproveCreditRequestBody, role: ActingRole, m?: Mutation): Promise<CreditRequest> =>
+      write('POST', `/branches/${e(branchId)}/credit-requests/${e(id)}/approve`, CreditRequest, b, role, m),
+    rejectCreditRequest: (branchId: string, id: string, b: RejectCreditRequestBody, role: ActingRole, m?: Mutation): Promise<CreditRequest> =>
+      write('POST', `/branches/${e(branchId)}/credit-requests/${e(id)}/reject`, CreditRequest, b, role, m),
+    withdrawCreditRequest: (branchId: string, id: string, b: WithdrawCreditRequestBody, role: ActingRole, m?: Mutation): Promise<CreditRequest> =>
+      write('POST', `/branches/${e(branchId)}/credit-requests/${e(id)}/withdraw`, CreditRequest, b, role, m),
+    requestFreeWorkout: (branchId: string, memberId: string, b: FreeWorkoutRequestBody, role: ActingRole, m?: Mutation): Promise<CreditRequest> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/free-workout-requests`, CreditRequest, b, role, m),
+    giveFreeWorkout: (branchId: string, memberId: string, b: FreeWorkoutBody, role: ActingRole, m?: Mutation): Promise<CreatePackageResult> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/free-workouts`, CreatePackageResult, b, role, m),
   };
 }

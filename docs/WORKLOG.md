@@ -1473,3 +1473,101 @@ Purpose: staff who may not cancel without charge or give free workouts ask for i
 **Next action and suggested owner:** the user reviews the Hebrew list when convenient; then plans 34-35 (request UI).
 
 **Commit or PR / uncommitted work:** `feat/couples-direct-link`, pushed with a PR and auto-merge armed (see the PR for its number).
+
+## 2026-11-03 — Claude — plan 34, requests and free workouts on both apps
+
+Date/time and timezone: 2026-11-03, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: plan 34 ([plan](superpowers/plans/2026-11-03-requests-free-workouts-ui.md)), `feat/requests-ui`, from `main` at `74b21d9`.
+Purpose: the request and free-workout screens on Windows and Android (D325-D327), plus the small server alignment they need.
+
+**Changed files:**
+- API and contract: `apps/api/src/credit-requests/decide.ts`, `list.ts`, `routes/credit-requests.ts`, `apps/api/test/credit-requests.test.ts`, `packages/api-contract/src/credit-requests.ts`, `openapi.json`, `openapi/manifest.ts`; `packages/api-client`, `packages/client-core` (`requests.ts`), `packages/strings` (`catalog.en.ts`, `catalog.he.ts`).
+- Desktop: `apps/desktop/src/renderer/requests/*`, `members/FreeWorkoutDialog.tsx`, `ExpiryInput.tsx`, `appointments/CancelDialog.tsx`, `inbox/InboxPage.tsx`, `app/` (Sidebar, Shell, routes, App), `calendar/*`, `shared/bridge.ts` and tests.
+- Android: `requests/*`, `members/FreeWorkoutDialog.kt`, `FreeWorkoutModel.kt`, `appointments/detail/CancelDialog.kt`, `home/HomeScreen.kt`, `inbox/InboxDetailScreen.kt`, `NotificationTap.kt`, `api/Endpoints.kt`, generated `api/model/CreditRequest.kt` and `strings/Generated.kt`, with tests.
+- Docs (this commit): `docs/pilot/DATA_MODEL_AND_API.md` (§5), `docs/API.md`, `docs/FRONTEND_PLAN.md`, `docs/STAFF_MEMBER_FLOWS.md`, `docs/DECISIONS.md` (D327 marked "Built in plan 34"; a "Plan 34 rulings" note), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`.
+
+**Commits on `feat/requests-ui` since `74b21d9` (before this docs commit):**
+- 1a1267a fix: plan 34 review (requests list keeps rows on a failed read, couples give returns to the form, inbox decision reloads the badge)
+- bbfc0b9 refactor(desktop): cancel window asks mayAskNoCharge, requests test pins the clock
+- 69ba4c8 feat(android): free workout give or ask, no-charge cancel request
+- 1c69d52 feat(android): requests on Home, decision windows, notice opens its request (D327)
+- d4c8981 feat(desktop): free workout give or ask, no-charge cancel request
+- 4046874 feat(desktop): Requests section, decision windows, notice opens its request (D327)
+- 474c5c8 feat(clients): credit request and free workout client methods, request rules, strings
+- 60346bd feat(api): one credit request read, requested_role, read-only grants are FORBIDDEN
+- 2d49e66 docs: plan 34 decisions D325-D327
+- d57e5a0 docs: plan 34 requests and free workouts on both apps
+
+**Decisions and their source/status:** D325-D327 are the user's answers of 2026-11-03 (D327 is now built). The twelve rulings where the decisions were silent are Claude's, in the DECISIONS.md "Plan 34 rulings" note. The plan 32 deferred finding (withdrawing with a read-only grant answered `REQUEST_CLOSED`) is fixed: it is `FORBIDDEN` now (ruling 3). The older entry above stays as written (this log is append-only).
+
+**Verification commands and observed results:**
+- Each task: its focused tests and `bash scripts/android-gate.sh` or the desktop suite, rerun by the controller after each worker.
+- Full gate after the review fixes (`npx -y pnpm@12.4.1 run db:reset`, then `GATE_ANDROID=1 bash scripts/gate.sh`), exit 0: typecheck ok; db 1190 passed; api 1518 passed, 6 skipped; domain 551 passed; desktop 657 passed; hooks 212, 0 failed; android 945 passed, APK built, drift, Kotlin models, strings and calendar vectors ok.
+
+**Whole-branch review (Opus, read-only) and fixes in 1a1267a:**
+- Desktop: a failed background re-read of the open list (poll, focus or `onStale`) became the query data and emptied the list, so an open decision window showed "no longer open" with Confirm off and the badge dropped to 0. The query now throws on a failed read, so the last good rows stay, the failure still shows, and a retry press resends the same key and body. Android already kept its rows.
+- Desktop: after `COUPLE_REQUIRED`, the give confirmation stayed open with the kind silently switched to personal. It now closes back to the form, as Android does (Review Focus 5).
+- Desktop: a decision taken from the inbox's request window now reloads the shared open list, so the sidebar badge updates at once.
+- `decide.ts`: `requireWritable` moved above `lockOpen`'s doc comment.
+- Review Focus 1: new tests on both apps show the losing decider's reloaded list with the row under Recent decisions and the winner's name (the behaviour already held).
+- bbfc0b9 cleared the two follow-ups from the task reviews: `CancelDialog` calls `mayAskNoCharge` with the role's `RequestPowers`, and `requests.test.tsx` fakes `Date` at a fixed Jerusalem noon.
+
+**New Hebrew for the user's later review (D319; does not block the PR):** every string added in `packages/strings/src/catalog.he.ts`.
+- `requests.title` → "בקשות"
+- `requests.openCount` → "{n} פתוחות"
+- `requests.empty` → "אין בקשות פתוחות."
+- `requests.recent` → "החלטות אחרונות"
+- `requests.kindFree` → "אימון מתנה"
+- `requests.kindFreeCouples` → "אימון זוגי מתנה"
+- `requests.kindNoCharge` → "החזרת אימון"
+- `requests.by` → "בקשה של {name}"
+- `requests.mine` → "הבקשה שלך"
+- `requests.ageToday` → "נפתחה היום"
+- `requests.ageYesterday` → "נפתחה אתמול"
+- `requests.ageDays` → "פתוחה {n} ימים"
+- `requests.session` → "האימון שבוטל: {when}"
+- `requests.approve` → "אישור"
+- `requests.reject` → "דחייה"
+- `requests.withdraw` → "ביטול הבקשה"
+- `requests.note` → "הערה (לא חובה)"
+- `requests.approveTitle` → "אישור הבקשה"
+- `requests.rejectTitle` → "דחיית הבקשה"
+- `requests.withdrawTitle` → "ביטול הבקשה"
+- `requests.approveFree` → "יתווסף אימון מתנה עבור {name}."
+- `requests.approveFreeCouples` → "יתווסף אימון זוגי מתנה עבור {a} ועבור {b}."
+- `requests.approveNoCharge` → "האימון של {name} יוחזר לחבילה."
+- `requests.approveNoChargeCouples` → "האימונים של {a} ושל {b} יוחזרו לחבילות."
+- `requests.rejectBody` → "לא יתווסף ולא יוחזר אימון."
+- `requests.withdrawBody` → "הבקשה תיסגר."
+- `requests.stateApproved` → "אושרה"
+- `requests.stateRejected` → "נדחתה"
+- `requests.stateWithdrawn` → "בוטלה"
+- `requests.decidedBy` → "החלטה של {name}"
+- `requests.gone` → "הבקשה לא זמינה."
+- `requests.open` → "פתיחת הבקשה"
+- `free.give` → "אימון מתנה"
+- `free.ask` → "בקשת אימון מתנה"
+- `free.kindPersonal` → "אימון אישי"
+- `free.kindCouples` → "אימון זוגי"
+- `free.confirmTitle` → "הוספת אימון מתנה"
+- `free.confirmBody` → "אימון מתנה עבור {name}."
+- `free.confirmBodyCouples` → "אימון זוגי מתנה עבור {a} ועבור {b}."
+- `free.confirm` → "הוספה"
+- `free.send` → "שליחת הבקשה"
+- `appointments.askNoCharge` → "בקשה להחזיר את האימון"
+- `appointments.askNoChargeHelp` → "האימון נחשב מנוצל עד לאישור."
+- `feedback.requestApproved` → "הבקשה אושרה"
+- `feedback.requestRejected` → "הבקשה נדחתה"
+- `feedback.requestWithdrawn` → "הבקשה בוטלה"
+- `feedback.requestSent` → "הבקשה נשלחה"
+- `feedback.freeGiven` → "אימון המתנה נוסף"
+- `feedback.cancelledRequested` → "התור בוטל והבקשה נשלחה"
+
+**Open questions / blockers:**
+- The Hebrew above, for the user's review.
+- Follow-up, not changed here (D319): the existing notice text "בקשה מ{name}" in `credit_request_*` (`apps/api` `messages.ts`) attaches a prefix letter to the name; the new client text uses "בקשה של {name}" instead.
+
+**Next action and suggested owner:** the user reviews the Hebrew above when convenient (D319). After the merge: plan 35, and the `credit_request_*` notice wording follow-up.
+
+**Commit or PR / uncommitted work:** `feat/requests-ui`, pushed with this docs commit; the PR is opened with auto-merge armed (`gh pr merge --auto --merge`).

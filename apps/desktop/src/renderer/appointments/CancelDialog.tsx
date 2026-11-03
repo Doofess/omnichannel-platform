@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Appointment, CancelBody } from '@omni/api-contract';
+import { mayAskNoCharge, type RequestPowers } from '@omni/client-core/requests';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
@@ -20,7 +21,10 @@ export type CancelDialogProps = {
   appt: Appointment;
   /** The acting role holds `credits.cancel_no_charge` (from `/me` role_permissions); only then may it choose to return a workout. */
   noChargeCancel?: boolean | undefined;
-  onDone: (appt: Appointment) => void;
+  /** The acting role's request powers; with them the dialog offers to ask for the workout back where `mayAskNoCharge` allows. */
+  requestPowers?: RequestPowers | undefined;
+  /** `requested`: the cancel also asked a decider to return the workout. */
+  onDone: (appt: Appointment, requested: boolean) => void;
   /** Someone else changed the appointment first (VERSION_CONFLICT): reload what the owner shows. */
   onConflict?: (() => void) | undefined;
   onClose: () => void;
@@ -35,7 +39,7 @@ export function CancelDialog({ open, ...rest }: CancelDialogProps) {
   return open ? <CancelForm {...rest} /> : null;
 }
 
-function CancelForm({ branchId, role, appt, noChargeCancel = false, onDone, onConflict, onClose }: Omit<CancelDialogProps, 'open'>) {
+function CancelForm({ branchId, role, appt, noChargeCancel = false, requestPowers, onDone, onConflict, onClose }: Omit<CancelDialogProps, 'open'>) {
   const { t } = useLocale();
   const failureText = useFailureText();
   const { fresh, failure: readFailure, reread } = useFreshAppointment(branchId, appt.id, role);
@@ -51,6 +55,7 @@ function CancelForm({ branchId, role, appt, noChargeCancel = false, onDone, onCo
   const [reason, setReason] = useState('');
   const [attempted, setAttempted] = useState(false);
   const [returnCredit, setReturnCredit] = useState(true);
+  const [ask, setAsk] = useState(false);
   const trimmed = reason.trim();
   const ready = mayDo(fresh, 'cancel');
   // A workout, or a funded counselling meeting: a legacy meeting took nothing, so it has nothing to return.
@@ -60,6 +65,8 @@ function CancelForm({ branchId, role, appt, noChargeCancel = false, onDone, onCo
   // refuses `return_credit: true` from anyone else, so the others send false. Counselling keeps its choice (D312).
   const returnable = counselling || workout;
   const mayChoose = counselling || (workout && noChargeCancel);
+  // D311/D312: a trainer or couples session funded by a package, for a role that asks rather than returns.
+  const mayAsk = requestPowers !== undefined && mayAskNoCharge(fresh ?? appt, requestPowers);
 
   const { submit, pending, failure } = useSubmit<CancelBody, Appointment>(async (body, m) => {
     const r = await cancel(branchId, appt.id, body, role, m);
@@ -82,9 +89,10 @@ function CancelForm({ branchId, role, appt, noChargeCancel = false, onDone, onCo
       confirmed: true,
       reason: trimmed,
       ...(returnable ? { return_credit: mayChoose ? returnCredit : false } : {}),
+      ...(mayAsk && ask ? { no_charge_request: { reason: trimmed } } : {}),
     };
     const r = await submit(body);
-    if (r?.ok && alive.current) onDone(r.data);
+    if (r?.ok && alive.current) onDone(r.data, mayAsk && ask);
   };
 
   return (
@@ -117,6 +125,15 @@ function CancelForm({ branchId, role, appt, noChargeCancel = false, onDone, onCo
                 <input type="checkbox" checked={returnCredit} onChange={(e) => setReturnCredit(e.target.checked)} />
                 <span>{t(counselling ? 'appointments.returnCounselling' : 'appointments.returnCredit')}</span>
               </label>
+            ) : null}
+            {mayAsk ? (
+              <>
+                <label className="check-row">
+                  <input type="checkbox" checked={ask} onChange={(e) => setAsk(e.target.checked)} />
+                  <span>{t('appointments.askNoCharge')}</span>
+                </label>
+                <p className="appt-note">{t('appointments.askNoChargeHelp')}</p>
+              </>
             ) : null}
           </>
         ) : null}

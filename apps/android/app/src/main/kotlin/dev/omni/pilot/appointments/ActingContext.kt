@@ -6,6 +6,8 @@ import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.myCard
+import dev.omni.pilot.requests.RequestPowers
+import dev.omni.pilot.requests.requestPowers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -23,6 +25,12 @@ class ActingContext(
     private val permissions: Set<String> = me.branches.firstOrNull { it.branch_id == branchId }
         ?.role_permissions?.firstOrNull { it.role == role.wire }
         ?.permissions?.toSet() ?: emptySet()
+
+    /** The staff id of this account at this branch (`MeBranch.staff_id`), when it has one. Owns the requests it filed (D313). */
+    val staffId: String? = me.branches.firstOrNull { it.branch_id == branchId }?.staff_id
+
+    /** Who may see, decide, withdraw, give and ask for credit requests, from the same permission set. */
+    val powers: RequestPowers = requestPowers(permissions)
 
     /** Whether this role may choose to return a workout on cancelling (`credits.cancel_no_charge`). */
     val noChargeCancel: Boolean = "credits.cancel_no_charge" in permissions

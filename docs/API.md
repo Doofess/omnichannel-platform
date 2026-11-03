@@ -234,9 +234,12 @@ Implemented in `apps/api/src/routes/credit-requests.ts`, `apps/api/src/credit-re
 | POST | `/branches/{branch_id}/members/{id}/free-workout-requests` | `credits.request_free_workout` (trainer, consultant, receptionist) | `{kind:personal\|couples,reason}` → 201 `CreditRequest` | `FORBIDDEN`,`INVALID_REQUEST` |
 | POST | `/branches/{branch_id}/appointments/{id}/cancel` | `credits.request_no_charge` when `no_charge_request` is sent | adds `no_charge_request?:{reason}` (needs `return_credit:false`; trainer and couples sessions only) → `Appointment`, request filed in the same transaction | `INVALID_REQUEST`,`FORBIDDEN` |
 | GET | `/branches/{branch_id}/credit-requests?state=` | a `requests.decide_*` role, or the requester for their own | → `{requests: CreditRequest[]}`, default `open`, newest first, at most 100 | `STAFF_GRANT_REQUIRED` |
+| GET | `/branches/{branch_id}/credit-requests/{id}` | staff | → `CreditRequest` (row-policy read) | `STAFF_GRANT_REQUIRED`,`NOT_FOUND` (hidden from the acting role, another branch or malformed id) |
 | POST | `/branches/{branch_id}/credit-requests/{id}/approve` | `requests.decide_free_workout` (manager family) or `requests.decide_no_charge` (manager, area manager, chain admin) | `{note?,expected_version,expires_on?}` → `CreditRequest` | `REQUEST_OWN`,`REQUEST_CLOSED`,`VERSION_CONFLICT`,`COUPLE_REQUIRED`,`NOT_FOUND`,`FORBIDDEN` |
 | POST | `/branches/{branch_id}/credit-requests/{id}/reject` | same | `{note?,expected_version}` → `CreditRequest` | `REQUEST_OWN`,`REQUEST_CLOSED`,`VERSION_CONFLICT`,`NOT_FOUND`,`FORBIDDEN` |
-| POST | `/branches/{branch_id}/credit-requests/{id}/withdraw` | the requester, in the role they filed in | `{expected_version}` → `CreditRequest` | `REQUEST_CLOSED`,`VERSION_CONFLICT`,`FORBIDDEN`,`NOT_FOUND` |
+| POST | `/branches/{branch_id}/credit-requests/{id}/withdraw` | the requester, in the role they filed in | `{expected_version}` → `CreditRequest` | `REQUEST_CLOSED`,`VERSION_CONFLICT`,`FORBIDDEN` (also for a read-only grant),`NOT_FOUND` |
+
+`CreditRequest` has `requested_role`, the acting role the request was filed in (plan 34).
 
 Notes. A requester's workout cancel keeps the workout used and `return_credit:true` is `FORBIDDEN`; counselling and consultant meetings keep today's `return_credit` rule (D312). A requester's standing series stop or save with `booked_future:'cancel'` opens one request per cancelled occurrence with the stop's `reason` (required then); an approver's returns the workouts directly. `BookBody.credit_override` is removed (D303; a client that still sends it gets `INVALID_REQUEST`). `CreditRequest` is documented in the OpenAPI document (`packages/api-contract/openapi.json`), which is the source for the shapes.
 

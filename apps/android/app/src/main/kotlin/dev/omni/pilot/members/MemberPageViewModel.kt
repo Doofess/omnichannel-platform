@@ -75,6 +75,8 @@ sealed interface PackageWindow {
     data class Unlink(val model: UnlinkModel) : PackageWindow
 
     data class Stop(val model: StopSeriesModel) : PackageWindow
+
+    data class Free(val model: FreeWorkoutModel) : PackageWindow
 }
 
 /**
@@ -125,7 +127,7 @@ class MemberPageViewModel(
                 acting.branchId, role,
                 AppointmentQuery(view = "upcoming", memberId = memberId, limit = UPCOMING_LIMIT),
             ).data
-            val gates = memberGates(role, member, own, acting.mayCouples, acting.maySell)
+            val gates = memberGates(role, member, own, acting.mayCouples, acting.maySell, acting.powers.giveFree, acting.powers.requestFree)
             val standing = if (gates.canStand) readStanding(member) else null
             if (mine != gen.get()) return false
             _state.update {
@@ -252,6 +254,15 @@ class MemberPageViewModel(
         val model = StopSeriesModel(api, acting, scope, profileId, { _state.value.standing?.series?.firstOrNull { it.id == seriesId } }, ::reload)
         if (model.gone) return
         _window.value = PackageWindow.Stop(model)
+    }
+
+    /** Opens the free-workout window: a give for a role that gives, a request for one that only asks (D308). */
+    fun openFreeWorkout() {
+        if (_window.value != null) return
+        val member = _state.value.member ?: return
+        val gates = _state.value.gates ?: return
+        if (!gates.canGiveFree && !gates.canAskFree) return
+        _window.value = PackageWindow.Free(FreeWorkoutModel(api, acting, scope, { _state.value.member ?: member }, ::reload))
     }
 
     private suspend fun providersOf(kind: String): List<Provider> = api.providers(acting.branchId, role, kind = kind)

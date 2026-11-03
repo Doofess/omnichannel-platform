@@ -586,6 +586,55 @@ object K {
     const val SIGN_IN_CONFIRMED = "signIn.confirmed"
     const val TABS_COMING_SOON = "tabs.comingSoon"
     const val INBOX_NOTIFICATIONS_OFF = "inbox.notificationsOff"
+    const val REQUESTS_TITLE = "requests.title"
+    const val REQUESTS_OPEN_COUNT = "requests.openCount"
+    const val REQUESTS_EMPTY = "requests.empty"
+    const val REQUESTS_RECENT = "requests.recent"
+    const val REQUESTS_KIND_FREE = "requests.kindFree"
+    const val REQUESTS_KIND_FREE_COUPLES = "requests.kindFreeCouples"
+    const val REQUESTS_KIND_NO_CHARGE = "requests.kindNoCharge"
+    const val REQUESTS_BY = "requests.by"
+    const val REQUESTS_MINE = "requests.mine"
+    const val REQUESTS_AGE_TODAY = "requests.ageToday"
+    const val REQUESTS_AGE_YESTERDAY = "requests.ageYesterday"
+    const val REQUESTS_AGE_DAYS = "requests.ageDays"
+    const val REQUESTS_SESSION = "requests.session"
+    const val REQUESTS_APPROVE = "requests.approve"
+    const val REQUESTS_REJECT = "requests.reject"
+    const val REQUESTS_WITHDRAW = "requests.withdraw"
+    const val REQUESTS_NOTE = "requests.note"
+    const val REQUESTS_APPROVE_TITLE = "requests.approveTitle"
+    const val REQUESTS_REJECT_TITLE = "requests.rejectTitle"
+    const val REQUESTS_WITHDRAW_TITLE = "requests.withdrawTitle"
+    const val REQUESTS_APPROVE_FREE = "requests.approveFree"
+    const val REQUESTS_APPROVE_FREE_COUPLES = "requests.approveFreeCouples"
+    const val REQUESTS_APPROVE_NO_CHARGE = "requests.approveNoCharge"
+    const val REQUESTS_APPROVE_NO_CHARGE_COUPLES = "requests.approveNoChargeCouples"
+    const val REQUESTS_REJECT_BODY = "requests.rejectBody"
+    const val REQUESTS_WITHDRAW_BODY = "requests.withdrawBody"
+    const val REQUESTS_STATE_APPROVED = "requests.stateApproved"
+    const val REQUESTS_STATE_REJECTED = "requests.stateRejected"
+    const val REQUESTS_STATE_WITHDRAWN = "requests.stateWithdrawn"
+    const val REQUESTS_DECIDED_BY = "requests.decidedBy"
+    const val REQUESTS_GONE = "requests.gone"
+    const val REQUESTS_OPEN = "requests.open"
+    const val FREE_GIVE = "free.give"
+    const val FREE_ASK = "free.ask"
+    const val FREE_KIND_PERSONAL = "free.kindPersonal"
+    const val FREE_KIND_COUPLES = "free.kindCouples"
+    const val FREE_CONFIRM_TITLE = "free.confirmTitle"
+    const val FREE_CONFIRM_BODY = "free.confirmBody"
+    const val FREE_CONFIRM_BODY_COUPLES = "free.confirmBodyCouples"
+    const val FREE_CONFIRM = "free.confirm"
+    const val FREE_SEND = "free.send"
+    const val APPOINTMENTS_ASK_NO_CHARGE = "appointments.askNoCharge"
+    const val APPOINTMENTS_ASK_NO_CHARGE_HELP = "appointments.askNoChargeHelp"
+    const val FEEDBACK_REQUEST_APPROVED = "feedback.requestApproved"
+    const val FEEDBACK_REQUEST_REJECTED = "feedback.requestRejected"
+    const val FEEDBACK_REQUEST_WITHDRAWN = "feedback.requestWithdrawn"
+    const val FEEDBACK_REQUEST_SENT = "feedback.requestSent"
+    const val FEEDBACK_FREE_GIVEN = "feedback.freeGiven"
+    const val FEEDBACK_CANCELLED_REQUESTED = "feedback.cancelledRequested"
 }
 
 internal object CatalogEn {
@@ -1190,6 +1239,55 @@ internal object CatalogEn {
         "signIn.confirmed" to "Your email is confirmed.",
         "tabs.comingSoon" to "This screen arrives in a later update.",
         "inbox.notificationsOff" to "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
+        "requests.title" to "Requests",
+        "requests.openCount" to "{n} open",
+        "requests.empty" to "No open requests.",
+        "requests.recent" to "Recent decisions",
+        "requests.kindFree" to "Free workout",
+        "requests.kindFreeCouples" to "Couples free workout",
+        "requests.kindNoCharge" to "Workout return",
+        "requests.by" to "Requested by {name}",
+        "requests.mine" to "Your request",
+        "requests.ageToday" to "Opened today",
+        "requests.ageYesterday" to "Opened yesterday",
+        "requests.ageDays" to "Open {n} days",
+        "requests.session" to "Cancelled session: {when}",
+        "requests.approve" to "Approve",
+        "requests.reject" to "Reject",
+        "requests.withdraw" to "Withdraw",
+        "requests.note" to "Note (optional)",
+        "requests.approveTitle" to "Approve the request",
+        "requests.rejectTitle" to "Reject the request",
+        "requests.withdrawTitle" to "Withdraw the request",
+        "requests.approveFree" to "A free workout will be added for {name}.",
+        "requests.approveFreeCouples" to "A couples free workout will be added for {a} and {b}.",
+        "requests.approveNoCharge" to "{name}'s workout will go back to the package.",
+        "requests.approveNoChargeCouples" to "The workouts of {a} and {b} will go back to their packages.",
+        "requests.rejectBody" to "No workout will be added or returned.",
+        "requests.withdrawBody" to "The request will be closed.",
+        "requests.stateApproved" to "Approved",
+        "requests.stateRejected" to "Rejected",
+        "requests.stateWithdrawn" to "Withdrawn",
+        "requests.decidedBy" to "Decided by {name}",
+        "requests.gone" to "This request is not available.",
+        "requests.open" to "Open request",
+        "free.give" to "Free workout",
+        "free.ask" to "Request a free workout",
+        "free.kindPersonal" to "Personal workout",
+        "free.kindCouples" to "Couples workout",
+        "free.confirmTitle" to "Add a free workout",
+        "free.confirmBody" to "A free workout for {name}.",
+        "free.confirmBodyCouples" to "A couples free workout for {a} and {b}.",
+        "free.confirm" to "Add",
+        "free.send" to "Send request",
+        "appointments.askNoCharge" to "Ask to return the workout",
+        "appointments.askNoChargeHelp" to "The workout counts as used until approved.",
+        "feedback.requestApproved" to "Request approved",
+        "feedback.requestRejected" to "Request rejected",
+        "feedback.requestWithdrawn" to "Request withdrawn",
+        "feedback.requestSent" to "Request sent",
+        "feedback.freeGiven" to "Free workout added",
+        "feedback.cancelledRequested" to "Cancelled; request sent",
     )
 
     val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() }
@@ -1797,6 +1895,55 @@ internal object CatalogHe {
         "signIn.confirmed" to HeEntry.Plain("כתובת האימייל אומתה."),
         "tabs.comingSoon" to HeEntry.Plain("המסך הזה יגיע בעדכון הבא."),
         "inbox.notificationsOff" to HeEntry.Plain("ההתראות של האפליקציה כבויות. ניתן להפעיל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה."),
+        "requests.title" to HeEntry.Plain("בקשות"),
+        "requests.openCount" to HeEntry.Plain("{n} פתוחות"),
+        "requests.empty" to HeEntry.Plain("אין בקשות פתוחות."),
+        "requests.recent" to HeEntry.Plain("החלטות אחרונות"),
+        "requests.kindFree" to HeEntry.Plain("אימון מתנה"),
+        "requests.kindFreeCouples" to HeEntry.Plain("אימון זוגי מתנה"),
+        "requests.kindNoCharge" to HeEntry.Plain("החזרת אימון"),
+        "requests.by" to HeEntry.Plain("בקשה של {name}"),
+        "requests.mine" to HeEntry.Plain("הבקשה שלך"),
+        "requests.ageToday" to HeEntry.Plain("נפתחה היום"),
+        "requests.ageYesterday" to HeEntry.Plain("נפתחה אתמול"),
+        "requests.ageDays" to HeEntry.Plain("פתוחה {n} ימים"),
+        "requests.session" to HeEntry.Plain("האימון שבוטל: {when}"),
+        "requests.approve" to HeEntry.Plain("אישור"),
+        "requests.reject" to HeEntry.Plain("דחייה"),
+        "requests.withdraw" to HeEntry.Plain("ביטול הבקשה"),
+        "requests.note" to HeEntry.Plain("הערה (לא חובה)"),
+        "requests.approveTitle" to HeEntry.Plain("אישור הבקשה"),
+        "requests.rejectTitle" to HeEntry.Plain("דחיית הבקשה"),
+        "requests.withdrawTitle" to HeEntry.Plain("ביטול הבקשה"),
+        "requests.approveFree" to HeEntry.Plain("יתווסף אימון מתנה עבור {name}."),
+        "requests.approveFreeCouples" to HeEntry.Plain("יתווסף אימון זוגי מתנה עבור {a} ועבור {b}."),
+        "requests.approveNoCharge" to HeEntry.Plain("האימון של {name} יוחזר לחבילה."),
+        "requests.approveNoChargeCouples" to HeEntry.Plain("האימונים של {a} ושל {b} יוחזרו לחבילות."),
+        "requests.rejectBody" to HeEntry.Plain("לא יתווסף ולא יוחזר אימון."),
+        "requests.withdrawBody" to HeEntry.Plain("הבקשה תיסגר."),
+        "requests.stateApproved" to HeEntry.Plain("אושרה"),
+        "requests.stateRejected" to HeEntry.Plain("נדחתה"),
+        "requests.stateWithdrawn" to HeEntry.Plain("בוטלה"),
+        "requests.decidedBy" to HeEntry.Plain("החלטה של {name}"),
+        "requests.gone" to HeEntry.Plain("הבקשה לא זמינה."),
+        "requests.open" to HeEntry.Plain("פתיחת הבקשה"),
+        "free.give" to HeEntry.Plain("אימון מתנה"),
+        "free.ask" to HeEntry.Plain("בקשת אימון מתנה"),
+        "free.kindPersonal" to HeEntry.Plain("אימון אישי"),
+        "free.kindCouples" to HeEntry.Plain("אימון זוגי"),
+        "free.confirmTitle" to HeEntry.Plain("הוספת אימון מתנה"),
+        "free.confirmBody" to HeEntry.Plain("אימון מתנה עבור {name}."),
+        "free.confirmBodyCouples" to HeEntry.Plain("אימון זוגי מתנה עבור {a} ועבור {b}."),
+        "free.confirm" to HeEntry.Plain("הוספה"),
+        "free.send" to HeEntry.Plain("שליחת הבקשה"),
+        "appointments.askNoCharge" to HeEntry.Plain("בקשה להחזיר את האימון"),
+        "appointments.askNoChargeHelp" to HeEntry.Plain("האימון נחשב מנוצל עד לאישור."),
+        "feedback.requestApproved" to HeEntry.Plain("הבקשה אושרה"),
+        "feedback.requestRejected" to HeEntry.Plain("הבקשה נדחתה"),
+        "feedback.requestWithdrawn" to HeEntry.Plain("הבקשה בוטלה"),
+        "feedback.requestSent" to HeEntry.Plain("הבקשה נשלחה"),
+        "feedback.freeGiven" to HeEntry.Plain("אימון המתנה נוסף"),
+        "feedback.cancelledRequested" to HeEntry.Plain("התור בוטל והבקשה נשלחה"),
     )
 
     val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() }

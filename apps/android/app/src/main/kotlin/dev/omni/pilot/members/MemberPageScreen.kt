@@ -85,6 +85,12 @@ fun MemberPageScreen(
                 onAdd = { kind -> scope.launch { vm.openAddPackage(kind) } },
                 onExtend = vm::openExtendExpiry,
             )
+            if (gates.canGiveFree || gates.canAskFree) {
+                OmniButton(
+                    str(if (gates.canGiveFree) K.FREE_GIVE else K.FREE_ASK), onClick = vm::openFreeWorkout, variant = ButtonVariant.Secondary,
+                    modifier = Modifier.testTag(if (gates.canGiveFree) "member-free-give" else "member-free-ask"),
+                )
+            }
             TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
             PartnerSection(member, gates, onOpenMember, onLink, onUnlink = vm::openUnlink)
             state.standing?.let { StandingSection(member, it, onEdit = onStanding, onStop = vm::openStop) }

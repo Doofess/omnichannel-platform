@@ -25,6 +25,7 @@ type Row = {
   reason: string;
   requested_by: string;
   requested_by_name: string | null;
+  requested_role: string;
   decided_by: string | null;
   decided_by_name: string | null;
   decision_note: string | null;
@@ -40,7 +41,7 @@ function select(where: SQL, tail: SQL): SQL {
            pm.id::text as partner_id, pc.display_name as partner_name, r.workout_kind,
            a.id::text as appointment_id, to_char(a.starts_at at time zone 'UTC', ${TS}) as appointment_starts_at,
            a.kind as appointment_kind, r.reason,
-           r.requested_by_staff_id::text as requested_by, rb.display_name as requested_by_name,
+           r.requested_by_staff_id::text as requested_by, rb.display_name as requested_by_name, r.requested_role,
            r.decided_by_staff_id::text as decided_by, db.display_name as decided_by_name, r.decision_note,
            to_char(r.created_at at time zone 'UTC', ${TS}) as created_at,
            to_char(r.decided_at at time zone 'UTC', ${TS}) as decided_at,
@@ -72,6 +73,7 @@ function toRequest(r: Row): CreditRequest {
         : { id: r.appointment_id, starts_at: r.appointment_starts_at, kind: r.appointment_kind },
     reason: r.reason,
     requested_by: { staff_id: r.requested_by, display_name: r.requested_by_name ?? '' },
+    requested_role: r.requested_role,
     decided_by: r.decided_by === null ? null : { staff_id: r.decided_by, display_name: r.decided_by_name ?? '' },
     decision_note: r.decision_note,
     created_at: r.created_at,

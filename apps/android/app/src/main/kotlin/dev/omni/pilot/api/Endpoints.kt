@@ -13,6 +13,9 @@ import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.api.model.CancelBody
 import dev.omni.pilot.api.model.CardEnvelope
 import dev.omni.pilot.api.model.ChangeSeriesBody
+import dev.omni.pilot.api.model.ApproveCreditRequestBody
+import dev.omni.pilot.api.model.CreditRequest
+import dev.omni.pilot.api.model.CreditRequestList
 import dev.omni.pilot.api.model.Couple
 import dev.omni.pilot.api.model.CoupleResult
 import dev.omni.pilot.api.model.CreatePackageBody
@@ -27,6 +30,8 @@ import dev.omni.pilot.api.model.DeviceRegistered
 import dev.omni.pilot.api.model.DeviceRevoked
 import dev.omni.pilot.api.model.DurationBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
+import dev.omni.pilot.api.model.FreeWorkoutBody
+import dev.omni.pilot.api.model.FreeWorkoutRequestBody
 import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.LinkCoupleBody
@@ -49,6 +54,7 @@ import dev.omni.pilot.api.model.ReassignBody
 import dev.omni.pilot.api.model.ReassignConsultantBody
 import dev.omni.pilot.api.model.ReassignResult
 import dev.omni.pilot.api.model.RegisterDeviceBody
+import dev.omni.pilot.api.model.RejectCreditRequestBody
 import dev.omni.pilot.api.model.RevokeDeviceBody
 import dev.omni.pilot.api.model.SeriesList
 import dev.omni.pilot.api.model.SeriesWriteResult
@@ -58,6 +64,7 @@ import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StopSeriesBody
 import dev.omni.pilot.api.model.UnlinkCoupleBody
+import dev.omni.pilot.api.model.WithdrawCreditRequestBody
 import java.net.URLEncoder
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonNull
@@ -407,3 +414,29 @@ suspend fun ApiClient.changeSeries(branchId: String, role: ActingRole, profileId
 
 suspend fun ApiClient.stopSeries(branchId: String, role: ActingRole, profileId: String, seriesId: String, body: StopSeriesBody, m: Mutation): SeriesWriteResult =
     one("POST", seriesPath(branchId, profileId, "/${enc(seriesId)}/stop"), SeriesWriteResult.serializer(), body, StopSeriesBody.serializer(), role = role, mutation = m)
+
+// Credit requests and free workouts (plan 34, D327), shaped like the TypeScript client's.
+
+private fun requestPath(branchId: String, rest: String = "") = branchPath(branchId, "/credit-requests$rest")
+
+/** The credit requests the acting role may see in [state] (open, approved, rejected or withdrawn): rows it can decide plus its own. */
+suspend fun ApiClient.creditRequests(branchId: String, role: ActingRole, state: String = "open"): List<CreditRequest> =
+    one("GET", requestPath(branchId), CreditRequestList.serializer(), role = role, query = mapOf("state" to state)).requests
+
+suspend fun ApiClient.creditRequest(branchId: String, role: ActingRole, id: String): CreditRequest =
+    one("GET", requestPath(branchId, "/${enc(id)}"), CreditRequest.serializer(), role = role)
+
+suspend fun ApiClient.approveCreditRequest(branchId: String, role: ActingRole, id: String, body: ApproveCreditRequestBody, m: Mutation): CreditRequest =
+    one("POST", requestPath(branchId, "/${enc(id)}/approve"), CreditRequest.serializer(), body, ApproveCreditRequestBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.rejectCreditRequest(branchId: String, role: ActingRole, id: String, body: RejectCreditRequestBody, m: Mutation): CreditRequest =
+    one("POST", requestPath(branchId, "/${enc(id)}/reject"), CreditRequest.serializer(), body, RejectCreditRequestBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.withdrawCreditRequest(branchId: String, role: ActingRole, id: String, body: WithdrawCreditRequestBody, m: Mutation): CreditRequest =
+    one("POST", requestPath(branchId, "/${enc(id)}/withdraw"), CreditRequest.serializer(), body, WithdrawCreditRequestBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.requestFreeWorkout(branchId: String, role: ActingRole, memberId: String, body: FreeWorkoutRequestBody, m: Mutation): CreditRequest =
+    one("POST", memberPath(branchId, memberId, "/free-workout-requests"), CreditRequest.serializer(), body, FreeWorkoutRequestBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.giveFreeWorkout(branchId: String, role: ActingRole, memberId: String, body: FreeWorkoutBody, m: Mutation): CreatePackageResult =
+    one("POST", memberPath(branchId, memberId, "/free-workouts"), CreatePackageResult.serializer(), body, FreeWorkoutBody.serializer(), role = role, mutation = m)

@@ -7,11 +7,17 @@ export function Sidebar({
   section,
   onSection,
   unread = 0,
+  requestsOpen = 0,
+  requests = false,
   role,
 }: {
   section: Section;
   onSection: (s: Section) => void;
   unread?: number | undefined;
+  /** Open requests the acting role may decide: the badge on Requests. */
+  requestsOpen?: number | undefined;
+  /** The acting role holds a request permission: Requests shows. */
+  requests?: boolean | undefined;
   /** The acting role: it decides which sections show. */
   role?: string | null | undefined;
 }) {
@@ -21,7 +27,7 @@ export function Sidebar({
       {/* Windows draws the caption buttons on the right; in Hebrew that is this column, so shell.css reserves room. */}
       <div className="sidebar-head" />
       <nav className="nav" aria-label={t('shell.nav.label')}>
-        {sectionsFor(role).map((s) => (
+        {sectionsFor(role, { requests }).map((s) => (
           <button
             key={s}
             type="button"
@@ -33,6 +39,11 @@ export function Sidebar({
             {s === 'inbox' && unread > 0 ? (
               <span className="badge" aria-label={t('shell.unread', { n: unread })}>
                 {unread > MAX_BADGE ? `${MAX_BADGE}+` : unread}
+              </span>
+            ) : null}
+            {s === 'requests' && requestsOpen > 0 ? (
+              <span className="badge" aria-label={t('requests.openCount', { n: requestsOpen })}>
+                {requestsOpen > MAX_BADGE ? `${MAX_BADGE}+` : requestsOpen}
               </span>
             ) : null}
           </button>

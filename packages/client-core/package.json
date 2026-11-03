@@ -13,6 +13,7 @@
     "./month": "./src/month.ts",
     "./slots": "./src/slots.ts",
     "./standing": "./src/standing.ts",
+    "./requests": "./src/requests.ts",
     "./parseMapsLink": "./src/parseMapsLink.ts",
     "./theme": "./src/theme.ts"
   },

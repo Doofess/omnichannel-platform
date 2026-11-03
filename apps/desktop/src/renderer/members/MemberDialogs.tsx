@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import type { Member, Package, StandingSeries } from '@omni/api-contract';
+import type { RequestPowers } from '@omni/client-core/requests';
 import { useLocale } from '../app/Providers';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { ConsultantDialog } from '../appointments/ConsultantDialog';
 import { AddPackageDialog } from './AddPackageDialog';
 import { SeriesDialog, StopSeriesDialog } from './SeriesDialog';
 import { ExtendExpiryDialog } from './ExtendExpiryDialog';
+import { FreeWorkoutDialog } from './FreeWorkoutDialog';
 import { LinkPartnerDialog } from './LinkPartnerDialog';
 import { ReassignDialog } from './ReassignDialog';
 import { UnlinkDialog } from './UnlinkDialog';
@@ -20,6 +22,7 @@ export type MemberAction =
   | { kind: 'consultant' }
   | { kind: 'linkPartner' }
   | { kind: 'unlink' }
+  | { kind: 'freeWorkout' }
   | { kind: 'addStanding' }
   | { kind: 'editSeries'; series: StandingSeries }
   | { kind: 'stopSeries'; series: StandingSeries };
@@ -34,6 +37,8 @@ export type MemberDialogsProps = {
   mayCouples?: boolean | undefined;
   /** The acting role has `packages.sell`: it may sell a personal or couples package. */
   maySell?: boolean | undefined;
+  /** The acting role's request powers: `giveFree` gives a free workout, `requestFree` asks for one. */
+  powers?: RequestPowers | undefined;
   member: Member;
   /** The standing series' trainer profile, when the viewer may manage standing times. */
   profileId: string | null;
@@ -52,7 +57,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCouples = false, maySell = false, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   const finish = (title: string, lines?: string[]) => {
@@ -158,6 +163,17 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCoupl
           member={member}
           onConflict={reload}
           onDone={() => finish(t('feedback.unlinked'))}
+          onClose={close}
+        />
+      ) : null}
+      {action?.kind === 'freeWorkout' && (powers?.giveFree || powers?.requestFree) ? (
+        <FreeWorkoutDialog
+          branchId={branchId}
+          role={role}
+          member={member}
+          mode={powers.giveFree ? 'give' : 'ask'}
+          onConflict={reload}
+          onDone={finish}
           onClose={close}
         />
       ) : null}

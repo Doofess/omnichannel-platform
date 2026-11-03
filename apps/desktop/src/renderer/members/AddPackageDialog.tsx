@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { ExpiryInput } from './ExpiryInput';
 import { partnerBlockReason } from './LinkPartnerDialog';
 import { createPackage, priceList, type ActingRole } from './api';
 import '../appointments/appointments.css';
@@ -299,30 +300,17 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
             {...(countError ? { error: t('packages.countInvalid') } : {})}
           />
         )}
-        {noExpiry ? null : (
-          <TextField
-            label={t('packages.expiry')}
-            type="date"
-            value={expiry}
-            min={today}
-            onChange={(e) => {
-              setExpiry(e.target.value);
-              setExpiryError(false);
-            }}
-            {...(expiryError ? { error: t('packages.expiryPast') } : {})}
-          />
-        )}
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={noExpiry}
-            onChange={(e) => {
-              setNoExpiry(e.target.checked);
-              setExpiryError(false);
-            }}
-          />
-          <span>{t('packages.noExpiry')}</span>
-        </label>
+        <ExpiryInput
+          value={expiry}
+          noExpiry={noExpiry}
+          min={today}
+          {...(expiryError ? { error: t('packages.expiryPast') } : {})}
+          onChange={(v) => {
+            setExpiry(v.value);
+            setNoExpiry(v.noExpiry);
+            setExpiryError(false);
+          }}
+        />
         {!priced ? (
           <TextField
             label={t('packages.price')}

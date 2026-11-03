@@ -104,6 +104,24 @@ class AppointmentDetailScreenTest {
         assertFalse(exists("cancel-return-credit"))
     }
 
+    @Test fun `the ask switch shows only when it is offered`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""")))
+        show(ActingRole.trainer, me = MemberFixtures.meAllowing(ActingRole.trainer, "credits.request_no_charge"))
+        rule.onNodeWithTag("cancel-open").performClick()
+        rule.waitUntil(5_000) { exists("cancel-dialog") }
+        assertTrue(exists("cancel-ask-no-charge"))
+        assertFalse("the manager's own switch stays away", exists("cancel-return-credit"))
+    }
+
+    @Test fun `the ask switch is hidden for a role that returns it directly`() {
+        fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""")))
+        show(ActingRole.manager, me = MemberFixtures.meAllowing(ActingRole.manager, "credits.cancel_no_charge", "credits.request_no_charge"))
+        rule.onNodeWithTag("cancel-open").performClick()
+        rule.waitUntil(5_000) { exists("cancel-dialog") }
+        assertFalse(exists("cancel-ask-no-charge"))
+        assertTrue(exists("cancel-return-credit"))
+    }
+
     @Test fun `the return switch shows for a funded workout and a reason is required`() {
         fake.on("GET", PATH, Answer.ok(appt(actions = """["cancel"]""")))
         show(ActingRole.manager, me = MemberFixtures.meAllowing(ActingRole.manager, "credits.cancel_no_charge"))

@@ -48,16 +48,21 @@ class MemberPageScreenTest {
 
     private fun y(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
 
-    private fun program(role: ActingRole, member: String, upcoming: List<String>): MemberPageViewModel {
+    private fun program(role: ActingRole, member: String, upcoming: List<String>, me: dev.omni.pilot.api.model.Me = MemberFixtures.meFor(role)): MemberPageViewModel {
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(member))
         fake.on("GET", "/branches/b1/appointments", page(upcoming))
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
-        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), "m1")
+        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, me), appScope(), "m1")
     }
 
-    private fun show(role: ActingRole = ActingRole.manager, member: String = MemberPageFixtures.json(), upcoming: List<String> = emptyList()) {
-        val vm = program(role, member, upcoming)
+    private fun show(
+        role: ActingRole = ActingRole.manager,
+        member: String = MemberPageFixtures.json(),
+        upcoming: List<String> = emptyList(),
+        me: dev.omni.pilot.api.model.Me = MemberFixtures.meFor(role),
+    ) {
+        val vm = program(role, member, upcoming, me)
         rule.setOmni {
             MemberPageScreen(
                 vm,
@@ -171,5 +176,31 @@ class MemberPageScreenTest {
         rule.waitUntil(5_000) { exists("member-error") }
         assertFalse(exists("section-state"))
         assertFalse(exists("member-book"))
+    }
+
+    @Test fun `a giver sees the give button, an asker the ask button, whoever is inactive or has no trainer`() {
+        show(member = MemberPageFixtures.json(active = false, trainer = null), me = MemberFixtures.meAllowing(ActingRole.manager, "credits.grant_free_workout", "credits.request_free_workout"))
+        assertTrue(exists("member-free-give"))
+        assertFalse("a giver does not ask", exists("member-free-ask"))
+        rule.onNodeWithTag("member-free-give").assertTextEquals(hebrew(K.FREE_GIVE))
+    }
+
+    @Test fun `an asker sees only the ask button`() {
+        show(role = ActingRole.trainer, me = MemberFixtures.meAllowing(ActingRole.trainer, "credits.request_free_workout"))
+        assertTrue(exists("member-free-ask"))
+        assertFalse(exists("member-free-give"))
+        rule.onNodeWithTag("member-free-ask").assertTextEquals(hebrew(K.FREE_ASK))
+    }
+
+    @Test fun `no free workout button without either permission`() {
+        show(role = ActingRole.trainer, me = MemberFixtures.meAllowing(ActingRole.trainer))
+        assertFalse(exists("member-free-give") || exists("member-free-ask"))
+    }
+
+    @Test fun `the give button opens the window`() {
+        show(me = MemberFixtures.meAllowing(ActingRole.manager, "credits.grant_free_workout"))
+        rule.onNodeWithTag("member-free-give").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("free-dialog") }
+        assertFalse("no couples choice without a partner", exists("free-kind"))
     }
 }

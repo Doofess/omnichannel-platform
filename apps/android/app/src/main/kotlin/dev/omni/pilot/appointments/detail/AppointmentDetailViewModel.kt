@@ -15,6 +15,7 @@ import dev.omni.pilot.api.model.AppointmentContact
 import dev.omni.pilot.api.model.AppointmentCreditSource
 import dev.omni.pilot.api.model.AppointmentProviderKind
 import dev.omni.pilot.api.model.CancelBody
+import dev.omni.pilot.api.model.CancelBodyNoChargeRequest
 import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.myColours
 import dev.omni.pilot.api.newIdempotencyKey
@@ -24,6 +25,7 @@ import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.AppointmentChanges
 import dev.omni.pilot.appointments.ColourOpen
 import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.requests.mayAskNoCharge
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.Feedback
 import kotlinx.coroutines.CancellationException
@@ -89,6 +91,8 @@ fun Appointment.canReturnCredit(noChargeCancel: Boolean): Boolean {
 data class CancelForm(
     val reason: String = "",
     val returnCredit: Boolean = true,
+    /** "Ask to return the workout" (plan 34): the cancel is sent with a no-charge request that a manager decides. */
+    val askNoCharge: Boolean = false,
     val reasonMissing: Boolean = false,
     val busy: Boolean = false,
     val error: String? = null,
@@ -139,6 +143,13 @@ class AppointmentDetailViewModel(
 
     /** True when the acting role may choose to return a workout; otherwise a workout is never returned (D312). */
     val noChargeCancel: Boolean get() = acting.noChargeCancel
+
+    /**
+     * True when the cancel window offers "ask to return the workout": a package-funded trainer session, for a role that holds
+     * `credits.request_no_charge` and lacks `credits.cancel_no_charge`.
+     */
+    val askNoChargeOffered: Boolean
+        get() = (_state.value as? DetailState.Loaded)?.appt?.let { mayAskNoCharge(it, acting.powers) } ?: false
 
     private val _state = MutableStateFlow<DetailState>(DetailState.Loading)
     val state: StateFlow<DetailState> = _state.asStateFlow()
@@ -214,11 +225,13 @@ class AppointmentDetailViewModel(
 
     fun setReturnCredit(on: Boolean) = edit { it.copy(returnCredit = on) }
 
+    fun setAskNoCharge(on: Boolean) = edit { it.copy(askNoCharge = on) }
+
     /** Another reason or choice is another cancellation, with a key of its own. */
     private fun edit(change: (CancelForm) -> CancelForm) {
         val cur = _extras.value.cancel ?: CancelForm()
         val next = change(cur)
-        if (next.reason.trim() != cur.reason.trim() || next.returnCredit != cur.returnCredit) key = newKey()
+        if (next.reason.trim() != cur.reason.trim() || next.returnCredit != cur.returnCredit || next.askNoCharge != cur.askNoCharge) key = newKey()
         _extras.update { it.copy(cancel = next) }
     }
 
@@ -246,11 +259,15 @@ class AppointmentDetailViewModel(
             }
             val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
             val intent = key ?: newKey().also { key = it }
+            // Asking for the workout back is its own request: the cancel itself returns nothing (plan 34).
+            val asking = form.askNoCharge && mayAskNoCharge(appt, acting.powers)
             val body = CancelBody(
                 expected_version = appt.version,
                 confirmed = true,
                 reason = trimmed,
+                no_charge_request = if (asking) CancelBodyNoChargeRequest(reason = trimmed) else null,
                 return_credit = when {
+                    asking -> false
                     appt.canReturnCredit(noChargeCancel) -> form.returnCredit
                     // The API wants return_credit on every trainer session; an override-funded one has nothing to give back (D142).
                     appt.provider.kind == AppointmentProviderKind.TRAINER -> false
@@ -263,7 +280,7 @@ class AppointmentDetailViewModel(
                 key = null
                 _state.value = DetailState.Loaded(done, role)
                 _extras.update { it.copy(cancel = null) }
-                Feedback.show(K.FEEDBACK_CANCELLED)
+                Feedback.show(if (asking) K.FEEDBACK_CANCELLED_REQUESTED else K.FEEDBACK_CANCELLED)
                 AppointmentChanges.changed(id)
             } catch (e: CancellationException) {
                 throw e

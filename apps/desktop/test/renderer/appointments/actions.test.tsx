@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Appointment } from '@omni/api-contract';
+import { requestPowers } from '@omni/client-core/requests';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { MoveDialog } from '../../../src/renderer/appointments/MoveDialog';
 import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
@@ -382,6 +383,69 @@ describe('details pane actions', () => {
       await typeText(reasonOf(d), 'Late');
       await press(d, 'Confirm cancellation');
       expect(callsOf(call, 'cancelAppointment')[0]![3]).toEqual({ expected_version: 7, confirmed: true, reason: 'Late', return_credit: false });
+    });
+
+    describe('ask to return the workout (plan 34)', () => {
+      const TRAINER = ['credits.request_no_charge'];
+      const pkg = { source: 'package' as const, returned: false };
+      const openAs = async (permissions: string[], over: Partial<Appointment> = { credit: pkg }, handlers: Parameters<typeof installBookApi>[0] = {}) => {
+        const call = installBookApi({ calendar: () => [row()], appointment: () => fresh({ allowed_actions: ['cancel'], ...over }), ...handlers });
+        const powers = requestPowers(permissions);
+        const host = mountCalendar({ noChargeCancel: powers.cancelNoCharge, requestPowers: powers });
+        const pane = await openA1(host);
+        await press(pane, 'Cancel appointment');
+        await flush();
+        return { call, d: dlg(host, 'Cancel appointment') };
+      };
+      const toggle = (d: ParentNode) => [...d.querySelectorAll('label')].find((l) => l.textContent?.includes('Ask to return the workout'));
+
+      it('a trainer on a package-funded session sees the unchecked toggle with its help; unchecked sends what plan 32 sends', async () => {
+        const { call, d } = await openAs(TRAINER, { credit: pkg }, { cancelAppointment: () => fresh({ version: 8, status: 'cancelled' }) });
+        const t = must(toggle(d), 'ask toggle');
+        expect(t.querySelector('input')!.checked).toBe(false);
+        expect(d.textContent).toContain('The workout counts as used until approved.');
+        await typeText(reasonOf(d), 'Late');
+        await press(d, 'Confirm cancellation');
+        expect(callsOf(call, 'cancelAppointment')[0]![3]).toEqual({ expected_version: 7, confirmed: true, reason: 'Late', return_credit: false });
+      });
+
+      it('checked, it sends no_charge_request with the cancel reason and says the request was sent', async () => {
+        const { call, d } = await openAs(TRAINER, { credit: pkg }, { cancelAppointment: () => fresh({ version: 8, status: 'cancelled' }) });
+        await click(must(toggle(d)?.querySelector('input'), 'ask toggle'));
+        await typeText(reasonOf(d), 'Member is ill');
+        await press(d, 'Confirm cancellation');
+        await flush();
+        expect(callsOf(call, 'cancelAppointment')[0]![3]).toEqual({
+          expected_version: 7,
+          confirmed: true,
+          reason: 'Member is ill',
+          return_credit: false,
+          no_charge_request: { reason: 'Member is ill' },
+        });
+        expect(document.body.textContent).toContain('Cancelled; request sent');
+      });
+
+      it('a manager has no ask toggle (the return choice as today)', async () => {
+        const { d } = await openAs(['credits.cancel_no_charge'], { credit: pkg });
+        expect(toggle(d)).toBeUndefined();
+        expect(d.textContent).toContain('Return the workout');
+      });
+
+      it('a consultant meeting has no ask toggle (the counselling choice as today)', async () => {
+        const { d } = await openAs(['credits.request_no_charge'], { provider: { staff_id: 'C1', display_name: 'Noa', kind: 'consultant' }, credit: pkg });
+        expect(toggle(d)).toBeUndefined();
+        expect(d.querySelector('input[type="checkbox"]')).not.toBeNull();
+      });
+
+      it('an override-funded session has no ask toggle', async () => {
+        const { d } = await openAs(TRAINER, { credit: { source: 'manager_override', returned: false } });
+        expect(toggle(d)).toBeUndefined();
+      });
+
+      it('a receptionist has no ask toggle', async () => {
+        const { d } = await openAs(['credits.request_free_workout'], { credit: pkg });
+        expect(toggle(d)).toBeUndefined();
+      });
     });
 
     it('counselling keeps the return choice without the permission', async () => {

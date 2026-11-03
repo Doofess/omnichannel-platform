@@ -9,7 +9,7 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * A tap on a push notification: the inbox item to open. [branchId] is the one the push named; [targetKind] and
- * [targetId] are what the push is about (`appointment`, `member`, `period`), absent on a push from before they were sent.
+ * [targetId] are what the push is about (`appointment`, `member`, `period`, `credit_request`), absent on a push from before they were sent.
  */
 data class NotificationTap(
     val notificationId: String,
@@ -19,6 +19,9 @@ data class NotificationTap(
 ) {
     /** The appointment this push is about, when it is about one. */
     val appointmentId: String? get() = if (targetKind == "appointment") targetId?.takeIf { it.isNotBlank() } else null
+
+    /** The credit request this push is about, when it is about one. */
+    val requestId: String? get() = if (targetKind == "credit_request") targetId?.takeIf { it.isNotBlank() } else null
 
     companion object {
         fun from(intent: Intent?): NotificationTap? {
@@ -34,17 +37,19 @@ data class NotificationTap(
 }
 
 /**
- * Where a tap leads. A push about an appointment marks the notification read first (a failure does not stop the
- * tap) and then opens the appointment; every other push opens its inbox item, which marks itself read.
+ * Where a tap leads. A push about an appointment or a credit request marks the notification read first (a failure does not
+ * stop the tap) and then opens it; every other push opens its inbox item, which marks itself read.
  */
 suspend fun routeTap(
     tap: NotificationTap,
     markRead: suspend (notificationId: String) -> Unit,
     openAppointment: (appointmentId: String) -> Unit,
+    openRequest: (requestId: String) -> Unit,
     openInbox: (notificationId: String) -> Unit,
 ) {
     val appointment = tap.appointmentId
-    if (appointment == null) {
+    val request = tap.requestId
+    if (appointment == null && request == null) {
         openInbox(tap.notificationId)
         return
     }
@@ -55,5 +60,5 @@ suspend fun routeTap(
     } catch (_: Exception) {
         // Still unread on the server; the inbox list shows it as unread until it is opened there.
     }
-    openAppointment(appointment)
+    if (appointment != null) openAppointment(appointment) else openRequest(request!!)
 }

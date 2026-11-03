@@ -28,6 +28,10 @@ import { loadCreditRequest } from './list.js';
 // Approving a no-charge request writes one `return` ledger row per member that still holds an unreversed `consume` entry
 // of the appointment, to the package that entry used (an expired package included, D148), and never touches the
 // appointment: the commit-time ledger guard lets the row through because the request is approved.
+//
+// Read-only grants: `requireWritable` asks `app.actor_can` (which needs can_write). The row policy already hides every
+// request from a read-only decider (approve and reject give NOT_FOUND); the requester still sees their own row, so a
+// read-only withdraw is FORBIDDEN, not REQUEST_CLOSED.
 
 type Peek = {
   id: string;
@@ -69,6 +73,12 @@ async function peek(tx: Tx, id: string): Promise<Peek> {
   return rows[0];
 }
 
+/** A read-only grant (can_write false) may not act on requests, whatever the role permits. */
+export async function requireWritable(tx: Tx, p: Permission): Promise<void> {
+  const rows = await tx.execute<{ ok: boolean | null }>(sql`select app.actor_can(${p}) as ok`);
+  if (rows[0]?.ok !== true) throw new DomainError('FORBIDDEN');
+}
+
 /**
  * Locks the request row and checks it is still open at the version the caller saw. A closed row is not updatable under
  * the row policy, so a decision that closed it while this waited for the lock leaves no row to lock: REQUEST_CLOSED.
@@ -86,6 +96,8 @@ async function forDecision(tx: Tx, actor: ActorContext, id: string): Promise<Pee
   const staffId = await viewerStaff(tx, actor);
   const row = await peek(tx, id);
   requirePermission(actor.role, DECIDE[row.kind] ?? 'requests.decide_no_charge');
+  // defence in depth: the row policy already hides the row from a read-only decider
+  await requireWritable(tx, DECIDE[row.kind] ?? 'requests.decide_no_charge');
   if (row.requested_by === staffId) throw new DomainError('REQUEST_OWN');
   if (row.state !== 'open') throw new DomainError('REQUEST_CLOSED');
   return row;
@@ -273,6 +285,7 @@ export async function withdrawCreditRequest(
   if (row.requested_by !== staffId || actor.role !== row.requested_role || !hasPermission(actor.role, REQUEST[row.kind] ?? 'credits.request_no_charge')) {
     throw new DomainError('FORBIDDEN');
   }
+  await requireWritable(tx, REQUEST[row.kind] ?? 'credits.request_no_charge');
   if (row.state !== 'open') throw new DomainError('REQUEST_CLOSED');
   await lockOpen(tx, id, body.expected_version);
   const done = await tx.execute<{ id: string }>(sql`

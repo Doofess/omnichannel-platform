@@ -148,4 +148,24 @@ class InboxDetailScreenTest {
         rule.waitUntil(5_000) { opened != null }
         assertEquals("m7", opened)
     }
+
+    // A credit request notice (plan 34, D327): staff open the request; a member never sees the button.
+    @Test fun `staff on a credit request notice see the open request button and it opens the request`() {
+        fake.on("GET", path, item("credit_request", "r1"))
+        var opened: String? = null
+        val staff = InboxDetailViewModel(fake.api, "b1", ActingRole.manager, "n1")
+        rule.setOmni { InboxDetailScreen(staff, onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenRequest = { opened = it }) }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("inbox-open-request")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(hebrew(K.REQUESTS_OPEN)).assertExists()
+        rule.onNodeWithTag("inbox-open-request").performClick()
+        assertEquals("r1", opened)
+    }
+
+    @Test fun `a member never sees the open request button`() {
+        fake.on("GET", path, item("credit_request", "r1"))
+        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}, onOpenRequest = {}) }
+        rule.waitUntil(5_000) { shown("Moved") }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodes(hasTestTag("inbox-open-request")).fetchSemanticsNodes().isEmpty())
+    }
 }

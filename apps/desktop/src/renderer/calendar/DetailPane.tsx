@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Appointment } from '@omni/api-contract';
 import type { ColourKey } from '@omni/booking-domain';
 import { formatRange, localDate } from '@omni/client-core';
+import type { RequestPowers } from '@omni/client-core/requests';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useOpenMember } from '../app/openMember';
 import { useLocale } from '../app/Providers';
@@ -41,6 +42,7 @@ export function DetailPane({
   branchId,
   role,
   noChargeCancel,
+  requestPowers,
   onClose,
   onChanged,
   onFresh,
@@ -50,6 +52,8 @@ export function DetailPane({
   role: ActingRole;
   /** The acting role may return a cancelled workout (`credits.cancel_no_charge`). */
   noChargeCancel?: boolean | undefined;
+  /** The acting role's request powers; the cancel window offers to ask for the workout back where they allow it. */
+  requestPowers?: RequestPowers | undefined;
   onClose: () => void;
   onChanged?: (changed?: Appointment) => void;
   /** The pane's latest re-read (null while there is none, and once it closes): the calendar drags only what it allows. */
@@ -90,11 +94,11 @@ export function DetailPane({
   };
   // A finished write ends with the summary window (D238): what was done and when, from the appointment it returned.
   // A personal colour (D246) has none.
-  const finished = (kind: 'moved' | 'handedOff' | 'duration' | 'cancelled') => (a: Appointment) => {
+  const finished = (kind: 'moved' | 'handedOff' | 'duration' | 'cancelled') => (a: Appointment, requested = false) => {
     changed(a);
     const to = a.provider.display_name ?? '';
     if (kind === 'handedOff') success(t('feedback.handedOff', { name: to }), whenLines(a, { providerName: to }));
-    else success(t(`feedback.${kind}`), whenLines(a, kind === 'cancelled' ? {} : { provider: true }));
+    else success(requested ? t('feedback.cancelledRequested') : t(`feedback.${kind}`), whenLines(a, kind === 'cancelled' ? {} : { provider: true }));
   };
   // Someone else changed it first: the dialog re-reads for itself; the pane and the calendar read again too.
   const conflict = () => {
@@ -254,7 +258,7 @@ export function DetailPane({
       {fresh && dialog === 'move' ? <MoveDialog open branchId={branchId} role={role} appt={fresh} onMoved={finished('moved')} onConflict={conflict} onClose={close} /> : null}
       {fresh && dialog === 'handoff' ? <HandoffDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('handedOff')} onConflict={conflict} onClose={close} /> : null}
       {fresh && dialog === 'duration' ? <DurationDialog open branchId={branchId} role={role} appt={fresh} onDone={finished('duration')} onConflict={conflict} onClose={close} /> : null}
-      {fresh && dialog === 'cancel' ? <CancelDialog open branchId={branchId} role={role} appt={fresh} noChargeCancel={noChargeCancel} onDone={finished('cancelled')} onConflict={conflict} onClose={close} /> : null}
+      {fresh && dialog === 'cancel' ? <CancelDialog open branchId={branchId} role={role} appt={fresh} noChargeCancel={noChargeCancel} requestPowers={requestPowers} onDone={finished('cancelled')} onConflict={conflict} onClose={close} /> : null}
       {fresh && dialog === 'colour' ? <ColourDialog open current={fresh.colour} inherited={inherited} onPick={(k) => void pickColour(k)} onClose={close} /> : null}
     </aside>
   );
