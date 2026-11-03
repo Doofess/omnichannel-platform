@@ -102,7 +102,7 @@ describe('page', () => {
 describe('monthly table', () => {
   it('lists newest first, adds the months in a total row, and shows free workouts as one number', async () => {
     const { host } = mountPage(MANAGER);
-    await flush();
+    await vi.waitFor(() => expect(host.querySelectorAll('tbody tr[data-month]').length).toBe(3));
     const rows = [...host.querySelectorAll<HTMLElement>('tbody tr[data-month]')];
     expect(rows.map((r) => r.getAttribute('data-month'))).toEqual(['2026-11', '2026-10', '2026-09']);
     const oct = rows[1]!;
