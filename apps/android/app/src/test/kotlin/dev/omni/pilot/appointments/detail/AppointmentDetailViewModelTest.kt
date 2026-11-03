@@ -351,4 +351,70 @@ class AppointmentDetailViewModelTest {
         vm.load()
         assertTrue(vm.state.value is DetailState.Loaded)
     }
+
+    // ---- ask for the workout back (plan 34)
+
+    private val asker = MemberFixtures.meAllowing(ActingRole.trainer, "credits.request_no_charge")
+
+    @Test fun `a trainer is offered the request on a package-funded trainer session, and it sends the no-charge body`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm(role = ActingRole.trainer, me = asker)
+        vm.load()
+        assertTrue(vm.askNoChargeOffered)
+        vm.openCancel()
+        vm.setAskNoCharge(true)
+        vm.cancel("  sick  ", false)
+        val body = fake.requestsTo("POST", cancel).single().body
+        assertTrue(body, """"return_credit":false""" in body)
+        assertTrue(body, """"no_charge_request":{"reason":"sick"}""" in body)
+        assertEquals(K.FEEDBACK_CANCELLED_REQUESTED, Feedback.message.value)
+        assertNull(vm.extras.value.cancel)
+    }
+
+    @Test fun `with the request off the body is what it was`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm(role = ActingRole.trainer, me = asker)
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        val body = fake.requestsTo("POST", cancel).single().body
+        assertTrue(body, """"return_credit":false""" in body)
+        assertFalse(body, "no_charge_request" in body)
+        assertEquals(K.FEEDBACK_CANCELLED, Feedback.message.value)
+    }
+
+    @Test fun `turning the request on after a dropped connection makes a new key`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.NetworkFailure, Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm(role = ActingRole.trainer, me = asker)
+        vm.load()
+        vm.openCancel()
+        vm.setCancelReason("sick")
+        vm.confirmCancel()
+        vm.setAskNoCharge(true)
+        vm.confirmCancel()
+        val sent = keys(cancel)
+        assertEquals(2, sent.size)
+        assertNotEquals(sent[0], sent[1])
+        assertFalse("no_charge_request" in fake.requestsTo("POST", cancel)[0].body)
+        assertTrue("no_charge_request" in fake.requestsTo("POST", cancel)[1].body)
+    }
+
+    @Test fun `the request is offered to nobody else`() = runBlocking {
+        suspend fun offered(role: ActingRole, me: dev.omni.pilot.api.model.Me, json: String): Boolean {
+            val f = FakeApi()
+            f.on("GET", PATH, Answer.ok(json))
+            val v = AppointmentDetailViewModel(f.api, ActingContext(f.api, "b1", role, me), "a1", { _ -> true }, CoroutineScope(Dispatchers.Unconfined))
+            v.load()
+            return v.askNoChargeOffered
+        }
+        val both = MemberFixtures.meAllowing(ActingRole.manager, "credits.cancel_no_charge", "credits.request_no_charge")
+        assertFalse("a manager returns it directly", offered(ActingRole.manager, both, appt()))
+        assertFalse("a consultant meeting", offered(ActingRole.trainer, asker, appt(kind = "consultant")))
+        assertFalse("an override-funded session", offered(ActingRole.trainer, asker, appt(credit = """{"source":"manager_override","returned":false}""")))
+        assertFalse("a role without the request permission", offered(ActingRole.receptionist, MemberFixtures.meAllowing(ActingRole.receptionist), appt()))
+        assertTrue(offered(ActingRole.trainer, asker, appt()))
+    }
 }

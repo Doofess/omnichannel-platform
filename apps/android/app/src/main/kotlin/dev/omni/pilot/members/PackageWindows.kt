@@ -37,6 +37,10 @@ fun PackageWindows(vm: MemberPageViewModel) {
             // The model reads the page's series list, so reading state.standing here recomposes on every reload.
             ClosesWhenGone(state.standing == null || w.model.gone, close) { StopSeriesDialog(w.model, onDone = close, onDismiss = close) }
         }
+        is PackageWindow.Free -> {
+            val member = state.member
+            if (member != null) FreeWorkoutDialog(w.model, member, onDone = close, onDismiss = close)
+        }
         null -> {}
     }
 }

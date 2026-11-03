@@ -15,8 +15,10 @@ class MemberGatesTest {
     private val ownTrainee = MemberPageFixtures.member(trainer = "s1")
     private val otherTrainee = MemberPageFixtures.member(trainer = "s2")
 
-    private fun gates(role: ActingRole, member: dev.omni.pilot.api.model.Member, own: String?, couples: Boolean = false, sell: Boolean = false) =
-        memberGates(role, member, own, mayCouples = couples, maySell = sell)
+    private fun gates(
+        role: ActingRole, member: dev.omni.pilot.api.model.Member, own: String?, couples: Boolean = false, sell: Boolean = false,
+        give: Boolean = false, ask: Boolean = false,
+    ) = memberGates(role, member, own, mayCouples = couples, maySell = sell, mayGiveFree = give, mayAskFree = ask)
 
     @Test fun `gates for every role`() {
         assertEquals("a member reaches nothing", none, gates(ActingRole.member, ownTrainee, null, couples = true, sell = true))
@@ -95,5 +97,27 @@ class MemberGatesTest {
         assertTrue(gates(ActingRole.manager, MemberPageFixtures.member(), null, couples = true, sell = true).canLink)
         val linked = MemberPageFixtures.member(active = true, bookable = false, partner = "m2" to "Lior")
         assertTrue(gates(ActingRole.manager, linked, null, couples = true, sell = true).canUnlink)
+    }
+
+    @Test fun `a giver gives and never asks, an asker asks, a member role gets neither`() {
+        val manager = gates(ActingRole.manager, ownTrainee, null, give = true, ask = true)
+        assertTrue(manager.canGiveFree)
+        assertFalse("a role that can give does not ask", manager.canAskFree)
+        for (role in listOf(ActingRole.trainer, ActingRole.consultant, ActingRole.receptionist)) {
+            val g = gates(role, ownTrainee, "s1", ask = true)
+            assertTrue("$role asks", g.canAskFree)
+            assertFalse("$role does not give", g.canGiveFree)
+        }
+        val member = gates(ActingRole.member, ownTrainee, null, give = true, ask = true)
+        assertFalse(member.canGiveFree || member.canAskFree)
+    }
+
+    @Test fun `free workout gates ignore bookable and the trainer`() {
+        val inactive = MemberPageFixtures.member(trainer = null, active = false)
+        assertTrue(gates(ActingRole.manager, inactive, null, give = true).canGiveFree)
+        assertTrue(gates(ActingRole.receptionist, inactive, null, ask = true).canAskFree)
+        // A trainer asks for a member who is not their trainee, too.
+        assertTrue(gates(ActingRole.trainer, otherTrainee, "s1", ask = true).canAskFree)
+        assertFalse(gates(ActingRole.trainer, ownTrainee, "s1").canAskFree)
     }
 }

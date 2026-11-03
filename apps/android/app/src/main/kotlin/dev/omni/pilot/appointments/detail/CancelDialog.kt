@@ -24,6 +24,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
@@ -32,7 +33,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 /**
  * The cancel window (port of `CancelSheet.tsx`, as a centred pop-up, D236): a required reason, the "return the workout"
  * switch (on by default) only for a funded workout or a funded counselling meeting, and a danger button that is the
- * confirmation. Tags: `cancel-dialog`, `cancel-error`, `cancel-reason`, `cancel-return-credit`, `cancel-confirm`.
+ * confirmation. Tags: `cancel-dialog`, `cancel-error`, `cancel-reason`, `cancel-return-credit`, `cancel-ask-no-charge` (with its help line), `cancel-confirm`.
  */
 @Composable
 fun CancelDialog(
@@ -43,6 +44,8 @@ fun CancelDialog(
     onReturnCredit: (Boolean) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    askNoChargeOffered: Boolean = false,
+    onAskNoCharge: (Boolean) -> Unit = {},
 ) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
@@ -75,6 +78,26 @@ fun CancelDialog(
                         ),
                     )
                 }
+            }
+            if (askNoChargeOffered) {
+                Row(
+                    Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                        .toggleable(value = form.askNoCharge, role = Role.Switch, onValueChange = onAskNoCharge)
+                        .testTag("cancel-ask-no-charge"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(str(K.APPOINTMENTS_ASK_NO_CHARGE), color = c.text, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = form.askNoCharge,
+                        onCheckedChange = null,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
+                            uncheckedThumbColor = c.muted, uncheckedTrackColor = c.bg, uncheckedBorderColor = c.border,
+                        ),
+                    )
+                }
+                MutedText(str(K.APPOINTMENTS_ASK_NO_CHARGE_HELP), Modifier.testTag("cancel-ask-no-charge-help"))
             }
             OmniButton(
                 str(K.APPOINTMENTS_CANCEL_CONFIRM), onClick = onConfirm, variant = ButtonVariant.Danger,

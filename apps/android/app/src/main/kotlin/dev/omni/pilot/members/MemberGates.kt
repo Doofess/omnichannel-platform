@@ -18,13 +18,25 @@ data class MemberGates(
     val canStand: Boolean,
     val canAdd: Set<String>,
     val canExtend: Boolean,
+    /** `credits.grant_free_workout`: gives a free workout directly (D308). Independent of the member's state and trainer. */
+    val canGiveFree: Boolean = false,
+    /** `credits.request_free_workout` without the grant: asks for one. A role that can give never asks. */
+    val canAskFree: Boolean = false,
 )
 
 /**
  * Port of `MemberPage.tsx`'s role rules. [ownStaffId] is the acting trainer's own staff id, null when they have none.
  * [mayCouples] (`members.couples`) opens link and unlink, [maySell] (`packages.sell`) a personal package (D323).
  */
-fun memberGates(role: ActingRole, member: Member, ownStaffId: String?, mayCouples: Boolean, maySell: Boolean): MemberGates {
+fun memberGates(
+    role: ActingRole,
+    member: Member,
+    ownStaffId: String?,
+    mayCouples: Boolean,
+    maySell: Boolean,
+    mayGiveFree: Boolean = false,
+    mayAskFree: Boolean = false,
+): MemberGates {
     // A member never reaches a members route: nothing is offered under that role.
     if (role == ActingRole.member) {
         return MemberGates(
@@ -52,5 +64,7 @@ fun memberGates(role: ActingRole, member: Member, ownStaffId: String?, mayCouple
             if (maySell) add("personal")
         },
         canExtend = manager,
+        canGiveFree = mayGiveFree,
+        canAskFree = mayAskFree && !mayGiveFree,
     )
 }

@@ -99,6 +99,7 @@ fun AppointmentDetailScreen(
             appt = loaded, noChargeCancel = vm.noChargeCancel, form = form,
             onReason = vm::setCancelReason, onReturnCredit = vm::setReturnCredit,
             onConfirm = { scope.launch { vm.confirmCancel() } }, onDismiss = vm::closeCancel,
+            askNoChargeOffered = vm.askNoChargeOffered, onAskNoCharge = vm::setAskNoCharge,
         )
     }
     extras.duration?.let { DurationDialog(it, onDismiss = vm::closeDuration) }
