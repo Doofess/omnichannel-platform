@@ -150,6 +150,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         mayCouples={mayCouples}
         maySell={maySell}
         powers={powers}
+        sales={sales}
         onOpenAppointment={(a) => {
           setToOpen(a);
           setSection('calendar');

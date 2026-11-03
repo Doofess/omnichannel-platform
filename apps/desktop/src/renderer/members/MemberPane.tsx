@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
 import { formatRange, localDate } from '@omni/client-core';
 import type { RequestPowers } from '@omni/client-core/requests';
+import type { SalesPowers } from '@omni/client-core/sales';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { BookDialog } from '../appointments/BookDialog';
@@ -13,6 +14,7 @@ import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import type { StaffRole } from '../app/actingRole';
 import { MemberDialogs, type MemberAction } from './MemberDialogs';
+import { PurchasesSummary } from './PurchasesSummary';
 import { StandingSection } from './StandingSection';
 import { parseDay } from './standingText';
 import { useMember, useStanding, useUpcoming } from './useMember';
@@ -34,6 +36,7 @@ export function MemberPane({
   mayCouples,
   maySell,
   powers,
+  sales,
   onOpenMember,
   onOpenAppointment,
   onMember,
@@ -49,6 +52,8 @@ export function MemberPane({
   maySell?: boolean | undefined;
   /** The acting role's request powers: a free-workout button to give (`giveFree`) or to ask (`requestFree`). */
   powers?: RequestPowers | undefined;
+  /** The acting role's sales powers: with `seesHistory` the page shows the member's purchase totals and history (D329). */
+  sales?: SalesPowers | undefined;
   onOpenMember: (memberId: string) => void;
   /** Opens an appointment in the calendar. */
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
@@ -154,6 +159,8 @@ export function MemberPane({
           })}
         </section>
       ) : null}
+
+      {sales?.seesHistory ? <PurchasesSummary branchId={branchId} role={role} memberId={member.id} powers={sales} /> : null}
 
       <section className="mp-section" data-testid="section-trainer">
         <p className="mp-line">{trainer ? t('member.trainer', { name: trainer.display_name }) : t('member.noTrainer')}</p>

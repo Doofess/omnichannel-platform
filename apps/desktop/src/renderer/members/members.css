@@ -220,3 +220,56 @@
   display: block;
   color: var(--muted);
 }
+
+/* Purchases (plan 35, D329): a small totals table and the history window rows. Logical properties only. */
+.pu-table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.pu-table th,
+.pu-table td {
+  padding: var(--space-xs) var(--space-m);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  font-weight: 400;
+}
+.pu-table thead th {
+  color: var(--muted);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.pu-table tbody th {
+  font-weight: 600;
+}
+.pu-table .pu-num,
+.pu-row .pu-num {
+  text-align: end;
+}
+.pu-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pu-row {
+  display: grid;
+  grid-template-columns: 9rem 1fr auto;
+  gap: var(--space-xs) var(--space-m);
+  align-items: baseline;
+  padding-block: var(--space-s);
+  border-block-end: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.pu-date {
+  color: var(--muted);
+}
+.pu-item {
+  font-weight: 600;
+}
+.pu-who,
+.pu-note {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 0.9em;
+}

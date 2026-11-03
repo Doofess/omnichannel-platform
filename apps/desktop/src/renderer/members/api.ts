@@ -20,3 +20,4 @@ export const changeSeries = (...a: Args<'changeSeries'>) => api().call('changeSe
 export const stopSeries = (...a: Args<'stopSeries'>) => api().call('stopSeries', ...a);
 export const linkCouple = (...a: Args<'linkCouple'>) => api().call('linkCouple', ...a);
 export const unlinkCouple = (...a: Args<'unlinkCouple'>) => api().call('unlinkCouple', ...a);
+export const purchases = (...a: Args<'purchases'>) => api().call('purchases', ...a);
