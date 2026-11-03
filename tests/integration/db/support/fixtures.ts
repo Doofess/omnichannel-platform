@@ -51,9 +51,23 @@ export async function seedBranchIn(orgId: string): Promise<Branch> {
   return { orgId, branchId };
 }
 
-/** Synthetic test phone: +972500 followed by seven random digits (the local database keeps phones across runs). */
+/**
+ * Synthetic test phone: +972500 followed by nine random digits, the first non-zero (15 digits, the E.164 maximum). The local
+ * database keeps phones across runs, so they are random rather than counted. Nine digits make a collision within a full run
+ * about a hundred times rarer than seven did (a collision links an invited staff member or binds the wrong phone), and the
+ * length keeps them apart from the fixed 13-digit test phones such as +972500000001. A repeat within one test file is
+ * redrawn.
+ */
+const issuedPhones = new Set<string>();
 export function randomPhone(): string {
-  return '+972500' + String(Math.floor(Math.random() * 10_000_000)).padStart(7, '0');
+  for (;;) {
+    const digits = String(100_000_000 + Math.floor(Math.random() * 900_000_000));
+    const phone = '+972500' + digits;
+    if (!issuedPhones.has(phone)) {
+      issuedPhones.add(phone);
+      return phone;
+    }
+  }
 }
 
 /** Inserts an auth.users row (synthetic email) and the matching app.app_accounts row. */
