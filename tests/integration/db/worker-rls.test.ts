@@ -100,6 +100,16 @@ describe('worker role', () => {
     }
   });
 
+  it('worker reads the identity columns of app.couples and nothing else (plan 33, D320)', async () => {
+    await withWorker(async (tx) => {
+      await tx`select id, organization_id, branch_id, member_a, member_b, unlinked_at from app.couples limit 1`;
+    });
+    for (const q of ['select linked_by_staff_id from app.couples', 'select unlink_reason from app.couples', 'select * from app.couples']) {
+      await expectSqlState(withWorker((tx) => tx.unsafe(q)), '42501');
+    }
+    await expectSqlState(withWorker((tx) => tx`update app.couples set unlinked_at = now()`), '42501');
+  });
+
   it('worker cannot delete outbox rows', async () => {
     const b = await seedBranch();
     const id = await seedOutboxEvent(b);

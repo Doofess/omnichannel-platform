@@ -1,10 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { Temporal } from 'temporal-polyfill';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { owner } from '../../../tests/integration/db/support/db.js';
+import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
 import {
   actorColumns,
   seedCouplesPackage,
   seedBranch,
+  seedBranchIn,
   seedMemberActor,
   seedOperation,
   seedPackage,
@@ -12,6 +14,11 @@ import {
   seedType,
   type Actor,
 } from '../../../tests/integration/db/support/fixtures.js';
+import { createDb } from '../src/db/client.js';
+import type { PushTransport } from '../src/notify/expo.js';
+import { encryptToken, fingerprintToken } from '../src/notify/token-crypto.js';
+import { processOutbox } from '../src/worker/outbox.js';
+import { dispatchPush } from '../src/worker/push.js';
 import { assignTrainer, cancelAppointment, seedBookingWorld, at, type BookingWorld } from './support/booking.js';
 import { linkDirect } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
@@ -528,5 +535,193 @@ describe('the partner on the Member card and the couple read', () => {
     }
     expectProblem(await send('GET', stranger, 'member', `couples/${id}`), 404, 'NOT_FOUND');
     expectProblem(await send('GET', w.consultant, 'consultant', `couples/${randomUUID()}`), 404, 'NOT_FOUND');
+  });
+});
+
+describe('link notices', () => {
+  // Plan 33, Task 3 (D320): the worker turns couple.linked into a couple_linked notice for each member, after checking the
+  // payload against app.couples. Push comes from the generic dispatcher. The worker clock is pinned like the API's.
+  const wdb = createDb(roleUrl('app_worker_authenticator', 'local-only-worker'), { max: 6 });
+  const KEY = randomBytes(32);
+  const workerNow = Temporal.Instant.from('2027-01-04T10:00:30Z');
+  const clock = async (): Promise<Temporal.Instant> => workerNow;
+  const run = (branchId = w.b.branchId) => processOutbox(wdb, clock, randomUUID(), 50, { branchId });
+
+  beforeAll(async () => {
+    await owner`update app.outbox_events set state = 'processed', processed_at = now() where branch_id = ${w.b.branchId}::uuid and state = 'pending'`;
+  });
+  afterAll(async () => {
+    await wdb.$client.end({ timeout: 1 });
+  });
+
+  const eventOf = async (coupleId: string) =>
+    (await owner`select id::text as id, state from app.outbox_events where event_kind = 'couple.linked' and aggregate_id = ${coupleId}::uuid`)[0] as Json;
+  const noticesOf = (eventId: string) =>
+    owner`
+      select template_key, template_args, kind, target_kind, target_id::text as target_id, recipient_member_id::text as member,
+             recipient_staff_id::text as staff
+      from app.notification_inbox where source_event_id = ${eventId}::uuid order by template_key, recipient_member_id`;
+  const nameOf = async (memberId: string): Promise<string> =>
+    (await owner`select c.display_name from app.member_records m join app.customers c on c.id = m.customer_id where m.id = ${memberId}`)[0]![
+      'display_name'
+    ] as string;
+
+  /** A hand-inserted couple.linked event (the shape linkPair writes) carrying the given payload. */
+  async function forge(branchId: string, payload: Json): Promise<string> {
+    const id = randomUUID();
+    await owner`
+      insert into app.outbox_events
+        (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version, payload,
+         dedup_key, occurred_at, available_at)
+      values (${id}, ${w.b.orgId}, ${branchId}, 'couple', ${randomUUID()}, 1, 'couple.linked', 1, ${JSON.stringify(payload)}::text::jsonb,
+              ${'forged:' + id}, now(), now())`;
+    return id;
+  }
+  /** The payload linkPair writes for a real couple, with fields overridden. */
+  const payloadOf = async (coupleId: string, over: Json = {}): Promise<Json> => {
+    const [c] = await owner`select member_a::text as a, member_b::text as b from app.couples where id = ${coupleId}::uuid`;
+    return {
+      couple_id: coupleId,
+      member_a: c!['a'],
+      member_b: c!['b'],
+      trainer_staff_id: w.trainerA.staffId,
+      linked_by_staff_id: w.consultant.staffId,
+      via: 'direct',
+      ...over,
+    };
+  };
+
+  it('a direct link sends each member one couple_linked notice naming the other, and the linking staff member none', async () => {
+    const a = await newMember();
+    const b = await newMember();
+    const { coupleId } = await link(a, b);
+    await run();
+    const event = await eventOf(coupleId);
+    expect(event['state']).toBe('processed');
+    const rows = await noticesOf(event['id']);
+    expect(rows.map((r) => r['template_key'])).toEqual(['couple_linked', 'couple_linked']);
+    const forA = rows.find((r) => r['member'] === a.memberId)!;
+    const forB = rows.find((r) => r['member'] === b.memberId)!;
+    expect(forA['template_args']).toEqual({ partner_name: await nameOf(b.memberId) });
+    expect(forB['template_args']).toEqual({ partner_name: await nameOf(a.memberId) });
+    for (const r of rows) {
+      expect({ kind: r['kind'], target: r['target_kind'], id: r['target_id'], staff: r['staff'] }).toEqual({
+        kind: 'couple',
+        target: 'couple',
+        id: coupleId,
+        staff: null,
+      });
+    }
+  });
+
+  it('a second worker run or a replayed event adds no row', async () => {
+    const a = await newMember();
+    const b = await newMember();
+    const { coupleId } = await link(a, b);
+    await run();
+    const event = await eventOf(coupleId);
+    expect(await noticesOf(event['id'])).toHaveLength(2);
+    await run();
+    await owner`update app.outbox_events set state = 'pending', processed_at = null where id = ${event['id']}::uuid`;
+    await run();
+    expect((await eventOf(coupleId))['state']).toBe('processed');
+    expect(await noticesOf(event['id'])).toHaveLength(2);
+  });
+
+  it('one push pass plans one attempt for the member with an active granted device and none for the other', async () => {
+    const a = await newMember();
+    const b = await newMember();
+    const { coupleId } = await link(a, b);
+    const token = `ExponentPushToken[${randomUUID().replaceAll('-', '')}]`;
+    const deviceId = randomUUID();
+    await owner`
+      insert into app.device_push_tokens
+        (id, account_id, installation_id, platform, transport, token_ciphertext, token_fingerprint, permission_state, state)
+      values (${deviceId}, ${a.accountId}, ${randomUUID()}, 'android', 'expo', ${encryptToken(KEY, token)}, ${fingerprintToken(KEY, token)}, 'granted', 'active')`;
+    try {
+      await run();
+      const transport: PushTransport = {
+        send: async (msgs) => msgs.map((_, i) => ({ status: 'ok' as const, id: `ticket-${randomUUID()}-${i}` })),
+        receipts: async () => ({}),
+      };
+      await dispatchPush(wdb, transport, clock, randomUUID(), KEY, { branchId: w.b.branchId });
+      const event = await eventOf(coupleId);
+      const attempts = (memberId: string) => owner`
+        select count(*)::int as n from app.push_attempts p join app.notification_inbox n on n.id = p.notification_id
+        where n.source_event_id = ${event['id']}::uuid and n.recipient_member_id = ${memberId}::uuid and n.template_key = 'couple_linked'`;
+      expect((await attempts(a.memberId))[0]!['n']).toBe(1);
+      expect((await attempts(b.memberId))[0]!['n']).toBe(0);
+    } finally {
+      await owner`update app.device_push_tokens set state = 'revoked', revoked_at = now() where id = ${deviceId}::uuid`;
+    }
+  });
+
+  describe('a couple.linked event the couple row does not back sends nothing and is still processed', () => {
+    async function expectSilent(eventId: string, branchId = w.b.branchId): Promise<void> {
+      await run(branchId);
+      const [e] = await owner`select state from app.outbox_events where id = ${eventId}::uuid`;
+      expect(e!['state']).toBe('processed');
+      expect(await noticesOf(eventId)).toHaveLength(0);
+    }
+
+    it('an unknown couple_id', async () => {
+      const a = await newMember();
+      const b = await newMember();
+      const { coupleId } = await link(a, b);
+      await expectSilent(await forge(w.b.branchId, await payloadOf(coupleId, { couple_id: randomUUID() })));
+    });
+
+    it('an unlinked couple', async () => {
+      const a = await newMember();
+      const b = await newMember();
+      const { couple } = await link(a, b);
+      // unlinked before the worker has seen the link event
+      const res = await send('POST', w.manager, 'manager', `couples/${couple['id']}/unlink`, unlinkBody(couple['version']));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      const real = await eventOf(couple['id']);
+      await expectSilent(await forge(w.b.branchId, await payloadOf(couple['id'])));
+      await expectSilent(real['id']);
+    });
+
+    it('members that differ from the couple', async () => {
+      const a = await newMember();
+      const b = await newMember();
+      const stranger = await newMember();
+      const { coupleId } = await link(a, b);
+      await expectSilent(await forge(w.b.branchId, await payloadOf(coupleId, { member_b: stranger.memberId })));
+      await expectSilent(await forge(w.b.branchId, await payloadOf(coupleId, { member_a: stranger.memberId })));
+    });
+
+    it('a branch other than the couple branch', async () => {
+      const a = await newMember();
+      const b = await newMember();
+      const { coupleId } = await link(a, b);
+      const other = await seedBranchIn(w.b.orgId);
+      await expectSilent(await forge(other.branchId, await payloadOf(coupleId)), other.branchId);
+    });
+
+    it('neither request_id nor linked_by_staff_id (plan 15 shape)', async () => {
+      const a = await newMember();
+      const b = await newMember();
+      const { coupleId } = await link(a, b);
+      const p = await payloadOf(coupleId);
+      delete p['linked_by_staff_id'];
+      delete p['via'];
+      await expectSilent(await forge(w.b.branchId, p));
+    });
+  });
+
+  it('a request_id event still sends couple_link_done to requested_by_staff_id and couple_linked to both members', async () => {
+    const a = await newMember();
+    const b = await newMember();
+    const { coupleId } = await link(a, b);
+    const p = await payloadOf(coupleId);
+    delete p['linked_by_staff_id'];
+    const id = await forge(w.b.branchId, { ...p, request_id: randomUUID(), requested_by_staff_id: w.consultant.staffId });
+    await run();
+    const rows = await noticesOf(id);
+    expect(rows.map((r) => `${r['template_key']}:${r['staff'] ?? 'member'}`).sort()).toEqual(
+      [`couple_link_done:${w.consultant.staffId}`, 'couple_linked:member', 'couple_linked:member'].sort(),
+    );
   });
 });
