@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
  * unlink, stop a series) is shown by [PackageWindows]. [onLink] opens the link screen;
  * [onStanding] opens the series form for a series id (null: a new series).
  * Tags: `member-page`, `member-error`, `member-retry`, `section-state`, `member-phone`, `member-inactive`,
- * `member-expires`, `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`,
+ * `member-expires`, the purchases (see [PurchasesSummary]), `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`,
  * `section-partner`, `member-partner`, `member-no-partner`, `partner-need-trainer`, `partner-link`, `partner-unlink`,
  * `section-standing` (see [StandingSection]), `section-upcoming`, `upcoming-day-<date>`, `upcoming-empty`,
  * `appt-row-<id>`, `member-book`.
@@ -62,11 +62,14 @@ fun MemberPageScreen(
     modifier: Modifier = Modifier,
     onLink: () -> Unit = {},
     onStanding: (String?) -> Unit = {},
+    onPurchases: () -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(vm) { vm.watch() }
+    LaunchedEffect(vm) { vm.purchases.load() }
+    LaunchedEffect(vm) { vm.purchases.watch() }
 
     val scope = rememberCoroutineScope()
     Screen(title = str(K.MEMBERS_TITLE), modifier = modifier.testTag("member-page"), clearNote = true) {
@@ -85,6 +88,7 @@ fun MemberPageScreen(
                 onAdd = { kind -> scope.launch { vm.openAddPackage(kind) } },
                 onExtend = vm::openExtendExpiry,
             )
+            PurchasesSummary(vm.purchases, vm.purchases.powers, onOpen = onPurchases)
             if (gates.canGiveFree || gates.canAskFree) {
                 OmniButton(
                     str(if (gates.canGiveFree) K.FREE_GIVE else K.FREE_ASK), onClick = vm::openFreeWorkout, variant = ButtonVariant.Secondary,

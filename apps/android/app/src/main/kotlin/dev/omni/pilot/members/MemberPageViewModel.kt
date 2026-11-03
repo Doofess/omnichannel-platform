@@ -91,6 +91,9 @@ class MemberPageViewModel(
     private val today: () -> LocalDate = { JerusalemTime.today() },
 ) {
     private val role: ActingRole = acting.role
+
+    /** The member's purchase totals and history (D329); the page and the history screen read their own copies. */
+    val purchases = PurchasesModel(api, acting, memberId)
     private val _state = MutableStateFlow(MemberPageState())
     val state: StateFlow<MemberPageState> = _state.asStateFlow()
     private val gen = AtomicInteger()

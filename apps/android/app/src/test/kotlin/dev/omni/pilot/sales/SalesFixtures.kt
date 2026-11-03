@@ -40,4 +40,32 @@ object SalesFixtures {
 
     /** The monthly reply, oldest month first as the server sends it. */
     fun report(vararg months: String): Answer = Answer.ok("""{"months":[${months.joinToString(",")}]}""")
+
+    const val PURCHASES = "/branches/b1/members/m1/purchases"
+
+    /** One purchase row as the server sends it; [priceMinor] null leaves the key out (a trainer's reply). */
+    fun purchase(
+        id: String, source: String = "sale", kind: String = "personal", size: Int = 12, level: Int? = 2, priceMinor: Int? = 108000,
+        soldOn: String = "2026-11-03", soldBy: String? = "Noa Seller", reason: String? = null, partner: String? = null,
+    ): String =
+        "{\"sale_id\":\"$id\",\"source\":\"$source\",\"kind\":\"$kind\",\"size\":$size,\"level\":${level ?: "null"}," +
+            (if (priceMinor != null) "\"price_minor\":$priceMinor," else "") +
+            "\"sold_on\":\"$soldOn\",\"sold_by\":${if (soldBy != null) "{\"staff_id\":\"S9\",\"display_name\":\"$soldBy\"}" else "null"}," +
+            "\"reason\":${if (reason != null) "\"$reason\"" else "null"}," +
+            "\"partner\":${if (partner != null) "{\"member_id\":\"M3\",\"display_name\":\"$partner\"}" else "null"}}"
+
+    /** One kind's totals; [totalMinor] null leaves the key out. */
+    fun kindTotals(packages: Int, workouts: Int, totalMinor: Int?): String =
+        "{\"packages\":$packages,\"workouts\":$workouts" + (if (totalMinor != null) ",\"total_minor\":$totalMinor" else "") + "}"
+
+    /** The purchase history reply. */
+    fun history(rows: List<String>, personal: String = kindTotals(2, 36, 108000), couples: String = kindTotals(1, 6, 90000), free: Pair<Int, Int> = 1 to 2): Answer =
+        Answer.ok("{\"sales\":[${rows.joinToString(",")}],\"totals\":{\"personal\":$personal,\"couples\":$couples,\"free_workouts\":{\"personal\":${free.first},\"couples\":${free.second}}}}")
+
+    /** A member's page permissions for the acting role: the purchases permissions of the consultant (amounts) or the trainer (counts only). */
+    fun consultantFor(fake: FakeApi, vararg permissions: String = arrayOf("history.read_counts", "history.read_amounts")) =
+        ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.meAllowing(ActingRole.consultant, *permissions))
+
+    fun trainerFor(fake: FakeApi, vararg permissions: String = arrayOf("history.read_counts")) =
+        ActingContext(fake.api, "b1", ActingRole.trainer, MemberFixtures.meAllowing(ActingRole.trainer, *permissions))
 }

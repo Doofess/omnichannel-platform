@@ -65,6 +65,7 @@ import dev.omni.pilot.inbox.InboxScreen
 import dev.omni.pilot.inbox.routeTap
 import dev.omni.pilot.members.LinkPartnerScreen
 import dev.omni.pilot.members.MemberPageScreen
+import dev.omni.pilot.members.PurchaseHistoryScreen
 import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.members.SeriesFormScreen
 import dev.omni.pilot.requests.RequestScreen
@@ -121,6 +122,7 @@ const val MOVE = "appointments/{id}/move"
 const val HANDOFF = "appointments/{id}/handoff"
 const val MEMBERS = "appointments/members"
 const val MEMBER = "appointments/member/{id}"
+const val PURCHASES = "appointments/member/{id}/purchases"
 const val LINK = "appointments/link/{memberId}"
 const val STANDING = "appointments/standing/{memberId}?series={series}"
 
@@ -152,7 +154,7 @@ private fun <T : Any> NavBackStackEntry.retainedModel(services: AppServices, key
 }
 
 /** The names of the models that a back stack entry of the Appointments tab holds (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "seriesForm", "linkPartner", "booking", "move", "handoff")
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff")
 
 /** The keys among [keys] that the Appointments tab's entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -404,11 +406,21 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         onOpenMember = { memberId -> nav.pushMember(memberId) },
                         onBook = { nav.navigate(bookForMember(id)) },
                         onLink = { nav.navigate("appointments/link/${android.net.Uri.encode(id)}") },
+                        onPurchases = { nav.navigate("appointments/member/${android.net.Uri.encode(id)}/purchases") },
                         onStanding = { seriesId ->
                             val base = "appointments/standing/${android.net.Uri.encode(id)}"
                             nav.navigate(if (seriesId == null) base else "$base?series=${android.net.Uri.encode(seriesId)}")
                         },
                     )
+                }
+            }
+            composable(PURCHASES, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                // Gated by the permission, which the model reads: a role without history.read_counts sees an empty screen.
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    val vm = backStack.retainedModel(services, "Home:purchases:${role.wire}:${backStack.id}") { services.purchases(acting, id) }
+                    PurchaseHistoryScreen(vm, onBack = { nav.popResumed() })
                 }
             }
             composable(
