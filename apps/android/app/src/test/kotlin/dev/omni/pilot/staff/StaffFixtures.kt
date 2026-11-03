@@ -1,0 +1,29 @@
+package dev.omni.pilot.staff
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.requests.RequestFixtures
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+
+/** Staff answers and acting contexts (synthetic data), for the Staff tests. */
+object StaffFixtures {
+    const val STAFF = "/branches/b1/staff"
+
+    /** [role] acting with its staff permissions from ROLE_PERMISSIONS and the staff id [staffId]. */
+    fun acting(fake: FakeApi, role: ActingRole, staffId: String? = "s1"): ActingContext =
+        ActingContext(fake.api, "b1", role, RequestFixtures.me(role, staffId, *adminPermissions(role)))
+
+    private fun adminPermissions(role: ActingRole): Array<String> = when (role) {
+        ActingRole.manager, ActingRole.vice_manager -> arrayOf("staff.admin")
+        ActingRole.area_manager, ActingRole.chain_admin -> arrayOf("staff.admin", "staff.grant_branch_manager")
+        else -> emptyArray()
+    }
+
+    /** One staff row as the server sends it. */
+    fun row(id: String, number: Int, name: String, roles: List<String>, state: String = "active", phone: String? = "+972501234567", version: Int = 1): String =
+        """{"staff_id":"$id","staff_number":$number,"display_name":"$name","phone_e164":${if (phone == null) "null" else "\"$phone\""},"state":"$state",""" +
+            """"roles":[${roles.joinToString(",") { "\"$it\"" }}],"version":$version}"""
+
+    fun list(vararg rows: String): Answer = Answer.ok("""{"staff":[${rows.joinToString(",")}]}""")
+}

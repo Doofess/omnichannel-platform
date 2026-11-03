@@ -127,6 +127,26 @@ class HomeScreenTest {
         rule.waitUntil(5_000) { exists("home-sales") }
     }
 
+    // Staff (plan 36): the card shows by the staff.admin permission, never by role name.
+    @Test fun `a role with staff admin sees the Staff card and opens it`() {
+        val me = RequestFixtures.me(ActingRole.vice_manager, "s1", "staff.admin")
+        var opened = 0
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.vice_manager, me)), onOpen = {}, onStaff = { opened++ }) }
+        rule.waitUntil(5_000) { exists("home-staff") }
+        assertTrue(shown(hebrew(K.STAFF_TITLE)))
+        assertTrue("the card replaces the coming-soon line", !shown(hebrew(K.TABS_COMING_SOON)))
+        rule.onNodeWithTag("home-staff").performClick()
+        assertEquals(1, opened)
+        assertEquals(0, fake.requests.size)
+    }
+
+    @Test fun `a role without staff admin has no Staff card`() {
+        val me = RequestFixtures.me(ActingRole.fitness_manager, "s1", "appointments.manage_workouts")
+        rule.setOmni { HomeScreen(HomeViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.fitness_manager, me)), onOpen = {}) }
+        rule.waitForIdle()
+        assertTrue(!exists("home-staff"))
+    }
+
     @Test fun `a trainer's Home has no Sales card`() {
         fake.on("GET", "/branches/b1/me/card", card)
         fake.on("GET", "/branches/b1/appointments", page(listOf(MemberFixtures.appointment("a1"))))

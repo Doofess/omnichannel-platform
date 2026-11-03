@@ -39,6 +39,9 @@ class HomeViewModel(
     /** Whether this role has a Sales section, so Home shows its card (by permission, never by role name). */
     val seesSales: Boolean get() = acting.sales.sees
 
+    /** Whether this role administers staff, so Home shows the Staff card (by permission, plan 36). */
+    val seesStaff: Boolean get() = acting.staff.staffAdmin
+
     val showsNext: Boolean get() = !acting.role.isStaff() || isProvider
 
     private val isProvider get() = acting.role == ActingRole.trainer || acting.role == ActingRole.consultant

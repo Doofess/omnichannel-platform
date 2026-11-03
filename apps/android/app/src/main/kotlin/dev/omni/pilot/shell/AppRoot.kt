@@ -61,6 +61,7 @@ import dev.omni.pilot.requests.RequestDetailModel
 import dev.omni.pilot.requests.RequestsModel
 import dev.omni.pilot.sales.MonthlyModel
 import dev.omni.pilot.sales.PriceListModel
+import dev.omni.pilot.staff.StaffListModel
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
@@ -122,6 +123,7 @@ class AppServices(
     fun requestDetail(acting: ActingContext, id: String) = RequestDetailModel(api, acting, id)
     fun monthly(acting: ActingContext) = MonthlyModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
     fun priceList(acting: ActingContext) = PriceListModel(api, acting)
+    fun staffList(acting: ActingContext) = StaffListModel(api, acting)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
         InboxDetailViewModel(api, pilotBranchId, role, id, onRead)
