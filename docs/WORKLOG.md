@@ -1451,14 +1451,15 @@ Purpose: staff who may not cancel without charge or give free workouts ask for i
 
 **Decisions and their source/status:** D315, D316, D318, D320-D324 are the user's answers of 2026-11-03; all are now built. The rulings where the decisions were silent are in the DECISIONS.md "Plan 33 rulings" note: no read route for old requests (the rows stay as history); requests closed at cutover carry their requester as `withdrawn_by_staff_id`, past-due ones become `expired`; pending `couple_request.*` events are consumed without notices; the linking staff member gets no `couple_link_done`; sale+link versions are `expected_member_version` and `expected_partner_version`; client gates read `members.couples` and `packages.sell` from `/me`. These are Claude's rulings, not user-confirmed.
 
-**Verification commands and observed results (from the SDD ledger; the final gate is pending and will be added here):**
+**Verification commands and observed results (per-task counts from the SDD ledger; final gate at the end):**
 - Task 2 (API link): api + domain 2030 passed, 6 skipped; typecheck ok.
 - Task 3 (worker): db 1199 passed, api 1507 passed, 6 skipped.
 - Task 4 (sale + link): `member-packages` 48/48; api 1516 passed, 6 skipped; domain 532; typecheck and `openapi:check` clean.
 - Task 5 (desktop): desktop 603; typecheck ok.
 - Task 6 (cutover): api 1499 passed, 6 skipped; db 1189 of 1190, the one failure being `desk-verification` "a phone that is both a member and a staff phone..." (`PHONE_ALREADY_BOUND`), which passed 54/54 alone and looks like a synthetic-phone collision flake unrelated to couples (watch at the gate).
 - Task 7 (Android): `bash scripts/android-gate.sh` 849 tests (870 before, the request screen tests deleted); `node --test scripts/openapi/` and the domain project green.
-- Pending: `npx -y pnpm@12.4.1 run db:reset`, then `GATE_ANDROID=1 bash scripts/gate.sh`, then push and PR (Task 8, steps 2-3).
+- Whole-branch review (Opus): no Critical. Fixed with tests in ea6f419 and b0baab7: the desktop re-reads the picked partner after `VERSION_CONFLICT`; pickers, the Link button and the couples choice use `bookable` (switch + expiry), not only `active`, on both clients; Android keeps a held link+sale behind its confirmation window and refreshes the member page after `MEMBER_ALREADY_LINKED`; API tests for unlink and personal sales by the whole manager family and three more sale+link refusals. Deferred minors: the migration header says the history stays for the owner and the operator, but in fact only the owner can read it; a sale form becomes a couples sale to the new partner when the member was linked elsewhere mid-form (D316 allows it).
+- Final gate after `npx -y pnpm@12.4.1 run db:reset`, `GATE_ANDROID=1 bash scripts/gate.sh` at ea6f419: exit 0; typecheck ok; db 1190 passed (the Task 6 phone flake did not recur); api 1510 passed, 6 skipped; domain 532; desktop 608; hooks 212, 0 failures; Android 854 tests, APK, drift, Kotlin models, strings and calendar vectors ok.
 
 **Hebrew for the user's later review (D319; does not block the PR):**
 - New `COUPLE_MEMBER_INACTIVE`: "לא ניתן לקשר מנוי לא פעיל."
@@ -1469,6 +1470,6 @@ Purpose: staff who may not cancel without charge or give free workouts ask for i
 - The Hebrew above.
 - Deploy order: apply migration `20261103000200` with the API (the old API's request routes fail once the grants are revoked).
 
-**Next action and suggested owner:** Claude (or the user) runs the db reset and the full gate, adds the counts here, pushes `feat/couples-direct-link` and opens the PR with auto-merge.
+**Next action and suggested owner:** the user reviews the Hebrew list when convenient; then plans 34-35 (request UI).
 
-**Commit or PR / uncommitted work:** `feat/couples-direct-link`, docs committed as "docs: plan 33 direct couple linking"; not pushed, no PR yet.
+**Commit or PR / uncommitted work:** `feat/couples-direct-link`, pushed with a PR and auto-merge armed (see the PR for its number).
