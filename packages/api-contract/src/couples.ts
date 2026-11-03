@@ -15,6 +15,16 @@ export const Couple = z.object({
 export type Couple = z.output<typeof Couple>;
 
 /**
+ * A consultant or a manager-family member links two members who share the same current trainer (D315, D323); versions
+ * follow `member_ids`.
+ */
+export const LinkCoupleBody = z.strictObject({
+  member_ids: z.tuple([z.guid(), z.guid()]),
+  expected_member_versions: z.tuple([z.number().int().min(1), z.number().int().min(1)]),
+});
+export type LinkCoupleBody = z.output<typeof LinkCoupleBody>;
+
+/**
  * A consultant or a manager asks to link two members who share the same current trainer (plan 21, ruling 7). Nothing is
  * linked until both members confirm.
  */

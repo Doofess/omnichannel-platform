@@ -62,6 +62,7 @@ import {
   type ExtendExpiryBody,
   type CreateCoupleRequestBody,
   type DeskAnswerCoupleRequestBody,
+  type LinkCoupleBody,
   type WithdrawCoupleRequestBody,
   type MoveBody,
   type ReassignBody,
@@ -503,6 +504,8 @@ export function createApiClient(o: ApiClientOptions) {
       write('POST', `/branches/${e(branchId)}/me/couple-requests/${e(id)}/confirm`, CoupleRequestAnswered, undefined, 'member', m),
     declineCoupleRequest: (branchId: string, id: string, m?: Mutation): Promise<CoupleRequestAnswered> =>
       write('POST', `/branches/${e(branchId)}/me/couple-requests/${e(id)}/decline`, CoupleRequestAnswered, undefined, 'member', m),
+    linkCouple: (branchId: string, b: LinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
+      write('POST', `/branches/${e(branchId)}/couples`, CoupleResult, b, role, m),
     unlinkCouple: (branchId: string, coupleId: string, b: UnlinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
       write('POST', `/branches/${e(branchId)}/couples/${e(coupleId)}/unlink`, CoupleResult, b, role, m),
     // Packages (plan 14, plan 21): every package of the member, newest first; a counselling entry may come from a receptionist.

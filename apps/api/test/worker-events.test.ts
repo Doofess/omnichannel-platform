@@ -27,7 +27,7 @@ import {
   type MemberPerson,
   type Person,
 } from './support/booking.js';
-import { linkViaRequest } from './support/couples.js';
+import { linkDirect } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 4, Task 3: the outbox worker and the appointment event handlers, against the real database. Bookings, moves and
@@ -783,7 +783,7 @@ describe('member.trainer_reassigned (D124)', () => {
   it('a linked pair moves together: each trainer gets one notice per trainee (plan 15, D224)', async () => {
     const a = await newMember(w);
     const b = await newMember(w);
-    await linkViaRequest(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
+    await linkDirect(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
     await reassignTo(a, w.trainerB);
     expect(await run(w)).toMatchObject({ failed: 0 });
     for (const m of [a, b]) {

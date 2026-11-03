@@ -707,9 +707,16 @@ describe('appointment action client (plan 19)', () => {
     expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
   });
 
-  it('couple and unlinkCouple', async () => {
+  it('couple, linkCouple and unlinkCouple', async () => {
     const { client, calls } = setup(() => wrap(couple));
     expect((await client.couple('b1', 'c1', 'consultant')).id).toBe(ID);
+    const { client: c1, calls: calls1 } = setup(() => wrap({ couple, members: [memberCard, memberCard] }, 201));
+    const linked = await c1.linkCouple('b1', { member_ids: [ID, ID], expected_member_versions: [1, 2] }, 'consultant', { idempotencyKey: 'k1' });
+    expect(linked.couple.id).toBe(ID);
+    expect(calls1.map((c) => [c.init.method, new URL(c.url).pathname])).toEqual([['POST', '/api/v1/branches/b1/couples']]);
+    expect(JSON.parse(calls1[0]!.init.body as string)).toEqual({ member_ids: [ID, ID], expected_member_versions: [1, 2] });
+    expect(headers(calls1[0]!).get('idempotency-key')).toBe('k1');
+    expect(headers(calls1[0]!).get('x-acting-role')).toBe('consultant');
     const { client: c2, calls: calls2 } = setup(() => wrap({ couple, members: [memberCard, memberCard] }));
     await c2.unlinkCouple('b1', 'c1', { reason: 'r', expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
     expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/b1/couples/c1');

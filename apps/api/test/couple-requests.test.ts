@@ -381,14 +381,4 @@ describe('couple requests', () => {
     const [row] = await owner`select count(*)::int as n from app.couple_link_requests where member_a in (${a.memberId}, ${b.memberId})`;
     expect(row?.['n']).toBe(1);
   });
-
-  it('POST /couples is gone (404)', async () => {
-    const a = await newMember();
-    const b = await newMember();
-    const res = await send(w.consultant, 'consultant', 'POST', 'couples', {
-      member_ids: [a.memberId, b.memberId],
-      expected_member_versions: [1, 1],
-    });
-    expectProblem(res, 404, 'NOT_FOUND');
-  });
 });

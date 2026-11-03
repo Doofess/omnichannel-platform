@@ -1,16 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import type { Couple, CoupleResult, UnlinkCoupleBody } from '@omni/api-contract';
-import { DomainError } from '@omni/booking-domain';
+import type { Couple, CoupleResult, LinkCoupleBody, UnlinkCoupleBody } from '@omni/api-contract';
+import { DomainError, memberActiveOn } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
-import type { Temporal } from 'temporal-polyfill';
+import { Temporal } from 'temporal-polyfill';
 import { loadViewer } from '../booking/load.js';
 import type { ActorContext, Tx } from '../db/client.js';
+import { InvalidRequestError } from '../http/problem.js';
 import { loadMemberView } from '../members/project.js';
 import { requirePermission } from '../auth/permissions.js';
 
-// Couple unlink and the couple read (plan 15, Task 3; D224-D227). Consultants and managers only, like trainer assignment
-// (D124). Linking moved to couple requests confirmed by both members (plan 21, couples/requests.ts); the deferred database
-// trigger (app.check_couple_link) is still the final guard there.
+// Couple link, unlink and the couple read (plan 15, Task 3; plan 33, Task 2; D224-D227, D315, D322-D324). Consultants and the
+// manager family (members.couples, D323). Linking is a staff command again: linkPair is the one write, shared by
+// POST /couples ('direct') and the couples sale ('sale'). The rules are checked here first so the deferred database
+// trigger (app.check_couple_link) is only the final guard; its errors surface at COMMIT and are mapped by the problem
+// handler like any other database error.
 //
 // Lock order (the plan's Global Constraints): both member rows FOR UPDATE in ascending id order, then the couple row.
 // A link creates the couple row, so it takes no lock there; an unlink locks it after both members.
@@ -29,14 +32,22 @@ async function whoIs(tx: Tx, actor: ActorContext): Promise<Who> {
   return { org, branch, staffId: viewer.staffId };
 }
 
-type LockedMember = { id: string; version: number; admission_state: string; couple_id: string | null };
+type LockedMember = {
+  id: string;
+  version: number;
+  admission_state: string;
+  couple_id: string | null;
+  active: boolean;
+  membership_expires_on: string | null;
+};
 
 /** Both members FOR UPDATE, one at a time in ascending id order. An id the actor cannot see is NOT_FOUND. */
 async function lockMembers(tx: Tx, ids: readonly string[]): Promise<Map<string, LockedMember>> {
   const out = new Map<string, LockedMember>();
   for (const id of [...ids].sort()) {
     const rows = await tx.execute<LockedMember>(sql`
-      select m.id::text as id, m.version::int as version, m.admission_state, m.couple_id::text as couple_id
+      select m.id::text as id, m.version::int as version, m.admission_state, m.couple_id::text as couple_id,
+             m.active, m.membership_expires_on::text as membership_expires_on
       from app.member_records m where m.id = ${id}::uuid for update`);
     if (rows[0] === undefined) throw new DomainError('NOT_FOUND');
     out.set(id, rows[0]);
@@ -81,6 +92,112 @@ async function outbox(
     values (${randomUUID()}::uuid, ${who.org}::uuid, ${who.branch}::uuid, 'couple', ${e.coupleId}::uuid,
             ${e.version}::bigint, ${e.kind}, 1, ${JSON.stringify(e.payload)}::text::jsonb,
             ${`${e.kind}:${e.coupleId}`}, now(), now())`);
+}
+
+// ------------------------------------------------------------------------------------------------------- link
+
+/** One member of a link and the card version the caller saw. */
+export type LinkSide = { memberId: string; expectedVersion: number };
+
+/**
+ * Links two members of one trainer (D224, D322) inside the caller's transaction; `via` says whether staff did it directly
+ * or the couples sale did (D316). Checks, after both rows are locked: the same member twice, not registered, already
+ * linked, stale version, inactive today (D324), then the trainer. Linking never changes a trainer. `memberA` < `memberB`.
+ */
+export async function linkPair(
+  tx: Tx,
+  actor: ActorContext,
+  sides: readonly [LinkSide, LinkSide],
+  via: 'direct' | 'sale',
+  operationId: string,
+  today: Temporal.PlainDate,
+): Promise<{ coupleId: string; memberA: string; memberB: string; trainerStaffId: string }> {
+  const who = await whoIs(tx, actor);
+  const given = sides.map((s) => s.memberId.toLowerCase()) as [string, string];
+  if (given[0] === given[1]) {
+    throw new InvalidRequestError([{ field: 'member_ids', message: 'A couple needs two different members.' }]);
+  }
+
+  const locked = await lockMembers(tx, given);
+  for (const m of locked.values()) {
+    if (m.admission_state !== 'registered') {
+      throw new InvalidRequestError([{ field: 'member_ids', message: 'Both members must be registered.' }]);
+    }
+  }
+  for (const m of locked.values()) if (m.couple_id !== null) throw new DomainError('MEMBER_ALREADY_LINKED');
+  given.forEach((id, i) => {
+    if (locked.get(id)?.version !== sides[i]?.expectedVersion) throw new DomainError('VERSION_CONFLICT');
+  });
+  for (const m of locked.values()) {
+    const expiry = m.membership_expires_on === null ? null : Temporal.PlainDate.from(m.membership_expires_on);
+    if (!memberActiveOn({ active: m.active, membershipExpiresOn: expiry }, today)) {
+      throw new DomainError('COUPLE_MEMBER_INACTIVE');
+    }
+  }
+  const trainers = await currentTrainers(tx, given);
+  const [t0, t1] = [trainers.get(given[0]), trainers.get(given[1])];
+  if (t0 === undefined || t1 === undefined || t0 !== t1) throw new DomainError('COUPLE_TRAINER_MISMATCH');
+
+  const [memberA, memberB] = [...given].sort() as [string, string];
+  const coupleId = randomUUID();
+  await tx.execute(sql`
+    insert into app.couples (id, organization_id, branch_id, member_a, member_b, linked_by_staff_id)
+    values (${coupleId}::uuid, ${who.org}::uuid, ${who.branch}::uuid, ${memberA}::uuid, ${memberB}::uuid,
+            ${who.staffId}::uuid)`);
+  // the update bumps both member versions (touch_version), so a stale card is caught by the next write
+  await tx.execute(sql`
+    update app.member_records set couple_id = ${coupleId}::uuid where id in (${memberA}::uuid, ${memberB}::uuid)`);
+
+  await outbox(tx, who, {
+    coupleId,
+    version: 1,
+    kind: 'couple.linked',
+    payload: {
+      couple_id: coupleId,
+      member_a: memberA,
+      member_b: memberB,
+      trainer_staff_id: t0,
+      linked_by_staff_id: who.staffId,
+      via,
+    },
+  });
+  for (const [memberId, partnerId] of [[memberA, memberB], [memberB, memberA]] as const) {
+    await audit(tx, actor, who, {
+      memberId,
+      action: 'couple.link',
+      before: { couple_id: null },
+      after: { couple_id: coupleId, partner_member_id: partnerId, via },
+      reason: null,
+      operationId,
+    });
+  }
+  return { coupleId, memberA, memberB, trainerStaffId: t0 };
+}
+
+/** Staff link two members directly (D315). The Members come back in the order the request named them. */
+export async function linkCouple(
+  tx: Tx,
+  actor: ActorContext,
+  body: LinkCoupleBody,
+  operationId: string,
+  today: Temporal.PlainDate,
+): Promise<CoupleResult> {
+  const given = body.member_ids.map((i) => i.toLowerCase()) as [string, string];
+  const { coupleId } = await linkPair(
+    tx,
+    actor,
+    [
+      { memberId: given[0], expectedVersion: body.expected_member_versions[0] },
+      { memberId: given[1], expectedVersion: body.expected_member_versions[1] },
+    ],
+    'direct',
+    operationId,
+    today,
+  );
+  return {
+    couple: await loadCouple(tx, actor, coupleId),
+    members: [await loadMemberView(tx, actor, given[0], today), await loadMemberView(tx, actor, given[1], today)],
+  };
 }
 
 // ----------------------------------------------------------------------------------------------------- unlink

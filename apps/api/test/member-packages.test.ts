@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { seedBranchIn, seedMemberActor, seedStaffActor, seedPackage, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { addWindow, assignTrainer, at, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
-import { linkViaRequest } from './support/couples.js';
+import { linkDirect } from './support/couples.js';
 import { priceIdOf, retiredPriceIn, seedPricesIn } from './support/prices.js';
 import { testApp, tokenFor } from './support/harness.js';
 
@@ -608,7 +608,7 @@ describe('couples packages', () => {
     C12 = await priceIdOf(w.b.branchId, 'couples', 12, 1);
   });
   const linkPair = async (a: MemberPerson, b: MemberPerson): Promise<Json> => {
-    return (await linkViaRequest(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b)).couple;
+    return (await linkDirect(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b)).couple;
   };
   const newPair = async (): Promise<{ a: MemberPerson; b: MemberPerson; couple: Json }> => {
     const a = await newMember({ trainer: w.trainerA.staffId });

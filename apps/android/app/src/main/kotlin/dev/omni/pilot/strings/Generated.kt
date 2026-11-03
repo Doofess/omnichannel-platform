@@ -1935,6 +1935,7 @@ internal object ErrorsEn {
         "MEMBER_ALREADY_LINKED" to "This member is already linked to a partner.",
         "COUPLE_TRAINER_MISMATCH" to "Both partners must have the same trainer.",
         "COUPLE_HAS_FUTURE_SESSIONS" to "The link cannot be removed while future couples workouts are booked.",
+        "COUPLE_MEMBER_INACTIVE" to "An inactive member can't be linked.",
         "CONSULTANT_REQUIRED" to "A regular consultant must be chosen before fitness counselling is booked.",
         "CONSULTANT_CONFIRMATION_REQUIRED" to "This is not the member's regular consultant. The choice needs to be confirmed.",
         "COUPLE_REQUEST_OPEN" to "A link request is already open.",
@@ -1958,10 +1959,10 @@ internal object ErrorsEn {
         "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
         "OPERATION_EXPIRED" to "This operation expired. Start again.",
         "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
-        "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
         "MEMBER_INACTIVE" to "The membership is inactive, so no new booking can be made. Please contact reception.",
         "TRAINER_NOT_ASSIGNED" to "You can only book with your assigned trainer.",
         "PROVIDER_UNAVAILABLE" to "The provider is not available at this time.",
@@ -2048,6 +2049,7 @@ internal object ErrorsHe {
         "MEMBER_ALREADY_LINKED" to HeEntry.Plain("המנוי כבר מקושר לבן/בת זוג."),
         "COUPLE_TRAINER_MISMATCH" to HeEntry.Plain("בני הזוג צריכים להיות משויכים לאותו מאמן."),
         "COUPLE_HAS_FUTURE_SESSIONS" to HeEntry.Plain("לא ניתן לבטל את הקישור כשיש אימונים זוגיים עתידיים."),
+        "COUPLE_MEMBER_INACTIVE" to HeEntry.Plain("לא ניתן לקשר מנוי לא פעיל."),
         "CONSULTANT_REQUIRED" to HeEntry.Plain("צריך לבחור יועץ קבוע לפני קביעת ייעוץ כושר."),
         "CONSULTANT_CONFIRMATION_REQUIRED" to HeEntry.Plain("זה לא היועץ הקבוע. צריך לאשר את הבחירה."),
         "COUPLE_REQUEST_OPEN" to HeEntry.Plain("כבר יש בקשת קישור פתוחה."),
@@ -2071,10 +2073,10 @@ internal object ErrorsHe {
         "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
         "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
         "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
-        "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
         "MEMBER_INACTIVE" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פני לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה/י לקבלה."),
         "TRAINER_NOT_ASSIGNED" to HeEntry.Plain("ניתן לקבוע אימון רק עם המאמן שהוקצה לך."),
         "PROVIDER_UNAVAILABLE" to HeEntry.Plain("אין זמינות במועד הזה. כדאי לבחור מועד אחר."),
