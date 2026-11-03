@@ -95,6 +95,12 @@ private fun granterHoldsBranchManagerGrant(r: ActingRole) = r == ActingRole.area
 /** The roles [acting] may grant (D297), in staff order. A member, with no staff role, grants none. */
 fun grantableRoles(acting: ActingRole): List<ActingRole> = STAFF_ORDER.filter { mayGrant(acting, it) }
 
+/** Whether the server's deactivate accepts the row: it needs mayGrant for every live role (an unknown name never passes). */
+fun mayRemove(roles: List<String>, acting: ActingRole): Boolean {
+    val ok = grantableRoles(acting).map { it.wire }
+    return roles.all { it in ok }
+}
+
 /** Whether any known role in [roles] ranks above the acting role (the server's staff_outranks_actor). */
 fun outranks(roles: List<String>, acting: ActingRole): Boolean {
     val own = rank(acting)

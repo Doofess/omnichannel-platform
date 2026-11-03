@@ -20,7 +20,7 @@ export function RoleChips({
   locked?: readonly string[];
   onToggle: (role: string) => void;
 }) {
-  const { t } = useLocale();
+  const { t, tAbout } = useLocale();
   return (
     <div className="st-choice" role="group" aria-label={label}>
       <p className="appt-lead">{label}</p>
@@ -38,7 +38,7 @@ export function RoleChips({
               {...(isLocked ? { title: t('staff.roleLocked') } : {})}
               onClick={() => onToggle(r)}
             >
-              {t(`account.role.${r}` as StringKey)}
+              {tAbout(null, `account.role.${r}` as StringKey)}
             </button>
           );
         })}

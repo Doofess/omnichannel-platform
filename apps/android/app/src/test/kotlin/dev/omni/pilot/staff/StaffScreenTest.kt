@@ -61,7 +61,7 @@ class StaffScreenTest {
 
     private fun show(role: ActingRole, allowed: Boolean = true, onBack: () -> Unit = {}): StaffListModel {
         val model = StaffListModel(fake.api, StaffFixtures.acting(fake, role))
-        rule.setOmni { StaffScreen(model, appScope(), allowed, onBack) }
+        rule.setOmni { StaffScreen(model, appScope(), allowed, onBack, {}) }
         return model
     }
 
@@ -84,19 +84,44 @@ class StaffScreenTest {
         inRow("s2", "staff-remove").assertExists()
     }
 
+    @Test fun `a branch manager sees Change roles but no Remove on a row holding manager`() {
+        fake.on("GET", STAFF, list)
+        show(ActingRole.manager)
+        rule.waitUntil(5_000) { exists("staff-row-s9") }
+        inRow("s9", "staff-roles").assertExists()
+        assertFalse(rule.onAllNodes(hasTestTag("staff-remove") and hasAnyAncestor(hasTestTag("staff-row-s9"))).fetchSemanticsNodes().isNotEmpty())
+        inRow("s2", "staff-remove").assertExists()
+    }
+
+    @Test fun `role labels about another person are neutral even for a feminine viewer`() {
+        fake.on("GET", STAFF, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"))))
+        val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
+        rule.setOmni(form = Form.feminine) { StaffScreen(model, appScope(), true, {}, {}) }
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        assertTrue(within("staff-row-s2", role("trainer")))
+        assertTrue(role("trainer").contains("/"))
+        tap("staff-add")
+        rule.waitUntil(5_000) { exists("staff-dialog") }
+        val feminine = Strings.t("account.role.trainer", StringContext(Lang.he, Form.feminine), emptyMap())
+        assertTrue(feminine != role("trainer"))
+        assertFalse("no chip or row in the viewer's form", rule.onAllNodesWithText(feminine, substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
     @Test fun `the screen pops itself when the acting role loses staff admin`() {
         fake.on("GET", STAFF, list)
         val model = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager))
         val allowed = mutableStateOf(true)
         var backed = 0
-        rule.setOmni { StaffScreen(model, appScope(), allowed.value, { backed++ }) }
+        var lost = 0
+        rule.setOmni { StaffScreen(model, appScope(), allowed.value, { backed++ }, { lost++ }) }
         rule.waitUntil(5_000) { exists("staff-row-s2") }
-        assertEquals(0, backed)
+        assertEquals(0, lost)
         rule.runOnIdle { allowed.value = false }
         rule.waitUntil(5_000) { !exists("staff") }
-        assertEquals("recomposed but no pop", 1, backed)
+        assertEquals("recomposed but no pop", 1, lost)
         rule.waitForIdle()
-        assertEquals(1, backed)
+        assertEquals(1, lost)
+        assertEquals("the lost-access pop is not the Back button", 0, backed)
         assertFalse(exists("staff"))
     }
 

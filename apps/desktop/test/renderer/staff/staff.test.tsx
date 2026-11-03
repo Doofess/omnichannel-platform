@@ -38,17 +38,17 @@ const ROWS = (): StaffRow[] => [
 const problem = (code: string, status = 409) => ({ ok: false, problem: { status, code, fieldErrors: [] } });
 const NETWORK = { ok: false, network: true };
 
-const wrap = (ui: ReactNode) => (
+const wrap = (ui: ReactNode, me: Record<string, unknown> = en) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <Providers me={en}>{ui}</Providers>
+    <Providers me={me as never}>{ui}</Providers>
   </QueryClientProvider>
 );
 
 /** `lists` is what each successive GET staff answers; the last one repeats. */
-function mount(role: string, handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [ROWS()]) {
+function mount(role: string, handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [ROWS()], me: Parameters<typeof wrap>[1] = en) {
   let n = 0;
   const call = installApi({ staffList: () => ({ staff: lists[Math.min(n++, lists.length - 1)] }), ...handlers });
-  const host = render(wrap(<StaffPage branchId="b1" role={role as never} ownStaffId="s1" />));
+  const host = render(wrap(<StaffPage branchId="b1" role={role as never} ownStaffId="s1" />, me));
   return { host, call };
 }
 
@@ -101,6 +101,24 @@ describe('list', () => {
     expect(boss.querySelector('[data-testid="staff-remove"]')).toBeNull();
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')).not.toBeNull();
     expect(rowOf(host, 's2').querySelector('[data-testid="staff-remove"]')).not.toBeNull();
+  });
+
+  it('a branch manager sees Change roles but no Remove on another row holding manager', async () => {
+    const lists = [[...ROWS(), row('s4', 14, 'Ron Peer', ['manager', 'trainer'])]];
+    const { host } = mount('manager', {}, lists);
+    await ready(host);
+    const peer = rowOf(host, 's4');
+    expect(peer.querySelector('[data-testid="staff-roles"]')).not.toBeNull();
+    expect(peer.querySelector('[data-testid="staff-remove"]')).toBeNull();
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-remove"]')).not.toBeNull();
+  });
+
+  it('role labels about another person use the neutral form, not the viewer feminine form', async () => {
+    const lists = [[row('s2', 12, 'Dana Coach', ['trainer'])]];
+    const { host } = mount('manager', {}, lists, { language: 'he', form_of_address: 'feminine' });
+    await ready(host);
+    expect(rowOf(host, 's2').textContent).toContain('מאמן/ת');
+    expect(rowOf(host, 's2').textContent).not.toContain('מאמנת');
   });
 });
 

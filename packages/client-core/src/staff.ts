@@ -81,6 +81,12 @@ export function grantableRoles(acting: string): StaffRole[] {
   return STAFF_ORDER.filter((r) => mayGrant(acting as StaffRole, r));
 }
 
+/** Whether the server's deactivate accepts the row: it needs mayGrant for every live role (an unknown name never passes). */
+export function mayRemove(roles: readonly string[], acting: string): boolean {
+  const ok = grantableRoles(acting) as readonly string[];
+  return roles.every((r) => ok.includes(r));
+}
+
 /** Whether any known role in `roles` ranks above the acting role (the server's staff_outranks_actor). */
 export function outranks(roles: readonly string[], acting: string): boolean {
   const own = (ROLE_RANK as Record<string, number>)[acting] ?? 0;

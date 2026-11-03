@@ -26,8 +26,10 @@ import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.StaffRowState
 import dev.omni.pilot.members.ChoiceChip
 import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.Strings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -45,9 +47,10 @@ import kotlinx.coroutines.launch
 /** The row a window is open for (null for add), and in which mode. */
 private data class Opened(val mode: StaffMode, val row: StaffRow?)
 
-/** A role's label (`account.role.*`). */
+/** A role's label (`account.role.*`) about another person, so always in the neutral (slash) form, never the viewer's own. */
 @Composable
-private fun roleLabel(role: String): String = str("account.role.$role")
+private fun roleLabel(role: String): String =
+    Strings.t("account.role.$role", LocalStrings.current.copy(form = Form.slash), emptyMap())
 
 @Composable
 private fun rolesText(roles: List<String>): String = sortRoles(roles).map { roleLabel(it) }.joinToString(" · ")

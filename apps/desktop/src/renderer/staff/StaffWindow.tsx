@@ -52,7 +52,7 @@ const DEAD = ['ROLE_GRANT_FORBIDDEN', 'LAST_OWN_MANAGER_ROLE', 'NOT_FOUND'];
  * the form, and the next Confirm sends under a new key. A dropped connection retried with the same body keeps its key.
  */
 export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClose }: StaffWindowProps) {
-  const { t } = useLocale();
+  const { t, tAbout } = useLocale();
   const failureText = useFailureText();
   const [step, setStep] = useState<'form' | 'confirm'>('form');
   const [name, setName] = useState('');
@@ -81,7 +81,7 @@ export function StaffWindow({ branchId, role, mode, row, onStale, onDone, onClos
   const trimmedReason = reason.trim();
   const diff = roleDiff(held, selected);
   const unchanged = mode === 'roles' && diff.add.length + diff.remove.length === 0;
-  const rolesText = (rs: readonly string[]) => sortRoles(rs).map((r) => t(`account.role.${r}` as StringKey)).join(' · ');
+  const rolesText = (rs: readonly string[]) => sortRoles(rs).map((r) => tAbout(null, `account.role.${r}` as StringKey)).join(' · ');
 
   const { submit, pending, failure, reset } = useSubmit<Body, StaffRow>(async (body, m) => {
     const r =

@@ -3,7 +3,7 @@ import { can, mayGrant, PERMISSIONS, ROLE_PERMISSIONS, STAFF_ROLES } from '@omni
 import { describe, expect, it } from 'vitest';
 import { STAFF_ORDER } from '../src/roles.js';
 import {
-  grantableRoles, holdsManagerFamily, isStaff, mayHandoff, mayStandSeries, outranks, roleDiff, sortRoles, staffPowers,
+  grantableRoles, holdsManagerFamily, isStaff, mayHandoff, mayRemove, mayStandSeries, outranks, roleDiff, sortRoles, staffPowers,
 } from '../src/staff.js';
 
 const perms = (role: (typeof STAFF_ROLES)[number]): readonly string[] => ROLE_PERMISSIONS[role];
@@ -79,6 +79,16 @@ describe('outranks', () => {
     expect(outranks(['manager'], 'vice_manager')).toBe(true);
     expect(outranks(['trainer', 'vice_manager'], 'vice_manager')).toBe(false);
     expect(outranks(['coach'], 'trainer')).toBe(false);
+  });
+});
+
+describe('mayRemove', () => {
+  it('needs every role of the row to be grantable by the acting role', () => {
+    expect(mayRemove(['manager'], 'manager')).toBe(false);
+    expect(mayRemove(['trainer', 'consultant'], 'manager')).toBe(true);
+    expect(mayRemove(['manager', 'trainer'], 'area_manager')).toBe(true);
+    expect(mayRemove(['area_manager'], 'area_manager')).toBe(false);
+    expect(mayRemove(['coach'], 'manager')).toBe(false);
   });
 });
 

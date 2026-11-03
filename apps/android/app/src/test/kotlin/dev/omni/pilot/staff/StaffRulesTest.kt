@@ -150,6 +150,16 @@ class StaffRulesTest {
         assertFalse(outranks(listOf("coach"), ActingRole.trainer))
     }
 
+    // ---- mayRemove ----
+
+    @Test fun `remove needs every role of the row to be grantable by the acting role`() {
+        assertFalse(mayRemove(listOf("manager"), ActingRole.manager))
+        assertTrue(mayRemove(listOf("trainer", "consultant"), ActingRole.manager))
+        assertTrue(mayRemove(listOf("manager", "trainer"), ActingRole.area_manager))
+        assertFalse(mayRemove(listOf("area_manager"), ActingRole.area_manager))
+        assertFalse(mayRemove(listOf("coach"), ActingRole.manager))
+    }
+
     // ---- roleDiff and sortRoles ----
 
     @Test fun `role diff lists added and removed roles`() {

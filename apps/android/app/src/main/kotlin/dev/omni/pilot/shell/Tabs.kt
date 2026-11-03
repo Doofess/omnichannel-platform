@@ -185,6 +185,13 @@ fun NavController.popResumed(): Boolean {
  */
 fun NavController.popEntry(entry: NavBackStackEntry): Boolean = currentBackStackEntry?.id == entry.id && popBackStack()
 
+/**
+ * Removes [route] from the back stack whatever its lifecycle state (an entry still STARTED during its enter transition
+ * must go too), but only while it is still there, so a repeat call or a late callback pops nothing else.
+ */
+fun NavController.popLost(route: String): Boolean =
+    runCatching { getBackStackEntry(route) }.isSuccess && popBackStack(route, inclusive = true)
+
 /** Back to the root of [tab], under the same rule as [popResumed]. */
 private fun NavController.popToRoot(tab: Tab): Boolean {
     val top = currentBackStackEntry ?: return false
@@ -543,7 +550,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
                     val vm = backStack.retainedModel(services, "Home:staff:${role.wire}:${backStack.id}") { services.staffList(acting) }
-                    StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onBack = { nav.popResumed() })
+                    StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onBack = { nav.popResumed() }, onLost = { nav.popLost(STAFF) })
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->

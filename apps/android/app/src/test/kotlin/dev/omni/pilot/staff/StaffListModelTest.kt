@@ -61,6 +61,14 @@ class StaffListModelTest {
         assertTrue(m.mayRemove(peer))
     }
 
+    @Test fun `a branch manager may change but not remove a row holding manager`() {
+        val m = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.manager, "s1"))
+        val peer = row("s4", listOf("manager", "trainer"))
+        assertTrue(m.mayChange(peer))
+        assertFalse(m.mayRemove(peer))
+        assertTrue(m.mayRemove(row("s2", listOf("trainer"))))
+    }
+
     @Test fun `an area manager may change a row holding manager`() {
         val m = StaffListModel(fake.api, StaffFixtures.acting(fake, ActingRole.area_manager))
         assertTrue(m.mayChange(row("s9", listOf("manager"))))

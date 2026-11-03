@@ -71,8 +71,11 @@ class StaffListModel(
     /** Ruling 7: Change roles only when none of the row's roles ranks above the acting role. */
     fun mayChange(row: StaffRow): Boolean = !outranks(row.roles, acting.role)
 
-    /** Ruling 7: Remove from branch as [mayChange], and never on the actor's own row, which the server would refuse. */
-    fun mayRemove(row: StaffRow): Boolean = mayChange(row) && row.staff_id != acting.staffId
+    /**
+     * Remove from branch needs every role of the row to be grantable by the acting role (the server's deactivate refuses
+     * otherwise), and never the actor's own row.
+     */
+    fun mayRemove(row: StaffRow): Boolean = row.staff_id != acting.staffId && dev.omni.pilot.staff.mayRemove(row.roles, acting.role)
 
     /**
      * The window for [mode], over [row] (as last read; null for add). [scope] is the app scope, so a write is announced even

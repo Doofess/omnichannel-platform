@@ -2,7 +2,7 @@ import type { StringKey } from '@omni/strings';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { StaffRow } from '@omni/api-contract';
-import { outranks, sortRoles } from '@omni/client-core/staff';
+import { mayRemove, outranks, sortRoles } from '@omni/client-core/staff';
 import { failureOf, useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { Banner } from '../ui/Banner';
@@ -19,7 +19,7 @@ import './staff.css';
  * section shows only to a role holding staff.admin; the page itself does not look at role names.
  */
 export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; role: ActingRole; ownStaffId: string | undefined }) {
-  const { t } = useLocale();
+  const { t, tAbout } = useLocale();
   const { success } = useFeedback();
   const failureText = useFailureText();
   const [acting, setActing] = useState<{ mode: StaffMode; row?: StaffRow } | null>(null);
@@ -74,7 +74,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                   </p>
                   <p className="st-meta">
                     {sortRoles(s.roles)
-                      .map((r) => t(`account.role.${r}` as StringKey))
+                      .map((r) => tAbout(null, `account.role.${r}` as StringKey))
                       .join(' · ')}
                     {s.state === 'invited' ? <span className="st-invited"> · {t('staff.invited')}</span> : null}
                   </p>
@@ -89,7 +89,7 @@ export function StaffPage({ branchId, role, ownStaffId }: { branchId: string; ro
                     <Button variant="secondary" data-testid="staff-roles" onClick={() => setActing({ mode: 'roles', row: s })}>
                       {t('staff.changeRoles')}
                     </Button>
-                    {own ? null : (
+                    {own || !mayRemove(s.roles, role) ? null : (
                       <Button variant="quiet" data-testid="staff-remove" onClick={() => setActing({ mode: 'remove', row: s })}>
                         {t('staff.remove')}
                       </Button>
