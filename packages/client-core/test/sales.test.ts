@@ -79,7 +79,9 @@ describe('formatting', () => {
   it('formats NIS and months', () => {
     expect(formatNis(108000, 'en')).toContain('1,080');
     expect(formatNis(108000, 'he')).toContain('1,080');
-    expect(formatNis(108050, 'en')).toContain('1,080.5');
+    expect(formatNis(108050, 'en')).toBe('₪1,080.50');
+    expect(formatNis(108000, 'en')).toBe('₪1,080');
+    expect(formatNis(5, 'en')).toBe('₪0.05');
     expect(formatMonth('2026-11', 'en')).toBe('November 2026');
   });
 });

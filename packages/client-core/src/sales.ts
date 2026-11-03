@@ -98,7 +98,7 @@ export function formatNis(minor: number, lang: 'he' | 'en'): string {
   return new Intl.NumberFormat(lang === 'he' ? 'he-IL' : 'en-IL', {
     style: 'currency',
     currency: 'ILS',
-    minimumFractionDigits: 0,
+    minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(minor / 100);
 }
