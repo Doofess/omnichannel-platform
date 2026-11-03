@@ -793,6 +793,15 @@ export const ROUTES: Route[] = [
     response: { kind: 'one', schema: CreditRequestList },
   },
   {
+    method: 'GET',
+    path: '/branches/{branch_id}/credit-requests/{id}',
+    operationId: 'creditRequest',
+    summary: "One credit request as the acting role's row policy shows it",
+    ...branchRead,
+    pathParams: ['branch_id', 'id'],
+    response: { kind: 'one', schema: CreditRequest },
+  },
+  {
     method: 'POST',
     path: '/branches/{branch_id}/credit-requests/{id}/approve',
     operationId: 'approveCreditRequest',

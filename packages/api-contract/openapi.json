@@ -3303,6 +3303,71 @@
         }
       }
     },
+    "/branches/{branch_id}/credit-requests/{id}": {
+      "get": {
+        "operationId": "creditRequest",
+        "summary": "One credit request as the acting role's row policy shows it",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CreditRequest"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/credit-requests/{id}/approve": {
       "post": {
         "operationId": "approveCreditRequest",
@@ -5944,6 +6009,9 @@
           "requested_by": {
             "$ref": "#/components/schemas/CreditRequestStaff"
           },
+          "requested_role": {
+            "type": "string"
+          },
           "decided_by": {
             "anyOf": [
               {
@@ -5989,6 +6057,7 @@
           "appointment",
           "reason",
           "requested_by",
+          "requested_role",
           "decided_by",
           "decision_note",
           "created_at",

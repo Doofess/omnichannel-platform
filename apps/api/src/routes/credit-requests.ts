@@ -22,7 +22,8 @@ import { nowOf } from './booking-read.js';
 // the manager family decides free workouts and the branch manager (and area manager and chain admin) decides no-charge
 // cancels, which are filed with the cancel itself (booking/cancel.ts). Every write is idempotent. The role is checked
 // here first, before any lookup; the service checks the permission for the request's own kind, and the database checks
-// it again.
+// it again. `GET {id}` reads one request through the row policy (a hidden or malformed id is NOT_FOUND; a non-staff
+// acting role is STAFF_GRANT_REQUIRED before the lookup).
 
 const STAFF: ReadonlySet<string> = new Set(STAFF_ROLES);
 
@@ -48,6 +49,14 @@ export function creditRequestRoutes(deps: AppDeps): Hono<AppEnv> {
     const query = parseQuery(c.req.query(), CreditRequestListQuery);
     const requests = await withActor(deps.db, actor, (tx) => listCreditRequests(tx, actor, query));
     return ok(c, { requests });
+  });
+
+  routes.get(`${base}/:id`, async (c) => {
+    const actor = c.get('actor');
+    if (!STAFF.has(actor.role)) throw new DomainError('STAFF_GRANT_REQUIRED');
+    const id = idParam(c);
+    const request = await withActor(deps.db, actor, (tx) => loadCreditRequest(tx, id));
+    return ok(c, request);
   });
 
   routes.post(`${base}/:id/approve`, async (c) => {

@@ -61,6 +61,8 @@ export const CreditRequest = z.object({
   appointment: CreditRequestAppointment.nullable(),
   reason: z.string(),
   requested_by: CreditRequestStaff,
+  /** The acting role the request was filed in. */
+  requested_role: z.string(),
   decided_by: CreditRequestStaff.nullable(),
   decision_note: z.string().nullable(),
   created_at: z.string(),

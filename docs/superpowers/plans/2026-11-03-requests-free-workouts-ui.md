@@ -4,7 +4,7 @@
 
 **Goal:** on the Windows and Android staff apps, deciders see a Requests list and approve or reject each request in a centred confirmation window. Requesters see their own open requests and can withdraw them. A push or inbox notice opens its request. The member page gives a free workout, or asks for one. A requester's workout cancel can ask for the workout back.
 
-**Architecture:** the server side is plan 32. This plan adds three small things to it: one read route (`GET B/credit-requests/{id}`), `requested_role` on `CreditRequest`, and the writable-grant check that turns a read-only withdraw or decision into `FORBIDDEN`. Every gate is a pure function of the acting role's `role_permissions` from `/me` and the own `MeBranch.staff_id`. That covers who sees the list, who decides a row, who may withdraw, who gives or asks for a free workout, and who may ask for a no-charge cancel. The functions live in `@omni/client-core/requests`, and Android ports them case for case in `requests/RequestRules.kt`. Both apps send every write through their existing one-intent-one-key paths (desktop `useSubmit`, Android `ConfirmedWrite`), so a retry after a dropped connection replays and doesn't decide twice.
+**Architecture:** the server side is plan 32. This plan adds three small things to it: one read route (`GET B/credit-requests/{id}`), `requested_role` on `CreditRequest`, and the writable-grant check that turns a read-only withdraw into `FORBIDDEN` (a read-only decider never sees the row: `NOT_FOUND`). Every gate is a pure function of the acting role's `role_permissions` from `/me` and the own `MeBranch.staff_id`. That covers who sees the list, who decides a row, who may withdraw, who gives or asks for a free workout, and who may ask for a no-charge cancel. The functions live in `@omni/client-core/requests`, and Android ports them case for case in `requests/RequestRules.kt`. Both apps send every write through their existing one-intent-one-key paths (desktop `useSubmit`, Android `ConfirmedWrite`), so a retry after a dropped connection replays and doesn't decide twice.
 
 **Tech Stack:** TypeScript, pnpm (`npx -y pnpm@12.4.1`), Zod, Hono API host on Next.js, Vitest (projects `domain`, `db`, `api`), Electron + React DOM (desktop, its own vitest suite), Kotlin + Compose (Android, `scripts/android-gate.sh`).
 
@@ -80,6 +80,8 @@ The server side of each case is already pinned by plan 32 (`apps/api/test/credit
 
 ### Task 2: Server alignment (one request read, `requested_role`, read-only grants)
 
+> Revised 2026-11-03 after the RED run: `app.actor_can` already requires `can_write`, so the select policy hides every request from a read-only decider. Their approve and reject (like their list and GET) are `NOT_FOUND`; only withdraw, where the requester sees their own row, becomes `FORBIDDEN`.
+
 **Files:**
 - Modify:
   - `packages/api-contract/src/credit-requests.ts` (`CreditRequest.requested_role: z.string()`, the role it was filed in);
@@ -99,7 +101,7 @@ The server side of each case is already pinned by plan 32 (`apps/api/test/credit
 
 - [ ] **Step 1: Write the failing tests** in `credit-requests.test.ts`:
   - In `describe('withdrawing a request (D314)')`: a receptionist's open request; owner SQL sets that grant's `can_write = false` (as `tests/integration/db/credit-requests.test.ts:686`). Then `withdraw` → 403 `FORBIDDEN`, and the row stays `open` at version 1.
-  - In `describe('deciding a no-charge request')`: the manager's grant set to `can_write = false`; then `approve` → 403 `FORBIDDEN` and `reject` → 403 `FORBIDDEN`, with no ledger row and the request still open.
+  - In `describe('deciding a no-charge request')`: the manager's grant set to `can_write = false`; then `approve` → 404 `NOT_FOUND` and `reject` → 404 `NOT_FOUND` (the row policy hides it), with no ledger row and the request still open.
   - A new `describe('one request (plan 34)')`:
     - the requester reads their own request after a manager approved it: 200, `state: 'approved'`, `decided_by.display_name` set, `requested_role: 'receptionist'`;
     - a manager reads a trainer's no-charge request (`appointment` set);
@@ -112,7 +114,7 @@ The server side of each case is already pinned by plan 32 (`apps/api/test/credit
 - [ ] **Step 2:** `npx -y pnpm@12.4.1 exec vitest run --project api apps/api/test/credit-requests.test.ts`. Expected: FAIL. Today the withdraw and approve cases give `REQUEST_CLOSED`, and the GET gives 404 for the route. The inactive-member test passes.
 - [ ] **Step 3: Implement.**
   - `withdrawCreditRequest`: add `requireWritable(tx, REQUEST[row.kind] ?? 'credits.request_no_charge')` after the existing `FORBIDDEN` condition and before the `state` check.
-  - `forDecision`: call `requireWritable(tx, DECIDE[row.kind] ?? 'requests.decide_no_charge')` right after `requirePermission`, so `NOT_FOUND` still comes first and `REQUEST_OWN` after.
+  - `forDecision`: call `requireWritable(tx, DECIDE[row.kind] ?? 'requests.decide_no_charge')` right after `requirePermission`, so `NOT_FOUND` still comes first and `REQUEST_OWN` after. It is defence in depth: the row policy already hides the row from a read-only decider, so no test claims it fires.
   - The route uses `withActor(deps.db, actor, (tx) => loadCreditRequest(tx, id))` and `ok(c, …)`.
   - Update the header comments in `decide.ts` and the route file.
 - [ ] **Step 4:** `npx -y pnpm@12.4.1 run openapi:generate`, `npx -y pnpm@12.4.1 run openapi:kotlin`, then the api and domain projects and `bash scripts/android-gate.sh`. Expected: all pass, and `openapi:check` and the kotlin models check are current.
@@ -470,7 +472,7 @@ The server side of each case is already pinned by plan 32 (`apps/api/test/credit
 **Plan 34 rulings (where the decisions are silent):**
 1. A single-request read, `GET B/credit-requests/{id}`, is added so a notice can open a request that was decided since, or show "not available" for one in another branch or hidden from the acting role. The list alone holds only one state and at most 100 rows. (Cost if wrong: one extra route to maintain.)
 2. `CreditRequest.requested_role` is added, so Withdraw shows only in the role the request was filed in, the only role the server accepts (D314). (Cost if wrong: one additive response field.)
-3. A read-only grant (`can_write = false`) gets `FORBIDDEN` on withdraw, approve and reject, not `REQUEST_CLOSED` (plan 32 deferred finding). The check is `app.actor_can`, as `branch-info/save.ts` does. (Cost if wrong: an error code only.)
+3. A read-only grant (`can_write = false`) gets `FORBIDDEN` on withdraw, not `REQUEST_CLOSED` (plan 32 deferred finding). The check is `app.actor_can`, as `branch-info/save.ts` does. A read-only decider never sees the row, because `app.actor_can` in the select policy already requires `can_write`: their list is empty and their GET, approve and reject are `NOT_FOUND` (revised after the Task 2 RED run; the client tests of Tasks 4 and 6 expect an empty list, not read-only rows). (Cost if wrong: an error code only.)
 4. On Windows, Requests is its own sidebar section, shown by permission. The desk is Home only for receptionists and managers, by role literal, until plan 36. On Android it is a section on Home. (Cost if wrong: the list moves onto the desk in plan 36.)
 5. Open requests are listed oldest first, so the longest-waiting one is on top. Recent decisions (approved and rejected, at most 20) follow, read-only. Withdrawn requests aren't listed. (Cost if wrong: a reorder, or a section dropped later.)
 6. A request's age is counted in whole Asia/Jerusalem calendar days: today, yesterday, or {n} days. (Cost if wrong: copy and one helper.)

@@ -392,6 +392,19 @@ describe('deciding a no-charge request (D291, D311)', () => {
     expect(await used(p.couples[p.B.memberId]!)).toBe(0);
   });
 
+  // A read-only decider's row policy hides the request (app.actor_can needs can_write), so the decision is NOT_FOUND.
+  it('a manager whose grant became read-only cannot see the request to approve or reject it: no ledger row, it stays open', async () => {
+    const ro = (await seedStaffActor(w.b, 'manager', { write: true })) as Person;
+    const m = await newMember();
+    const { appointmentId, requestId } = await noChargeRequest(m);
+    await owner`update app.staff_role_grants set can_write = false where staff_id = ${ro.staffId} and role = 'manager'`;
+    expectProblem(await approve(ro, 'manager', requestId), 404, 'NOT_FOUND');
+    expectProblem(await reject(ro, 'manager', requestId), 404, 'NOT_FOUND');
+    expect(await returnsOf(appointmentId)).toHaveLength(0);
+    expect(await used(m.pkgs[0]!)).toBe(1);
+    expect(await requestRow(requestId)).toMatchObject({ state: 'open', version: 1 });
+  });
+
   it('rejecting writes no ledger rows and changes no workout; a request can be rejected once', async () => {
     const m = await newMember();
     const { appointmentId, requestId } = await noChargeRequest(m);
@@ -552,6 +565,17 @@ describe('withdrawing a request (D314)', () => {
     expect((await approve(w.manager, 'manager', id)).status).toBe(200);
   });
 
+  it('a requester whose grant became read-only is FORBIDDEN, and the request stays open', async () => {
+    const r = (await seedStaffActor(w.b, 'receptionist', { write: true })) as Person;
+    const m = (await seedMemberActor(w.b)) as MemberPerson;
+    const asked = await askFree(r, 'receptionist', m.memberId, { kind: 'personal', reason: 'read-only soon' });
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    const id = asked.body['data']['id'] as string;
+    await owner`update app.staff_role_grants set can_write = false where staff_id = ${r.staffId} and role = 'receptionist'`;
+    expectProblem(await withdraw(r, 'receptionist', id), 403, 'FORBIDDEN');
+    expect(await requestRow(id)).toMatchObject({ state: 'open', version: 1 });
+  });
+
   it('a requester who holds another request role cannot withdraw in that role (the request is bound to the role it was filed in)', async () => {
     const both = await twoRoles('receptionist', 'consultant');
     const m = (await seedMemberActor(w.b)) as MemberPerson;
@@ -560,6 +584,58 @@ describe('withdrawing a request (D314)', () => {
     const id = asked.body['data']['id'] as string;
     expectProblem(await withdraw(both, 'consultant', id), 403, 'FORBIDDEN');
     expect((await withdraw(both, 'receptionist', id)).status).toBe(200);
+  });
+});
+
+// =============================================================================================================
+describe('one request (plan 34)', () => {
+  const one = (actor: Actor, role: string, id: string, branchId?: string) =>
+    http('GET', `/credit-requests/${id}`, actor, role, undefined, undefined, branchId);
+
+  it('the requester reads their own request after a manager approved it: state, decider and the role it was filed in', async () => {
+    const m = (await seedMemberActor(w.b)) as MemberPerson;
+    const id = await askedByReceptionist(m.memberId);
+    expect((await approve(w.manager, 'manager', id)).status).toBe(200);
+    const res = await one(w.receptionist, 'receptionist', id);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ id, state: 'approved', requested_role: 'receptionist', version: 2 });
+    expect(res.body['data']['decided_by']['display_name']).not.toBe('');
+  });
+
+  it("a manager reads a trainer's no-charge request, with its appointment", async () => {
+    const { appointmentId, requestId } = await noChargeRequest(await newMember());
+    const res = await one(w.manager, 'manager', requestId);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({
+      id: requestId, kind: 'no_charge_cancel', state: 'open', requested_role: 'trainer', appointment: { id: appointmentId },
+    });
+  });
+
+  it("another branch's manager, a vice manager (no-charge is hidden from them), a malformed id: NOT_FOUND", async () => {
+    const { requestId } = await noChargeRequest(await newMember());
+    const other = await seedBranch();
+    const otherManager = (await seedStaffActor(other, 'manager', { write: true })) as Person;
+    expectProblem(await one(otherManager, 'manager', requestId, other.branchId), 404, 'NOT_FOUND');
+    expectProblem(await one(vice, 'vice_manager', requestId), 404, 'NOT_FOUND');
+    expectProblem(await one(w.manager, 'manager', 'not-a-uuid'), 404, 'NOT_FOUND');
+    expectProblem(await one(w.manager, 'manager', randomUUID()), 404, 'NOT_FOUND');
+  });
+
+  it('acting as a member is STAFF_GRANT_REQUIRED', async () => {
+    const { requestId } = await noChargeRequest(await newMember());
+    const m = (await seedMemberActor(w.b)) as MemberPerson;
+    expectProblem(await one(m, 'member', requestId), 403, 'STAFF_GRANT_REQUIRED');
+  });
+
+  it('approving a free workout after the member became inactive still grants it (ruling 7)', async () => {
+    const m = (await seedMemberActor(w.b)) as MemberPerson;
+    const id = await askedByReceptionist(m.memberId);
+    await owner`update app.member_records set active = false where id = ${m.memberId}`;
+    const res = await approve(w.manager, 'manager', id);
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ state: 'approved' });
+    expect(res.body['data']['sale_id']).toEqual(expect.any(String));
+    expect((await counts([m.memberId])).packages).toBe(1);
   });
 });
 
@@ -603,6 +679,7 @@ describe('the request list', () => {
     expect(got).not.toContain(fwTrainer);
     expect(got).not.toContain(foreign);
     for (const r of res.body['data']['requests'] as Json[]) expect(r['requested_by']['staff_id']).toBe(w.trainerA.staffId);
+    for (const r of res.body['data']['requests'] as Json[]) expect(r['requested_role']).toBe('trainer');
     const b = ids(await list(w.trainerB, 'trainer'));
     expect(b).toContain(fwTrainer);
     expect(b).not.toContain(nc);
