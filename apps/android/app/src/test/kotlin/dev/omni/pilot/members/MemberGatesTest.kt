@@ -88,4 +88,12 @@ class MemberGatesTest {
             assertFalse("$role", gates(role, inactive, "s1").canBook)
         }
     }
+
+    @Test fun `a member whose membership expired gets no link, a linked one is unchanged`() {
+        val expired = MemberPageFixtures.member(active = true, bookable = false)
+        assertFalse(gates(ActingRole.manager, expired, null, couples = true, sell = true).canLink)
+        assertTrue(gates(ActingRole.manager, MemberPageFixtures.member(), null, couples = true, sell = true).canLink)
+        val linked = MemberPageFixtures.member(active = true, bookable = false, partner = "m2" to "Lior")
+        assertTrue(gates(ActingRole.manager, linked, null, couples = true, sell = true).canUnlink)
+    }
 }

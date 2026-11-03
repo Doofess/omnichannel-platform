@@ -71,6 +71,6 @@ class PartnerSearch(
 fun partnerBlockReason(candidate: Member, member: Member): String? = when {
     candidate.id == member.id -> about(candidate, K.PARTNER_SELF)
     candidate.couple_id != null -> about(candidate, K.PARTNER_LINKED)
-    !candidate.active -> str(K.APPOINTMENTS_MEMBER_INACTIVE)
+    !candidate.bookable -> str(K.APPOINTMENTS_MEMBER_INACTIVE)
     else -> null
 }

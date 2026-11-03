@@ -43,7 +43,7 @@ fun memberGates(role: ActingRole, member: Member, ownStaffId: String?, mayCouple
         canReassign = consultantOrManager,
         canSeeConsultant = receptionist || consultantOrManager,
         canChangeConsultant = receptionist || consultantOrManager,
-        canLink = mayCouples,
+        canLink = mayCouples && member.bookable,
         canUnlink = mayCouples,
         canBook = member.bookable && (!trainer || ownTrainee),
         canStand = assigned != null && (manager || (trainer && ownTrainee)),

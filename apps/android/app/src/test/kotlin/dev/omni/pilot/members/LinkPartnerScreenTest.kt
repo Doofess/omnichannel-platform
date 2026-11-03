@@ -41,8 +41,8 @@ class LinkPartnerScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun row(id: String, name: String, coupled: Boolean = false, active: Boolean = true) =
-        MemberFixtures.member(bookable = active)
+    private fun row(id: String, name: String, coupled: Boolean = false, active: Boolean = true, expired: Boolean = false) =
+        MemberFixtures.member(bookable = active && !expired)
             .replace(""""id":"m1"""", """"id":"$id"""").replace("Dana", name)
             .replace(""""couple_id":null""", if (coupled) """"couple_id":"c9"""" else """"couple_id":null""")
             .replace(""""active":true""", """"active":$active""")
@@ -57,7 +57,7 @@ class LinkPartnerScreenTest {
         fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(MemberPageFixtures.json(trainer = trainer)))
         fake.on(
             "GET", "/branches/b1/members",
-            page(listOf(row("m1", "Dana"), row("m2", "Lior"), row("m3", "Gili", coupled = true), row("m4", "Omer", active = false))),
+            page(listOf(row("m1", "Dana"), row("m2", "Lior"), row("m3", "Gili", coupled = true), row("m4", "Omer", active = false), row("m5", "Tal", expired = true))),
         )
         val vm = LinkPartnerViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.meAllowing(ActingRole.consultant, "members.couples")), appScope(), "m1", debounceMs = 0)
         rule.setOmni { if (shown) LinkPartnerScreen(vm, onDone = { done++ }) }
@@ -71,6 +71,11 @@ class LinkPartnerScreenTest {
         rule.onNodeWithTag("member-m4").assertIsNotEnabled().assertTextContains(hebrew(K.APPOINTMENTS_MEMBER_INACTIVE), substring = true)
         rule.onNodeWithTag("member-m2").performClick()
         assertTrue(exists("link-dialog"))
+    }
+
+    @Test fun `a member whose membership expired is blocked with the inactive reason though the switch is on`() {
+        show()
+        rule.onNodeWithTag("member-m5").assertIsNotEnabled().assertTextContains(hebrew(K.APPOINTMENTS_MEMBER_INACTIVE), substring = true)
     }
 
     @Test fun `without a trainer only the need-a-trainer line shows`() {

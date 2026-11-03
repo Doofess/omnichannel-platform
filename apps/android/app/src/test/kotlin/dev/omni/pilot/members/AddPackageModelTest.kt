@@ -168,6 +168,29 @@ class AddPackageModelTest {
         assertFalse("only from the personal block", model(kind = "counselling").canCouples)
     }
 
+    @Test fun `an expired unlinked member gets no couples option, a linked one keeps it`() {
+        assertFalse(model(member = { MemberPageFixtures.member(active = true, bookable = false) }).canCouples)
+        assertTrue(model(member = { MemberPageFixtures.member(active = true, bookable = false, partner = "m2" to "Lior") }).canCouples)
+    }
+
+    @Test fun `a held link sale is not sent without its window after the window was closed`() = runBlocking {
+        fake.on("POST", path, Answer.NetworkFailure, created())
+        val m = couplesSale()
+        m.pickPartner(partner())
+        m.confirm()
+        assertTrue(m.state.value.linkWindow)
+        assertFalse("a dropped connection", m.confirm())
+        assertEquals(1, fake.requestsTo("POST", path).size)
+        m.dismissLinkWindow()
+        assertFalse(m.state.value.linkWindow)
+        assertFalse("the main press opens the window again", m.confirm())
+        assertTrue(m.state.value.linkWindow)
+        assertEquals("nothing was sent", 1, fake.requestsTo("POST", path).size)
+        assertTrue(m.confirm())
+        assertEquals(2, fake.requestsTo("POST", path).size)
+        assertEquals("the same key", key(0), key(1))
+    }
+
     @Test fun `a couples sale without a partner needs a pick and sends nothing`() = runBlocking {
         val m = couplesSale()
         assertFalse(m.confirm())

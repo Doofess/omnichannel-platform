@@ -2,6 +2,7 @@ package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.linkCouple
 import dev.omni.pilot.api.member
@@ -74,7 +75,12 @@ class LinkPartnerViewModel(
             MemberChanges.changed(me.id, other.id)
             Feedback.show(K.FEEDBACK_LINKED, mapOf("a" to me.display_name, "b" to other.display_name))
         },
-        onError = { e -> _state.update { it.copy(windowError = errorRef(e)) } },
+        onError = { e ->
+            _state.update { it.copy(windowError = errorRef(e)) }
+            // Someone linked the member since the page was read: announce both, so the member page reads itself again.
+            val picked = _state.value.picked
+            if (e is ApiProblem && e.code == "MEMBER_ALREADY_LINKED" && picked != null) MemberChanges.changed(memberId, picked.id)
+        },
         reload = ::readBoth,
         onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, windowError = null) else it.copy(busy = false) } },
         newKey = newKey,

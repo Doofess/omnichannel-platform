@@ -115,6 +115,15 @@ class AddPackageModel(
             }
         },
         newKey = newKey,
+        // A held body that links a pair goes only from inside its window: closing the window and pressing Add opens it again.
+        allowHeld = { w ->
+            if (w.request.partner_member_id != null && !_state.value.linkWindow) {
+                _state.update { it.copy(linkWindow = true) }
+                false
+            } else {
+                true
+            }
+        },
     )
 
     /** True once the write is done; the window closes from it. */
@@ -131,7 +140,7 @@ class AddPackageModel(
      * live partner or a trainer to share with a new one.
      */
     val canCouples: Boolean
-        get() = openedFrom == "personal" && acting.mayCouples && (member().partner != null || member().assigned_trainer != null)
+        get() = openedFrom == "personal" && acting.mayCouples && (member().partner != null || (member().assigned_trainer != null && member().bookable))
 
     /** A couples sale to an unlinked member names the partner to link. */
     val needsPartner: Boolean get() = _state.value.kind == "couples" && member().partner == null

@@ -104,6 +104,24 @@ class LinkPartnerViewModelTest {
         assertNull(v.state.value.windowError)
     }
 
+    @Test fun `MEMBER_ALREADY_LINKED announces both members so the page is read again`() = runBlocking {
+        fake.on("POST", couples, FakeAnswer.problem(409, "MEMBER_ALREADY_LINKED"))
+        val v = vm()
+        v.load()
+        v.pick(other())
+        val before = MemberChanges.version.value
+        val heard = mutableListOf<String>()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { MemberChanges.events.collect { heard += it } }
+        try {
+            assertTrue(!v.confirm())
+            assertEquals(before + 1, MemberChanges.version.value)
+            dev.omni.pilot.appointments.member.awaitUntil { heard.size >= 2 }
+            assertEquals(setOf("m1", "m2"), heard.toSet())
+        } finally {
+            job.cancel()
+        }
+    }
+
     @Test fun `a retry after a network error reuses the key and an answer makes a new one`() = runBlocking {
         fake.on("POST", couples, FakeAnswer.NetworkFailure, FakeAnswer.problem(409, "MEMBER_ALREADY_LINKED"), FakeAnswer.problem(409, "MEMBER_ALREADY_LINKED"))
         val v = vm()
