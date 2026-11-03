@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Appointment, CancelBody } from '@omni/api-contract';
+import { mayAskNoCharge, type RequestPowers } from '@omni/client-core/requests';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
@@ -20,8 +21,8 @@ export type CancelDialogProps = {
   appt: Appointment;
   /** The acting role holds `credits.cancel_no_charge` (from `/me` role_permissions); only then may it choose to return a workout. */
   noChargeCancel?: boolean | undefined;
-  /** The acting role lacks `credits.cancel_no_charge` and holds `credits.request_no_charge`; the dialog adds the session checks (trainer, package-funded). */
-  askNoCharge?: boolean | undefined;
+  /** The acting role's request powers; with them the dialog offers to ask for the workout back where `mayAskNoCharge` allows. */
+  requestPowers?: RequestPowers | undefined;
   /** `requested`: the cancel also asked a decider to return the workout. */
   onDone: (appt: Appointment, requested: boolean) => void;
   /** Someone else changed the appointment first (VERSION_CONFLICT): reload what the owner shows. */
@@ -38,7 +39,7 @@ export function CancelDialog({ open, ...rest }: CancelDialogProps) {
   return open ? <CancelForm {...rest} /> : null;
 }
 
-function CancelForm({ branchId, role, appt, noChargeCancel = false, askNoCharge = false, onDone, onConflict, onClose }: Omit<CancelDialogProps, 'open'>) {
+function CancelForm({ branchId, role, appt, noChargeCancel = false, requestPowers, onDone, onConflict, onClose }: Omit<CancelDialogProps, 'open'>) {
   const { t } = useLocale();
   const failureText = useFailureText();
   const { fresh, failure: readFailure, reread } = useFreshAppointment(branchId, appt.id, role);
@@ -64,8 +65,8 @@ function CancelForm({ branchId, role, appt, noChargeCancel = false, askNoCharge 
   // refuses `return_credit: true` from anyone else, so the others send false. Counselling keeps its choice (D312).
   const returnable = counselling || workout;
   const mayChoose = counselling || (workout && noChargeCancel);
-  // D311/D312: a trainer or couples session funded by a package; the session half of `mayAskNoCharge` in client-core.
-  const mayAsk = askNoCharge && workout && (fresh ?? appt).credit?.source === 'package';
+  // D311/D312: a trainer or couples session funded by a package, for a role that asks rather than returns.
+  const mayAsk = requestPowers !== undefined && mayAskNoCharge(fresh ?? appt, requestPowers);
 
   const { submit, pending, failure } = useSubmit<CancelBody, Appointment>(async (body, m) => {
     const r = await cancel(branchId, appt.id, body, role, m);

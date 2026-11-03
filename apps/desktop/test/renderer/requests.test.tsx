@@ -14,13 +14,20 @@ import { dialogOf, en, must } from './appointments/bookFixtures';
 import { installApi, flush, type Handler } from './calendar/fakeApi';
 import { buttonByText, cleanup, click, flush as flushN, pasteInto, render, setNavigatorLanguage, stubMatchMedia, typeInto } from './helpers';
 
+// Ages are whole Asia/Jerusalem calendar days, so the clock is pinned (12:00 Jerusalem, no DST change near it).
+// Only Date is faked: Temporal.Now reads it, and real timers keep the query flushes working.
+const NOW = '2026-11-10T10:00:00Z';
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(NOW));
   setNavigatorLanguage('en-US');
   stubMatchMedia(() => false);
 });
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 const MANAGER = ['requests.decide_free_workout', 'requests.decide_no_charge', 'credits.grant_free_workout', 'credits.cancel_no_charge'];

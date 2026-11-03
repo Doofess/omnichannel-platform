@@ -263,7 +263,7 @@ export function CalendarPage({
             <ListView hiddenTypes={filtering ? typeFilter.hidden : undefined} branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
           ) : null}
         </div>
-        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} noChargeCancel={noChargeCancel} askNoCharge={(requestPowers?.requestNoCharge ?? false) && !requestPowers?.cancelNoCharge} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
+        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} noChargeCancel={noChargeCancel} requestPowers={requestPowers} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
       </div>
       {moving ? (
         <MoveDialog
