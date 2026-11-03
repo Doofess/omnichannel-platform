@@ -873,6 +873,30 @@ describe('appointment action client (plan 19)', () => {
         expect(calls.map((c) => headers(c).get('x-acting-role'))).toEqual(['chain_admin', 'chain_admin', 'chain_admin']);
       });
 
+      it('staff methods send their method, path, body, role and a key (plan 36)', async () => {
+        const row = { staff_id: 's1', staff_number: 1, display_name: 'A', phone_e164: null, state: 'active', roles: ['trainer'], version: 1 };
+        const { client, calls } = setup(() => wrap({ staff: [row] }));
+        await client.staffList('b1', 'manager');
+        const { client: c2, calls: w } = setup(() => wrap(row));
+        await c2.createStaff('b1', { display_name: 'A', phone_e164: '+972501234567', roles: ['trainer'] }, 'manager', { idempotencyKey: 'k1' });
+        await c2.changeStaffRoles('b1', 's1', { add: ['consultant'], remove: [], reason: 'r', expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
+        await c2.deactivateStaff('b1', 's1', { reason: 'r', expected_version: 2 }, 'manager', { idempotencyKey: 'k3' });
+        expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['GET', '/api/v1/branches/b1/staff']);
+        expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+        expect(w.map((c) => [c.init.method, path(c)])).toEqual([
+          ['POST', '/api/v1/branches/b1/staff'],
+          ['POST', '/api/v1/branches/b1/staff/s1/roles'],
+          ['POST', '/api/v1/branches/b1/staff/s1/deactivate'],
+        ]);
+        expect(w.map((c) => JSON.parse(c.init.body as string))).toEqual([
+          { display_name: 'A', phone_e164: '+972501234567', roles: ['trainer'] },
+          { add: ['consultant'], remove: [], reason: 'r', expected_version: 1 },
+          { reason: 'r', expected_version: 2 },
+        ]);
+        expect(w.map((c) => headers(c).get('idempotency-key'))).toEqual(['k1', 'k2', 'k3']);
+        expect(w.map((c) => headers(c).get('x-acting-role'))).toEqual(['manager', 'manager', 'manager']);
+      });
+
       it('purchases reads the member history with the role', async () => {
         const body = { sales: [], totals: { personal: kt, couples: kt, free_workouts: { personal: 0, couples: 0 } } };
         const { client, calls } = setup(() => wrap(body));

@@ -676,6 +676,30 @@ object K {
     const val FEEDBACK_PRICE_ADDED = "feedback.priceAdded"
     const val FEEDBACK_PRICE_CHANGED = "feedback.priceChanged"
     const val FEEDBACK_PRICE_RETIRED = "feedback.priceRetired"
+    const val STAFF_TITLE = "staff.title"
+    const val STAFF_ADD = "staff.add"
+    const val STAFF_ADD_TITLE = "staff.addTitle"
+    const val STAFF_CHANGE_ROLES = "staff.changeRoles"
+    const val STAFF_REMOVE = "staff.remove"
+    const val STAFF_REMOVE_TITLE = "staff.removeTitle"
+    const val STAFF_NUMBER = "staff.number"
+    const val STAFF_YOU = "staff.you"
+    const val STAFF_INVITED = "staff.invited"
+    const val STAFF_EMPTY = "staff.empty"
+    const val STAFF_NAME = "staff.name"
+    const val STAFF_PHONE = "staff.phone"
+    const val STAFF_ROLES = "staff.roles"
+    const val STAFF_ROLES_REQUIRED = "staff.rolesRequired"
+    const val STAFF_ROLE_LOCKED = "staff.roleLocked"
+    const val STAFF_REASON = "staff.reason"
+    const val STAFF_CONFIRM = "staff.confirm"
+    const val STAFF_CONFIRM_ADD = "staff.confirmAdd"
+    const val STAFF_ADDED = "staff.added"
+    const val STAFF_REMOVED = "staff.removed"
+    const val STAFF_CONFIRM_REMOVE = "staff.confirmRemove"
+    const val FEEDBACK_STAFF_ADDED = "feedback.staffAdded"
+    const val FEEDBACK_STAFF_ROLES_CHANGED = "feedback.staffRolesChanged"
+    const val FEEDBACK_STAFF_REMOVED = "feedback.staffRemoved"
     const val PURCHASES_TITLE = "purchases.title"
     const val PURCHASES_OPEN = "purchases.open"
     const val PURCHASES_PACKAGES = "purchases.packages"
@@ -1386,6 +1410,30 @@ internal object CatalogEn {
         "feedback.priceAdded" to "Entry added",
         "feedback.priceChanged" to "Price changed",
         "feedback.priceRetired" to "Entry removed",
+        "staff.title" to "Staff",
+        "staff.add" to "Add staff member",
+        "staff.addTitle" to "New staff member",
+        "staff.changeRoles" to "Change roles",
+        "staff.remove" to "Remove from branch",
+        "staff.removeTitle" to "Remove from this branch",
+        "staff.number" to "#{number}",
+        "staff.you" to "(you)",
+        "staff.invited" to "Not signed in yet",
+        "staff.empty" to "No staff in this branch yet.",
+        "staff.name" to "Name",
+        "staff.phone" to "Phone",
+        "staff.roles" to "Roles",
+        "staff.rolesRequired" to "Choose at least one role.",
+        "staff.roleLocked" to "Only a more senior role can change this.",
+        "staff.reason" to "Reason",
+        "staff.confirm" to "Confirm",
+        "staff.confirmAdd" to "{name} ({phone}) will be added with: {roles}.",
+        "staff.added" to "Roles added: {roles}",
+        "staff.removed" to "Roles removed: {roles}",
+        "staff.confirmRemove" to "Every role {name} holds in this branch will be removed. Their future appointments stay booked.",
+        "feedback.staffAdded" to "Staff member added",
+        "feedback.staffRolesChanged" to "Roles updated",
+        "feedback.staffRemoved" to "Removed from the branch",
         "purchases.title" to "Purchases",
         "purchases.open" to "Purchase history",
         "purchases.packages" to "Packages",
@@ -2099,6 +2147,30 @@ internal object CatalogHe {
         "feedback.priceAdded" to HeEntry.Plain("הפריט נוסף"),
         "feedback.priceChanged" to HeEntry.Plain("המחיר עודכן"),
         "feedback.priceRetired" to HeEntry.Plain("הפריט הוסר"),
+        "staff.title" to HeEntry.Plain("צוות"),
+        "staff.add" to HeEntry.Plain("הוספת איש צוות"),
+        "staff.addTitle" to HeEntry.Plain("איש צוות חדש"),
+        "staff.changeRoles" to HeEntry.Plain("שינוי תפקידים"),
+        "staff.remove" to HeEntry.Plain("הסרה מהסניף"),
+        "staff.removeTitle" to HeEntry.Plain("הסרה מהסניף הזה"),
+        "staff.number" to HeEntry.Plain("#{number}"),
+        "staff.you" to HeEntry.Plain("(החשבון שלך)"),
+        "staff.invited" to HeEntry.Plain("טרם בוצעה כניסה ראשונה"),
+        "staff.empty" to HeEntry.Plain("אין עדיין אנשי צוות בסניף."),
+        "staff.name" to HeEntry.Plain("שם"),
+        "staff.phone" to HeEntry.Plain("טלפון"),
+        "staff.roles" to HeEntry.Plain("תפקידים"),
+        "staff.rolesRequired" to HeEntry.Plain("צריך לבחור לפחות תפקיד אחד."),
+        "staff.roleLocked" to HeEntry.Plain("רק תפקיד בכיר יותר יכול לשנות את זה."),
+        "staff.reason" to HeEntry.Plain("סיבה"),
+        "staff.confirm" to HeEntry.Plain("אישור"),
+        "staff.confirmAdd" to HeEntry.Plain("נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}."),
+        "staff.added" to HeEntry.Plain("תפקידים שנוספו: {roles}"),
+        "staff.removed" to HeEntry.Plain("תפקידים שהוסרו: {roles}"),
+        "staff.confirmRemove" to HeEntry.Plain("כל התפקידים של {name} בסניף הזה יוסרו. התורים העתידיים יישארו כמו שהם."),
+        "feedback.staffAdded" to HeEntry.Plain("איש הצוות נוסף"),
+        "feedback.staffRolesChanged" to HeEntry.Plain("התפקידים עודכנו"),
+        "feedback.staffRemoved" to HeEntry.Plain("ההסרה מהסניף בוצעה"),
         "purchases.title" to HeEntry.Plain("רכישות"),
         "purchases.open" to HeEntry.Plain("היסטוריית רכישות"),
         "purchases.packages" to HeEntry.Plain("חבילות"),
