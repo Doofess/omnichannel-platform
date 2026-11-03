@@ -32,7 +32,10 @@ import {
   Notification,
   NotificationRead,
   Package,
+  PriceEntry,
   PriceList,
+  PurchaseHistory,
+  MonthlyReport,
   Ok,
   OkList,
   PhoneChallengeIssued,
@@ -60,6 +63,10 @@ import {
   type CreateSeriesBody,
   type CreditRequestListQuery,
   type FreeWorkoutBody,
+  type CreatePriceBody,
+  type UpdatePriceBody,
+  type RetirePriceBody,
+  type MonthlyQuery,
   type FreeWorkoutRequestBody,
   type RejectCreditRequestBody,
   type WithdrawCreditRequestBody,
@@ -561,5 +568,15 @@ export function createApiClient(o: ApiClientOptions) {
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/free-workout-requests`, CreditRequest, b, role, m),
     giveFreeWorkout: (branchId: string, memberId: string, b: FreeWorkoutBody, role: ActingRole, m?: Mutation): Promise<CreatePackageResult> =>
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/free-workouts`, CreatePackageResult, b, role, m),
+    createPrice: (branchId: string, b: CreatePriceBody, role: ActingRole, m?: Mutation): Promise<PriceEntry> =>
+      write('POST', `/branches/${e(branchId)}/price-list`, PriceEntry, b, role, m),
+    updatePrice: (branchId: string, priceId: string, b: UpdatePriceBody, role: ActingRole, m?: Mutation): Promise<PriceEntry> =>
+      write('PATCH', `/branches/${e(branchId)}/price-list/${e(priceId)}`, PriceEntry, b, role, m),
+    retirePrice: (branchId: string, priceId: string, b: RetirePriceBody, role: ActingRole, m?: Mutation): Promise<PriceEntry> =>
+      write('POST', `/branches/${e(branchId)}/price-list/${e(priceId)}/retire`, PriceEntry, b, role, m),
+    purchases: (branchId: string, memberId: string, role: ActingRole): Promise<PurchaseHistory> =>
+      one('GET', `/branches/${e(branchId)}/members/${e(memberId)}/purchases`, PurchaseHistory, { role }),
+    monthlyTotals: (branchId: string, q: MonthlyQuery, role: ActingRole): Promise<MonthlyReport> =>
+      one('GET', `/branches/${e(branchId)}/reports/monthly`, MonthlyReport, { role, query: qs(q) }),
   };
 }

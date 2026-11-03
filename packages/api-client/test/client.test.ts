@@ -850,5 +850,43 @@ describe('appointment action client (plan 19)', () => {
       expect(headers(calls[0]!).get('idempotency-key')).toBe('k');
       expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
     });
+    describe('sales (plan 35)', () => {
+      const entry = { price_id: 'p1', kind: 'personal', size: 12, level: 2, price_minor: 210000, version: 1 };
+      const kt = { packages: 0, workouts: 0 };
+
+      it('createPrice, updatePrice and retirePrice send their body, role and a key', async () => {
+        const { client, calls } = setup(() => wrap(entry));
+        await client.createPrice('b1', { kind: 'personal', size: 12, level: 2, price_minor: 210000, reason: 'r' }, 'chain_admin', { idempotencyKey: 'k1' });
+        await client.updatePrice('b1', 'p1', { price_minor: 200000, reason: 'r', expected_version: 1 }, 'chain_admin', { idempotencyKey: 'k2' });
+        await client.retirePrice('b1', 'p1', { reason: 'r', expected_version: 1 }, 'chain_admin', { idempotencyKey: 'k3' });
+        expect(calls.map((c) => [c.init.method, path(c)])).toEqual([
+          ['POST', '/api/v1/branches/b1/price-list'],
+          ['PATCH', '/api/v1/branches/b1/price-list/p1'],
+          ['POST', '/api/v1/branches/b1/price-list/p1/retire'],
+        ]);
+        expect(calls.map((c) => JSON.parse(c.init.body as string))).toEqual([
+          { kind: 'personal', size: 12, level: 2, price_minor: 210000, reason: 'r' },
+          { price_minor: 200000, reason: 'r', expected_version: 1 },
+          { reason: 'r', expected_version: 1 },
+        ]);
+        expect(calls.map((c) => headers(c).get('idempotency-key'))).toEqual(['k1', 'k2', 'k3']);
+        expect(calls.map((c) => headers(c).get('x-acting-role'))).toEqual(['chain_admin', 'chain_admin', 'chain_admin']);
+      });
+
+      it('purchases reads the member history with the role', async () => {
+        const body = { sales: [], totals: { personal: kt, couples: kt, free_workouts: { personal: 0, couples: 0 } } };
+        const { client, calls } = setup(() => wrap(body));
+        expect(await client.purchases('b1', 'm1', 'receptionist')).toEqual(body);
+        expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['GET', '/api/v1/branches/b1/members/m1/purchases']);
+        expect(headers(calls[0]!).get('x-acting-role')).toBe('receptionist');
+      });
+
+      it('monthlyTotals sends from and to', async () => {
+        const { client, calls } = setup(() => wrap({ months: [] }));
+        expect(await client.monthlyTotals('b1', { from: '2025-02', to: '2026-01' }, 'manager')).toEqual({ months: [] });
+        expect([calls[0]!.init.method, path(calls[0]!)]).toEqual(['GET', '/api/v1/branches/b1/reports/monthly?from=2025-02&to=2026-01']);
+        expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+      });
+    });
   });
 });

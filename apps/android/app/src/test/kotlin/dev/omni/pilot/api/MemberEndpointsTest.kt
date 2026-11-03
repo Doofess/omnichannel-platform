@@ -237,4 +237,38 @@ class MemberEndpointsTest {
         assertEquals("trainer", fake.requestsTo("POST", "$base/r1/withdraw").single().headers["x-acting-role"])
         assertEquals(1, fake.requestsTo("POST", "/branches/$branch/members/m1/free-workout-requests").size)
     }
+
+    @Test fun `price list, purchases and monthly totals use their routes`() = runBlocking {
+        val base = "/branches/$branch"
+        val price = """{"price_id":"p1","kind":"personal","size":12,"level":2,"price_minor":108000,"version":3}"""
+        fun env(data: String) = Answer.Reply(200, """{"data":$data,"request_id":"r"}""")
+        fake.on("POST", "$base/price-list", Answer.Reply(201, """{"data":$price,"request_id":"r"}"""))
+        fake.on("PATCH", "$base/price-list/p1", env(price))
+        fake.on("POST", "$base/price-list/p1/retire", env(price))
+        fake.on("GET", "$base/members/m1/purchases", env("""{"sales":[],"totals":{"personal":{"packages":0,"workouts":0},"couples":{"packages":0,"workouts":0},"free_workouts":{"personal":0,"couples":0}}}"""))
+        fake.on("GET", "$base/reports/monthly", env("""{"months":[]}"""))
+
+        val made = fake.api.createPrice(branch, ActingRole.chain_admin, dev.omni.pilot.api.model.CreatePriceBody(dev.omni.pilot.api.model.PriceKindInput.personal, kotlinx.serialization.json.JsonPrimitive(12), 2, 108000, "new"), key)
+        assertEquals("p1", made.price_id)
+        fake.api.updatePrice(branch, ActingRole.chain_admin, "p1", dev.omni.pilot.api.model.UpdatePriceBody(109000, "raise", 3), key)
+        fake.api.retirePrice(branch, ActingRole.chain_admin, "p1", dev.omni.pilot.api.model.RetirePriceBody("gone", 3), key)
+        fake.api.purchases(branch, ActingRole.manager, "m1")
+        assertEquals(0, fake.api.monthlyTotals(branch, ActingRole.manager, "2025-12", "2026-11").months.size)
+
+        val create = fake.requestsTo("POST", "$base/price-list").single()
+        assertEquals("k".repeat(32), create.headers["idempotency-key"])
+        assertEquals("chain_admin", create.headers["x-acting-role"])
+        val body = Json.parseToJsonElement(create.body).jsonObject
+        assertEquals("12", body["size"]!!.jsonPrimitive.content)
+        assertEquals("108000", body["price_minor"]!!.jsonPrimitive.content)
+        assertEquals("new", body["reason"]!!.jsonPrimitive.content)
+        val update = fake.requestsTo("PATCH", "$base/price-list/p1").single()
+        assertEquals("k".repeat(32), update.headers["idempotency-key"])
+        assertEquals("3", Json.parseToJsonElement(update.body).jsonObject["expected_version"]!!.jsonPrimitive.content)
+        val retire = fake.requestsTo("POST", "$base/price-list/p1/retire").single()
+        assertEquals("k".repeat(32), retire.headers["idempotency-key"])
+        assertEquals("gone", Json.parseToJsonElement(retire.body).jsonObject["reason"]!!.jsonPrimitive.content)
+        assertEquals("manager", fake.requestsTo("GET", "$base/members/m1/purchases").single().headers["x-acting-role"])
+        assertEquals("from=2025-12&to=2026-11", fake.requestsTo("GET", "$base/reports/monthly").single().query)
+    }
 }

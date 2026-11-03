@@ -635,6 +635,60 @@ object K {
     const val FEEDBACK_REQUEST_SENT = "feedback.requestSent"
     const val FEEDBACK_FREE_GIVEN = "feedback.freeGiven"
     const val FEEDBACK_CANCELLED_REQUESTED = "feedback.cancelledRequested"
+    const val SALES_TITLE = "sales.title"
+    const val SALES_TAB_TOTALS = "sales.tabTotals"
+    const val SALES_TAB_PRICES = "sales.tabPrices"
+    const val SALES_FROM = "sales.from"
+    const val SALES_TO = "sales.to"
+    const val SALES_MONTH = "sales.month"
+    const val SALES_TOTAL = "sales.total"
+    const val SALES_KIND_PERSONAL = "sales.kindPersonal"
+    const val SALES_KIND_COUPLES = "sales.kindCouples"
+    const val SALES_PERSONAL_PACKAGES = "sales.personalPackages"
+    const val SALES_PERSONAL_AMOUNT = "sales.personalAmount"
+    const val SALES_COUPLES_PACKAGES = "sales.couplesPackages"
+    const val SALES_COUPLES_AMOUNT = "sales.couplesAmount"
+    const val SALES_FREE_WORKOUTS = "sales.freeWorkouts"
+    const val SALES_RANGE_ORDER = "sales.rangeOrder"
+    const val SALES_RANGE_TOO_LONG = "sales.rangeTooLong"
+    const val PRICES_ITEM = "prices.item"
+    const val PRICES_EMPTY = "prices.empty"
+    const val PRICES_ADD = "prices.add"
+    const val PRICES_CHANGE = "prices.change"
+    const val PRICES_RETIRE = "prices.retire"
+    const val PRICES_ADD_TITLE = "prices.addTitle"
+    const val PRICES_CHANGE_TITLE = "prices.changeTitle"
+    const val PRICES_RETIRE_TITLE = "prices.retireTitle"
+    const val PRICES_KIND = "prices.kind"
+    const val PRICES_SIZE = "prices.size"
+    const val PRICES_LEVEL = "prices.level"
+    const val PRICES_PRICE = "prices.price"
+    const val PRICES_REASON = "prices.reason"
+    const val PRICES_REASON_REQUIRED = "prices.reasonRequired"
+    const val PRICES_PRICE_INVALID = "prices.priceInvalid"
+    const val PRICES_TAKEN_HINT = "prices.takenHint"
+    const val PRICES_NEXT = "prices.next"
+    const val PRICES_BACK = "prices.back"
+    const val PRICES_CONFIRM = "prices.confirm"
+    const val PRICES_CONFIRM_ADD = "prices.confirmAdd"
+    const val PRICES_CONFIRM_CHANGE = "prices.confirmChange"
+    const val PRICES_CONFIRM_RETIRE = "prices.confirmRetire"
+    const val FEEDBACK_PRICE_ADDED = "feedback.priceAdded"
+    const val FEEDBACK_PRICE_CHANGED = "feedback.priceChanged"
+    const val FEEDBACK_PRICE_RETIRED = "feedback.priceRetired"
+    const val PURCHASES_TITLE = "purchases.title"
+    const val PURCHASES_OPEN = "purchases.open"
+    const val PURCHASES_PACKAGES = "purchases.packages"
+    const val PURCHASES_WORKOUTS = "purchases.workouts"
+    const val PURCHASES_AMOUNT = "purchases.amount"
+    const val PURCHASES_FREE_COUNTS = "purchases.freeCounts"
+    const val PURCHASES_EMPTY = "purchases.empty"
+    const val PURCHASES_FREE_ITEM = "purchases.freeItem"
+    const val PURCHASES_SOLD_BY = "purchases.soldBy"
+    const val PURCHASES_GIVEN_BY = "purchases.givenBy"
+    const val PURCHASES_IMPORTED = "purchases.imported"
+    const val PURCHASES_REASON = "purchases.reason"
+    const val PURCHASES_WITH = "purchases.with"
 }
 
 internal object CatalogEn {
@@ -1288,9 +1342,66 @@ internal object CatalogEn {
         "feedback.requestSent" to "Request sent",
         "feedback.freeGiven" to "Free workout added",
         "feedback.cancelledRequested" to "Cancelled; request sent",
+        "sales.title" to "Sales",
+        "sales.tabTotals" to "Monthly totals",
+        "sales.tabPrices" to "Price list",
+        "sales.from" to "From",
+        "sales.to" to "To",
+        "sales.month" to "Month",
+        "sales.total" to "Total",
+        "sales.kindPersonal" to "Personal",
+        "sales.kindCouples" to "Couples",
+        "sales.personalPackages" to "Personal packages",
+        "sales.personalAmount" to "Personal (₪)",
+        "sales.couplesPackages" to "Couples packages",
     )
 
-    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() }
+    private fun part8(): Map<String, String> = mapOf(
+        "sales.couplesAmount" to "Couples (₪)",
+        "sales.freeWorkouts" to "Free workouts",
+        "sales.rangeOrder" to "The start month is after the end month.",
+        "sales.rangeTooLong" to "Up to 24 months.",
+        "prices.item" to "{kind}, pack of {size}, level {level}",
+        "prices.empty" to "The price list is empty.",
+        "prices.add" to "Add entry",
+        "prices.change" to "Change price",
+        "prices.retire" to "Remove",
+        "prices.addTitle" to "New price list entry",
+        "prices.changeTitle" to "Change price",
+        "prices.retireTitle" to "Remove from the price list",
+        "prices.kind" to "Kind",
+        "prices.size" to "Package size",
+        "prices.level" to "Level",
+        "prices.price" to "Price (₪)",
+        "prices.reason" to "Reason",
+        "prices.reasonRequired" to "A reason is required.",
+        "prices.priceInvalid" to "Enter a price above 0, up to 1,000,000 ₪",
+        "prices.takenHint" to "Already on the list.",
+        "prices.next" to "Continue",
+        "prices.back" to "Back",
+        "prices.confirm" to "Confirm",
+        "prices.confirmAdd" to "{item} will be added at {price}.",
+        "prices.confirmChange" to "{item}: the price changes from {old} to {new}. Sales already made keep their price.",
+        "prices.confirmRetire" to "{item} will no longer be sold. Sales already made are kept.",
+        "feedback.priceAdded" to "Entry added",
+        "feedback.priceChanged" to "Price changed",
+        "feedback.priceRetired" to "Entry removed",
+        "purchases.title" to "Purchases",
+        "purchases.open" to "Purchase history",
+        "purchases.packages" to "Packages",
+        "purchases.workouts" to "Workouts",
+        "purchases.amount" to "Amount (₪)",
+        "purchases.freeCounts" to "Free workouts: personal {personal} · couples {couples}",
+        "purchases.empty" to "No purchases yet.",
+        "purchases.freeItem" to "Free workout, {kind}",
+        "purchases.soldBy" to "Sold by {name}",
+        "purchases.givenBy" to "Given by {name}",
+        "purchases.imported" to "Imported from the previous system",
+        "purchases.reason" to "Reason: {reason}",
+        "purchases.with" to "With {name}",
+    )
+
+    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() }
 }
 
 internal object CatalogHe {
@@ -1944,9 +2055,66 @@ internal object CatalogHe {
         "feedback.requestSent" to HeEntry.Plain("הבקשה נשלחה"),
         "feedback.freeGiven" to HeEntry.Plain("אימון המתנה נוסף"),
         "feedback.cancelledRequested" to HeEntry.Plain("התור בוטל והבקשה נשלחה"),
+        "sales.title" to HeEntry.Plain("מכירות"),
+        "sales.tabTotals" to HeEntry.Plain("סיכום חודשי"),
+        "sales.tabPrices" to HeEntry.Plain("מחירון"),
+        "sales.from" to HeEntry.Plain("מחודש"),
+        "sales.to" to HeEntry.Plain("עד חודש"),
+        "sales.month" to HeEntry.Plain("חודש"),
+        "sales.total" to HeEntry.Plain("סה״כ"),
+        "sales.kindPersonal" to HeEntry.Plain("אישי"),
+        "sales.kindCouples" to HeEntry.Plain("זוגי"),
+        "sales.personalPackages" to HeEntry.Plain("חבילות אישיות"),
+        "sales.personalAmount" to HeEntry.Plain("אישי (₪)"),
+        "sales.couplesPackages" to HeEntry.Plain("חבילות זוגיות"),
     )
 
-    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() }
+    private fun part8(): Map<String, HeEntry> = mapOf(
+        "sales.couplesAmount" to HeEntry.Plain("זוגי (₪)"),
+        "sales.freeWorkouts" to HeEntry.Plain("אימוני מתנה"),
+        "sales.rangeOrder" to HeEntry.Plain("חודש ההתחלה מאוחר מחודש הסיום."),
+        "sales.rangeTooLong" to HeEntry.Plain("עד 24 חודשים."),
+        "prices.item" to HeEntry.Plain("{kind}, חבילת {size}, רמה {level}"),
+        "prices.empty" to HeEntry.Plain("המחירון ריק."),
+        "prices.add" to HeEntry.Plain("הוספת פריט"),
+        "prices.change" to HeEntry.Plain("שינוי מחיר"),
+        "prices.retire" to HeEntry.Plain("הסרה"),
+        "prices.addTitle" to HeEntry.Plain("פריט חדש במחירון"),
+        "prices.changeTitle" to HeEntry.Plain("שינוי מחיר"),
+        "prices.retireTitle" to HeEntry.Plain("הסרה מהמחירון"),
+        "prices.kind" to HeEntry.Plain("סוג"),
+        "prices.size" to HeEntry.Plain("גודל חבילה"),
+        "prices.level" to HeEntry.Plain("רמה"),
+        "prices.price" to HeEntry.Plain("מחיר (₪)"),
+        "prices.reason" to HeEntry.Plain("סיבה"),
+        "prices.reasonRequired" to HeEntry.Plain("צריך לכתוב סיבה."),
+        "prices.priceInvalid" to HeEntry.Plain("צריך להזין מחיר גדול מ-0 ועד 1,000,000 ₪"),
+        "prices.takenHint" to HeEntry.Plain("כבר קיים במחירון."),
+        "prices.next" to HeEntry.Plain("המשך"),
+        "prices.back" to HeEntry.Plain("חזרה"),
+        "prices.confirm" to HeEntry.Plain("אישור"),
+        "prices.confirmAdd" to HeEntry.Plain("{item} יתווסף במחיר {price}."),
+        "prices.confirmChange" to HeEntry.Plain("{item}: המחיר הקודם {old}, המחיר החדש {new}. מכירות קודמות שומרות על המחיר שלהן."),
+        "prices.confirmRetire" to HeEntry.Plain("{item} לא יימכר יותר. מכירות קודמות נשמרות."),
+        "feedback.priceAdded" to HeEntry.Plain("הפריט נוסף"),
+        "feedback.priceChanged" to HeEntry.Plain("המחיר עודכן"),
+        "feedback.priceRetired" to HeEntry.Plain("הפריט הוסר"),
+        "purchases.title" to HeEntry.Plain("רכישות"),
+        "purchases.open" to HeEntry.Plain("היסטוריית רכישות"),
+        "purchases.packages" to HeEntry.Plain("חבילות"),
+        "purchases.workouts" to HeEntry.Plain("אימונים"),
+        "purchases.amount" to HeEntry.Plain("סכום (₪)"),
+        "purchases.freeCounts" to HeEntry.Plain("אימוני מתנה: אישי {personal} · זוגי {couples}"),
+        "purchases.empty" to HeEntry.Plain("אין רכישות עדיין."),
+        "purchases.freeItem" to HeEntry.Plain("אימון מתנה, {kind}"),
+        "purchases.soldBy" to HeEntry.Plain("נמכר על ידי {name}"),
+        "purchases.givenBy" to HeEntry.Plain("ניתן על ידי {name}"),
+        "purchases.imported" to HeEntry.Plain("יובא מהמערכת הקודמת"),
+        "purchases.reason" to HeEntry.Plain("סיבה: {reason}"),
+        "purchases.with" to HeEntry.Plain("יחד עם {name}"),
+    )
+
+    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() }
 }
 
 internal object ErrorsEn {

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useEffect } from 'react';
 import type { Member, Package, StandingSeries } from '@omni/api-contract';
 import type { RequestPowers } from '@omni/client-core/requests';
 import { useLocale } from '../app/Providers';
@@ -60,9 +61,13 @@ export type MemberDialogsProps = {
 export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
+  // A sale or a free workout changes the purchase totals the page shows. The client is optional: a tree without one has no totals.
+  const queryClient = useContext(QueryClientContext);
+  const purchasesChanged = () => void queryClient?.invalidateQueries({ queryKey: ['purchases', branchId, member.id] });
   const finish = (title: string, lines?: string[]) => {
     close();
     reload();
+    purchasesChanged();
     success(title, lines);
   };
   // The role checks repeat the page's: trainer reassignment is for consultants and managers; couple changes and personal sales follow the role's permissions (D323).
@@ -106,6 +111,7 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCoupl
         onDone={() => {
           close();
           reload();
+          purchasesChanged();
           success(t('feedback.packageAdded'));
         }}
         onClose={close}

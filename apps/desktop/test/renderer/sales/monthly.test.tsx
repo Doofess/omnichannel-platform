@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MonthTotals } from '@omni/api-contract';
+import { formatNis, salesPowers } from '@omni/client-core/sales';
+import { App } from '../../../src/renderer/app/App';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { sectionsFor } from '../../../src/renderer/app/routes';
+import { SalesPage } from '../../../src/renderer/sales/SalesPage';
+import { dana, installAuth, okResult } from '../auth/fakeAuth';
+import { en, must } from '../appointments/bookFixtures';
+import { installApi, flush, type Handler } from '../calendar/fakeApi';
+import { buttonByText, cleanup, click, flush as flushN, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from '../helpers';
+
+// Only Date is faked: Temporal.Now reads it, and real timers keep the query flushes working (as in the requests test).
+const NOW = '2026-11-10T10:00:00Z';
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(NOW));
+  setNavigatorLanguage('en-US');
+  stubMatchMedia(() => false);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const MANAGER = ['reports.branch_totals', 'price_list.read', 'history.read_counts'];
+const RECEPTIONIST = ['price_list.read'];
+const TRAINER = ['history.read_counts'];
+
+const month = (ym: string, over: Partial<MonthTotals> = {}): MonthTotals => ({
+  month: ym,
+  personal: { packages: 0, total_minor: 0 },
+  couples: { packages: 0, total_minor: 0 },
+  free_workouts: { personal: 0, couples: 0 },
+  ...over,
+});
+
+// The server sends months oldest first.
+const MONTHS: MonthTotals[] = [
+  month('2026-09', { personal: { packages: 2, total_minor: 216000 }, free_workouts: { personal: 1, couples: 0 } }),
+  month('2026-10', { personal: { packages: 1, total_minor: 108000 }, couples: { packages: 1, total_minor: 200000 }, free_workouts: { personal: 2, couples: 1 } }),
+  month('2026-11', { couples: { packages: 3, total_minor: 450050 } }),
+];
+
+const wrap = (ui: ReactNode) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <Providers me={en}>{ui}</Providers>
+  </QueryClientProvider>
+);
+
+function mountPage(perms: string[], extra: Record<string, Handler> = {}) {
+  const call = installApi({
+    monthlyTotals: () => ({ months: MONTHS }),
+    priceList: () => ({ prices: [{ price_id: 'p1', kind: 'personal', size: 12, level: 2, price_minor: 108000, version: 1 }] }),
+    ...extra,
+  });
+  const host = render(wrap(<SalesPage branchId="b1" role="manager" powers={salesPowers(perms)} />));
+  return { host, call };
+}
+
+const calls = (call: ReturnType<typeof vi.fn>, m: string) => call.mock.calls.filter((c) => c[0] === m);
+const queryOf = (c: unknown[]) => c[2] as { from: string; to: string };
+const stepper = (host: ParentNode, label: string) => must(host.querySelector<HTMLElement>(`[role="group"][aria-label="${label}"]`), label);
+const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
+const pressAria = (scope: ParentNode, label: string) => click(must(scope.querySelector<HTMLElement>(`[aria-label="${label}"]`), label));
+
+describe('sections', () => {
+  it('Sales follows the permissions flag, placed right after members', () => {
+    expect(sectionsFor('manager', { sales: true })).toContain('sales');
+    expect(sectionsFor('trainer', { sales: false })).not.toContain('sales');
+    expect(sectionsFor('manager')).not.toContain('sales');
+    const s = sectionsFor('manager', { sales: true });
+    expect(s.indexOf('sales')).toBe(s.indexOf('members') + 1);
+  });
+});
+
+describe('page', () => {
+  it('a receptionist opens on the price list with no Monthly totals tab and no totals call', async () => {
+    const { host, call } = mountPage(RECEPTIONIST);
+    await flush();
+    expect(buttonByText(host, 'Monthly totals')).toBeNull();
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Price list');
+    expect(calls(call, 'priceList')).toHaveLength(1);
+    expect(calls(call, 'monthlyTotals')).toHaveLength(0);
+  });
+
+  it('a manager opens on Monthly totals with the last 12 months', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    expect(host.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Monthly totals');
+    expect(buttonByText(host, 'Price list')).not.toBeNull();
+    expect(calls(call, 'monthlyTotals')).toHaveLength(1);
+    expect(queryOf(calls(call, 'monthlyTotals')[0]!)).toEqual({ from: '2025-12', to: '2026-11' });
+  });
+});
+
+describe('monthly table', () => {
+  it('lists newest first, adds the months in a total row, and shows free workouts as one number', async () => {
+    const { host } = mountPage(MANAGER);
+    await vi.waitFor(() => expect(host.querySelectorAll('tbody tr[data-month]').length).toBe(3));
+    const rows = [...host.querySelectorAll<HTMLElement>('tbody tr[data-month]')];
+    expect(rows.map((r) => r.getAttribute('data-month'))).toEqual(['2026-11', '2026-10', '2026-09']);
+    const oct = rows[1]!;
+    expect(oct.textContent).toContain(formatNis(108000, 'en'));
+    expect(oct.textContent).toContain(formatNis(200000, 'en'));
+    // personal 2 + couples 1
+    expect(must(oct.querySelector('[data-col="free"]'), 'free').textContent).toBe('3');
+    expect(must(rows[2]!.querySelector('[data-col="free"]'), 'free').textContent).toBe('1');
+    const total = must(host.querySelector<HTMLElement>('tfoot tr'), 'total row');
+    expect(total.textContent).toContain('Total');
+    expect(must(total.querySelector('[data-col="personal-packages"]'), 'pp').textContent).toBe('3');
+    expect(must(total.querySelector('[data-col="personal-amount"]'), 'pa').textContent).toBe(formatNis(324000, 'en'));
+    expect(must(total.querySelector('[data-col="couples-packages"]'), 'cp').textContent).toBe('4');
+    expect(must(total.querySelector('[data-col="couples-amount"]'), 'ca').textContent).toBe(formatNis(650050, 'en'));
+    expect(must(total.querySelector('[data-col="free"]'), 'free').textContent).toBe('4');
+  });
+});
+
+describe('range', () => {
+  it('stepping From forward past To shows the order message and makes no call', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    const from = stepper(host, 'From');
+    for (let i = 0; i < 12; i++) await pressAria(from, 'Next month'); // 2025-12 -> 2026-12, after To 2026-11
+    await flush();
+    expect(host.textContent).toContain('The start month is after the end month.');
+    expect(host.querySelector('table')).toBeNull();
+    // The 11 steps up to From = To still asked; the 12th, past it, did not.
+    expect(calls(call, 'monthlyTotals').every((c) => queryOf(c as unknown[]).from <= queryOf(c as unknown[]).to)).toBe(true);
+    expect(calls(call, 'monthlyTotals').some((c) => queryOf(c as unknown[]).from === '2026-12')).toBe(false);
+  });
+
+  it('stepping From back to 25 months shows the length message and makes no call', async () => {
+    const { host, call } = mountPage(MANAGER);
+    await flush();
+    const from = stepper(host, 'From');
+    for (let i = 0; i < 12; i++) await pressAria(from, 'Previous month'); // 24 months: 2024-12
+    await flush();
+    expect(calls(call, 'monthlyTotals').some((c) => queryOf(c as unknown[]).from === '2024-12')).toBe(true);
+    expect(host.textContent).not.toContain('Up to 24 months.');
+    await pressAria(from, 'Previous month'); // 25 months
+    await flush();
+    expect(host.textContent).toContain('Up to 24 months.');
+    expect(calls(call, 'monthlyTotals').some((c) => queryOf(c as unknown[]).from === '2024-11')).toBe(false);
+  });
+});
+
+describe('sidebar', () => {
+  async function signedIn(roleName: string, perms: string[]) {
+    const call = installApi({
+      me: () => ({
+        account_id: 'acc-dana',
+        account_version: 1,
+        language: 'en',
+        form_of_address: 'female',
+        profile_completion_required: false,
+        phone_verification_required: false,
+        branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: [roleName], staff_id: 'S1', role_permissions: [{ role: roleName, permissions: perms }] }],
+        capabilities: [],
+        passkey_enrollment_available: false,
+      }),
+      calendar: () => [],
+      providers: () => [],
+      observances: () => ({ observances: [] }),
+      myCard: () => ({ card: { staff_id: 'S1' } }),
+      notifications: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
+      monthlyTotals: () => ({ months: MONTHS }),
+      priceList: () => ({ prices: [] }),
+    });
+    installAuth({}, [dana]);
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.inbox = {
+      unreadCount: vi.fn().mockResolvedValue(okResult(0)),
+      onOpen: vi.fn(() => () => {}),
+    };
+    const host = render(<App />);
+    await flushN(5);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')[0]!, '123456');
+    await vi.waitFor(async () => {
+      await flushN(1);
+      if (!host.querySelector('nav')) throw new Error('not signed in yet');
+    });
+    return { host, call };
+  }
+  const nav = (host: ParentNode) => host.querySelector('nav')!.textContent ?? '';
+
+  it('a manager sees Sales and it opens', async () => {
+    const { host } = await signedIn('manager', MANAGER);
+    expect(nav(host)).toContain('Sales');
+    await press(must(host.querySelector('nav'), 'nav'), 'Sales');
+    await flushN(3);
+    expect(host.textContent).toContain('Monthly totals');
+  });
+
+  it('a receptionist sees Sales through price_list.read alone', async () => {
+    const { host } = await signedIn('receptionist', RECEPTIONIST);
+    expect(nav(host)).toContain('Sales');
+  });
+
+  it('a trainer sees no Sales', async () => {
+    const { host } = await signedIn('trainer', TRAINER);
+    await flushN(3);
+    expect(nav(host)).not.toContain('Sales');
+  });
+});

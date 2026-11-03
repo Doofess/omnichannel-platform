@@ -40,6 +40,7 @@ import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.members.LinkPartnerViewModel
 import dev.omni.pilot.members.MemberPageViewModel
 import dev.omni.pilot.members.MembersViewModel
+import dev.omni.pilot.members.PurchasesModel
 import dev.omni.pilot.members.SeriesFormViewModel
 import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskPendingScreen
@@ -58,6 +59,8 @@ import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.push.RequestNotificationPermissionOnce
 import dev.omni.pilot.requests.RequestDetailModel
 import dev.omni.pilot.requests.RequestsModel
+import dev.omni.pilot.sales.MonthlyModel
+import dev.omni.pilot.sales.PriceListModel
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
@@ -110,12 +113,15 @@ class AppServices(
     fun appointmentDetail(acting: ActingContext, id: String) = AppointmentDetailViewModel(api, acting, id, external, scope)
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id, MoveMode.Handoff)
+    fun purchases(acting: ActingContext, memberId: String) = PurchasesModel(api, acting, memberId)
     fun members(acting: ActingContext) = MembersViewModel(api, acting)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)
     fun requests(acting: ActingContext) = RequestsModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
     fun requestDetail(acting: ActingContext, id: String) = RequestDetailModel(api, acting, id)
+    fun monthly(acting: ActingContext) = MonthlyModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
+    fun priceList(acting: ActingContext) = PriceListModel(api, acting)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
         InboxDetailViewModel(api, pilotBranchId, role, id, onRead)

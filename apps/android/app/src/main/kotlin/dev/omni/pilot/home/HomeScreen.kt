@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -48,14 +49,16 @@ import kotlinx.coroutines.CoroutineScope
 /**
  * Home: the next appointment as a card that runs [onOpen] with its id, or a line saying there is none. A role that decides or
  * files credit requests also gets the requests section from [requests] (D327), whether or not it has a next card; [scope] is
- * the app scope its decisions are written on. A role with neither keeps the "coming soon" line.
- * Tags: `home`, `next-appointment`, `home-empty`, `home-error`, and the section's own (`requests-section`).
+ * the app scope its decisions are written on. A role with a Sales section gets its card, which runs [onSales] (D328). A role
+ * with none of these keeps the "coming soon" line.
+ * Tags: `home`, `next-appointment`, `home-empty`, `home-error`, `home-sales`, and the section's own (`requests-section`).
  */
 @Composable
 fun HomeScreen(
     vm: HomeViewModel,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onSales: () -> Unit = {},
     requests: RequestsModel? = null,
     scope: CoroutineScope = rememberCoroutineScope(),
 ) {
@@ -67,7 +70,7 @@ fun HomeScreen(
     LaunchedEffect(requests) { requests?.refresh() }
     LaunchedEffect(requests) { requests?.watch() }
     Screen(title = str(K.TABS_HOME), modifier = modifier.testTag("home")) {
-        if (!vm.showsNext && !showsRequests) {
+        if (!vm.showsNext && !showsRequests && !vm.seesSales) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
@@ -80,6 +83,17 @@ fun HomeScreen(
             }
         }
         if (requests != null && showsRequests) RequestsSection(requests, scope)
+        if (vm.seesSales) SalesCard(onSales)
+    }
+}
+
+@Composable
+private fun SalesCard(onOpen: () -> Unit) {
+    val c = LocalOmniColors.current
+    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-sales")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(str(K.SALES_TITLE), color = c.text, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

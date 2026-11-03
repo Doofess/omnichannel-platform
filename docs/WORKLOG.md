@@ -1571,3 +1571,114 @@ Purpose: the request and free-workout screens on Windows and Android (D325-D327)
 **Next action and suggested owner:** the user reviews the Hebrew above when convenient (D319). After the merge: plan 35, and the `credit_request_*` notice wording follow-up.
 
 **Commit or PR / uncommitted work:** `feat/requests-ui`, pushed with this docs commit; the PR is opened with auto-merge armed (`gh pr merge --auto --merge`).
+
+## 2026-11-03 — Claude — plan 35, purchase history, monthly totals and price list on both apps
+
+Date/time and timezone: 2026-11-03, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: plan 35 ([plan](superpowers/plans/2026-11-03-sales-screens.md)), `feat/sales-ui`, from `main` at `c4c3e98`.
+Purpose: the Sales section (monthly totals and the price list) and the member-page purchases on Windows and Android (D328-D331). No server or contract change: plan 31 built every route.
+
+**Changed files:**
+- Shared packages: `packages/client-core/src/sales.ts` (gates, month arithmetic, money helpers) and its test, `packages/api-client/src/client.ts` (price, purchases and monthly methods) and its test, `packages/strings` (`catalog.en.ts`, `catalog.he.ts`, test).
+- Desktop: `apps/desktop/src/renderer/sales/*` (SalesPage, MonthlyTotals, MonthStepper, PriceListTab, PriceWindow, api, css), `members/PurchasesSummary.tsx`, `PurchaseHistoryDialog.tsx`, `usePurchases.ts`, `MemberPane.tsx`, `MemberDialogs.tsx`, `MembersPage.tsx`, `api.ts`, `app/` (Sidebar, Shell, routes, App), `shared/bridge.ts` and tests (`sales/monthly`, `sales/prices`, `members/purchases`, `requests`).
+- Android: `sales/*` (SalesRules, SalesScreen, MonthlyModel and View, PriceListModel, PriceWindowModel, PriceViews), `members/PurchasesModel.kt`, `PurchasesSummary.kt`, `PurchaseHistoryScreen.kt`, `MemberPageScreen.kt`, `MemberPageViewModel.kt`, `home/HomeScreen.kt`, `HomeViewModel.kt`, `shell/AppRoot.kt`, `Tabs.kt`, `appointments/ActingContext.kt`, `api/Endpoints.kt`, generated `strings/Generated.kt`, with tests.
+- Docs (this commit): `docs/FRONTEND_PLAN.md` (Sales and purchase history section), `docs/DECISIONS.md` (D328-D331 marked "Built in plan 35"; a "Plan 35 rulings" note), `docs/STATUS.md`, this entry.
+
+**Commits on `feat/sales-ui` since `c4c3e98` (before this docs commit):**
+- b8376fc fix: plan 35 review (purchases cache per role, Android range change drops old rows, price limit message, labelled free-workout counts)
+- 97a094a feat(android): purchase totals and history on the member page (D329)
+- 613d8d7 feat(android): price list with add, change and remove windows (D331)
+- c42705a feat(android): Sales screen with monthly totals (D328, D330)
+- bf64651 feat(desktop): purchase totals and history on the member page (D329)
+- ca5d452 feat(desktop): price list with add, change and remove windows (D331)
+- 194c281 test(desktop): monthly table test waits for its rows instead of one flush
+- 7c2750f feat(desktop): Sales section with monthly totals (D328, D330)
+- 885c9dc fix(client-core): formatNis shows two decimals when a price has agorot
+- e0d0be6 feat(clients): price, purchases and monthly client methods, sales rules, strings
+
+**Decisions and their source/status:** D328-D331 are the user's answers of 2026-11-03 (all four are now built). The ten rulings where the decisions were silent are Claude's, in the DECISIONS.md "Plan 35 rulings" note: six from the plan and four from the review (purchases cache per acting role, an Android range change drops the old range's rows, the price form's own limit message, and C3 regraded minor).
+
+**Verification commands and observed results:**
+- Each task: its focused tests and `bash scripts/android-gate.sh` or the desktop suite, rerun by the controller after each worker.
+- After the review fixes (b8376fc): android gate 1059 passed, desktop 688, typecheck ok.
+- Full gate after `db:reset` (`GATE_ANDROID=1 bash scripts/gate.sh`, exit 0, on b8376fc): typecheck ok; db 1190; api 1518 (6 skipped); domain 573; desktop 688; hooks 212; android 1059 (apk built, drift, kotlin models, strings and calendar vectors ok).
+
+**Whole-branch review (Opus workflow, read-only, plus Codex) and fixes in b8376fc:**
+- Fixed: the desktop purchases query key lacked the acting role, so a role switch could show the history the previous role read (C1). The key now carries the role.
+- Fixed: the Android monthly range step kept the old months while the new range loaded or failed (C2). A range change now drops the old rows, even when its read fails.
+- Fixed: the price form's message contradicted the rule (0 to 100,000 against above 0 up to 1,000,000). New key `prices.priceInvalid`.
+- Fixed: `purchases.freeCounts` was unlabeled and read "1 אישיים"; it is now "אימוני מתנה: אישי {personal} · זוגי {couples}".
+- Regraded minor, not changed (C3): the desktop conflict reload falling back to stale data. The server re-checks `expected_version`, so a resend only shows the conflict again and re-reads, as in every desktop dialog, and the Android `ConfirmedWrite` already blocks until a fresh read (cost if wrong: one more conflict round-trip).
+- Deferred minors:
+  - desktop `PurchasesSummary` shows the failure banner over loaded data when a background refetch fails (fix: `failure && !data`);
+  - the Android Sales route stays on the Home stack after a role change and renders blank (the existing pattern for staff-only routes);
+  - Android hides Add after a failed list read, while desktop keeps it while data exists;
+  - the Android purchases "no amount cell" tag assertions pass trivially (the ₪-text checks give the real coverage);
+  - the Android `PriceListModelTest` "reads the list through reload" never exercises `onStale`.
+
+**New and changed Hebrew for the user's later review (D319; does not block the PR):** every string added or changed in `packages/strings/src/catalog.he.ts` since `c4c3e98`, with its English.
+
+| key | English | Hebrew |
+| --- | --- | --- |
+| `sales.title` | Sales | מכירות |
+| `sales.tabTotals` | Monthly totals | סיכום חודשי |
+| `sales.tabPrices` | Price list | מחירון |
+| `sales.from` | From | מחודש |
+| `sales.to` | To | עד חודש |
+| `sales.month` | Month | חודש |
+| `sales.total` | Total | סה״כ |
+| `sales.kindPersonal` | Personal | אישי |
+| `sales.kindCouples` | Couples | זוגי |
+| `sales.personalPackages` | Personal packages | חבילות אישיות |
+| `sales.personalAmount` | Personal (₪) | אישי (₪) |
+| `sales.couplesPackages` | Couples packages | חבילות זוגיות |
+| `sales.couplesAmount` | Couples (₪) | זוגי (₪) |
+| `sales.freeWorkouts` | Free workouts | אימוני מתנה |
+| `sales.rangeOrder` | The start month is after the end month. | חודש ההתחלה מאוחר מחודש הסיום. |
+| `sales.rangeTooLong` | Up to 24 months. | עד 24 חודשים. |
+| `prices.item` | {kind}, pack of {size}, level {level} | {kind}, חבילת {size}, רמה {level} |
+| `prices.empty` | The price list is empty. | המחירון ריק. |
+| `prices.add` | Add entry | הוספת פריט |
+| `prices.change` | Change price | שינוי מחיר |
+| `prices.retire` | Remove | הסרה |
+| `prices.addTitle` | New price list entry | פריט חדש במחירון |
+| `prices.changeTitle` | Change price | שינוי מחיר |
+| `prices.retireTitle` | Remove from the price list | הסרה מהמחירון |
+| `prices.kind` | Kind | סוג |
+| `prices.size` | Package size | גודל חבילה |
+| `prices.level` | Level | רמה |
+| `prices.price` | Price (₪) | מחיר (₪) |
+| `prices.reason` | Reason | סיבה |
+| `prices.reasonRequired` | A reason is required. | צריך לכתוב סיבה. |
+| `prices.priceInvalid` | Enter a price above 0, up to 1,000,000 ₪ | צריך להזין מחיר גדול מ-0 ועד 1,000,000 ₪ |
+| `prices.takenHint` | Already on the list. | כבר קיים במחירון. |
+| `prices.next` | Continue | המשך |
+| `prices.back` | Back | חזרה |
+| `prices.confirm` | Confirm | אישור |
+| `prices.confirmAdd` | {item} will be added at {price}. | {item} יתווסף במחיר {price}. |
+| `prices.confirmChange` | {item}: the price changes from {old} to {new}. Sales already made keep their price. | {item}: המחיר הקודם {old}, המחיר החדש {new}. מכירות קודמות שומרות על המחיר שלהן. |
+| `prices.confirmRetire` | {item} will no longer be sold. Sales already made are kept. | {item} לא יימכר יותר. מכירות קודמות נשמרות. |
+| `feedback.priceAdded` | Entry added | הפריט נוסף |
+| `feedback.priceChanged` | Price changed | המחיר עודכן |
+| `feedback.priceRetired` | Entry removed | הפריט הוסר |
+| `purchases.title` | Purchases | רכישות |
+| `purchases.open` | Purchase history | היסטוריית רכישות |
+| `purchases.packages` | Packages | חבילות |
+| `purchases.workouts` | Workouts | אימונים |
+| `purchases.amount` | Amount (₪) | סכום (₪) |
+| `purchases.freeCounts` | Free workouts: personal {personal} · couples {couples} | אימוני מתנה: אישי {personal} · זוגי {couples} |
+| `purchases.empty` | No purchases yet. | אין רכישות עדיין. |
+| `purchases.freeItem` | Free workout, {kind} | אימון מתנה, {kind} |
+| `purchases.soldBy` | Sold by {name} | נמכר על ידי {name} |
+| `purchases.givenBy` | Given by {name} | ניתן על ידי {name} |
+| `purchases.imported` | Imported from the previous system | יובא מהמערכת הקודמת |
+| `purchases.reason` | Reason: {reason} | סיבה: {reason} |
+| `purchases.with` | With {name} | יחד עם {name} |
+
+**Open questions / blockers:**
+- The Hebrew above, for the user's review. It does not block the merge (D319).
+
+**Next action and suggested owner:** the user reviews the Hebrew when convenient. After the merge: plan 36 (staff management and the remaining role-literal gates), then the native Android branch tab (plan 37, D325).
+
+**Commit or PR / uncommitted work:** `feat/sales-ui`; this docs commit is not yet made. Then push, open the PR with the Hebrew table and the rulings, and arm auto-merge (`gh pr merge --auto --merge`).

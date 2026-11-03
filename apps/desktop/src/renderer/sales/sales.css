@@ -1,0 +1,144 @@
+/* Sales: tabs, month steppers and one plain table. Logical properties only (the page flips with the language).
+   The tokens are the requests page tokens; yellow is a bar or fill under --on-accent text and never colours text (D143). */
+.sl {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  max-inline-size: 980px;
+}
+.sl-title {
+  margin: 0;
+  font-size: var(--step-1);
+}
+
+.sl-tabs {
+  display: flex;
+  gap: var(--space-s);
+  border-block-end: 1px solid var(--border);
+}
+.sl-tab {
+  padding: var(--space-s) var(--space-m);
+  border: 0;
+  border-block-end: 3px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.sl-tab[aria-selected='true'] {
+  border-block-end-color: var(--accent);
+  font-weight: 600;
+}
+
+.sl-totals,
+.sl-prices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding-block-start: var(--space-s);
+}
+.sl-range {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-l);
+}
+.sl-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.sl-stepper-label {
+  color: var(--muted);
+}
+.sl-stepper-value {
+  min-inline-size: 9ch;
+  text-align: center;
+  font-weight: 600;
+}
+
+.sl-scroll {
+  overflow-x: auto;
+}
+.sl-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sl-table th,
+.sl-table td {
+  padding: var(--space-s) var(--space-m);
+  border-block-end: 1px solid var(--border);
+  text-align: start;
+  font-weight: 400;
+}
+.sl-table thead th {
+  color: var(--muted);
+  font-size: 0.85em;
+  font-weight: 600;
+}
+.sl-table tbody th {
+  font-weight: 600;
+}
+.sl-table .sl-num {
+  text-align: end;
+}
+.sl-table tfoot th,
+.sl-table tfoot td {
+  border-block-start: 2px solid var(--text);
+  border-block-end: 0;
+  font-weight: 700;
+}
+
+.sl-empty {
+  margin: 0;
+  color: var(--muted);
+}
+.sl-price-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sl-price-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.sl-price-row .sl-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/* Price list editing (D331): the Add button above the rows, Change and Remove at each row's end, and the confirmation text. */
+.sl-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.sl-price-row > :first-child {
+  flex: 1;
+}
+.sl-row-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+.sl-item,
+.sl-summary {
+  margin: 0;
+}
+.sl-summary {
+  padding: var(--space-m);
+  border-inline-start: 4px solid var(--accent);
+  background: var(--surface);
+  line-height: 1.5;
+}
+.sl-choice .appt-lead {
+  margin-block-end: var(--space-xs);
+  font-weight: 600;
+}

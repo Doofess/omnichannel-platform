@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Appointment, Me } from '@omni/api-contract';
 import { rolesAt } from '@omni/client-core/roles';
 import { requestPowers, seesRequests } from '@omni/client-core/requests';
+import { salesPowers, seesSales } from '@omni/client-core/sales';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
 import { CodeEntry } from '../auth/CodeEntry';
@@ -23,6 +24,7 @@ import { BranchPage } from '../branch/BranchPage';
 import { MembersPage } from '../members/MembersPage';
 import { InboxPage } from '../inbox/InboxPage';
 import { RequestsPage } from '../requests/RequestsPage';
+import { SalesPage } from '../sales/SalesPage';
 import { useOpenRequests } from '../requests/useRequests';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -76,10 +78,17 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   // The Requests section and its badge follow the role's request permissions (D327); a role with none makes no call.
   const powers = requestPowers(actingPermissions);
   const showRequests = seesRequests(powers);
+  // The Sales section follows reports.branch_totals or price_list.read of the acting role (D328); a missing list means none.
+  const sales = salesPowers(actingPermissions);
+  const showSales = seesSales(sales);
   const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
   const requestsState = useOpenRequests(branchId, role, powers, ownStaffId);
   const shown: Section =
-    (section === 'desk' && !hasDesk(role)) || (section === 'requests' && !showRequests) ? 'calendar' : section;
+    (section === 'desk' && !hasDesk(role)) ||
+    (section === 'requests' && !showRequests) ||
+    (section === 'sales' && !showSales)
+      ? 'calendar'
+      : section;
 
   useEffect(() => {
     let alive = true;
@@ -141,12 +150,14 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         mayCouples={mayCouples}
         maySell={maySell}
         powers={powers}
+        sales={sales}
         onOpenAppointment={(a) => {
           setToOpen(a);
           setSection('calendar');
         }}
       />
     );
+  else if (shown === 'sales' && role) page = <SalesPage branchId={branchId} role={role} powers={sales} />;
   else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} />;
   else if (shown === 'inbox' && role) page = (
       <InboxPage
@@ -182,6 +193,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       unread={unread}
       requestsOpen={requestsState.decidable}
       requests={showRequests}
+      sales={showSales}
       role={role}
     >
       {page}

@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 181391,
-      "sha256": "3acca1f5ceb80b18e9d169ab366e57a18c1e7b8c3383965f03bf747fd6bc828a"
+      "bytes": 184879,
+      "sha256": "a8fa11e59a17bba385ea92cb004d5681eeda8158d06e8051d09545f1e4404999"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 49193,
-      "sha256": "940df21c6d145faac762d1ceaaa071655002a8f2495396e24ccb717a05ca62f7"
+      "bytes": 52889,
+      "sha256": "708bc8777c372ea41f785bf22eb9d0768ac3974ee52c702fa7e6105b708eb8b7"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 52907,
-      "sha256": "e63f00d57514073b0806260e72cb05f53fa70ee69b6ca8a627334279b2e8ad39"
+      "bytes": 53944,
+      "sha256": "ca4cbfedbbf6357c469aa428520c9711f710358ec45ff35e828ca1a3bdcc8472"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 245936,
-      "sha256": "b0e9f8b82d705e2e957a02f8213b3172e8d0692f12b3a412e075948d9c131572"
+      "bytes": 255752,
+      "sha256": "8b06a6c0e4079cd028d89e74261913a689ad0486ced776d47868453b3cf93b5d"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 26033,
-      "sha256": "807047e916a91920e862b2d27f87f3031c187730b7cada59dffaea96cc576344"
+      "bytes": 33996,
+      "sha256": "aaf7cad6de6909352a26f7967f8ef998f1b54b4b53a817a8d2b06fd66458dc93"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 41249,
-      "sha256": "ba70e2ae22e6ad428f5c972d05ecfaa369541ef6d0a7195e4a825e51355d0233"
+      "bytes": 44849,
+      "sha256": "dcd41af6c4f1c37bd5bc9fba433dc8cee7953059c21721a370194454d94d10b4"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1760,8 +1760,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md",
-      "bytes": 26592,
-      "sha256": "2d0cd6eb693d4b2988280d337b7571f2e79d90c79665ec3ec6de266d5f2b1e12"
+      "bytes": 26603,
+      "sha256": "a26354fa23e1a01f34170cff85ff0b1a563baf8e7157a8e2aec9641875f14d07"
     },
     {
       "path": "docs/superpowers/plans/2026-11-02-package-sales.md",
@@ -1787,6 +1787,11 @@
       "path": "docs/superpowers/plans/2026-11-03-requests-free-workouts-ui.md",
       "bytes": 49853,
       "sha256": "26fb51e34b1fb8c528b63362dd9c68e5f6708cf4c28686f351d97926d08f8355"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-03-sales-screens.md",
+      "bytes": 31887,
+      "sha256": "1009210203180659ffb323ad28af1b9cff38819b00e3ef805b91c9d31a1fa25e"
     }
   ]
 }
