@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
 import { formatRange, localDate } from '@omni/client-core';
+import type { RequestPowers } from '@omni/client-core/requests';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { BookDialog } from '../appointments/BookDialog';
@@ -32,6 +33,7 @@ export function MemberPane({
   noChargeCancel,
   mayCouples,
   maySell,
+  powers,
   onOpenMember,
   onOpenAppointment,
   onMember,
@@ -45,6 +47,8 @@ export function MemberPane({
   /** The acting role has `members.couples` (link, unlink, the couples chip) / `packages.sell` (a personal package), from /me role_permissions (D323). */
   mayCouples?: boolean | undefined;
   maySell?: boolean | undefined;
+  /** The acting role's request powers: a free-workout button to give (`giveFree`) or to ask (`requestFree`). */
+  powers?: RequestPowers | undefined;
   onOpenMember: (memberId: string) => void;
   /** Opens an appointment in the calendar. */
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
@@ -179,6 +183,12 @@ export function MemberPane({
         {mayCouples && member.partner ? <Button onClick={ask({ kind: 'unlink' })}>{t('unlink.action')}</Button> : null}
       </section>
 
+      {powers?.giveFree || powers?.requestFree ? (
+        <section className="mp-section" data-testid="section-free">
+          <Button onClick={ask({ kind: 'freeWorkout' })}>{t(powers.giveFree ? 'free.give' : 'free.ask')}</Button>
+        </section>
+      ) : null}
+
       <StandingSection member={member} standing={standing} onAsk={setAction} />
 
       <section className="mp-section" data-testid="section-upcoming">
@@ -226,6 +236,7 @@ export function MemberPane({
         noChargeCancel={noChargeCancel}
         mayCouples={mayCouples}
         maySell={maySell}
+        powers={powers}
         member={member}
         profileId={standing.profileId}
         standingSeries={standing.series}

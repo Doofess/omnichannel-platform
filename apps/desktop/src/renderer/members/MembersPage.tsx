@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
+import type { RequestPowers } from '@omni/client-core/requests';
 import { useT } from '../app/Providers';
 import type { StaffRole } from '../app/actingRole';
 import { MemberList } from './MemberList';
@@ -18,6 +19,7 @@ export function MembersPage({
   noChargeCancel,
   mayCouples,
   maySell,
+  powers,
   onOpenAppointment,
 }: {
   branchId: string;
@@ -29,6 +31,8 @@ export function MembersPage({
   /** The acting role has `members.couples` / `packages.sell` (from /me role_permissions, D323). */
   mayCouples?: boolean | undefined;
   maySell?: boolean | undefined;
+  /** The acting role's request powers (free workout give or ask). */
+  powers?: RequestPowers | undefined;
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
 }) {
   const t = useT();
@@ -57,6 +61,7 @@ export function MembersPage({
               noChargeCancel={noChargeCancel}
               mayCouples={mayCouples}
               maySell={maySell}
+              powers={powers}
               onOpenMember={setPicked}
               onOpenAppointment={onOpenAppointment}
               onMember={setFresh}

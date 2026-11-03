@@ -127,6 +127,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         accountId={me.account_id}
         openAppointment={toOpen}
         noChargeCancel={noChargeCancel}
+        requestPowers={powers}
       />
     );
   else if (shown === 'members')
@@ -139,6 +140,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         noChargeCancel={noChargeCancel}
         mayCouples={mayCouples}
         maySell={maySell}
+        powers={powers}
         onOpenAppointment={(a) => {
           setToOpen(a);
           setSection('calendar');
