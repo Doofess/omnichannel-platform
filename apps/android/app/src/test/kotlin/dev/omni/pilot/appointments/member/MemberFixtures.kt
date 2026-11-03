@@ -20,9 +20,9 @@ object MemberFixtures {
     fun meAllowing(role: ActingRole, vararg permissions: String): Me =
         me.copy(branches = me.branches.map { it.copy(role_permissions = listOf(MeBranchRolePermission(role.wire, permissions.toList()))) })
 
-    /** [me] with the pilot's default grants for [role]: consultants and the manager family link couples and sell packages (D323). */
+    /** [me] with [role]'s full ROLE_PERMISSIONS entry (a member holds none). */
     fun meFor(role: ActingRole): Me =
-        if (role == ActingRole.consultant || role == ActingRole.manager) meAllowing(role, "members.couples", "packages.sell") else me
+        if (role == ActingRole.member) me else meAllowing(role, *dev.omni.pilot.staff.rolePermissions(role).toTypedArray())
 
     /** [me] where [role] holds the appointment permissions of ROLE_PERMISSIONS (manage_workouts, manage_consultant_meetings). */
     fun meStaff(role: ActingRole): Me {

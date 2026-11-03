@@ -158,7 +158,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
                     multiline = true, maxLength = 500,
                     modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("series-reason"),
                 )
-                if (s.manager) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("series-manager-hint"))
+                if (s.managerReason) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("series-manager-hint"))
                 // Save stays disabled without the trainer's enabled profile (D237): one muted line says why.
                 if (!s.hasProfile) MutedText(about(member, K.STANDING_NO_PROFILE), Modifier.testTag("series-no-profile"))
                 OmniButton(

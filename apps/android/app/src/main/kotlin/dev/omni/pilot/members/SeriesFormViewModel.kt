@@ -41,7 +41,7 @@ data class SlotRow(val weekday: Int?, val time: String?, val minutes: Int?)
 data class SeriesFormState(
     val member: Member? = null,
     val allowed: Boolean? = null,
-    val manager: Boolean = false,
+    val managerReason: Boolean = false,
     val types: List<AppointmentType> = emptyList(),
     val chosenType: AppointmentType? = null,
     val typeId: String? = null,
@@ -107,7 +107,7 @@ class SeriesFormViewModel(
 
     /** True when this form edits a stored series (and so waits for it). */
     val editing: Boolean = seriesId != null
-    private val _state = MutableStateFlow(SeriesFormState(manager = role == ActingRole.manager, waiting = seriesId != null))
+    private val _state = MutableStateFlow(SeriesFormState(managerReason = acting.staff.managesAvailability, waiting = seriesId != null))
     val state: StateFlow<SeriesFormState> = _state.asStateFlow()
 
     private val write = ConfirmedWrite(
@@ -138,7 +138,7 @@ class SeriesFormViewModel(
         try {
             val member = api.member(acting.branchId, role, memberId)
             val own = acting.ownStaffId()
-            val gates = memberGates(role, member, own, acting.mayCouples, acting.maySell)
+            val gates = memberGates(role, member, own, acting.staff, acting.mayCouples, acting.powers)
             if (!gates.canStand) {
                 _state.update { it.copy(member = member, allowed = false, waiting = false, loadError = null) }
                 return
@@ -226,9 +226,9 @@ class SeriesFormViewModel(
             return null
         }
         val reason = s.reason.trim()
-        // A manager always; and cancelling booked sessions without the no-charge permission files requests, which need one (D311).
+        // A role with availability.manage_any always (the server's reasonOf); and cancelling booked sessions without the no-charge permission files requests, which need one (D311).
         val cancelling = seriesId != null && s.booked == "cancel"
-        if ((role == ActingRole.manager || (cancelling && !acting.noChargeCancel)) && reason.isEmpty()) {
+        if ((acting.staff.managesAvailability || (cancelling && !acting.noChargeCancel)) && reason.isEmpty()) {
             _state.update { it.copy(reasonError = true, focusTick = it.focusTick + 1) }
             return null
         }

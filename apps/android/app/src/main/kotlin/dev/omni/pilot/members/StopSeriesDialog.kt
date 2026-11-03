@@ -54,7 +54,7 @@ fun StopSeriesDialog(model: StopSeriesModel, onDone: () -> Unit, onDismiss: () -
                     multiline = true, maxLength = 500,
                     modifier = Modifier.fieldTarget(reasonAt, focusable = true).testTag("stop-reason"),
                 )
-                if (model.manager) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("stop-manager-hint"))
+                if (model.needsManagerReason) MutedText(str(K.STANDING_MANAGER_REASON), Modifier.testTag("stop-manager-hint"))
                 OmniButton(
                     str(K.STANDING_STOP_CONFIRM),
                     onClick = model::submit,

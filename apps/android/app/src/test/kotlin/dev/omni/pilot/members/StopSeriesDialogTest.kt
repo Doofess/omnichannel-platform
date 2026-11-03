@@ -42,7 +42,7 @@ class StopSeriesDialogTest {
     private fun show(role: ActingRole) {
         val current: StandingSeries = StandingFixtures.series()
         val model = StopSeriesModel(
-            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "p-s1", { current }, { true },
+            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), "p-s1", { current }, { true },
         )
         rule.setOmni { StopSeriesDialog(model, onDone = { done++ }, onDismiss = { dismissed++ }) }
         rule.waitUntil(5_000) { exists("stop-dialog") }
