@@ -1,10 +1,9 @@
 package dev.omni.pilot.api
 
 import dev.omni.pilot.api.model.ChangeSeriesBody
-import dev.omni.pilot.api.model.CoupleRequestAnswered
-import dev.omni.pilot.api.model.CreateCoupleRequestBody
 import dev.omni.pilot.api.model.CreatePackageBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
+import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.PackageKind
 import dev.omni.pilot.api.model.PackageKindInput
 import dev.omni.pilot.api.model.StandingOccurrenceOutcome
@@ -41,7 +40,7 @@ class MemberEndpointsTest {
         """{"id":"$id","branch_id":"$branch","display_name":"Dana","form_of_address":"feminine","phone_e164":"+972501234567","active":true,
         |"membership_expires_on":null,"membership_current":true,"bookable":true,"admission_state":"registered","assigned_trainer":null,
         |"credit":null,"couples_credit":null,"counselling_credit":null,"assigned_consultant":null,"couple_id":null,"partner":null,
-        |"open_couple_request":null,"version":7}""".trimMargin().replace("\n", "")
+        |"version":7}""".trimMargin().replace("\n", "")
 
     private fun page(rows: List<String>, next: String?) = Answer.Reply(
         200,
@@ -135,29 +134,19 @@ class MemberEndpointsTest {
         assertEquals("receptionist", fake.requestsTo("POST", "$members/consultant-assignments").single().headers["x-acting-role"])
     }
 
-    @Test fun `create request sends both ids as an array`() = runBlocking {
-        fake.on("POST", "/branches/$branch/couple-requests", Answer.Reply(201, """{"data":${requestJson("q1")},"request_id":"r"}"""))
-        val out = fake.api.createCoupleRequest(branch, ActingRole.consultant, CreateCoupleRequestBody(member_ids = listOf("m1", "m2")), key)
-        assertEquals("q1", out.id)
-        val body = Json.parseToJsonElement(fake.requestsTo("POST", "/branches/$branch/couple-requests").single().body).jsonObject
+    @Test fun `link couple posts both ids and both versions as arrays`() = runBlocking {
+        val couple =
+            """{"id":"c1","member_a":{"member_id":"m1","display_name":"Dana"},"member_b":{"member_id":"m2","display_name":"Rami"},"linked_at":"2026-10-01T08:00:00.000Z","unlinked_at":null,"version":1}"""
+        fake.on("POST", "/branches/$branch/couples", Answer.Reply(201, """{"data":{"couple":$couple,"members":[${memberJson("m1")},${memberJson("m2")}]},"request_id":"r"}"""))
+        val out = fake.api.linkCouple(branch, ActingRole.consultant, LinkCoupleBody(member_ids = listOf("m1", "m2"), expected_member_versions = listOf(3, 4)), key)
+        assertEquals(listOf("m1", "m2"), out.members.map { it.id })
+        val req = fake.requestsTo("POST", "/branches/$branch/couples").single()
+        val body = Json.parseToJsonElement(req.body).jsonObject
         assertEquals(listOf("m1", "m2"), body["member_ids"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(listOf("3", "4"), body["expected_member_versions"]!!.jsonArray.map { it.jsonPrimitive.content })
         assertTrue(body["member_ids"] is JsonArray)
-    }
-
-    private fun requestJson(id: String) =
-        """{"id":"$id","state":"open","member_a":{"member_id":"m1","display_name":"Dana","answer":null,"via":null},
-        |"member_b":{"member_id":"m2","display_name":"Rami","answer":null,"via":null},"requested_by_staff_id":"s1",
-        |"requested_at":"2026-11-01T08:00:00.000Z","expires_at":"2026-11-08T08:00:00.000Z","couple_id":null,"version":1}""".trimMargin().replace("\n", "")
-
-    @Test fun `withdraw and desk answer use their routes and bodies`() = runBlocking {
-        fake.on("POST", "/branches/$branch/couple-requests/q1/withdraw", Answer.Reply(200, """{"data":${requestJson("q1")},"request_id":"r"}"""))
-        fake.on("POST", "/branches/$branch/couple-requests/q1/desk-answer", Answer.Reply(200, """{"data":${requestJson("q1")},"request_id":"r"}"""))
-        fake.api.withdrawCoupleRequest(branch, ActingRole.manager, "q1", dev.omni.pilot.api.model.WithdrawCoupleRequestBody(1), key)
-        fake.api.deskAnswerCoupleRequest(branch, ActingRole.receptionist, "q1", dev.omni.pilot.api.model.DeskAnswerCoupleRequestBody("m1", dev.omni.pilot.api.model.CoupleRequestAnswer.confirm), key)
-        val w = Json.parseToJsonElement(fake.requestsTo("POST", "/branches/$branch/couple-requests/q1/withdraw").single().body).jsonObject
-        assertEquals(setOf("expected_version"), w.keys)
-        val d = Json.parseToJsonElement(fake.requestsTo("POST", "/branches/$branch/couple-requests/q1/desk-answer").single().body).jsonObject
-        assertEquals("confirm", d["answer"]!!.jsonPrimitive.content)
+        assertEquals("consultant", req.headers["x-acting-role"])
+        assertEquals("k".repeat(32), req.headers["idempotency-key"])
     }
 
     @Test fun `couple and unlink`() = runBlocking {
@@ -168,29 +157,6 @@ class MemberEndpointsTest {
         assertEquals(3, fake.api.couple(branch, ActingRole.manager, "c1").version)
         val out = fake.api.unlinkCouple(branch, ActingRole.manager, "c1", dev.omni.pilot.api.model.UnlinkCoupleBody("done", 3), key)
         assertEquals(listOf("m1", "m2"), out.members.map { it.id })
-    }
-
-    @Test fun `my couple requests acts as member`() = runBlocking {
-        fake.on(
-            "GET",
-            "/branches/$branch/me/couple-requests",
-            Answer.Reply(200, """{"data":[{"id":"q1","partner_name":"Rami","expires_at":"2026-11-08T08:00:00.000Z"}],"request_id":"r"}"""),
-        )
-        val rows = fake.api.myCoupleRequests(branch)
-        assertEquals("Rami", rows.single().partner_name)
-        assertEquals("member", fake.requestsTo("GET", "/branches/$branch/me/couple-requests").single().headers["x-acting-role"])
-    }
-
-    @Test fun `confirm sends no body and the key`() = runBlocking {
-        fake.on("POST", "/branches/$branch/me/couple-requests/q1/confirm", Answer.Reply(200, """{"data":{"id":"q1","state":"linked","couple_id":"c1"},"operation_id":"o","request_id":"r"}"""))
-        fake.on("POST", "/branches/$branch/me/couple-requests/q1/decline", Answer.Reply(200, """{"data":{"id":"q1","state":"declined","couple_id":null},"request_id":"r"}"""))
-        val confirmed: CoupleRequestAnswered = fake.api.confirmCoupleRequest(branch, "q1", key)
-        assertEquals("c1", confirmed.couple_id)
-        val req = fake.requestsTo("POST", "/branches/$branch/me/couple-requests/q1/confirm").single()
-        assertEquals("", req.body)
-        assertEquals("k".repeat(32), req.headers["idempotency-key"])
-        assertEquals("member", req.headers["x-acting-role"])
-        assertEquals("declined", fake.api.declineCoupleRequest(branch, "q1", Mutation("j".repeat(32))).state)
     }
 
     @Test fun `standing series unwraps the list`() = runBlocking {

@@ -422,19 +422,6 @@ export const he: Record<StringKey, HeEntry> = {
   'partner.linked': g('כבר מקושר לזוג', 'כבר מקושרת לזוג', 'כבר מקושר/ת לזוג'), // about the listed member
   'partner.summary': 'קישור כזוג: {a} + {b}',
   'partner.confirm': 'קישור',
-  'couple.card.title': 'בקשת קישור לאימוני זוגות', // fixed value
-  'couple.card.body': 'הצוות ביקש לקשר אותך עם {name} לאימוני זוגות.', // fixed value
-  'couple.card.expires': 'ניתן לענות עד {date}.',
-  'couple.card.confirm': 'אישור', // fixed value
-  'couple.card.decline': 'דחייה', // fixed value
-  'couple.card.contactReception': 'לא ניתן להשלים את הקישור מהאפליקציה. צריך לפנות לקבלה.',
-  'couple.decline.title': 'דחיית הבקשה',
-  'couple.decline.body': 'לדחות את בקשת הקישור עם {name}? הבקשה תיסגר.',
-  'couple.decline.confirm': 'דחיית הבקשה',
-  'feedback.coupleLinked': 'הקישור כזוג עם {name} אושר',
-  'feedback.coupleConfirmed': 'האישור נשלח',
-  'feedback.coupleConfirmedLine': 'הקישור יושלם אחרי האישור של {name}.',
-  'feedback.coupleDeclined': 'הבקשה נדחתה',
   'inbox.openHome': 'מעבר לדף הבית',
   'inbox.openMember': 'מעבר לפרטי המתאמן',
   'couples.notLinked': g('לא מקושר לזוג', 'לא מקושרת לזוג', 'לא מקושר/ת לזוג'), // about the listed member

@@ -35,7 +35,7 @@ class MemberPageViewModelTest {
     }
 
     private fun vm(role: ActingRole = ActingRole.manager) =
-        MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
+        MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), "m1")
 
     @Test fun `reads the member and twenty upcoming`() = runBlocking {
         program()

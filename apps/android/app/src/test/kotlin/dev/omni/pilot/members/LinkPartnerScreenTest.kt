@@ -48,11 +48,10 @@ class LinkPartnerScreenTest {
             .replace(""""active":true""", """"active":$active""")
 
     private var shown by mutableStateOf(true)
-    private val requests = "/branches/b1/couple-requests"
-    private val requestBody =
-        """{"id":"r1","state":"open","member_a":{"member_id":"m1","display_name":"Dana","answer":null,"via":null},
-        |"member_b":{"member_id":"m2","display_name":"Lior","answer":null,"via":null},"requested_by_staff_id":"s9",
-        |"requested_at":"2026-11-01T08:00:00.000Z","expires_at":"2026-11-08T08:00:00.000Z","couple_id":null,"version":1}""".trimMargin().replace("\n", "")
+    private val couples = "/branches/b1/couples"
+    private val coupleBody =
+        """{"couple":{"id":"c1","member_a":{"member_id":"m1","display_name":"Dana"},"member_b":{"member_id":"m2","display_name":"Lior"},
+        |"linked_at":"2026-11-03T08:00:00.000Z","unlinked_at":null,"version":1},"members":[${MemberPageFixtures.json()},${MemberPageFixtures.json(id = "m2", name = "Lior")}]}""".trimMargin().replace("\n", "")
 
     private fun show(trainer: String? = "s1") {
         fake.on("GET", "/branches/b1/members/m1", FakeAnswer.ok(MemberPageFixtures.json(trainer = trainer)))
@@ -60,7 +59,7 @@ class LinkPartnerScreenTest {
             "GET", "/branches/b1/members",
             page(listOf(row("m1", "Dana"), row("m2", "Lior"), row("m3", "Gili", coupled = true), row("m4", "Omer", active = false))),
         )
-        val vm = LinkPartnerViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.me), appScope(), "m1", debounceMs = 0)
+        val vm = LinkPartnerViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.consultant, MemberFixtures.meAllowing(ActingRole.consultant, "members.couples")), appScope(), "m1", debounceMs = 0)
         rule.setOmni { if (shown) LinkPartnerScreen(vm, onDone = { done++ }) }
         rule.waitUntil(5_000) { exists("member-m2") || exists("link-need-trainer") || exists("link-load-error") }
     }
@@ -80,12 +79,12 @@ class LinkPartnerScreenTest {
         assertFalse(exists("member-search-box"))
     }
 
-    @Test fun `the window names both members and the 7-day rule`() {
-        fake.on("POST", "/branches/b1/couple-requests", FakeAnswer.problem(409, "COUPLE_TRAINER_MISMATCH"))
+    @Test fun `the window names both members and a refusal keeps it open`() {
+        fake.on("POST", couples, FakeAnswer.problem(409, "MEMBER_ALREADY_LINKED"))
         show()
         rule.onNodeWithTag("member-m2").performClick()
         rule.onNodeWithTag("link-summary").assertTextEquals(hebrew(K.PARTNER_SUMMARY, "a" to "Dana", "b" to "Lior"))
-        rule.onNodeWithTag("link-window").assertTextEquals(hebrew(K.PARTNER_WINDOW))
+        assertFalse("there is no request rule any more", exists("link-window"))
         // A refusal keeps the window open and says why.
         rule.onNodeWithTag("link-confirm").performClick()
         rule.waitUntil(5_000) { exists("link-error") }
@@ -93,8 +92,8 @@ class LinkPartnerScreenTest {
         assertEquals(0, done)
     }
 
-    @Test fun `a sent request goes back once and refreshes both pages`() {
-        fake.on("POST", requests, FakeAnswer.Reply(201, """{"data":$requestBody,"request_id":"r"}"""))
+    @Test fun `a sent link goes back once and refreshes both pages`() {
+        fake.on("POST", couples, FakeAnswer.Reply(201, """{"data":$coupleBody,"request_id":"r"}"""))
         show()
         rule.onNodeWithTag("member-m2").performClick()
         val before = MemberChanges.version.value
@@ -104,10 +103,10 @@ class LinkPartnerScreenTest {
         assertFalse(exists("link-dialog"))
     }
 
-    @Test fun `the window ignores the backdrop while the request is out, and a request answered after the screen left is still announced`() {
-        fake.on("POST", requests, FakeAnswer.Reply(201, """{"data":$requestBody,"request_id":"r"}"""))
+    @Test fun `the window ignores the backdrop while the link is out, and a link answered after the screen left is still announced`() {
+        fake.on("POST", couples, FakeAnswer.Reply(201, """{"data":$coupleBody,"request_id":"r"}"""))
         show()
-        val hold = fake.hold("POST", requests)
+        val hold = fake.hold("POST", couples)
         rule.onNodeWithTag("member-m2").performClick()
         val before = MemberChanges.version.value
         rule.onNodeWithTag("link-confirm").performClick()
@@ -115,12 +114,12 @@ class LinkPartnerScreenTest {
 
         rule.onNodeWithTag("link-dialog-scrim").performTouchInput { click(Offset(2f, 2f)) }
         rule.waitForIdle()
-        assertTrue("the backdrop is ignored while the request is out", exists("link-dialog"))
+        assertTrue("the backdrop is ignored while the link is out", exists("link-dialog"))
 
         shown = false
         rule.waitForIdle()
         hold.release()
         rule.waitUntil(5_000) { MemberChanges.version.value > before }
-        assertEquals(1, fake.requestsTo("POST", requests).size)
+        assertEquals(1, fake.requestsTo("POST", couples).size)
     }
 }

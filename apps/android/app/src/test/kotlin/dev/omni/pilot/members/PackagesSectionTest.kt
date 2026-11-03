@@ -61,7 +61,7 @@ class PackagesSectionTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", packagesPath, page(packages))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1", today = { today })
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), "m1", today = { today })
         rule.setOmni {
             dec15 = longDate(LocalDate.of(2027, 12, 15))
             MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {})
@@ -98,11 +98,18 @@ class PackagesSectionTest {
         assertFalse(exists("package-add-counselling"))
     }
 
-    @Test fun `couples is not offered without a partner`() {
+    @Test fun `couples is offered without a partner when the member has a trainer`() {
         show(ActingRole.consultant)
         openAdd("personal")
-        assertFalse(exists("package-kind"))
+        assertTrue(exists("package-kind"))
         assertFalse(exists("package-couples-note"))
+    }
+
+    @Test fun `couples is not offered without a partner and without a trainer`() {
+        fake.on("GET", "/branches/b1/providers", Answer.ok("[]"))
+        show(ActingRole.consultant, MemberPageFixtures.json(trainer = null))
+        openAdd("personal")
+        assertFalse(exists("package-kind"))
     }
 
     @Test fun `couples is offered with a partner and names the partner`() {

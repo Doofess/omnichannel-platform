@@ -2,7 +2,7 @@ package dev.omni.pilot.api
 
 import dev.omni.pilot.api.model.Admission
 import dev.omni.pilot.api.model.CoupleResult
-import dev.omni.pilot.api.model.CreateCoupleRequestBody
+import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.DurationBody
 import dev.omni.pilot.api.model.Me
 import dev.omni.pilot.api.model.MeDeskVerificationState
@@ -65,8 +65,8 @@ class ModelsTest {
     }
 
     @Test fun `a tuple reads as a list and an object union as one class`() {
-        val ids = OmniJson.json.encodeToString(CreateCoupleRequestBody.serializer(), CreateCoupleRequestBody(member_ids = listOf("m1", "m2")))
-        assertEquals("""{"member_ids":["m1","m2"]}""", ids)
+        val ids = OmniJson.json.encodeToString(LinkCoupleBody.serializer(), LinkCoupleBody(member_ids = listOf("m1", "m2"), expected_member_versions = listOf(3, 4)))
+        assertEquals("""{"member_ids":["m1","m2"],"expected_member_versions":[3,4]}""", ids)
         val result = OmniJson.json.decodeFromString(
             CoupleResult.serializer(),
             """{"couple":{"id":"c1","member_a":{"member_id":"m1","display_name":"A"},"member_b":{"member_id":"m2","display_name":"B"},"linked_at":"t","unlinked_at":null,"version":1},"members":[${member("m1")},${member("m2")}]}""",
@@ -108,5 +108,5 @@ class ModelsTest {
     }
 
     private fun member(id: String) =
-        """{"id":"$id","branch_id":"b","display_name":"D","form_of_address":null,"phone_e164":"+972501234567","active":true,"membership_expires_on":null,"membership_current":true,"bookable":true,"admission_state":"registered","assigned_trainer":null,"credit":null,"couples_credit":null,"counselling_credit":null,"assigned_consultant":null,"couple_id":null,"partner":{"member_id":"m9","display_name":"P"},"open_couple_request":null,"version":1}"""
+        """{"id":"$id","branch_id":"b","display_name":"D","form_of_address":null,"phone_e164":"+972501234567","active":true,"membership_expires_on":null,"membership_current":true,"bookable":true,"admission_state":"registered","assigned_trainer":null,"credit":null,"couples_credit":null,"counselling_credit":null,"assigned_consultant":null,"couple_id":null,"partner":{"member_id":"m9","display_name":"P"},"version":1}"""
 }

@@ -14,15 +14,11 @@ import dev.omni.pilot.api.model.CancelBody
 import dev.omni.pilot.api.model.CardEnvelope
 import dev.omni.pilot.api.model.ChangeSeriesBody
 import dev.omni.pilot.api.model.Couple
-import dev.omni.pilot.api.model.CoupleRequest
-import dev.omni.pilot.api.model.CoupleRequestAnswered
 import dev.omni.pilot.api.model.CoupleResult
-import dev.omni.pilot.api.model.CreateCoupleRequestBody
 import dev.omni.pilot.api.model.CreatePackageBody
 import dev.omni.pilot.api.model.PriceList
 import dev.omni.pilot.api.model.CreatePackageResult
 import dev.omni.pilot.api.model.CreateSeriesBody
-import dev.omni.pilot.api.model.DeskAnswerCoupleRequestBody
 import dev.omni.pilot.api.model.DeskRequestBody
 import dev.omni.pilot.api.model.DeskRequestOpened
 import dev.omni.pilot.api.model.DeskRequestWithdrawn
@@ -33,8 +29,8 @@ import dev.omni.pilot.api.model.DurationBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
 import dev.omni.pilot.api.model.Key
 import dev.omni.pilot.api.model.Me
+import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.Member
-import dev.omni.pilot.api.model.MemberCoupleRequest
 import dev.omni.pilot.api.model.MoveBody
 import dev.omni.pilot.api.model.MyColours
 import dev.omni.pilot.api.model.Notification
@@ -62,7 +58,6 @@ import dev.omni.pilot.api.model.StaffCard
 import dev.omni.pilot.api.model.StandingSeries
 import dev.omni.pilot.api.model.StopSeriesBody
 import dev.omni.pilot.api.model.UnlinkCoupleBody
-import dev.omni.pilot.api.model.WithdrawCoupleRequestBody
 import java.net.URLEncoder
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonNull
@@ -394,27 +389,12 @@ suspend fun ApiClient.reassignConsultant(branchId: String, role: ActingRole, mem
 suspend fun ApiClient.couple(branchId: String, role: ActingRole, coupleId: String): Couple =
     one("GET", branchPath(branchId, "/couples/${enc(coupleId)}"), Couple.serializer(), role = role)
 
+/** Links two members as a couple at once (D315); the body names both ids and both versions, in the same order. */
+suspend fun ApiClient.linkCouple(branchId: String, role: ActingRole, body: LinkCoupleBody, m: Mutation): CoupleResult =
+    one("POST", branchPath(branchId, "/couples"), CoupleResult.serializer(), body, LinkCoupleBody.serializer(), role = role, mutation = m)
+
 suspend fun ApiClient.unlinkCouple(branchId: String, role: ActingRole, coupleId: String, body: UnlinkCoupleBody, m: Mutation): CoupleResult =
     one("POST", branchPath(branchId, "/couples/${enc(coupleId)}/unlink"), CoupleResult.serializer(), body, UnlinkCoupleBody.serializer(), role = role, mutation = m)
-
-suspend fun ApiClient.createCoupleRequest(branchId: String, role: ActingRole, body: CreateCoupleRequestBody, m: Mutation): CoupleRequest =
-    one("POST", branchPath(branchId, "/couple-requests"), CoupleRequest.serializer(), body, CreateCoupleRequestBody.serializer(), role = role, mutation = m)
-
-suspend fun ApiClient.withdrawCoupleRequest(branchId: String, role: ActingRole, id: String, body: WithdrawCoupleRequestBody, m: Mutation): CoupleRequest =
-    one("POST", branchPath(branchId, "/couple-requests/${enc(id)}/withdraw"), CoupleRequest.serializer(), body, WithdrawCoupleRequestBody.serializer(), role = role, mutation = m)
-
-suspend fun ApiClient.deskAnswerCoupleRequest(branchId: String, role: ActingRole, id: String, body: DeskAnswerCoupleRequestBody, m: Mutation): CoupleRequest =
-    one("POST", branchPath(branchId, "/couple-requests/${enc(id)}/desk-answer"), CoupleRequest.serializer(), body, DeskAnswerCoupleRequestBody.serializer(), role = role, mutation = m)
-
-/** The link requests waiting for the signed-in member: a bare array under `data`, acting as the member. */
-suspend fun ApiClient.myCoupleRequests(branchId: String): List<MemberCoupleRequest> =
-    one("GET", branchPath(branchId, "/me/couple-requests"), ListSerializer(MemberCoupleRequest.serializer()), role = ActingRole.member)
-
-suspend fun ApiClient.confirmCoupleRequest(branchId: String, id: String, m: Mutation): CoupleRequestAnswered =
-    one("POST", branchPath(branchId, "/me/couple-requests/${enc(id)}/confirm"), CoupleRequestAnswered.serializer(), role = ActingRole.member, mutation = m)
-
-suspend fun ApiClient.declineCoupleRequest(branchId: String, id: String, m: Mutation): CoupleRequestAnswered =
-    one("POST", branchPath(branchId, "/me/couple-requests/${enc(id)}/decline"), CoupleRequestAnswered.serializer(), role = ActingRole.member, mutation = m)
 
 suspend fun ApiClient.standingSeries(branchId: String, role: ActingRole, profileId: String): List<StandingSeries> =
     one("GET", seriesPath(branchId, profileId), SeriesList.serializer(), role = role).series

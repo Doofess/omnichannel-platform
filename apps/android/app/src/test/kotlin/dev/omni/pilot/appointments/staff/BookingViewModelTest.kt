@@ -66,7 +66,7 @@ class BookingViewModelTest {
             |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
             |"credit":${credit(credit)},"couples_credit":${credit(couplesCredit)},"counselling_credit":${credit(counselling)},
             |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
-            |"couple_id":${partner?.let { "\"cp1\"" } ?: "null"},"partner":${partner?.let { """{"member_id":"m2","display_name":"$it"}""" } ?: "null"},"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
+            |"couple_id":${partner?.let { "\"cp1\"" } ?: "null"},"partner":${partner?.let { """{"member_id":"m2","display_name":"$it"}""" } ?: "null"},"version":1}""".trimMargin().replace("\n", "")
     }
 
     private fun member(

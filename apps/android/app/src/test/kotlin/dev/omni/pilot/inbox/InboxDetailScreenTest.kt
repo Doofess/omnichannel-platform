@@ -110,15 +110,13 @@ class InboxDetailScreenTest {
 
     private fun shownTag(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-    @Test fun `a couple request notice opens Home for a member`() {
+    @Test fun `an old couple request notice shows no Home button for a member`() {
         fake.on("GET", path, item("couple_request", "r1"))
-        var opened = 0
-        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = { opened++ }, onOpenMember = {}) }
-        rule.waitUntil(5_000) { shownTag("inbox-open-home") }
+        rule.setOmni { InboxDetailScreen(vm(), onBack = {}, onOpenHome = {}, onOpenMember = {}) }
+        rule.waitUntil(5_000) { shown("Moved") }
+        rule.waitForIdle()
+        assertTrue(!shownTag("inbox-open-home"))
         assertTrue(!shownTag("inbox-open-member"))
-        rule.onNodeWithText(hebrew(K.INBOX_OPEN_HOME)).assertExists()
-        rule.onNodeWithTag("inbox-open-home").performClick()
-        assertEquals(1, opened)
     }
 
     @Test fun `a member notice opens the member page for staff`() {

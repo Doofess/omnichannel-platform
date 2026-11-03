@@ -339,12 +339,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            val requests = if (role == ActingRole.member) {
-                                services.retained("Home:coupleRequests:${role.wire}") { services.coupleRequests(acting) }
-                            } else {
-                                null
-                            }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, requests = requests)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) })
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }

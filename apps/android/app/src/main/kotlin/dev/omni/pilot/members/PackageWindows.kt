@@ -29,11 +29,6 @@ fun PackageWindows(vm: MemberPageViewModel) {
             if (member != null) ReassignDialog(w.model, member, onDone = close, onDismiss = close)
         }
         is PackageWindow.Consultant -> ConsultantDialog(w.model, onDone = close, onDismiss = close)
-        is PackageWindow.Answer -> {
-            // The model reads the page's member, so reading state.member here recomposes on every reload.
-            val member = state.member
-            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) RequestAnswerDialog(w.model, member, onDone = close, onDismiss = close) }
-        }
         is PackageWindow.Unlink -> {
             val member = state.member
             ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) UnlinkDialog(w.model, member, onDone = close, onDismiss = close) }

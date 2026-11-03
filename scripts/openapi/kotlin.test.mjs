@@ -45,18 +45,16 @@ test('a named enum component becomes an enum class, or a value class when open',
   assert.match(files.get('Thing'), /val state: ThingState,/);
 });
 
-test('the package kind, answer, outcome and booked-future enums have specific names', () => {
+test('the package kind, outcome and booked-future enums have specific names', () => {
   const files = real();
   for (const gone of ['Kind', 'Answer', 'Outcome', 'BookedFuture']) assert.equal(files.has(gone), false, `${gone} is still generated`);
   assert.match(files.get('PackageKind'), /value class PackageKind\(val value: String\)/);
   assert.match(files.get('PackageKind'), /val COUNSELLING = PackageKind\("counselling"\)/);
   assert.match(files.get('PackageKindInput'), /enum class PackageKindInput/);
-  assert.match(files.get('CoupleRequestAnswer'), /enum class CoupleRequestAnswer/);
   assert.match(files.get('StandingOccurrenceOutcome'), /value class StandingOccurrenceOutcome/);
   assert.match(files.get('SeriesBookedFuture'), /enum class SeriesBookedFuture/);
   assert.match(files.get('Package'), /val kind: PackageKind,/);
   assert.match(files.get('CreatePackageBody'), /val kind: PackageKindInput\? = null,/);
-  assert.match(files.get('DeskAnswerCoupleRequestBody'), /val answer: CoupleRequestAnswer,/);
   assert.match(files.get('StandingOccurrence'), /val outcome: StandingOccurrenceOutcome,/);
   assert.match(files.get('StopSeriesBody'), /val booked_future: SeriesBookedFuture\? = null,/);
   assert.match(files.get('ChangeSeriesBody'), /val booked_future: SeriesBookedFuture\? = null,/);

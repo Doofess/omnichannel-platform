@@ -50,6 +50,15 @@ class HomeScreenTest {
         assertTrue(!exists("next-appointment"))
     }
 
+    @Test fun `a member's Home shows no link request card and reads no link requests`() {
+        fake.on("GET", "/branches/b1/appointments", page(emptyList()))
+        rule.setOmni { HomeScreen(vm(ActingRole.member), onOpen = {}) }
+        rule.waitUntil(5_000) { shown(hebrew(K.APPOINTMENTS_EMPTY_UPCOMING)) }
+        assertTrue(!exists("couple-decline-dialog"))
+        assertTrue(!shown(hebrew(K.TABS_COMING_SOON)))
+        assertTrue(fake.requests.none { it.path.contains("couple-requests") })
+    }
+
     @Test fun `a manager sees no card and no empty line`() {
         rule.setOmni { HomeScreen(vm(ActingRole.manager), onOpen = {}) }
         rule.waitForIdle()
