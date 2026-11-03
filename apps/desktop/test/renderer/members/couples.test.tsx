@@ -32,10 +32,12 @@ function mount(role: Role, over: Partial<Member> = {}, handlers: Record<string, 
         member({ id: 'M3', display_name: 'Dalia Linked', couple_id: 'c9' }),
         member({ id: 'M4', display_name: 'Dani Free', version: 5 }),
         member({ id: 'M5', display_name: 'Dov Inactive', active: false, bookable: false }),
+        member({ id: 'M6', display_name: 'Dori Expired', active: true, bookable: false }),
       ],
       next_cursor: null,
     }),
-    member: () => member({ id: 'M1', ...over }),
+    // The partner re-read after a conflict asks for M4 by id.
+    member: (_b, id) => (id === 'M4' ? member({ id: 'M4', display_name: 'Dani Free', version: 5 }) : member({ id: 'M1', ...over })),
     listPackages: () => [],
     priceList: () => ({ prices }),
     providers: () => PROVIDERS,
@@ -141,6 +143,38 @@ describe('link a partner', () => {
     expect(calls(call, 'linkCouple')).toHaveLength(0);
   });
 
+  it('a VERSION_CONFLICT rereads the partner, and the next Link sends the partner new version', async () => {
+    let n = 0;
+    let partnerVersion = 5;
+    const { host, call } = mount('manager', {}, {
+      member: (_b, id) => (id === 'M4' ? member({ id: 'M4', display_name: 'Dani Free', version: partnerVersion }) : member({ id: 'M1' })),
+      linkCouple: () => {
+        n += 1;
+        if (n === 1) {
+          partnerVersion = 6;
+          return { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } };
+        }
+        return { id: 'c2' };
+      },
+    });
+    const w = await toConfirm(host);
+    await press(w, 'Link');
+    await flush();
+    expect(w.isConnected).toBe(true);
+    expect(calls(call, 'member').some((c) => c[2] === 'M4')).toBe(true);
+    await press(w, 'Link');
+    await flush();
+    expect(calls(call, 'linkCouple')[1]![2]).toEqual({ member_ids: ['M1', 'M4'], expected_member_versions: [3, 6] });
+  });
+
+  it('a switched-on member whose membership has expired is blocked with the inactive reason', async () => {
+    const { host } = mount('consultant');
+    const d = await openLink(host);
+    await search(d, 'do');
+    expect(option(d, 'Dori Expired').getAttribute('aria-disabled')).toBe('true');
+    expect(option(d, 'Dori Expired').textContent).toContain('Inactive');
+  });
+
   it('MEMBER_ALREADY_LINKED shows in the window and the page reloads', async () => {
     const { host, call } = mount('manager', {}, {
       linkCouple: () => ({ ok: false, problem: { status: 409, code: 'MEMBER_ALREADY_LINKED', fieldErrors: [] } }),
@@ -164,6 +198,12 @@ describe('who sees the couples and sale buttons', () => {
     expect(personalBlock(host).textContent).not.toContain('Add a package');
     expect(host.textContent).not.toContain('Withdraw request');
     expect(host.textContent).not.toContain('Confirm at reception');
+  });
+
+  it('an expired member (switch on) has no Link button', async () => {
+    const { host } = mount('consultant', { bookable: false });
+    await flush();
+    expect(partnerSection(host).textContent).not.toContain('Link as a couple');
   });
 
   it('a trainer is not offered the link', async () => {
@@ -222,6 +262,22 @@ describe('link inside a couples sale', () => {
     expect(option(d, 'Dov Inactive').getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('an expired member (switch on) gets no couples chip while unlinked, and an expired candidate is blocked', async () => {
+    const a = mount('consultant', { bookable: false });
+    const da = await openSale(a.host);
+    expect(buttonByText(da, 'Couples workouts')).toBeNull();
+    cleanup();
+    const b = mount('consultant', { bookable: false, couple_id: 'c1', partner: { member_id: 'M2', display_name: 'Eli' } });
+    const db = await openSale(b.host);
+    expect(buttonByText(db, 'Couples workouts')).not.toBeNull();
+    cleanup();
+    const c = mount('consultant');
+    const dc = await openSale(c.host);
+    await press(dc, 'Couples workouts');
+    await search(dc, 'do');
+    expect(option(dc, 'Dori Expired').getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('no couples chip without a trainer, or without members.couples', async () => {
     const a = mount('consultant', { assigned_trainer: null });
     const da = await openSale(a.host);
@@ -268,6 +324,37 @@ describe('link inside a couples sale', () => {
     expect(dialogOf(host, 'Link as a couple')).toBeNull();
     expect(dialogOf(host, 'Add a package')).toBeNull();
     dlg(host, 'Package added');
+  });
+
+  it('a VERSION_CONFLICT rereads the partner, and the next press sends the partner new version', async () => {
+    let n = 0;
+    let partnerVersion = 5;
+    const { host, call } = mount('consultant', {}, {
+      member: (_b, id) => (id === 'M4' ? member({ id: 'M4', display_name: 'Dani Free', version: partnerVersion }) : member({ id: 'M1' })),
+      createPackage: () => {
+        n += 1;
+        if (n === 1) {
+          partnerVersion = 6;
+          return { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } };
+        }
+        return { package: {}, member: member({ id: 'M1', version: 4 }) };
+      },
+    });
+    const d = await openSale(host);
+    await press(d, 'Couples workouts');
+    await choosePrice(d, 'couples-price');
+    await search(d, 'da');
+    await click(option(d, 'Dani Free'));
+    await press(d, 'Add the package');
+    await flush();
+    const w = dlg(host, 'Link as a couple');
+    await press(w, 'Link');
+    await flush();
+    expect(w.isConnected).toBe(true);
+    expect(calls(call, 'member').some((c) => c[2] === 'M4')).toBe(true);
+    await press(w, 'Link');
+    await flush();
+    expect(calls(call, 'createPackage')[1]![3]).toMatchObject({ partner_member_id: 'M4', expected_partner_version: 6 });
   });
 
   it('cancelling the window sends nothing and keeps the sale form', async () => {

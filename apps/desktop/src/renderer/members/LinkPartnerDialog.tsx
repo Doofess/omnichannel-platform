@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { LinkCoupleBody, Member } from '@omni/api-contract';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
+import { fetchMember } from '../appointments/api';
 import { MemberSearch } from '../appointments/MemberSearch';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
@@ -26,7 +27,7 @@ export type LinkPartnerDialogProps = {
 export function partnerBlockReason(candidate: Member, member: Member, { t, tAbout }: Pick<ReturnType<typeof useLocale>, 't' | 'tAbout'>): string | null {
   if (candidate.id === member.id) return tAbout(candidate.form_of_address, 'partner.self');
   if (candidate.couple_id) return tAbout(candidate.form_of_address, 'partner.linked');
-  if (!candidate.active) return t('appointments.memberInactive');
+  if (!candidate.bookable) return t('appointments.memberInactive');
   return null;
 }
 
@@ -45,7 +46,14 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
 
   const { submit, pending, failure, reset } = useSubmit<LinkCoupleBody, unknown>(async (body, m) => {
     const r = await linkCouple(branchId, body, role, m);
-    if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) onConflict();
+    if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) {
+      onConflict();
+      // The picked partner keeps its search-snapshot version; read it again so the next Link sends the current one.
+      if (r.problem.code === 'VERSION_CONFLICT') {
+        const fresh = await fetchMember(branchId, body.member_ids[1], role);
+        if (fresh.ok) setPicked(fresh.data);
+      }
+    }
     return r;
   });
 

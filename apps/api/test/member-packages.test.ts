@@ -956,6 +956,32 @@ describe('couples sale with a new partner', () => {
     await expectNothing(off.a, off.b);
   });
 
+  it('a partner from another branch is NOT_FOUND and nothing is written', async () => {
+    const { a } = await pair();
+    const other = await seedBranchIn(w.b.orgId);
+    const stranger = (await seedMemberActor(other)) as MemberPerson;
+    expectProblem(
+      await sell(a, stranger, { expected_partner_version: (await owner`select version::int as v from app.member_records where id = ${stranger.memberId}`)[0]!['v'] }),
+      404,
+      'NOT_FOUND',
+    );
+    await expectNothing(a, stranger);
+  });
+
+  it("the member's own switch off is COUPLE_MEMBER_INACTIVE and nothing is written", async () => {
+    const { a, b } = await pair();
+    await owner`update app.member_records set active = false where id = ${a.memberId}`;
+    expectProblem(await sell(a, b), 422, 'COUPLE_MEMBER_INACTIVE');
+    await expectNothing(a, b);
+  });
+
+  it('a partner whose membership expired yesterday (Asia/Jerusalem) is COUPLE_MEMBER_INACTIVE and nothing is written', async () => {
+    const { a, b } = await pair();
+    await owner`update app.member_records set membership_expires_on = '2027-01-02' where id = ${b.memberId}`;
+    expectProblem(await sell(a, b), 422, 'COUPLE_MEMBER_INACTIVE');
+    await expectNothing(a, b);
+  });
+
   it('a retired couples entry leaves A and B unlinked', async () => {
     const { a, b } = await pair();
     const [row] = await owner`
@@ -995,5 +1021,23 @@ describe('couples sale with a new partner', () => {
     expect(await count(owner`select count(*)::int as n from app.package_sales where member_id in (${a.memberId}, ${b.memberId})`)).toBe(1);
     expect(await count(owner`select count(*)::int as n from app.couples where member_a in (${a.memberId}, ${b.memberId})`)).toBe(1);
     expect(await count(owner`select count(*)::int as n from app.workout_packages where member_id in (${a.memberId}, ${b.memberId})`)).toBe(2);
+  });
+});
+
+describe('personal sale by the manager family (D323)', () => {
+  it.each(['vice_manager', 'fitness_manager', 'area_manager', 'chain_admin'] as const)('%s sells with and without first_trainer_staff_id', async (role) => {
+    const actor = await seedStaffActor(w.b, role, { write: true });
+    const untrained = await newMember();
+    const withFirst = await createPackage(actor, role, untrained.memberId, {
+      price_id: P6,
+      first_trainer_staff_id: w.trainerA.staffId,
+      expected_member_version: await versionOf(untrained.memberId),
+    });
+    expect(withFirst.status, `${role}: ${JSON.stringify(withFirst.body)}`).toBe(201);
+    expect(withFirst.body['data']['member']['assigned_trainer']['staff_id']).toBe(w.trainerA.staffId);
+
+    const trained = await newMember({ trainer: w.trainerA.staffId });
+    const without = await createPackage(actor, role, trained.memberId, { price_id: P6, expected_member_version: await versionOf(trained.memberId) });
+    expect(without.status, `${role}: ${JSON.stringify(without.body)}`).toBe(201);
   });
 });

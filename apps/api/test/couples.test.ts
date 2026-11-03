@@ -427,6 +427,16 @@ describe('unlink', () => {
     );
   });
 
+  it.each(['vice_manager', 'fitness_manager', 'area_manager', 'chain_admin'] as const)('%s unlinks too (D323)', async (role) => {
+    const actor = await seedStaffActor(w.b, role, { write: true });
+    const { couple } = await linked();
+    const res = await send('POST', actor, role, `couples/${couple['id']}/unlink`, unlinkBody(couple['version']));
+    expect(res.status, `${role}: ${JSON.stringify(res.body)}`).toBe(200);
+    const [row] = await owner`select unlinked_at, unlinked_by_staff_id::text as by from app.couples where id = ${couple['id']}`;
+    expect(row?.['unlinked_at']).not.toBeNull();
+    expect(row?.['by']).toBe(actor.staffId);
+  });
+
   it('without sessions: 200, both partners null, the couple has unlinked_at, audit and outbox written, both versions move', async () => {
     const { a, b, couple } = await linked();
     const va = await versionOf(a);

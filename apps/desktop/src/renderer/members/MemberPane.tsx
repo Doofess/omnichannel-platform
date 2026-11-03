@@ -174,7 +174,7 @@ export function MemberPane({
         ) : (
           <p className="appt-note">{t('member.noPartner')}</p>
         )}
-        {mayCouples && !member.partner && trainer ? <Button onClick={ask({ kind: 'linkPartner' })}>{t('partner.link')}</Button> : null}
+        {mayCouples && !member.partner && trainer && member.bookable ? <Button onClick={ask({ kind: 'linkPartner' })}>{t('partner.link')}</Button> : null}
         {mayCouples && !member.partner && !trainer ? <p className="appt-note">{t('partner.needTrainer')}</p> : null}
         {mayCouples && member.partner ? <Button onClick={ask({ kind: 'unlink' })}>{t('unlink.action')}</Button> : null}
       </section>

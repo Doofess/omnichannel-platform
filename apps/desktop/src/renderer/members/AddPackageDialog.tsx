@@ -5,6 +5,7 @@ import { todayLocal } from '@omni/client-core';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
+import { fetchMember } from '../appointments/api';
 import { MemberSearch } from '../appointments/MemberSearch';
 import { fetchProviders } from '../calendar/api';
 import { Banner } from '../ui/Banner';
@@ -82,7 +83,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
   const form = useRef<HTMLDivElement>(null);
 
   const trainerId = member.assigned_trainer?.staff_id ?? null;
-  const canCouples = initialKind === 'personal' && mayCouples && (member.partner !== null || trainerId !== null);
+  const canCouples = initialKind === 'personal' && mayCouples && (member.partner !== null || (trainerId !== null && member.bookable));
   // An unlinked member's couples sale names the partner to link.
   const needsPartner = kind === 'couples' && member.partner === null;
   const needsTrainer = kind === 'personal' && member.assigned_trainer === null;
@@ -119,7 +120,14 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
 
   const { submit, pending, failure, reset } = useSubmit<CreatePackageBody, CreatePackageResult>(async (body, m) => {
     const r = await createPackage(branchId, member.id, body, role, m);
-    if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) onConflict();
+    if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) {
+      onConflict();
+      // A sale that names a partner: read the partner again too, so the next press sends its current version.
+      if (r.problem.code === 'VERSION_CONFLICT' && body.partner_member_id) {
+        const fresh = await fetchMember(branchId, body.partner_member_id, role);
+        if (fresh.ok) setPartner(fresh.data);
+      }
+    }
     return r;
   });
 
