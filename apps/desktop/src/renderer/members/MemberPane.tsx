@@ -11,7 +11,6 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import type { StaffRole } from '../app/actingRole';
-import { CoupleRequestRow } from './CoupleRequestRow';
 import { MemberDialogs, type MemberAction } from './MemberDialogs';
 import { StandingSection } from './StandingSection';
 import { parseDay } from './standingText';
@@ -31,6 +30,8 @@ export function MemberPane({
   ownStaffId,
   memberId,
   noChargeCancel,
+  mayCouples,
+  maySell,
   onOpenMember,
   onOpenAppointment,
   onMember,
@@ -41,6 +42,9 @@ export function MemberPane({
   memberId: string;
   /** The acting role may cancel a workout without charge; passed to the standing-time dialogs (D311). */
   noChargeCancel?: boolean | undefined;
+  /** The acting role has `members.couples` (link, unlink, the couples chip) / `packages.sell` (a personal package), from /me role_permissions (D323). */
+  mayCouples?: boolean | undefined;
+  maySell?: boolean | undefined;
   onOpenMember: (memberId: string) => void;
   /** Opens an appointment in the calendar. */
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
@@ -82,10 +86,9 @@ export function MemberPane({
   const canSeeConsultant = role === 'receptionist' || canReassign;
   const trainer = member.assigned_trainer;
   const consultant = member.assigned_consultant;
-  const request = member.open_couple_request;
   const credits = { personal: member.credit, couples: member.couples_credit, counselling: member.counselling_credit };
   const shown = KINDS.filter((k) => credits[k] !== null);
-  const canAdd = (k: Kind) => (k === 'counselling' ? role !== 'trainer' : k === 'personal' && canReassign);
+  const canAdd = (k: Kind) => (k === 'counselling' ? role !== 'trainer' : k === 'personal' && maySell === true);
   const ask = (a: MemberAction) => () => setAction(a);
 
   const formKey = { masculine: 'account.form.masculine', feminine: 'account.form.feminine', prefer_not_to_say: 'account.form.preferNotToSay' } as const;
@@ -168,14 +171,12 @@ export function MemberPane({
               {t('member.partner', { name: member.partner.display_name })}
             </button>
           </p>
-        ) : request ? (
-          <CoupleRequestRow member={member} request={request} role={role} onAsk={setAction} />
         ) : (
           <p className="appt-note">{t('member.noPartner')}</p>
         )}
-        {canReassign && !member.partner && !request && trainer ? <Button onClick={ask({ kind: 'linkPartner' })}>{t('partner.link')}</Button> : null}
-        {canReassign && !member.partner && !request && !trainer ? <p className="appt-note">{t('partner.needTrainer')}</p> : null}
-        {canReassign && member.partner ? <Button onClick={ask({ kind: 'unlink' })}>{t('unlink.action')}</Button> : null}
+        {mayCouples && !member.partner && trainer ? <Button onClick={ask({ kind: 'linkPartner' })}>{t('partner.link')}</Button> : null}
+        {mayCouples && !member.partner && !trainer ? <p className="appt-note">{t('partner.needTrainer')}</p> : null}
+        {mayCouples && member.partner ? <Button onClick={ask({ kind: 'unlink' })}>{t('unlink.action')}</Button> : null}
       </section>
 
       <StandingSection member={member} standing={standing} onAsk={setAction} />
@@ -223,6 +224,8 @@ export function MemberPane({
         branchId={branchId}
         role={role}
         noChargeCancel={noChargeCancel}
+        mayCouples={mayCouples}
+        maySell={maySell}
         member={member}
         profileId={standing.profileId}
         standingSeries={standing.series}

@@ -16,6 +16,8 @@ export function MembersPage({
   ownStaffId,
   selectedId,
   noChargeCancel,
+  mayCouples,
+  maySell,
   onOpenAppointment,
 }: {
   branchId: string;
@@ -24,6 +26,9 @@ export function MembersPage({
   selectedId?: string | null | undefined;
   /** The acting role may cancel a workout without charge (`credits.cancel_no_charge`); without it, cancelling a series' booked sessions needs a reason (D311). */
   noChargeCancel?: boolean | undefined;
+  /** The acting role has `members.couples` / `packages.sell` (from /me role_permissions, D323). */
+  mayCouples?: boolean | undefined;
+  maySell?: boolean | undefined;
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
 }) {
   const t = useT();
@@ -50,6 +55,8 @@ export function MembersPage({
               ownStaffId={ownStaffId}
               memberId={picked}
               noChargeCancel={noChargeCancel}
+              mayCouples={mayCouples}
+              maySell={maySell}
               onOpenMember={setPicked}
               onOpenAppointment={onOpenAppointment}
               onMember={setFresh}

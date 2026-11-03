@@ -5,11 +5,14 @@ import { todayLocal } from '@omni/client-core';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
+import { MemberSearch } from '../appointments/MemberSearch';
 import { fetchProviders } from '../calendar/api';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { TextField } from '../ui/TextField';
+import { partnerBlockReason } from './LinkPartnerDialog';
 import { createPackage, priceList, type ActingRole } from './api';
 import '../appointments/appointments.css';
 
@@ -32,7 +35,9 @@ export type AddPackageDialogProps = {
   role: ActingRole;
   member: Member;
   kind: AddKind;
-  /** A VERSION_CONFLICT: reload the member so the next press sends the new version; the input stays. */
+  /** The acting role has `members.couples`: a couples sale may name a partner to link (D316, D323). */
+  mayCouples?: boolean | undefined;
+  /** A VERSION_CONFLICT or MEMBER_ALREADY_LINKED: reload the member so the next press sends the new version; the input stays. */
   onConflict: () => void;
   onDone: () => void;
   onClose: () => void;
@@ -41,7 +46,9 @@ export type AddPackageDialogProps = {
 /**
  * Sell personal/couples packages from the branch price list (plan 31); counselling keeps a count of 1 to 200
  * and an optional price per unit. Expiry defaults to one year (D161), or none. A member with a live partner can
- * get a couples package, which credits both partners (consultant or manager). A personal package for a member with no
+ * get a couples package, which credits both partners. An unlinked member with a trainer can too, when the acting role
+ * has `members.couples`: the sale names a partner of the same trainer, a centred window confirms the link (D278), and
+ * the server links the pair and records the sale in one transaction (D316). A personal package for a member with no
  * trainer needs the first trainer. A press with something missing shows a line under the field and sends nothing
  * (D238). The expiry is a date in Asia/Jerusalem, never before today.
  */
@@ -49,8 +56,9 @@ export function AddPackageDialog({ open, ...rest }: AddPackageDialogProps) {
   return open ? <AddPackageForm {...rest} /> : null;
 }
 
-function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict, onDone, onClose }: Omit<AddPackageDialogProps, 'open'>) {
-  const { t, tAbout, lang } = useLocale();
+function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples = false, onConflict, onDone, onClose }: Omit<AddPackageDialogProps, 'open'>) {
+  const locale = useLocale();
+  const { t, tAbout, lang } = locale;
   const failureText = useFailureText();
   const today = todayLocal().toString();
   const [kind, setKind] = useState<AddKind>(initialKind);
@@ -68,9 +76,15 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
   const [expiryError, setExpiryError] = useState(false);
   const [trainerError, setTrainerError] = useState(false);
   const [trainers, setTrainers] = useState<Provider[]>([]);
+  const [partner, setPartner] = useState<Member | null>(null);
+  const [partnerError, setPartnerError] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const form = useRef<HTMLDivElement>(null);
 
-  const canCouples = initialKind === 'personal' && member.partner !== null && (role === 'consultant' || role === 'manager');
+  const trainerId = member.assigned_trainer?.staff_id ?? null;
+  const canCouples = initialKind === 'personal' && mayCouples && (member.partner !== null || trainerId !== null);
+  // An unlinked member's couples sale names the partner to link.
+  const needsPartner = kind === 'couples' && member.partner === null;
   const needsTrainer = kind === 'personal' && member.assigned_trainer === null;
   const priced = kind !== 'counselling';
   const entries = prices?.filter((p) => p.kind === kind) ?? [];
@@ -105,7 +119,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
 
   const { submit, pending, failure, reset } = useSubmit<CreatePackageBody, CreatePackageResult>(async (body, m) => {
     const r = await createPackage(branchId, member.id, body, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict();
+    if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) onConflict();
     return r;
   });
 
@@ -120,7 +134,9 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
     setPriceError(priceBad);
     setExpiryError(expiryBad);
     setTrainerError(trainerBad);
-    if ((priced && !selectedPrice) || countBad || priceBad || expiryBad || trainerBad) {
+    const partnerBad = needsPartner && !partner;
+    setPartnerError(partnerBad);
+    if ((priced && !selectedPrice) || countBad || priceBad || expiryBad || trainerBad || partnerBad) {
       if (countBad) form.current?.querySelector<HTMLInputElement>('[data-field="count"]')?.focus();
       return;
     }
@@ -131,7 +147,13 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
       ...(minor !== undefined ? { price_per_workout_minor: minor } : {}),
       ...(needsTrainer && trainer ? { first_trainer_staff_id: trainer } : {}),
       expected_member_version: member.version,
+      ...(needsPartner && partner ? { partner_member_id: partner.id, expected_partner_version: partner.version } : {}),
     };
+    // A sale that links a pair asks first, in its own window (D278); only that confirmation sends it.
+    if (needsPartner && !confirming) {
+      setConfirming(true);
+      return;
+    }
     const r = await submit(body);
     if (r?.ok) onDone();
   };
@@ -139,6 +161,24 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
     reset();
     onClose();
   };
+
+  if (confirming && needsPartner && partner) {
+    return (
+      <ConfirmDialog
+        open
+        title={t('partner.link')}
+        body={t('partner.summary', { a: member.display_name, b: partner.display_name })}
+        confirmLabel={t('partner.confirm')}
+        onConfirm={() => void confirm()}
+        pending={pending}
+        failure={failure}
+        onClose={() => {
+          reset();
+          setConfirming(false);
+        }}
+      />
+    );
+  }
 
   return (
     <Dialog
@@ -174,6 +214,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
                   onClick={() => {
                     setKind(k);
                     setPriceId('');
+                    setPartnerError(false);
                   }}
                 >
                   {t(`package.kind.${k}`)}
@@ -183,6 +224,13 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, onConflict,
           </div>
         ) : null}
         {kind === 'couples' && member.partner ? <p className="appt-note">{t('packages.couplesNote', { name: member.partner.display_name })}</p> : null}
+        {needsPartner && trainerId ? (
+          <div>
+            <p className="appt-note">{t('partner.sameTrainer')}</p>
+            <MemberSearch branchId={branchId} role={role} value={partner} onChange={(m) => { setPartner(m); setPartnerError(false); }} trainerId={trainerId} disabledReason={(m) => partnerBlockReason(m, member, locale)} />
+            {partnerError ? <p className="field-error">{t('partner.choose')}</p> : null}
+          </div>
+        ) : null}
         {needsTrainer ? (
           <div>
             <p className="appt-lead">{tAbout(member.form_of_address, 'packages.firstTrainer')}</p>

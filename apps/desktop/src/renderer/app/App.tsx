@@ -64,11 +64,11 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const acting = useActingRole(roles, me.account_id);
   const role = acting.role;
   // Without role_permissions (an older API) nobody may choose to return a workout.
-  const noChargeCancel =
-    me.branches
-      .find((b) => b.branch_id === branchId)
-      ?.role_permissions?.find((r) => r.role === role)
-      ?.permissions.includes('credits.cancel_no_charge') ?? false;
+  const actingPermissions = me.branches.find((b) => b.branch_id === branchId)?.role_permissions?.find((r) => r.role === role)?.permissions;
+  const noChargeCancel = actingPermissions?.includes('credits.cancel_no_charge') ?? false;
+  // Linking couples and selling a personal package follow the role's permissions too (D323); a missing list means none.
+  const mayCouples = actingPermissions?.includes('members.couples') ?? false;
+  const maySell = actingPermissions?.includes('packages.sell') ?? false;
   // The desk belongs to receptionists and managers: acting as anything else leaves it for the calendar.
   const shown: Section = section === 'desk' && !hasDesk(role) ? 'calendar' : section;
 
@@ -128,6 +128,8 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         ownStaffId={ownStaffId}
         selectedId={memberId}
         noChargeCancel={noChargeCancel}
+        mayCouples={mayCouples}
+        maySell={maySell}
         onOpenAppointment={(a) => {
           setToOpen(a);
           setSection('calendar');

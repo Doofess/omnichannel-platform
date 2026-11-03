@@ -421,19 +421,7 @@ export const he: Record<StringKey, HeEntry> = {
   'partner.self': g('המתאמן עצמו', 'המתאמנת עצמה', 'המתאמן/ת עצמו/ה'), // about the listed member: their own form
   'partner.linked': g('כבר מקושר לזוג', 'כבר מקושרת לזוג', 'כבר מקושר/ת לזוג'), // about the listed member
   'partner.summary': 'קישור כזוג: {a} + {b}',
-  'partner.confirm': 'שליחת בקשת קישור',
-  'partner.window': 'שני בני הזוג צריכים לאשר באפליקציה או בקבלה בתוך 7 ימים.',
-  'feedback.linkRequested': 'בקשת הקישור נשלחה',
-  'partner.pending': 'ממתין לאישור',
-  'partner.sideState': '{name}: {state}',
-  'partner.answered': g('אישר', 'אישרה', 'אישר/ה'), // about a member of the request
-  'partner.waiting': g('ממתין', 'ממתינה', 'ממתין/ה'), // about a member of the request
-  'partner.expiresOn': 'ניתן לאשר עד {date}.',
-  'partner.withdraw': 'ביטול הבקשה',
-  'partner.deskConfirm': 'אישור בקבלה: {name}',
-  'partner.deskDecline': 'דחייה בקבלה: {name}',
-  'feedback.linkWithdrawn': 'הבקשה בוטלה',
-  'feedback.deskAnswered': 'התשובה נרשמה',
+  'partner.confirm': 'קישור',
   'couple.card.title': 'בקשת קישור לאימוני זוגות', // fixed value
   'couple.card.body': 'הצוות ביקש לקשר אותך עם {name} לאימוני זוגות.', // fixed value
   'couple.card.expires': 'ניתן לענות עד {date}.',
