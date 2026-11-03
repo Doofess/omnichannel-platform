@@ -22,7 +22,7 @@
 - D332-D335, the user's answers of 2026-11-03, already inserted in `docs/DECISIONS.md` on this branch.
 
 **Rulings this plan makes** (Claude, not user-confirmed; Task 1 records them under "Plan 36 rulings"):
-1. **Idle sign-out minutes (D252 "only a manager").** The setting is per PC, not per branch. Anyone holding a manager-family role at any branch may change it: `holdsManagerFamily(me)`, used by `AccountPage.tsx` and again in `main/settings.ts`. Cost if wrong: one helper to narrow back to the branch manager.
+1. **Idle sign-out minutes (D252 "only a manager"). The user confirmed this on 2026-11-03 (D336).** The setting is per PC, not per branch. Anyone holding a manager-family role at any branch may change it: `holdsManagerFamily(me)`, used by `AccountPage.tsx` and again in `main/settings.ts`. Cost if wrong: one helper to narrow back to the branch manager.
 2. **Staff-card management stays on the manager family.** `BranchPage.tsx:38` uses `isManagerFamily(role)`, because the server (`cards.ts`, `load.ts`) keys cards on the family and no permission exists. The guard test allows it as a mirror of a server rule. Cost if wrong: a new permission later.
 3. **Consultant-meeting handling mirrors the server.** `handlesConsultants = role === 'consultant' || has('appointments.manage_consultant_meetings')`, exactly as `mayHandleConsultants` in `apps/api/src/auth/permissions.ts`. No new permission.
 4. **No fallback for a missing `role_permissions`.** An older API without the list gives every power false, as in plans 34 and 35. Cost if wrong: a stale API hides controls until it is updated.
