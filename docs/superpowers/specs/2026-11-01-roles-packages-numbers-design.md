@@ -10,11 +10,13 @@ Date: 2026-11-01. Status: design for plans 29-35. Decisions: D286-D304 (`docs/DE
 | 30 | Roles and permissions (D288-D290, D297, D304), staff serial numbers (D287), staff administration API (D137, D298), client ID numbers (D286) | db, api, contract, domain; Android and desktop keep working |
 | 31 | Price list (D294), sales (D300, D302), free-workout grants (D303), purchase history and monthly totals (D295) | db, api, contract |
 | 32 | Credit requests and approvals (D291, D292, D299, D301, D303); the zero-credit override is removed | db, api, contract, worker |
-| 33 | The member importer (D121, D140, D227, D302) | ops script, db |
-| 34 | Android screens for plans 30-32 | apps/android |
-| 35 | Windows app screens for plans 30-32 | apps/desktop |
+| 33 | Couples direct link (D315-D324); the member importer (D121, D140, D227, D302) has no plan number until it is scheduled (D325) | db, api, contract, worker, apps/android, apps/desktop |
+| 34 | Credit requests and free workouts on both apps (D325-D327) | api, apps/android, apps/desktop |
+| 35 | Purchase history, monthly totals and price-list editing on both apps (D325) | apps/android, apps/desktop |
+| 36 | Staff management and the remaining role-literal gates on both apps (D325) | apps/android, apps/desktop |
+| 37 | The native Android branch tab (D325) | apps/android |
 
-The native Android branch tab, which was going to be plan 29, becomes plan 36. Every server plan must leave the Android and desktop apps building and passing their tests on `main`. When a contract field goes away (`credit_override`, `count` for priced packages), that plan updates their call sites in the same plan. The screens themselves come in plans 34 and 35.
+The native Android branch tab, which was going to be plan 29, becomes plan 37 (D325). Every server plan must leave the Android and desktop apps building and passing their tests on `main`. When a contract field goes away (`credit_override`, `count` for priced packages), that plan updates their call sites in the same plan. The screens themselves come in plans 34-36, split by feature across both apps (D325).
 
 ## 2. Roles
 

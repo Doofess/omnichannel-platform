@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 177671,
-      "sha256": "65bff0e3b8fad459b6de162e82119d1e94478af64c6766b9ea0652f0c3e4947a"
+      "bytes": 178661,
+      "sha256": "93d11c2acd435db8ab3eb71020d08abeaba7cd936e70b8b559c7543c10655d53"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1760,8 +1760,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md",
-      "bytes": 26154,
-      "sha256": "05ab40848cc68acae0ffd57752c58ee1ed63b1668d422e2be6637aaeebc19426"
+      "bytes": 26592,
+      "sha256": "2d0cd6eb693d4b2988280d337b7571f2e79d90c79665ec3ec6de266d5f2b1e12"
     },
     {
       "path": "docs/superpowers/plans/2026-11-02-package-sales.md",
