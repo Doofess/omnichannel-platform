@@ -53,4 +53,29 @@ class ActingContextTest {
         assertNull(ctx.ownName())
         assertEquals("a missing card is remembered too", 1, fake.requestsTo("GET", cardPath).size)
     }
+
+    // Credit requests (plan 34): the own staff id and the request powers come straight from /me.
+    @Test fun `the staff id comes from me`() {
+        val withStaff = me.copy(branches = me.branches.map { it.copy(staff_id = "s9") })
+        assertEquals("s9", ActingContext(fake.api, "b1", ActingRole.manager, withStaff).staffId)
+        assertNull("another branch has none", ActingContext(fake.api, "other", ActingRole.manager, withStaff).staffId)
+        assertNull(context(ActingRole.manager).staffId)
+    }
+
+    @Test fun `a vice manager has decide free workout and not decide no charge`() {
+        val vice = dev.omni.pilot.requests.RequestFixtures.me(
+            ActingRole.vice_manager, "s2", "requests.decide_free_workout", "credits.grant_free_workout", "credits.request_no_charge",
+        )
+        val powers = ActingContext(fake.api, "b1", ActingRole.vice_manager, vice).powers
+        assertEquals(true, powers.decideFree)
+        assertEquals(false, powers.decideNoCharge)
+        assertEquals(true, powers.giveFree)
+        assertEquals(true, powers.requestNoCharge)
+    }
+
+    @Test fun `a missing role_permissions list gives no request power`() {
+        val powers = context(ActingRole.manager).powers
+        assertEquals(dev.omni.pilot.requests.RequestPowers(false, false, false, false, false, false), powers)
+        assertEquals(false, powers.sees)
+    }
 }

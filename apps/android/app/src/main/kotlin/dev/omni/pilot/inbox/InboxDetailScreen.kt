@@ -27,7 +27,8 @@ import kotlinx.coroutines.launch
 /**
  * One notification. An appointment target shows a button that runs [onOpenAppointment] with its id (tag `inbox-open`);
  * a member's couple notice shows `inbox-open-home` ([onOpenHome]); staff get `inbox-open-member` for a member or couple
- * notice ([onOpenMember] with the member id; a failed couple read does nothing).
+ * notice ([onOpenMember] with the member id; a failed couple read does nothing); staff get `inbox-open-request` for a
+ * credit request notice ([onOpenRequest] with the request id, D327).
  */
 @Composable
 fun InboxDetailScreen(
@@ -37,6 +38,7 @@ fun InboxDetailScreen(
     onOpenMember: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenAppointment: (String) -> Unit = {},
+    onOpenRequest: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
@@ -71,6 +73,9 @@ fun InboxDetailScreen(
                         onClick = { scope.launch { vm.memberTarget()?.let(onOpenMember) } },
                         modifier = Modifier.testTag("inbox-open-member"),
                     )
+                }
+                if (!vm.isMember && kind == "credit_request") {
+                    OmniButton(str(K.REQUESTS_OPEN), onClick = { onOpenRequest(n.target.id) }, modifier = Modifier.testTag("inbox-open-request"))
                 }
             }
         }

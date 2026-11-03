@@ -67,6 +67,7 @@ import dev.omni.pilot.members.LinkPartnerScreen
 import dev.omni.pilot.members.MemberPageScreen
 import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.members.SeriesFormScreen
+import dev.omni.pilot.requests.RequestScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
@@ -100,6 +101,9 @@ private fun Tab.icon(): ImageVector = when (this) {
 }
 
 private const val INBOX_DETAIL = "inbox/{id}"
+
+// A credit request opened from Home, from its inbox notice or from a push (D327). It belongs to the Home tab.
+const val REQUEST_DETAIL = "request/{id}"
 
 // The Account tab's page.
 const val COLOURS = "account/colours"
@@ -181,6 +185,12 @@ private fun NavController.openTab(tab: Tab) = navigate(tab.key) {
     restoreState = true
 }
 
+/** Switches to the Home tab and opens one credit request on top of it. */
+fun NavController.openRequest(id: String) {
+    openTab(Tab.Home)
+    navigate("request/${android.net.Uri.encode(id)}")
+}
+
 /** Switches to the Appointments tab and opens one appointment on top of it. */
 fun NavController.openAppointment(id: String) {
     openTab(Tab.Appointments)
@@ -249,8 +259,8 @@ fun bookRoute(day: LocalDate, start: String?, provider: String): String =
 fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: AppServices, modifier: Modifier = Modifier) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
-    // The inbox detail belongs to the Inbox tab.
-    val current = entry?.destination?.route?.substringBefore('/')
+    // The inbox detail belongs to the Inbox tab; a request page belongs to Home.
+    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request") Tab.Home.key else it }
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
@@ -291,6 +301,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 t,
                 markRead = { id -> services.api.markNotificationRead(services.pilotBranchId, role, id, Mutation(newIdempotencyKey())) },
                 openAppointment = { id -> nav.openAppointment(id) },
+                openRequest = { id -> nav.openRequest(id) },
                 openInbox = { id ->
                     nav.openTab(Tab.Inbox)
                     nav.navigate("inbox/${android.net.Uri.encode(id)}")
@@ -339,7 +350,8 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         tab == Tab.Home && role != null -> {
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) })
+                            val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, requests = requests, scope = services.scope)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -477,6 +489,16 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     }
                 }
             }
+            composable(REQUEST_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("id")
+                // Staff-only: a member holds no request power, so the page shows nothing (and reads nothing) under that role.
+                if (role != null && role != ActingRole.member && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry): it never carries an old row.
+                    val vm = backStack.retainedModel(services, "Home:requestDetail:${role.wire}:${backStack.id}") { services.requestDetail(acting, id) }
+                    RequestScreen(vm, services.scope, onBack = { nav.popResumed() }, now = { java.time.Instant.ofEpochMilli(services.clock()) })
+                }
+            }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 if (role != null && id != null) {
@@ -490,6 +512,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     InboxDetailScreen(vm, onBack = { nav.popResumed() }, onOpenAppointment = { appt -> nav.openAppointment(appt) },
                         onOpenHome = { nav.openTab(Tab.Home) },
                         onOpenMember = { m -> nav.openMember(m) },
+                        onOpenRequest = { r -> nav.openRequest(r) },
                     )
                 }
             }

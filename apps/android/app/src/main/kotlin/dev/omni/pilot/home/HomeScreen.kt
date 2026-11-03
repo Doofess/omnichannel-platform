@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
@@ -31,6 +32,8 @@ import dev.omni.pilot.appointments.typeName
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.calendar.dateText
 import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.requests.RequestsModel
+import dev.omni.pilot.requests.RequestsSection
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
@@ -40,28 +43,43 @@ import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.CoroutineScope
 
 /**
- * Home: the next appointment as a card that runs [onOpen] with its id, or a line saying there is none. A role with no
- * such card (receptionist, manager) keeps the "coming soon" line. Tags: `home`, `next-appointment`, `home-empty`, `home-error`.
+ * Home: the next appointment as a card that runs [onOpen] with its id, or a line saying there is none. A role that decides or
+ * files credit requests also gets the requests section from [requests] (D327), whether or not it has a next card; [scope] is
+ * the app scope its decisions are written on. A role with neither keeps the "coming soon" line.
+ * Tags: `home`, `next-appointment`, `home-empty`, `home-error`, and the section's own (`requests-section`).
  */
 @Composable
-fun HomeScreen(vm: HomeViewModel, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    vm: HomeViewModel,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    requests: RequestsModel? = null,
+    scope: CoroutineScope = rememberCoroutineScope(),
+) {
     val state by vm.state.collectAsState()
     val ctx = LocalStrings.current
+    val showsRequests = requests?.sees == true
     LaunchedEffect(vm) { vm.refresh() }
     LaunchedEffect(vm) { vm.watch() }
+    LaunchedEffect(requests) { requests?.refresh() }
+    LaunchedEffect(requests) { requests?.watch() }
     Screen(title = str(K.TABS_HOME), modifier = modifier.testTag("home")) {
-        if (!vm.showsNext) {
+        if (!vm.showsNext && !showsRequests) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
-        state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("home-error")) }
-        val next = state.next
-        when {
-            next != null -> NextAppointmentCard(next, vm, onOpen)
-            state.loaded -> MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("home-empty"))
+        if (vm.showsNext) {
+            state.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("home-error")) }
+            val next = state.next
+            when {
+                next != null -> NextAppointmentCard(next, vm, onOpen)
+                state.loaded -> MutedText(str(K.APPOINTMENTS_EMPTY_UPCOMING), Modifier.testTag("home-empty"))
+            }
         }
+        if (requests != null && showsRequests) RequestsSection(requests, scope)
     }
 }
 

@@ -202,4 +202,39 @@ class MemberEndpointsTest {
         assertTrue(row.state != StandingSeriesState.ACTIVE)
         assertEquals("deferred", row.occurrences!!.single().outcome.value)
     }
+
+    @Test fun `credit request calls use their seven routes`() = runBlocking {
+        val base = "/branches/$branch/credit-requests"
+        val row = """{"id":"r1","kind":"free_workout","state":"open","member":{"member_id":"m1","display_name":"Dana"},"partner":null,"workout_kind":"personal","appointment":null,"reason":"x","requested_by":{"staff_id":"s1","display_name":"Noa"},"requested_role":"trainer","decided_by":null,"decision_note":null,"created_at":"2026-11-01T08:00:00Z","decided_at":null,"sale_id":null,"version":1}"""
+        fun env(data: String) = Answer.Reply(200, """{"data":$data,"request_id":"r"}""")
+        fake.on("GET", base, env("""{"requests":[$row]}"""))
+        fake.on("GET", "$base/r1", env(row))
+        fake.on("POST", "$base/r1/approve", env(row))
+        fake.on("POST", "$base/r1/reject", env(row))
+        fake.on("POST", "$base/r1/withdraw", env(row))
+        fake.on("POST", "/branches/$branch/members/m1/free-workout-requests", Answer.Reply(201, """{"data":$row,"request_id":"r"}"""))
+        fake.on("POST", "/branches/$branch/members/m1/free-workouts", env("""{"member":${memberJson("m1")}}"""))
+
+        assertEquals("r1", fake.api.creditRequests(branch, ActingRole.manager).single().id)
+        assertEquals("state=open", fake.requestsTo("GET", base).single().query)
+        fake.api.creditRequests(branch, ActingRole.manager, "approved")
+        assertEquals("state=approved", fake.requestsTo("GET", base)[1].query)
+        assertEquals("manager", fake.requestsTo("GET", base)[0].headers["x-acting-role"])
+        assertEquals(1, fake.api.creditRequest(branch, ActingRole.manager, "r1").version)
+        fake.api.approveCreditRequest(branch, ActingRole.manager, "r1", dev.omni.pilot.api.model.ApproveCreditRequestBody(note = "ok", expected_version = 1, expires_on = "2026-12-01"), key)
+        fake.api.rejectCreditRequest(branch, ActingRole.manager, "r1", dev.omni.pilot.api.model.RejectCreditRequestBody(expected_version = 1), key)
+        fake.api.withdrawCreditRequest(branch, ActingRole.trainer, "r1", dev.omni.pilot.api.model.WithdrawCreditRequestBody(expected_version = 1), key)
+        fake.api.requestFreeWorkout(branch, ActingRole.trainer, "m1", dev.omni.pilot.api.model.FreeWorkoutRequestBody(dev.omni.pilot.api.model.FreeWorkoutKind.personal, "birthday"), key)
+        val given = fake.api.giveFreeWorkout(branch, ActingRole.manager, "m1", dev.omni.pilot.api.model.FreeWorkoutBody(dev.omni.pilot.api.model.FreeWorkoutKind.couples, "gift", null, 4), key)
+        assertEquals("m1", given.member.id)
+        val approve = Json.parseToJsonElement(fake.requestsTo("POST", "$base/r1/approve").single().body).jsonObject
+        assertEquals("2026-12-01", approve["expires_on"]!!.jsonPrimitive.content)
+        assertEquals("1", approve["expected_version"]!!.jsonPrimitive.content)
+        val give = Json.parseToJsonElement(fake.requestsTo("POST", "/branches/$branch/members/m1/free-workouts").single().body).jsonObject
+        assertEquals("couples", give["kind"]!!.jsonPrimitive.content)
+        assertEquals("4", give["expected_member_version"]!!.jsonPrimitive.content)
+        assertEquals(1, fake.requestsTo("POST", "$base/r1/reject").size)
+        assertEquals("trainer", fake.requestsTo("POST", "$base/r1/withdraw").single().headers["x-acting-role"])
+        assertEquals(1, fake.requestsTo("POST", "/branches/$branch/members/m1/free-workout-requests").size)
+    }
 }

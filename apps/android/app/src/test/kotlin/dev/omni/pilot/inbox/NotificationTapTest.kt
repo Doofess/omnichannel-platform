@@ -39,9 +39,9 @@ class NotificationTapTest {
 
     private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
-    private fun services(): AppServices {
+    private fun services(staff: List<String> = emptyList()): AppServices {
         val e = TestEnv(SessionStatus.Authenticated("u1")).also { env = it }
-        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1")))
+        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = "m1", staff = staff)))
         e.fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         return AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
@@ -68,6 +68,7 @@ class NotificationTapTest {
             NotificationTap("n1", "b1", "appointment", "a1"),
             markRead = { calls += "read:$it" },
             openAppointment = { calls += "appointment:$it" },
+            openRequest = { calls += "request:$it" },
             openInbox = { calls += "inbox:$it" },
         )
         assertEquals(listOf("read:n1", "appointment:a1"), calls)
@@ -77,7 +78,7 @@ class NotificationTapTest {
         val calls = mutableListOf<String>()
         val taps = listOf(NotificationTap("n1", "b1", "member", "m1"), NotificationTap("n1", "b1"), NotificationTap("n1", "b1", "appointment", null))
         for (tap in taps) {
-            routeTap(tap, markRead = { calls += "read:$it" }, openAppointment = { calls += "appointment:$it" }, openInbox = { calls += "inbox:$it" })
+            routeTap(tap, markRead = { calls += "read:$it" }, openAppointment = { calls += "appointment:$it" }, openRequest = { calls += "request:$it" }, openInbox = { calls += "inbox:$it" })
         }
         assertEquals(listOf("inbox:n1", "inbox:n1", "inbox:n1"), calls)
     }
@@ -88,6 +89,7 @@ class NotificationTapTest {
             NotificationTap("n1", "b1", "appointment", "a1"),
             markRead = { error("offline") },
             openAppointment = { calls += "appointment:$it" },
+            openRequest = { calls += "request:$it" },
             openInbox = { calls += "inbox:$it" },
         )
         assertEquals(listOf("appointment:a1"), calls)
@@ -129,5 +131,59 @@ class NotificationTapTest {
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("appt-gone") }
         assertEquals(1, fake.requestsTo("POST", read1).size)
+    }
+
+    @Test fun `a request push marks the notification read and opens the request, not the inbox`() = runBlocking {
+        val calls = mutableListOf<String>()
+        routeTap(
+            NotificationTap("n1", "b1", "credit_request", "r1"),
+            markRead = { calls += "read:$it" },
+            openAppointment = { calls += "appointment:$it" },
+            openRequest = { calls += "request:$it" },
+            openInbox = { calls += "inbox:$it" },
+        )
+        assertEquals(listOf("read:n1", "request:r1"), calls)
+    }
+
+    @Test fun `a read that fails still opens the request`() = runBlocking {
+        val calls = mutableListOf<String>()
+        routeTap(
+            NotificationTap("n1", "b1", "credit_request", "r1"),
+            markRead = { error("offline") },
+            openAppointment = { calls += "appointment:$it" },
+            openRequest = { calls += "request:$it" },
+            openInbox = { calls += "inbox:$it" },
+        )
+        assertEquals(listOf("request:r1"), calls)
+    }
+
+    @Test fun `a request push without a target id falls back to the inbox item`() = runBlocking {
+        val calls = mutableListOf<String>()
+        for (blank in listOf(null, " ")) {
+            routeTap(
+                NotificationTap("n1", "b1", "credit_request", blank),
+                markRead = { calls += "read:$it" },
+                openAppointment = { calls += "appointment:$it" },
+                openRequest = { calls += "request:$it" },
+                openInbox = { calls += "inbox:$it" },
+            )
+        }
+        assertEquals(listOf("inbox:n1", "inbox:n1"), calls)
+        assertEquals("r1", NotificationTap("n1", "b1", "credit_request", "r1").requestId)
+        assertNull(NotificationTap("n1", "b1", "appointment", "a1").requestId)
+    }
+
+    @Test fun `a cold-start request tap marks the notification read and opens the request for staff`() {
+        val s = services(staff = listOf("manager"))
+        val fake = env!!.fake
+        fake.on("POST", read1, Answer.ok("""{"id":"n1","read_at":"2026-10-29T10:05:00Z"}"""))
+        fake.on("GET", "/branches/b1/credit-requests/r1", Answer.ok(dev.omni.pilot.requests.RequestFixtures.json(id = "r1", state = "approved", decidedBy = "Maya")))
+        s.pendingTap.value = NotificationTap("n1", "b1", "credit_request", "r1")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { exists("request-screen") && exists("request-card") }
+        assertEquals(null, s.pendingTap.value)
+        val routes = fake.routes
+        assertTrue(routes.indexOf("POST $read1") in 0 until routes.indexOf("GET /branches/b1/credit-requests/r1"))
+        assertEquals(0, fake.requestsTo("GET", "/branches/b1/me/notifications/n1").size)
     }
 }
