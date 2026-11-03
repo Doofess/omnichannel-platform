@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 23231,
-      "sha256": "1edbbd961b216a3b163f99ffe04800206ec8a0ac497d92b9b47c9faafe1605e2"
+      "bytes": 23556,
+      "sha256": "5c693f9a9ef6aecb2b9bed7e7cb82e950b6712450575d7668b0510442c1b7163"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 178661,
-      "sha256": "93d11c2acd435db8ab3eb71020d08abeaba7cd936e70b8b559c7543c10655d53"
+      "bytes": 181391,
+      "sha256": "3acca1f5ceb80b18e9d169ab366e57a18c1e7b8c3383965f03bf747fd6bc828a"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 46329,
-      "sha256": "0d919843b75760da018075aac0448d4475df60238f231d7a095eb5561cd85d0e"
+      "bytes": 49193,
+      "sha256": "940df21c6d145faac762d1ceaaa071655002a8f2495396e24ccb717a05ca62f7"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 236773,
-      "sha256": "243826b6a926caf9abf7d3c00a2393eb1aa29d7cf14518d77833cdb6b359aa2c"
+      "bytes": 237448,
+      "sha256": "17b25d08b2b302b3a5ccffb904ac67d6ea38757e4bd044ac44082c95696bee82"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -755,13 +755,13 @@
     },
     {
       "path": "docs/STAFF_MEMBER_FLOWS.md",
-      "bytes": 19671,
-      "sha256": "a6c7323ec779885f495d3cdad8300505130826add4b0c7052ca1328362b10007"
+      "bytes": 20025,
+      "sha256": "7ade3f098ba41c0ac023f3662d4219bdd339799b70d21d8dabbd6d59a568b886"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 52011,
-      "sha256": "569fc9676c356b69dc86834997e3e378d4fd9d969d2d649fc39f005dfbebb073"
+      "bytes": 52907,
+      "sha256": "e63f00d57514073b0806260e72cb05f53fa70ee69b6ca8a627334279b2e8ad39"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 237691,
-      "sha256": "ce2162f31faece51729be28f17975072d2a636d55b4a938a47cd6aa287da705b"
+      "bytes": 245936,
+      "sha256": "b0e9f8b82d705e2e957a02f8213b3172e8d0692f12b3a412e075948d9c131572"
     },
     {
       "path": "FILE_MANIFEST.json",
