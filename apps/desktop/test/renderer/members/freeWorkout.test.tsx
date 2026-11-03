@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member } from '@omni/api-contract';
@@ -42,7 +43,7 @@ function mount(role: Role, permissions: string[], over: () => Partial<Member> = 
   });
   const host = render(
     <Providers me={en}>
-      <MembersPage branchId="b1" role={role} ownStaffId="S1" selectedId="M1" powers={requestPowers(permissions)} />
+      <MembersPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId="S1" selectedId="M1" powers={requestPowers(permissions)} />
     </Providers>,
   );
   return { host, call };

@@ -7,6 +7,7 @@ import { BranchPage } from '../../../src/renderer/branch/BranchPage';
 import { clearImageCache } from '../../../src/renderer/ui/imageCache';
 import { en } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
+import { powersOf } from '../powers';
 import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 
 beforeEach(() => {
@@ -99,7 +100,7 @@ function mount(role: StaffRole, o: Mount = {}) {
   (window as unknown as { desktop: Record<string, unknown> }).desktop.media = { image };
   const host = render(
     <Providers me={en}>
-      <BranchPage branchId="b1" role={role} />
+      <BranchPage branchId="b1" role={role} staff={powersOf(role)} />
     </Providers>,
   );
   return { host, call, image };
@@ -194,6 +195,24 @@ describe('branch section', () => {
     await flush();
     expect(t.host.querySelector('[data-testid="staff-card"]')?.textContent).toContain('About S2');
     expect(buttonByText(t.host, 'Edit card')).toBeNull();
+  });
+
+  it('edit buttons follow branch.hours_and_info; the card manager follows the manager family (D335)', async () => {
+    for (const [role, edit] of [
+      ['vice_manager', true],
+      ['area_manager', true],
+      ['chain_admin', true],
+      ['fitness_manager', false],
+      ['receptionist', false],
+    ] as const) {
+      const m = mount(role);
+      await flush();
+      expect(buttonByText(m.host, 'Edit branch page') !== null, `${role} edit`).toBe(edit);
+      await click(row(m.host, 'S2'));
+      await flush();
+      expect(buttonByText(m.host, 'Manage visibility') !== null, `${role} visibility`).toBe(role !== 'receptionist');
+      cleanup();
+    }
   });
 
   it('an expired gallery image reloads the branch once', async () => {

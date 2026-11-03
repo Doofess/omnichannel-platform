@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { powersOf } from '../powers';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,6 +89,7 @@ function mount(role: Role, permissions: string[], handlers: Record<string, Handl
         <MembersPage
           branchId="b1"
           role={role}
+          staff={powersOf(role)}
           ownStaffId="S1"
           selectedId="M1"
           sales={salesPowers(permissions)}

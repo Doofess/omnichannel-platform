@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { rolesAt } from '@omni/client-core/roles';
+import { holdsManagerFamily } from '@omni/client-core/staff';
 import type { Me } from '@omni/api-contract';
 import type { BridgeResult } from '../shared/bridge';
 import { problemResult } from './api-bridge';
@@ -45,8 +45,7 @@ export function createSettings(
       if (!isValidIdleMinutes(minutes)) return problemResult(400, 'INVALID_REQUEST');
       const me = await getMe();
       if (!me.ok) return me;
-      const isManager = me.data.branches.some((b) => rolesAt(me.data, b.branch_id).includes('manager'));
-      if (!isManager) return problemResult(403, 'FORBIDDEN');
+      if (!holdsManagerFamily(me.data)) return problemResult(403, 'FORBIDDEN');
       mkdirSync(dir, { recursive: true });
       const temp = `${path}.tmp`;
       writeFileSync(temp, JSON.stringify({ idleMinutes: minutes }));

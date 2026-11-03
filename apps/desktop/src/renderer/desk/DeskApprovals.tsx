@@ -20,7 +20,8 @@ type Choice = { item: DeskRequestItem; kind: 'approve' | 'decline' };
 export function DeskApprovals({ branchId, role }: { branchId: string; role: StaffRole }) {
   const { t, lang } = useLocale();
   const failureText = useFailureText();
-  const actingRole = role === 'manager' ? 'manager' : 'receptionist';
+  // The acting role goes on as it is: the desk opens to every role with members.desk_verify, and the server checks that header against /me (D335).
+  const actingRole = role;
   const [items, setItems] = useState<DeskRequestItem[] | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
@@ -114,7 +115,7 @@ function DecisionDialog({
   onClose,
 }: {
   branchId: string;
-  role: 'manager' | 'receptionist';
+  role: StaffRole;
   choice: Choice;
   name: string;
   reload: () => Promise<void>;

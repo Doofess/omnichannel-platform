@@ -1,3 +1,4 @@
+import type { StaffPowers } from '@omni/client-core/staff';
 import { useState } from 'react';
 import type { Appointment } from '@omni/api-contract';
 import type { StaffRole } from '../app/actingRole';
@@ -14,11 +15,13 @@ import './desk.css';
 export function DeskPage({
   branchId,
   role,
+  staff,
   ownStaffId,
   onOpenAppointment,
 }: {
   branchId: string;
   role: StaffRole;
+  staff: StaffPowers;
   ownStaffId?: string | undefined;
   onOpenAppointment: (a: Appointment) => void;
 }) {
@@ -43,6 +46,7 @@ export function DeskPage({
           open
           branchId={branchId}
           role={role}
+          staff={staff}
           ownStaffId={ownStaffId}
           onBooked={(a) => {
             setBooking(false);

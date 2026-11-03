@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Appointment, Member } from '@omni/api-contract';
@@ -28,7 +29,7 @@ function mount(role: 'trainer' | 'manager' | 'receptionist' | 'consultant', hand
   });
   const host = render(
     <Providers me={en}>
-      <MembersPage branchId="b1" role={role} ownStaffId="S1" {...props} />
+      <MembersPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId="S1" {...props} />
     </Providers>,
   );
   return { host, call };
@@ -235,7 +236,7 @@ describe('detail pane links to the member page', () => {
     const host = render(
       <Providers me={en}>
         <OpenMemberContext.Provider value={open}>
-          <DetailPane appt={appt('2026-10-26T07:00:00Z', '2026-10-26T08:00:00Z', { id: 'A1', member: { id: 'M1', display_name: 'Dana Levi' } })} branchId="b1" role="manager" onClose={() => {}} />
+          <DetailPane appt={appt('2026-10-26T07:00:00Z', '2026-10-26T08:00:00Z', { id: 'A1', member: { id: 'M1', display_name: 'Dana Levi' } })} branchId="b1" role="manager" staff={powersOf("manager")} onClose={() => {}} />
         </OpenMemberContext.Provider>
       </Providers>,
     );

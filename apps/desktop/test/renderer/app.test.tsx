@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import { dana, installAuth, okResult } from './auth/fakeAuth';
 import { appt, installApi } from './calendar/fakeApi';
+import { rolePermissions } from './powers';
 import { cleanup, click, flush, pasteInto, render, setNavigatorLanguage, stubMatchMedia } from './helpers';
 
 beforeEach(() => {
@@ -96,7 +97,7 @@ describe('signed-in window', () => {
   it('the desk follows the acting role and leaves for the calendar when the role no longer has it', async () => {
     localStorage.clear(); // the previous test chose trainer for this account
     const roles = ['trainer', 'receptionist'];
-    const { host, call } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1' }] });
+    const { host, call } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: roles, staff_id: 's1', role_permissions: rolePermissions(['trainer', 'receptionist']) }] });
     (window as unknown as { desktop: Record<string, unknown> }).desktop.settings = {
       idleMinutes: vi.fn().mockResolvedValue(okResult(15)),
       setIdleMinutes: vi.fn(),
@@ -118,7 +119,7 @@ describe('signed-in window', () => {
 
   it('a row of the desk list opens the calendar on that appointment', async () => {
     localStorage.clear();
-    const { host } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['receptionist'], staff_id: 's1' }] });
+    const { host } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['receptionist'], staff_id: 's1', role_permissions: rolePermissions(['receptionist']) }] });
     const a = appt(new Date().toISOString(), new Date(Date.now() + 3_600_000).toISOString());
     const w = (window as unknown as { desktop: { api: { call: (...x: unknown[]) => unknown } } }).desktop.api;
     const base = w.call;
@@ -133,5 +134,27 @@ describe('signed-in window', () => {
     expect(host.querySelector('[aria-current="page"]')?.textContent).toContain('Calendar');
     expect(host.querySelector('.desk')).toBeNull();
     expect(host.querySelector('.detail, [data-detail-pane], aside.cal-detail, .cal-body > :last-child')?.textContent).toContain(a.member.display_name);
+  });
+
+  it.each([
+    ['vice_manager', true],
+    ['manager', true],
+    ['receptionist', true],
+    ['fitness_manager', false],
+    ['trainer', false],
+  ] as const)('the desk shows for %s: %s (members.desk_verify), and no Staff entry yet', async (role, desk) => {
+    localStorage.clear();
+    const { host } = await signedInApp({
+      branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: [role], staff_id: 's1', role_permissions: rolePermissions([role]) }],
+    });
+    const labels = [...host.querySelectorAll('nav button')].map((b) => b.textContent ?? '');
+    expect(labels.some((l) => l.includes('Home'))).toBe(desk);
+    expect(labels.some((l) => l.includes('Staff'))).toBe(false);
+  });
+
+  it('without role_permissions (an older API) nobody gets the desk, as for requests and sales', async () => {
+    localStorage.clear();
+    const { host } = await signedInApp({ branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: ['manager'], staff_id: 's1' }] });
+    expect([...host.querySelectorAll('nav button')].some((b) => b.textContent?.includes('Home'))).toBe(false);
   });
 });

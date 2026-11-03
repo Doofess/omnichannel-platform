@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { powersOf } from '../powers';
 import type { BranchInfo, Certificate, MediaRef, StaffCard } from '@omni/api-contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
@@ -105,6 +106,7 @@ function mountDialog(certificate: Certificate, media: Record<string, unknown>, o
         action={{ kind: 'certificate', staffId: 'S1', certificate }}
         branchId="b1"
         role="receptionist"
+        staff={powersOf("receptionist")}
         info={info}
         card={card([certificate])}
         reload={reload}
@@ -232,7 +234,7 @@ describe('certificate viewer', () => {
     };
     const host = render(
       <Providers me={en}>
-        <BranchPage branchId="b1" role="receptionist" />
+        <BranchPage branchId="b1" role="receptionist" staff={powersOf("receptionist")} />
       </Providers>,
     );
     await flush();
@@ -257,7 +259,7 @@ describe('certificate viewer', () => {
     w.desktop.media = { image: vi.fn(async () => ({ ok: true, data: 'data:image/jpeg;base64,AAA' })), file: vi.fn() };
     const host = render(
       <Providers me={en}>
-        <BranchPage branchId="b1" role="receptionist" />
+        <BranchPage branchId="b1" role="receptionist" staff={powersOf("receptionist")} />
       </Providers>,
     );
     await flush();

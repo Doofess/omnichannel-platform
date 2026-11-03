@@ -1,3 +1,4 @@
+import type { StaffPowers } from '@omni/client-core/staff';
 import { useEffect, useRef, useState } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
 import { formatRange, localDate } from '@omni/client-core';
@@ -30,6 +31,7 @@ const KINDS: readonly Kind[] = ['personal', 'couples', 'counselling'];
 export function MemberPane({
   branchId,
   role,
+  staff,
   ownStaffId,
   memberId,
   noChargeCancel,
@@ -43,6 +45,8 @@ export function MemberPane({
 }: {
   branchId: string;
   role: StaffRole;
+  /** The acting role's staff powers (D335), for the booking dialog. */
+  staff: StaffPowers;
   ownStaffId?: string | null | undefined;
   memberId: string;
   /** The acting role may cancel a workout without charge; passed to the standing-time dialogs (D311). */
@@ -225,6 +229,7 @@ export function MemberPane({
           open
           branchId={branchId}
           role={role}
+          staff={staff}
           ownStaffId={ownStaffId ?? undefined}
           member={member}
           onBooked={(a) => {

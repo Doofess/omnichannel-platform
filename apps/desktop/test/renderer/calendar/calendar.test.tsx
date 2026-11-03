@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { todayLocal } from '@omni/client-core';
@@ -14,7 +15,7 @@ const he = { language: 'he', form_of_address: null } as const;
 function mount(props: Partial<Parameters<typeof CalendarPage>[0]> = {}, me: typeof en | typeof he = en) {
   return render(
     <Providers me={me}>
-      <CalendarPage branchId="b1" roles={['manager']} initialDay="2026-10-25" {...props} />
+      <CalendarPage branchId="b1" roles={['manager']} initialDay="2026-10-25" staff={powersOf(props.role ?? props.roles?.[0] ?? 'manager')} {...props} />
     </Providers>,
   );
 }

@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -72,7 +73,7 @@ function mount(role: 'manager' | 'receptionist' | 'consultant', over: Partial<Me
   };
   const host = render(
     <Providers me={en}>
-      <MembersPage branchId="b1" role={role} ownStaffId="S9" selectedId="M1" mayCouples={role !== 'receptionist'} maySell={role !== 'receptionist'} />
+      <MembersPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId="S9" selectedId="M1" mayCouples={role !== 'receptionist'} maySell={role !== 'receptionist'} />
     </Providers>,
   );
   return { host, call, bump };

@@ -4,6 +4,7 @@ import type { Appointment, Me } from '@omni/api-contract';
 import { rolesAt } from '@omni/client-core/roles';
 import { requestPowers, seesRequests } from '@omni/client-core/requests';
 import { salesPowers, seesSales } from '@omni/client-core/sales';
+import { staffPowers } from '@omni/client-core/staff';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
 import { CodeEntry } from '../auth/CodeEntry';
@@ -32,7 +33,7 @@ import { Spinner } from '../ui/Spinner';
 import { Providers, useBridge, useLocale, type ThemePreference } from './Providers';
 import { useActingRole } from './actingRole';
 import { Shell } from './Shell';
-import { hasDesk, type Section } from './routes';
+import type { Section } from './routes';
 
 /** The signed-in account, read through the bridge and kept per account id. Refetches when the window regains focus. */
 function useMe(accountId: string | null) {
@@ -81,10 +82,12 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   // The Sales section follows reports.branch_totals or price_list.read of the acting role (D328); a missing list means none.
   const sales = salesPowers(actingPermissions);
   const showSales = seesSales(sales);
+  // Appointment, desk, branch and hand-off gates follow the acting role's permissions (D335); a missing list means none.
+  const staff = staffPowers(actingPermissions, role);
   const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
   const requestsState = useOpenRequests(branchId, role, powers, ownStaffId);
   const shown: Section =
-    (section === 'desk' && !hasDesk(role)) ||
+    (section === 'desk' && !staff.deskVerify) ||
     (section === 'requests' && !showRequests) ||
     (section === 'sales' && !showSales)
       ? 'calendar'
@@ -117,6 +120,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       <DeskPage
         branchId={branchId}
         role={role}
+        staff={staff}
         ownStaffId={ownStaffId}
         onOpenAppointment={(a) => {
           setToOpen(a);
@@ -137,6 +141,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         openAppointment={toOpen}
         noChargeCancel={noChargeCancel}
         requestPowers={powers}
+        staff={staff}
       />
     );
   else if (shown === 'members')
@@ -151,6 +156,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         maySell={maySell}
         powers={powers}
         sales={sales}
+        staff={staff}
         onOpenAppointment={(a) => {
           setToOpen(a);
           setSection('calendar');
@@ -158,7 +164,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       />
     );
   else if (shown === 'sales' && role) page = <SalesPage branchId={branchId} role={role} powers={sales} />;
-  else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} />;
+  else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} staff={staff} />;
   else if (shown === 'inbox' && role) page = (
       <InboxPage
         branchId={branchId}
@@ -194,6 +200,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       requestsOpen={requestsState.decidable}
       requests={showRequests}
       sales={showSales}
+      desk={staff.deskVerify}
       role={role}
     >
       {page}

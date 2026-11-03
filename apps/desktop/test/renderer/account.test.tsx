@@ -66,6 +66,17 @@ describe('account page', () => {
     expect(setIdleMinutes).not.toHaveBeenCalled();
   });
 
+  it('a fitness manager may change the idle minutes (D336), a receptionist may not', async () => {
+    install();
+    const f = mount('fitness_manager');
+    await flush();
+    expect(f.querySelector('select[data-idle]')).not.toBeNull();
+    cleanup();
+    const r = mount('receptionist');
+    await flush();
+    expect(r.querySelector('select[data-idle]')).toBeNull();
+  });
+
   it('manager change calls setIdleMinutes(30)', async () => {
     const { setIdleMinutes } = install();
     const host = mount('manager');

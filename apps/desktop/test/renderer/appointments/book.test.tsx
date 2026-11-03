@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
@@ -298,7 +299,7 @@ describe('book dialog', () => {
       return on ? (
         <Providers me={en}>
           <Shell section="calendar" onSection={() => {}}>
-            <CalendarPage branchId="b1" roles={['manager']} initialDay="2026-10-25" />
+            <CalendarPage branchId="b1" roles={['manager']} initialDay="2026-10-25" staff={powersOf('manager')} />
           </Shell>
         </Providers>
       ) : null;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RequestPowers } from '@omni/client-core/requests';
+import { isStaff, type StaffPowers } from '@omni/client-core/staff';
 import type { Appointment } from '@omni/api-contract';
 import { addDays, defaultRole, localDate, todayLocal, type PlainDate } from '@omni/client-core';
 import { useLocale } from '../app/Providers';
@@ -60,6 +61,7 @@ export function CalendarPage({
   openAppointment,
   noChargeCancel,
   requestPowers,
+  staff,
 }: {
   branchId: string;
   roles: readonly ActingRole[];
@@ -67,6 +69,8 @@ export function CalendarPage({
   noChargeCancel?: boolean | undefined;
   /** The acting role's request powers: a role that may only request a no-charge cancel can ask for the workout back (D311). */
   requestPowers?: RequestPowers | undefined;
+  /** The acting role's staff powers (D335): drag after the start, hand-off, bookable kinds, the receptionist's chips. */
+  staff: StaffPowers;
   /** The role the user chose to act as (Account); the default of `roles` when absent. */
   role?: ActingRole | null | undefined;
   initialDay?: string;
@@ -84,7 +88,7 @@ export function CalendarPage({
   const whenLines = useWhenLines();
   const nowIso = useNowIso();
   const role = actingRole === undefined ? defaultRole(roles) : actingRole;
-  const staffRole = role === 'member' ? null : role;
+  const staffRole = isStaff(role) ? (role as Exclude<typeof role, 'member'>) : null;
 
   // The view the person chose is remembered; opening a day from the week or the month shows the day view without
   // replacing that choice (as on the phone).
@@ -109,7 +113,7 @@ export function CalendarPage({
   const today = localDate(nowIso);
   // The type filter (D260): the chips show when the role sees two or more types. It narrows what the views draw, not
   // the booking dialog, slot clicks or free times, and not the details pane's lookup.
-  const typeChips = useTypeChips(branchId, staffRole);
+  const typeChips = useTypeChips(branchId, staffRole, staff.meetingsOnly);
   const typeList = useMemo(() => typeChips.map((c) => c.type), [typeChips]);
   const typeFilter = useTypeFilter(accountId, typeList);
   const filtering = typeChips.length >= 2 && typeFilter.hidden.size > 0;
@@ -165,10 +169,10 @@ export function CalendarPage({
     onOpen: setOpenId,
     onMove: (a: Appointment, startsAt: string) => setMoving({ appt: a, startsAt }),
     // A drag starts only for a block that can move now (Review Focus 3), so a drop never opens a dialog that cannot
-    // send. After the start only a manager moves (D141). The pane's fresh read, when it is this block's, wins.
+    // send. After the start only a role with appointments.correct_after_start moves (D141, D335). The pane's fresh read, when it is this block's, wins.
     canDrag: (a: Appointment) => {
       const now = paneFresh?.id === a.id ? paneFresh : a;
-      return now.allowed_actions.includes('move') && (staffRole === 'manager' || Date.parse(now.starts_at) > Date.parse(nowIso));
+      return now.allowed_actions.includes('move') && (staff.correctAfterStart || Date.parse(now.starts_at) > Date.parse(nowIso));
     },
     onSlot: (d: PlainDate, minutes: number) => setBooking({ initial: { date: d, minutes, ...(providerId ? { providerId } : {}) } }),
   };
@@ -263,7 +267,7 @@ export function CalendarPage({
             <ListView hiddenTypes={filtering ? typeFilter.hidden : undefined} branchId={branchId} role={staffRole} providerId={listProvider} refresh={refresh} selectedId={open?.id ?? null} onOpen={onOpenRow} />
           ) : null}
         </div>
-        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} noChargeCancel={noChargeCancel} requestPowers={requestPowers} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
+        {open ? <DetailPane key={open.id} appt={open} branchId={branchId} role={staffRole} staff={staff} noChargeCancel={noChargeCancel} requestPowers={requestPowers} onClose={() => setOpenId(null)} onChanged={onChanged} onFresh={setPaneFresh} /> : null}
       </div>
       {moving ? (
         <MoveDialog
@@ -282,6 +286,7 @@ export function CalendarPage({
           open
           branchId={branchId}
           role={staffRole}
+          staff={staff}
           ownStaffId={ownId ?? undefined}
           initial={booking.initial}
           onBooked={onBooked}

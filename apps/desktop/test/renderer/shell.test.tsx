@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { powersOf } from './powers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../src/renderer/app/Providers';
 import { Shell } from '../../src/renderer/app/Shell';
@@ -77,7 +78,7 @@ describe('desk section', () => {
   const navLabels = (role: 'receptionist' | 'manager' | 'trainer' | 'consultant' | null | undefined) => {
     const host = render(
       <Providers me={en}>
-        <Shell section="calendar" onSection={() => {}} role={role}>
+        <Shell section="calendar" onSection={() => {}} role={role} desk={powersOf(role).deskVerify}>
           <p>content</p>
         </Shell>
       </Providers>,

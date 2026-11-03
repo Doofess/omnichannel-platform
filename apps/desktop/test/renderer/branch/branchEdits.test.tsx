@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { powersOf } from '../powers';
 import type { BranchInfo, MediaRef } from '@omni/api-contract';
 import L from 'leaflet';
 import { act } from 'react';
@@ -66,7 +67,7 @@ function mount(action: BranchAction, info: BranchInfo, handlers: Record<string, 
   const close = vi.fn();
   const host = render(
     <Providers me={en}>
-      <BranchDialogs action={action} branchId="b1" role="manager" info={info} card={null} reload={reload} close={close} />
+      <BranchDialogs action={action} branchId="b1" role="manager" staff={powersOf("manager")} info={info} card={null} reload={reload} close={close} />
     </Providers>,
   );
   return { host, call, media, map, reload, close };

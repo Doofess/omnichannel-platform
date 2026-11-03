@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { isManagerFamily } from '@omni/booking-domain';
+import type { StaffPowers } from '@omni/client-core/staff';
 import { useFailureText } from '../app/failure';
 import { useLocale } from '../app/Providers';
 import type { StaffRole } from '../app/actingRole';
@@ -19,7 +21,7 @@ import './branch.css';
  * chosen (the phone's Branch tab and team card screen). Hours are left out (D257). Edit buttons only set the open
  * action; `BranchDialogs` is the seam the editors fill. The server stays the authority on who may edit.
  */
-export function BranchPage({ branchId, role }: { branchId: string; role: StaffRole | null }) {
+export function BranchPage({ branchId, role, staff }: { branchId: string; role: StaffRole | null; staff: StaffPowers }) {
   const { t, lang } = useLocale();
   const failureText = useFailureText();
   const [picked, setPicked] = useState<string | null>(null);
@@ -34,8 +36,10 @@ export function BranchPage({ branchId, role }: { branchId: string; role: StaffRo
 
   const he = lang === 'he';
   const info = branch.info;
-  const manager = role === 'manager';
-  const viewer: CardViewer = picked !== null && own.staffId === picked ? 'owner' : manager ? 'manager' : 'other';
+  // Edit buttons follow branch.hours_and_info; the card viewer is the manager family, as the server keys cards (ruling 2, D335).
+  const canEditInfo = staff.editBranchInfo;
+  const cardManager = role !== null && isManagerFamily(role);
+  const viewer: CardViewer = picked !== null && own.staffId === picked ? 'owner' : cardManager ? 'manager' : 'other';
   const retryCard = () => {
     if (card.failure) card.reload();
     if (own.failure) own.reload();
@@ -91,7 +95,7 @@ export function BranchPage({ branchId, role }: { branchId: string; role: StaffRo
             <h2 className="bp-name">{he ? info.name_he : info.name_en}</h2>
             <p className="bp-address">{he ? info.address_he : info.address_en}</p>
           </div>
-          {manager ? (
+          {canEditInfo ? (
             <div className="bp-edit">
               <Button variant="primary" onClick={() => setAction({ kind: 'editInfo' })}>
                 {t('branch.edit')}
@@ -144,6 +148,7 @@ export function BranchPage({ branchId, role }: { branchId: string; role: StaffRo
           action={action}
           branchId={branchId}
           role={role}
+          staff={staff}
           info={info}
           card={card.card}
           viewer={viewer}

@@ -3,6 +3,7 @@ import type { Appointment } from '@omni/api-contract';
 import type { ColourKey } from '@omni/booking-domain';
 import { formatRange, localDate } from '@omni/client-core';
 import type { RequestPowers } from '@omni/client-core/requests';
+import { mayHandoff, type StaffPowers } from '@omni/client-core/staff';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useOpenMember } from '../app/openMember';
 import { useLocale } from '../app/Providers';
@@ -41,6 +42,7 @@ export function DetailPane({
   appt,
   branchId,
   role,
+  staff,
   noChargeCancel,
   requestPowers,
   onClose,
@@ -50,6 +52,8 @@ export function DetailPane({
   appt: Appointment;
   branchId: string;
   role: ActingRole;
+  /** The acting role's staff powers: hand-off follows appointments.manage_workouts (D335). */
+  staff: StaffPowers;
   /** The acting role may return a cancelled workout (`credits.cancel_no_charge`). */
   noChargeCancel?: boolean | undefined;
   /** The acting role's request powers; the cancel window offers to ask for the workout back where they allow it. */
@@ -109,8 +113,8 @@ export function DetailPane({
   const allowed = fresh?.allowed_actions ?? [];
   const a = fresh ?? appt;
   const cancelled = a.status === 'cancelled';
-  // Hand-off (D136): a trainer or manager, a workout session (trainer provider), and move allowed. Never a receptionist.
-  const handoff = (role === 'trainer' || role === 'manager') && fresh?.provider.kind === 'trainer' && allowed.includes('move');
+  // Hand-off (D136): a trainer (own sessions) or a role with manage_workouts, a workout session (trainer provider), and move allowed. Never a receptionist.
+  const handoff = mayHandoff(role, staff) && fresh?.provider.kind === 'trainer' && allowed.includes('move');
 
   // What "default" gives in the colour dialog: the colour shown now, unless the viewer's own pick is on this appointment;
   // then it is the type colour (or kind default), read from the viewer's type colours as the phone does.

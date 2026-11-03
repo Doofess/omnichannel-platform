@@ -1,3 +1,4 @@
+import type { StaffPowers } from '@omni/client-core/staff';
 import { useEffect, useState } from 'react';
 import type { Appointment, Member } from '@omni/api-contract';
 import type { RequestPowers } from '@omni/client-core/requests';
@@ -15,6 +16,7 @@ import './members.css';
 export function MembersPage({
   branchId,
   role,
+  staff,
   ownStaffId,
   selectedId,
   noChargeCancel,
@@ -26,6 +28,8 @@ export function MembersPage({
 }: {
   branchId: string;
   role: StaffRole | null;
+  /** The acting role's staff powers (D335), for the booking dialog. */
+  staff: StaffPowers;
   ownStaffId?: string | null | undefined;
   selectedId?: string | null | undefined;
   /** The acting role may cancel a workout without charge (`credits.cancel_no_charge`); without it, cancelling a series' booked sessions needs a reason (D311). */
@@ -60,6 +64,7 @@ export function MembersPage({
               key={picked}
               branchId={branchId}
               role={role}
+              staff={staff}
               ownStaffId={ownStaffId}
               memberId={picked}
               noChargeCancel={noChargeCancel}
