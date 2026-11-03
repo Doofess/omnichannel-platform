@@ -19,10 +19,19 @@ class ActingContext(
     /** The member id of this account at this branch, when it has one. */
     val memberId: String? = me.branches.firstOrNull { it.branch_id == branchId }?.member_id
 
-    /** Whether this role may choose to return a workout on cancelling (`credits.cancel_no_charge`). A missing list is no permission. */
-    val noChargeCancel: Boolean = me.branches.firstOrNull { it.branch_id == branchId }
+    /** What the acting role holds at this branch (its `role_permissions` in `/me`). A missing list is no permission. */
+    private val permissions: Set<String> = me.branches.firstOrNull { it.branch_id == branchId }
         ?.role_permissions?.firstOrNull { it.role == role.wire }
-        ?.permissions?.contains("credits.cancel_no_charge") ?: false
+        ?.permissions?.toSet() ?: emptySet()
+
+    /** Whether this role may choose to return a workout on cancelling (`credits.cancel_no_charge`). */
+    val noChargeCancel: Boolean = "credits.cancel_no_charge" in permissions
+
+    /** Whether this role may link and unlink couples and choose a couples sale (`members.couples`, D323). */
+    val mayCouples: Boolean = "members.couples" in permissions
+
+    /** Whether this role may sell a personal or couples package (`packages.sell`, D323). */
+    val maySell: Boolean = "packages.sell" in permissions
 
     private val mutex = Mutex()
     private var read = false

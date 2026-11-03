@@ -78,8 +78,9 @@ const WORKER_WRITTEN = [
 ] as const;
 
 // D201 (and D287's org_counters): reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
-// (desk-verification.test.ts asserts it).
-const FUNCTION_ONLY = ['desk_verification_requests', 'desktop_devices', 'org_counters'] as const;
+// (desk-verification.test.ts asserts it). couple_link_requests is history for the owner and the operator since plan 33
+// (couple-requests-closed.test.ts).
+const FUNCTION_ONLY = ['couple_link_requests', 'desk_verification_requests', 'desktop_devices', 'org_counters'] as const;
 
 // Shared reference data, readable by every app_api session, written by nobody (observances.test.ts and
 // roles-permissions.test.ts cover them).
@@ -97,8 +98,9 @@ const CONFIG_DELETABLE = [
   'user_appointment_colours',
 ] as const;
 
-// Functions app_api must not execute: the operator's price edits (granted to app_operator) and the owner-only seed.
-const OPERATOR_ONLY_FUNCTIONS = ['operator_set_price', 'operator_retire_price', 'seed_default_prices'];
+// Functions app_api must not execute: the operator's price edits (granted to app_operator) and the owner-only seed and
+// request cutover (plan 33).
+const OPERATOR_ONLY_FUNCTIONS = ['operator_set_price', 'operator_retire_price', 'seed_default_prices', 'close_open_couple_requests'];
 
 /** Policy scope of every app table. A new table must be classified here (see the coverage test). */
 const SCOPE_SELF_ORG = ['organizations'] as const; // id = ctx_org
@@ -135,7 +137,6 @@ const SCOPE_BRANCH = [
   'branch_special_hour_windows',
   'branch_special_hours',
   'consultant_assignments',
-  'couple_link_requests',
   'couples',
   'credit_ledger',
   'credit_overrides',

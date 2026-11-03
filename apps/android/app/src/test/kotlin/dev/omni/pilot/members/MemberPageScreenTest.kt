@@ -53,7 +53,7 @@ class MemberPageScreenTest {
         fake.on("GET", "/branches/b1/appointments", page(upcoming))
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", Answer.ok(StaffFixtures.cardOk))
-        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
+        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), "m1")
     }
 
     private fun show(role: ActingRole = ActingRole.manager, member: String = MemberPageFixtures.json(), upcoming: List<String> = emptyList()) {
@@ -166,7 +166,7 @@ class MemberPageScreenTest {
 
     @Test fun `a failed read shows only the error banner`() {
         fake.on("GET", "/branches/b1/members/m1", Answer.problem(500, "INTERNAL"))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), "m1")
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(), "m1")
         rule.setOmni { MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {}) }
         rule.waitUntil(5_000) { exists("member-error") }
         assertFalse(exists("section-state"))

@@ -4125,6 +4125,76 @@
         }
       }
     },
+    "/branches/{branch_id}/couples": {
+      "post": {
+        "operationId": "linkCouple",
+        "summary": "Link two members as a couple",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkCoupleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CoupleResult"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/couples/{id}/unlink": {
       "post": {
         "operationId": "unlinkCouple",
@@ -4185,425 +4255,6 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/CoupleResult"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/branches/{branch_id}/couple-requests": {
-      "post": {
-        "operationId": "createCoupleRequest",
-        "summary": "Ask two members to link as a couple",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "branch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/XActingRole"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCoupleRequestBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/CoupleRequest"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/branches/{branch_id}/couple-requests/{id}/withdraw": {
-      "post": {
-        "operationId": "withdrawCoupleRequest",
-        "summary": "Withdraw an open link request",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "branch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/XActingRole"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WithdrawCoupleRequestBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/CoupleRequest"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/branches/{branch_id}/couple-requests/{id}/desk-answer": {
-      "post": {
-        "operationId": "deskAnswerCoupleRequest",
-        "summary": "Record a member's answer given at the desk",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "branch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/XActingRole"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeskAnswerCoupleRequestBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/CoupleRequest"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/branches/{branch_id}/me/couple-requests": {
-      "get": {
-        "operationId": "myCoupleRequests",
-        "summary": "The link requests waiting for the member",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "branch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/XActingRole"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/MemberCoupleRequest"
-                      }
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/branches/{branch_id}/me/couple-requests/{id}/confirm": {
-      "post": {
-        "operationId": "confirmCoupleRequest",
-        "summary": "The member confirms a link request",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "branch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/XActingRole"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/CoupleRequestAnswered"
-                    },
-                    "operation_id": {
-                      "type": "string"
-                    },
-                    "request_id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/branches/{branch_id}/me/couple-requests/{id}/decline": {
-      "post": {
-        "operationId": "declineCoupleRequest",
-        "summary": "The member declines a link request",
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "branch_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/XActingRole"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          },
-          {
-            "$ref": "#/components/parameters/XRequestId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "data",
-                    "request_id"
-                  ],
-                  "properties": {
-                    "data": {
-                      "$ref": "#/components/schemas/CoupleRequestAnswered"
                     },
                     "operation_id": {
                       "type": "string"
@@ -5985,110 +5636,6 @@
           "display_name"
         ]
       },
-      "CoupleRequest": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "member_a": {
-            "$ref": "#/components/schemas/CoupleRequestParty"
-          },
-          "member_b": {
-            "$ref": "#/components/schemas/CoupleRequestParty"
-          },
-          "requested_by_staff_id": {
-            "type": "string"
-          },
-          "requested_at": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string"
-          },
-          "couple_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "version": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "state",
-          "member_a",
-          "member_b",
-          "requested_by_staff_id",
-          "requested_at",
-          "expires_at",
-          "couple_id",
-          "version"
-        ]
-      },
-      "CoupleRequestAnswer": {
-        "type": "string",
-        "enum": [
-          "confirm",
-          "decline"
-        ]
-      },
-      "CoupleRequestAnswered": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "state": {
-            "type": "string"
-          },
-          "couple_id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "state",
-          "couple_id"
-        ]
-      },
-      "CoupleRequestParty": {
-        "type": "object",
-        "properties": {
-          "member_id": {
-            "type": "string"
-          },
-          "display_name": {
-            "type": "string"
-          },
-          "answer": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "via": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "member_id",
-          "display_name",
-          "answer",
-          "via"
-        ]
-      },
       "CoupleResult": {
         "type": "object",
         "properties": {
@@ -6114,33 +5661,6 @@
           "couple",
           "members"
         ]
-      },
-      "CreateCoupleRequestBody": {
-        "type": "object",
-        "properties": {
-          "member_ids": {
-            "type": "array",
-            "prefixItems": [
-              {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-              },
-              {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-              }
-            ],
-            "items": false,
-            "minItems": 2,
-            "maxItems": 2
-          }
-        },
-        "required": [
-          "member_ids"
-        ],
-        "additionalProperties": false
       },
       "CreatePackageBody": {
         "type": "object",
@@ -6172,6 +5692,15 @@
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "partner_member_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+          },
+          "expected_partner_version": {
+            "type": "integer",
+            "minimum": 1
           },
           "expected_member_version": {
             "type": "integer",
@@ -6550,24 +6079,6 @@
         ],
         "additionalProperties": false
       },
-      "DeskAnswerCoupleRequestBody": {
-        "type": "object",
-        "properties": {
-          "member_id": {
-            "type": "string",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
-          },
-          "answer": {
-            "$ref": "#/components/schemas/CoupleRequestAnswer"
-          }
-        },
-        "required": [
-          "member_id",
-          "answer"
-        ],
-        "additionalProperties": false
-      },
       "DeskRequestBody": {
         "type": "object",
         "properties": {
@@ -6936,6 +6447,50 @@
           "couples"
         ]
       },
+      "LinkCoupleBody": {
+        "type": "object",
+        "properties": {
+          "member_ids": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+              },
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "expected_member_versions": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "integer",
+                "minimum": 1
+              }
+            ],
+            "items": false,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "required": [
+          "member_ids",
+          "expected_member_versions"
+        ],
+        "additionalProperties": false
+      },
       "Me": {
         "type": "object",
         "properties": {
@@ -7292,61 +6847,6 @@
               }
             ]
           },
-          "open_couple_request": {
-            "anyOf": [
-              {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "other_member_id": {
-                    "type": "string"
-                  },
-                  "other_display_name": {
-                    "type": "string"
-                  },
-                  "other_form_of_address": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "this_answer": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "other_answer": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "expires_at": {
-                    "type": "string"
-                  },
-                  "version": {
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "id",
-                  "other_member_id",
-                  "other_display_name",
-                  "other_form_of_address",
-                  "this_answer",
-                  "other_answer",
-                  "expires_at",
-                  "version"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "version": {
             "type": "integer"
           }
@@ -7369,27 +6869,7 @@
           "assigned_consultant",
           "couple_id",
           "partner",
-          "open_couple_request",
           "version"
-        ]
-      },
-      "MemberCoupleRequest": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "partner_name": {
-            "type": "string"
-          },
-          "expires_at": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "partner_name",
-          "expires_at"
         ]
       },
       "MemberCredit": {
@@ -9220,19 +8700,6 @@
         "required": [
           "price_minor",
           "reason",
-          "expected_version"
-        ],
-        "additionalProperties": false
-      },
-      "WithdrawCoupleRequestBody": {
-        "type": "object",
-        "properties": {
-          "expected_version": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
           "expected_version"
         ],
         "additionalProperties": false

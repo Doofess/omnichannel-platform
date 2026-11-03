@@ -115,12 +115,6 @@ describe('generated OpenAPI document', () => {
       ['reassignConsultant', 'post', `${B}/members/{id}/consultant-assignments`, '200'],
       ['getCouple', 'get', `${B}/couples/{id}`, '200'],
       ['unlinkCouple', 'post', `${B}/couples/{id}/unlink`, '200'],
-      ['createCoupleRequest', 'post', `${B}/couple-requests`, '201'],
-      ['withdrawCoupleRequest', 'post', `${B}/couple-requests/{id}/withdraw`, '200'],
-      ['deskAnswerCoupleRequest', 'post', `${B}/couple-requests/{id}/desk-answer`, '200'],
-      ['myCoupleRequests', 'get', `${B}/me/couple-requests`, '200'],
-      ['confirmCoupleRequest', 'post', `${B}/me/couple-requests/{id}/confirm`, '200'],
-      ['declineCoupleRequest', 'post', `${B}/me/couple-requests/{id}/decline`, '200'],
       ['standingSeries', 'get', `${B}/providers/{profile_id}/standing-series`, '200'],
       ['createSeries', 'post', `${B}/providers/{profile_id}/standing-series`, '201'],
       ['changeSeries', 'put', `${B}/providers/{profile_id}/standing-series/{series_id}`, '200'],
@@ -133,21 +127,22 @@ describe('generated OpenAPI document', () => {
     }
     for (const name of [
       'Package', 'CreatePackageResult', 'Assignment', 'ReassignResult', 'Couple', 'CouplePartner', 'CoupleResult',
-      'CoupleRequest', 'CoupleRequestParty', 'MemberCoupleRequest', 'CoupleRequestAnswered', 'StandingSlot',
+      'StandingSlot',
       'StandingOccurrence', 'StandingSeries', 'SeriesList', 'SeriesWriteResult', 'CreatePackageBody', 'ExtendExpiryBody',
-      'ReassignBody', 'ReassignConsultantBody', 'CreateCoupleRequestBody', 'WithdrawCoupleRequestBody',
-      'DeskAnswerCoupleRequestBody', 'UnlinkCoupleBody', 'CreateSeriesBody', 'ChangeSeriesBody', 'StopSeriesBody',
+      'ReassignBody', 'ReassignConsultantBody', 'UnlinkCoupleBody', 'CreateSeriesBody', 'ChangeSeriesBody', 'StopSeriesBody',
       'StandingSlotBody',
     ]) {
       expect(doc.components.schemas[name], name).toBeDefined();
     }
-    expect(doc.components.schemas.CreateCoupleRequestBody.properties.member_ids.prefixItems).toHaveLength(2);
     expect(doc.components.schemas.StandingSeries.properties.state['x-open-enum']).toBe(true);
     expect(doc.components.schemas.StandingOccurrenceOutcome['x-open-enum']).toBe(true);
-    const mine = doc.paths[`${B}/me/couple-requests`].get.responses['200'].content['application/json'].schema;
-    expect(mine.properties.data).toEqual({ type: 'array', items: { $ref: '#/components/schemas/MemberCoupleRequest' } });
-    expect(mine.required).not.toContain('page');
-    expect(mine.properties.page).toBeUndefined();
+    // The link request flow is closed (plan 33, D321): no route, no schema, no Member field.
+    expect(Object.keys(doc.paths).filter((p) => p.includes('couple-requests'))).toEqual([]);
+    for (const name of ['CoupleRequest', 'CoupleRequestParty', 'MemberCoupleRequest', 'CoupleRequestAnswered', 'CoupleRequestAnswer',
+      'CreateCoupleRequestBody', 'WithdrawCoupleRequestBody', 'DeskAnswerCoupleRequestBody']) {
+      expect(doc.components.schemas[name], name).toBeUndefined();
+    }
+    expect(doc.components.schemas.Member.properties.open_couple_request).toBeUndefined();
   });
   it('the x-acting-role header enum is member plus every staff role', () => {
     expect(doc.components.parameters.XActingRole.schema.enum).toEqual(['member', ...STAFF_ROLES]);
@@ -195,8 +190,6 @@ describe('generated OpenAPI document', () => {
     expect(S.PackageKindInput).toEqual({ type: 'string', enum: ['personal', 'couples', 'counselling'] });
     expect(S.Package.properties.kind).toEqual({ $ref: '#/components/schemas/PackageKind' });
     expect(S.CreatePackageBody.properties.kind).toEqual({ $ref: '#/components/schemas/PackageKindInput' });
-    expect(S.CoupleRequestAnswer).toEqual({ type: 'string', enum: ['confirm', 'decline'] });
-    expect(S.DeskAnswerCoupleRequestBody.properties.answer).toEqual({ $ref: '#/components/schemas/CoupleRequestAnswer' });
     expect(S.StandingOccurrenceOutcome).toEqual({ type: 'string', enum: ['booked', 'skipped'], 'x-open-enum': true });
     expect(S.StandingOccurrence.properties.outcome).toEqual({ $ref: '#/components/schemas/StandingOccurrenceOutcome' });
     expect(S.SeriesBookedFuture).toEqual({ type: 'string', enum: ['keep', 'cancel'] });

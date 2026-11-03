@@ -11,6 +11,8 @@ data class CreatePackageBody(
     val expires_on: String? = null,
     val price_per_workout_minor: Int? = null,
     val first_trainer_staff_id: String? = null,
+    val partner_member_id: String? = null,
+    val expected_partner_version: Int? = null,
     val expected_member_version: Int,
     val reason: String? = null,
 )

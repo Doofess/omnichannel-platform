@@ -53,7 +53,7 @@ class WindowSubmitTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", packagesPath, page(emptyList()))
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), "m1")
         rule.setOmni { MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {}) }
         rule.waitUntil(5_000) { exists("section-upcoming") || exists("member-error") }
         return vm

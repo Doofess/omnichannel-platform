@@ -33,21 +33,22 @@ import kotlinx.coroutines.launch
 /**
  * Link this member with a partner (port of `LinkPartner.tsx`, a full screen, D277). The search is narrowed to the member's
  * own trainer; the member, members already in a couple and inactive members are listed but cannot be picked, and say why.
- * A pick opens the confirm window; confirming sends a link request that both members must answer. [onDone] leaves the
- * screen once the request is sent.
- * Tags: `link-screen`, `link-load-error`, `link-need-trainer`, `link-dialog`, `link-error`, `link-summary`, `link-window`,
+ * A pick opens the confirm window naming both (D278); confirming links them at once (D315). [onDone] leaves the screen once
+ * the link is made.
+ * Tags: `link-screen`, `link-load-error`, `link-need-trainer`, `link-dialog`, `link-error`, `link-summary`,
  * `link-confirm`, plus the `member-*` tags of [MemberSearch].
  */
 @Composable
 fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val state by vm.state.collectAsState()
+    val search by vm.partners.state.collectAsState()
     val ctx = LocalStrings.current
     val c = LocalOmniColors.current
     val scope = rememberCoroutineScope()
     val done by vm.done.collectAsState()
     LaunchedEffect(vm) { vm.load() }
     LaunchedEffect(done) { if (done) onDone() }
-    // Leaving mid-send would not lose the request (it runs on the app scope), but the screen stays until it is answered.
+    // Leaving mid-send would not lose the link (it runs on the app scope), but the screen stays until it is answered.
     BackHandler(enabled = state.busy) {}
 
     Screen(title = str(K.PARTNER_LINK), modifier = modifier.testTag("link-screen")) {
@@ -66,20 +67,13 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
                 Text(str(K.PARTNER_CHOOSE), color = c.text)
                 MutedText(str(K.PARTNER_SAME_TRAINER))
                 MemberSearch(
-                    text = state.text,
-                    results = state.results,
-                    searched = state.searched,
-                    error = state.searchError,
+                    text = search.text,
+                    results = search.results,
+                    searched = search.searched,
+                    error = search.error,
                     onSearch = { text -> scope.launch { vm.search(text) } },
                     onPick = vm::pick,
-                    disabledReason = { m ->
-                        when {
-                            m.id == member.id -> about(m, K.PARTNER_SELF)
-                            m.couple_id != null -> about(m, K.PARTNER_LINKED)
-                            !m.active -> str(K.APPOINTMENTS_MEMBER_INACTIVE)
-                            else -> null
-                        }
-                    },
+                    disabledReason = { m -> partnerBlockReason(m, member) },
                     selectedId = state.picked?.id,
                 )
             }
@@ -93,7 +87,6 @@ fun LinkPartnerScreen(vm: LinkPartnerViewModel, onDone: () -> Unit, modifier: Mo
                         str(K.PARTNER_SUMMARY, "a" to member.display_name, "b" to picked.display_name), color = c.text,
                         modifier = Modifier.testTag("link-summary"),
                     )
-                    Text(str(K.PARTNER_WINDOW), color = c.text, modifier = Modifier.testTag("link-window"))
                     OmniButton(
                         str(K.PARTNER_CONFIRM),
                         onClick = vm::submit,

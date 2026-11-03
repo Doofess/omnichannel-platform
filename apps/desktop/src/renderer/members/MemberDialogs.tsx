@@ -4,7 +4,6 @@ import { useLocale } from '../app/Providers';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { ConsultantDialog } from '../appointments/ConsultantDialog';
 import { AddPackageDialog } from './AddPackageDialog';
-import { RequestDialog } from './CoupleRequestRow';
 import { SeriesDialog, StopSeriesDialog } from './SeriesDialog';
 import { ExtendExpiryDialog } from './ExtendExpiryDialog';
 import { LinkPartnerDialog } from './LinkPartnerDialog';
@@ -12,8 +11,6 @@ import { ReassignDialog } from './ReassignDialog';
 import { UnlinkDialog } from './UnlinkDialog';
 import type { ActingRole } from './api';
 import { useProviders } from './useMember';
-
-type Request = NonNullable<Member['open_couple_request']>;
 
 /** What a button on the member page asks for. Each later dialog handles its own kinds in `MemberDialogs`. */
 export type MemberAction =
@@ -23,8 +20,6 @@ export type MemberAction =
   | { kind: 'consultant' }
   | { kind: 'linkPartner' }
   | { kind: 'unlink' }
-  | { kind: 'withdrawRequest'; request: Request }
-  | { kind: 'deskAnswer'; request: Request; memberId: string; answer: 'confirm' | 'decline' }
   | { kind: 'addStanding' }
   | { kind: 'editSeries'; series: StandingSeries }
   | { kind: 'stopSeries'; series: StandingSeries };
@@ -35,6 +30,10 @@ export type MemberDialogsProps = {
   role: ActingRole;
   /** The acting role may cancel a workout without charge; without it a series' cancel of booked sessions needs a reason (D311). */
   noChargeCancel?: boolean | undefined;
+  /** The acting role has `members.couples`: it links and unlinks couples and may choose a couples sale (D323). */
+  mayCouples?: boolean | undefined;
+  /** The acting role has `packages.sell`: it may sell a personal or couples package. */
+  maySell?: boolean | undefined;
   member: Member;
   /** The standing series' trainer profile, when the viewer may manage standing times. */
   profileId: string | null;
@@ -53,7 +52,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, noChargeCancel, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, noChargeCancel, mayCouples = false, maySell = false, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   const finish = (title: string, lines?: string[]) => {
@@ -61,12 +60,10 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, member, 
     reload();
     success(title, lines);
   };
-  // The role checks repeat the page's: trainer reassignment and couple changes are for consultants and managers.
+  // The role checks repeat the page's: trainer reassignment is for consultants and managers; couple changes and personal sales follow the role's permissions (D323).
   const mayReassign = role === 'consultant' || role === 'manager';
-  // Defence in depth: the page offers a personal package to consultants and managers only (a receptionist adds counselling).
-  const mayAdd =
-    action?.kind === 'addPackage' &&
-    (action.packageKind === 'counselling' ? role !== 'trainer' : role === 'consultant' || role === 'manager');
+  // Defence in depth: the page offers a personal package to roles with `packages.sell` only (a receptionist adds counselling).
+  const mayAdd = action?.kind === 'addPackage' && (action.packageKind === 'counselling' ? role !== 'trainer' : maySell);
   // Standing times are for a manager and the member's own trainer (D188); `profileId` is only set for them.
   const mayStand = profileId !== null && (role === 'manager' || role === 'trainer');
   // The series as the page has it now, so a press after a VERSION_CONFLICT sends the new version. One that is no longer
@@ -98,6 +95,7 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, member, 
         branchId={branchId}
         role={role}
         member={member}
+        mayCouples={mayCouples}
         kind={action?.kind === 'addPackage' ? action.packageKind : 'personal'}
         onConflict={reload}
         onDone={() => {
@@ -143,35 +141,23 @@ export function MemberDialogs({ action, branchId, role, noChargeCancel, member, 
           onClose={close}
         />
       ) : null}
-      {action?.kind === 'linkPartner' && mayReassign ? (
+      {action?.kind === 'linkPartner' && mayCouples ? (
         <LinkPartnerDialog
           branchId={branchId}
           role={role}
           member={member}
-          onDone={() => finish(t('feedback.linkRequested'), [t('partner.window')])}
+          onConflict={reload}
+          onDone={(partner) => finish(t('feedback.linked', { a: member.display_name, b: partner.display_name }))}
           onClose={close}
         />
       ) : null}
-      {action?.kind === 'unlink' && mayReassign ? (
+      {action?.kind === 'unlink' && mayCouples ? (
         <UnlinkDialog
           branchId={branchId}
           role={role}
           member={member}
           onConflict={reload}
           onDone={() => finish(t('feedback.unlinked'))}
-          onClose={close}
-        />
-      ) : null}
-      {action?.kind === 'withdrawRequest' || action?.kind === 'deskAnswer' ? (
-        <RequestDialog
-          branchId={branchId}
-          role={role}
-          member={member}
-          // The request as the page has it now, so a press after a VERSION_CONFLICT sends the new version.
-          request={member.open_couple_request?.id === action.request.id ? member.open_couple_request : action.request}
-          desk={action.kind === 'deskAnswer' ? { memberId: action.memberId, answer: action.answer } : undefined}
-          onConflict={reload}
-          onDone={() => finish(t(action.kind === 'deskAnswer' ? 'feedback.deskAnswered' : 'feedback.linkWithdrawn'))}
           onClose={close}
         />
       ) : null}

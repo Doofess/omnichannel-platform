@@ -18,7 +18,5 @@ export const standingSeries = (...a: Args<'standingSeries'>) => api().call('stan
 export const createSeries = (...a: Args<'createSeries'>) => api().call('createSeries', ...a);
 export const changeSeries = (...a: Args<'changeSeries'>) => api().call('changeSeries', ...a);
 export const stopSeries = (...a: Args<'stopSeries'>) => api().call('stopSeries', ...a);
-export const createCoupleRequest = (...a: Args<'createCoupleRequest'>) => api().call('createCoupleRequest', ...a);
-export const withdrawCoupleRequest = (...a: Args<'withdrawCoupleRequest'>) => api().call('withdrawCoupleRequest', ...a);
-export const deskAnswerCoupleRequest = (...a: Args<'deskAnswerCoupleRequest'>) => api().call('deskAnswerCoupleRequest', ...a);
+export const linkCouple = (...a: Args<'linkCouple'>) => api().call('linkCouple', ...a);
 export const unlinkCouple = (...a: Args<'unlinkCouple'>) => api().call('unlinkCouple', ...a);

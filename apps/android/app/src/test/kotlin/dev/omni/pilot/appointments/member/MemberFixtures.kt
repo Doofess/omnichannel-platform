@@ -20,6 +20,10 @@ object MemberFixtures {
     fun meAllowing(role: ActingRole, vararg permissions: String): Me =
         me.copy(branches = me.branches.map { it.copy(role_permissions = listOf(MeBranchRolePermission(role.wire, permissions.toList()))) })
 
+    /** [me] with the pilot's default grants for [role]: consultants and the manager family link couples and sell packages (D323). */
+    fun meFor(role: ActingRole): Me =
+        if (role == ActingRole.consultant || role == ActingRole.manager) meAllowing(role, "members.couples", "packages.sell") else me
+
     fun acting(fake: FakeApi) = ActingContext(fake.api, "b1", ActingRole.member, me)
 
     /** A Sunday; the week of 2026-11-01 is Jerusalem winter time (UTC+2). */
@@ -40,7 +44,7 @@ object MemberFixtures {
         |"credit":{"available":$credit,"expired_unused":0,"override_consumptions":0},
         |"couples_credit":${couplesCredit?.let { """{"available":$it,"expired_unused":0,"override_consumptions":0}""" } ?: "null"},"counselling_credit":null,
         |"assigned_consultant":null,"couple_id":${if (partner != null) "\"cp1\"" else "null"},
-        |"partner":${if (partner != null) """{"member_id":"p1","display_name":"$partner"}""" else "null"},"open_couple_request":null,"version":1}""".trimMargin().replace("\n", "")
+        |"partner":${if (partner != null) """{"member_id":"p1","display_name":"$partner"}""" else "null"},"version":1}""".trimMargin().replace("\n", "")
 
     fun branch(whatsappUrl: String?): String =
         """{"branch":{"branch_id":"b1","name_he":"x","name_en":"y","address_he":"a","address_en":"b","location":null,"map_links":null,

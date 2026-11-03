@@ -35,7 +35,6 @@ object MemberPageFixtures {
         expiredUnused: Int = 0,
         partner: Pair<String, String>? = null,
         form: String? = null,
-        request: String? = null,
         version: Int = 1,
     ): String =
         """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":${form?.let { "\"$it\"" } ?: "null"},
@@ -46,22 +45,7 @@ object MemberPageFixtures {
         |"assigned_consultant":${consultant?.let { """{"staff_id":"$it","display_name":"Gal"}""" } ?: "null"},
         |"couple_id":${partner?.let { "\"c1\"" } ?: "null"},
         |"partner":${partner?.let { """{"member_id":"${it.first}","display_name":"${it.second}"}""" } ?: "null"},
-        |"open_couple_request":${request ?: "null"},"version":$version}""".trimMargin().replace("\n", "")
-
-    /** A member's open link request (`MemberOpenCoupleRequest`); the expiry is 00:30 on 2027-11-09 in Jerusalem (still 2027-11-08 in UTC). */
-    fun requestJson(
-        id: String = "r1",
-        other: String = "m2",
-        otherName: String = "Lior",
-        thisAnswer: String? = null,
-        otherAnswer: String? = null,
-        otherForm: String? = null,
-        version: Int = 2,
-    ): String =
-        """{"id":"$id","other_member_id":"$other","other_display_name":"$otherName",
-        |"other_form_of_address":${otherForm?.let { "\"$it\"" } ?: "null"},
-        |"this_answer":${thisAnswer?.let { "\"$it\"" } ?: "null"},"other_answer":${otherAnswer?.let { "\"$it\"" } ?: "null"},
-        |"expires_at":"2027-11-08T22:30:00.000Z","version":$version}""".trimMargin().replace("\n", "")
+        |"version":$version}""".trimMargin().replace("\n", "")
 
     fun member(
         trainer: String? = "s1",
@@ -69,11 +53,10 @@ object MemberPageFixtures {
         active: Boolean = true,
         bookable: Boolean = active,
         partner: Pair<String, String>? = null,
-        request: String? = null,
         form: String? = null,
         version: Int = 1,
     ): Member = OmniJson.json.decodeFromString(
         Member.serializer(),
-        json(trainer = trainer, consultant = consultant, active = active, bookable = bookable, partner = partner, request = request, form = form, version = version),
+        json(trainer = trainer, consultant = consultant, active = active, bookable = bookable, partner = partner, form = form, version = version),
     )
 }

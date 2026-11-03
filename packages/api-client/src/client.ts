@@ -9,8 +9,6 @@ import {
   BranchInfo,
   Certificate,
   Couple,
-  CoupleRequest,
-  CoupleRequestAnswered,
   CoupleResult,
   CreatePackageResult,
   DeskDecision,
@@ -29,7 +27,6 @@ import {
   Member,
   MyColoursResponseSchema,
   ObservancesResponseSchema,
-  MemberCoupleRequest,
   Notification,
   NotificationRead,
   Package,
@@ -60,9 +57,7 @@ import {
   type CreateSeriesBody,
   type DurationBody,
   type ExtendExpiryBody,
-  type CreateCoupleRequestBody,
-  type DeskAnswerCoupleRequestBody,
-  type WithdrawCoupleRequestBody,
+  type LinkCoupleBody,
   type MoveBody,
   type ReassignBody,
   type ReassignConsultantBody,
@@ -490,19 +485,9 @@ export function createApiClient(o: ApiClientOptions) {
       write('PATCH', apptPath(branchId, id, '/duration'), Appointment, b, role, m),
     couple: (branchId: string, coupleId: string, role: ActingRole): Promise<Couple> =>
       one('GET', `/branches/${e(branchId)}/couples/${e(coupleId)}`, Couple, { role }),
-    // Couples link requests (plan 21): staff ask, each member confirms, the second confirmation links the pair.
-    createCoupleRequest: (branchId: string, b: CreateCoupleRequestBody, role: ActingRole, m?: Mutation): Promise<CoupleRequest> =>
-      write('POST', `/branches/${e(branchId)}/couple-requests`, CoupleRequest, b, role, m),
-    withdrawCoupleRequest: (branchId: string, id: string, b: WithdrawCoupleRequestBody, role: ActingRole, m?: Mutation): Promise<CoupleRequest> =>
-      write('POST', `/branches/${e(branchId)}/couple-requests/${e(id)}/withdraw`, CoupleRequest, b, role, m),
-    deskAnswerCoupleRequest: (branchId: string, id: string, b: DeskAnswerCoupleRequestBody, role: ActingRole, m?: Mutation): Promise<CoupleRequest> =>
-      write('POST', `/branches/${e(branchId)}/couple-requests/${e(id)}/desk-answer`, CoupleRequest, b, role, m),
-    myCoupleRequests: (branchId: string): Promise<MemberCoupleRequest[]> =>
-      one('GET', `/branches/${e(branchId)}/me/couple-requests`, z.array(MemberCoupleRequest), { role: 'member' }),
-    confirmCoupleRequest: (branchId: string, id: string, m?: Mutation): Promise<CoupleRequestAnswered> =>
-      write('POST', `/branches/${e(branchId)}/me/couple-requests/${e(id)}/confirm`, CoupleRequestAnswered, undefined, 'member', m),
-    declineCoupleRequest: (branchId: string, id: string, m?: Mutation): Promise<CoupleRequestAnswered> =>
-      write('POST', `/branches/${e(branchId)}/me/couple-requests/${e(id)}/decline`, CoupleRequestAnswered, undefined, 'member', m),
+    // Staff link two members directly (plan 33, D315).
+    linkCouple: (branchId: string, b: LinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
+      write('POST', `/branches/${e(branchId)}/couples`, CoupleResult, b, role, m),
     unlinkCouple: (branchId: string, coupleId: string, b: UnlinkCoupleBody, role: ActingRole, m?: Mutation): Promise<CoupleResult> =>
       write('POST', `/branches/${e(branchId)}/couples/${e(coupleId)}/unlink`, CoupleResult, b, role, m),
     // Packages (plan 14, plan 21): every package of the member, newest first; a counselling entry may come from a receptionist.

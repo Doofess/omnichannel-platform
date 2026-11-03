@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { seedMemberActor, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { assignTrainer, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
-import { linkViaRequest } from './support/couples.js';
+import { linkDirect } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 14, Task 6: trainer assignments and reassignment over HTTP, against the real database (D124). The outbox row is
@@ -292,7 +292,7 @@ describe('reassign a linked member', () => {
   async function linkedPair(): Promise<{ a: MemberPerson; b: MemberPerson }> {
     const a = await newMember();
     const b = await newMember();
-    await linkViaRequest(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
+    await linkDirect(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
     return { a, b };
   }
   const current = (memberId: string) => owner`

@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
  * standing times (only when [MemberGates.canStand]), upcoming appointments, then Book. A failed read shows [Banner]
  * `member-error` with Retry (`member-retry`); the sections of the last good read stay below it, and a first read that
  * failed shows the banner alone. Every window the page opens (add and extend package, change trainer, change consultant,
- * answer a partner request, unlink, stop a series) is shown by [PackageWindows]. [onLink] opens the link screen;
+ * unlink, stop a series) is shown by [PackageWindows]. [onLink] opens the link screen;
  * [onStanding] opens the series form for a series id (null: a new series).
  * Tags: `member-page`, `member-error`, `member-retry`, `section-state`, `member-phone`, `member-inactive`,
  * `member-expires`, `section-trainer`, `member-trainer`, `reassign-open`, `member-consultant`, `consultant-open`,
@@ -86,7 +86,7 @@ fun MemberPageScreen(
                 onExtend = vm::openExtendExpiry,
             )
             TrainerSection(member, gates, onReassign = { scope.launch { vm.openReassign() } }, onConsultant = { scope.launch { vm.openConsultant() } })
-            PartnerSection(member, gates, onOpenMember, onLink, onAsk = vm::openRequestAnswer, onUnlink = vm::openUnlink)
+            PartnerSection(member, gates, onOpenMember, onLink, onUnlink = vm::openUnlink)
             state.standing?.let { StandingSection(member, it, onEdit = onStanding, onStop = vm::openStop) }
             UpcomingSection(state.upcoming, onOpenAppointment)
             if (gates.canBook) {
@@ -152,12 +152,10 @@ private fun PartnerSection(
     gates: MemberGates,
     onOpenMember: (String) -> Unit,
     onLink: () -> Unit,
-    onAsk: (RequestAction) -> Unit,
     onUnlink: () -> Unit,
 ) {
     val c = LocalOmniColors.current
     val partner = member.partner
-    val request = member.open_couple_request
     Column(Modifier.fillMaxWidth().testTag("section-partner"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (partner != null) {
             Column(
@@ -169,12 +167,10 @@ private fun PartnerSection(
             ) {
                 Text(about(member, K.MEMBER_PARTNER, "name" to partner.display_name), color = c.text)
             }
-        } else if (request != null) {
-            CoupleRequestRow(member, request, gates, onAsk)
         } else {
             Text(about(member, K.MEMBER_NO_PARTNER), color = c.text, modifier = Modifier.testTag("member-no-partner"))
         }
-        if (gates.canLink && partner == null && member.open_couple_request == null) {
+        if (gates.canLink && partner == null) {
             if (member.assigned_trainer != null) {
                 OmniButton(str(K.PARTNER_LINK), onClick = onLink, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("partner-link"))
             } else {

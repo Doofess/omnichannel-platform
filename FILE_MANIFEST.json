@@ -455,8 +455,8 @@
     },
     {
       "path": "docs/API.md",
-      "bytes": 20671,
-      "sha256": "bb66966f1f6e5b818930a03e2488d10256362b29c59a4dee8a8bd8b799208ffa"
+      "bytes": 23231,
+      "sha256": "1edbbd961b216a3b163f99ffe04800206ec8a0ac497d92b9b47c9faafe1605e2"
     },
     {
       "path": "docs/ARCHITECTURE.md",
@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 20811,
-      "sha256": "60d5ea66e83b3b2d76b530ae8729bbd08d0fea6051f8a3502ea0ac8bc21bf3c9"
+      "bytes": 22507,
+      "sha256": "6ea05e577ba92229b1f5649807dac4fc9f07533fd4ef14509923c01e09fb0f4c"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 172931,
-      "sha256": "609bbe0b4c7eb52a9a8cecda22e54640d2da45cc47c8e5a6558229f6d1772ee5"
+      "bytes": 177671,
+      "sha256": "65bff0e3b8fad459b6de162e82119d1e94478af64c6766b9ea0652f0c3e4947a"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 45787,
-      "sha256": "614c0e1dff6b533342a1383cb93966a7dc271f6c1c1aca4d6b683d1617993c93"
+      "bytes": 46329,
+      "sha256": "0d919843b75760da018075aac0448d4475df60238f231d7a095eb5561cd85d0e"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 233750,
-      "sha256": "c6f82a504b680a4ab3fa214272882ad261c4cf2e0b55582112a23b8a09568fdd"
+      "bytes": 236773,
+      "sha256": "243826b6a926caf9abf7d3c00a2393eb1aa29d7cf14518d77833cdb6b359aa2c"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 50883,
-      "sha256": "0ee0e8a3931d66154181515cab62e5ab752f3817f0838ba73399b17f5f483da5"
+      "bytes": 52011,
+      "sha256": "569fc9676c356b69dc86834997e3e378d4fd9d969d2d649fc39f005dfbebb073"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 232874,
-      "sha256": "1dcca4397b2787b3317ddf1892bbbf39c07cab4a4a4dfe73211a5d8ce504c1c4"
+      "bytes": 237691,
+      "sha256": "ce2162f31faece51729be28f17975072d2a636d55b4a938a47cd6aa287da705b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1777,6 +1777,11 @@
       "path": "docs/research/HEBREW_UX_WRITING.md",
       "bytes": 11083,
       "sha256": "c43037d425ded3d4f1225acb81c10a1d505b92b0b3a47ff477e633c3e2157f6a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-03-couples-direct-link.md",
+      "bytes": 31542,
+      "sha256": "1409a82b75c167e187c9bb6d595b09113a433882a32f43b59f8669d0135fcebe"
     }
   ]
 }

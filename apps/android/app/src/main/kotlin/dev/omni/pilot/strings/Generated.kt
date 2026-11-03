@@ -365,31 +365,6 @@ object K {
     const val PARTNER_LINKED = "partner.linked"
     const val PARTNER_SUMMARY = "partner.summary"
     const val PARTNER_CONFIRM = "partner.confirm"
-    const val PARTNER_WINDOW = "partner.window"
-    const val FEEDBACK_LINK_REQUESTED = "feedback.linkRequested"
-    const val PARTNER_PENDING = "partner.pending"
-    const val PARTNER_SIDE_STATE = "partner.sideState"
-    const val PARTNER_ANSWERED = "partner.answered"
-    const val PARTNER_WAITING = "partner.waiting"
-    const val PARTNER_EXPIRES_ON = "partner.expiresOn"
-    const val PARTNER_WITHDRAW = "partner.withdraw"
-    const val PARTNER_DESK_CONFIRM = "partner.deskConfirm"
-    const val PARTNER_DESK_DECLINE = "partner.deskDecline"
-    const val FEEDBACK_LINK_WITHDRAWN = "feedback.linkWithdrawn"
-    const val FEEDBACK_DESK_ANSWERED = "feedback.deskAnswered"
-    const val COUPLE_CARD_TITLE = "couple.card.title"
-    const val COUPLE_CARD_BODY = "couple.card.body"
-    const val COUPLE_CARD_EXPIRES = "couple.card.expires"
-    const val COUPLE_CARD_CONFIRM = "couple.card.confirm"
-    const val COUPLE_CARD_DECLINE = "couple.card.decline"
-    const val COUPLE_CARD_CONTACT_RECEPTION = "couple.card.contactReception"
-    const val COUPLE_DECLINE_TITLE = "couple.decline.title"
-    const val COUPLE_DECLINE_BODY = "couple.decline.body"
-    const val COUPLE_DECLINE_CONFIRM = "couple.decline.confirm"
-    const val FEEDBACK_COUPLE_LINKED = "feedback.coupleLinked"
-    const val FEEDBACK_COUPLE_CONFIRMED = "feedback.coupleConfirmed"
-    const val FEEDBACK_COUPLE_CONFIRMED_LINE = "feedback.coupleConfirmedLine"
-    const val FEEDBACK_COUPLE_DECLINED = "feedback.coupleDeclined"
     const val INBOX_OPEN_HOME = "inbox.openHome"
     const val INBOX_OPEN_MEMBER = "inbox.openMember"
     const val COUPLES_NOT_LINKED = "couples.notLinked"
@@ -984,32 +959,7 @@ internal object CatalogEn {
         "partner.self" to "This member",
         "partner.linked" to "Already linked",
         "partner.summary" to "Link as a couple: {a} + {b}",
-        "partner.confirm" to "Send link request",
-        "partner.window" to "Both partners must confirm in the app or at reception within 7 days.",
-        "feedback.linkRequested" to "Link request sent",
-        "partner.pending" to "Waiting for confirmation",
-        "partner.sideState" to "{name}: {state}",
-        "partner.answered" to "confirmed",
-        "partner.waiting" to "waiting",
-        "partner.expiresOn" to "Can be confirmed until {date}.",
-        "partner.withdraw" to "Withdraw request",
-        "partner.deskConfirm" to "Confirm at reception: {name}",
-        "partner.deskDecline" to "Decline at reception: {name}",
-        "feedback.linkWithdrawn" to "Request withdrawn",
-        "feedback.deskAnswered" to "Answer recorded",
-        "couple.card.title" to "Couples workouts link request",
-        "couple.card.body" to "The staff asked to link you with {name} for couples workouts.",
-        "couple.card.expires" to "You can answer until {date}.",
-        "couple.card.confirm" to "Confirm",
-        "couple.card.decline" to "Decline",
-        "couple.card.contactReception" to "The link cannot be completed in the app. Please contact reception.",
-        "couple.decline.title" to "Decline the request",
-        "couple.decline.body" to "Decline the link request with {name}? The request will be closed.",
-        "couple.decline.confirm" to "Decline the request",
-        "feedback.coupleLinked" to "Linked as a couple with {name}",
-        "feedback.coupleConfirmed" to "Confirmation sent",
-        "feedback.coupleConfirmedLine" to "The link completes once {name} confirms.",
-        "feedback.coupleDeclined" to "Request declined",
+        "partner.confirm" to "Link",
         "inbox.openHome" to "Go to Home",
         "inbox.openMember" to "Open the member",
         "couples.notLinked" to "Not linked as a couple",
@@ -1027,9 +977,6 @@ internal object CatalogEn {
         "standing.slotMinutes" to "{n} min",
         "standing.skipped" to "Skipped {date}: {reason}",
         "standing.skip.MEMBER_OVERLAP" to "The member has another appointment at that time.",
-    )
-
-    private fun part5(): Map<String, String> = mapOf(
         "standing.skip.TYPE_DISABLED" to "That session type is turned off.",
         "standing.type" to "Session type",
         "standing.slots" to "Weekly times",
@@ -1055,6 +1002,9 @@ internal object CatalogEn {
         "standing.summaryCancelled" to "{n} sessions cancelled.",
         "standing.summaryBookedOne" to "1 session booked.",
         "standing.summaryCancelledOne" to "1 session cancelled.",
+    )
+
+    private fun part5(): Map<String, String> = mapOf(
         "standing.done" to "Done",
         "standing.next" to "Next dates",
         "home.nextTitle" to "Next appointment",
@@ -1110,9 +1060,6 @@ internal object CatalogEn {
         "certificate.removeConfirm" to "Remove this certificate from the card?",
         "branch.mediaUnavailable" to "Photos and files cannot be changed right now. Try again in a few minutes.",
         "branchEdit.title" to "Edit branch page",
-    )
-
-    private fun part6(): Map<String, String> = mapOf(
         "branchEdit.addressHe" to "Address in Hebrew",
         "branchEdit.addressEn" to "Address in English",
         "branchEdit.receptionPhone" to "Reception phone",
@@ -1138,6 +1085,9 @@ internal object CatalogEn {
         "branch.location.unrecognised" to "No location found in this text. Paste a full Google Maps link or enter latitude and longitude.",
         "branch.location.dragHint" to "Drag the pin to the exact entrance.",
         "branch.location.clickHint" to "Click the map to place the pin on the exact entrance. The arrow keys move the map and + and - zoom it.",
+    )
+
+    private fun part6(): Map<String, String> = mapOf(
         "branch.location.mapLabel" to "Map for placing the branch pin",
         "colour.name.blue" to "Blue",
         "colour.name.teal" to "Teal",
@@ -1193,9 +1143,6 @@ internal object CatalogEn {
         "shell.dismiss" to "Dismiss",
         "auth.remembered.heading" to "Quick sign-in",
         "auth.remembered.pick" to "Sign in as {name}",
-    )
-
-    private fun part7(): Map<String, String> = mapOf(
         "auth.remembered.forget" to "Remove {name} from this computer",
         "auth.remembered.forgetTitle" to "Remove {name} from this computer?",
         "auth.remembered.forgetBody" to "The photo is removed from this computer. Signing in again will need an email, a password and a code.",
@@ -1221,6 +1168,9 @@ internal object CatalogEn {
         "calendar.detail.member" to "Member",
         "calendar.detail.partner" to "Couples partner",
         "calendar.detail.type" to "Type",
+    )
+
+    private fun part7(): Map<String, String> = mapOf(
         "calendar.detail.time" to "Time",
         "calendar.detail.status" to "Status",
         "calendar.status.confirmed" to "Confirmed",
@@ -1616,32 +1566,7 @@ internal object CatalogHe {
         "partner.self" to HeEntry.Forms("המתאמן עצמו", "המתאמנת עצמה", "המתאמן/ת עצמו/ה"),
         "partner.linked" to HeEntry.Forms("כבר מקושר לזוג", "כבר מקושרת לזוג", "כבר מקושר/ת לזוג"),
         "partner.summary" to HeEntry.Plain("קישור כזוג: {a} + {b}"),
-        "partner.confirm" to HeEntry.Plain("שליחת בקשת קישור"),
-        "partner.window" to HeEntry.Plain("שני בני הזוג צריכים לאשר באפליקציה או בקבלה בתוך 7 ימים."),
-        "feedback.linkRequested" to HeEntry.Plain("בקשת הקישור נשלחה"),
-        "partner.pending" to HeEntry.Plain("ממתין לאישור"),
-        "partner.sideState" to HeEntry.Plain("{name}: {state}"),
-        "partner.answered" to HeEntry.Forms("אישר", "אישרה", "אישר/ה"),
-        "partner.waiting" to HeEntry.Forms("ממתין", "ממתינה", "ממתין/ה"),
-        "partner.expiresOn" to HeEntry.Plain("ניתן לאשר עד {date}."),
-        "partner.withdraw" to HeEntry.Plain("ביטול הבקשה"),
-        "partner.deskConfirm" to HeEntry.Plain("אישור בקבלה: {name}"),
-        "partner.deskDecline" to HeEntry.Plain("דחייה בקבלה: {name}"),
-        "feedback.linkWithdrawn" to HeEntry.Plain("הבקשה בוטלה"),
-        "feedback.deskAnswered" to HeEntry.Plain("התשובה נרשמה"),
-        "couple.card.title" to HeEntry.Plain("בקשת קישור לאימוני זוגות"),
-        "couple.card.body" to HeEntry.Plain("הצוות ביקש לקשר אותך עם {name} לאימוני זוגות."),
-        "couple.card.expires" to HeEntry.Plain("ניתן לענות עד {date}."),
-        "couple.card.confirm" to HeEntry.Plain("אישור"),
-        "couple.card.decline" to HeEntry.Plain("דחייה"),
-        "couple.card.contactReception" to HeEntry.Plain("לא ניתן להשלים את הקישור מהאפליקציה. צריך לפנות לקבלה."),
-        "couple.decline.title" to HeEntry.Plain("דחיית הבקשה"),
-        "couple.decline.body" to HeEntry.Plain("לדחות את בקשת הקישור עם {name}? הבקשה תיסגר."),
-        "couple.decline.confirm" to HeEntry.Plain("דחיית הבקשה"),
-        "feedback.coupleLinked" to HeEntry.Plain("הקישור כזוג עם {name} אושר"),
-        "feedback.coupleConfirmed" to HeEntry.Plain("האישור נשלח"),
-        "feedback.coupleConfirmedLine" to HeEntry.Plain("הקישור יושלם אחרי האישור של {name}."),
-        "feedback.coupleDeclined" to HeEntry.Plain("הבקשה נדחתה"),
+        "partner.confirm" to HeEntry.Plain("קישור"),
         "inbox.openHome" to HeEntry.Plain("מעבר לדף הבית"),
         "inbox.openMember" to HeEntry.Plain("מעבר לפרטי המתאמן"),
         "couples.notLinked" to HeEntry.Forms("לא מקושר לזוג", "לא מקושרת לזוג", "לא מקושר/ת לזוג"),
@@ -1659,9 +1584,6 @@ internal object CatalogHe {
         "standing.slotMinutes" to HeEntry.Plain("{n} דקות"),
         "standing.skipped" to HeEntry.Plain("דולג על {date}: {reason}"),
         "standing.skip.MEMBER_OVERLAP" to HeEntry.Forms("יש למתאמן תור אחר באותה שעה.", "יש למתאמנת תור אחר באותה שעה.", "יש למתאמן/ת תור אחר באותה שעה."),
-    )
-
-    private fun part5(): Map<String, HeEntry> = mapOf(
         "standing.skip.TYPE_DISABLED" to HeEntry.Plain("סוג התור כבוי."),
         "standing.type" to HeEntry.Plain("סוג התור"),
         "standing.slots" to HeEntry.Plain("זמנים בשבוע"),
@@ -1687,6 +1609,9 @@ internal object CatalogHe {
         "standing.summaryCancelled" to HeEntry.Plain("בוטלו {n} תורים."),
         "standing.summaryBookedOne" to HeEntry.Plain("תור אחד נקבע."),
         "standing.summaryCancelledOne" to HeEntry.Plain("תור אחד בוטל."),
+    )
+
+    private fun part5(): Map<String, HeEntry> = mapOf(
         "standing.done" to HeEntry.Plain("סיום"),
         "standing.next" to HeEntry.Plain("התורים הקרובים"),
         "home.nextTitle" to HeEntry.Plain("התור הבא"),
@@ -1742,9 +1667,6 @@ internal object CatalogHe {
         "certificate.removeConfirm" to HeEntry.Plain("להסיר את התעודה מהכרטיס?"),
         "branch.mediaUnavailable" to HeEntry.Plain("לא ניתן לשנות תמונות וקבצים כרגע. ניתן לנסות שוב בעוד כמה דקות."),
         "branchEdit.title" to HeEntry.Plain("עריכת דף הסניף"),
-    )
-
-    private fun part6(): Map<String, HeEntry> = mapOf(
         "branchEdit.addressHe" to HeEntry.Plain("כתובת בעברית"),
         "branchEdit.addressEn" to HeEntry.Plain("כתובת באנגלית"),
         "branchEdit.receptionPhone" to HeEntry.Plain("טלפון הקבלה"),
@@ -1770,6 +1692,9 @@ internal object CatalogHe {
         "branch.location.unrecognised" to HeEntry.Plain("לא נמצא מיקום בטקסט הזה. ניתן להדביק קישור מלא של Google Maps או להזין קו רוחב וקו אורך."),
         "branch.location.dragHint" to HeEntry.Plain("ניתן לגרור את הסיכה אל הכניסה המדויקת."),
         "branch.location.clickHint" to HeEntry.Plain("ניתן ללחוץ על המפה כדי למקם את הסיכה בכניסה המדויקת. מקשי החיצים מזיזים את המפה, והמקשים + ו- מקרבים ומרחיקים."),
+    )
+
+    private fun part6(): Map<String, HeEntry> = mapOf(
         "branch.location.mapLabel" to HeEntry.Plain("מפה למיקום הסיכה של הסניף"),
         "colour.name.blue" to HeEntry.Plain("כחול"),
         "colour.name.teal" to HeEntry.Plain("טורקיז"),
@@ -1825,9 +1750,6 @@ internal object CatalogHe {
         "shell.dismiss" to HeEntry.Plain("סגירה"),
         "auth.remembered.heading" to HeEntry.Plain("כניסה מהירה"),
         "auth.remembered.pick" to HeEntry.Plain("כניסה כ-{name}"),
-    )
-
-    private fun part7(): Map<String, HeEntry> = mapOf(
         "auth.remembered.forget" to HeEntry.Plain("הסרת {name} מהמחשב הזה"),
         "auth.remembered.forgetTitle" to HeEntry.Plain("להסיר את {name} מהמחשב הזה?"),
         "auth.remembered.forgetBody" to HeEntry.Plain("התמונה תוסר מהמחשב הזה. כדי להיכנס שוב יהיה צורך באימייל, בסיסמה ובקוד."),
@@ -1853,6 +1775,9 @@ internal object CatalogHe {
         "calendar.detail.member" to HeEntry.Plain("מתאמן/ת"),
         "calendar.detail.partner" to HeEntry.Plain("בן/בת זוג"),
         "calendar.detail.type" to HeEntry.Plain("סוג"),
+    )
+
+    private fun part7(): Map<String, HeEntry> = mapOf(
         "calendar.detail.time" to HeEntry.Plain("מועד"),
         "calendar.detail.status" to HeEntry.Plain("סטטוס"),
         "calendar.status.confirmed" to HeEntry.Plain("מאושר"),
@@ -1935,6 +1860,7 @@ internal object ErrorsEn {
         "MEMBER_ALREADY_LINKED" to "This member is already linked to a partner.",
         "COUPLE_TRAINER_MISMATCH" to "Both partners must have the same trainer.",
         "COUPLE_HAS_FUTURE_SESSIONS" to "The link cannot be removed while future couples workouts are booked.",
+        "COUPLE_MEMBER_INACTIVE" to "An inactive member can't be linked.",
         "CONSULTANT_REQUIRED" to "A regular consultant must be chosen before fitness counselling is booked.",
         "CONSULTANT_CONFIRMATION_REQUIRED" to "This is not the member's regular consultant. The choice needs to be confirmed.",
         "COUPLE_REQUEST_OPEN" to "A link request is already open.",
@@ -1958,10 +1884,10 @@ internal object ErrorsEn {
         "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
         "OPERATION_EXPIRED" to "This operation expired. Start again.",
         "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
-        "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
         "MEMBER_INACTIVE" to "The membership is inactive, so no new booking can be made. Please contact reception.",
         "TRAINER_NOT_ASSIGNED" to "You can only book with your assigned trainer.",
         "PROVIDER_UNAVAILABLE" to "The provider is not available at this time.",
@@ -2048,6 +1974,7 @@ internal object ErrorsHe {
         "MEMBER_ALREADY_LINKED" to HeEntry.Plain("המנוי כבר מקושר לבן/בת זוג."),
         "COUPLE_TRAINER_MISMATCH" to HeEntry.Plain("בני הזוג צריכים להיות משויכים לאותו מאמן."),
         "COUPLE_HAS_FUTURE_SESSIONS" to HeEntry.Plain("לא ניתן לבטל את הקישור כשיש אימונים זוגיים עתידיים."),
+        "COUPLE_MEMBER_INACTIVE" to HeEntry.Plain("לא ניתן לקשר מנוי לא פעיל."),
         "CONSULTANT_REQUIRED" to HeEntry.Plain("צריך לבחור יועץ קבוע לפני קביעת ייעוץ כושר."),
         "CONSULTANT_CONFIRMATION_REQUIRED" to HeEntry.Plain("זה לא היועץ הקבוע. צריך לאשר את הבחירה."),
         "COUPLE_REQUEST_OPEN" to HeEntry.Plain("כבר יש בקשת קישור פתוחה."),
@@ -2071,10 +1998,10 @@ internal object ErrorsHe {
         "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
         "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
         "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
-        "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
         "MEMBER_INACTIVE" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פני לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה/י לקבלה."),
         "TRAINER_NOT_ASSIGNED" to HeEntry.Plain("ניתן לקבוע אימון רק עם המאמן שהוקצה לך."),
         "PROVIDER_UNAVAILABLE" to HeEntry.Plain("אין זמינות במועד הזה. כדאי לבחור מועד אחר."),

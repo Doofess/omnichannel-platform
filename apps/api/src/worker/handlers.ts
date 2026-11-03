@@ -615,11 +615,13 @@ const consultantReassigned: Handler = async (ctx) => {
 
 /**
  * couple.unlinked (plan 15): recorded for the audit trail and later consumers; nothing is sent. Without a handler the worker
- * would fail the event as UNKNOWN_EVENT_KIND and retry it.
+ * would fail the event as UNKNOWN_EVENT_KIND and retry it. couple_request.created and couple_request.declined (plan 21) are
+ * consumed the same way since plan 33 (D321): the request flow is closed, so nobody hears of a request that no longer
+ * exists. Old inbox rows still render from the kept templates.
  */
 const coupleRecorded: Handler = async () => {};
 
-/** A request's two members, by the ids the event payload names. */
+/** Two members, by the ids the event payload names. */
 async function requestMembers(ctx: HandlerCtx, aKey: string, bKey: string) {
   const { tx, event } = ctx;
   const a = await resolveRecipient(tx, { memberId: str(event.payload[aKey], aKey) }, event.branchId);
@@ -628,49 +630,36 @@ async function requestMembers(ctx: HandlerCtx, aKey: string, bKey: string) {
 }
 
 /**
- * couple_request.created (plan 21, ruling 10): each member is told the staff asked to link them with the other. The Home
- * card they answer on comes from GET /me/couple-requests; this is the notice.
- */
-const coupleRequestCreated: Handler = async (ctx) => {
-  const pair = await requestMembers(ctx, 'member_a', 'member_b');
-  if (pair === null) return;
-  const { a, b } = pair;
-  const target: Target = { kind: 'couple_request', id: str(ctx.event.payload['request_id'], 'request_id') };
-  await put(ctx, { memberId: a.id }, 'couple_link_request', { partner_name: b.displayName }, 'couple', target);
-  await put(ctx, { memberId: b.id }, 'couple_link_request', { partner_name: a.displayName }, 'couple', target);
-};
-
-/**
- * couple_request.declined: the member who did not decline and the staff member who asked hear who declined. The requester's
- * notice targets the declining member, so its Hebrew words follow that member's form (D149).
- */
-const coupleRequestDeclined: Handler = async (ctx) => {
-  const { event } = ctx;
-  const pair = await requestMembers(ctx, 'declined_by_member_id', 'other_member_id');
-  if (pair === null) return;
-  const { a: decliner, b: other } = pair;
-  const staffId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
-  const args = { member_name: decliner.displayName };
-  const request: Target = { kind: 'couple_request', id: str(event.payload['request_id'], 'request_id') };
-  await put(ctx, { memberId: other.id }, 'couple_link_declined', args, 'couple', request);
-  await put(ctx, { staffId }, 'couple_link_declined', args, 'couple', { kind: 'member', id: decliner.id });
-};
-
-/**
- * couple.linked (plan 15; plan 21, ruling 10): when a request linked them, both members hear it (couple_linked) and so does
- * the staff member who asked (couple_link_done). An event with no request_id predates requests and sends nothing.
+ * couple.linked (plan 15; plan 21, ruling 10; plan 33, D320): both members hear it (couple_linked). A direct link (payload
+ * `linked_by_staff_id`) tells nobody else; a request link (`request_id`) also tells the staff member who asked
+ * (couple_link_done). The payload is checked against app.couples first, so a forged event sends nothing: the couple must
+ * exist in the event's organization and branch, be live, and name the payload's two members. An event with neither id
+ * predates both flows and sends nothing.
  */
 const coupleLinked: Handler = async (ctx) => {
-  const { event } = ctx;
-  if (typeof event.payload['request_id'] !== 'string') return;
+  const { tx, event } = ctx;
+  const requestId = event.payload['request_id'];
+  if (typeof requestId !== 'string' && typeof event.payload['linked_by_staff_id'] !== 'string') return;
+  const coupleId = str(event.payload['couple_id'], 'couple_id');
+  const memberA = str(event.payload['member_a'], 'member_a');
+  const memberB = str(event.payload['member_b'], 'member_b');
+  const rows = await tx.execute<{ member_a: string; member_b: string }>(sql`
+    select member_a::text as member_a, member_b::text as member_b
+    from app.couples
+    where id = ${coupleId}::uuid and organization_id = ${event.organizationId}::uuid and branch_id = ${event.branchId}::uuid
+      and unlinked_at is null`);
+  const couple = rows[0];
+  if (couple === undefined || [memberA, memberB].sort().join() !== [couple.member_a, couple.member_b].join()) return;
   const pair = await requestMembers(ctx, 'member_a', 'member_b');
   if (pair === null) return;
   const { a, b } = pair;
-  const staffId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
-  const target: Target = { kind: 'couple', id: str(event.payload['couple_id'], 'couple_id') };
+  const target: Target = { kind: 'couple', id: coupleId };
   await put(ctx, { memberId: a.id }, 'couple_linked', { partner_name: b.displayName }, 'couple', target);
   await put(ctx, { memberId: b.id }, 'couple_linked', { partner_name: a.displayName }, 'couple', target);
-  await put(ctx, { staffId }, 'couple_link_done', { member_a_name: a.displayName, member_b_name: b.displayName }, 'couple', target);
+  if (typeof requestId === 'string') {
+    const staffId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
+    await put(ctx, { staffId }, 'couple_link_done', { member_a_name: a.displayName, member_b_name: b.displayName }, 'couple', target);
+  }
 };
 
 const REQUEST_KINDS = ['free_workout', 'no_charge_cancel'] as const;
@@ -747,8 +736,8 @@ export const HANDLERS: Handlers = {
   'member.trainer_reassigned': trainerReassigned,
   'member.consultant_reassigned': consultantReassigned,
   'couple.linked': coupleLinked,
-  'couple_request.created': coupleRequestCreated,
-  'couple_request.declined': coupleRequestDeclined,
+  'couple_request.created': coupleRecorded,
+  'couple_request.declined': coupleRecorded,
   'couple.unlinked': coupleRecorded,
   'credit_request.created': creditRequestCreated,
   'credit_request.decided': creditRequestDecided,

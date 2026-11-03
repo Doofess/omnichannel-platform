@@ -111,7 +111,6 @@ export async function registerMember(
           : null,
     },
     null,
-    null,
     'staff',
   );
 }

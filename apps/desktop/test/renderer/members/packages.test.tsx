@@ -72,7 +72,7 @@ function mount(role: 'manager' | 'receptionist' | 'consultant', over: Partial<Me
   };
   const host = render(
     <Providers me={en}>
-      <MembersPage branchId="b1" role={role} ownStaffId="S9" selectedId="M1" />
+      <MembersPage branchId="b1" role={role} ownStaffId="S9" selectedId="M1" mayCouples={role !== 'receptionist'} maySell={role !== 'receptionist'} />
     </Providers>,
   );
   return { host, call, bump };
@@ -232,8 +232,14 @@ describe('add a package', () => {
     expect(d.textContent).toContain('This entry was removed from the price list. Refresh and choose again.');
   });
 
-  it('no couples choice without a partner', async () => {
+  it('an unlinked member with a trainer is offered the couples chip (the sale links the pair, D316)', async () => {
     const { host } = mount('manager');
+    const d = await openAdd(host);
+    expect(buttonByText(d, 'Couples workouts')).not.toBeNull();
+  });
+
+  it('no couples choice without a trainer to share', async () => {
+    const { host } = mount('manager', { assigned_trainer: null });
     const d = await openAdd(host);
     expect(buttonByText(d, 'Couples workouts')).toBeNull();
   });

@@ -8,15 +8,12 @@ import {
   Assignment,
   AuthConfiguration,
   Couple,
-  CoupleRequest,
-  CoupleRequestAnswered,
   CreatePackageBody,
   CreditEntry,
   DurationBody,
   ExtendExpiryBody,
   Me,
   Member,
-  MemberCoupleRequest,
   MeBranch,
   ReassignResult,
   RegisterMemberBody,
@@ -84,7 +81,6 @@ const strict = {
     credit: Member.shape.credit.unwrap().strict().nullable(),
     couples_credit: Member.shape.couples_credit.unwrap().strict().nullable(),
     partner: Member.shape.partner.unwrap().strict().nullable(),
-    open_couple_request: Member.shape.open_couple_request.unwrap().strict().nullable(),
   }).strict(),
   package: Package.strict(),
   creditEntry: CreditEntry.extend({ actor: CreditEntry.shape.actor.unwrap().strict().optional() }).strict(),
@@ -425,55 +421,17 @@ describe('appointment action routes (plan 19)', () => {
     const version = async (m: MemberPerson) =>
       (await parsed(await asRole(w.consultant, 'consultant', `members/${m.memberId}`), 200, Ok(strict.member))).data.version;
     const result = z.object({ couple: coupleStrict, members: z.tuple([strict.member, strict.member]) }).strict();
-    const partyStrict = CoupleRequest.shape.member_a.strict();
-    const requestStrict = CoupleRequest.extend({ member_a: partyStrict, member_b: partyStrict }).strict();
-    const requested = await parsed(
-      await asRole(w.consultant, 'consultant', 'couple-requests', 'POST', { member_ids: [x.memberId, y.memberId] }),
+    const linked = await parsed(
+      await asRole(w.consultant, 'consultant', 'couples', 'POST', {
+        member_ids: [x.memberId, y.memberId],
+        expected_member_versions: [await version(x), await version(y)],
+      }),
       201,
-      Ok(requestStrict),
+      Ok(result),
     );
-    expect(requested.data).toMatchObject({ state: 'open', couple_id: null });
-    const open = await parsed(await asRole(w.consultant, 'consultant', `members/${x.memberId}`), 200, Ok(strict.member));
-    expect(open.data.open_couple_request).toMatchObject({ id: requested.data.id, other_member_id: y.memberId });
-    const waiting = await parsed(
-      await asRole(x, 'member', 'me/couple-requests'),
-      200,
-      Ok(z.array(MemberCoupleRequest.strict())),
-    );
-    expect(waiting.data.map((r) => r.id)).toEqual([requested.data.id]);
-    const answerStrict = Ok(CoupleRequestAnswered.strict());
-    const first = await parsed(await asRole(x, 'member', `me/couple-requests/${requested.data.id}/confirm`, 'POST'), 200, answerStrict);
-    expect(first.data).toMatchObject({ state: 'open', couple_id: null });
-    const second = await parsed(await asRole(y, 'member', `me/couple-requests/${requested.data.id}/confirm`, 'POST'), 200, answerStrict);
-    expect(second.data.state).toBe('linked');
-    const linked = { data: { couple: { id: second.data.couple_id! } } };
-    await version(x);
-    // another pair: withdrawn by staff, then asked again and answered at the desk
-    const p = (await seedMemberActor(w.b)) as MemberPerson;
-    const q = (await seedMemberActor(w.b)) as MemberPerson;
-    for (const m of [p, q]) await assignTrainer(w.b, m.memberId, w.trainerA.staffId);
-    const again = await parsed(
-      await asRole(w.consultant, 'consultant', 'couple-requests', 'POST', { member_ids: [p.memberId, q.memberId] }),
-      201,
-      Ok(requestStrict),
-    );
-    const withdrawn = await parsed(
-      await asRole(w.consultant, 'consultant', `couple-requests/${again.data.id}/withdraw`, 'POST', { expected_version: again.data.version }),
-      200,
-      Ok(requestStrict),
-    );
-    expect(withdrawn.data.state).toBe('withdrawn');
-    const third = await parsed(
-      await asRole(w.consultant, 'consultant', 'couple-requests', 'POST', { member_ids: [p.memberId, q.memberId] }),
-      201,
-      Ok(requestStrict),
-    );
-    const desk = await parsed(
-      await asRole(w.receptionist, 'receptionist', `couple-requests/${third.data.id}/desk-answer`, 'POST', { member_id: p.memberId, answer: 'confirm' }),
-      200,
-      Ok(requestStrict),
-    );
-    expect([desk.data.member_a, desk.data.member_b].find((m) => m.member_id === p.memberId)).toMatchObject({ answer: 'confirmed', via: 'desk' });
+    expect(linked.data.couple.unlinked_at).toBeNull();
+    // the Member card carries no request any more
+    expect(linked.data.members[0]).not.toHaveProperty('open_couple_request');
     const read = await parsed(await asRole(w.consultant, 'consultant', `couples/${linked.data.couple.id}`), 200, Ok(coupleStrict));
     expect(read.data.id).toBe(linked.data.couple.id);
     const unlinked = await parsed(

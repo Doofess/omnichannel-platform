@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { Temporal } from 'temporal-polyfill';
 import { currentTrainer, loadMember, loadProfile, loadViewer, packageKindOf, paginate } from '../booking/load.js';
 import { requirePermission } from '../auth/permissions.js';
+import { linkPair } from '../couples/link.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError } from '../http/problem.js';
 import { lockEntryForSale, type SaleEntry } from '../sales/prices.js';
@@ -239,6 +240,9 @@ export async function createPackage(
   } else if (body.kind !== 'counselling' || body.count === undefined) {
     throw new DomainError('PACKAGE_INVALID');
   }
+  // the partner fields (D316) come as a pair and only with a list entry
+  if ((body.partner_member_id === undefined) !== (body.expected_partner_version === undefined)) throw new DomainError('PACKAGE_INVALID');
+  if (body.partner_member_id !== undefined && !priced) throw new DomainError('PACKAGE_INVALID');
   // the expiry date itself still counts, so only an earlier date is refused
   if (body.expires_on !== undefined && Temporal.PlainDate.compare(Temporal.PlainDate.from(body.expires_on), today) < 0) {
     throw new DomainError('PACKAGE_INVALID');
@@ -254,6 +258,7 @@ export async function createPackage(
   const entry = await lockEntryForSale(tx, actor, body.price_id!);
   if (body.kind !== undefined && body.kind !== entry.kind) throw new DomainError('PACKAGE_INVALID');
   if (entry.kind === 'couples') return createCouplesPackage(tx, actor, who, memberId, body, entry, operationId, today);
+  if (body.partner_member_id !== undefined) throw new DomainError('PACKAGE_INVALID');
 
   const version = await lockMember(tx, memberId);
   if (version !== body.expected_member_version) throw new DomainError('VERSION_CONFLICT');
@@ -390,7 +395,27 @@ async function createCouplesPackage(
   if (body.first_trainer_staff_id !== undefined) {
     throw new InvalidRequestError([{ field: 'first_trainer_staff_id', message: 'A couples entry uses the trainer of the couple.' }]);
   }
-  const { partnerId, coupleId } = await lockCouplePair(tx, memberId, body.expected_member_version);
+  if (body.partner_member_id !== undefined) {
+    // D316: a new partner. The entry is locked already; the link takes both member rows with the member's own version, and
+    // the pair lock after it must not re-check that version (the link moved it). Any refusal rolls the link back.
+    if (body.partner_member_id.toLowerCase() === memberId.toLowerCase()) throw new DomainError('PACKAGE_INVALID');
+    await linkPair(
+      tx,
+      actor,
+      [
+        { memberId, expectedVersion: body.expected_member_version },
+        { memberId: body.partner_member_id, expectedVersion: body.expected_partner_version! },
+      ],
+      'sale',
+      operationId,
+      today,
+    );
+  }
+  const { partnerId, coupleId } = await lockCouplePair(
+    tx,
+    memberId,
+    body.partner_member_id === undefined ? body.expected_member_version : undefined,
+  );
   // the sale row first, then the two packages with its id (one sale per couple purchase, D300)
   const saleId = await insertSale(tx, {
     org: who.org, branch: who.branch, source: 'sale', kind: 'couples', size: entry.size, level: entry.level,

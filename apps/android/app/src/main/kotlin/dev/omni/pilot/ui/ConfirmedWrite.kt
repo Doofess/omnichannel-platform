@@ -21,6 +21,8 @@ class PageNotReloaded : Exception("the page was not read again")
  *
  * - [prepare] checks the input on the pressing thread and returns the body to send, or null when something is missing (it
  *   shows its own red lines). It is not called while a write is out or when a held body is waiting for its retry.
+ * - [allowHeld] is asked before a held body is resent; false sends nothing (the window shows what it needs, e.g. its own
+ *   confirmation, and keeps the body and its key for the press that follows).
  * - [send] makes the request with the idempotency key and throws what the client throws.
  * - [onSuccess] gets the body that was sent (the held one on a retry): announce it, show the note.
  * - [onError] gets every failure that is not a success: a refusal, a dropped connection, a `VERSION_CONFLICT`, and
@@ -49,6 +51,7 @@ class ConfirmedWrite<B : Any>(
     private val reload: suspend () -> Boolean = { true },
     private val onBusy: (Boolean) -> Unit = {},
     private val newKey: () -> String = ::newIdempotencyKey,
+    private val allowHeld: (body: B) -> Boolean = { true },
 ) {
     /** [body] is held only after a dropped connection; [key] belongs to it. */
     private class Intent<B>(val key: String, val body: B?)
@@ -86,7 +89,9 @@ class ConfirmedWrite<B : Any>(
     private fun begin(): Press<B>? {
         if (_busy.value || _done.value) return null
         val start = intent.get()
-        val body = if (blocked.get()) null else start.body ?: prepare() ?: return null
+        val held = if (blocked.get()) null else start.body
+        if (held != null && !allowHeld(held)) return null
+        val body = if (blocked.get()) null else held ?: prepare() ?: return null
         if (!_busy.compareAndSet(false, true)) return null
         onBusy(true)
         return Press(start, body)

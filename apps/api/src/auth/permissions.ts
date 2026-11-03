@@ -35,11 +35,6 @@ export function mayHandleConsultants(role: ActingRole): boolean {
   return role === ROLE.consultant || hasPermission(role, 'appointments.manage_consultant_meetings');
 }
 
-/** Answering a couple request at the desk (D205): the receptionist and the manager family. No permission names it. */
-export function mayAnswerAtDesk(role: ActingRole): boolean {
-  return role === ROLE.receptionist || isManagerFamily(role);
-}
-
 /**
  * Returning a workout's credit when it is cancelled (the no-charge cancel, D291, D311): the deciders only. A requester
  * (trainer, consultant, vice or fitness manager) cancels keeping the credit and files a request instead.

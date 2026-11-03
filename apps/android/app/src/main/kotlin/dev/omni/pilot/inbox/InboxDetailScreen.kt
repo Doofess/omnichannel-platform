@@ -62,7 +62,7 @@ fun InboxDetailScreen(
                     OmniButton(str(K.APPOINTMENTS_OPEN_FROM_INBOX), onClick = { onOpenAppointment(n.target.id) }, modifier = Modifier.testTag("inbox-open"))
                 }
                 val kind = n.target.kind
-                if (vm.isMember && (kind == "couple_request" || kind == "couple")) {
+                if (vm.isMember && kind == "couple") {
                     OmniButton(str(K.INBOX_OPEN_HOME), onClick = onOpenHome, modifier = Modifier.testTag("inbox-open-home"))
                 }
                 if (!vm.isMember && (kind == "member" || kind == "couple")) {

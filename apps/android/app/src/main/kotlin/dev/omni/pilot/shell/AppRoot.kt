@@ -33,7 +33,6 @@ import dev.omni.pilot.auth.IdempotentCall
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
-import dev.omni.pilot.home.CoupleRequestsViewModel
 import dev.omni.pilot.home.HomeViewModel
 import dev.omni.pilot.inbox.InboxDetailViewModel
 import dev.omni.pilot.inbox.InboxViewModel
@@ -102,7 +101,6 @@ class AppServices(
     fun appointmentColours() = AppointmentColoursViewModel(api, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
     fun home(acting: ActingContext) = HomeViewModel(api, acting)
-    fun coupleRequests(acting: ActingContext) = CoupleRequestsViewModel(api, acting)
     fun memberAppointments(acting: ActingContext) = MemberAppointmentsViewModel(api, acting)
     fun selfBooking(acting: ActingContext) = SelfBookingViewModel(api, acting)
     fun staffCalendar(acting: ActingContext) = StaffCalendarViewModel(api, acting, prefs)

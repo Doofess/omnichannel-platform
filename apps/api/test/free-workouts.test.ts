@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { seedMemberActor, seedStaffActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { assignTrainer, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
-import { linkViaRequest } from './support/couples.js';
+import { linkDirect } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 31, Task 5: free workouts given by the manager family (D303, D308, D309). Time is pinned to Sunday 2027-01-03
@@ -205,7 +205,7 @@ describe('couples free workout', () => {
   const newPair = async (): Promise<{ a: MemberPerson; b: MemberPerson }> => {
     const a = await newMember(w.trainerA.staffId);
     const b = await newMember(w.trainerA.staffId);
-    await linkViaRequest(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
+    await linkDirect(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
     return { a, b };
   };
 

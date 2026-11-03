@@ -1443,3 +1443,33 @@ Purpose: staff who may not cancel without charge or give free workouts ask for i
 **Next action and suggested owner:** Claude plans D315/D316/D318 (couples link without member confirmation) when the user asks; the user corrects the Hebrew later.
 
 **Commit or PR / uncommitted work:** `chore/hebrew-nitan`, committed with this entry; PR with auto-merge.
+## 2026-11-03 — Claude — plan 33, couples direct link
+
+**Changed files:**
+- Code (commits `cf6d98d`, `19c0a37`, `2e6f0dd`, `6b79553`, `9f13cf3`, `64d34f0` on `feat/couples-direct-link`): `apps/api/src/couples/link.ts` (`linkPair`, `linkCouple`), `routes/couples.ts` (`POST /couples`), `members/packages.ts` (sale + link), `worker/handlers.ts` (`couple_linked` for direct links), `packages/api-contract` (`LinkCoupleBody`, partner fields; request schemas removed; OpenAPI regenerated), `packages/api-client`, `packages/booking-domain/src/errors.ts` and `packages/strings` (`COUPLE_MEMBER_INACTIVE`), migrations `20261103000100_couple_linked_worker.sql` and `20261103000200_couple_requests_closed.sql`, desktop link/sale dialogs (request row and answer window removed), Android link and sale screens (request screens deleted), tests.
+- Docs (this commit): `docs/pilot/DATA_MODEL_AND_API.md`, `docs/API.md`, `docs/DATABASE.md`, `docs/FRONTEND_PLAN.md`, `docs/STATUS.md`, `docs/DECISIONS.md` (D315, D316, D318, D320-D324 marked "Built in plan 33"; a "Plan 33 rulings" implementation note), this entry, `FILE_MANIFEST.json`. `docs/PERMISSIONS.md` names neither the desk answer nor link requests, so it is unchanged.
+
+**Decisions and their source/status:** D315, D316, D318, D320-D324 are the user's answers of 2026-11-03; all are now built. The rulings where the decisions were silent are in the DECISIONS.md "Plan 33 rulings" note: no read route for old requests (the rows stay as history); requests closed at cutover carry their requester as `withdrawn_by_staff_id`, past-due ones become `expired`; pending `couple_request.*` events are consumed without notices; the linking staff member gets no `couple_link_done`; sale+link versions are `expected_member_version` and `expected_partner_version`; client gates read `members.couples` and `packages.sell` from `/me`. These are Claude's rulings, not user-confirmed.
+
+**Verification commands and observed results (per-task counts from the SDD ledger; final gate at the end):**
+- Task 2 (API link): api + domain 2030 passed, 6 skipped; typecheck ok.
+- Task 3 (worker): db 1199 passed, api 1507 passed, 6 skipped.
+- Task 4 (sale + link): `member-packages` 48/48; api 1516 passed, 6 skipped; domain 532; typecheck and `openapi:check` clean.
+- Task 5 (desktop): desktop 603; typecheck ok.
+- Task 6 (cutover): api 1499 passed, 6 skipped; db 1189 of 1190, the one failure being `desk-verification` "a phone that is both a member and a staff phone..." (`PHONE_ALREADY_BOUND`), which passed 54/54 alone and looks like a synthetic-phone collision flake unrelated to couples (watch at the gate).
+- Task 7 (Android): `bash scripts/android-gate.sh` 849 tests (870 before, the request screen tests deleted); `node --test scripts/openapi/` and the domain project green.
+- Whole-branch review (Opus): no Critical. Fixed with tests in ea6f419 and b0baab7: the desktop re-reads the picked partner after `VERSION_CONFLICT`; pickers, the Link button and the couples choice use `bookable` (switch + expiry), not only `active`, on both clients; Android keeps a held link+sale behind its confirmation window and refreshes the member page after `MEMBER_ALREADY_LINKED`; API tests for unlink and personal sales by the whole manager family and three more sale+link refusals. Deferred minors: the migration header says the history stays for the owner and the operator, but in fact only the owner can read it; a sale form becomes a couples sale to the new partner when the member was linked elsewhere mid-form (D316 allows it).
+- Final gate after `npx -y pnpm@12.4.1 run db:reset`, `GATE_ANDROID=1 bash scripts/gate.sh` at ea6f419: exit 0; typecheck ok; db 1190 passed (the Task 6 phone flake did not recur); api 1510 passed, 6 skipped; domain 532; desktop 608; hooks 212, 0 failures; Android 854 tests, APK, drift, Kotlin models, strings and calendar vectors ok.
+
+**Hebrew for the user's later review (D319; does not block the PR):**
+- New `COUPLE_MEMBER_INACTIVE`: "לא ניתן לקשר מנוי לא פעיל."
+- Changed `partner.confirm`: "שליחת בקשת קישור" → "קישור" (user approved 2026-11-03).
+- Unchanged but flagged: `feedback.linked` "{a} ו{b} קושרו כזוג" (a prefix letter on a name, the D319 follow-up) and the `couple_linked` notice title "הקישור אושר" (members no longer confirm, so "approved" may read oddly).
+
+**Open questions / blockers:**
+- The Hebrew above.
+- Deploy order: apply migration `20261103000200` with the API (the old API's request routes fail once the grants are revoked).
+
+**Next action and suggested owner:** the user reviews the Hebrew list when convenient; then plans 34-35 (request UI).
+
+**Commit or PR / uncommitted work:** `feat/couples-direct-link`, pushed with a PR and auto-merge armed (see the PR for its number).

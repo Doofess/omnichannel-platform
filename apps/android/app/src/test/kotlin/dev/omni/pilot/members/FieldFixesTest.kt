@@ -52,7 +52,7 @@ class FieldFixesTest {
         fake.on("GET", packagesPath, page(packages))
         fake.on("GET", "/branches/b1/me/card", FakeAnswer.ok(StaffFixtures.cardOk))
         fake.on("GET", "/branches/b1/providers", page(listOf(StaffFixtures.providerJson("s2", "trainer", "Ron"))))
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), "m1", today = { today })
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(), "m1", today = { today })
         rule.setOmni { MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {}) }
         rule.waitUntil(5_000) { exists("section-upcoming") || exists("member-error") }
         return vm

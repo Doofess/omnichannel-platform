@@ -39,8 +39,9 @@ class AddPackageModelTest {
         kind: String = "personal",
         trainers: List<Provider> = emptyList(),
         role: ActingRole = ActingRole.manager,
+        permissions: Array<String> = arrayOf("members.couples", "packages.sell"),
     ) = AddPackageModel(
-        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), member, kind, trainers, { conflicts++; true }, today = today,
+        fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meAllowing(role, *permissions)), appScope(), member, kind, trainers, { conflicts++; true }, today = today,
     )
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
@@ -141,6 +142,135 @@ class AddPackageModelTest {
         } finally {
             job.cancel()
         }
+    }
+
+    private fun partner(version: Int = 4): Member =
+        OmniJson.json.decodeFromString(Member.serializer(), MemberPageFixtures.json(id = "m2", name = "Lior", version = version))
+
+    private fun couplesSale(member: () -> Member = { MemberPageFixtures.member() }): AddPackageModel {
+        fake.on("GET", pricePath, priceList(Triple("p1", "personal", 120000), Triple("c1", "couples", 200000)))
+        val m = model(member = member)
+        runBlocking { m.loadPrices() }
+        m.setKind("couples")
+        m.pickPrice("c1")
+        return m
+    }
+
+    @Test fun `couples is offered to an unlinked member with a trainer when the role has members-couples`() {
+        assertTrue(model().canCouples)
+        assertFalse("no trainer to share", model(member = { MemberPageFixtures.member(trainer = null) }).canCouples)
+        assertFalse("the role lacks members.couples", model(role = ActingRole.receptionist, permissions = arrayOf("packages.sell")).canCouples)
+        assertTrue(model(member = { MemberPageFixtures.member(partner = "m2" to "Lior") }).canCouples)
+        assertFalse(
+            "a live partner does not replace the permission",
+            model(member = { MemberPageFixtures.member(partner = "m2" to "Lior") }, permissions = arrayOf("packages.sell")).canCouples,
+        )
+        assertFalse("only from the personal block", model(kind = "counselling").canCouples)
+    }
+
+    @Test fun `an expired unlinked member gets no couples option, a linked one keeps it`() {
+        assertFalse(model(member = { MemberPageFixtures.member(active = true, bookable = false) }).canCouples)
+        assertTrue(model(member = { MemberPageFixtures.member(active = true, bookable = false, partner = "m2" to "Lior") }).canCouples)
+    }
+
+    @Test fun `a held link sale is not sent without its window after the window was closed`() = runBlocking {
+        fake.on("POST", path, Answer.NetworkFailure, created())
+        val m = couplesSale()
+        m.pickPartner(partner())
+        m.confirm()
+        assertTrue(m.state.value.linkWindow)
+        assertFalse("a dropped connection", m.confirm())
+        assertEquals(1, fake.requestsTo("POST", path).size)
+        m.dismissLinkWindow()
+        assertFalse(m.state.value.linkWindow)
+        assertFalse("the main press opens the window again", m.confirm())
+        assertTrue(m.state.value.linkWindow)
+        assertEquals("nothing was sent", 1, fake.requestsTo("POST", path).size)
+        assertTrue(m.confirm())
+        assertEquals(2, fake.requestsTo("POST", path).size)
+        assertEquals("the same key", key(0), key(1))
+    }
+
+    @Test fun `a couples sale without a partner needs a pick and sends nothing`() = runBlocking {
+        val m = couplesSale()
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.partnerError)
+        assertFalse(m.state.value.linkWindow)
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+        m.pickPartner(partner())
+        assertFalse("a pick clears the line", m.state.value.partnerError)
+        assertEquals("m2", m.state.value.partner?.id)
+    }
+
+    @Test fun `a press with a partner opens the link window, and confirming sends the partner and its version`() = runBlocking {
+        fake.on("POST", path, created())
+        val heard = mutableListOf<String>()
+        val job = launch(start = CoroutineStart.UNDISPATCHED) { MemberChanges.events.collect { heard += it } }
+        try {
+            val m = couplesSale()
+            m.pickPartner(partner(version = 4))
+            assertFalse("the first press only opens the window", m.confirm())
+            assertTrue(m.state.value.linkWindow)
+            assertTrue(fake.requestsTo("POST", path).isEmpty())
+            assertTrue(m.confirm())
+            val b = body()
+            assertEquals("couples", b["kind"]!!.jsonPrimitive.content)
+            assertEquals("m2", b["partner_member_id"]!!.jsonPrimitive.content)
+            assertEquals("4", b["expected_partner_version"]!!.jsonPrimitive.content)
+            assertEquals("1", b["expected_member_version"]!!.jsonPrimitive.content)
+            awaitUntil { heard.size >= 2 }
+            assertEquals(setOf("m1", "m2"), heard.toSet())
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test fun `closing the link window sends nothing, and a retry after a dropped connection keeps the key`() = runBlocking {
+        fake.on("POST", path, Answer.NetworkFailure, created())
+        val m = couplesSale()
+        m.pickPartner(partner())
+        m.confirm()
+        m.dismissLinkWindow()
+        assertFalse(m.state.value.linkWindow)
+        assertTrue(fake.requestsTo("POST", path).isEmpty())
+        m.confirm()
+        assertTrue(m.state.value.linkWindow)
+        assertFalse("a dropped connection", m.confirm())
+        assertTrue(m.state.value.linkWindow)
+        assertTrue(m.confirm())
+        assertEquals(key(0), key(1))
+    }
+
+    @Test fun `MEMBER_ALREADY_LINKED shows in the window and reads the page again`() = runBlocking {
+        fake.on("POST", path, Answer.problem(409, "MEMBER_ALREADY_LINKED"))
+        val m = couplesSale()
+        m.pickPartner(partner())
+        m.confirm()
+        assertFalse(m.confirm())
+        assertEquals("MEMBER_ALREADY_LINKED", m.state.value.error)
+        assertTrue(m.state.value.linkWindow)
+        assertEquals(1, conflicts)
+    }
+
+    @Test fun `a linked member's couples sale sends no partner and opens no window`() = runBlocking {
+        fake.on("POST", path, created())
+        val m = couplesSale { MemberPageFixtures.member(partner = "m2" to "Lior") }
+        assertTrue(m.confirm())
+        assertFalse(m.state.value.linkWindow)
+        assertFalse(body().containsKey("partner_member_id"))
+        assertFalse(body().containsKey("expected_partner_version"))
+    }
+
+    @Test fun `a personal sale sends no partner even if one was picked before`() = runBlocking {
+        fake.on("POST", path, created())
+        val m = couplesSale()
+        m.pickPartner(partner())
+        m.setKind("personal")
+        m.pickPrice("p1")
+        assertTrue(m.confirm())
+        assertFalse(m.state.value.linkWindow)
+        assertEquals("personal", body()["kind"]!!.jsonPrimitive.content)
+        assertFalse(body().containsKey("partner_member_id"))
     }
 
     @Test fun `version conflict reloads and keeps the input`() = runBlocking {

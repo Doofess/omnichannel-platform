@@ -16,7 +16,7 @@ describe('error catalogue (§6)', () => {
     expect(ERROR_HTTP_STATUS.PRICE_RETIRED).toBe(409);
   });
   it('contains every §6 code exactly once', () => {
-    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(103);
+    expect(Object.keys(ERROR_HTTP_STATUS)).toHaveLength(104);
   });
   it('couples codes take their counterpart statuses', () => {
     expect(ERROR_HTTP_STATUS.PARTNER_INACTIVE).toBe(ERROR_HTTP_STATUS.MEMBER_INACTIVE);
@@ -26,6 +26,9 @@ describe('error catalogue (§6)', () => {
     for (const c of ['COUPLE_REQUIRED', 'MEMBER_ALREADY_LINKED', 'COUPLE_TRAINER_MISMATCH', 'COUPLE_HAS_FUTURE_SESSIONS'] as const) {
       expect(ERROR_HTTP_STATUS[c]).toBe(409);
     }
+  });
+  it('an inactive member cannot be linked: 422 (D324)', () => {
+    expect(ERROR_HTTP_STATUS.COUPLE_MEMBER_INACTIVE).toBe(422);
   });
   it('counselling and couple-request codes are 409', () => {
     for (const c of [

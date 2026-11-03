@@ -23,7 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The seven windows share [dev.omni.pilot.ui.ConfirmedWrite] (issue #42): the press marks the window busy before any
+ * The six windows share [dev.omni.pilot.ui.ConfirmedWrite] (issue #42): the press marks the window busy before any
  * coroutine has started, so a second press in the same frame finds it busy. The scope here only runs when the test advances
  * it, which is the gap the app scope on `Dispatchers.Default` had.
  */
@@ -82,19 +82,6 @@ class ConfirmedWriteModelsTest {
         val m = ReassignModel(fake.api, acting(), scope, { MemberPageFixtures.member() }, listOf(provider("s2")), { true })
         m.pick("s2")
         m.setReason("moved")
-        check(path, { m.state.value.busy }) { m.submit() }
-    }
-
-    @Test fun `the request window is busy before its coroutine starts`() = runBlocking {
-        val path = "/branches/b1/couple-requests/r1/withdraw"
-        fake.on(
-            "POST", path,
-            Answer.ok(
-                """{"id":"r1","state":"withdrawn","member_a":{"member_id":"m1","display_name":"Dana","answer":null,"via":null},"member_b":{"member_id":"m2","display_name":"Lior","answer":null,"via":null},"requested_by_staff_id":"s9","requested_at":"2026-11-01T08:00:00.000Z","expires_at":"2026-11-08T08:00:00.000Z","couple_id":null,"version":3}""",
-            ),
-        )
-        val member = MemberPageFixtures.member(request = MemberPageFixtures.requestJson(version = 2))
-        val m = RequestAnswerModel(fake.api, acting(ActingRole.consultant), scope, { member }, RequestAction.Withdraw, { true })
         check(path, { m.state.value.busy }) { m.submit() }
     }
 

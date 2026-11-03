@@ -23,6 +23,5 @@ data class Member(
     val assigned_consultant: MemberAssignedConsultant?,
     val couple_id: String?,
     val partner: CouplePartner?,
-    val open_couple_request: MemberOpenCoupleRequest?,
     val version: Int,
 )
