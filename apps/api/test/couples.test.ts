@@ -724,4 +724,49 @@ describe('link notices', () => {
       [`couple_link_done:${w.consultant.staffId}`, 'couple_linked:member', 'couple_linked:member'].sort(),
     );
   });
+
+  // Plan 33, Task 6 (D321): the request flow is history. Events written before the cutover are consumed without notices.
+  it.each([
+    ['couple_request.created', { request_id: randomUUID(), member_a: randomUUID(), member_b: randomUUID(), requested_by_staff_id: randomUUID() }],
+    ['couple_request.declined', { request_id: randomUUID(), declined_by_member_id: randomUUID(), other_member_id: randomUUID(), requested_by_staff_id: randomUUID() }],
+  ])('a pending %s event is processed with no inbox rows', async (kind, payload) => {
+    const a = await newMember();
+    const b = await newMember();
+    const id = randomUUID();
+    await owner`
+      insert into app.outbox_events
+        (id, organization_id, branch_id, aggregate_kind, aggregate_id, aggregate_version, event_kind, payload_version, payload,
+         dedup_key, occurred_at, available_at)
+      values (${id}, ${w.b.orgId}, ${w.b.branchId}, 'couple_request', ${randomUUID()}, 1, ${kind}, 1,
+              ${JSON.stringify({ ...payload, member_a: a.memberId, member_b: b.memberId, declined_by_member_id: a.memberId, other_member_id: b.memberId })}::text::jsonb,
+              ${'closed:' + id}, now(), now())`;
+    await run();
+    const [e] = await owner`select state from app.outbox_events where id = ${id}::uuid`;
+    expect(e!['state']).toBe('processed');
+    expect(await noticesOf(id)).toHaveLength(0);
+  });
+
+  it('the request routes are gone and a Member card has no open_couple_request', async () => {
+    const a = await newMember();
+    const b = await newMember();
+    const headers = async (actor: Actor, role: string) => ({
+      authorization: `Bearer ${await tokenFor(actor)}`,
+      'x-acting-role': role,
+      'content-type': 'application/json',
+      'idempotency-key': randomUUID(),
+    });
+    const post = await app.request(`/api/v1/branches/${w.b.branchId}/couple-requests`, {
+      method: 'POST',
+      headers: await headers(w.consultant, 'consultant'),
+      body: JSON.stringify({ member_ids: [a.memberId, b.memberId] }),
+    });
+    expect(post.status).toBe(404);
+    const get = await app.request(`/api/v1/branches/${w.b.branchId}/me/couple-requests`, {
+      headers: await headers(a, 'member'),
+    });
+    expect(get.status).toBe(404);
+    const card = await send('GET', w.consultant, 'consultant', `members/${a.memberId}`);
+    expect(card.status).toBe(200);
+    expect(card.body['data']).not.toHaveProperty('open_couple_request');
+  });
 });

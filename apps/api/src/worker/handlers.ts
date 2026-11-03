@@ -615,46 +615,19 @@ const consultantReassigned: Handler = async (ctx) => {
 
 /**
  * couple.unlinked (plan 15): recorded for the audit trail and later consumers; nothing is sent. Without a handler the worker
- * would fail the event as UNKNOWN_EVENT_KIND and retry it.
+ * would fail the event as UNKNOWN_EVENT_KIND and retry it. couple_request.created and couple_request.declined (plan 21) are
+ * consumed the same way since plan 33 (D321): the request flow is closed, so nobody hears of a request that no longer
+ * exists. Old inbox rows still render from the kept templates.
  */
 const coupleRecorded: Handler = async () => {};
 
-/** A request's two members, by the ids the event payload names. */
+/** Two members, by the ids the event payload names. */
 async function requestMembers(ctx: HandlerCtx, aKey: string, bKey: string) {
   const { tx, event } = ctx;
   const a = await resolveRecipient(tx, { memberId: str(event.payload[aKey], aKey) }, event.branchId);
   const b = await resolveRecipient(tx, { memberId: str(event.payload[bKey], bKey) }, event.branchId);
   return a === null || b === null ? null : { a, b };
 }
-
-/**
- * couple_request.created (plan 21, ruling 10): each member is told the staff asked to link them with the other. The Home
- * card they answer on comes from GET /me/couple-requests; this is the notice.
- */
-const coupleRequestCreated: Handler = async (ctx) => {
-  const pair = await requestMembers(ctx, 'member_a', 'member_b');
-  if (pair === null) return;
-  const { a, b } = pair;
-  const target: Target = { kind: 'couple_request', id: str(ctx.event.payload['request_id'], 'request_id') };
-  await put(ctx, { memberId: a.id }, 'couple_link_request', { partner_name: b.displayName }, 'couple', target);
-  await put(ctx, { memberId: b.id }, 'couple_link_request', { partner_name: a.displayName }, 'couple', target);
-};
-
-/**
- * couple_request.declined: the member who did not decline and the staff member who asked hear who declined. The requester's
- * notice targets the declining member, so its Hebrew words follow that member's form (D149).
- */
-const coupleRequestDeclined: Handler = async (ctx) => {
-  const { event } = ctx;
-  const pair = await requestMembers(ctx, 'declined_by_member_id', 'other_member_id');
-  if (pair === null) return;
-  const { a: decliner, b: other } = pair;
-  const staffId = str(event.payload['requested_by_staff_id'], 'requested_by_staff_id');
-  const args = { member_name: decliner.displayName };
-  const request: Target = { kind: 'couple_request', id: str(event.payload['request_id'], 'request_id') };
-  await put(ctx, { memberId: other.id }, 'couple_link_declined', args, 'couple', request);
-  await put(ctx, { staffId }, 'couple_link_declined', args, 'couple', { kind: 'member', id: decliner.id });
-};
 
 /**
  * couple.linked (plan 15; plan 21, ruling 10; plan 33, D320): both members hear it (couple_linked). A direct link (payload
@@ -763,8 +736,8 @@ export const HANDLERS: Handlers = {
   'member.trainer_reassigned': trainerReassigned,
   'member.consultant_reassigned': consultantReassigned,
   'couple.linked': coupleLinked,
-  'couple_request.created': coupleRequestCreated,
-  'couple_request.declined': coupleRequestDeclined,
+  'couple_request.created': coupleRecorded,
+  'couple_request.declined': coupleRecorded,
   'couple.unlinked': coupleRecorded,
   'credit_request.created': creditRequestCreated,
   'credit_request.decided': creditRequestDecided,

@@ -662,7 +662,7 @@ describe('appointment action client (plan 19)', () => {
   const memberCard = {
     id: ID, branch_id: 'b1', display_name: 'Dana', form_of_address: null, phone_e164: '+972501234567', active: true,
     membership_expires_on: null, membership_current: true, bookable: true, admission_state: 'registered',
-    assigned_trainer: null, credit: null, couples_credit: null, counselling_credit: null, assigned_consultant: null, open_couple_request: null,
+    assigned_trainer: null, credit: null, couples_credit: null, counselling_credit: null, assigned_consultant: null,
     couple_id: null, partner: null, version: 1,
   };
   const wrap = (data: unknown, status = 200) => json({ data, request_id: 'r' }, status);
@@ -725,34 +725,11 @@ describe('appointment action client (plan 19)', () => {
     expect(headers(calls2[0]!).get('x-acting-role')).toBe('manager');
   });
 
-  it('couple link requests: staff create, withdraw and desk-answer; the member lists, confirms and declines (plan 21)', async () => {
-    const party = { member_id: ID, display_name: 'x', answer: null, via: null };
-    const request = {
-      id: ID, state: 'open', member_a: party, member_b: party, requested_by_staff_id: ID,
-      requested_at: '2026-11-01T07:00:00Z', expires_at: '2026-11-08T07:00:00Z', couple_id: null, version: 1,
-    };
-    const answered = { id: ID, state: 'linked', couple_id: ID };
-    const mine = [{ id: ID, partner_name: 'y', expires_at: '2026-11-08T07:00:00Z' }];
-    const replies = [wrap(request, 201), wrap(request), wrap(request), wrap(mine), wrap(answered), wrap(answered)];
-    let n = 0;
-    const { client, calls } = setup(() => replies[n++]!);
-    expect((await client.createCoupleRequest('b1', { member_ids: [ID, ID] }, 'consultant', { idempotencyKey: 'k1' })).state).toBe('open');
-    await client.withdrawCoupleRequest('b1', 'r1', { expected_version: 1 }, 'manager', { idempotencyKey: 'k2' });
-    await client.deskAnswerCoupleRequest('b1', 'r1', { member_id: ID, answer: 'confirm' }, 'receptionist', { idempotencyKey: 'k3' });
-    expect(await client.myCoupleRequests('b1')).toEqual(mine);
-    expect((await client.confirmCoupleRequest('b1', 'r1', { idempotencyKey: 'k4' })).couple_id).toBe(ID);
-    await client.declineCoupleRequest('b1', 'r1', { idempotencyKey: 'k5' });
-    expect(calls.map((c) => [c.init.method, new URL(c.url).pathname])).toEqual([
-      ['POST', '/api/v1/branches/b1/couple-requests'],
-      ['POST', '/api/v1/branches/b1/couple-requests/r1/withdraw'],
-      ['POST', '/api/v1/branches/b1/couple-requests/r1/desk-answer'],
-      ['GET', '/api/v1/branches/b1/me/couple-requests'],
-      ['POST', '/api/v1/branches/b1/me/couple-requests/r1/confirm'],
-      ['POST', '/api/v1/branches/b1/me/couple-requests/r1/decline'],
-    ]);
-    expect(headers(calls[3]!).get('x-acting-role')).toBe('member');
-    expect(headers(calls[4]!).get('x-acting-role')).toBe('member');
-    expect(calls[4]!.init.body).toBeUndefined();
+  it('the couple link request methods are gone (plan 33, D321)', () => {
+    const { client } = setup(() => wrap({}));
+    for (const name of ['createCoupleRequest', 'withdrawCoupleRequest', 'deskAnswerCoupleRequest', 'myCoupleRequests', 'confirmCoupleRequest', 'declineCoupleRequest']) {
+      expect(name in client, name).toBe(false);
+    }
   });
 
   it('listPackages, createPackage and extendPackageExpiry (plan 21)', async () => {

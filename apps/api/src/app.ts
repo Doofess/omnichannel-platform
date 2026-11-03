@@ -18,7 +18,6 @@ import { desktopAuthRoutes } from './routes/desktop-auth.js';
 import { deviceRoutes } from './routes/devices.js';
 import { inboxRoutes } from './routes/inbox.js';
 import { importRoutes } from './routes/imports.js';
-import { coupleRequestRoutes } from './routes/couple-requests.js';
 import { coupleRoutes } from './routes/couples.js';
 import { creditRequestRoutes } from './routes/credit-requests.js';
 import { mediaRoutes } from './routes/media.js';
@@ -144,7 +143,6 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1', priceListRoutes(deps));
   app.route('/api/v1', reportRoutes(deps));
   app.route('/api/v1', coupleRoutes(deps));
-  app.route('/api/v1', coupleRequestRoutes(deps));
   app.route('/api/v1', creditRequestRoutes(deps));
   app.route('/api/v1', mediaRoutes(deps));
   app.route('/api/v1', cardRoutes(deps));

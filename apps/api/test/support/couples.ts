@@ -3,8 +3,7 @@ import { expect } from 'vitest';
 import type { Actor } from '../../../../tests/integration/db/support/fixtures.js';
 import { tokenFor } from './harness.js';
 
-// Tests that only need a live couple go through linkDirect (plan 33: staff link directly, D315). linkViaRequest stays
-// until couple-requests.test.ts is deleted with the request flow.
+// Tests that only need a live couple go through linkDirect (plan 33: staff link directly, D315).
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 export type Requester = { actor: Actor; role: 'consultant' | 'manager' };
@@ -62,32 +61,4 @@ export async function linkDirect(
   const read = await callApi(app, branchId, requester.actor, requester.role, 'GET', `couples/${coupleId}`);
   expect(read.status, JSON.stringify(read.body)).toBe(200);
   return { coupleId, couple: read.body['data'] as Json };
-}
-
-/**
- * A consultant (or manager) asks to link two members and each confirms in the app; returns the request and the new
- * couple (read back as the requester). Fails the test if any step is refused.
- */
-export async function linkViaRequest(
-  app: Requestable,
-  branchId: string,
-  requester: Requester,
-  a: MemberActor,
-  b: MemberActor,
-): Promise<{ requestId: string; coupleId: string; couple: Json }> {
-  const created = await callApi(app, branchId, requester.actor, requester.role, 'POST', 'couple-requests', {
-    member_ids: [a.memberId, b.memberId],
-  });
-  expect(created.status, JSON.stringify(created.body)).toBe(201);
-  const requestId = created.body['data']['id'] as string;
-  let coupleId: string | null = null;
-  for (const m of [a, b]) {
-    const res = await callApi(app, branchId, m, 'member', 'POST', `me/couple-requests/${requestId}/confirm`);
-    expect(res.status, JSON.stringify(res.body)).toBe(200);
-    coupleId = (res.body['data']['couple_id'] as string | null) ?? coupleId;
-  }
-  expect(coupleId).not.toBeNull();
-  const read = await callApi(app, branchId, requester.actor, requester.role, 'GET', `couples/${coupleId}`);
-  expect(read.status, JSON.stringify(read.body)).toBe(200);
-  return { requestId, coupleId: coupleId!, couple: read.body['data'] as Json };
 }

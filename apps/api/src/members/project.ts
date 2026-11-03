@@ -75,7 +75,6 @@ export function projectMember(
   today: Temporal.PlainDate,
   credits: CreditPair,
   partner: CouplePartner | null,
-  openCoupleRequest: Member['open_couple_request'],
   viewer: MemberViewer,
 ): Member {
   const expiry = row.membership_expires_on === null ? null : Temporal.PlainDate.from(row.membership_expires_on);
@@ -100,7 +99,6 @@ export function projectMember(
       row.consultant_id === null ? null : { staff_id: row.consultant_id, display_name: row.consultant_name ?? '' },
     couple_id: row.couple_id,
     partner,
-    open_couple_request: openCoupleRequest,
     version: row.version,
   };
 }
@@ -150,7 +148,6 @@ export async function loadMemberViews(
   const withCredit = visible.filter((r) => seesCredit(viewer, r) || seesCounselling(viewer, r));
   const credit = await creditOf(tx, withCredit.map((r) => r.id), today);
   const partners = await partnersOf(tx, viewer, visible);
-  const requests = await openRequestsOf(tx, viewer, visible);
   return visible.map((r) => {
     const all = credit.get(r.id);
     const pair: CreditPair =
@@ -161,7 +158,7 @@ export async function loadMemberViews(
             couplesCredit: seesCredit(viewer, r) ? all.couplesCredit : null,
             counsellingCredit: seesCounselling(viewer, r) ? all.counsellingCredit : null,
           };
-    return projectMember(r, today, pair, partners.get(r.id) ?? null, requests.get(r.id) ?? null, viewerOf(viewer.role));
+    return projectMember(r, today, pair, partners.get(r.id) ?? null, viewerOf(viewer.role));
   });
 }
 
@@ -190,55 +187,6 @@ async function partnersOf(tx: Tx, viewer: Viewer, rows: readonly MemberCardRow[]
     join app.customers c on c.id = p.customer_id
     where m.id in (${list})`);
   for (const f of found) out.set(f.member_id, { member_id: f.partner_id, display_name: f.display_name });
-  return out;
-}
-
-/**
- * The open, unexpired link request naming each member (plan 21), for staff only: a member reads theirs from
- * `GET /me/couple-requests`, and a trainer has no policy on the table. An open row past `expires_at` counts as expired
- * (ruling 8). The other member's name is read as the staff actor, like the partner's.
- */
-async function openRequestsOf(
-  tx: Tx,
-  viewer: Viewer,
-  rows: readonly MemberCardRow[],
-): Promise<Map<string, NonNullable<Member['open_couple_request']>>> {
-  const out = new Map<string, NonNullable<Member['open_couple_request']>>();
-  if (viewer.role === 'member' || rows.length === 0) return out;
-  const list = sql.join(rows.map((r) => sql`${r.id}::uuid`), sql`, `);
-  const found = await tx.execute<{
-    id: string;
-    version: number;
-    expires_at: string;
-    member_id: string;
-    other_id: string;
-    other_name: string;
-    other_form: string | null;
-    this_answer: string | null;
-    other_answer: string | null;
-  }>(sql`
-    select r.id::text as id, r.version::int as version,
-           to_char(r.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as expires_at,
-           m.id::text as member_id, o.id::text as other_id, oc.display_name as other_name, oc.form_of_address as other_form,
-           case when r.member_a = m.id then r.a_answer else r.b_answer end as this_answer,
-           case when r.member_a = m.id then r.b_answer else r.a_answer end as other_answer
-    from app.couple_link_requests r
-    join app.member_records m on m.id in (r.member_a, r.member_b)
-    join app.member_records o on o.id = case when r.member_a = m.id then r.member_b else r.member_a end
-    join app.customers oc on oc.id = o.customer_id
-    where m.id in (${list}) and r.state = 'open' and r.expires_at > now()`);
-  for (const f of found) {
-    out.set(f.member_id, {
-      id: f.id,
-      other_member_id: f.other_id,
-      other_display_name: f.other_name,
-      other_form_of_address: f.other_form,
-      this_answer: f.this_answer,
-      other_answer: f.other_answer,
-      expires_at: f.expires_at,
-      version: f.version,
-    });
-  }
   return out;
 }
 

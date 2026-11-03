@@ -44,7 +44,6 @@ export const member = (over: Partial<Member> = {}): Member =>
     assigned_consultant: { staff_id: 'C1', display_name: 'Noa Consultant' },
     couple_id: null,
     partner: null,
-    open_couple_request: null,
     version: 3,
     ...over,
   }) as unknown as Member;

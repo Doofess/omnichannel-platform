@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
 import { seedMemberActor, type Actor } from '../../../tests/integration/db/support/fixtures.js';
 import { assignTrainer, seedBookingWorld, type BookingWorld, type MemberPerson } from './support/booking.js';
+import { linkDirect } from './support/couples.js';
 import { testApp, tokenFor } from './support/harness.js';
 
 // Plan 30, Task 6 (D286, D287): neither the client number nor the staff number reaches a member. The raw HTTP JSON is
@@ -15,6 +16,8 @@ let dual: MemberPerson;
 let dualPartner: MemberPerson;
 let plain: MemberPerson;
 let plainPartner: MemberPerson;
+/** The live couple of each member, so the partner reads have content. */
+const coupleOf = new Map<string, string>();
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -37,20 +40,6 @@ async function get(actor: Actor, role: string, path: string): Promise<{ status: 
   return { status: res.status, body: JSON.parse(raw) as Json, raw };
 }
 
-async function post(actor: Actor, role: string, path: string, body?: Record<string, unknown>): Promise<{ status: number; body: Json }> {
-  const res = await app.request(`/api/v1/${path}`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${await tokenFor(actor)}`,
-      'x-acting-role': role,
-      'idempotency-key': randomUUID(),
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  return { status: res.status, body: (await res.json()) as Json };
-}
-
 beforeAll(async () => {
   w = await seedBookingWorld();
   // the dual account: the member mB (trainer B, has an appointment) is also a manager of the branch
@@ -64,7 +53,7 @@ beforeAll(async () => {
              values (${w.b.orgId}, ${w.b.branchId}, ${staffId}, 'manager', true, true)`;
   });
   plain = w.mA;
-  // an open couple request for each pair, so the member-side reads have content
+  // a linked pair for each member, so the member-side reads have content
   plainPartner = w.mOther;
   dualPartner = (await seedMemberActor(w.b)) as MemberPerson;
   await assignTrainer(w.b, dualPartner.memberId, w.trainerB.staffId);
@@ -72,8 +61,8 @@ beforeAll(async () => {
     [plain, plainPartner],
     [dual, dualPartner],
   ] as const) {
-    const created = await post(w.consultant, 'consultant', `branches/${w.b.branchId}/couple-requests`, { member_ids: [a.memberId, b.memberId] });
-    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const { coupleId } = await linkDirect(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
+    coupleOf.set(a.memberId, coupleId);
   }
 }, 120_000);
 afterAll(async () => {
@@ -102,7 +91,7 @@ describe('member-facing responses carry no client_number or staff_number', () =>
     ['a trainer card', `branches/${w.b.branchId}/staff/${w.trainerA.staffId}/card`],
     ['a trainer card (other trainer)', `branches/${w.b.branchId}/staff/${w.trainerB.staffId}/card`],
     ['a consultant card', `branches/${w.b.branchId}/staff/${w.consultant.staffId}/card`],
-    ['couple requests', `branches/${w.b.branchId}/me/couple-requests`],
+    ['the couple', `branches/${w.b.branchId}/couples/${coupleOf.get(m.memberId)}`],
     ['providers', `branches/${w.b.branchId}/providers`],
   ];
 
@@ -120,15 +109,16 @@ describe('member-facing responses carry no client_number or staff_number', () =>
         if (res.status === 200) checked.push(name);
       }
       // the walk is only meaningful when the main reads really answered
-      for (const name of ['GET /me', 'member detail', 'own appointments', 'team', 'couple requests']) {
+      for (const name of ['GET /me', 'member detail', 'own appointments', 'team', 'the couple']) {
         expect(checked, `${name} answered 200`).toContain(name);
       }
     });
   }
 
-  it('the couple request the member reads has content', async () => {
-    const res = await get(plain, 'member', `branches/${w.b.branchId}/me/couple-requests`);
-    expect(res.body['data']).toHaveLength(1);
+  it('the couple the member reads has content', async () => {
+    const res = await get(plain, 'member', `branches/${w.b.branchId}/couples/${coupleOf.get(plain.memberId)}`);
+    expect(res.status, res.raw).toBe(200);
+    expect(res.body['data']['member_b']).toBeDefined();
   });
 
   it('control: the dual account acting as manager does see the client number', async () => {
