@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, pnpm (`npx -y pnpm@12.4.1`), Zod, Hono API host on Next.js, SQL migrations on Supabase PostgreSQL, Vitest (projects `domain`, `db`, `api`), Kotlin (Android), Electron + React DOM (desktop).
 
-**Spec:** decisions D315, D316, D317, D318, D320, D321, D322, D323 (the user's answers of 2026-11-03; D320-D323 are in `docs/DECISIONS.md`, uncommitted, and Task 1 commits them), read together with D224 (same trainer; reassigning one partner moves both), D225, D098/D206 (inactive members), D124, D241/D243 (superseded) and D278 (centred confirmation windows). There is no separate spec file.
+**Spec:** decisions D315, D316, D317, D318, D320, D321, D322, D323, D324 (the user's answers of 2026-11-03; D320-D323 are in `docs/DECISIONS.md`, uncommitted, and Task 1 commits them), read together with D224 (same trainer; reassigning one partner moves both), D225, D098/D206 (inactive members), D124, D241/D243 (superseded) and D278 (centred confirmation windows). There is no separate spec file.
 
 ## Global Constraints
 
@@ -48,7 +48,7 @@
 ### Task 1: Decisions
 
 **Files:**
-- Modify: `docs/DECISIONS.md` (D320-D323 already inserted after D319)
+- Modify: `docs/DECISIONS.md` (D320-D324 inserted after D319; committed in 6b6b448 and the D324 commit, so this task is done)
 
 - [ ] **Step 1:** `git add docs/DECISIONS.md`, `node scripts/update-manifest.mjs`, `git add FILE_MANIFEST.json`, commit `docs: plan 33 decisions D320-D323`.
 
@@ -223,7 +223,7 @@
   Arm auto-merge (`gh pr merge --auto --merge`). The Hebrew review doesn't block (D319).
 
 **Plan 33 rulings (where the decisions are silent):**
-1. Inactive members can't be linked (`COUPLE_MEMBER_INACTIVE`): D098/D206 only stop bookings and say nothing about links. Both clients' pickers already refuse an inactive partner, so the server now matches them. The rule is unresolved and this is the conservative choice.
+1. Inactive members can't be linked (`COUPLE_MEMBER_INACTIVE`): the user chose this on 2026-11-03 (D324). Both clients' pickers already refuse an inactive partner, so the server now matches them.
 2. No read route stays: nothing displays past requests, so `open_couple_request`, `GET /me/couple-requests` and the table grants go. The rows stay for the owner and operator.
 3. Requests closed at cutover carry `withdrawn_by_staff_id` = their requester (the CHECK needs a staff id, and a migration has no actor). Past-due open rows become `expired` (ruling 8 of plan 21), not `withdrawn`.
 4. Pending `couple_request.*` events are consumed without notices, so nobody hears of a request that no longer exists. Old inbox rows still render from the kept templates.
