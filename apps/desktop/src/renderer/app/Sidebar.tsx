@@ -9,6 +9,7 @@ export function Sidebar({
   unread = 0,
   requestsOpen = 0,
   requests = false,
+  sales = false,
   role,
 }: {
   section: Section;
@@ -18,6 +19,8 @@ export function Sidebar({
   requestsOpen?: number | undefined;
   /** The acting role holds a request permission: Requests shows. */
   requests?: boolean | undefined;
+  /** The acting role may see sales (monthly totals or the price list): Sales shows. */
+  sales?: boolean | undefined;
   /** The acting role: it decides which sections show. */
   role?: string | null | undefined;
 }) {
@@ -27,7 +30,7 @@ export function Sidebar({
       {/* Windows draws the caption buttons on the right; in Hebrew that is this column, so shell.css reserves room. */}
       <div className="sidebar-head" />
       <nav className="nav" aria-label={t('shell.nav.label')}>
-        {sectionsFor(role, { requests }).map((s) => (
+        {sectionsFor(role, { requests, sales }).map((s) => (
           <button
             key={s}
             type="button"

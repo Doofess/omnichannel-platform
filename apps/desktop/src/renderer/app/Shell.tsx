@@ -11,6 +11,7 @@ export function Shell({
   unread,
   requestsOpen,
   requests,
+  sales,
   role,
   onOpenMember,
   children,
@@ -20,6 +21,7 @@ export function Shell({
   unread?: number | undefined;
   requestsOpen?: number | undefined;
   requests?: boolean | undefined;
+  sales?: boolean | undefined;
   role?: string | null | undefined;
   /** Called with the member id when anything inside opens a member; the Shell itself switches to Members. */
   onOpenMember?: ((memberId: string) => void) | undefined;
@@ -42,6 +44,7 @@ export function Shell({
           unread={unread}
           requestsOpen={requestsOpen}
           requests={requests}
+          sales={sales}
           role={role}
         />
         <div className="content">
