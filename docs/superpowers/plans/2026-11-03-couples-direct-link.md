@@ -92,6 +92,7 @@
 - [ ] **Step 1: Write the failing tests:**
   - after a direct link and one worker run, each member has exactly one inbox row `couple_linked` whose `partner_name` is the other member, category `couple`, target `couple`/couple id. The linking staff member has none;
   - a second worker run, or a replayed event, adds no row;
+  - push (D320) comes from the generic dispatcher, which pushes every visible inbox row (`worker/push.ts` `plan`); with an active granted device token for A, one push pass plans one `push_attempts` row for A's `couple_linked` row;
   - an owner-inserted `couple.linked` with `linked_by_staff_id` sends nothing when: `couple_id` is unknown; the couple is unlinked; `member_a`/`member_b` differ from the couple's; or the event's branch differs from the couple's. The event is still marked processed;
   - an event with neither `request_id` nor `linked_by_staff_id` (plan 15 shape) sends nothing; one with `request_id` still sends `couple_link_done` to `requested_by_staff_id`, as before.
 - [ ] **Step 2:** Run the file. Expected: FAIL (no rows for a direct link).
@@ -226,6 +227,6 @@
 2. No read route stays: nothing displays past requests, so `open_couple_request`, `GET /me/couple-requests` and the table grants go. The rows stay for the owner and operator.
 3. Requests closed at cutover carry `withdrawn_by_staff_id` = their requester (the CHECK needs a staff id, and a migration has no actor). Past-due open rows become `expired` (ruling 8 of plan 21), not `withdrawn`.
 4. Pending `couple_request.*` events are consumed without notices, so nobody hears of a request that no longer exists. Old inbox rows still render from the kept templates.
-5. The linking staff member gets no `couple_link_done` notice, since they did the link themselves. Events from before the cutover that carry `request_id` still send it.
+5. The linking staff member gets no `couple_link_done` notice, since they did the link themselves. Events from before the cutover that carry `request_id` still send it. That path reads `requested_by_staff_id` from the event payload, not from `couple_link_requests`, so Task 6's revoke doesn't break it.
 6. Sale+link versions: `expected_member_version` for the member and `expected_partner_version` for the partner. Misuse of the fields is `PACKAGE_INVALID`, like the sale's other shape errors.
 7. The client gates for link, unlink and the couples chip read `members.couples` from `/me`, and the personal add-package entry reads `packages.sell`, so the whole manager family can link and sell and link (D323). Other member-page gates (reassign, consultant, standing, extend) are unchanged.
