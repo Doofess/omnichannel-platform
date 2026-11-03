@@ -115,3 +115,30 @@
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+
+/* Price list editing (D331): the Add button above the rows, Change and Remove at each row's end, and the confirmation text. */
+.sl-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.sl-price-row > :first-child {
+  flex: 1;
+}
+.sl-row-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+.sl-item,
+.sl-summary {
+  margin: 0;
+}
+.sl-summary {
+  padding: var(--space-m);
+  border-inline-start: 4px solid var(--accent);
+  background: var(--surface);
+  line-height: 1.5;
+}
+.sl-choice .appt-lead {
+  margin-block-end: var(--space-xs);
+  font-weight: 600;
+}

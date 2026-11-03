@@ -548,8 +548,7 @@ describe('inbox', () => {
         ),
       };
     })();
-    await flush();
-    expect(host.querySelector('[data-badge]')!.textContent).toBe('1');
+    await vi.waitFor(() => expect(host.querySelector('[data-badge]')!.textContent).toBe('1'));
     await press(host, 'Open request');
     await flush();
     await press(must(dialogOf(host, 'Requests'), 'window'), 'Approve');

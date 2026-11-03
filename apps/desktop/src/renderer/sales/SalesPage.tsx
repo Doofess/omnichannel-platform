@@ -3,7 +3,7 @@ import type { SalesPowers } from '@omni/client-core/sales';
 import { useLocale } from '../app/Providers';
 import type { ActingRole } from './api';
 import { MonthlyTotals } from './MonthlyTotals';
-import { PriceList } from './PriceList';
+import { PriceListTab } from './PriceListTab';
 import './sales.css';
 
 type Tab = 'totals' | 'prices';
@@ -33,7 +33,7 @@ export function SalesPage({ branchId, role, powers }: { branchId: string; role: 
       </div>
       <div role="tabpanel">
         {tab === 'totals' ? <MonthlyTotals branchId={branchId} role={role} /> : null}
-        {tab === 'prices' ? <PriceList branchId={branchId} role={role} /> : null}
+        {tab === 'prices' ? <PriceListTab branchId={branchId} role={role} powers={powers} /> : null}
       </div>
     </section>
   );
