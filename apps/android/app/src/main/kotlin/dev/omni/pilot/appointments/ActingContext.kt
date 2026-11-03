@@ -10,6 +10,8 @@ import dev.omni.pilot.requests.RequestPowers
 import dev.omni.pilot.requests.requestPowers
 import dev.omni.pilot.sales.SalesPowers
 import dev.omni.pilot.sales.salesPowers
+import dev.omni.pilot.staff.StaffPowers
+import dev.omni.pilot.staff.staffPowers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -36,6 +38,9 @@ class ActingContext(
 
     /** Who may see the Sales section, edit prices and read purchase counts and amounts, from the same permission set (plan 35). */
     val sales: SalesPowers = salesPowers(permissions)
+
+    /** The staff gates (desk verify, hours, hand-off, staff administration...) from the same permission set (plan 36). */
+    val staff: StaffPowers = staffPowers(permissions, role)
 
     /** Whether this role may choose to return a workout on cancelling (`credits.cancel_no_charge`). */
     val noChargeCancel: Boolean = "credits.cancel_no_charge" in permissions
