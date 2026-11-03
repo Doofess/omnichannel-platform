@@ -512,7 +512,8 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // The gate is the permission, not the role. One model per visit (keyed by the back stack entry).
                     if (acting.sales.sees) {
                         val vm = backStack.retainedModel(services, "Home:monthly:${role.wire}:${backStack.id}") { services.monthly(acting) }
-                        SalesScreen(vm, acting.sales, onBack = { nav.popResumed() })
+                        val prices = backStack.retainedModel(services, "Home:prices:${role.wire}:${backStack.id}") { services.priceList(acting) }
+                        SalesScreen(vm, prices, acting.sales, services.scope, onBack = { nav.popResumed() })
                     }
                 }
             }

@@ -12,6 +12,7 @@ import dev.omni.pilot.sales.SalesFixtures.MONTHLY
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
@@ -34,7 +35,8 @@ class SalesScreenTest {
 
     private fun show(acting: dev.omni.pilot.appointments.ActingContext, onBack: () -> Unit = {}) {
         val model = MonthlyModel(fake.api, acting) { now }
-        rule.setOmni { SalesScreen(model, acting.sales, onBack = onBack) }
+        val prices = PriceListModel(fake.api, acting)
+        rule.setOmni { SalesScreen(model, prices, acting.sales, appScope(), onBack = onBack) }
     }
 
     private val twoMonths = SalesFixtures.report(
@@ -84,7 +86,9 @@ class SalesScreenTest {
         assertTrue(exists("sales-prices"))
         assertTrue(!exists("sales-total"))
         assertTrue(!exists("sales-from-back"))
-        assertEquals(0, fake.requests.size)
+        // The price list is read; the totals are not.
+        rule.waitUntil(5_000) { fake.requestsTo("GET", SalesFixtures.PRICES).isNotEmpty() }
+        assertEquals(0, fake.requestsTo("GET", MONTHLY).size)
     }
 
     @Test fun `stepping From forward asks for the shorter range`() {

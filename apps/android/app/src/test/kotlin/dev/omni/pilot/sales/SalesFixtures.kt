@@ -13,6 +13,20 @@ object SalesFixtures {
     val MANAGER_PERMISSIONS = arrayOf("reports.branch_totals", "price_list.read", "history.read_counts", "history.read_amounts")
     val RECEPTION_PERMISSIONS = arrayOf("price_list.read", "history.read_counts", "history.read_amounts")
 
+    val CHAIN_ADMIN_PERMISSIONS = arrayOf("price_list.read", "price_list.edit", "history.read_counts", "history.read_amounts")
+
+    const val PRICES = "/branches/b1/price-list"
+
+    fun chainAdmin(fake: FakeApi) =
+        ActingContext(fake.api, "b1", ActingRole.chain_admin, MemberFixtures.meAllowing(ActingRole.chain_admin, *CHAIN_ADMIN_PERMISSIONS))
+
+    /** One price entry as the server sends it. */
+    fun entry(id: String, kind: String, size: Int, level: Int, minor: Int, version: Int = 1): String =
+        """{"price_id":"$id","kind":"$kind","size":$size,"level":$level,"price_minor":$minor,"version":$version}"""
+
+    /** The price list reply. */
+    fun priceList(vararg entries: String): Answer = Answer.ok("""{"prices":[${entries.joinToString(",")}]}""")
+
     fun manager(fake: FakeApi) =
         ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meAllowing(ActingRole.manager, *MANAGER_PERMISSIONS))
 

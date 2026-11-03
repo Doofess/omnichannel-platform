@@ -1,6 +1,5 @@
 package dev.omni.pilot.sales
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,18 +13,26 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.Segmented
+import kotlinx.coroutines.CoroutineScope
 
 private const val TOTALS = "totals"
 private const val PRICES = "prices"
 
 /**
  * The Sales section (D328): Monthly totals and Price list as two tabs, each shown only to a role whose [powers] allow it. It
- * opens on the first tab the role may see; a role with neither never reaches the page. The Price list tab is an empty slot
- * here, filled by the price list task.
- * Tags: `sales`, `sales-back`, `sales-tabs` (`sales-tabs-totals`, `sales-tabs-prices`), `sales-prices`, and the totals tab's own.
+ * opens on the first tab the role may see; a role with neither never reaches the page. [scope] is the app scope, for the price
+ * windows' writes.
+ * Tags: `sales`, `sales-back`, `sales-tabs` (`sales-tabs-totals`, `sales-tabs-prices`), `sales-prices` (the price list's container) and the tabs' own.
  */
 @Composable
-fun SalesScreen(monthly: MonthlyModel, powers: SalesPowers, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SalesScreen(
+    monthly: MonthlyModel,
+    prices: PriceListModel,
+    powers: SalesPowers,
+    scope: CoroutineScope,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tabs = buildList {
         if (powers.seesTotals) add(TOTALS)
         if (powers.seesPrices) add(PRICES)
@@ -40,7 +47,7 @@ fun SalesScreen(monthly: MonthlyModel, powers: SalesPowers, onBack: () -> Unit, 
         }
         when (tab) {
             TOTALS -> MonthlyView(monthly)
-            PRICES -> Box(Modifier.testTag("sales-prices")) {}
+            PRICES -> PriceListTab(prices, scope, Modifier.testTag("sales-prices"))
         }
     }
 }
