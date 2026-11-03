@@ -798,3 +798,202 @@ describe('couples packages', () => {
     expect((await owner`select count(*)::int as n from app.workout_packages where member_id = ${b.memberId}`)[0]!['n']).toBe(1);
   });
 });
+
+// Plan 33, Task 4 (D316): a couples sale to an unlinked member names the partner and links the pair in the same transaction.
+describe('couples sale with a new partner', () => {
+  let vice: Actor;
+  beforeAll(async () => {
+    vice = await seedStaffActor(w.b, 'vice_manager', { write: true });
+  });
+  const pair = async (opts: { sameTrainer?: boolean } = {}): Promise<{ a: MemberPerson; b: MemberPerson }> => ({
+    a: await newMember({ trainer: w.trainerA.staffId }),
+    b: await newMember({ trainer: opts.sameTrainer === false ? w.trainerB.staffId : w.trainerA.staffId }),
+  });
+  /** A sale of the 6x couples entry to A naming B; `over` replaces or adds body fields. */
+  const sell = async (
+    a: MemberPerson,
+    b: MemberPerson,
+    over: Record<string, unknown> = {},
+    actor: Actor = w.consultant,
+    role = 'consultant',
+  ): Promise<Res> =>
+    createPackage(actor, role, a.memberId, {
+      price_id: C6,
+      partner_member_id: b.memberId,
+      expected_member_version: await versionOf(a.memberId),
+      expected_partner_version: await versionOf(b.memberId),
+      ...over,
+    });
+  const count = async (q: PromiseLike<Json[]>): Promise<number> => (await q)[0]!['n'] as number;
+  /** Nothing of a link or a sale exists for these members. */
+  async function expectNothing(...ms: MemberPerson[]): Promise<void> {
+    const ids = ms.map((m) => m.memberId);
+    expect(await count(owner`select count(*)::int as n from app.couples where member_a in ${owner(ids)} or member_b in ${owner(ids)}`)).toBe(0);
+    expect(await count(owner`select count(*)::int as n from app.member_records where id in ${owner(ids)} and couple_id is not null`)).toBe(0);
+    expect(await count(owner`select count(*)::int as n from app.package_sales where member_id in ${owner(ids)}`)).toBe(0);
+    expect(await count(owner`select count(*)::int as n from app.workout_packages where member_id in ${owner(ids)}`)).toBe(0);
+    expect(await count(owner`select count(*)::int as n from app.credit_ledger where member_id in ${owner(ids)}`)).toBe(0);
+    expect(
+      await count(owner`
+        select count(*)::int as n from app.outbox_events
+        where event_kind = 'couple.linked' and (payload->>'member_a' in ${owner(ids)} or payload->>'member_b' in ${owner(ids)})`),
+    ).toBe(0);
+    expect(
+      await count(owner`select count(*)::int as n from app.audit_log where action = 'couple.link' and subject_id in ${owner(ids)}`),
+    ).toBe(0);
+    expect(
+      await count(owner`select count(*)::int as n from app.audit_log where action = 'package.create' and after_redacted->>'member_id' in ${owner(ids)}`),
+    ).toBe(0);
+  }
+
+  it('a consultant sells a couples entry to unlinked A naming B: one couple, one sale, two packages, audit via sale, one event', async () => {
+    const { a, b } = await pair();
+    const res = await sell(a, b);
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const { packages, member } = res.body['data'];
+    expect(packages.map((p: Json) => [p['member_id'], p['kind'], p['count']])).toEqual([
+      [a.memberId, 'couples', 6],
+      [b.memberId, 'couples', 6],
+    ]);
+    expect(member).toMatchObject({ id: a.memberId, couples_credit: { available: 6 } });
+
+    const couples = await owner`
+      select id::text as id from app.couples
+      where member_a in (${a.memberId}, ${b.memberId}) and member_b in (${a.memberId}, ${b.memberId}) and unlinked_at is null`;
+    expect(couples).toHaveLength(1);
+    const coupleId = couples[0]!['id'] as string;
+    const linked = await owner`select couple_id::text as couple_id from app.member_records where id in (${a.memberId}, ${b.memberId})`;
+    expect(linked.map((r) => r['couple_id'])).toEqual([coupleId, coupleId]);
+    const sales = await owner`select id::text as id, couple_id::text as couple_id from app.package_sales where member_id in (${a.memberId}, ${b.memberId})`;
+    expect(sales).toHaveLength(1);
+    expect(sales[0]!['couple_id']).toBe(coupleId);
+    const pk = await owner`
+      select sale_id::text as sale_id, couple_purchase_id::text as purchase from app.workout_packages
+      where id in (${packages[0].id}, ${packages[1].id})`;
+    expect(pk.map((r) => r['sale_id'])).toEqual([sales[0]!['id'], sales[0]!['id']]);
+    expect(pk[0]!['purchase']).not.toBeNull();
+    expect(pk[0]!['purchase']).toBe(pk[1]!['purchase']);
+
+    const audits = await owner`
+      select subject_id::text as subject, after_redacted->>'via' as via from app.audit_log
+      where action = 'couple.link' and subject_id in (${a.memberId}, ${b.memberId})`;
+    expect(audits.map((r) => [r['subject'], r['via']]).sort()).toEqual([[a.memberId, 'sale'], [b.memberId, 'sale']].sort());
+    expect(
+      await count(owner`select count(*)::int as n from app.audit_log where action = 'package.create' and subject_id in (${packages[0].id}, ${packages[1].id})`),
+    ).toBe(2);
+    const events = await owner`select payload from app.outbox_events where event_kind = 'couple.linked' and payload->>'couple_id' = ${coupleId}`;
+    expect(events).toHaveLength(1);
+    expect(events[0]!['payload']).toMatchObject({ via: 'sale', trainer_staff_id: w.trainerA.staffId });
+  });
+
+  it('a vice manager can sell and link in one step', async () => {
+    const { a, b } = await pair();
+    const res = await sell(a, b, {}, vice, 'vice_manager');
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(
+      await count(owner`select count(*)::int as n from app.couples where member_a in (${a.memberId}, ${b.memberId}) and unlinked_at is null`),
+    ).toBe(1);
+  });
+
+  it('an unlinked member without the fields is still COUPLE_REQUIRED', async () => {
+    const { a } = await pair();
+    expectProblem(
+      await createPackage(w.consultant, 'consultant', a.memberId, { price_id: C6, expected_member_version: await versionOf(a.memberId) }),
+      409,
+      'COUPLE_REQUIRED',
+    );
+  });
+
+  it('the fields in a wrong shape are PACKAGE_INVALID and write nothing', async () => {
+    const { a, b } = await pair();
+    const v = await versionOf(a.memberId);
+    const vb = await versionOf(b.memberId);
+    const call = (body: Record<string, unknown>): Promise<Res> => createPackage(w.consultant, 'consultant', a.memberId, { expected_member_version: v, ...body });
+    // only one of the two fields
+    expectProblem(await call({ price_id: C6, partner_member_id: b.memberId }), 400, 'PACKAGE_INVALID');
+    expectProblem(await call({ price_id: C6, expected_partner_version: vb }), 400, 'PACKAGE_INVALID');
+    // the fields with a personal entry
+    expectProblem(await call({ price_id: P6, partner_member_id: b.memberId, expected_partner_version: vb }), 400, 'PACKAGE_INVALID');
+    // the fields with a counselling entry (no price_id)
+    expectProblem(await call({ kind: 'counselling', count: 3, partner_member_id: b.memberId, expected_partner_version: vb }), 400, 'PACKAGE_INVALID');
+    // the partner is the member
+    expectProblem(await call({ price_id: C6, partner_member_id: a.memberId, expected_partner_version: v }), 400, 'PACKAGE_INVALID');
+    await expectNothing(a, b);
+  });
+
+  it('B linked to C after the window opened: MEMBER_ALREADY_LINKED, and A has no sale, no packages and no couple', async () => {
+    const { a, b } = await pair();
+    const c = await newMember({ trainer: w.trainerA.staffId });
+    const vb = await versionOf(b.memberId);
+    await linkDirect(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, b, c);
+    expectProblem(await sell(a, b, { expected_partner_version: vb }), 409, 'MEMBER_ALREADY_LINKED');
+    await expectNothing(a);
+    expect(await count(owner`select count(*)::int as n from app.package_sales where member_id in (${b.memberId}, ${c.memberId})`)).toBe(0);
+  });
+
+  it('A already linked to B and the fields name B: MEMBER_ALREADY_LINKED, nothing written', async () => {
+    const { a, b } = await pair();
+    await linkDirect(app, w.b.branchId, { actor: w.consultant, role: 'consultant' }, a, b);
+    expectProblem(await sell(a, b), 409, 'MEMBER_ALREADY_LINKED');
+    expect(await count(owner`select count(*)::int as n from app.package_sales where member_id in (${a.memberId}, ${b.memberId})`)).toBe(0);
+    expect(await count(owner`select count(*)::int as n from app.workout_packages where member_id in (${a.memberId}, ${b.memberId})`)).toBe(0);
+    expect(await count(owner`select count(*)::int as n from app.couples where member_a in (${a.memberId}, ${b.memberId})`)).toBe(1);
+  });
+
+  it('a stale version is VERSION_CONFLICT, different trainers are COUPLE_TRAINER_MISMATCH, an inactive partner is COUPLE_MEMBER_INACTIVE; nothing is linked or sold', async () => {
+    const stale = await pair();
+    expectProblem(await sell(stale.a, stale.b, { expected_partner_version: (await versionOf(stale.b.memberId)) + 4 }), 409, 'VERSION_CONFLICT');
+    expectProblem(await sell(stale.a, stale.b, { expected_member_version: (await versionOf(stale.a.memberId)) + 4 }), 409, 'VERSION_CONFLICT');
+    await expectNothing(stale.a, stale.b);
+
+    const other = await pair({ sameTrainer: false });
+    expectProblem(await sell(other.a, other.b), 409, 'COUPLE_TRAINER_MISMATCH');
+    await expectNothing(other.a, other.b);
+
+    const off = await pair();
+    await owner`update app.member_records set active = false where id = ${off.b.memberId}`;
+    expectProblem(await sell(off.a, off.b), 422, 'COUPLE_MEMBER_INACTIVE');
+    await expectNothing(off.a, off.b);
+  });
+
+  it('a retired couples entry leaves A and B unlinked', async () => {
+    const { a, b } = await pair();
+    const [row] = await owner`
+      insert into app.package_prices (organization_id, branch_id, kind, size, level, price_minor, retired_at)
+      values (${w.b.orgId}::uuid, ${w.b.branchId}::uuid, 'couples', 6, 9, 150000, now()) returning id::text as id`;
+    expectProblem(await sell(a, b, { price_id: row!['id'] }), 409, 'PRICE_RETIRED');
+    await expectNothing(a, b);
+  });
+
+  it('a replay with the same key gives one sale, one couple and the same body', async () => {
+    const { a, b } = await pair();
+    const key = randomUUID();
+    const body = {
+      price_id: C6,
+      partner_member_id: b.memberId,
+      expected_member_version: await versionOf(a.memberId),
+      expected_partner_version: await versionOf(b.memberId),
+    };
+    const once = async (): Promise<Res> => {
+      const res = await app.request(`/api/v1/branches/${w.b.branchId}/members/${a.memberId}/packages`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${await tokenFor(w.consultant)}`,
+          'x-acting-role': 'consultant',
+          'content-type': 'application/json',
+          'idempotency-key': key,
+        },
+        body: JSON.stringify(body),
+      });
+      return { status: res.status, body: (await res.json()) as Json };
+    };
+    const first = await once();
+    expect(first.status, JSON.stringify(first.body)).toBe(201);
+    const second = await once();
+    expect(second.status).toBe(201);
+    expect(second.body['data']).toEqual(first.body['data']);
+    expect(await count(owner`select count(*)::int as n from app.package_sales where member_id in (${a.memberId}, ${b.memberId})`)).toBe(1);
+    expect(await count(owner`select count(*)::int as n from app.couples where member_a in (${a.memberId}, ${b.memberId})`)).toBe(1);
+    expect(await count(owner`select count(*)::int as n from app.workout_packages where member_id in (${a.memberId}, ${b.memberId})`)).toBe(2);
+  });
+});

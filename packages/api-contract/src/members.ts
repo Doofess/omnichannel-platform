@@ -172,7 +172,9 @@ export type UpdateClientNumberBody = z.output<typeof UpdateClientNumberBody>;
  * Enter a purchased package (D101). A `personal` or `couples` entry is sold from the branch price list (plan 31): it names
  * a `price_id`, takes no `count` or `price_per_workout_minor`, and the entry's own kind decides whether it is a personal
  * or a couples sale (a `kind` that disagrees is refused). A couples sale credits both partners of the member's live couple
- * with the entry's size and needs a partner. A `counselling` entry (plan 21) takes a `count` and no `price_id`, credits
+ * with the entry's size and needs a partner. For a member with no partner yet, `partner_member_id` and
+ * `expected_partner_version` (sent together, only with a couples entry; plan 33, D316) link the pair in the same
+ * transaction as the sale, and `expected_member_version` is then the member's own side of the link. A `counselling` entry (plan 21) takes a `count` and no `price_id`, credits
  * fitness counselling sessions to the member alone, and receptionists may enter it. `first_trainer_staff_id` is required
  * exactly when a personal sale goes to a member with no current trainer. `count` stays optional so older clients compile;
  * the server refuses it on a priced sale.
@@ -184,6 +186,8 @@ export const CreatePackageBody = z.strictObject({
   expires_on: LOCAL_DATE.optional(),
   price_per_workout_minor: z.number().int().min(0).max(10_000_000).optional(),
   first_trainer_staff_id: z.guid().optional(),
+  partner_member_id: z.guid().optional(),
+  expected_partner_version: z.number().int().min(1).optional(),
   expected_member_version: z.number().int().min(1),
   reason: REASON.optional(),
 });
