@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 172931,
-      "sha256": "609bbe0b4c7eb52a9a8cecda22e54640d2da45cc47c8e5a6558229f6d1772ee5"
+      "bytes": 174293,
+      "sha256": "36da00f4148a504756edc252f191bdcc98edbdb406489fb2ea5a20219fa67c1f"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1777,6 +1777,11 @@
       "path": "docs/research/HEBREW_UX_WRITING.md",
       "bytes": 11083,
       "sha256": "c43037d425ded3d4f1225acb81c10a1d505b92b0b3a47ff477e633c3e2157f6a"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-03-couples-direct-link.md",
+      "bytes": 30959,
+      "sha256": "1ae6bf32b89f82adb94c77140afd51082231b998fea5042f54eba78340d65dc8"
     }
   ]
 }
