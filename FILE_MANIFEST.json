@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 184879,
-      "sha256": "a8fa11e59a17bba385ea92cb004d5681eeda8158d06e8051d09545f1e4404999"
+      "bytes": 186426,
+      "sha256": "188849881dfc5a9a74aa9ab0044362aaecf85e96eb63c8d9c7a2c1c35470f21c"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1792,6 +1792,11 @@
       "path": "docs/superpowers/plans/2026-11-03-sales-screens.md",
       "bytes": 31887,
       "sha256": "1009210203180659ffb323ad28af1b9cff38819b00e3ef805b91c9d31a1fa25e"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-03-staff-and-gates.md",
+      "bytes": 33637,
+      "sha256": "62ab9a897314aad417e42d52f8c8194be677ec88cfc9394ab461d99d77cac7be"
     }
   ]
 }
