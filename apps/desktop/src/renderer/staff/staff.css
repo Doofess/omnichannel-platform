@@ -1,0 +1,95 @@
+/* Staff: one plain list and the add, roles and remove windows. Logical properties only (the page flips with the language).
+   Tokens are the sales/requests tokens; yellow is a bar under --on-accent text and never colours text (D143). */
+.st {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  max-inline-size: 980px;
+}
+.st-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+.st-title {
+  margin: 0;
+  font-size: var(--step-1);
+}
+.st-empty {
+  margin: 0;
+  color: var(--muted);
+}
+.st-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.st-main {
+  flex: 1;
+  min-inline-size: 0;
+}
+.st-main p {
+  margin: 0;
+}
+.st-name {
+  font-weight: 600;
+}
+.st-num {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.st-you,
+.st-meta,
+.st-phone {
+  color: var(--muted);
+}
+.st-you {
+  font-weight: 400;
+}
+.st-meta,
+.st-phone {
+  font-size: 0.9em;
+}
+.st-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+.st-choice .appt-lead {
+  margin-block-end: var(--space-xs);
+  font-weight: 600;
+}
+.chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.st-person {
+  margin: 0;
+  font-weight: 600;
+}
+.st-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-m);
+  border-inline-start: 4px solid var(--accent);
+  background: var(--surface);
+  line-height: 1.5;
+}
+.st-summary p {
+  margin: 0;
+}

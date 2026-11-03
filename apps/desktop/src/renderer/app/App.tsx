@@ -26,6 +26,7 @@ import { MembersPage } from '../members/MembersPage';
 import { InboxPage } from '../inbox/InboxPage';
 import { RequestsPage } from '../requests/RequestsPage';
 import { SalesPage } from '../sales/SalesPage';
+import { StaffPage } from '../staff/StaffPage';
 import { useOpenRequests } from '../requests/useRequests';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
@@ -89,7 +90,8 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const shown: Section =
     (section === 'desk' && !staff.deskVerify) ||
     (section === 'requests' && !showRequests) ||
-    (section === 'sales' && !showSales)
+    (section === 'sales' && !showSales) ||
+    (section === 'staff' && !staff.staffAdmin)
       ? 'calendar'
       : section;
 
@@ -164,6 +166,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       />
     );
   else if (shown === 'sales' && role) page = <SalesPage branchId={branchId} role={role} powers={sales} />;
+  else if (shown === 'staff' && role) page = <StaffPage branchId={branchId} role={role} ownStaffId={ownStaffId} />;
   else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} staff={staff} />;
   else if (shown === 'inbox' && role) page = (
       <InboxPage
@@ -201,6 +204,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       requests={showRequests}
       sales={showSales}
       desk={staff.deskVerify}
+      staff={staff.staffAdmin}
       role={role}
     >
       {page}

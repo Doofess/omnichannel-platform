@@ -1,0 +1,15 @@
+import type { ApiClient } from '../../shared/bridge';
+import type { BridgeResult } from '../calendar/api';
+
+export type { BridgeResult };
+export type { ActingRole } from '../calendar/api';
+
+type Args<K extends keyof ApiClient> = Parameters<ApiClient[K]>;
+
+// The single place the Staff screens touch window.desktop.api; main checks the method name against its allowlist.
+const api = () => window.desktop.api;
+
+export const staffList = (...a: Args<'staffList'>) => api().call('staffList', ...a);
+export const createStaff = (...a: Args<'createStaff'>) => api().call('createStaff', ...a);
+export const changeStaffRoles = (...a: Args<'changeStaffRoles'>) => api().call('changeStaffRoles', ...a);
+export const deactivateStaff = (...a: Args<'deactivateStaff'>) => api().call('deactivateStaff', ...a);

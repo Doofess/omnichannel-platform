@@ -1,0 +1,334 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { StaffRow } from '@omni/api-contract';
+import { grantableRoles } from '@omni/client-core/staff';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { StaffPage } from '../../../src/renderer/staff/StaffPage';
+import { en, must } from '../appointments/bookFixtures';
+import { installApi, type Handler } from '../calendar/fakeApi';
+import { buttonByText, cleanup, click, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
+
+beforeEach(() => {
+  setNavigatorLanguage('en-US');
+  stubMatchMedia(() => false);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const row = (staff_id: string, staff_number: number, display_name: string, roles: string[], over: Partial<StaffRow> = {}): StaffRow => ({
+  staff_id,
+  staff_number,
+  display_name,
+  phone_e164: '+972501110000',
+  state: 'active',
+  roles,
+  version: 3,
+  ...over,
+});
+const ROWS = (): StaffRow[] => [
+  row('s1', 1, 'Mia Boss', ['manager'], { version: 1 }),
+  row('s2', 12, 'Dana Coach', ['trainer', 'receptionist']),
+  row('s3', 13, 'Noa Invited', ['consultant'], { state: 'invited', phone_e164: null }),
+];
+
+const problem = (code: string, status = 409) => ({ ok: false, problem: { status, code, fieldErrors: [] } });
+const NETWORK = { ok: false, network: true };
+
+const wrap = (ui: ReactNode) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <Providers me={en}>{ui}</Providers>
+  </QueryClientProvider>
+);
+
+/** `lists` is what each successive GET staff answers; the last one repeats. */
+function mount(role: string, handlers: Record<string, Handler> = {}, lists: StaffRow[][] = [ROWS()]) {
+  let n = 0;
+  const call = installApi({ staffList: () => ({ staff: lists[Math.min(n++, lists.length - 1)] }), ...handlers });
+  const host = render(wrap(<StaffPage branchId="b1" role={role as never} ownStaffId="s1" />));
+  return { host, call };
+}
+
+const calls = (call: ReturnType<typeof vi.fn>, m: string) => call.mock.calls.filter((c) => c[0] === m);
+const tag = (scope: ParentNode, id: string) => must(scope.querySelector<HTMLElement>(`[data-testid="${id}"]`), id);
+const rowOf = (host: ParentNode, id: string) => must(host.querySelector<HTMLElement>(`[data-staff="${id}"]`), `row ${id}`);
+const dialog = (host: ParentNode) => must(host.querySelector<HTMLElement>('dialog[aria-label]:not(.feedback)'), 'window');
+const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
+const chip = (scope: ParentNode, role: string) => must(scope.querySelector<HTMLButtonElement>(`[data-role="${role}"]`), `chip ${role}`);
+const field = (scope: ParentNode, label: string) => {
+  const l = [...scope.querySelectorAll('label')].find((x) => x.textContent === label);
+  return must(l ? scope.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(l.htmlFor)}`) : null, `field ${label}`);
+};
+async function typeText(el: HTMLTextAreaElement | HTMLInputElement, value: string) {
+  if (el instanceof HTMLInputElement) return typeInto(el, value);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+const idemKey = (c: unknown[]) => (c[c.length - 1] as { idempotencyKey: string }).idempotencyKey;
+const ready = (host: ParentNode) => vi.waitFor(() => expect(host.querySelectorAll('[data-staff]').length).toBeGreaterThan(0));
+const confirmOff = (w: ParentNode) => must(buttonByText(w, 'Confirm'), 'Confirm').disabled;
+
+describe('list', () => {
+  it('shows number, name, you, labels in order, invited and the actions the rank allows', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const own = rowOf(host, 's1');
+    expect(own.textContent).toContain('#1');
+    expect(own.textContent).toContain('Mia Boss');
+    expect(own.textContent).toContain('(you)');
+    expect(own.querySelector('[data-testid="staff-remove"]')).toBeNull();
+    expect(own.querySelector('[data-testid="staff-roles"]')).not.toBeNull();
+    const dana = rowOf(host, 's2');
+    expect(dana.textContent).toContain('#12');
+    expect(dana.textContent).toContain('Receptionist · Trainer');
+    expect(dana.textContent).not.toContain('(you)');
+    expect(dana.textContent).not.toContain('Not signed in yet');
+    expect(rowOf(host, 's3').textContent).toContain('Not signed in yet');
+    expect(host.querySelectorAll('[data-testid="staff-add"]')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-testid="staff-remove"]')).toHaveLength(2);
+  });
+
+  it('a vice manager gets no Change roles or Remove on a row holding manager', async () => {
+    const { host } = mount('vice_manager');
+    await ready(host);
+    const boss = rowOf(host, 's1');
+    expect(boss.querySelector('[data-testid="staff-roles"]')).toBeNull();
+    expect(boss.querySelector('[data-testid="staff-remove"]')).toBeNull();
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-roles"]')).not.toBeNull();
+    expect(rowOf(host, 's2').querySelector('[data-testid="staff-remove"]')).not.toBeNull();
+  });
+});
+
+async function openAdd(host: HTMLElement) {
+  await click(tag(host, 'staff-add'));
+  return dialog(host);
+}
+async function fillAdd(w: HTMLElement, phone = '050-123 4567') {
+  await typeText(field(w, 'Name'), '  New Person ');
+  await typeText(field(w, 'Phone'), phone);
+}
+
+describe('add', () => {
+  it('offers exactly the roles the acting role may grant', async () => {
+    const { host } = mount('manager');
+    await ready(host);
+    const w = await openAdd(host);
+    const shown = [...w.querySelectorAll('[data-role]')].map((c) => c.getAttribute('data-role'));
+    expect(shown).toEqual(grantableRoles('manager'));
+    expect(shown).not.toContain('manager');
+  });
+
+  it('refuses a bad phone and no role, with no request', async () => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w, '12345');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('The phone number is not valid');
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('Choose at least one role.');
+    expect(calls(call, 'createStaff')).toHaveLength(0);
+  });
+
+  it('sends the normalised phone after a confirmation that lists the roles', async () => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer', 'consultant']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'consultant'));
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('New Person');
+    expect(w.textContent).toContain('+972501234567');
+    expect(w.textContent).toContain('Consultant · Trainer');
+    expect(calls(call, 'createStaff')).toHaveLength(0);
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
+    expect(calls(call, 'createStaff')[0]!.slice(0, 3)).toEqual([
+      'createStaff',
+      'b1',
+      { display_name: 'New Person', phone_e164: '+972501234567', roles: ['consultant', 'trainer'] },
+    ]);
+    await vi.waitFor(() => expect(host.textContent).toContain('Staff member added'));
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+  });
+
+  it('sends the chosen form of address', async () => {
+    const { host, call } = mount('manager', { createStaff: () => row('n', 20, 'New Person', ['trainer']) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await click(must(w.querySelector('[data-form="feminine"]'), 'form'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
+    expect((calls(call, 'createStaff')[0]![2] as Record<string, unknown>).form_of_address).toBe('feminine');
+  });
+
+  it('STAFF_PHONE_TAKEN returns to the form with its text', async () => {
+    const { host } = mount('manager', { createStaff: () => problem('STAFF_PHONE_TAKEN') });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(w.textContent).toContain('This number already belongs to another staff member.'));
+    expect(field(w, 'Name').value).toBe('  New Person ');
+    expect(buttonByText(w, 'Continue')).not.toBeNull();
+  });
+
+  it('a dropped connection then Confirm again sends the same body under the same key', async () => {
+    let n = 0;
+    const { host, call } = mount('manager', { createStaff: () => (n++ === 0 ? NETWORK : row('n', 20, 'New Person', ['trainer'])) });
+    await ready(host);
+    const w = await openAdd(host);
+    await fillAdd(w);
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(1));
+    await vi.waitFor(() => expect(confirmOff(w)).toBe(false));
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'createStaff')).toHaveLength(2));
+    const [a, b] = calls(call, 'createStaff') as [unknown[], unknown[]];
+    expect(b[2]).toEqual(a[2]);
+    expect(idemKey(b)).toBe(idemKey(a));
+  });
+});
+
+async function openRoles(host: HTMLElement, id: string) {
+  await click(tag(rowOf(host, id), 'staff-roles'));
+  return dialog(host);
+}
+async function toRolesConfirm(host: HTMLElement) {
+  const w = await openRoles(host, 's2');
+  await click(chip(w, 'trainer'));
+  await click(chip(w, 'consultant'));
+  await typeText(field(w, 'Reason'), ' Moved to counselling ');
+  await press(w, 'Continue');
+  return w;
+}
+
+describe('change roles', () => {
+  it('starts from the held roles and Continue stays off with no change', async () => {
+    const { host, call } = mount('manager');
+    await ready(host);
+    const w = await openRoles(host, 's2');
+    expect(chip(w, 'trainer').getAttribute('aria-pressed')).toBe('true');
+    expect(chip(w, 'receptionist').getAttribute('aria-pressed')).toBe('true');
+    expect(chip(w, 'consultant').getAttribute('aria-pressed')).toBe('false');
+    expect(must(buttonByText(w, 'Continue'), 'Continue').disabled).toBe(true);
+    await typeText(field(w, 'Reason'), 'Because');
+    expect(must(buttonByText(w, 'Continue'), 'Continue').disabled).toBe(true);
+    expect(calls(call, 'changeStaffRoles')).toHaveLength(0);
+  });
+
+  it('a held role the actor cannot grant is a locked chip that does not switch', async () => {
+    const { host } = mount('manager', {}, [[row('s2', 12, 'Dana Coach', ['manager', 'trainer'])]]);
+    await ready(host);
+    const w = await openRoles(host, 's2');
+    const locked = chip(w, 'manager');
+    expect(locked.disabled).toBe(true);
+    expect(locked.getAttribute('aria-pressed')).toBe('true');
+    await click(locked);
+    expect(locked.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows added and removed, then sends the diff with reason and version', async () => {
+    const { host, call } = mount('manager', { changeStaffRoles: () => row('s2', 12, 'Dana Coach', ['receptionist', 'consultant'], { version: 4 }) });
+    await ready(host);
+    const w = await toRolesConfirm(host);
+    expect(w.textContent).toContain('Roles added: Consultant');
+    expect(w.textContent).toContain('Roles removed: Trainer');
+    expect(calls(call, 'changeStaffRoles')).toHaveLength(0);
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'changeStaffRoles')).toHaveLength(1));
+    expect(calls(call, 'changeStaffRoles')[0]!.slice(0, 4)).toEqual([
+      'changeStaffRoles',
+      'b1',
+      's2',
+      { add: ['consultant'], remove: ['trainer'], reason: 'Moved to counselling', expected_version: 3 },
+    ]);
+    await vi.waitFor(() => expect(host.textContent).toContain('Roles updated'));
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+  });
+
+  it('VERSION_CONFLICT reloads, returns to the form with the winner roles, and the next Confirm uses the new version and key', async () => {
+    let n = 0;
+    const winner = row('s2', 12, 'Dana Coach', ['trainer', 'consultant'], { version: 5 });
+    const { host, call } = mount(
+      'manager',
+      { changeStaffRoles: () => (n++ === 0 ? problem('VERSION_CONFLICT') : row('s2', 12, 'Dana Coach', ['consultant'], { version: 6 })) },
+      [ROWS(), [ROWS()[0]!, winner, ROWS()[2]!]],
+    );
+    await ready(host);
+    const w = await toRolesConfirm(host);
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(w.textContent).toContain('This was updated in the meantime'));
+    await vi.waitFor(() => expect(chip(w, 'consultant').getAttribute('aria-pressed')).toBe('true'));
+    expect(chip(w, 'trainer').getAttribute('aria-pressed')).toBe('true');
+    expect(chip(w, 'receptionist').getAttribute('aria-pressed')).toBe('false');
+    await click(chip(w, 'trainer'));
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'changeStaffRoles')).toHaveLength(2));
+    const [first, second] = calls(call, 'changeStaffRoles') as [unknown[], unknown[]];
+    expect((first[3] as { expected_version: number }).expected_version).toBe(3);
+    expect(second[3]).toEqual({ add: [], remove: ['trainer'], reason: 'Moved to counselling', expected_version: 5 });
+    expect(idemKey(second)).not.toBe(idemKey(first));
+  });
+
+  it('ROLE_GRANT_FORBIDDEN shows its text, turns Confirm off and reloads the list', async () => {
+    const { host, call } = mount('manager', { changeStaffRoles: () => problem('ROLE_GRANT_FORBIDDEN', 403) });
+    await ready(host);
+    const w = await toRolesConfirm(host);
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(w.textContent).toContain('You are not allowed to grant or remove this role.'));
+    expect(confirmOff(w)).toBe(true);
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+  });
+});
+
+async function toRemove(host: HTMLElement, id = 's2') {
+  await click(tag(rowOf(host, id), 'staff-remove'));
+  return dialog(host);
+}
+
+describe('remove', () => {
+  it('needs a reason, confirms, then sends reason and version', async () => {
+    const { host, call } = mount('manager', { deactivateStaff: () => row('s2', 12, 'Dana Coach', [], { version: 4 }) });
+    await ready(host);
+    const w = await toRemove(host);
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('Please write a reason');
+    await typeText(field(w, 'Reason'), ' Left the gym ');
+    await press(w, 'Continue');
+    expect(w.textContent).toContain('Every role Dana Coach holds in this branch will be removed.');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(calls(call, 'deactivateStaff')).toHaveLength(1));
+    expect(calls(call, 'deactivateStaff')[0]!.slice(0, 4)).toEqual(['deactivateStaff', 'b1', 's2', { reason: 'Left the gym', expected_version: 3 }]);
+    await vi.waitFor(() => expect(host.textContent).toContain('Removed from the branch'));
+    await vi.waitFor(() => expect(calls(call, 'staffList')).toHaveLength(2));
+  });
+
+  it('LAST_OWN_MANAGER_ROLE shows its text and turns Confirm off', async () => {
+    const { host } = mount('manager', { deactivateStaff: () => problem('LAST_OWN_MANAGER_ROLE', 409) });
+    await ready(host);
+    const w = await toRemove(host);
+    await typeText(field(w, 'Reason'), 'Left');
+    await press(w, 'Continue');
+    await press(w, 'Confirm');
+    await vi.waitFor(() => expect(w.textContent).toContain('You cannot remove your own last management role'));
+    expect(confirmOff(w)).toBe(true);
+  });
+});

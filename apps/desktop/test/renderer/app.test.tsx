@@ -137,19 +137,19 @@ describe('signed-in window', () => {
   });
 
   it.each([
-    ['vice_manager', true],
-    ['manager', true],
-    ['receptionist', true],
-    ['fitness_manager', false],
-    ['trainer', false],
-  ] as const)('the desk shows for %s: %s (members.desk_verify), and no Staff entry yet', async (role, desk) => {
+    ['vice_manager', true, true],
+    ['manager', true, true],
+    ['receptionist', true, false],
+    ['fitness_manager', false, false],
+    ['trainer', false, false],
+  ] as const)('the desk shows for %s: %s (members.desk_verify) and Staff shows: %s (staff.admin)', async (role, desk, staffEntry) => {
     localStorage.clear();
     const { host } = await signedInApp({
       branches: [{ branch_id: 'b1', admission: 'admitted', staff_roles: [role], staff_id: 's1', role_permissions: rolePermissions([role]) }],
     });
     const labels = [...host.querySelectorAll('nav button')].map((b) => b.textContent ?? '');
     expect(labels.some((l) => l.includes('Home'))).toBe(desk);
-    expect(labels.some((l) => l.includes('Staff'))).toBe(false);
+    expect(labels.some((l) => l.includes('Staff'))).toBe(staffEntry);
   });
 
   it('without role_permissions (an older API) nobody gets the desk, as for requests and sales', async () => {
