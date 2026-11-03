@@ -9,6 +9,8 @@ export function Shell({
   section,
   onSection,
   unread,
+  requestsOpen,
+  requests,
   role,
   onOpenMember,
   children,
@@ -16,6 +18,8 @@ export function Shell({
   section: Section;
   onSection: (s: Section) => void;
   unread?: number | undefined;
+  requestsOpen?: number | undefined;
+  requests?: boolean | undefined;
   role?: string | null | undefined;
   /** Called with the member id when anything inside opens a member; the Shell itself switches to Members. */
   onOpenMember?: ((memberId: string) => void) | undefined;
@@ -36,6 +40,8 @@ export function Shell({
           section={section}
           onSection={onSection}
           unread={unread}
+          requestsOpen={requestsOpen}
+          requests={requests}
           role={role}
         />
         <div className="content">

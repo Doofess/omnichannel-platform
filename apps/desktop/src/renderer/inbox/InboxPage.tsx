@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Notification } from '@omni/api-contract';
+import type { RequestPowers } from '@omni/client-core/requests';
 import { useLocale } from '../app/Providers';
 import { failureOf, useFailureText, type Failure } from '../calendar/useCalendar';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 import { fetchInbox, fetchNotification, formatWhen, markRead, type ActingRole } from './api';
+import { RequestWindow } from '../requests/RequestWindow';
 import { InboxItem } from './InboxItem';
 import './inbox.css';
 
@@ -20,10 +22,15 @@ export interface InboxPageProps {
   onUnreadChange?: (unread: number) => void;
   /** The "Open appointment" button of an item whose target is an appointment. Hidden when absent. */
   onOpenTarget?: (target: InboxTarget) => void;
+  /** The "Open request" button of an item whose target is a credit request (D327); called with the request id when pressed. Hidden when absent. */
+  onOpenRequest?: (id: string) => void;
+  /** What the acting role may do with the request the window opens, and who the caller is. */
+  requestPowers?: RequestPowers;
+  ownStaffId?: string | undefined;
 }
 
 /** The staff inbox: list on the start side, the open item on the other. Opening an unread item marks it read, once. */
-export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpenTarget }: InboxPageProps) {
+export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpenTarget, onOpenRequest, requestPowers, ownStaffId }: InboxPageProps) {
   const { t, lang } = useLocale();
   const failureText = useFailureText();
   const [items, setItems] = useState<Notification[]>([]);
@@ -34,6 +41,7 @@ export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpe
   const [selectedId, setSelectedId] = useState<string | null>(openId);
   const [fetched, setFetched] = useState<Notification | null>(null);
   const [gone, setGone] = useState(false);
+  const [requestId, setRequestId] = useState<string | null>(null);
   const marked = useRef(new Set<string>());
 
   const load = useCallback(async () => {
@@ -139,6 +147,17 @@ export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpe
                 {t('appointments.openFromInbox')}
               </Button>
             ) : null}
+            {onOpenRequest && requestPowers && detail.target.kind === 'credit_request' ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  onOpenRequest(detail.target.id);
+                  setRequestId(detail.target.id);
+                }}
+              >
+                {t('requests.open')}
+              </Button>
+            ) : null}
           </div>
         ) : gone ? (
           <p>{t('inbox.gone')}</p>
@@ -146,6 +165,9 @@ export function InboxPage({ branchId, role, openId = null, onUnreadChange, onOpe
           <p className="inbox-empty">{t('inbox.select')}</p>
         )}
       </article>
+      {requestId && requestPowers ? (
+        <RequestWindow branchId={branchId} role={role} id={requestId} powers={requestPowers} ownStaffId={ownStaffId} onClose={() => setRequestId(null)} />
+      ) : null}
     </section>
   );
 }

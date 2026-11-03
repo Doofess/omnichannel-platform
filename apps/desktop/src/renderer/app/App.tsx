@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tan
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Appointment, Me } from '@omni/api-contract';
 import { rolesAt } from '@omni/client-core/roles';
+import { requestPowers, seesRequests } from '@omni/client-core/requests';
 import type { SessionEndReason } from '../../shared/bridge';
 import { AuthCard } from '../auth/AuthCard';
 import { CodeEntry } from '../auth/CodeEntry';
@@ -21,6 +22,8 @@ import { CalendarPage } from '../calendar/CalendarPage';
 import { BranchPage } from '../branch/BranchPage';
 import { MembersPage } from '../members/MembersPage';
 import { InboxPage } from '../inbox/InboxPage';
+import { RequestsPage } from '../requests/RequestsPage';
+import { useOpenRequests } from '../requests/useRequests';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
@@ -70,7 +73,13 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   const mayCouples = actingPermissions?.includes('members.couples') ?? false;
   const maySell = actingPermissions?.includes('packages.sell') ?? false;
   // The desk belongs to receptionists and managers: acting as anything else leaves it for the calendar.
-  const shown: Section = section === 'desk' && !hasDesk(role) ? 'calendar' : section;
+  // The Requests section and its badge follow the role's request permissions (D327); a role with none makes no call.
+  const powers = requestPowers(actingPermissions);
+  const showRequests = seesRequests(powers);
+  const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
+  const requestsState = useOpenRequests(branchId, role, powers, ownStaffId);
+  const shown: Section =
+    (section === 'desk' && !hasDesk(role)) || (section === 'requests' && !showRequests) ? 'calendar' : section;
 
   useEffect(() => {
     let alive = true;
@@ -94,7 +103,6 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
   }, [bridge]);
 
   let page: ReactNode = null;
-  const ownStaffId = me.branches.find((b) => b.branch_id === branchId)?.staff_id;
   if (shown === 'desk' && role)
     page = (
       <DeskPage
@@ -107,6 +115,7 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
         }}
       />
     );
+  else if (shown === 'requests' && role) page = <RequestsPage branchId={branchId} role={role} powers={powers} ownStaffId={ownStaffId} />;
   else if (shown === 'calendar')
     page = (
       <CalendarPage
@@ -137,7 +146,17 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       />
     );
   else if (shown === 'branch') page = <BranchPage branchId={branchId} role={role} />;
-  else if (shown === 'inbox' && role) page = <InboxPage branchId={branchId} role={role} openId={openId} onUnreadChange={setUnread} />;
+  else if (shown === 'inbox' && role) page = (
+      <InboxPage
+        branchId={branchId}
+        role={role}
+        openId={openId}
+        onUnreadChange={setUnread}
+        requestPowers={powers}
+        ownStaffId={ownStaffId}
+        onOpenRequest={() => void requestsState.reload()}
+      />
+    );
   else if (shown === 'account')
     page = (
       <AccountPage
@@ -159,6 +178,8 @@ function AppSections({ me, theme, onMeChanged }: { me: Me; theme: ThemeChoice; o
       }}
       onOpenMember={setMemberId}
       unread={unread}
+      requestsOpen={requestsState.decidable}
+      requests={showRequests}
       role={role}
     >
       {page}

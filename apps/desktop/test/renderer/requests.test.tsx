@@ -1,0 +1,543 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
+import type { CreditRequest } from '@omni/api-contract';
+import { requestPowers } from '@omni/client-core/requests';
+import { App } from '../../src/renderer/app/App';
+import { Providers } from '../../src/renderer/app/Providers';
+import { InboxPage } from '../../src/renderer/inbox/InboxPage';
+import { RequestsPage } from '../../src/renderer/requests/RequestsPage';
+import { dana, installAuth, okResult } from './auth/fakeAuth';
+import { dialogOf, en, must } from './appointments/bookFixtures';
+import { installApi, flush, type Handler } from './calendar/fakeApi';
+import { buttonByText, cleanup, click, flush as flushN, pasteInto, render, setNavigatorLanguage, stubMatchMedia, typeInto } from './helpers';
+
+beforeEach(() => {
+  setNavigatorLanguage('en-US');
+  stubMatchMedia(() => false);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const MANAGER = ['requests.decide_free_workout', 'requests.decide_no_charge', 'credits.grant_free_workout', 'credits.cancel_no_charge'];
+const VICE = ['requests.decide_free_workout', 'credits.grant_free_workout'];
+const RECEPTIONIST = ['credits.request_free_workout'];
+const TRAINER = ['credits.request_free_workout', 'credits.request_no_charge'];
+
+const ago = (hours: number) => Temporal.Now.instant().subtract({ hours }).toString();
+
+function req(over: Partial<CreditRequest> = {}): CreditRequest {
+  return {
+    id: 'r1',
+    kind: 'free_workout',
+    state: 'open',
+    branch_id: 'b1',
+    member: { member_id: 'M1', display_name: 'Dana Levi' },
+    partner: null,
+    workout_kind: 'personal',
+    appointment: null,
+    reason: 'Missed a session because of an injury',
+    requested_by: { staff_id: 'S2', display_name: 'Ron Trainer' },
+    requested_role: 'trainer',
+    decided_by: null,
+    decision_note: null,
+    created_at: ago(72),
+    decided_at: null,
+    sale_id: null,
+    version: 1,
+    ...over,
+  } as CreditRequest;
+}
+
+const R_FREE = req({ id: 'r1', created_at: ago(72) });
+const R_NOCHARGE = req({
+  id: 'r2',
+  kind: 'no_charge_cancel',
+  member: { member_id: 'M2', display_name: 'Noa Cohen' },
+  workout_kind: null,
+  appointment: { id: 'A1', starts_at: '2026-11-03T16:00:00Z', kind: 'personal' },
+  reason: 'Cancelled by the gym',
+  created_at: ago(24),
+});
+const R_OWN = req({
+  id: 'r3',
+  member: { member_id: 'M3', display_name: 'Omer Bar' },
+  requested_by: { staff_id: 'S1', display_name: 'Me Myself' },
+  requested_role: 'receptionist',
+  reason: 'Welcome gift',
+  created_at: ago(1),
+});
+
+type Query = { state?: string } | undefined;
+const stateOf = (q: unknown) => (q as Query)?.state ?? 'open';
+
+function store(initial: CreditRequest[]) {
+  const rows = [...initial];
+  const handlers: Record<string, Handler> = {
+    creditRequests: (_b, _r, q) => rows.filter((r) => r.state === stateOf(q)),
+    creditRequest: (_b, id) => rows.find((r) => r.id === id) ?? { ok: false, problem: { status: 404, code: 'NOT_FOUND', fieldErrors: [] } },
+  };
+  return { rows, handlers };
+}
+
+const wrap = (ui: ReactNode) => (
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <Providers me={en}>{ui}</Providers>
+  </QueryClientProvider>
+);
+
+function mountPage(role: 'manager' | 'receptionist' | 'trainer', perms: string[], rows: CreditRequest[], extra: Record<string, Handler> = {}, ownStaffId = 'S1') {
+  const s = store(rows);
+  const call = installApi({ ...s.handlers, ...extra });
+  const host = render(wrap(<RequestsPage branchId="b1" role={role} powers={requestPowers(perms)} ownStaffId={ownStaffId} />));
+  return { host, call, rows: s.rows };
+}
+
+const calls = (call: ReturnType<typeof vi.fn>, m: string) => call.mock.calls.filter((c) => c[0] === m);
+const card = (host: ParentNode, id: string) => must(host.querySelector<HTMLElement>(`[data-request="${id}"]`), `card ${id}`);
+const press = (scope: ParentNode, text: string) => click(must(buttonByText(scope, text), `button ${text}`));
+const closed = { ok: false, problem: { status: 409, code: 'REQUEST_CLOSED', fieldErrors: [] } };
+const idsIn = (scope: ParentNode) => [...scope.querySelectorAll('[data-request]')].map((e) => e.getAttribute('data-request'));
+
+async function typeArea(el: Element | null, value: string) {
+  if (!(el instanceof HTMLTextAreaElement)) throw new Error('textarea not found');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+describe('list', () => {
+  it('open rows oldest first with kind, member, requester, age and reason', async () => {
+    const { host } = mountPage('manager', MANAGER, [R_OWN, R_NOCHARGE, R_FREE]);
+    await flush();
+    expect(idsIn(must(host.querySelector('[data-section="open"]'), 'open'))).toEqual(['r1', 'r2', 'r3']);
+    const c = card(host, 'r1');
+    expect(c.textContent).toContain('Free workout');
+    expect(c.textContent).toContain('Dana Levi');
+    expect(c.textContent).toContain('Requested by Ron Trainer');
+    expect(c.textContent).toContain('Open 3 days');
+    expect(c.textContent).toContain('Missed a session because of an injury');
+    expect(card(host, 'r2').textContent).toContain('Opened yesterday');
+    expect(card(host, 'r3').textContent).toContain('Opened today');
+  });
+
+  it('a couples row names both partners', async () => {
+    const { host } = mountPage('manager', MANAGER, [req({ partner: { member_id: 'M9', display_name: 'Yael Dan' }, workout_kind: 'couples' })]);
+    await flush();
+    expect(host.textContent).toContain('Couples free workout');
+    expect(host.textContent).toContain('Dana Levi');
+    expect(host.textContent).toContain('Yael Dan');
+  });
+
+  it('a no-charge row shows the session in Jerusalem time', async () => {
+    const { host } = mountPage('manager', MANAGER, [R_NOCHARGE]);
+    await flush();
+    const c = card(host, 'r2');
+    expect(c.textContent).toContain('Workout return');
+    expect(c.textContent).toContain('Cancelled session:');
+    expect(c.textContent).toContain('18:00');
+  });
+
+  it('recent decisions list approved and rejected rows with the state and the decider, and no buttons', async () => {
+    const approved = req({ id: 'd1', state: 'approved', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(5) });
+    const rejected = req({ id: 'd2', state: 'rejected', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decided_at: ago(2), decision_note: 'Not eligible' });
+    const { host } = mountPage('manager', MANAGER, [approved, rejected]);
+    await flush();
+    const recent = must(host.querySelector<HTMLElement>('[data-section="recent"]'), 'recent');
+    expect(idsIn(recent)).toEqual(['d2', 'd1']);
+    expect(recent.textContent).toContain('Approved');
+    expect(recent.textContent).toContain('Rejected');
+    expect(recent.textContent).toContain('Decided by Mia Boss');
+    expect(recent.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('an empty open list shows the empty text', async () => {
+    const { host } = mountPage('manager', MANAGER, []);
+    await flush();
+    expect(host.textContent).toContain('No open requests.');
+  });
+});
+
+describe('rules on rows', () => {
+  it('a manager approves or rejects another person row; an own row shows Your request and neither', async () => {
+    const { host } = mountPage('manager', MANAGER, [R_FREE, R_OWN]);
+    await flush();
+    expect(buttonByText(card(host, 'r1'), 'Approve')).not.toBeNull();
+    expect(buttonByText(card(host, 'r1'), 'Reject')).not.toBeNull();
+    expect(card(host, 'r3').textContent).toContain('Your request');
+    expect(buttonByText(card(host, 'r3'), 'Approve')).toBeNull();
+    expect(buttonByText(card(host, 'r3'), 'Reject')).toBeNull();
+    expect(buttonByText(card(host, 'r3'), 'Withdraw')).toBeNull();
+  });
+
+  it('a vice manager gets no buttons on a no-charge row', async () => {
+    const { host } = mountPage('manager', VICE, [R_NOCHARGE]);
+    await flush();
+    expect(card(host, 'r2').querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('withdraw shows on an own open row in the filing role only', async () => {
+    const a = mountPage('receptionist', RECEPTIONIST, [R_OWN]);
+    await flush();
+    expect(buttonByText(card(a.host, 'r3'), 'Withdraw')).not.toBeNull();
+    cleanup();
+    const b = mountPage('trainer', TRAINER, [R_OWN]);
+    await flush();
+    expect(buttonByText(card(b.host, 'r3'), 'Withdraw')).toBeNull();
+    expect(card(b.host, 'r3').textContent).toContain('Your request');
+  });
+});
+
+describe('approve', () => {
+  const open = async (host: ParentNode, id = 'r1', text = 'Approve') => {
+    await press(card(host, id), text);
+    await flush();
+  };
+
+  it('opens a centred window naming the member and sends nothing before Confirm', async () => {
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE]);
+    await flush();
+    await open(host);
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    expect(d.textContent).toContain('A free workout will be added for Dana Levi.');
+    expect(calls(call, 'approveCreditRequest')).toHaveLength(0);
+  });
+
+  it('Confirm sends the version and no note by default', async () => {
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], { approveCreditRequest: () => ({ ...R_FREE, state: 'approved' }) });
+    await flush();
+    await open(host);
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    await press(d, 'Approve');
+    await flush();
+    expect(calls(call, 'approveCreditRequest')[0]!.slice(0, 5)).toEqual(['approveCreditRequest', 'b1', 'r1', { expected_version: 1 }, 'manager']);
+  });
+
+  it('sends the note, and an expiry date when no expiry is unchecked', async () => {
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], { approveCreditRequest: () => ({ ...R_FREE, state: 'approved' }) });
+    await flush();
+    await open(host);
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    await typeArea(d.querySelector('textarea'), 'ok');
+    await click(d.querySelector('input[type="checkbox"]'));
+    await typeInto(d.querySelector('input[type="date"]'), '2099-01-01');
+    await press(d, 'Approve');
+    await flush();
+    expect(calls(call, 'approveCreditRequest')[0]![3]).toEqual({ expected_version: 1, note: 'ok', expires_on: '2099-01-01' });
+  });
+
+  it('a past expiry date shows the message and sends nothing', async () => {
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE]);
+    await flush();
+    await open(host);
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    await click(d.querySelector('input[type="checkbox"]'));
+    await typeInto(d.querySelector('input[type="date"]'), '2020-01-01');
+    await press(d, 'Approve');
+    await flush();
+    expect(d.querySelector('.field-error')).not.toBeNull();
+    expect(calls(call, 'approveCreditRequest')).toHaveLength(0);
+  });
+
+  it('a no-charge approval has no expiry input and no expires_on', async () => {
+    const { host, call } = mountPage('manager', MANAGER, [R_NOCHARGE], { approveCreditRequest: () => ({ ...R_NOCHARGE, state: 'approved' }) });
+    await flush();
+    await open(host, 'r2');
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    expect(d.querySelector('input[type="date"]')).toBeNull();
+    expect(d.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(d.textContent).toContain("Noa Cohen's workout will go back to the package.");
+    await press(d, 'Approve');
+    await flush();
+    expect(calls(call, 'approveCreditRequest')[0]![3]).toEqual({ expected_version: 1 });
+  });
+
+  it('success closes the window, says so and reloads', async () => {
+    let gone = false;
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], {
+      approveCreditRequest: () => {
+        gone = true;
+        return { ...R_FREE, state: 'approved' };
+      },
+      creditRequests: (_b, _r, q) => (stateOf(q) === 'open' && !gone ? [R_FREE] : []),
+    });
+    await flush();
+    const before = calls(call, 'creditRequests').length;
+    await open(host);
+    await press(must(dialogOf(host, 'Approve the request'), 'dialog'), 'Approve');
+    await flush();
+    expect(dialogOf(host, 'Approve the request')).toBeNull();
+    expect(dialogOf(host, 'Request approved')).not.toBeNull();
+    expect(calls(call, 'creditRequests').length).toBeGreaterThan(before);
+    expect(host.querySelector('[data-request="r1"]')).toBeNull();
+  });
+});
+
+describe('reject and withdraw', () => {
+  it('reject sends its note and says so', async () => {
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], { rejectCreditRequest: () => ({ ...R_FREE, state: 'rejected' }) });
+    await flush();
+    await press(card(host, 'r1'), 'Reject');
+    await flush();
+    const d = must(dialogOf(host, 'Reject the request'), 'dialog');
+    expect(d.textContent).toContain('No workout will be added or returned.');
+    await typeArea(d.querySelector('textarea'), 'not eligible');
+    await press(d, 'Reject');
+    await flush();
+    expect(calls(call, 'rejectCreditRequest')[0]!.slice(0, 5)).toEqual(['rejectCreditRequest', 'b1', 'r1', { expected_version: 1, note: 'not eligible' }, 'manager']);
+    expect(dialogOf(host, 'Request rejected')).not.toBeNull();
+  });
+
+  it('withdraw has no note field and sends only the version', async () => {
+    const { host, call } = mountPage('receptionist', RECEPTIONIST, [R_OWN], { withdrawCreditRequest: () => ({ ...R_OWN, state: 'withdrawn' }) });
+    await flush();
+    await press(card(host, 'r3'), 'Withdraw');
+    await flush();
+    const d = must(dialogOf(host, 'Withdraw the request'), 'dialog');
+    expect(d.querySelector('textarea')).toBeNull();
+    await press(d, 'Withdraw');
+    await flush();
+    expect(calls(call, 'withdrawCreditRequest')[0]!.slice(0, 5)).toEqual(['withdrawCreditRequest', 'b1', 'r3', { expected_version: 1 }, 'receptionist']);
+    expect(dialogOf(host, 'Request withdrawn')).not.toBeNull();
+  });
+});
+
+describe('races', () => {
+  it('REQUEST_CLOSED shows the text, turns Confirm off and the row leaves the open list', async () => {
+    let gone = false;
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], {
+      approveCreditRequest: () => {
+        gone = true;
+        return closed;
+      },
+      creditRequests: (_b, _r, q) => (stateOf(q) === 'open' && !gone ? [R_FREE] : []),
+    });
+    await flush();
+    await press(card(host, 'r1'), 'Approve');
+    await flush();
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    const before = calls(call, 'creditRequests').length;
+    await press(d, 'Approve');
+    await flush();
+    expect(d.textContent).toContain('The request is no longer open.');
+    expect(buttonByText(d, 'Approve')!.disabled).toBe(true);
+    expect(calls(call, 'creditRequests').length).toBeGreaterThan(before);
+    expect(host.querySelector('[data-section="open"] [data-request="r1"]')).toBeNull();
+  });
+
+  it('VERSION_CONFLICT reloads and the next Confirm sends the reloaded version', async () => {
+    let version = 1;
+    let n = 0;
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], {
+      creditRequests: (_b, _r, q) => (stateOf(q) === 'open' ? [{ ...R_FREE, version }] : []),
+      approveCreditRequest: () => {
+        n += 1;
+        if (n === 1) {
+          version = 2;
+          return { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } };
+        }
+        return { ...R_FREE, state: 'approved' };
+      },
+    });
+    await flush();
+    await press(card(host, 'r1'), 'Approve');
+    await flush();
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    await press(d, 'Approve');
+    await flush();
+    expect(d.isConnected).toBe(true);
+    await press(d, 'Approve');
+    await flush();
+    expect(calls(call, 'approveCreditRequest')[1]![3]).toEqual({ expected_version: 2 });
+  });
+
+  it('COUPLE_REQUIRED shows its text and the row stays open', async () => {
+    const couples = req({ partner: { member_id: 'M9', display_name: 'Yael Dan' }, workout_kind: 'couples' });
+    const { host } = mountPage('manager', MANAGER, [couples], {
+      approveCreditRequest: () => ({ ok: false, problem: { status: 409, code: 'COUPLE_REQUIRED', fieldErrors: [] } }),
+    });
+    await flush();
+    await press(card(host, 'r1'), 'Approve');
+    await flush();
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    expect(d.textContent).toContain('A couples free workout will be added for Dana Levi and Yael Dan.');
+    await press(d, 'Approve');
+    await flush();
+    expect(d.textContent).toContain('Couples workouts are only for members linked as a couple.');
+    expect(buttonByText(d, 'Approve')!.disabled).toBe(false);
+    expect(host.querySelector('[data-section="open"] [data-request="r1"]')).not.toBeNull();
+  });
+
+  it('a network failure then a second press replays the same body with the same key', async () => {
+    let n = 0;
+    const { host, call } = mountPage('manager', MANAGER, [R_FREE], {
+      approveCreditRequest: () => {
+        n += 1;
+        return n === 1 ? { ok: false, network: true } : { ...R_FREE, state: 'approved' };
+      },
+    });
+    await flush();
+    await press(card(host, 'r1'), 'Approve');
+    await flush();
+    const d = must(dialogOf(host, 'Approve the request'), 'dialog');
+    await press(d, 'Approve');
+    await flush();
+    await press(d, 'Approve');
+    await flush();
+    const sent = calls(call, 'approveCreditRequest');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]![3]).toEqual(sent[0]![3]);
+    expect(sent[1]![5]).toEqual(sent[0]![5]);
+    expect(sent[0]![5]).toEqual({ idempotencyKey: expect.any(String) });
+    expect(dialogOf(host, 'Approve the request')).toBeNull();
+  });
+});
+
+describe('inbox', () => {
+  const notice = (over: Record<string, unknown> = {}) => ({
+    id: 'n1',
+    kind: 'credit_request_opened',
+    title: 'A request',
+    body: 'Body',
+    target: { kind: 'credit_request', id: 'r1' },
+    created_at: '2026-11-03T10:00:00Z',
+    read_at: '2026-11-03T10:01:00Z',
+    ...over,
+  });
+
+  function mountInbox(items: ReturnType<typeof notice>[], rows: CreditRequest[], extra: Record<string, Handler> = {}, perms = MANAGER) {
+    const s = store(rows);
+    const call = installApi({
+      ...s.handlers,
+      notifications: () => ({ data: items, page: { has_more: false, next_cursor: null } }),
+      notification: (_b, _r, id) => items.find((i) => i.id === id) ?? null,
+      markNotificationRead: (_b, _r, id) => ({ id, read_at: '2026-11-03T10:02:00Z' }),
+      ...extra,
+    });
+    const host = render(
+      wrap(<InboxPage branchId="b1" role="manager" openId="n1" onOpenRequest={vi.fn()} requestPowers={requestPowers(perms)} ownStaffId="S1" />),
+    );
+    return { host, call };
+  }
+
+  it('shows Open request, which opens the window and reads the request', async () => {
+    const { host, call } = mountInbox([notice()], [R_FREE]);
+    await flush();
+    await press(host, 'Open request');
+    await flush();
+    expect(calls(call, 'creditRequest')[0]!.slice(0, 4)).toEqual(['creditRequest', 'b1', 'r1', 'manager']);
+    const w = must(dialogOf(host, 'Requests'), 'window');
+    expect(w.textContent).toContain('Dana Levi');
+  });
+
+  it('an open row acts as in the list', async () => {
+    const { host, call } = mountInbox([notice()], [R_FREE], { approveCreditRequest: () => ({ ...R_FREE, state: 'approved' }) });
+    await flush();
+    await press(host, 'Open request');
+    await flush();
+    await press(must(dialogOf(host, 'Requests'), 'window'), 'Approve');
+    await flush();
+    await press(must(dialogOf(host, 'Approve the request'), 'd'), 'Approve');
+    await flush();
+    expect(calls(call, 'approveCreditRequest')[0]![3]).toEqual({ expected_version: 1 });
+  });
+
+  it('a decided row is read-only with state, decider and note', async () => {
+    const done = req({ state: 'approved', decided_by: { staff_id: 'S3', display_name: 'Mia Boss' }, decision_note: 'Fine', decided_at: ago(1) });
+    const { host } = mountInbox([notice()], [done]);
+    await flush();
+    await press(host, 'Open request');
+    await flush();
+    const w = must(dialogOf(host, 'Requests'), 'window');
+    expect(w.textContent).toContain('Approved');
+    expect(w.textContent).toContain('Decided by Mia Boss');
+    expect(w.textContent).toContain('Fine');
+    expect(buttonByText(w, 'Approve')).toBeNull();
+    expect(buttonByText(w, 'Reject')).toBeNull();
+  });
+
+  it('NOT_FOUND shows that the request is not available', async () => {
+    const { host } = mountInbox([notice()], []);
+    await flush();
+    await press(host, 'Open request');
+    await flush();
+    expect(must(dialogOf(host, 'Requests'), 'window').textContent).toContain('This request is not available.');
+  });
+
+  it('an appointment notice still shows no button', async () => {
+    const { host } = mountInbox([notice({ target: { kind: 'appointment', id: 'a1' } })], []);
+    await flush();
+    expect(buttonByText(host, 'Open request')).toBeNull();
+  });
+});
+
+describe('sidebar', () => {
+  async function signedIn(roleName: string, perms: string[], rows: CreditRequest[]) {
+    const s = store(rows);
+    const call = installApi({
+      ...s.handlers,
+      me: () => ({
+        account_id: 'acc-dana',
+        account_version: 1,
+        language: 'en',
+        form_of_address: 'female',
+        profile_completion_required: false,
+        phone_verification_required: false,
+        branches: [
+          { branch_id: 'b1', admission: 'admitted', staff_roles: [roleName], staff_id: 'S1', role_permissions: [{ role: roleName, permissions: perms }] },
+        ],
+        capabilities: [],
+        passkey_enrollment_available: false,
+      }),
+      calendar: () => [],
+      providers: () => [],
+      observances: () => ({ observances: [] }),
+      myCard: () => ({ card: { staff_id: 'S1' } }),
+      notifications: () => ({ data: [], page: { has_more: false, next_cursor: null } }),
+    });
+    installAuth({}, [dana]);
+    (window as unknown as { desktop: Record<string, unknown> }).desktop.inbox = {
+      unreadCount: vi.fn().mockResolvedValue(okResult(0)),
+      onOpen: vi.fn(() => () => {}),
+    };
+    const host = render(<App />);
+    await flushN(5);
+    await click(host.querySelector('[data-testid="remembered-pick"]'));
+    await pasteInto(host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]')[0]!, '123456');
+    await vi.waitFor(async () => {
+      await flushN(1);
+      if (!host.querySelector('nav')) throw new Error('not signed in yet');
+    });
+    return { host, call };
+  }
+  const nav = (host: ParentNode) => host.querySelector('nav')!.textContent ?? '';
+
+  it('a vice manager sees Requests', async () => {
+    const { host } = await signedIn('manager', VICE, [R_FREE]);
+    expect(nav(host)).toContain('Requests');
+  });
+
+  it('a receptionist sees Requests and no badge for their own rows', async () => {
+    const { host } = await signedIn('receptionist', RECEPTIONIST, [R_OWN]);
+    await vi.waitFor(() => expect(nav(host)).toContain('Requests'));
+    await flushN(3);
+    expect(host.querySelector('nav [aria-label$="open"]')).toBeNull();
+  });
+
+  it('a role with none of the four permissions has no section and no call', async () => {
+    const { host, call } = await signedIn('consultant', ['members.couples'], [R_FREE]);
+    await flushN(3);
+    expect(nav(host)).not.toContain('Requests');
+    expect(calls(call, 'creditRequests')).toHaveLength(0);
+  });
+
+  it('the badge counts the open rows the role may decide', async () => {
+    const { host } = await signedIn('manager', MANAGER, [R_FREE, R_NOCHARGE, R_OWN]);
+    await vi.waitFor(() => expect(host.querySelector('nav [aria-label="2 open"]')).not.toBeNull());
+  });
+});
