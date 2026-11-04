@@ -241,6 +241,19 @@ Share booking domain, API client, Hebrew strings, contracts, validation and sema
 
 D145 selects Windows Electron for pilot staff; other framework/runtime choices remain proposals, not approved implementation. One phone app with role switching versus separate distributions, safe account-linking mechanics, exact navigation names, typography/type-color palette, portrait/landscape/tablet behavior, popup triggers, announcement language fallback and final mutation/override policies remain open.
 
+## Staff management and permission gates, plan 36 — D332-D336, D137, D252, D278, D287, D297, D298, D307, D325
+
+Draft: layout and wording are proposals. Built on both clients over the plan 30 routes (`GET/POST B/staff`, `POST B/staff/{id}/roles`, `POST B/staff/{id}/deactivate`); the rules live in `@omni/client-core/staff`, with a case-for-case Kotlin port (`staff/StaffRules.kt`).
+
+- **Where (D332):** on Windows, Staff is a sidebar section after Sales; on Android it is a card on Home. It shows to a role holding `staff.admin` (branch, vice and area manager and the CEO).
+- **List:** staff number, name ("(you)" on the own row), role labels, "Not signed in yet" for an invited person, and the phone. Change roles shows unless the row holds a role ranked above the acting role; Remove from branch shows only when every role of the row is one the acting role may grant, and never on the own row.
+- **Windows (D333, D334, D278):** Add takes the name, the phone (`050-1234567` becomes `+972501234567`), an optional form of address and the roles as chips; Change roles shows the person's roles as chips (a held role the acting role may not grant is locked); Remove takes only the reason. Change and Remove need a reason. Continue opens a confirmation that lists the person and roles, or the roles added and removed, before anything is sent. A conflict returns to the form with the other manager's roles.
+- **Grantable roles (D297, D333):** only roles the acting role may grant are offered; the branch manager role only to the area manager and the CEO; area manager and CEO never.
+- **Role labels:** labels about another person use the neutral slash form (מאמן/ת), because a staff row carries no form of address.
+- **Gates by permission (D335):** every Windows and Android control that checked a role name now follows the acting role's `role_permissions`. Only the relational trainer and consultant scoping stays on role, plus the staff-card viewer (manager family, as on the server). A guard test on each app fails on a new role-name comparison. The new roles get what the server allows: vice manager, area manager and CEO get the desk and branch editing; the fitness manager gets hand-off and moving a started appointment, but not the desk or branch editing.
+- **Idle sign-out minutes (D336):** on Windows, anyone holding a manager-family role at any branch may change them.
+- **Rulings and Hebrew:** Claude's rulings are in DECISIONS.md "Plan 36 rulings". New Hebrew is listed in the WORKLOG for the user's later review (D319).
+
 ## Review outcome and readiness
 
 Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements remain deferred roadmap proposals; their earlier member web presentation is revised by D146. One role-aware phone app remains a proposal.

@@ -1682,3 +1682,83 @@ Purpose: the Sales section (monthly totals and the price list) and the member-pa
 **Next action and suggested owner:** the user reviews the Hebrew when convenient. After the merge: plan 36 (staff management and the remaining role-literal gates), then the native Android branch tab (plan 37, D325).
 
 **Commit or PR / uncommitted work:** `feat/sales-ui`; this docs commit is not yet made. Then push, open the PR with the Hebrew table and the rulings, and arm auto-merge (`gh pr merge --auto --merge`).
+
+## 2026-11-03 — Claude — plan 36, staff management and permission gates on both apps
+
+Date/time and timezone: 2026-11-03, with the full gate on 2026-11-04 after a PC restart, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: plan 36 ([plan](superpowers/plans/2026-11-03-staff-and-gates.md)), `feat/staff-ui`, from `main` at `77456c0`.
+Purpose: the Staff section on Windows and Android (D298, D332-D334) and moving every client gate from role names to the acting role's permissions (D325, D335). No server, contract or database change: plan 30 built the staff routes.
+
+**Changed files:**
+- Shared packages: `packages/client-core/src/staff.ts` (powers, grantable roles, rank, role diff, `mayRemove`) and its test, `packages/api-client/src/client.ts` (four staff methods) and its test, `packages/strings` (24 keys, test arguments).
+- Desktop: `apps/desktop/src/renderer/staff/*` (StaffPage, StaffWindow, RoleChips, api, css); gates in `app/` (routes, App, Shell, Sidebar), `desk/`, `appointments/BookDialog.tsx`, `calendar/` (CalendarPage, DetailPane, TypeFilter), `branch/`, `members/` (MemberPane, MemberDialogs, useMember, SeriesDialog), `account/AccountPage.tsx`, `auth/gate.ts`, `main/settings.ts`; `shared/bridge.ts`; tests including the guard `test/renderer/roleNames.test.ts`.
+- Android: `staff/*` (StaffRules, StaffListModel, StaffWindowModel, StaffScreen, StaffViews), `api/Endpoints.kt`, `appointments/ActingContext.kt` and the appointment gates (ProviderPicker, detail, booking, calendar, move, duration), `members/` gates (MemberGates, series and stop-series models), `home/`, `shell/Tabs.kt` and `AppRoot.kt`, `inbox/InboxDetailViewModel.kt`; tests including the guard `RoleNamesTest.kt`.
+- Docs: `docs/DECISIONS.md` (D332-D336, "Plan 36 rulings"), the spec §1 plan row, the plan, `docs/FRONTEND_PLAN.md` (Staff management section), `docs/STATUS.md`, this entry.
+
+**Commits on `feat/staff-ui` since `77456c0` (before this docs commit):**
+- 13cdd3c fix: plan 36 review (Remove only where every role is grantable, neutral role labels in staff screens, Android Staff pop when access is lost)
+- 98934b0 feat(android): member gates by permission and a role-name guard (D335)
+- 3232ec3 feat(android): Staff screen with add, roles and remove windows (D332-D334)
+- e944091 feat(android): appointment gates by permission (D335)
+- ff7ed7c feat(desktop): Staff section with add, roles and remove windows (D332-D334)
+- e21d166 feat(desktop): member page gates by permission and a role-name guard (D335)
+- ae4b7ef feat(android): staff rules and staff endpoints
+- 08e279e feat(desktop): appointment, desk, branch and account gates by permission (D335)
+- 0c9df56 feat(clients): staff rules, staff client methods, strings (D332-D335)
+- a7e07a0 docs: plan 36 rulings, D336 idle sign-out minutes, spec plan row
+- 9484422 docs: plan 36 staff management and permission gates, decisions D332-D335
+
+**Decisions and their source/status:** D332-D335 are the user's answers of 2026-11-03 (recommended options); D336 is the user's answer of 2026-11-03 on the idle sign-out minutes (any manager-family role). All five are built. The rulings where they were silent are Claude's, in the DECISIONS.md "Plan 36 rulings" note.
+
+**Verification commands and observed results:**
+- Each task: its focused tests and `bash scripts/android-gate.sh` or typecheck plus the desktop suite, rerun by the controller after each Sonnet worker.
+- After the review fixes (13cdd3c): client-core 92, desktop 739, android gate 1124, typecheck ok.
+- Full gate after `db:reset` (`GATE_ANDROID=1 bash scripts/gate.sh`, exit 0, on 13cdd3c): typecheck ok; db 1190; api 1518 (6 skipped); domain 591; desktop 739; hooks 212; android 1124 (apk built, drift, kotlin models, strings and calendar vectors ok).
+- The first full run that day failed only in `apps/api/test/media-store.test.ts`: its `beforeAll` hook timed out at 10 s while `localStackKeys()` ran `npx supabase status` under gate load, right after a cold `supabase start`. That file then passed 6/6 alone, and the second full run above was green. The test is unchanged on this branch; the hook's 10 s limit against a 60 s `execSync` is a known flake candidate for a later fix.
+
+**Whole-branch review (Opus workflow: 5 dimensions, 2 verifiers per finding; 8 of 13 findings survived) and fixes in 13cdd3c:**
+- Fixed: Remove from branch was offered on rows the server always refuses, e.g. a branch manager on another manager's row. It now shows only when every role of the row is grantable (`mayRemove`).
+- Fixed: role labels about another person followed the viewer's own form of address (a manager with a feminine profile saw "מאמנת" for every trainer). They now use the neutral slash form.
+- Fixed: the Android Staff screen's self-pop after losing `staff.admin` went through `popResumed`, which does nothing during the enter transition. It now pops the entry while it is on the back stack (`popLost`).
+- Codex did not review this branch: its OpenAI usage limit was reached.
+- Deferred minors:
+  - desktop: Back after a refusal that ends the window (`ROLE_GRANT_FORBIDDEN`, `LAST_OWN_MANAGER_ROLE`, `NOT_FOUND`) clears the message but leaves Confirm off; Cancel recovers;
+  - the Android conflict test edits a chip before the second press, so key renewal after `VERSION_CONFLICT` is not isolated;
+  - `staffGates.test.tsx`: the consultant case's title says "no reassign" while it asserts reassign is shown (the server allows it), and one assertion is repeated;
+  - `desk.test.tsx`: the vice manager case never presses decline;
+  - desktop staff tests lack the `NOT_FOUND` and conflict-with-row-gone cases that Android has;
+  - `scripts/android-gate.sh` prints the previous run's test count after a compile failure (its exit code is right).
+
+**New Hebrew for the user's later review (D319; does not block the PR):** every string added in `packages/strings/src/catalog.he.ts` since `77456c0`, with its English.
+
+| key | English | Hebrew |
+|---|---|---|
+| `staff.title` | Staff | צוות |
+| `staff.add` | Add staff member | הוספת איש צוות |
+| `staff.addTitle` | New staff member | איש צוות חדש |
+| `staff.changeRoles` | Change roles | שינוי תפקידים |
+| `staff.remove` | Remove from branch | הסרה מהסניף |
+| `staff.removeTitle` | Remove from this branch | הסרה מהסניף הזה |
+| `staff.number` | #{number} | #{number} |
+| `staff.you` | (you) | (החשבון שלך) |
+| `staff.invited` | Not signed in yet | טרם בוצעה כניסה ראשונה |
+| `staff.empty` | No staff in this branch yet. | אין עדיין אנשי צוות בסניף. |
+| `staff.name` | Name | שם |
+| `staff.phone` | Phone | טלפון |
+| `staff.roles` | Roles | תפקידים |
+| `staff.rolesRequired` | Choose at least one role. | צריך לבחור לפחות תפקיד אחד. |
+| `staff.roleLocked` | Only a more senior role can change this. | רק תפקיד בכיר יותר יכול לשנות את זה. |
+| `staff.reason` | Reason | סיבה |
+| `staff.confirm` | Confirm | אישור |
+| `staff.confirmAdd` | {name} ({phone}) will be added with: {roles}. | נוסיף את {name} ({phone}) לצוות בתפקידים: {roles}. |
+| `staff.added` | Roles added: {roles} | תפקידים שנוספו: {roles} |
+| `staff.removed` | Roles removed: {roles} | תפקידים שהוסרו: {roles} |
+| `staff.confirmRemove` | Every role {name} holds in this branch will be removed. Their future appointments stay booked. | כל התפקידים של {name} בסניף הזה יוסרו. התורים העתידיים יישארו כמו שהם. |
+| `feedback.staffAdded` | Staff member added | איש הצוות נוסף |
+| `feedback.staffRolesChanged` | Roles updated | התפקידים עודכנו |
+| `feedback.staffRemoved` | Removed from the branch | ההסרה מהסניף בוצעה |
+
+**Open questions:** none blocking. The Hebrew above and the earlier plan 34/35 strings await the user's review.
+
+**Next action:** open the PR from `feat/staff-ui` with this entry's results and rulings, and arm auto-merge (`gh pr merge --auto --merge`).
