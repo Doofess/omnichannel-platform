@@ -5,7 +5,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.center
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.moveBy
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.up
 import dev.omni.pilot.strings.Lang
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
@@ -58,6 +64,12 @@ class CropScreenTest {
         rule.onNodeWithTag("crop-zoom-out").performClick()
         rule.onNodeWithTag("crop-apply").performClick()
         assertEquals(0.75f, applied.single().right - applied.single().left, 1e-4f)
+    }
+
+    @Test fun `a tap with a small move still applies`() {
+        show()
+        rule.onNodeWithTag("crop-apply").performTouchInput { down(center); moveBy(Offset(1f, 0f)); up() }
+        assertEquals(1, applied.size)
     }
 
     @Test fun `skip calls onSkip and not onApply`() {

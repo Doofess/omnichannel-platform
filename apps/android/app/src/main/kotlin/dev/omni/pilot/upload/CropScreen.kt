@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,19 +87,21 @@ fun CropScreen(
         cy = (r.top + r.bottom) / 2f
     }
 
-    Column(
-        Modifier.fillMaxSize().background(Color.Black).testTag("crop-screen")
-            // The overlay covers the editor, so touches must not reach it.
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    do {
-                        val event = awaitPointerEvent()
-                        event.changes.forEach { it.consume() }
-                    } while (event.changes.any { it.pressed })
-                }
-            },
-    ) {
+    Box(Modifier.fillMaxSize().background(Color.Black).testTag("crop-screen")) {
+    // The overlay covers the editor, so touches must not reach it. The blocker is a sibling behind
+    // the content: consuming in a parent would cancel button taps that include a move event.
+    Spacer(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val event = awaitPointerEvent()
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        },
+    )
+    Column(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(str(K.CROP_TITLE), color = Color.White, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
             Text(str(K.CROP_HINT), color = Color(0xFFD0D0D0), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
@@ -169,5 +172,6 @@ fun CropScreen(
             OmniButton(str(K.CROP_APPLY), { onApply(rect()) }, Modifier.testTag("crop-apply"))
             OmniButton(str(K.CROP_SKIP), onSkip, Modifier.testTag("crop-skip"), variant = ButtonVariant.Secondary)
         }
+    }
     }
 }
