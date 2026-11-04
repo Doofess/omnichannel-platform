@@ -442,7 +442,7 @@ class MoveViewModel(
                 _state.update { it.copy(error = errorRef(e), confirm = if (it.confirm == null) null else MoveStep.Summary) }
                 if (refreshAfterConflict()) {
                     val appt = _state.value.appt
-                    if (appt == null || mode.action !in appt.detailActions(acting.role)) _state.update { it.copy(confirm = null) }
+                    if (appt == null || mode.action !in appt.detailActions(acting.role, acting.staff)) _state.update { it.copy(confirm = null) }
                     return true
                 }
             }

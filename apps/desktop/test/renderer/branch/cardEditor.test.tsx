@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { powersOf } from '../powers';
 import type { BranchInfo, Certificate, MediaRef, StaffCard } from '@omni/api-contract';
 import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,7 +89,7 @@ const info = { branch_id: 'b1' } as unknown as BranchInfo;
 function mount(c: StaffCard, action: BranchAction = { kind: 'editCard', staffId: 'S1' }, viewer: 'owner' | 'manager' = 'owner') {
   return render(
     <Providers me={en}>
-      <BranchDialogs action={action} branchId="b1" role="trainer" info={info} card={c} viewer={viewer} reload={reload} close={close} />
+      <BranchDialogs action={action} branchId="b1" role="trainer" staff={powersOf("trainer")} info={info} card={c} viewer={viewer} reload={reload} close={close} />
     </Providers>,
   );
 }
@@ -124,6 +125,7 @@ describe('card editor expiry', () => {
             action={{ kind: 'editCard', staffId: 'S1' }}
             branchId="b1"
             role="trainer"
+            staff={powersOf("trainer")}
             info={info}
             card={withLinks(n)}
             viewer="owner"

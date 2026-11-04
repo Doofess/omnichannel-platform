@@ -15,6 +15,7 @@
     "./standing": "./src/standing.ts",
     "./requests": "./src/requests.ts",
     "./sales": "./src/sales.ts",
+    "./staff": "./src/staff.ts",
     "./parseMapsLink": "./src/parseMapsLink.ts",
     "./theme": "./src/theme.ts"
   },

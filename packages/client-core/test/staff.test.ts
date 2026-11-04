@@ -1,0 +1,130 @@
+import type { Me } from '@omni/api-contract';
+import { can, mayGrant, PERMISSIONS, ROLE_PERMISSIONS, STAFF_ROLES } from '@omni/booking-domain';
+import { describe, expect, it } from 'vitest';
+import { STAFF_ORDER } from '../src/roles.js';
+import {
+  grantableRoles, holdsManagerFamily, isStaff, mayHandoff, mayRemove, mayStandSeries, outranks, roleDiff, sortRoles, staffPowers,
+} from '../src/staff.js';
+
+const perms = (role: (typeof STAFF_ROLES)[number]): readonly string[] => ROLE_PERMISSIONS[role];
+
+describe('staffPowers', () => {
+  const table = [
+    ['vice_manager', { deskVerify: true, editBranchInfo: true, manageWorkouts: true, correctAfterStart: true, meetingsOnly: false, handlesConsultants: true, staffAdmin: true }],
+    ['fitness_manager', { deskVerify: false, editBranchInfo: false, manageWorkouts: true, correctAfterStart: true, meetingsOnly: false, handlesConsultants: true, staffAdmin: false }],
+    ['receptionist', { deskVerify: true, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: true, handlesConsultants: true, staffAdmin: false }],
+    ['consultant', { deskVerify: false, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: false, handlesConsultants: true, staffAdmin: false }],
+    ['trainer', { deskVerify: false, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: false, handlesConsultants: false, staffAdmin: false }],
+  ] as const;
+
+  for (const [role, expected] of table) {
+    it(`${role} literal answers`, () => {
+      expect(staffPowers(perms(role), role)).toMatchObject(expected);
+    });
+  }
+
+  it('every other boolean equals can() for all eight roles', () => {
+    const plain: Record<string, string> = {
+      manageConsultantMeetings: 'appointments.manage_consultant_meetings',
+      correctAfterStart: 'appointments.correct_after_start',
+      editBranchInfo: 'branch.hours_and_info',
+      deskVerify: 'members.desk_verify',
+      reassignsTrainer: 'members.reassign_trainer',
+      sellsPersonal: 'packages.sell',
+      sellsCounselling: 'packages.sell_counselling',
+      extendsExpiry: 'packages.extend_expiry',
+      managesStanding: 'standing.manage_any',
+      managesAvailability: 'availability.manage_any',
+      staffAdmin: 'staff.admin',
+      grantBranchManager: 'staff.grant_branch_manager',
+      manageWorkouts: 'appointments.manage_workouts',
+    };
+    for (const role of STAFF_ROLES) {
+      const p = staffPowers(perms(role), role) as Record<string, boolean>;
+      for (const [k, perm] of Object.entries(plain)) {
+        expect(p[k], `${role} ${k}`).toBe(can(role, perm as (typeof PERMISSIONS)[number]));
+      }
+      expect(p.seesAllProviders).toBe(p.manageWorkouts || p.manageConsultantMeetings);
+      expect(p.handlesConsultants).toBe(role === 'consultant' || can(role, 'appointments.manage_consultant_meetings'));
+      expect(p.meetingsOnly).toBe(role === 'receptionist');
+    }
+  });
+
+  it('gives all false for undefined permissions', () => {
+    expect(Object.values(staffPowers(undefined, 'trainer')).every((v) => v === false)).toBe(true);
+    expect(Object.values(staffPowers(undefined, 'consultant')).every((v) => v === false)).toBe(true);
+  });
+});
+
+describe('isStaff', () => {
+  it('is false for member and nothing', () => {
+    expect([isStaff('member'), isStaff(null), isStaff(undefined), isStaff('trainer')]).toEqual([false, false, false, true]);
+  });
+});
+
+describe('grantableRoles', () => {
+  it('equals mayGrant over STAFF_ROLES in STAFF_ORDER for each role', () => {
+    for (const role of STAFF_ROLES) {
+      const expected = STAFF_ORDER.filter((r) => mayGrant(role, r));
+      expect(grantableRoles(role)).toEqual(expected);
+      expect(grantableRoles(role)).not.toContain('area_manager');
+      expect(grantableRoles(role)).not.toContain('chain_admin');
+      expect(grantableRoles(role).includes('manager')).toBe(role === 'area_manager' || role === 'chain_admin');
+    }
+  });
+});
+
+describe('outranks', () => {
+  it('compares the highest known role', () => {
+    expect(outranks(['manager'], 'vice_manager')).toBe(true);
+    expect(outranks(['trainer', 'vice_manager'], 'vice_manager')).toBe(false);
+    expect(outranks(['coach'], 'trainer')).toBe(false);
+  });
+});
+
+describe('mayRemove', () => {
+  it('needs every role of the row to be grantable by the acting role', () => {
+    expect(mayRemove(['manager'], 'manager')).toBe(false);
+    expect(mayRemove(['trainer', 'consultant'], 'manager')).toBe(true);
+    expect(mayRemove(['manager', 'trainer'], 'area_manager')).toBe(true);
+    expect(mayRemove(['area_manager'], 'area_manager')).toBe(false);
+    expect(mayRemove(['coach'], 'manager')).toBe(false);
+  });
+});
+
+describe('roleDiff and sortRoles', () => {
+  it('lists added and removed roles', () => {
+    expect(roleDiff(['trainer'], ['trainer', 'consultant'])).toEqual({ add: ['consultant'], remove: [] });
+    expect(roleDiff(['trainer', 'receptionist'], ['receptionist'])).toEqual({ add: [], remove: ['trainer'] });
+  });
+  it('sorts by STAFF_ORDER with unknown names last', () => {
+    expect(sortRoles(['trainer', 'coach', 'manager', 'consultant'])).toEqual(['manager', 'consultant', 'trainer', 'coach']);
+  });
+});
+
+describe('holdsManagerFamily', () => {
+  const meWith = (...roles: string[][]): Me =>
+    ({ branches: roles.map((staff_roles, i) => ({ branch_id: `b${i}`, staff_roles })) }) as unknown as Me;
+  it('is true when any branch has a family role', () => {
+    expect(holdsManagerFamily(meWith(['trainer'], ['fitness_manager']))).toBe(true);
+  });
+  it('is false for trainer and receptionist only', () => {
+    expect(holdsManagerFamily(meWith(['trainer'], ['receptionist']))).toBe(false);
+  });
+});
+
+describe('mayHandoff and mayStandSeries', () => {
+  const trainerP = staffPowers(perms('trainer'), 'trainer');
+  const viceP = staffPowers(perms('vice_manager'), 'vice_manager');
+  it('hand-off', () => {
+    expect(mayHandoff('trainer', trainerP)).toBe(true);
+    expect(mayHandoff('vice_manager', viceP)).toBe(true);
+    expect(mayHandoff('receptionist', staffPowers(perms('receptionist'), 'receptionist'))).toBe(false);
+  });
+  it('standing series', () => {
+    expect(mayStandSeries(trainerP, 'trainer', 's1', 's1')).toBe(true);
+    expect(mayStandSeries(trainerP, 'trainer', 's1', 's2')).toBe(false);
+    expect(mayStandSeries(viceP, 'vice_manager', 's1', 's2')).toBe(true);
+    expect(mayStandSeries(viceP, 'vice_manager', 's1', null)).toBe(false);
+  });
+});

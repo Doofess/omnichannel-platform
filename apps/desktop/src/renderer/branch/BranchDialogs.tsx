@@ -1,3 +1,4 @@
+import type { StaffPowers } from '@omni/client-core/staff';
 import type { BranchInfo, Certificate, StaffCard } from '@omni/api-contract';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { useLocale } from '../app/Providers';
@@ -24,6 +25,8 @@ export type BranchDialogsProps = {
   action: BranchAction | null;
   branchId: string;
   role: ActingRole;
+  /** The acting role's staff powers: the branch editors follow branch.hours_and_info (D335). */
+  staff: StaffPowers;
   /** The branch page and the open card as the page last read them (null while loading). */
   info: BranchInfo | null;
   card: StaffCard | null;
@@ -39,7 +42,7 @@ export type BranchDialogsProps = {
  * action is open and renders this. Task 9 renders `certificate`; Task 10 `editCard` and `manageVisibility`; Task 11
  * `editInfo`, `editLocation` and `editGallery` (managers only). A write that finishes closes the dialog and reloads what it changed.
  */
-export function BranchDialogs({ action, branchId, role, info, card, viewer = 'other', reload, close }: BranchDialogsProps) {
+export function BranchDialogs({ action, branchId, role, staff, info, card, viewer = 'other', reload, close }: BranchDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   const imageExpired = useExpiryReload(reload.branch);
@@ -50,8 +53,8 @@ export function BranchDialogs({ action, branchId, role, info, card, viewer = 'ot
     reload.branch();
     success(t('feedback.saved'));
   };
-  // A manager's editors; the server stays the authority, this repeats the page's own check.
-  if (role === 'manager' && info) {
+  // The editors of a role with branch.hours_and_info; the server stays the authority, this repeats the page's own check.
+  if (staff.editBranchInfo && info) {
     const shared = { branchId, role, info, onConflict: reload.branch, onDone: done, onClose: close };
     if (action?.kind === 'editInfo') return <BranchInfoDialog {...shared} onImageExpired={imageExpired} />;
     if (action?.kind === 'editGallery') return <GalleryDialog {...shared} onImageExpired={imageExpired} />;

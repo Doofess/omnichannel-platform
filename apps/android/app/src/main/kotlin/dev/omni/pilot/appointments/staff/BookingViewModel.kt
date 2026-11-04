@@ -220,9 +220,9 @@ class BookingViewModel(
             val all = if (locked) {
                 ownStaffId?.let { listOf(standInProvider(it, acting.branchId, acting.ownName().orEmpty())) }.orEmpty()
             } else {
-                api.providers(acting.branchId, role, kind = if (role == ActingRole.receptionist) "consultant" else null)
+                api.providers(acting.branchId, role, kind = if (acting.staff.meetingsOnly) "consultant" else null)
             }
-            val choices = providerChoices(role, all, ownStaffId, acting.branchId)
+            val choices = providerChoices(role, acting.staff, all, ownStaffId, acting.branchId)
             // The member page's Book button (BookingForm.tsx:146-197): the member is read, and their own trainer, then their
             // consultant (D245, the receptionist case), is the provider when this role may book on that calendar.
             val preset = args.member?.let { api.member(acting.branchId, role, it) }
@@ -256,7 +256,7 @@ class BookingViewModel(
 
     /** The enabled types this role may book on [provider]'s calendar, in the order the calendar's free time uses. */
     private fun typesFor(provider: Provider?): List<AppointmentType> =
-        typesForRole(allTypes, role, providerKindFor(role, provider, ownStaffId), couples = true)
+        typesForRole(allTypes, role, acting.staff, providerKindFor(role, acting.staff, provider, ownStaffId), couples = true)
             .sortedWith(compareBy({ it.name_he }, { it.id }))
 
     /** A couples session is never the default: the first other type by name, couples only when it is the only one. */

@@ -47,6 +47,17 @@ describe('idle setting', () => {
     expect(s.idleMinutes()).toBe(15);
   });
 
+  it('any manager-family role at any branch may change it (D336); a receptionist alone may not', async () => {
+    for (const role of ['vice_manager', 'fitness_manager', 'area_manager', 'chain_admin']) {
+      const s = createSettings(mkdtempSync(join(tmpdir(), 'omni-settings-')), asMe(meWith([role])));
+      expect(await s.setIdleMinutes(20), role).toEqual({ ok: true, data: 20 });
+    }
+    const other = createSettings(dir, asMe({ account_id: 'a', branches: [{ branch_id: 'b1', staff_roles: ['trainer'] }, { branch_id: 'b2', staff_roles: ['vice_manager'] }] } as unknown as Me));
+    expect(await other.setIdleMinutes(25)).toEqual({ ok: true, data: 25 });
+    const r = createSettings(dir, asMe(meWith(['receptionist'])));
+    expect(await r.setIdleMinutes(30)).toMatchObject({ ok: false, problem: { status: 403, code: 'FORBIDDEN' } });
+  });
+
   it('a failed me lookup is reported as it is and changes nothing', async () => {
     const s = createSettings(dir, async () => ({ ok: false, network: true }));
     expect(await s.setIdleMinutes(30)).toEqual({ ok: false, network: true });

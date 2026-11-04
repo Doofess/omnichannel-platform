@@ -24,6 +24,7 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.AppointmentType
 import dev.omni.pilot.api.model.AppointmentTypeKind
 import dev.omni.pilot.api.model.Provider
+import dev.omni.pilot.staff.StaffPowers
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.theme.LocalOmniColors
@@ -32,46 +33,50 @@ private fun Provider.hasProfile(kind: String, branchId: String? = null): Boolean
     provider_profiles.any { it.enabled && it.kind.value == kind && (branchId == null || it.branch_id == branchId) }
 
 /**
- * Whose calendar a role may show. A trainer only their own (locked); a consultant themselves and the trainers; a
- * receptionist and a manager every provider with an enabled profile at [branchId]. The server's order is kept.
+ * Whose calendar a role may show (plan 36, D335). A trainer only their own (locked) and a consultant themselves and the
+ * trainers (both relational, keyed on the role); every other role that holds a manage permission (receptionist, manager
+ * family) every provider with an enabled profile at [branchId]. The server's order is kept.
  */
-fun providerChoices(role: ActingRole, providers: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> = when (role) {
-    ActingRole.trainer -> providers.filter { ownStaffId != null && it.id == ownStaffId }
-    ActingRole.consultant, ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin -> providers.filter { (ownStaffId != null && it.id == ownStaffId) || it.hasProfile("trainer", branchId) }
-    ActingRole.receptionist, ActingRole.manager ->
-        providers.filter { p -> p.provider_profiles.any { it.enabled && it.branch_id == branchId } }
-    ActingRole.member -> emptyList()
+fun providerChoices(role: ActingRole, powers: StaffPowers, providers: List<Provider>, ownStaffId: String?, branchId: String): List<Provider> = when {
+    role == ActingRole.trainer -> providers.filter { ownStaffId != null && it.id == ownStaffId }
+    role == ActingRole.consultant -> providers.filter { (ownStaffId != null && it.id == ownStaffId) || it.hasProfile("trainer", branchId) }
+    powers.seesAllProviders -> providers.filter { p -> p.provider_profiles.any { it.enabled && it.branch_id == branchId } }
+    else -> emptyList()
 }
 
 /**
  * Which kind of provider [provider] is for [role]: `trainer` or `consultant`. It decides the appointment type that
- * free time is read for. A consultant's own calendar is consultant time, every other provider's is trainer time.
+ * free time is read for. A consultant's own calendar is consultant time, every other provider's is trainer time; a
+ * meetings-only role reads consultant time; a role that manages workouts reads the provider's profile.
  */
-fun providerKindFor(role: ActingRole, provider: Provider?, ownStaffId: String?): String = when (role) {
-    ActingRole.trainer, ActingRole.member -> "trainer"
-    ActingRole.receptionist -> "consultant"
-    ActingRole.consultant, ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin -> if (provider != null && provider.id == ownStaffId) "consultant" else "trainer"
-    ActingRole.manager -> if (provider != null && !provider.hasProfile("trainer") && provider.hasProfile("consultant")) "consultant" else "trainer"
+fun providerKindFor(role: ActingRole, powers: StaffPowers, provider: Provider?, ownStaffId: String?): String = when {
+    role == ActingRole.trainer || role == ActingRole.member -> "trainer"
+    role == ActingRole.consultant -> if (provider != null && provider.id == ownStaffId) "consultant" else "trainer"
+    powers.meetingsOnly -> "consultant"
+    powers.seesAllProviders -> if (provider != null && !provider.hasProfile("trainer") && provider.hasProfile("consultant")) "consultant" else "trainer"
+    else -> "trainer"
 }
 
 /**
  * The enabled types [role] may book on a calendar of a [providerKind] provider: trainer sessions or consultant
- * meetings (a trainer only sessions, a receptionist only meetings, a consultant and a manager the kind that matches
- * the provider). The staff calendar's free time keeps solo types (`couples = false`); the booking form passes
- * `couples = true`, which adds the enabled couples sessions to a trainer provider's types. Consultant providers never
- * get couples.
+ * meetings (a trainer only sessions, a meetings-only role only meetings, a consultant and a role that manages workouts
+ * the kind that matches the provider). The staff calendar's free time keeps solo types (`couples = false`); the booking
+ * form passes `couples = true`, which adds the enabled couples sessions to a trainer provider's types. Consultant
+ * providers never get couples.
  */
-fun typesForRole(types: List<AppointmentType>, role: ActingRole, providerKind: String, couples: Boolean = false): List<AppointmentType> {
-    val kind = when (role) {
-        ActingRole.trainer -> AppointmentTypeKind.TRAINER_SESSION
-        ActingRole.receptionist -> AppointmentTypeKind.CONSULTANT_MEETING
-        ActingRole.consultant, ActingRole.manager,
-        ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin ->
-            if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
-        ActingRole.member -> return emptyList()
+fun typesForRole(types: List<AppointmentType>, role: ActingRole, powers: StaffPowers, providerKind: String, couples: Boolean = false): List<AppointmentType> {
+    val kind = when {
+        role == ActingRole.trainer -> AppointmentTypeKind.TRAINER_SESSION
+        role == ActingRole.consultant -> byProvider(providerKind)
+        powers.meetingsOnly -> AppointmentTypeKind.CONSULTANT_MEETING
+        powers.seesAllProviders -> byProvider(providerKind)
+        else -> return emptyList()
     }
     return types.filter { it.enabled && (it.kind == kind || (couples && kind == AppointmentTypeKind.TRAINER_SESSION && it.kind == AppointmentTypeKind.COUPLES_SESSION)) }
 }
+
+private fun byProvider(providerKind: String) =
+    if (providerKind == "consultant") AppointmentTypeKind.CONSULTANT_MEETING else AppointmentTypeKind.TRAINER_SESSION
 
 /** A row of provider chips, one per choice; nothing for a locked role or an empty list. Tags: `provider-picker`, `provider-<id>`. */
 @Composable

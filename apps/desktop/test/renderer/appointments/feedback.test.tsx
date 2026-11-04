@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Appointment } from '@omni/api-contract';
@@ -191,7 +192,7 @@ describe('the summary window after an action', () => {
     installBookApi({ book: () => booked('A77') });
     const host = render(
       <Providers me={en}>
-        <DeskPage branchId="b1" role="manager" onOpenAppointment={() => {}} />
+        <DeskPage branchId="b1" role="manager" staff={powersOf('manager')} onOpenAppointment={() => {}} />
       </Providers>,
     );
     await flush();

@@ -44,7 +44,7 @@ private fun kindTitle(kind: String) = when (kind) {
  * The member's packages, one card per kind whose credit the viewer may read (port of `PackagesSection.tsx`, D244): the
  * member leaves a kind's credit null when the viewer may not see it, so a receptionist sees counselling only and a trainer
  * no counselling. Shows nothing when every credit is null. [packages] is null until read. "Add" is offered for the kinds
- * in [MemberGates.canAdd]; the couples block has none (couples are added from the personal one); "Extend" is the manager's.
+ * in [MemberGates.canAdd]; the couples block has none (couples are added from the personal one); "Extend" needs `packages.extend_expiry`.
  * Tags: `section-credit`, `package-block-<kind>`, `package-left-<kind>`, `package-expired-unused-<kind>`,
  * `package-empty-<kind>`, `package-row-<id>`, `package-row-text-<id>`, `package-expired-<id>`, `package-extend-<id>`,
  * `package-add-<kind>`; `package-block-other` and `package-other-title` list a kind the app does not know.

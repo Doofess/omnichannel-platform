@@ -76,7 +76,7 @@ class StaffCalendarViewModelTest {
     }
 
     private fun vm(role: ActingRole = ActingRole.manager) =
-        StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), prefs)
+        StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meStaff(role)), prefs)
 
     private val wed = LocalDate.of(2026, 11, 4)
 

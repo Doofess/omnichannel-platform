@@ -2,6 +2,9 @@ package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.requests.RequestPowers
+import dev.omni.pilot.staff.StaffPowers
+import dev.omni.pilot.staff.isStaff
 
 /**
  * What the acting role may do on a member's page. The gates only hide what the server would refuse; the server stays the
@@ -25,46 +28,43 @@ data class MemberGates(
 )
 
 /**
- * Port of `MemberPage.tsx`'s role rules. [ownStaffId] is the acting trainer's own staff id, null when they have none.
- * [mayCouples] (`members.couples`) opens link and unlink, [maySell] (`packages.sell`) a personal package (D323).
+ * Port of `MemberPane.tsx`'s gates (D335): every gate reads the acting role's permissions through [staff] and [requests],
+ * except the trainer's own trainees, which is relational (the server's `entitled()`). [ownStaffId] is the acting trainer's
+ * own staff id, null when they have none. [mayCouples] (`members.couples`) opens link and unlink; a personal package follows
+ * `packages.sell` ([StaffPowers.sellsPersonal], D323).
  */
 fun memberGates(
     role: ActingRole,
     member: Member,
     ownStaffId: String?,
+    staff: StaffPowers,
     mayCouples: Boolean,
-    maySell: Boolean,
-    mayGiveFree: Boolean = false,
-    mayAskFree: Boolean = false,
+    requests: RequestPowers,
 ): MemberGates {
     // A member never reaches a members route: nothing is offered under that role.
-    if (role == ActingRole.member) {
+    if (!role.isStaff()) {
         return MemberGates(
             canReassign = false, canSeeConsultant = false, canChangeConsultant = false, canLink = false, canUnlink = false,
             canBook = false, canStand = false, canAdd = emptySet(), canExtend = false,
         )
     }
-    val manager = role == ActingRole.manager
-    val consultant = role == ActingRole.consultant
-    val receptionist = role == ActingRole.receptionist
     val trainer = role == ActingRole.trainer
     val assigned = member.assigned_trainer?.staff_id
     val ownTrainee = ownStaffId != null && ownStaffId == assigned
-    val consultantOrManager = consultant || manager
     return MemberGates(
-        canReassign = consultantOrManager,
-        canSeeConsultant = receptionist || consultantOrManager,
-        canChangeConsultant = receptionist || consultantOrManager,
+        canReassign = staff.reassignsTrainer,
+        canSeeConsultant = staff.handlesConsultants,
+        canChangeConsultant = staff.handlesConsultants,
         canLink = mayCouples && member.bookable,
         canUnlink = mayCouples,
         canBook = member.bookable && (!trainer || ownTrainee),
-        canStand = assigned != null && (manager || (trainer && ownTrainee)),
+        canStand = assigned != null && (staff.managesStanding || (trainer && ownTrainee)),
         canAdd = buildSet {
-            if (receptionist || consultantOrManager) add("counselling")
-            if (maySell) add("personal")
+            if (staff.sellsCounselling) add("counselling")
+            if (staff.sellsPersonal) add("personal")
         },
-        canExtend = manager,
-        canGiveFree = mayGiveFree,
-        canAskFree = mayAskFree && !mayGiveFree,
+        canExtend = staff.extendsExpiry,
+        canGiveFree = requests.giveFree,
+        canAskFree = requests.requestFree && !requests.giveFree,
     )
 }

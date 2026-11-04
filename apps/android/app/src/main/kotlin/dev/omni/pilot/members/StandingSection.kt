@@ -32,7 +32,7 @@ private const val SKIPS_SHOWN = 5
 
 /**
  * The member's standing weekly times (port of `StandingSection.tsx`): the series of the trainer's profile that name this
- * member (also as partner), active ones first, stopped ones labelled. The page shows it only to a manager and to the
+ * member (also as partner), active ones first, stopped ones labelled. The page shows it only to a role with `standing.manage_any` and to the
  * member's own trainer ([MemberGates.canStand]). [onEdit] gets the series id (null for a new one); [onStop] opens the stop
  * window.
  * Tags: `section-standing`, `standing-error`, `standing-none`, `series-<id>`, `series-<id>-state`, `series-<id>-slot-<i>`,

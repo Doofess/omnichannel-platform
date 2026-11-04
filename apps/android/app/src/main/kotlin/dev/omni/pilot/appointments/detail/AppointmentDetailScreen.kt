@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.api.model.Appointment
 import dev.omni.pilot.api.model.AppointmentColourSource
 import dev.omni.pilot.api.model.AppointmentCreditSource
@@ -170,7 +171,7 @@ private fun Body(
     val ctx = LocalStrings.current
     val scope = rememberCoroutineScope()
     val look = blockLook(appt)
-    val staff = viewer != ActingRole.member
+    val staff = viewer.isStaff()
     val counselling = appt.provider.kind == AppointmentProviderKind.CONSULTANT
     val struck = if (look.cancelled) TextDecoration.LineThrough else null
 
@@ -217,7 +218,7 @@ private fun Body(
     extras.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("appt-error")) }
     if (extras.whatsappMissing) Banner(str(K.APPOINTMENTS_WHATSAPP_MISSING), tone = BannerTone.Danger, modifier = Modifier.testTag("whatsapp-missing"))
 
-    for (action in appt.detailActions(viewer)) {
+    for (action in appt.detailActions(viewer, vm.staff)) {
         when (action) {
             DetailAction.Contact -> extras.contact?.let { contact ->
                 val label = if (contact.destination.value == "branch") K.APPOINTMENTS_MESSAGE_BRANCH else K.APPOINTMENTS_MESSAGE_TRAINER

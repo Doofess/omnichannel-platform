@@ -50,7 +50,7 @@ class ReassignDialogTest {
                 |{"id":"s2","display_name":"Ron","provider_profiles":[{"id":"pp2","branch_id":"b1","kind":"trainer","enabled":true}]}]""".trimMargin(),
             ),
         )
-        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), "m1")
+        val vm = MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meFor(ActingRole.manager)), appScope(), "m1")
         rule.setOmni { MemberPageScreen(vm, onOpenAppointment = {}, onOpenMember = {}, onBook = {}) }
         rule.waitUntil(5_000) { exists("section-upcoming") || exists("member-error") }
         rule.onNodeWithTag("reassign-open").performScrollTo().performClick()

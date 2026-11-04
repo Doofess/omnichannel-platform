@@ -23,6 +23,11 @@ import dev.omni.pilot.api.model.PriceList
 import dev.omni.pilot.api.model.CreatePackageResult
 import dev.omni.pilot.api.model.CreatePriceBody
 import dev.omni.pilot.api.model.CreateSeriesBody
+import dev.omni.pilot.api.model.CreateStaffBody
+import dev.omni.pilot.api.model.DeactivateStaffBody
+import dev.omni.pilot.api.model.StaffList
+import dev.omni.pilot.api.model.StaffRolesBody
+import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.DeskRequestBody
 import dev.omni.pilot.api.model.DeskRequestOpened
 import dev.omni.pilot.api.model.DeskRequestWithdrawn
@@ -467,3 +472,20 @@ suspend fun ApiClient.purchases(branchId: String, role: ActingRole, memberId: St
 /** Branch sales per month, [from] to [to] (`YYYY-MM`, both included, at most 24 months), oldest first. */
 suspend fun ApiClient.monthlyTotals(branchId: String, role: ActingRole, from: String, to: String): MonthlyReport =
     one("GET", branchPath(branchId, "/reports/monthly"), MonthlyReport.serializer(), role = role, query = mapOf("from" to from, "to" to to))
+
+// Staff administration (plan 36, D297, D332-D335).
+
+private fun staffPath(branchId: String, staffId: String, rest: String) = branchPath(branchId, "/staff/${enc(staffId)}$rest")
+
+/** The staff with a live grant in the branch, by staff number. */
+suspend fun ApiClient.staffList(branchId: String, role: ActingRole): StaffList =
+    one("GET", branchPath(branchId, "/staff"), StaffList.serializer(), role = role)
+
+suspend fun ApiClient.createStaff(branchId: String, role: ActingRole, body: CreateStaffBody, m: Mutation): StaffRow =
+    one("POST", branchPath(branchId, "/staff"), StaffRow.serializer(), body, CreateStaffBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.changeStaffRoles(branchId: String, staffId: String, role: ActingRole, body: StaffRolesBody, m: Mutation): StaffRow =
+    one("POST", staffPath(branchId, staffId, "/roles"), StaffRow.serializer(), body, StaffRolesBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.deactivateStaff(branchId: String, staffId: String, role: ActingRole, body: DeactivateStaffBody, m: Mutation): StaffRow =
+    one("POST", staffPath(branchId, staffId, "/deactivate"), StaffRow.serializer(), body, DeactivateStaffBody.serializer(), role = role, mutation = m)

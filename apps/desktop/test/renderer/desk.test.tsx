@@ -2,9 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeskRequestItem } from '@omni/api-contract';
 import { dayRange, todayLocal } from '@omni/client-core';
+import type { StaffRole } from '../../src/renderer/app/actingRole';
 import { Providers } from '../../src/renderer/app/Providers';
 import { DeskPage } from '../../src/renderer/desk/DeskPage';
 import { buttonByText, cleanup, click, render, stubMatchMedia } from './helpers';
+import { powersOf } from './powers';
 import { appt, flush, installApi, type Handler } from './calendar/fakeApi';
 
 const en = { language: 'en', form_of_address: null } as const;
@@ -21,12 +23,12 @@ const item = (over: Partial<DeskRequestItem> = {}): DeskRequestItem => ({
   ...over,
 });
 
-function mount(handlers: Record<string, Handler>, role: 'receptionist' | 'manager' = 'receptionist', me: typeof en | typeof he = en) {
+function mount(handlers: Record<string, Handler>, role: StaffRole = 'receptionist', me: typeof en | typeof he = en) {
   const call = installApi({ calendar: () => [], listDeskRequests: () => ({ items: [] }), ...handlers });
   const onOpen = vi.fn();
   const host = render(
     <Providers me={me}>
-      <DeskPage branchId="b1" role={role} onOpenAppointment={onOpen} />
+      <DeskPage branchId="b1" role={role} staff={powersOf(role)} onOpenAppointment={onOpen} />
     </Providers>,
   );
   return { host, call, onOpen };
@@ -104,6 +106,19 @@ describe('desk approvals', () => {
     expect(host.textContent).toContain('+972501234567');
     expect(host.querySelector('[data-testid="desk-staff-badge-R2"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="desk-staff-badge-R1"]')).toBeNull();
+  });
+
+  it('a vice manager sends x-acting-role vice_manager on list, approve and decline (Review Focus 2)', async () => {
+    const { host, call } = mount(
+      { listDeskRequests: () => ({ items: [item()] }), approveDeskRequest: () => ({ state: 'approved' }), declineDeskRequest: () => ({ state: 'declined' }) },
+      'vice_manager',
+    );
+    await flush();
+    expect(callsOf(call, 'listDeskRequests')[0]).toEqual(['listDeskRequests', 'b1', 'vice_manager']);
+    await click(host.querySelector('[data-testid="desk-approve-R1"]'));
+    await click(must(buttonByText(must(dialog(), 'dialog'), 'Continue'), 'confirm'));
+    await flush();
+    expect(callsOf(call, 'approveDeskRequest')[0]![4]).toBe('vice_manager');
   });
 
   it('approve asks for the in-person check first and sends approveDeskRequest once', async () => {

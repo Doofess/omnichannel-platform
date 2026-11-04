@@ -47,6 +47,8 @@ import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.staff.isStaff
+import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.markNotificationRead
 import dev.omni.pilot.api.model.Me
@@ -70,6 +72,7 @@ import dev.omni.pilot.members.MembersScreen
 import dev.omni.pilot.members.SeriesFormScreen
 import dev.omni.pilot.requests.RequestScreen
 import dev.omni.pilot.sales.SalesScreen
+import dev.omni.pilot.staff.StaffScreen
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
@@ -109,6 +112,9 @@ const val REQUEST_DETAIL = "request/{id}"
 
 // The Sales section, opened from a Home card (D328). It belongs to the Home tab.
 const val SALES = "sales"
+
+// The Staff section, opened from a Home card (plan 36). It belongs to the Home tab.
+const val STAFF = "staff"
 
 // The Account tab's page.
 const val COLOURS = "account/colours"
@@ -154,7 +160,7 @@ private fun <T : Any> NavBackStackEntry.retainedModel(services: AppServices, key
 }
 
 /** The names of the models that a back stack entry of the Appointments tab holds (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff")
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff")
 
 /** The keys among [keys] that the Appointments tab's entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -179,6 +185,13 @@ fun NavController.popResumed(): Boolean {
  */
 fun NavController.popEntry(entry: NavBackStackEntry): Boolean = currentBackStackEntry?.id == entry.id && popBackStack()
 
+/**
+ * Removes [route] from the back stack whatever its lifecycle state (an entry still STARTED during its enter transition
+ * must go too), but only while it is still there, so a repeat call or a late callback pops nothing else.
+ */
+fun NavController.popLost(route: String): Boolean =
+    runCatching { getBackStackEntry(route) }.isSuccess && popBackStack(route, inclusive = true)
+
 /** Back to the root of [tab], under the same rule as [popResumed]. */
 private fun NavController.popToRoot(tab: Tab): Boolean {
     val top = currentBackStackEntry ?: return false
@@ -199,6 +212,9 @@ fun NavController.openRequest(id: String) {
 
 /** Opens the Sales section on top of Home; a second tap while it is open does not push another. */
 fun NavController.openSales() = navigate(SALES) { launchSingleTop = true }
+
+/** Opens the Staff section on top of Home; a second tap while it is open does not push another. */
+fun NavController.openStaff() = navigate(STAFF) { launchSingleTop = true }
 
 /** Switches to the Appointments tab and opens one appointment on top of it. */
 fun NavController.openAppointment(id: String) {
@@ -235,7 +251,7 @@ fun bookForMember(memberId: String): String = "appointments/book?member=${androi
 /** The Appointments tab: a member's calendar and self-booking, or the staff calendar. */
 @Composable
 fun AppointmentsTab(role: ActingRole, me: Me, services: AppServices, nav: NavController) {
-    if (role == ActingRole.member) {
+    if (!role.isStaff()) {
         val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
         val vm = services.retained("Home:memberAppointments:${role.wire}") { services.memberAppointments(acting) }
         MemberAppointmentsScreen(
@@ -269,7 +285,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     // The inbox detail belongs to the Inbox tab; a request page belongs to Home.
-    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request" || it == SALES) Tab.Home.key else it }
+    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request" || it == SALES || it == STAFF) Tab.Home.key else it }
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
@@ -360,7 +376,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, requests = requests, scope = services.scope)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, requests = requests, scope = services.scope)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -388,7 +404,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
             composable(MEMBERS) { backStack ->
                 // The list is staff-only: it renders nothing under the member role. One model per role.
-                if (role != null && role != ActingRole.member) {
+                if (role != null && role.isStaff()) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val vm = backStack.retainedModel(services, "Home:members:${role.wire}") { services.members(acting) }
                     MembersScreen(vm, role, onOpen = { m -> nav.openMember(m.id) })
@@ -396,7 +412,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
             composable(MEMBER, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
-                if (role != null && role != ActingRole.member && id != null) {
+                if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it survives a rotation but never carries an old page.
                     val vm = backStack.retainedModel(services, "Home:memberPage:${role.wire}:${backStack.id}") { services.memberPage(acting, id) }
@@ -417,7 +433,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             composable(PURCHASES, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 // Gated by the permission, which the model reads: a role without history.read_counts sees an empty screen.
-                if (role != null && role != ActingRole.member && id != null) {
+                if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val vm = backStack.retainedModel(services, "Home:purchases:${role.wire}:${backStack.id}") { services.purchases(acting, id) }
                     PurchaseHistoryScreen(vm, onBack = { nav.popResumed() })
@@ -433,7 +449,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 val id = backStack.arguments?.getString("memberId")
                 val seriesId = backStack.arguments?.getString("series")
                 // Staff-only: it renders nothing under the member role.
-                if (role != null && role != ActingRole.member && id != null) {
+                if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old row, reason or key.
                     val vm = backStack.retainedModel(services, "Home:seriesForm:${role.wire}:${backStack.id}") { services.seriesForm(acting, id, seriesId) }
@@ -443,7 +459,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             composable(LINK, arguments = listOf(navArgument("memberId") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("memberId")
                 // Staff-only: it renders nothing under the member role.
-                if (role != null && role != ActingRole.member && id != null) {
+                if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old pick or key.
                     val vm = backStack.retainedModel(services, "Home:linkPartner:${role.wire}:${backStack.id}") { services.linkPartner(acting, id) }
@@ -456,7 +472,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
                 },
             ) { backStack ->
-                if (role != null && role != ActingRole.member) {
+                if (role != null && role.isStaff()) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     val calendar = services.retained("Home:staffCalendar:${role.wire}") { services.staffCalendar(acting) }
                     val given = backStack.arguments
@@ -489,7 +505,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             composable(MOVE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 // Members never move an appointment (D104), so the page never shows under the member role.
-                if (role != null && role != ActingRole.member && id != null) {
+                if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old reason or time.
                     val vm = backStack.retainedModel(services, "Home:move:${role.wire}:${backStack.id}") { services.move(acting, id) }
@@ -498,10 +514,10 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             }
             composable(HANDOFF, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
-                // Only a trainer or a manager hands a session on; the page never shows under another role.
-                if (role == ActingRole.trainer || role == ActingRole.manager) {
-                    if (id != null) {
-                        val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                // Only a trainer or a role that manages workouts hands a session on (mayHandoff, the same gate as the button).
+                if (role != null && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (mayHandoff(role, acting.staff)) {
                         // One model per visit (keyed by the back stack entry), like the move page.
                         val vm = backStack.retainedModel(services, "Home:handoff:${role.wire}:${backStack.id}") { services.handoff(acting, id) }
                         MoveScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
@@ -511,7 +527,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
             composable(REQUEST_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
                 val id = backStack.arguments?.getString("id")
                 // Staff-only: a member holds no request power, so the page shows nothing (and reads nothing) under that role.
-                if (role != null && role != ActingRole.member && id != null) {
+                if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     // One model per visit (keyed by the back stack entry): it never carries an old row.
                     val vm = backStack.retainedModel(services, "Home:requestDetail:${role.wire}:${backStack.id}") { services.requestDetail(acting, id) }
@@ -527,6 +543,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val prices = backStack.retainedModel(services, "Home:prices:${role.wire}:${backStack.id}") { services.priceList(acting) }
                         SalesScreen(vm, prices, acting.sales, services.scope, onBack = { nav.popResumed() })
                     }
+                }
+            }
+            composable(STAFF) { backStack ->
+                if (role != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
+                    val vm = backStack.retainedModel(services, "Home:staff:${role.wire}:${backStack.id}") { services.staffList(acting) }
+                    StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onBack = { nav.popResumed() }, onLost = { nav.popLost(STAFF) })
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->

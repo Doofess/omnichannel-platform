@@ -79,14 +79,14 @@ class StopSeriesModel(
     /** Checks the input and starts the write on the app scope, so it is announced even if the window has gone. */
     fun submit() = write.submit()
 
-    /** Whether the viewer is a manager (who must give a reason). */
-    val manager: Boolean get() = acting.role == ActingRole.manager
+    /** Whether the viewer holds `availability.manage_any` (who must give a reason). */
+    val needsManagerReason: Boolean get() = acting.staff.managesAvailability
 
     /**
-     * Whether this press needs a reason: a manager always; and any role without `credits.cancel_no_charge` that cancels the
+     * Whether this press needs a reason: `availability.manage_any` always; and any role without `credits.cancel_no_charge` that cancels the
      * booked sessions, because each one files a no-charge request the API wants a reason for (D311).
      */
-    private fun needsReason(booked: String): Boolean = manager || (booked == "cancel" && !acting.noChargeCancel)
+    private fun needsReason(booked: String): Boolean = needsManagerReason || (booked == "cancel" && !acting.noChargeCancel)
 
     /** True once the series is missing or no longer active (someone else stopped it) and this window has no answer to show. */
     val gone: Boolean

@@ -67,7 +67,7 @@ fun WeekGrid(
     onDay: (LocalDate) -> Unit,
     onAppointment: (String) -> Unit,
     modifier: Modifier = Modifier,
-    viewer: ActingRole = ActingRole.manager,
+    viewer: ActingRole,
 ) {
     val c = LocalOmniColors.current
     val today = JerusalemTime.today()

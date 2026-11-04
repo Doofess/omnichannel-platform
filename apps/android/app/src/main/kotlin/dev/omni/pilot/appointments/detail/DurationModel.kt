@@ -143,7 +143,7 @@ class DurationModel(
         val fresh = onConflict()
         if (fresh) {
             _state.update { it.copy(base = appt().duration_minutes) }
-            if (DetailAction.Duration !in appt().detailActions(acting.role)) close()
+            if (DetailAction.Duration !in appt().detailActions(acting.role, acting.staff)) close()
         }
         return fresh
     }

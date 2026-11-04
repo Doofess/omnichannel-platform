@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { mayStandSeries, type StaffPowers } from '@omni/client-core/staff';
 import type { Appointment, Member, Package, Provider, StandingSeries } from '@omni/api-contract';
 import { failureOf, type Failure } from '../app/failure';
 import { fetchAppointments, fetchMember } from '../appointments/api';
@@ -58,9 +59,9 @@ export function useMember(branchId: string, memberId: string, role: ActingRole) 
  * The member's standing weekly times (D188): read, and requested, only by a manager and by the member's assigned
  * trainer. `profileId` is that trainer's enabled trainer profile.
  */
-export function useStanding(branchId: string, role: ActingRole, ownStaffId: string | null | undefined, member: Member | null) {
+export function useStanding(branchId: string, role: ActingRole, ownStaffId: string | null | undefined, member: Member | null, staff: StaffPowers) {
   const trainerId = member?.assigned_trainer?.staff_id ?? null;
-  const allowed = trainerId !== null && (role === 'manager' || (role === 'trainer' && ownStaffId === trainerId));
+  const allowed = mayStandSeries(staff, role, ownStaffId ?? undefined, trainerId);
   const [series, setSeries] = useState<StandingSeries[] | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);

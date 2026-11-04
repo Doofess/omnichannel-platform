@@ -50,6 +50,8 @@ import {
   SeriesList,
   SeriesWriteResult,
   StaffCard,
+  StaffList,
+  StaffRow,
   TeamMember,
   UploadResult,
   type AdmissionCheckBody,
@@ -66,6 +68,9 @@ import {
   type CreatePriceBody,
   type UpdatePriceBody,
   type RetirePriceBody,
+  type CreateStaffBody,
+  type StaffRolesBody,
+  type DeactivateStaffBody,
   type MonthlyQuery,
   type FreeWorkoutRequestBody,
   type RejectCreditRequestBody,
@@ -574,6 +579,14 @@ export function createApiClient(o: ApiClientOptions) {
       write('PATCH', `/branches/${e(branchId)}/price-list/${e(priceId)}`, PriceEntry, b, role, m),
     retirePrice: (branchId: string, priceId: string, b: RetirePriceBody, role: ActingRole, m?: Mutation): Promise<PriceEntry> =>
       write('POST', `/branches/${e(branchId)}/price-list/${e(priceId)}/retire`, PriceEntry, b, role, m),
+    staffList: (branchId: string, role: ActingRole): Promise<StaffList> =>
+      one('GET', `/branches/${e(branchId)}/staff`, StaffList, { role }),
+    createStaff: (branchId: string, b: CreateStaffBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
+      write('POST', `/branches/${e(branchId)}/staff`, StaffRow, b, role, m),
+    changeStaffRoles: (branchId: string, staffId: string, b: StaffRolesBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
+      write('POST', `/branches/${e(branchId)}/staff/${e(staffId)}/roles`, StaffRow, b, role, m),
+    deactivateStaff: (branchId: string, staffId: string, b: DeactivateStaffBody, role: ActingRole, m?: Mutation): Promise<StaffRow> =>
+      write('POST', `/branches/${e(branchId)}/staff/${e(staffId)}/deactivate`, StaffRow, b, role, m),
     purchases: (branchId: string, memberId: string, role: ActingRole): Promise<PurchaseHistory> =>
       one('GET', `/branches/${e(branchId)}/members/${e(memberId)}/purchases`, PurchaseHistory, { role }),
     monthlyTotals: (branchId: string, q: MonthlyQuery, role: ActingRole): Promise<MonthlyReport> =>

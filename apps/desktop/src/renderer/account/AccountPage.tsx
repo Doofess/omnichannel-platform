@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Me } from '@omni/api-contract';
-import { rolesAt } from '@omni/client-core/roles';
+import { holdsManagerFamily } from '@omni/client-core/staff';
 import { useBridge, useLocale, type ThemePreference } from '../app/Providers';
 import type { BridgeResult } from '../../shared/bridge';
 import type { StaffRole } from '../app/actingRole';
@@ -45,8 +45,8 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
   const [idle, setIdle] = useState<number | null>(null);
   const [idleSaved, setIdleSaved] = useState(false);
 
-  // Whoever manages any branch may change the PC setting; main checks it again (403 FORBIDDEN).
-  const isManager = me.branches.some((b) => rolesAt(me, b.branch_id).includes('manager'));
+  // Anyone holding a manager-family role at any branch may change (D336) the PC setting; main checks it again (403 FORBIDDEN).
+  const isManager = holdsManagerFamily(me);
 
   useEffect(() => {
     let live = true;

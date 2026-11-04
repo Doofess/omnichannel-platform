@@ -65,6 +65,18 @@ class PopEntryTest {
         assertEquals("list", route())
     }
 
+    @Test fun `popLost removes the entry while it is only started, and is a no-op once it is gone`() {
+        host()
+        rule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        rule.waitForIdle()
+        rule.runOnUiThread { assertTrue(nav.popLost("form")) }
+        rule.waitForIdle()
+        assertEquals("list", route())
+        rule.runOnUiThread { assertFalse(nav.popLost("form")) }
+        rule.waitForIdle()
+        assertEquals("list", route())
+    }
+
     @Test fun `a completion pop does not take the entry below once its own entry has gone`() {
         host()
         rule.runOnUiThread {

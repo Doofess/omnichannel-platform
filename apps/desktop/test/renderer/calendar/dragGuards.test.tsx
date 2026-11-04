@@ -46,6 +46,16 @@ describe('which blocks can be dragged', () => {
     expect(moveDialog(host)).not.toBeNull();
   });
 
+  it('a fitness manager can drag a block that has started (appointments.correct_after_start)', async () => {
+    const host = await ready('2026-10-26T07:30:00Z', { roles: ['fitness_manager'] });
+    expect(blockOf(host).dataset.draggable).toBe('true');
+  });
+
+  it('a receptionist cannot drag a block that has started', async () => {
+    const host = await ready('2026-10-26T07:30:00Z', { roles: ['receptionist'] });
+    expect(blockOf(host).dataset.draggable).toBeUndefined();
+  });
+
   it('the block open in the details pane cannot be dragged once its fresh re-read lacks move', async () => {
     const host = await ready('2026-10-20T08:00:00Z', {}, { allowed: ['cancel'] });
     expect(blockOf(host).dataset.draggable).toBe('true'); // the row says move

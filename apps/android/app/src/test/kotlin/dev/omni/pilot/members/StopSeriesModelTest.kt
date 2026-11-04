@@ -33,7 +33,7 @@ class StopSeriesModelTest {
     private var current: StandingSeries? = StandingFixtures.series()
     private var conflicts = 0
 
-    private fun model(role: ActingRole = ActingRole.trainer, me: Me = MemberFixtures.me, onConflict: suspend () -> Boolean = { conflicts++; true }) =
+    private fun model(role: ActingRole = ActingRole.trainer, me: Me = MemberFixtures.meFor(role), onConflict: suspend () -> Boolean = { conflicts++; true }) =
         StopSeriesModel(fake.api, ActingContext(fake.api, "b1", role, me), appScope(), "p-s1", { current }, onConflict)
 
     private fun body(i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", stopPath)[i].body).jsonObject
@@ -52,6 +52,17 @@ class StopSeriesModelTest {
         assertFalse(body().containsKey("reason"))
         assertNotNull(m.state.value.result)
         assertTrue(AppointmentChanges.version.value > before)
+    }
+
+    @Test fun `the manager family needs a reason on any stop, a trainer without the permission does not`() = runBlocking {
+        for (role in listOf(ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin)) {
+            val m = model(role)
+            assertTrue("$role hint", m.needsManagerReason)
+            assertFalse("$role confirms without a reason", m.confirm())
+            assertTrue("$role reasonError", m.state.value.reasonError)
+        }
+        assertFalse(model(ActingRole.trainer).needsManagerReason)
+        assertTrue(model(ActingRole.trainer, MemberFixtures.meAllowing(ActingRole.trainer, "availability.manage_any")).needsManagerReason)
     }
 
     @Test fun `cancels them when chosen and a manager needs a reason`() = runBlocking {

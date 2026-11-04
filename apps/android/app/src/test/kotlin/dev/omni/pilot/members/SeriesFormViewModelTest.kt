@@ -43,7 +43,7 @@ class SeriesFormViewModelTest {
         StandingFixtures.program(fake, *series)
     }
 
-    private fun vm(role: ActingRole = ActingRole.trainer, seriesId: String? = null, me: Me = MemberFixtures.me) =
+    private fun vm(role: ActingRole = ActingRole.trainer, seriesId: String? = null, me: Me = MemberFixtures.meFor(role)) =
         SeriesFormViewModel(fake.api, ActingContext(fake.api, "b1", role, me), appScope(), "m1", seriesId)
 
     private fun posted(method: String = "POST", path: String = StandingFixtures.SERIES, i: Int = 0): JsonObject =
@@ -118,6 +118,20 @@ class SeriesFormViewModelTest {
         assertFalse(v.state.value.reasonError)
         assertTrue(v.save())
         assertEquals("Pilot", posted()["reason"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun `every role with availability manage_any needs a reason, a trainer without it does not`() = runBlocking {
+        program()
+        for (role in listOf(ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin)) {
+            val v = vm(role)
+            v.load()
+            assertTrue("$role hint", v.state.value.managerReason)
+            v.fill(0, 0, "19:00")
+            assertFalse("$role saves without a reason", v.save())
+            assertTrue("$role reasonError", v.state.value.reasonError)
+        }
+        assertFalse(vm(ActingRole.trainer).state.value.managerReason)
+        assertTrue(vm(ActingRole.trainer, me = MemberFixtures.meAllowing(ActingRole.trainer, "availability.manage_any")).state.value.managerReason)
     }
 
     @Test fun `an incomplete row shows the line and sends nothing`() = runBlocking {

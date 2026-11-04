@@ -59,6 +59,7 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
     onSales: () -> Unit = {},
+    onStaff: () -> Unit = {},
     requests: RequestsModel? = null,
     scope: CoroutineScope = rememberCoroutineScope(),
 ) {
@@ -70,7 +71,7 @@ fun HomeScreen(
     LaunchedEffect(requests) { requests?.refresh() }
     LaunchedEffect(requests) { requests?.watch() }
     Screen(title = str(K.TABS_HOME), modifier = modifier.testTag("home")) {
-        if (!vm.showsNext && !showsRequests && !vm.seesSales) {
+        if (!vm.showsNext && !showsRequests && !vm.seesSales && !vm.seesStaff) {
             MutedText(str(K.TABS_COMING_SOON))
             return@Screen
         }
@@ -84,6 +85,7 @@ fun HomeScreen(
         }
         if (requests != null && showsRequests) RequestsSection(requests, scope)
         if (vm.seesSales) SalesCard(onSales)
+        if (vm.seesStaff) StaffCard(onStaff)
     }
 }
 
@@ -93,6 +95,16 @@ private fun SalesCard(onOpen: () -> Unit) {
     OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-sales")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(str(K.SALES_TITLE), color = c.text, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun StaffCard(onOpen: () -> Unit) {
+    val c = LocalOmniColors.current
+    OmniCard(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("home-staff")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(str(K.STAFF_TITLE), color = c.text, fontWeight = FontWeight.Bold)
         }
     }
 }

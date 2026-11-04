@@ -1,6 +1,10 @@
 package dev.omni.pilot.members
 
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.requests.requestPowers
+import dev.omni.pilot.staff.fullPowers
+import dev.omni.pilot.staff.rolePermissions
+import dev.omni.pilot.staff.staffPowers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,13 +19,20 @@ class MemberGatesTest {
     private val ownTrainee = MemberPageFixtures.member(trainer = "s1")
     private val otherTrainee = MemberPageFixtures.member(trainer = "s2")
 
+    /** The gates of [role] under its full permission entry, minus [without] plus [with]. */
     private fun gates(
-        role: ActingRole, member: dev.omni.pilot.api.model.Member, own: String?, couples: Boolean = false, sell: Boolean = false,
+        role: ActingRole, member: dev.omni.pilot.api.model.Member, own: String?, with: Set<String> = emptySet(), without: Set<String> = emptySet(),
         give: Boolean = false, ask: Boolean = false,
-    ) = memberGates(role, member, own, mayCouples = couples, maySell = sell, mayGiveFree = give, mayAskFree = ask)
+    ): MemberGates {
+        val perms = (rolePermissions(role) - without - "credits.grant_free_workout" - "credits.request_free_workout") + with +
+            (if (give) setOf("credits.grant_free_workout") else emptySet()) + (if (ask) setOf("credits.request_free_workout") else emptySet())
+        return memberGates(role, member, own, staffPowers(perms, role), "members.couples" in perms, requestPowers(perms))
+    }
+
+    private val family = listOf(ActingRole.manager, ActingRole.vice_manager, ActingRole.fitness_manager, ActingRole.area_manager, ActingRole.chain_admin)
 
     @Test fun `gates for every role`() {
-        assertEquals("a member reaches nothing", none, gates(ActingRole.member, ownTrainee, null, couples = true, sell = true))
+        assertEquals("a member reaches nothing", none, gates(ActingRole.member, ownTrainee, null, with = setOf("members.couples", "packages.sell")))
         assertEquals(
             "a trainer on their own trainee",
             none.copy(canBook = true, canStand = true),
@@ -43,7 +54,7 @@ class MemberGatesTest {
                 canReassign = true, canSeeConsultant = true, canChangeConsultant = true, canLink = true, canUnlink = true,
                 canBook = true, canAdd = setOf("counselling", "personal"),
             ),
-            gates(ActingRole.consultant, ownTrainee, "c1", couples = true, sell = true),
+            gates(ActingRole.consultant, ownTrainee, "c1"),
         )
         assertEquals(
             "a receptionist",
@@ -57,27 +68,55 @@ class MemberGatesTest {
                 canBook = true, canStand = true, canAdd = setOf("counselling", "personal"),
                 canExtend = true,
             ),
-            gates(ActingRole.manager, ownTrainee, null, couples = true, sell = true),
+            gates(ActingRole.manager, ownTrainee, null),
         )
     }
 
-    @Test fun `link and unlink follow mayCouples and a personal package follows maySell`() {
-        for (role in listOf(ActingRole.consultant, ActingRole.manager, ActingRole.receptionist, ActingRole.trainer)) {
-            val on = gates(role, ownTrainee, "s1", couples = true, sell = true)
+    @Test fun `link and unlink follow members couples and a personal package follows packages sell`() {
+        for (role in listOf(ActingRole.consultant, ActingRole.manager, ActingRole.vice_manager)) {
+            val on = gates(role, ownTrainee, "s1")
             assertTrue("$role link", on.canLink && on.canUnlink)
             assertTrue("$role personal", "personal" in on.canAdd)
-            val off = gates(role, ownTrainee, "s1", couples = false, sell = false)
+            val off = gates(role, ownTrainee, "s1", without = setOf("members.couples", "packages.sell"))
             assertFalse("$role link", off.canLink || off.canUnlink)
             assertFalse("$role personal", "personal" in off.canAdd)
         }
-        // A vice manager (the manager role with these permissions) can; a receptionist without them cannot, and still adds counselling.
-        assertEquals(setOf("counselling", "personal"), gates(ActingRole.manager, ownTrainee, null, couples = false, sell = true).canAdd)
         val receptionist = gates(ActingRole.receptionist, ownTrainee, null)
         assertEquals(setOf("counselling"), receptionist.canAdd)
         assertFalse(receptionist.canLink)
         // Selling and linking are separate permissions.
-        assertTrue(gates(ActingRole.consultant, ownTrainee, null, couples = true, sell = false).canLink)
-        assertFalse("personal" in gates(ActingRole.consultant, ownTrainee, null, couples = true, sell = false).canAdd)
+        assertTrue(gates(ActingRole.consultant, ownTrainee, null, without = setOf("packages.sell")).canLink)
+        assertFalse("personal" in gates(ActingRole.consultant, ownTrainee, null, without = setOf("packages.sell")).canAdd)
+    }
+
+    @Test fun `every manager-family role gets the member page powers of the manager, for any trainer`() {
+        for (role in family) {
+            val g = gates(role, otherTrainee, "s1")
+            assertTrue("$role reassign", g.canReassign)
+            assertTrue("$role consultant", g.canSeeConsultant && g.canChangeConsultant)
+            assertTrue("$role standing", g.canStand)
+            assertTrue("$role extend", g.canExtend)
+            assertEquals("$role add", setOf("counselling", "personal"), g.canAdd)
+            assertTrue("$role book", g.canBook)
+        }
+    }
+
+    @Test fun `the gates read the permission list, not the role name`() {
+        // Each gate is off when its permission is taken from a manager and on when given to a trainer.
+        assertFalse(gates(ActingRole.manager, ownTrainee, null, without = setOf("members.reassign_trainer")).canReassign)
+        assertTrue(gates(ActingRole.trainer, otherTrainee, "s1", with = setOf("members.reassign_trainer")).canReassign)
+        assertFalse(gates(ActingRole.manager, ownTrainee, null, without = setOf("packages.extend_expiry")).canExtend)
+        assertTrue(gates(ActingRole.trainer, otherTrainee, "s1", with = setOf("packages.extend_expiry")).canExtend)
+        assertFalse(gates(ActingRole.manager, ownTrainee, null, without = setOf("standing.manage_any")).canStand)
+        assertTrue(gates(ActingRole.trainer, otherTrainee, "s1", with = setOf("standing.manage_any")).canStand)
+        assertFalse(gates(ActingRole.vice_manager, ownTrainee, null, without = setOf("appointments.manage_consultant_meetings")).canChangeConsultant)
+        assertTrue(gates(ActingRole.trainer, otherTrainee, "s1", with = setOf("packages.sell_counselling")).canAdd.contains("counselling"))
+    }
+
+    @Test fun `a consultant keeps the consultant row without any permission, but not standing or extend`() {
+        val g = memberGates(ActingRole.consultant, ownTrainee, null, staffPowers(setOf("members.reassign_trainer"), ActingRole.consultant), false, requestPowers(emptySet()))
+        assertTrue(g.canSeeConsultant && g.canChangeConsultant)
+        assertFalse(g.canStand || g.canExtend)
     }
 
     @Test fun `standing times need an assigned trainer`() {
@@ -93,10 +132,10 @@ class MemberGatesTest {
 
     @Test fun `a member whose membership expired gets no link, a linked one is unchanged`() {
         val expired = MemberPageFixtures.member(active = true, bookable = false)
-        assertFalse(gates(ActingRole.manager, expired, null, couples = true, sell = true).canLink)
-        assertTrue(gates(ActingRole.manager, MemberPageFixtures.member(), null, couples = true, sell = true).canLink)
+        assertFalse(gates(ActingRole.manager, expired, null).canLink)
+        assertTrue(gates(ActingRole.manager, MemberPageFixtures.member(), null).canLink)
         val linked = MemberPageFixtures.member(active = true, bookable = false, partner = "m2" to "Lior")
-        assertTrue(gates(ActingRole.manager, linked, null, couples = true, sell = true).canUnlink)
+        assertTrue(gates(ActingRole.manager, linked, null).canUnlink)
     }
 
     @Test fun `a giver gives and never asks, an asker asks, a member role gets neither`() {

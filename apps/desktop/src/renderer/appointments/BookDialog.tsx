@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Appointment, AppointmentType, BookBody, Member, OverlapConflict, Provider } from '@omni/api-contract';
 import { formatTime, localDate, type PlainDate } from '@omni/client-core';
+import type { StaffPowers } from '@omni/client-core/staff';
 import type { StaffRole } from '../app/actingRole';
 import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useLocale } from '../app/Providers';
@@ -29,13 +30,17 @@ const OVERLAP = 'MEMBER_OVERLAP_CONFIRMATION_REQUIRED';
 const OTHER_CONSULTANT = 'CONSULTANT_CONFIRMATION_REQUIRED';
 
 /** The types a role may book (D100, D103; plan 21 ruling 3). A receptionist books consultant meetings only, never couples. */
-export function typesForRole(types: readonly AppointmentType[], role: StaffRole): AppointmentType[] {
+export function typesForRole(types: readonly AppointmentType[], role: StaffRole, powers: StaffPowers): AppointmentType[] {
+  // A trainer books workouts and a consultant every kind (relational, as the server's entitled()); the rest follow their permissions (D335).
   const kinds: string[] =
     role === 'trainer'
       ? ['trainer_session', 'couples_session']
-      : role === 'receptionist'
-        ? ['consultant_meeting']
-        : ['trainer_session', 'couples_session', 'consultant_meeting'];
+      : role === 'consultant'
+        ? ['trainer_session', 'couples_session', 'consultant_meeting']
+        : [
+            ...(powers.manageWorkouts ? ['trainer_session', 'couples_session'] : []),
+            ...(powers.manageConsultantMeetings ? ['consultant_meeting'] : []),
+          ];
   return types.filter((x) => x.enabled && kinds.includes(x.kind));
 }
 
@@ -54,6 +59,8 @@ export function BookDialog(props: {
   open: boolean;
   branchId: string;
   role: StaffRole;
+  /** The acting role's staff powers (D335): which appointment kinds it may book. */
+  staff: StaffPowers;
   ownStaffId: string | undefined;
   initial?: BookInitial | undefined;
   /** The member is already chosen (the member page's Book button). */
@@ -68,6 +75,7 @@ export function BookDialog(props: {
 function BookForm({
   branchId,
   role,
+  staff,
   ownStaffId: ownStaffParam,
   initial,
   member: presetMember,
@@ -76,6 +84,7 @@ function BookForm({
 }: {
   branchId: string;
   role: StaffRole;
+  staff: StaffPowers;
   ownStaffId: string | undefined;
   initial?: BookInitial | undefined;
   member?: Member | undefined;
@@ -129,7 +138,7 @@ function BookForm({
   const ownStaffId = ownStaffParam ?? card?.staff_id ?? null;
 
   // ---- type
-  const typeList = useMemo(() => typesForRole(types ?? [], role), [types, role]);
+  const typeList = useMemo(() => typesForRole(types ?? [], role, staff), [types, role, staff.manageWorkouts, staff.manageConsultantMeetings]);
   const typeName = (x: AppointmentType) => (lang === 'he' ? x.name_he : (x.name_en ?? x.name_he));
   const [pickedType, setPickedType] = useState<string | null>(null);
   // An empty time of a consultant's column starts a consultant meeting.
@@ -159,7 +168,7 @@ function BookForm({
       ? pickedProvider
       : listed(memberConsultant)
         ? memberConsultant
-        : listed(ownStaffId) && role !== 'manager' && role !== 'receptionist'
+        : listed(ownStaffId) && role === 'consultant'
           ? ownStaffId
           : (candidates[0]?.id ?? null);
   const providerName = (locked ? card?.display_name : candidates.find((p) => p.id === providerId)?.display_name) ?? '';

@@ -1,5 +1,6 @@
 import type { Me } from '@omni/api-contract';
 import { rolesAt } from '@omni/client-core/roles';
+import { isStaff } from '@omni/client-core/staff';
 
 export type DesktopRoute =
   | 'sign-in'
@@ -31,7 +32,7 @@ export function desktopRoute(s: {
   // two screens show no data, so ruling 1 still holds.
   const roles = rolesAt(me, s.pilotBranchId);
   if (roles.length === 0) return 'pending';
-  if (!roles.some((r) => r !== 'member')) return 'staff-only';
+  if (!roles.some((r) => isStaff(r))) return 'staff-only';
   if (!s.desktopCodeDone) return 'code';
   if (me.profile_completion_required) return 'form-of-address';
   return 'app';

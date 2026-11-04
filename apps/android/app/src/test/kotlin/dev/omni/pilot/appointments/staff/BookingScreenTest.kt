@@ -63,7 +63,7 @@ class BookingScreenTest {
             ),
         )
         val vm = BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me),
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)),
             // The free-time tap passes the start as an ISO instant, without milliseconds.
             BookArgs(LocalDate.of(2026, 11, 2), "2026-11-02T07:30:00Z", "s2"),
             appScope(),
@@ -88,7 +88,7 @@ class BookingScreenTest {
 
     private fun manager(): BookingViewModel =
         BookingViewModel(
-            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), BookArgs(), appScope(),
+            fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), BookArgs(), appScope(),
             today = { LocalDate.of(2026, 11, 1) }, debounceMs = 0,
         )
 

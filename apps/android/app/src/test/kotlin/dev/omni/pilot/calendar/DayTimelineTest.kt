@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -36,7 +37,7 @@ class DayTimelineTest {
     @Test fun `an appointment at 09-00 on 2026-10-25 sits 3 hours below the top`() {
         val a = appointment("a1", startsAt = "2026-10-25T07:00:00Z", endsAt = "2026-10-25T08:00:00Z")
         rule.setOmni(Lang.en) {
-            Box(Modifier.fillMaxSize()) { DayTimeline(autumnDay, listOf(a), emptyList(), onAppointment = {}, onFree = null) }
+            Box(Modifier.fillMaxSize()) { DayTimeline(autumnDay, listOf(a), emptyList(), onAppointment = {}, onFree = null, viewer = ActingRole.manager) }
         }
         val track = rule.onNodeWithTag("day-track").getBoundsInRoot()
         val block = rule.onNodeWithTag("appt-block-a1").getBoundsInRoot()
@@ -48,7 +49,7 @@ class DayTimelineTest {
         val a = appointment("a1", startsAt = "2026-11-02T07:00:00Z", endsAt = "2026-11-02T08:00:00Z")
         val b = appointment("a2", startsAt = "2026-11-02T07:30:00Z", endsAt = "2026-11-02T08:30:00Z")
         rule.setOmni(Lang.en) {
-            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(a, b), emptyList(), onAppointment = {}, onFree = null) }
+            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(a, b), emptyList(), onAppointment = {}, onFree = null, viewer = ActingRole.manager) }
         }
         val first = rule.onNodeWithTag("appt-block-a1").getBoundsInRoot()
         val second = rule.onNodeWithTag("appt-block-a2").getBoundsInRoot()
@@ -60,7 +61,7 @@ class DayTimelineTest {
     @Test fun `appointments before 06-00 are counted in hiddenBefore text`() {
         val early = appointment("e1", startsAt = "2026-11-02T03:00:00Z", endsAt = "2026-11-02T03:30:00Z") // 05:00 local
         rule.setOmni {
-            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(early), emptyList(), onAppointment = {}, onFree = null) }
+            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(early), emptyList(), onAppointment = {}, onFree = null, viewer = ActingRole.manager) }
         }
         rule.onNodeWithText(hebrew(K.APPOINTMENTS_HIDDEN_BEFORE, "n" to 1)).assertExists()
         rule.onNodeWithTag("appt-block-e1").assertDoesNotExist()
@@ -69,7 +70,7 @@ class DayTimelineTest {
     @Test fun `appointments after 23-00 are counted in hiddenAfter text`() {
         val late = appointment("l1", startsAt = "2026-11-02T21:30:00Z", endsAt = "2026-11-02T22:00:00Z") // 23:30 local
         rule.setOmni {
-            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(late), emptyList(), onAppointment = {}, onFree = null) }
+            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(late), emptyList(), onAppointment = {}, onFree = null, viewer = ActingRole.manager) }
         }
         rule.onNodeWithText(hebrew(K.APPOINTMENTS_HIDDEN_AFTER, "n" to 1)).assertExists()
     }
@@ -78,7 +79,7 @@ class DayTimelineTest {
         val window = free("2026-11-02T08:00:00Z", "2026-11-02T09:00:00Z")
         var tapped: FreeWindow? = null
         rule.setOmni(Lang.en) {
-            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, emptyList(), listOf(window), onAppointment = {}, onFree = { tapped = it }) }
+            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, emptyList(), listOf(window), onAppointment = {}, onFree = { tapped = it }, viewer = ActingRole.manager) }
         }
         rule.onNodeWithTag("free-w1:0").performClick()
         assertEquals(window, tapped)
@@ -88,7 +89,7 @@ class DayTimelineTest {
         val a = appointment("a1")
         var opened: String? = null
         rule.setOmni(Lang.en) {
-            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(a), emptyList(), onAppointment = { opened = it }, onFree = null) }
+            Box(Modifier.fillMaxSize()) { DayTimeline(nov2, listOf(a), emptyList(), onAppointment = { opened = it }, onFree = null, viewer = ActingRole.manager) }
         }
         rule.onNodeWithTag("appt-block-a1").performClick()
         assertEquals("a1", opened)

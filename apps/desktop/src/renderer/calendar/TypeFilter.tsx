@@ -11,15 +11,15 @@ export type TypeChip = { type: AppointmentType; colourKey: string };
  * The kinds of appointment a role can see on the company calendar: the row security of the calendar read
  * (appointments_select, last set in supabase/migrations/20261025000100_couples.sql). A manager reads every row, a
  * trainer their own sessions and their trainees' rows of any kind, a consultant their own meetings and every row they
- * created (sessions booked for trainees, D100), a receptionist consultant meetings only.
+ * created (sessions booked for trainees, D100), a receptionist consultant meetings only (derived: `meetingsOnly`, plan 36 ruling 5).
  */
-const seenKinds = (role: ActingRole): readonly string[] | null => (role === 'receptionist' ? ['consultant_meeting'] : null);
+const seenKinds = (meetingsOnly: boolean): readonly string[] | null => (meetingsOnly ? ['consultant_meeting'] : null);
 
 /**
  * The branch's enabled appointment types the acting role can see, each with the viewer's colour (the personal colour
  * when set, else the kind default: the same resolution the blocks use). Empty until read, and when a read fails.
  */
-export function useTypeChips(branchId: string, role: ActingRole | null): TypeChip[] {
+export function useTypeChips(branchId: string, role: ActingRole | null, meetingsOnly: boolean): TypeChip[] {
   const [types, setTypes] = useState<AppointmentType[]>([]);
   const [colours, setColours] = useState<Map<string, string>>(new Map());
   useEffect(() => {
@@ -34,11 +34,11 @@ export function useTypeChips(branchId: string, role: ActingRole | null): TypeChi
     };
   }, [branchId, role]);
   return useMemo(() => {
-    const kinds = role === null ? [] : seenKinds(role);
+    const kinds = role === null ? [] : seenKinds(meetingsOnly);
     return types
       .filter((x) => x.enabled && (kinds === null || kinds.includes(x.kind)))
       .map((type) => ({ type, colourKey: colours.get(type.id) ?? resolveColour({ appointmentKey: null, typeKey: null, kind: type.kind }).key }));
-  }, [types, colours, role]);
+  }, [types, colours, role, meetingsOnly]);
 }
 
 /**

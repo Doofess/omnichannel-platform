@@ -13,7 +13,7 @@ Date: 2026-11-01. Status: design for plans 29-35. Decisions: D286-D304 (`docs/DE
 | 33 | Couples direct link (D315-D324); the member importer (D121, D140, D227, D302) has no plan number until it is scheduled (D325) | db, api, contract, worker, apps/android, apps/desktop |
 | 34 | Credit requests and free workouts on both apps (D325-D327) | api, apps/android, apps/desktop |
 | 35 | Purchase history, monthly totals and price-list editing on both apps (D325, D328-D331) | apps/android, apps/desktop |
-| 36 | Staff management and the remaining role-literal gates on both apps (D325) | apps/android, apps/desktop |
+| 36 | Staff management and the remaining role-literal gates on both apps (D325, D332-D336) | apps/android, apps/desktop |
 | 37 | The native Android branch tab (D325) | apps/android |
 
 The native Android branch tab, which was going to be plan 29, becomes plan 37 (D325). Every server plan must leave the Android and desktop apps building and passing their tests on `main`. When a contract field goes away (`credit_override`, `count` for priced packages), that plan updates their call sites in the same plan. The screens themselves come in plans 34-36, split by feature across both apps (D325).

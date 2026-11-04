@@ -50,7 +50,7 @@ class StandingSectionTest {
         fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         fake.on("GET", "/branches/b1/members/m1/packages", page(emptyList()))
         StandingFixtures.program(fake, *series)
-        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), appScope(), "m1")
+        return MemberPageViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), "m1")
     }
 
     private fun show(vm: MemberPageViewModel) {

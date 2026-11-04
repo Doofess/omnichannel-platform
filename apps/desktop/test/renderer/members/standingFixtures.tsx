@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act } from 'react';
 import { Temporal } from 'temporal-polyfill';
 import { vi } from 'vitest';
@@ -41,7 +42,7 @@ export const series = (id: string, over: Partial<StandingSeries> = {}): Standing
     ...over,
   }) as StandingSeries;
 
-export type Role = 'manager' | 'receptionist' | 'consultant' | 'trainer';
+export type Role = 'manager' | 'receptionist' | 'consultant' | 'trainer' | 'vice_manager' | 'fitness_manager';
 
 export function mountStanding(
   role: Role,
@@ -60,7 +61,7 @@ export function mountStanding(
   });
   const host = render(
     <Providers me={en}>
-      <MembersPage branchId="b1" role={role} ownStaffId={opts.own ?? 'S1'} selectedId="M1" noChargeCancel={opts.noChargeCancel} />
+      <MembersPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId={opts.own ?? 'S1'} selectedId="M1" noChargeCancel={opts.noChargeCancel} />
     </Providers>,
   );
   return {

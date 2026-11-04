@@ -1,3 +1,4 @@
+import { powersOf } from '../powers';
 import { act } from 'react';
 import { expect, vi } from 'vitest';
 import type { Appointment, AppointmentType, Member, Provider } from '@omni/api-contract';
@@ -88,7 +89,7 @@ export const booked = (id = 'A1', over: Partial<Appointment> = {}): Appointment 
 export function mountCalendar(props: Partial<Parameters<typeof CalendarPage>[0]> = {}, day = '2026-10-25') {
   return render(
     <Providers me={en}>
-      <CalendarPage branchId="b1" roles={['manager']} initialDay={day} {...props} />
+      <CalendarPage branchId="b1" roles={['manager']} initialDay={day} staff={powersOf(props.role ?? props.roles?.[0] ?? 'manager')} {...props} />
     </Providers>,
   );
 }

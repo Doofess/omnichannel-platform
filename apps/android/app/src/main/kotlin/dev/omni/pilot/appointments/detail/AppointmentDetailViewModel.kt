@@ -1,6 +1,8 @@
 package dev.omni.pilot.appointments.detail
 
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.staff.StaffPowers
+import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
@@ -55,16 +57,16 @@ sealed interface DetailState {
 enum class DetailAction { Contact, Reminder, Move, Handoff, Duration, Cancel }
 
 /**
- * Only what the server lists for this viewer (ruling 11); unknown values are ignored. Handoff is a trainer's or manager's
+ * Only what the server lists for this viewer (ruling 11); unknown values are ignored. Handoff is a trainer's or a workout manager's (mayHandoff)
  * move of a trainer-provider session to another trainer, so it needs `move` too.
  */
-fun Appointment.detailActions(viewer: ActingRole): List<DetailAction> {
+fun Appointment.detailActions(viewer: ActingRole, powers: StaffPowers): List<DetailAction> {
     val allowed = allowed_actions
     return buildList {
         if (AllowedAction.CONTACT in allowed) add(DetailAction.Contact)
         if (AllowedAction.PREPARED_REMINDER in allowed) add(DetailAction.Reminder)
         if (AllowedAction.MOVE in allowed) add(DetailAction.Move)
-        if ((viewer == ActingRole.trainer || viewer == ActingRole.manager) &&
+        if (mayHandoff(viewer, powers) &&
             provider.kind == AppointmentProviderKind.TRAINER && AllowedAction.MOVE in allowed
         ) {
             add(DetailAction.Handoff)
@@ -143,6 +145,9 @@ class AppointmentDetailViewModel(
 
     /** True when the acting role may choose to return a workout; otherwise a workout is never returned (D312). */
     val noChargeCancel: Boolean get() = acting.noChargeCancel
+
+    /** The acting role's staff gates, for the buttons the page shows (hand-off). */
+    val staff: StaffPowers get() = acting.staff
 
     /**
      * True when the cancel window offers "ask to return the workout": a package-funded trainer session, for a role that holds
@@ -304,7 +309,7 @@ class AppointmentDetailViewModel(
         stale = true
         if (!read()) return
         val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
-        if (DetailAction.Cancel !in appt.detailActions(role)) {
+        if (DetailAction.Cancel !in appt.detailActions(role, acting.staff)) {
             key = null
             _extras.update { it.copy(cancel = null, error = VERSION_CONFLICT) }
         }

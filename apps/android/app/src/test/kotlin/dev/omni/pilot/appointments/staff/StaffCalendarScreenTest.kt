@@ -78,7 +78,7 @@ class StaffCalendarScreenTest {
                 ),
             ),
         )
-        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), prefs)
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meStaff(role)), prefs)
         runBlocking {
             vm.start()
             vm.select(monday)
@@ -138,7 +138,7 @@ class StaffCalendarScreenTest {
             }
             page(listOf(MemberFixtures.appointment("a1")))
         }
-        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), prefs)
+        val vm = StaffCalendarViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.meStaff(ActingRole.manager)), prefs)
         runBlocking {
             vm.start()
             vm.select(monday)
