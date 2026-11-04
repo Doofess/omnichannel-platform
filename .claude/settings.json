@@ -8,9 +8,6 @@
       "Read(**/.env.production)"
     ]
   },
-  "enabledMcpjsonServers": [
-    "dbhub"
-  ],
   "disableClaudeAiConnectors": true,
   "hooks": {
     "PreToolUse": [
@@ -121,16 +118,12 @@
     ]
   },
   "enabledPlugins": {
-    "good-css@good-css": false,
-    "modern-web-guidance@claude-plugins-official": false,
-    "pyright-lsp@claude-plugins-official": false,
-    "rust-analyzer-lsp@claude-plugins-official": false,
-    "mcp-server-dev@claude-plugins-official": false,
     "kotlin-lsp@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": false,
     "ts-native-lsp@omni-local": true,
     "pg-lsp@omni-local": true,
-    "adobe-for-creativity@claude-plugins-official": false
+    "frontend-design@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "omni-local": {

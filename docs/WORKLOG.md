@@ -1856,3 +1856,33 @@ Purpose: 91 SQL migrations hold the exclusion constraints, RLS policies and tena
 **Next action:** `/reload-plugins` in open sessions.
 
 **Commit or PR / uncommitted work:** `chore/ts-native-lsp`, PR #62.
+
+## 2026-11-04 — Claude — project-level Claude Code setup
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: Task 3 of claude-setup's plan `docs/superpowers/plans/2026-11-04-project-level-setup.md` (claude-setup repo); `chore/project-level-claude`, from `main` after PR #62.
+Purpose: the user wants plugins, MCP servers, LSPs, hooks and skills switched on per project, with the user level reduced to the workflow core, and anything never used removed. The usage evidence comes from tool and Skill calls in every local transcript.
+
+**Changed files:**
+- `.claude/settings.json`: `enabledPlugins` is exactly kotlin-lsp, ts-native-lsp, pg-lsp, frontend-design, context7 and security-guidance; the redundant `false` entries and `enabledMcpjsonServers` are removed;
+- `.mcp.json` is deleted (dbhub: 0 calls in 11 sessions). `.claude/dbhub.toml` stays, because the untracked local Codex config (`.codex/config.toml`) still starts dbhub with it;
+- `.claude/rules/tools.md` (new, always loaded) says when each switched-on tool is used and why the others are off;
+- this entry.
+
+**Decisions and their source/status:**
+- user answers of 2026-11-04: "Workflow core only" at user level, claude-setup as the marketplace, omnichannel-platform first; keep frontend-design, context7, Playwright and security-guidance, "make sure that the options i picked are actually used"; remove dbhub, chrome-devtools, mattpocock-skills and hookify; "if a tool isn't used anywhere, remove it entirely";
+- Claude's ruling: Playwright is not switched on here. Its only real call in this project was a one-off pdf.js check in the retired Expo app; the API host has no UI; and the desktop end-to-end tests use `@playwright/test` without the MCP. Cost if wrong: one line in `enabledPlugins`.
+
+**Verification commands and observed results:**
+- `.claude/settings.json` parses, and the commit's pre-commit hook passed;
+- the LSP tool in this session: a hover in `packages/booking-domain/src/overlap.ts` answers from ts-native-lsp (`namespace Temporal`), and a hover on `app.outbox_events` in `supabase/migrations/20261103000200_couple_requests_closed.sql` answers from pg-lsp with the live local table's columns;
+- `claude plugin list --json`: kotlin-lsp, frontend-design, context7 and security-guidance are enabled at project scope here;
+- until plan Task 4 trims the user level, `~/.claude/settings.json` still enables typescript-lsp, pyright-lsp, rust-analyzer-lsp, playwright, chrome-devtools-mcp, hookify, mattpocock-skills, good-css, modern-web-guidance, mcp-server-dev and the anthropic-plugin-directory copies of superpowers, frontend-design, context7 and playwright, so a new session here loads them too. Task 4 removes them and checks the effective set in a fresh session; that result goes in the next entry;
+- `/code-review` of the branch flagged stale wording in `.claude/rules/environment.md` and `docs/COLLABORATION.md`, the unexplained `.claude/dbhub.toml` and the missing verification. All four are fixed in the follow-up commit.
+
+**Open questions:** none.
+
+**Next action:** plan Task 4 on this PC after plan 37's workflow ends, then a restart of Claude Code.
+
+**Commit or PR / uncommitted work:** `chore/project-level-claude`, PR with auto-merge.
