@@ -188,6 +188,27 @@ class StaffCardScreenTest {
         rule.waitUntil(5_000) { pdfRequests.contains("https://files.test/u2") }
     }
 
+    @Test fun `an open viewer hides the card behind it from accessibility services`() {
+        val certs = listOf(
+            BranchFixtures.certificate("c1", "Pdf one", pdf = true, fileUrl = "https://files.test/u2"),
+            BranchFixtures.certificate("c2", "Pic two"),
+        )
+        showCard(BranchFixtures.cardJson(certificates = certs, phone = true))
+        assertTrue(exists("card-call"))
+        tap("certificate-c2")
+        rule.waitUntil(5_000) { exists("image-viewer") }
+        rule.onNodeWithTag("card-call").assertDoesNotExist()
+        rule.onNodeWithTag("viewer-close").performClick()
+        rule.waitUntil(5_000) { !exists("image-viewer") }
+        assertTrue(exists("card-call"))
+        tap("certificate-c1")
+        rule.waitUntil(5_000) { exists("pdf-viewer") }
+        rule.onNodeWithTag("card-call").assertDoesNotExist()
+        rule.onNodeWithTag("viewer-close").performClick()
+        rule.waitUntil(5_000) { !exists("pdf-viewer") }
+        assertTrue(exists("card-call"))
+    }
+
     @Test fun `NotFound shows the card is not available`() {
         show(Answer.problem(404, "NOT_FOUND"))
         rule.waitUntil(5_000) { shown(hebrew("card.notFound")) }

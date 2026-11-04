@@ -88,4 +88,15 @@ class BranchTabScreenTest {
         rule.waitUntil(5_000) { !exists("image-viewer") }
         assertTrue(exists("branch-hours"))
     }
+
+    @Test fun `an open gallery viewer hides the tab behind it from accessibility services`() {
+        show(gallery = true)
+        rule.waitUntil(5_000) { exists("gallery-1") && exists("team-row-s1") }
+        rule.onNodeWithTag("gallery-1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("image-viewer") }
+        rule.onNodeWithTag("team-row-s1").assertDoesNotExist()
+        rule.onNodeWithTag("viewer-close").performClick()
+        rule.waitUntil(5_000) { !exists("image-viewer") }
+        assertTrue(exists("team-row-s1"))
+    }
 }

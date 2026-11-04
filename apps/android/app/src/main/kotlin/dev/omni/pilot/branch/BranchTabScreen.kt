@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.ImageViewer
 import dev.omni.pilot.media.RemoteImages
@@ -69,7 +70,8 @@ fun BranchTabScreen(
     LaunchedEffect(branch) { branch.load() }
     LaunchedEffect(team) { team.load() }
     Box(Modifier.fillMaxSize().testTag("branch-tab")) {
-        Screen(title = str(K.BRANCH_TITLE)) {
+        // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
+        Screen(title = str(K.BRANCH_TITLE), modifier = if (gallery != null) Modifier.clearAndSetSemantics {} else Modifier) {
             BranchPage(
                 state = state,
                 lang = lang,

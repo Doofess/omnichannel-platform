@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.StaffCard
@@ -116,7 +117,9 @@ fun StaffCardScreen(
     val expired: () -> Unit = { scope.launch { model.onMediaExpired() } }
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Box(Modifier.fillMaxSize().testTag("staff-card")) {
-            Screen(title = str(K.BRANCH_TITLE)) {
+            val viewerOpen = open != null && state is CardState.Ready
+            // While a viewer is open the page behind it is out of the accessibility tree, so TalkBack lands on the viewer.
+            Screen(title = str(K.BRANCH_TITLE), modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier) {
                 OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-back"))
                 when (val s = state) {
                     CardState.Loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
