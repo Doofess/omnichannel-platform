@@ -47,6 +47,7 @@ import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.api.Mutation
@@ -177,6 +178,28 @@ private class EntryModels(private val services: AppServices) : ViewModel() {
 private fun <T : Any> NavBackStackEntry.retainedModel(services: AppServices, key: String, make: () -> T): T {
     val owner = viewModel<EntryModels>(this, factory = viewModelFactory { initializer { EntryModels(services) } })
     return remember(key) { owner.hold(key, make) }
+}
+
+/**
+ * The card editor's model for [editEntry] (the back stack entry of the editor page): the card page under it owns the
+ * CardModel and the editor saves into that very model. Held by [editEntry], so the add-certificate page above the editor
+ * gets the same model, and it is built on demand when only the page on top is composed (after the app was recreated).
+ */
+@Composable
+private fun cardEditor(
+    services: AppServices,
+    nav: NavHostController,
+    role: ActingRole,
+    acting: ActingContext,
+    id: String,
+    editEntry: NavBackStackEntry,
+): CardEditModel {
+    val cardEntry = remember(editEntry) { runCatching { nav.getBackStackEntry(BRANCH_CARD) }.getOrDefault(editEntry) }
+    val card = cardEntry.retainedModel(services, "Home:card:${role.wire}:${cardEntry.id}") { services.card(acting, id) }
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    return editEntry.retainedModel(services, "Home:cardEdit:${role.wire}:${editEntry.id}") {
+        services.cardEdit(acting, id, card) { discardCapture(app, it) }
+    }
 }
 
 /** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
@@ -561,13 +584,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                     if (cardViewer(acting, id) != CardViewer.Other) {
-                        // The card page under this screen owns the CardModel; the editor saves into that very model.
-                        val cardEntry = remember(backStack) { runCatching { nav.getBackStackEntry(BRANCH_CARD) }.getOrDefault(backStack) }
-                        val card = cardEntry.retainedModel(services, "Home:card:${role.wire}:${cardEntry.id}") { services.card(acting, id) }
-                        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
-                        val vm = backStack.retainedModel(services, "Home:cardEdit:${role.wire}:${backStack.id}") {
-                            services.cardEdit(acting, id, card) { discardCapture(app, it) }
-                        }
+                        val vm = cardEditor(services, nav, role, acting, id, backStack)
                         CardEditScreen(
                             vm,
                             services.images,
@@ -582,13 +599,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 val id = backStack.arguments?.getString("staffId")
                 if (role != null && role.isStaff() && id != null) {
                     val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
-                    // The page adds into the editor underneath it: the same retained model, never a new one. Without that
-                    // editor entry (it was popped) there is nothing to add to, and nothing is built here that popping would close.
+                    // The page adds into the editor underneath it: the same retained model, never a second one. After the app
+                    // was recreated the editor entry under this page is not composed, so nothing holds its model: it is built
+                    // here, held by that entry (it is released and closed when that entry is popped, not with this page), so
+                    // the camera or file result that comes back reaches a page that can take it. Without that entry (it was
+                    // popped) there is nothing to add to, and nothing is built.
                     val editEntry = remember(backStack) { runCatching { nav.getBackStackEntry(BRANCH_CARD_EDIT) }.getOrNull() }
-                    val editorKey = editEntry?.let { "Home:cardEdit:${role.wire}:${it.id}" }
-                    if (editorKey != null && mayUploadCardFiles(role, acting.staff) && editorKey in services.retainedKeys()) {
-                        // Taken, never made: the editor entry owns this model and closes it when it is popped.
-                        val vm = services.retained<CardEditModel>(editorKey) { error("the card editor is retained by its own entry") }
+                    if (editEntry != null && mayUploadCardFiles(role, acting.staff) && cardViewer(acting, id) != CardViewer.Other) {
+                        val vm = cardEditor(services, nav, role, acting, id, editEntry)
                         CertificateAddScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
                     }
                 }

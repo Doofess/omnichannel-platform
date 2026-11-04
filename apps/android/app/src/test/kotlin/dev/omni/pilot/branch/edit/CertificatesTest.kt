@@ -11,6 +11,8 @@ import dev.omni.pilot.branch.edit.EditFixtures.cardPath
 import dev.omni.pilot.branch.edit.EditFixtures.waitFor
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.testing.Answer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
@@ -363,6 +365,26 @@ class CertificatesTest {
         m.certificateCancel()
         assertNull(m.state.value.certificateDraft)
         assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `cancelling the add while the file is still being prepared leaves nothing behind`() {
+        val inRender = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val rendered = CountDownLatch(1)
+        h.renderPage = { _, _ ->
+            inRender.countDown()
+            release.await(30, TimeUnit.SECONDS)
+            page().also { rendered.countDown() }
+        }
+        val m = owner(cardJson())
+        m.certificatePicked(h.gallery("%PDF".toByteArray()), pdf = true)
+        assertTrue("the preparation reached the PDF page", inRender.await(15, TimeUnit.SECONDS))
+        m.certificateCancel()
+        release.countDown()
+        assertTrue(rendered.await(15, TimeUnit.SECONDS))
+        Thread.sleep(500)
+        waitFor(what = "the cancelled preparation to clean up") { h.leftovers().isEmpty() }
+        assertNull(m.state.value.certificateDraft)
     }
 
     @Test fun `closing the editor deletes a prepared certificate`() {

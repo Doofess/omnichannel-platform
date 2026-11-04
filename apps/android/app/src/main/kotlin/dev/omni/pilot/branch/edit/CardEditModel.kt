@@ -36,13 +36,16 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One network's address in the form; [invalid] marks a row the check or the server refused, until it is edited. */
 data class LinkDraft(val platform: SocialPlatformInput, val url: String, val invalid: Boolean = false)
@@ -604,40 +607,48 @@ class CardEditModel(
 
     private suspend fun prepareCertificate(uri: Uri, pdf: Boolean) {
         var staged: File? = null
+        var ready: PreparedCertificate? = null
+        var accepted = false
         try {
-            val copy = prep.stage(uri)
+            // Each step runs to its end even when the job is cancelled meanwhile (a cancelled withContext drops a finished
+            // result on return), so what it made is always in a variable the finally below can delete.
+            val copy = withContext(NonCancellable) { prep.stage(uri) }
             discardPick(uri)
+            if (copy is Prep.Ok) staged = copy.value
+            currentCoroutineContext().ensureActive()
             val file = when (copy) {
                 // A PDF that cannot even be copied is "the PDF", not "the picture".
                 is Prep.Failed -> return fail(if (pdf && copy.reason == PrepFailure.Unreadable) PrepFailure.PdfUnreadable else copy.reason)
                 is Prep.Ok -> copy.value
             }
-            staged = file
             val fileUri = Uri.fromFile(file)
-            val ready = when (val made = if (pdf) prep.certificatePdf(fileUri) else prep.certificateImage(fileUri)) {
+            val made = withContext(NonCancellable) { if (pdf) prep.certificatePdf(fileUri) else prep.certificateImage(fileUri) }
+            if (made is Prep.Ok) ready = made.value
+            currentCoroutineContext().ensureActive()
+            val done = when (made) {
                 is Prep.Failed -> return fail(made.reason)
                 is Prep.Ok -> made.value
             }
-            val thumb = prep.thumbnail(ready.preview, THUMB_PX)
+            val thumb = withContext(NonCancellable) { prep.thumbnail(done.preview, THUMB_PX) }
             val old = AtomicReference<CertificateDraft?>(null)
             val live = currentCoroutineContext().isActive
-            val accepted = synchronized(lock) {
+            accepted = synchronized(lock) {
                 if (closed || !live) {
                     false
                 } else {
                     _state.update { s ->
                         old.set(s.certificateDraft)
-                        s.copy(certificateDraft = CertificateDraft(s.certificateDraft?.title.orEmpty(), ready, thumb), preparing = false)
+                        s.copy(certificateDraft = CertificateDraft(s.certificateDraft?.title.orEmpty(), done, thumb), preparing = false)
                     }
                     true
                 }
             }
-            if (!accepted) discardCertificate(ready)
             old.get()?.prepared?.let { discardCertificate(it) }
             certWrite.inputsChanged()
         } finally {
             discardPick(uri)
             staged?.delete()
+            if (!accepted) ready?.let { discardCertificate(it) }
         }
     }
 

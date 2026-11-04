@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -331,6 +332,30 @@ class AppRootTest {
         rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
         rule.onNodeWithTag("tab-branch").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
+    }
+
+    @Test fun `after the app was recreated, the add-certificate page rebuilds the editor it adds into instead of showing nothing`() {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("trainer", "consultant")).replace("\"staff_roles\"", "\"staff_id\":\"s1\",\"staff_roles\"")))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
+        fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.gate.refreshMe() }
+        val tester = StateRestorationTester(rule)
+        tester.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        tap("card-edit")
+        rule.waitUntil(5_000) { rule.onAllTags("cert-add") }
+        tap("cert-add")
+        rule.waitUntil(5_000) { rule.onAllTags("cert-add-screen") }
+        // The process died: every retained model is gone, and only the page on top is composed again.
+        s.release(s.retainedKeys())
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllTags("cert-add-screen") }
     }
 }
 
