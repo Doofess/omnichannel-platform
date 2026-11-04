@@ -490,8 +490,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 17733,
-      "sha256": "2477d5db7183174ebd7347b4d136df007009b3b1e0475de60a986a71fb9cf9f4"
+      "bytes": 18639,
+      "sha256": "df2c8d87e8672e2d2cd174dd5fc5dc92ff597c4c5aea7c827eb2f05d09978416"
     },
     {
       "path": "docs/COSTS.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 274123,
-      "sha256": "f1779851dbc6043b28de491e20dedac5734904a028aa82495f622bfdd6bdcb17"
+      "bytes": 275250,
+      "sha256": "36b2eeef7ea7e9e0197ff23d43515f33d100a8d5ac7f7b12fd2206b898bcff73"
     },
     {
       "path": "FILE_MANIFEST.json",

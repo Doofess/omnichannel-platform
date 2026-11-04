@@ -7,7 +7,7 @@ This project's plugins are switched on in `.claude/settings.json`; the user leve
 - **LSP**: `.kt` (kotlin-lsp), `.ts`/`.tsx`/`.mjs` (ts-native-lsp, the repo's TypeScript 7) and `.sql` (pg-lsp, against the local stack). Prefer goToDefinition, findReferences, hover and workspaceSymbol to grep for code navigation. Read the diagnostics reported after an edit. Avoid documentSymbol on very large files such as `packages/api-contract/src/openapi/manifest.ts`.
 - **security-guidance**: a passive hook on edits. When it warns, deal with the warning (injection, unsafe eval, secrets, unsafe deserialization) or say in the reply why it does not apply; never silently dismiss it.
 
-Not switched on, by usage (2026-11-04):
+Not switched on, by usage (2026-11-04). The user level (claude-setup) enables only superpowers and remember, so a plugin missing from `.claude/settings.json` is off here:
 - the Playwright MCP: the desktop end-to-end tests use `@playwright/test` (`apps/desktop/e2e`), and the API host has no UI;
 - dbhub: read the local database with `psql` or the pg-lsp hover;
 - chrome-devtools, hookify, mattpocock-skills.

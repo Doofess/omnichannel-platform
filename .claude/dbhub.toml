@@ -1,3 +1,5 @@
+# Used by Codex's local dbhub MCP (.codex/config.toml, untracked). Claude stopped running dbhub on 2026-11-04
+# (.mcp.json removed); keep this file while Codex uses it.
 # DBHub 1.5.0 config for the local Supabase database only (CLI default credentials, not secrets).
 # DBHub 1.5.0 has no --readonly flag; read-only is set per tool here.
 # The DSN also makes Postgres refuse writes in the session (second lock).

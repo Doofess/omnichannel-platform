@@ -1874,7 +1874,12 @@ Purpose: the user wants plugins, MCP servers, LSPs, hooks and skills switched on
 - user answers of 2026-11-04: "Workflow core only" at user level, claude-setup as the marketplace, omnichannel-platform first; keep frontend-design, context7, Playwright and security-guidance, "make sure that the options i picked are actually used"; remove dbhub, chrome-devtools, mattpocock-skills and hookify; "if a tool isn't used anywhere, remove it entirely";
 - Claude's ruling: Playwright is not switched on here. Its only real call in this project was a one-off pdf.js check in the retired Expo app; the API host has no UI; and the desktop end-to-end tests use `@playwright/test` without the MCP. Cost if wrong: one line in `enabledPlugins`.
 
-**Verification commands and observed results:** run after the user-level change (plan Task 4), recorded in the next entry.
+**Verification commands and observed results:**
+- `.claude/settings.json` parses, and the commit's pre-commit hook passed;
+- the LSP tool in this session: a hover in `packages/booking-domain/src/overlap.ts` answers from ts-native-lsp (`namespace Temporal`), and a hover on `app.outbox_events` in `supabase/migrations/20261103000200_couple_requests_closed.sql` answers from pg-lsp with the live local table's columns;
+- `claude plugin list --json`: kotlin-lsp, frontend-design, context7 and security-guidance are enabled at project scope here;
+- until plan Task 4 trims the user level, `~/.claude/settings.json` still enables typescript-lsp, pyright-lsp, rust-analyzer-lsp, playwright, chrome-devtools-mcp, hookify, mattpocock-skills, good-css, modern-web-guidance, mcp-server-dev and the anthropic-plugin-directory copies of superpowers, frontend-design, context7 and playwright, so a new session here loads them too. Task 4 removes them and checks the effective set in a fresh session; that result goes in the next entry;
+- `/code-review` of the branch flagged stale wording in `.claude/rules/environment.md` and `docs/COLLABORATION.md`, the unexplained `.claude/dbhub.toml` and the missing verification. All four are fixed in the follow-up commit.
 
 **Open questions:** none.
 
