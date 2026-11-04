@@ -169,7 +169,7 @@ class BranchInfoEditModel(
         try {
             val info = api.publicBranch(acting.branchId)
             // Under the picker's lock, so a pick cannot be held after the replay below has already looked for it.
-            synchronized(picker.lock) { _state.update { s -> if (s.info == null) fresh(s, info) else rebase(s, info) } }
+            synchronized(picker.lock) { _state.update { s -> if (s.info == null) fresh(s, info) else rebase(s, info, reload = true) } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -196,8 +196,11 @@ class BranchInfoEditModel(
      * 12) and takes every other field from the newer one, so a Save never sends the other side's fields back with their old
      * values. A prepared background and the error text stay.
      */
-    private fun rebase(s: BranchInfoEditState, info: BranchInfo): BranchInfoEditState {
-        val old = s.info ?: return fresh(s, info)
+    private fun rebase(s: BranchInfoEditState, newer: BranchInfo, reload: Boolean = false): BranchInfoEditState {
+        val old = s.info ?: return fresh(s, newer)
+        // A reload (not the answer to a conflict) under the user's changes keeps the version they started from, so the next
+        // Save meets VERSION_CONFLICT if someone saved meanwhile instead of overwriting it silently (ruling 12).
+        val info = if (reload && s.hasChanges()) newer.copy(version = old.version) else newer
         val d = s.draft
         val fresher = draftOf(info)
         fun phone(which: BranchPhone) = if (phoneUnchanged(d.phone(which), old.phone(which))) fresher.phone(which) else d.phone(which)

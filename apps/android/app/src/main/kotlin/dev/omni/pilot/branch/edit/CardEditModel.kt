@@ -230,7 +230,7 @@ class CardEditModel(
     suspend fun load() {
         try {
             val card = api.card(acting.branchId, staffId, acting.role)
-            _state.update { s -> if (s.card == null) fresh(s, card) else rebase(s, card) }
+            _state.update { s -> if (s.card == null) fresh(s, card) else rebase(s, card, reload = true) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -277,10 +277,13 @@ class CardEditModel(
      * and every other field, link row included, follows the newer card, so a Save never sends the other side's fields back
      * with their old values. Prepared pictures and the reason stay.
      */
-    private fun rebase(s: CardEditState, card: StaffCard): CardEditState {
-        val old = s.card ?: return fresh(s, card)
+    private fun rebase(s: CardEditState, newer: StaffCard, reload: Boolean = false): CardEditState {
+        val old = s.card ?: return fresh(s, newer)
         val d = s.draft
         val c = changesOf(s)
+        // A reload (not the answer to a conflict or to a write) under the user's changes keeps the version they started from,
+        // so the next Save meets VERSION_CONFLICT if someone saved meanwhile instead of overwriting it silently (ruling 12).
+        val card = if (reload && c.any) newer.copy(version = old.version) else newer
         fun linkOf(from: StaffCard, p: SocialPlatformInput) = from.social_links.firstOrNull { it.platform.value == p.name }?.url.orEmpty()
         return s.copy(
             card = card,

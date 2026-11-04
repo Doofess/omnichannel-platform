@@ -171,6 +171,35 @@ class BranchInfoEditModelTest {
         assertTrue(m.state.value.done)
     }
 
+    @Test fun `a reload under a change keeps the old version so the save meets the conflict, then sends the new one`() {
+        val m = kit.loadedInfo(info(version = 3))
+        h.fake.on("GET", READ, answer(info(version = 4, addressEn = "Newer St")))
+        h.fake.on("PUT", INFO, Answer.problem(409, "VERSION_CONFLICT"), answer(info(version = 5)))
+        m.setAddressHe("Mine He")
+        runBlocking { m.load() }
+        assertEquals("the untouched field follows the newer branch", "Newer St", m.state.value.draft.addressEn)
+        assertEquals(3, m.state.value.info!!.version)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(3), body(put[0])["expected_version"])
+        waitFor(what = "the conflict read") { m.state.value.info?.version == 4 }
+        assertEquals("VERSION_CONFLICT", m.state.value.error)
+        assertEquals("Mine He", m.state.value.draft.addressHe)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(4), body(put.last())["expected_version"])
+        assertTrue(m.state.value.done)
+    }
+
+    @Test fun `a reload with no change takes the newer version`() {
+        val m = kit.loadedInfo(info(version = 3))
+        h.fake.on("GET", READ, answer(info(version = 4, addressEn = "Newer St")))
+        h.fake.on("PUT", INFO, answer(info(version = 5)))
+        runBlocking { m.load() }
+        assertEquals(4, m.state.value.info!!.version)
+        m.setAddressHe("Mine He")
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(4), body(put.single())["expected_version"])
+    }
+
     @Test fun `an upload failure then a retry reserves again for the failed file only`() {
         val m = kit.loadedInfo()
         h.fake.on("PUT", INFO, answer(info(version = 2)))

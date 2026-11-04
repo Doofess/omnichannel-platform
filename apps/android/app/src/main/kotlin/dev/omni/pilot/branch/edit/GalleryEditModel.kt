@@ -137,7 +137,7 @@ class GalleryEditModel(
     suspend fun load() {
         try {
             val info = api.publicBranch(acting.branchId)
-            synchronized(picker.lock) { _state.update { s -> if (s.info == null) fresh(s, info) else rebase(s, info) } }
+            synchronized(picker.lock) { _state.update { s -> if (s.info == null) fresh(s, info) else rebase(s, info, reload = true) } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -154,16 +154,25 @@ class GalleryEditModel(
 
     /**
      * The newer [info] replaces the old one. The list is one field: when the user changed it (against the old branch) it stays
-     * whole, with the stored pictures' signed links refreshed; otherwise it follows the newer branch.
+     * whole, with the stored pictures' signed links refreshed; otherwise it follows the newer branch. After a conflict a stored
+     * picture the newer branch no longer has is dropped (another manager removed it and its link cannot be refreshed); a new one
+     * stays. A [reload] under the user's changes keeps the version the list started from, so the next Save meets
+     * `VERSION_CONFLICT` instead of overwriting the other manager's save silently (ruling 12); it keeps such a picture until then.
      */
-    private fun rebase(s: GalleryEditState, info: BranchInfo): GalleryEditState {
-        val old = s.info ?: return fresh(s, info)
+    private fun rebase(s: GalleryEditState, newer: BranchInfo, reload: Boolean = false): GalleryEditState {
+        val old = s.info ?: return fresh(s, newer)
         val changed = s.items.map { it.key } != storedKeys(old)
+        val info = if (reload && changed) newer.copy(version = old.version) else newer
         val refs = info.gallery.associateBy { it.media_id }
         val items = if (!changed) {
             existing(info)
         } else {
-            s.items.map { item -> if (item is GalleryItem.Existing) refs[item.key]?.let { GalleryItem.Existing(it) } ?: item else item }
+            s.items.mapNotNull { item ->
+                when {
+                    item !is GalleryItem.Existing -> item
+                    else -> refs[item.key]?.let { GalleryItem.Existing(it) } ?: item.takeIf { reload }
+                }
+            }
         }
         return s.copy(info = info, mediaLocked = info.media_complete == false, items = items)
     }

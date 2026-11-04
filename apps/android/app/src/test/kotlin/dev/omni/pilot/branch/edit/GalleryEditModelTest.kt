@@ -195,6 +195,64 @@ class GalleryEditModelTest {
         assertTrue(m.state.value.done)
     }
 
+    @Test fun `a reload under a change keeps the old version and the list, then the conflict path takes the new one`() {
+        val m = kit.loadedGallery(info(version = 3))
+        h.fake.on("GET", READ, answer(info(version = 4, gallery = listOf("e1", "e2", "e3"))))
+        h.fake.on("PUT", GALLERY, Answer.problem(409, "VERSION_CONFLICT"), answer(info(version = 5)))
+        m.moveLater(0)
+        runBlocking { m.load() }
+        assertEquals(listOf("e2", "e1"), ids(m))
+        assertEquals(3, m.state.value.info!!.version)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(3), body(put[0])["expected_version"])
+        waitFor(what = "the conflict read") { m.state.value.info?.version == 4 }
+        assertEquals("VERSION_CONFLICT", m.state.value.error)
+        assertEquals(listOf("e2", "e1"), ids(m))
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(4), body(put.last())["expected_version"])
+        assertTrue(m.state.value.done)
+    }
+
+    @Test fun `a reload under a change refreshes the stored pictures signed links`() {
+        val m = kit.loadedGallery(info(version = 3))
+        val newer = info(version = 4, gallery = listOf("e1", "e2", "e3"))
+        h.fake.on("GET", READ, answer(newer.copy(gallery = newer.gallery.map { it.copy(url = it.url + "?fresh") })))
+        m.moveLater(0)
+        runBlocking { m.load() }
+        val urls = m.state.value.items.map { (it as GalleryItem.Existing).ref.url }
+        assertEquals(listOf("https://x.test/e2?fresh", "https://x.test/e1?fresh"), urls)
+    }
+
+    @Test fun `a reload with no change takes the newer version`() {
+        val m = kit.loadedGallery(info(version = 3))
+        h.fake.on("GET", READ, answer(info(version = 4, gallery = listOf("e1", "e2", "e3"))))
+        h.fake.on("PUT", GALLERY, answer(info(version = 5)))
+        runBlocking { m.load() }
+        assertEquals(4, m.state.value.info!!.version)
+        m.moveLater(0)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(4), body(put.single())["expected_version"])
+    }
+
+    @Test fun `the conflict rebase drops a stored picture the newer branch lacks and keeps a new one`() {
+        val m = kit.loadedGallery(info(version = 3))
+        h.fake.on("GET", READ, answer(info(version = 4, gallery = listOf("e1"))))
+        h.fake.on("PUT", GALLERY, Answer.problem(409, "VERSION_CONFLICT"), answer(info(version = 5)))
+        h.okPut()
+        m.pickAndKeep(h.gallery())
+        m.saveAndWait()
+        waitFor(what = "the conflict read") { m.state.value.info?.version == 4 }
+        assertEquals(listOf("e1", "new"), ids(m))
+    }
+
+    @Test fun `a reload under a change keeps a stored picture the newer branch lacks`() {
+        val m = kit.loadedGallery(info(version = 3))
+        h.fake.on("GET", READ, answer(info(version = 4, gallery = listOf("e1"))))
+        m.moveLater(0)
+        runBlocking { m.load() }
+        assertEquals(listOf("e2", "e1"), ids(m))
+    }
+
     @Test fun `a second read with no change by the user takes the newer list`() {
         val m = kit.loadedGallery()
         h.fake.on("GET", READ, answer(info(version = 2, gallery = listOf("e1", "e2", "e3"))))

@@ -236,7 +236,40 @@ class CardEditModelTest {
         m.saveAndWait()
         val sent = body(patch.single())
         assertEquals(setOf("phone_visible", "expected_version"), sent.keys)
-        assertEquals(JsonPrimitive(4), sent["expected_version"])
+        assertEquals("a reload under the user's change keeps the version the change started from", JsonPrimitive(3), sent["expected_version"])
+    }
+
+    @Test fun `a reload under a change keeps the old version so the save meets the conflict, then sends the new one`() {
+        h.fake.on(
+            "GET", cardPath(),
+            cardAnswer(cardJson(version = 3)),
+            cardAnswer(cardJson(version = 4, links = listOf("instagram" to "https://instagram.com/noa"))),
+        )
+        val m = h.model(h.acting(ActingRole.trainer, "s1")).also { runBlocking { it.load() } }
+        h.fake.on("PATCH", cardPath(), Answer.problem(409, "VERSION_CONFLICT"), cardAnswer(cardJson(version = 5)))
+        m.setBio("Mine")
+        runBlocking { m.load() }
+        assertEquals("the untouched link follows the newer card", "https://instagram.com/noa", m.state.value.draft.links.first { it.platform == SocialPlatformInput.instagram }.url)
+        assertEquals(3, m.state.value.card!!.version)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(3), body(patch[0])["expected_version"])
+        waitFor(what = "the conflict read") { m.state.value.card?.version == 4 }
+        assertEquals("VERSION_CONFLICT", m.state.value.error)
+        assertEquals("Mine", m.state.value.draft.bio)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(4), body(patch.last())["expected_version"])
+        assertTrue(m.state.value.done)
+    }
+
+    @Test fun `a reload with no change takes the newer version`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson(version = 3)), cardAnswer(cardJson(version = 4, bio = "Owner new")))
+        val m = h.model(h.acting(ActingRole.trainer, "s1")).also { runBlocking { it.load() } }
+        h.fake.on("PATCH", cardPath(), cardAnswer(cardJson(version = 5)))
+        runBlocking { m.load() }
+        assertEquals(4, m.state.value.card!!.version)
+        m.setBio("Mine")
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(4), body(patch.single())["expected_version"])
     }
 
     @Test fun `after a conflict the retry sends only what the user changed, not the other side's fields back`() {
