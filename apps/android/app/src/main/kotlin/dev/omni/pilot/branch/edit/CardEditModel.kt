@@ -532,7 +532,8 @@ class CardEditModel(
     private fun startCert(build: (StaffCard, String?) -> CertOp?) {
         val s = _state.value
         val card = s.card ?: return
-        if (s.working || s.preparing || s.cropping != null || s.viewer == CardViewer.Other) return
+        // Ruling 2: a role that may not upload (a receptionist owner) has the note instead of every certificate control.
+        if (s.working || s.preparing || s.cropping != null || s.viewer == CardViewer.Other || !s.mayUpload) return
         val manager = s.viewer == CardViewer.Manager
         val reason = s.draft.reason.trim()
         if (manager && reason.isEmpty()) {

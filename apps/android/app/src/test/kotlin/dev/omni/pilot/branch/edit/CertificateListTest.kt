@@ -151,10 +151,11 @@ class CertificateListTest {
         assertTrue(exists("cert-k12"))
     }
 
-    @Test fun `a receptionist owner sees the certificates but no Add`() {
+    @Test fun `a receptionist owner sees the certificates but no control to change them (ruling 2)`() {
         show(ActingRole.receptionist)
         assertTrue(exists("cert-c1"))
         assertFalse(exists("cert-add"))
+        for (tag in listOf("cert-up-c1", "cert-down-c1", "cert-rename-c1", "cert-remove-c1")) assertFalse(tag, exists(tag))
     }
 
     @Test fun `with media_complete false there is no Add`() {

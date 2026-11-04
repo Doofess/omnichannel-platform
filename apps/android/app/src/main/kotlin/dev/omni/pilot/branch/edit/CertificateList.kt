@@ -65,6 +65,7 @@ fun CertificateList(model: CardEditModel, state: CardEditState, card: StaffCard,
                 cert = cert,
                 canUp = i > 0,
                 canDown = i < items.lastIndex,
+                editable = state.mayUpload,
                 enabled = idle,
                 onUp = { model.moveCertificate(cert.id, up = true) },
                 onDown = { model.moveCertificate(cert.id, up = false) },
@@ -96,6 +97,8 @@ private fun CertificateRow(
     cert: Certificate,
     canUp: Boolean,
     canDown: Boolean,
+    /** False for a role that may not upload (ruling 2): the row shows the certificate only, under the note. */
+    editable: Boolean,
     enabled: Boolean,
     onUp: () -> Unit,
     onDown: () -> Unit,
@@ -117,14 +120,16 @@ private fun CertificateRow(
                 )
                 Text(cert.title, color = c.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
-            // The two moves follow the list order, not the screen direction.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OmniButton(str(K.CERTIFICATE_MOVE_UP), onClick = onUp, variant = ButtonVariant.Quiet, enabled = enabled && canUp, modifier = Modifier.weight(1f).testTag("cert-up-${cert.id}"))
-                OmniButton(str(K.CERTIFICATE_MOVE_DOWN), onClick = onDown, variant = ButtonVariant.Quiet, enabled = enabled && canDown, modifier = Modifier.weight(1f).testTag("cert-down-${cert.id}"))
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OmniButton(str(K.CERTIFICATE_RENAME), onClick = onRename, variant = ButtonVariant.Secondary, enabled = enabled, modifier = Modifier.weight(1f).testTag("cert-rename-${cert.id}"))
-                OmniButton(str(K.CERTIFICATE_REMOVE), onClick = onRemove, variant = ButtonVariant.Secondary, enabled = enabled, modifier = Modifier.weight(1f).testTag("cert-remove-${cert.id}"))
+            if (editable) {
+                // The two moves follow the list order, not the screen direction.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OmniButton(str(K.CERTIFICATE_MOVE_UP), onClick = onUp, variant = ButtonVariant.Quiet, enabled = enabled && canUp, modifier = Modifier.weight(1f).testTag("cert-up-${cert.id}"))
+                    OmniButton(str(K.CERTIFICATE_MOVE_DOWN), onClick = onDown, variant = ButtonVariant.Quiet, enabled = enabled && canDown, modifier = Modifier.weight(1f).testTag("cert-down-${cert.id}"))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OmniButton(str(K.CERTIFICATE_RENAME), onClick = onRename, variant = ButtonVariant.Secondary, enabled = enabled, modifier = Modifier.weight(1f).testTag("cert-rename-${cert.id}"))
+                    OmniButton(str(K.CERTIFICATE_REMOVE), onClick = onRemove, variant = ButtonVariant.Secondary, enabled = enabled, modifier = Modifier.weight(1f).testTag("cert-remove-${cert.id}"))
+                }
             }
         }
     }

@@ -424,12 +424,19 @@ class CertificatesTest {
         assertTrue(h.leftovers().isEmpty())
     }
 
-    @Test fun `a receptionist owner can still rename`() {
+    @Test fun `a receptionist owner cannot rename, move or remove a certificate (ruling 2)`() {
         h.fake.on("GET", cardPath(), cardAnswer(three()))
         val r = h.model(h.acting(ActingRole.receptionist, "s1")).also { runBlocking { it.load() } }
         h.fake.on("PATCH", certPath("c2"), answerWith(cert("c1", 1, 5), cert("c2", 2, 8), cert("c3", 3, 9)))
+        h.fake.on("POST", certPath("c2", "/remove"), answerWith(cert("c1", 1, 5), cert("c3", 2, 10)))
         r.renameCertificate("c2", "New")
         r.idle()
-        assertEquals(1, h.fake.requestsTo("PATCH", certPath("c2")).size)
+        r.moveCertificate("c2", up = true)
+        r.idle()
+        r.removeCertificate("c2")
+        r.idle()
+        assertEquals(0, h.fake.requestsTo("PATCH", certPath("c2")).size)
+        assertEquals(0, h.fake.requestsTo("POST", certPath("c2", "/remove")).size)
+        assertFalse(r.state.value.certBusy)
     }
 }
