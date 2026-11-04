@@ -189,6 +189,20 @@ class BranchInfoEditModelTest {
         assertTrue(m.state.value.done)
     }
 
+    @Test fun `a prepared background keeps the old version through a locked read and the next complete one`() {
+        val m = kit.loadedInfo(info(version = 3))
+        h.fake.on("GET", READ, answer(info(version = 4, mediaComplete = false)), answer(info(version = 4)))
+        h.fake.on("PUT", INFO, Answer.problem(409, "VERSION_CONFLICT"))
+        h.okPut()
+        m.pickAndKeep(h.gallery())
+        runBlocking { m.load() }
+        assertTrue(m.state.value.mediaLocked)
+        runBlocking { m.load() }
+        assertEquals("the prepared background is still the user's change", 3, m.state.value.info!!.version)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(3), body(put[0])["expected_version"])
+    }
+
     @Test fun `a reload with no change takes the newer version`() {
         val m = kit.loadedInfo(info(version = 3))
         h.fake.on("GET", READ, answer(info(version = 4, addressEn = "Newer St")))

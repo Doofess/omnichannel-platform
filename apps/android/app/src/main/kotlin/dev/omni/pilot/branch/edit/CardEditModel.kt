@@ -283,7 +283,9 @@ class CardEditModel(
         val c = changesOf(s)
         // A reload (not the answer to a conflict or to a write) under the user's changes keeps the version they started from,
         // so the next Save meets VERSION_CONFLICT if someone saved meanwhile instead of overwriting it silently (ruling 12).
-        val card = if (reload && c.any) newer.copy(version = old.version) else newer
+        // A prepared picture counts even while the media lock hides it from Save: it is sent once a complete read lifts the lock.
+        val changed = c.any || d.photo != PictureSlot.Keep || d.background != PictureSlot.Keep
+        val card = if (reload && changed) newer.copy(version = old.version) else newer
         fun linkOf(from: StaffCard, p: SocialPlatformInput) = from.social_links.firstOrNull { it.platform.value == p.name }?.url.orEmpty()
         return s.copy(
             card = card,

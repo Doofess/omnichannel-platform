@@ -261,6 +261,25 @@ class CardEditModelTest {
         assertTrue(m.state.value.done)
     }
 
+    @Test fun `a prepared photo keeps the old version through a locked read and the next complete one`() {
+        h.fake.on(
+            "GET", cardPath(),
+            cardAnswer(cardJson(version = 3)),
+            cardAnswer(cardJson(version = 4, mediaComplete = false)),
+            cardAnswer(cardJson(version = 4)),
+        )
+        val m = h.model(h.acting(ActingRole.trainer, "s1")).also { runBlocking { it.load() } }
+        h.fake.on("PATCH", cardPath(), Answer.problem(409, "VERSION_CONFLICT"))
+        h.okPut()
+        m.pickAndKeep(SLOT_PHOTO, h.gallery())
+        runBlocking { m.load() }
+        assertTrue(m.state.value.mediaLocked)
+        runBlocking { m.load() }
+        assertEquals("the prepared photo is still the user's change", 3, m.state.value.card!!.version)
+        m.saveAndWait()
+        assertEquals(JsonPrimitive(3), body(patch[0])["expected_version"])
+    }
+
     @Test fun `a reload with no change takes the newer version`() {
         h.fake.on("GET", cardPath(), cardAnswer(cardJson(version = 3)), cardAnswer(cardJson(version = 4, bio = "Owner new")))
         val m = h.model(h.acting(ActingRole.trainer, "s1")).also { runBlocking { it.load() } }

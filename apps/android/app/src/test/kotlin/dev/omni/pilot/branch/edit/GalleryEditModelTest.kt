@@ -245,6 +245,36 @@ class GalleryEditModelTest {
         assertEquals(listOf("e1", "new"), ids(m))
     }
 
+    @Test fun `a conflict read that could not sign every picture keeps the stored pictures it left out`() {
+        val m = kit.loadedGallery(info(version = 3))
+        // media_complete false: the server leaves out the pictures it could not sign; they were not removed
+        h.fake.on("GET", READ, answer(info(version = 4, gallery = emptyList(), mediaComplete = false)))
+        h.fake.on("PUT", GALLERY, Answer.problem(409, "VERSION_CONFLICT"))
+        h.okPut()
+        m.pickAndKeep(h.gallery())
+        m.saveAndWait()
+        waitFor(what = "the conflict read") { m.state.value.info?.version == 4 }
+        assertEquals(listOf("e1", "e2", "new"), ids(m))
+        assertTrue(m.state.value.mediaLocked)
+    }
+
+    @Test fun `a complete reload of the version the draft holds drops a stored picture it no longer has`() {
+        val m = kit.loadedGallery(info(version = 3))
+        h.fake.on(
+            "GET", READ,
+            answer(info(version = 4, gallery = emptyList(), mediaComplete = false)),
+            answer(info(version = 4, gallery = listOf("e1"))),
+        )
+        h.fake.on("PUT", GALLERY, Answer.problem(409, "VERSION_CONFLICT"))
+        h.okPut()
+        m.pickAndKeep(h.gallery())
+        m.saveAndWait()
+        waitFor(what = "the conflict read") { m.state.value.info?.version == 4 }
+        runBlocking { m.load() }
+        assertEquals("version 4 already counts e2's removal, so the draft drops it", listOf("e1", "new"), ids(m))
+        assertEquals(4, m.state.value.info!!.version)
+    }
+
     @Test fun `a reload under a change keeps a stored picture the newer branch lacks`() {
         val m = kit.loadedGallery(info(version = 3))
         h.fake.on("GET", READ, answer(info(version = 4, gallery = listOf("e1"))))

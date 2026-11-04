@@ -199,8 +199,10 @@ class BranchInfoEditModel(
     private fun rebase(s: BranchInfoEditState, newer: BranchInfo, reload: Boolean = false): BranchInfoEditState {
         val old = s.info ?: return fresh(s, newer)
         // A reload (not the answer to a conflict) under the user's changes keeps the version they started from, so the next
-        // Save meets VERSION_CONFLICT if someone saved meanwhile instead of overwriting it silently (ruling 12).
-        val info = if (reload && s.hasChanges()) newer.copy(version = old.version) else newer
+        // Save meets VERSION_CONFLICT if someone saved meanwhile instead of overwriting it silently (ruling 12). A prepared
+        // background counts even while the media lock hides it from Save: it is sent once a complete read lifts the lock.
+        val changed = s.hasChanges() || s.draft.background != PictureSlot.Keep
+        val info = if (reload && changed) newer.copy(version = old.version) else newer
         val d = s.draft
         val fresher = draftOf(info)
         fun phone(which: BranchPhone) = if (phoneUnchanged(d.phone(which), old.phone(which))) fresher.phone(which) else d.phone(which)

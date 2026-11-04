@@ -155,22 +155,27 @@ class GalleryEditModel(
     /**
      * The newer [info] replaces the old one. The list is one field: when the user changed it (against the old branch) it stays
      * whole, with the stored pictures' signed links refreshed; otherwise it follows the newer branch. After a conflict a stored
-     * picture the newer branch no longer has is dropped (another manager removed it and its link cannot be refreshed); a new one
-     * stays. A [reload] under the user's changes keeps the version the list started from, so the next Save meets
-     * `VERSION_CONFLICT` instead of overwriting the other manager's save silently (ruling 12); it keeps such a picture until then.
+     * picture the newer branch no longer has is dropped (another manager removed it and its link cannot be refreshed), unless
+     * that branch could not sign every picture; a new one stays. A [reload] under the user's changes keeps the version the list
+     * started from, so the next Save meets `VERSION_CONFLICT` instead of overwriting the other manager's save silently (ruling
+     * 12); it keeps such a picture until then.
      */
     private fun rebase(s: GalleryEditState, newer: BranchInfo, reload: Boolean = false): GalleryEditState {
         val old = s.info ?: return fresh(s, newer)
         val changed = s.items.map { it.key } != storedKeys(old)
         val info = if (reload && changed) newer.copy(version = old.version) else newer
         val refs = info.gallery.associateBy { it.media_id }
+        // A stored picture the newer branch lacks was removed only if the newer branch signed every picture (media_complete
+        // false leaves out the ones it could not sign), and the draft takes that branch's version: after a conflict, or on a
+        // reload of the version it already holds. A reload of a newer version keeps it until the Save meets the conflict.
+        val dropMissing = newer.media_complete != false && (!reload || newer.version == old.version)
         val items = if (!changed) {
             existing(info)
         } else {
             s.items.mapNotNull { item ->
                 when {
                     item !is GalleryItem.Existing -> item
-                    else -> refs[item.key]?.let { GalleryItem.Existing(it) } ?: item.takeIf { reload }
+                    else -> refs[item.key]?.let { GalleryItem.Existing(it) } ?: item.takeUnless { dropMissing }
                 }
             }
         }
