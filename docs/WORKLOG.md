@@ -1886,3 +1886,36 @@ Purpose: the user wants plugins, MCP servers, LSPs, hooks and skills switched on
 **Next action:** plan Task 4 on this PC after plan 37's workflow ends, then a restart of Claude Code.
 
 **Commit or PR / uncommitted work:** `chore/project-level-claude`, PR with auto-merge.
+
+## 2026-11-04 — Claude — project-level setup applied and verified
+
+Date/time and timezone: 2026-11-04 about 10:20, Asia/Jerusalem.
+Agent: Claude.
+Task / branch: Task 4 of claude-setup's plan `docs/superpowers/plans/2026-11-04-project-level-setup.md` (apply on this PC); `chore/project-level-verified`.
+Purpose: the verification the previous entry promised.
+
+**Changed files:**
+- in this repo: this entry only;
+- claude-setup PRs:
+  - #59: the repo becomes a marketplace, the user level holds only the workflow core, and unused plugins and skills are retired;
+  - #60: the photo-edit venv moves to `~/.claude/photo-edit/.venv`;
+  - #61: the global TypeScript server is retired through `npm.cmd`;
+- `install.ps1` ran twice on this PC.
+
+**Decisions and their source/status:** none new; see the previous entry.
+
+**Verification commands and observed results:**
+- **claude-setup suite on `main`:** 354 tests ran, with one failure (`MergeParityTest`, failing before this change) and 6 skipped. Ruff is clean, and `claude plugin validate .` passes with one warning, the README install hint.
+- **First `install.ps1` run:** it uninstalled 23 retired plugins, among them typescript-lsp, pyright-lsp, rust-analyzer-lsp, chrome-devtools-mcp, hookify, mcp-server-dev and the anthropic-plugin-directory copies of superpowers, frontend-design, context7 and playwright. It also removed the skills underwater-photoshop and find-skills.
+- **Second run, after #61:** it removed the global typescript-language-server and typescript 6.0.3; `npm ls -g` lists neither.
+- **Enabled plugins:**
+  - `~/.claude/settings.json` enables only superpowers and remember;
+  - `claude plugin list --json` in `C:/dev/marshell` shows superpowers, remember and the session-cards mod;
+  - here it also shows kotlin-lsp, frontend-design, context7 and security-guidance. ts-native-lsp and pg-lsp load from the omni-local directory marketplace, which the list does not show.
+- **A fresh headless session here:** the only MCP server is context7 (no dbhub, chrome-devtools or Playwright), and the LSP tool is present. In marshell there is no LSP tool.
+
+**Open questions:** none. On the desktop PC, the photo project needs the README's "Project-level plugins" block and a new venv at `~/.claude/photo-edit/.venv`; that step is the user's.
+
+**Next action:** one restart of Claude Code here; plan 37 Task 8 continues on `feat/android-branch`.
+
+**Commit or PR / uncommitted work:** `chore/project-level-verified`, PR with auto-merge.
