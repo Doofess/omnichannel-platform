@@ -2089,7 +2089,7 @@ Purpose: the editors behind plan 37's read-only Branch tab (D338-D340, D342-D344
 - Strings: the nine keys in the table below; the generated `strings/Generated.kt`.
 - Docs: `docs/DECISIONS.md` (D342-D344 and "Plan 37b rulings" from Task 1; "Built in plan 37b" on D338-D340, D342 and D344; this entry's pointer), `docs/PERMISSIONS.md`, `docs/pilot/LAUNCH_READINESS.md` (the Maps key), the plan, the roles spec's plan row, `docs/FRONTEND_PLAN.md` (Native Android Branch editors section), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`, walkthrough screenshots in `docs/walkthroughs/plan37b/`.
 
-**Commits on `feat/android-branch-edit` since `d83be05` (before this docs commit):**
+**Commits on `feat/android-branch-edit` since `d83be05`:**
 - `6cf32fe` docs: plan 37b Android Branch editors, decisions D342-D344
 - `b912a83` feat(domain,api): cards.manage permission for card management (D335)
 - `c8fcf17` feat(contract,android): branch and card write operations for Android (D338)
@@ -2120,6 +2120,9 @@ Purpose: the editors behind plan 37's read-only Branch tab (D338-D340, D342-D344
 - `05a2f14` fix(android): coordinate patterns read ASCII digits only
 - `af69ebb` fix(android): a Hebrew error under a left-to-right field reads right to left
 - `10c5d39` fix(android): the label of a left-to-right field keeps the screen's direction
+- `dc1fc4a` docs: plan 37b Android Branch editors, gate results and handoff
+- `11d483b` fix(android): a certificate answer keeps the card version under the user's edits
+- this commit: the review results in this entry
 
 **Decisions and their source/status:** D338-D340 are the user's answers of 2026-11-04 (asked while planning plan 37); D342-D344 are the user's answers of 2026-11-04 while planning plan 37b. All are built here. The plan's rulings (DECISIONS.md "Plan 37b rulings") and the execution and review rulings below are Claude's, not user-confirmed.
 
@@ -2127,6 +2130,7 @@ Purpose: the editors behind plan 37's read-only Branch tab (D338-D340, D342-D344
 - Each task: its focused tests, then `bash scripts/android-gate.sh` by the controller after each Sonnet worker and after each review fix (Task 11 head `05a2f14`: android 1567; drift, Kotlin models, strings and calendar vectors ok).
 - Full gate before the walkthrough (`GATE_ANDROID=1 bash scripts/gate.sh` on `f7a6285`): typecheck ok; db 1190; api 1523 (6 skipped); domain 592; hooks 212; android 1562; desktop failed once on the first-run Electron download in this new worktree (`idle.test.ts`: "Electron failed to install correctly"), then passed alone: 64 files, 739 tests.
 - After each walkthrough fix (`bash scripts/android-gate.sh`, exit 0): android 1570 on `af69ebb` and 1571 on `10c5d39`; drift, Kotlin models, strings and calendar vectors ok.
+- After the review fix (`bash scripts/android-gate.sh`, exit 0, on `11d483b`): android 1573 (drift, Kotlin models, strings and calendar vectors ok).
 
 **Emulator walkthrough** (`omni_pixel`, local stack and API with `VERIFY_MODE=dev`, the debug build with the Maps key through `op run`, Play services installed, `adb reverse` for 54321 and 8787; synthetic users `walk37-*@example.invalid` on a seeded branch; Hebrew light unless noted; screenshots in `docs/walkthroughs/plan37b/`):
 - Trainer (`t-*`, English `t-en-*`): camera photo with the square crop, a picked background with the 12:5 crop, bio and a website link, Save; a PDF and a photo certificate added, moved, renamed and removed with confirmation: all passed. Not seen: the saved toast (screenshot timing) and the uploading state (local uploads finish at once). The crop overlay leaves the tab bar visible (plan ruling 9: an overlay inside the editor screen).
@@ -2150,6 +2154,13 @@ Purpose: the editors behind plan 37's read-only Branch tab (D338-D340, D342-D344
 - Task 10 (`0b6c9fb`): Fixed: every broken gallery picture called `load()` unthrottled, so the branch was re-read in a loop; `onMediaExpired` now uses `ExpiryThrottle`. Opus's minor on a second `load()` overwriting another manager's gallery save was re-graded important and became Task 10b.
 - Task 10b (`c8dcc96`, `f150153`): Fixed: a conflict read that could not sign every picture dropped the stored pictures it left out, and a later Save deleted them; a picture is dropped only on a complete read of the version the draft takes. Fixed: a prepared picture was ignored while the editor was locked, so a later complete reload adopted the newer version and Save overwrote another manager's picture; it now counts in the branch info, card and gallery editors.
 - Task 11 (`f7a6285`, `05a2f14`): Fixed: a vertical drag on the map scrolled the page; page scroll is off while a finger is on the map. Fixed: three number patterns used `\d`, which Android reads as any Unicode digit, so pasted Arabic-Indic digits crashed the editor in `toDouble()`; they spell `[0-9]`.
+
+**Whole-branch review** (Opus, read-only, on `d83be05..dc1fc4a`; Codex read-only beside it), graded by effect, and the fix pass, test-first:
+- Opus: no Critical, Important or Minor findings; "ready to merge". It checked the five Review Focus areas end to end, the `cards.manage` grant and its branch scope, the migration and that no Maps key is committed.
+- Fixed (Codex, Important): a certificate write's answer replaced the card's version even under the user's unsaved card edits. A certificate write leaves the card version alone, so a newer version there is another manager's card save, and the next Save overwrote it without a conflict. The version the edit started from now stays, as on a reload (`11d483b`; `CertificatesTest` "a certificate answer carrying another manager's card save does not let the user's save overwrite it" red before the fix; the older test that expected the newer version was corrected).
+- Deferred (Codex, re-graded Minor): `ConfirmedWrite` mints a new idempotency key after a 5xx or `OPERATION_IN_PROGRESS`, while the server leaves those unpinned and renders a committed write again under the same key (`IdempotentCall` already reuses it). After a certificate add commits but its links cannot be signed (503), a retry meets `MEDIA_INVALID` and the add page keeps an error although the certificate exists; nothing is lost or duplicated, and Back shows it. The fix changes the shared component of issue #42 and goes in its own PR.
+- Deferred (Codex, Minor): the map stays interactive while a location Save is out, so a pin moved meanwhile is dropped when the earlier Save closes the screen.
+- Rulings on what Opus set aside: the marker state could snap back on a recomposition during a drag (none happens by reading; to check on a device once the key works); the branch-info read's `max-age=60` (no client cache, desktop parity); HEIC on Android 8 gives `media.unreadable` (a platform limit); a lost-answer remove followed by a Save restores the pin (the Save is the user's latest intent).
 
 **Execution rulings** (Claude's, from the plan's ledger):
 - Task 2: the worker rewrote `docs/PERMISSIONS.md` with CRLF; its LF bytes were restored before commit; client-core `staffPowers` is unchanged (it maps selected permissions, not every one).
@@ -2194,6 +2205,6 @@ Purpose: the editors behind plan 37's read-only Branch tab (D338-D340, D342-D344
 
 **Open questions:** the Maps key setup above (the user's Google Cloud console). UX questions, not defects: the visibility switch is on for "hidden" with the state word beside it, as the Windows checkbox; the team list has no hidden marker (plan 37 ruling). The Hebrew above awaits the user's review.
 
-**Next action:** open the PR from `feat/android-branch-edit` with these results and arm auto-merge (`gh pr merge --auto --merge`).
+**Next action:** open the PR from `feat/android-branch-edit` with these results and arm auto-merge (`gh pr merge --auto --merge`). Then a small PR for `ConfirmedWrite`'s 5xx key policy (the deferred review minor above), and the Maps key check on a device once the console setup is done.
 
 **Commit or PR / uncommitted work:** `feat/android-branch-edit`, PR with auto-merge.
