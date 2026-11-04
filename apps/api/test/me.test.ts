@@ -201,6 +201,18 @@ describe('GET /me', () => {
     }
   });
 
+  it('cards.manage is listed for a vice manager and not for a receptionist (plan 37b)', async () => {
+    const b = await seedBranch();
+    const vice = await seedStaffActor(b, 'vice_manager', { write: true });
+    const rec = await seedStaffActor(b, 'receptionist', { write: true });
+    const perms = async (a: Awaited<ReturnType<typeof seedStaffActor>>): Promise<string[]> => {
+      const rows = (await me(await actorToken(a)))['branches'] as { role_permissions: { permissions: string[] }[] }[];
+      return rows.flatMap((r) => r.role_permissions.flatMap((p) => p.permissions));
+    };
+    expect(await perms(vice)).toContain('cards.manage');
+    expect(await perms(rec)).not.toContain('cards.manage');
+  });
+
   it('every branch carries staff_step_up_required false for pre-plan-12 builds', async () => {
     const b = await seedBranch();
     const s = await seedStaffActor(b, 'manager', { write: true });

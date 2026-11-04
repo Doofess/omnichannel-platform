@@ -45,6 +45,7 @@ const MATRIX: [Permission, StaffRole[]][] = [
   ['availability.manage_any', MGR],
   ['standing.manage_any', MGR],
   ['branch.hours_and_info', MGR_NO_FITNESS],
+  ['cards.manage', MGR],
   ['catalog.manage', MGR_NO_FITNESS],
   ['import.approve', MGR_NO_FITNESS],
   ['staff.admin', MGR_NO_FITNESS],

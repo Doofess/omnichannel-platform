@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { MEDIA_CONTENT_TYPES, UploadBody } from '@omni/api-contract';
-import { DomainError, checkUploadRequest, type MediaPurpose, ROLE, isManagerFamily } from '@omni/booking-domain';
+import { DomainError, checkUploadRequest, type MediaPurpose, ROLE } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { jsonObject, parseBody } from '../http/body.js';
 import { runIdempotent } from '../ops/idempotency.js';
-import { hasPermission } from '../auth/permissions.js';
+import { hasPermission, mayManageCards } from '../auth/permissions.js';
 import type { ActingRole } from '../db/client.js';
 
 // Signed upload URLs for profile and branch-page files (plan 16, Task 3; D229, D230). The route only reserves the file: a
@@ -14,7 +14,7 @@ import type { ActingRole } from '../db/client.js';
 
 const BRANCH_PURPOSES: readonly MediaPurpose[] = ['branch_background', 'branch_gallery'];
 /** Card files are a trainer's or consultant's own, or a manager-family role's. */
-const mayUploadCardFile = (role: ActingRole): boolean => role === ROLE.trainer || role === ROLE.consultant || isManagerFamily(role);
+const mayUploadCardFile = (role: ActingRole): boolean => role === ROLE.trainer || role === ROLE.consultant || mayManageCards(role);
 
 export function mediaRoutes(deps: AppDeps): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();

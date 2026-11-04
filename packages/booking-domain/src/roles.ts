@@ -83,6 +83,7 @@ const GRANTS = {
   'availability.manage_any': FAMILY,
   'standing.manage_any': FAMILY,
   'branch.hours_and_info': FAMILY_NO_FITNESS,
+  'cards.manage': FAMILY,
   'catalog.manage': FAMILY_NO_FITNESS,
   'import.approve': FAMILY_NO_FITNESS,
   'staff.admin': FAMILY_NO_FITNESS,

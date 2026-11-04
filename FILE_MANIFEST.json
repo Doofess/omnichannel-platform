@@ -335,8 +335,8 @@
     },
     {
       "path": "apps/api/test/me.test.ts",
-      "bytes": 23605,
-      "sha256": "6d45328fabd22a7c2582a051e89f37592560abfbdd529702441a09ba4dba87f2"
+      "bytes": 26019,
+      "sha256": "c61ca5dfffd666e055217455f13fae915157088732e13409a02bfcea3e10d65a"
     },
     {
       "path": "apps/api/test/move.test.ts",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 29345,
-      "sha256": "e31d79c13ef35acae638adc3a1340839f9c1780a01710709637dead86dcd6ff3"
+      "bytes": 29837,
+      "sha256": "b86226b0a163a1b16e4703cd2271bd4142f0ec874889e008031c97b0bfbcaf78"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",

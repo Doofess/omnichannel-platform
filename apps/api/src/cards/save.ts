@@ -1,6 +1,7 @@
 import type { CardBody, VisibilityBody } from '@omni/api-contract';
-import { DomainError, type MediaPurpose, isManagerFamily } from '@omni/booking-domain';
+import { DomainError, type MediaPurpose } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
+import { mayManageCards } from '../auth/permissions.js';
 import type { ActorContext, Tx } from '../db/client.js';
 import { InvalidRequestError, VersionConflictError } from '../http/problem.js';
 import { attachMedia, retireMedia, verifyUpload } from '../media/uploads.js';
@@ -283,7 +284,7 @@ export async function setVisibility(
   body: VisibilityBody,
   operationId: string,
 ): Promise<CardData> {
-  if (!isManagerFamily(actor.role)) throw new DomainError('FORBIDDEN');
+  if (!mayManageCards(actor.role)) throw new DomainError('FORBIDDEN');
   const access = await authorize(tx, actor, staffId, body.reason);
   const card = await cardRow(tx, actor, staffId, true);
   if (card === null) throw new DomainError('NOT_FOUND');
