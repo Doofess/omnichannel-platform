@@ -656,6 +656,8 @@ class CardEditModel(
         var staged: File? = null
         var ready: PreparedCertificate? = null
         var accepted = false
+        // A failure is shown only after the finally below has deleted the copies, so whoever sees it finds nothing left.
+        var failure: PrepFailure? = null
         try {
             // Each step runs to its end even when the job is cancelled meanwhile (a cancelled withContext drops a finished
             // result on return), so what it made is always in a variable the finally below can delete.
@@ -664,8 +666,11 @@ class CardEditModel(
             if (copy is Prep.Ok) staged = copy.value
             currentCoroutineContext().ensureActive()
             val file = when (copy) {
-                // A PDF that cannot even be copied is "the PDF", not "the picture".
-                is Prep.Failed -> return fail(if (pdf && copy.reason == PrepFailure.Unreadable) PrepFailure.PdfUnreadable else copy.reason)
+                is Prep.Failed -> {
+                    // A PDF that cannot even be copied is "the PDF", not "the picture".
+                    failure = if (pdf && copy.reason == PrepFailure.Unreadable) PrepFailure.PdfUnreadable else copy.reason
+                    return
+                }
                 is Prep.Ok -> copy.value
             }
             val fileUri = Uri.fromFile(file)
@@ -673,7 +678,10 @@ class CardEditModel(
             if (made is Prep.Ok) ready = made.value
             currentCoroutineContext().ensureActive()
             val done = when (made) {
-                is Prep.Failed -> return fail(made.reason)
+                is Prep.Failed -> {
+                    failure = made.reason
+                    return
+                }
                 is Prep.Ok -> made.value
             }
             val thumb = withContext(NonCancellable) { prep.thumbnail(done.preview, THUMB_PX) }
@@ -696,6 +704,7 @@ class CardEditModel(
             discardPick(uri)
             staged?.delete()
             if (!accepted) ready?.let { discardCertificate(it) }
+            failure?.let { fail(it) }
         }
     }
 
