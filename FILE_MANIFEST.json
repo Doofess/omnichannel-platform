@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 193515,
-      "sha256": "42fc6e4002a6dfa51a525082f796b7feb7784fe9e3844661269df94fdf8e6eb0"
+      "bytes": 193647,
+      "sha256": "6693b9444e29dc789b52f75cca5052309acb0646f642df5445668eb4ef5736b3"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 55424,
-      "sha256": "88790780d19fc937b38cc1b79e8ada6ec3d3b93ddaeb42bb9d8e652179e64f52"
+      "bytes": 58100,
+      "sha256": "b7b08e1e7bfb1cfe8eaf0bad547ac710ef635e97d41aca1b8c0c229625fc6543"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 54768,
-      "sha256": "6f0c3ed04277eb75d80f1f7e836734e708799c1466c3aec4c508049d55c4959b"
+      "bytes": 55459,
+      "sha256": "d01c30d68c4bd308bf50527424e34086d360e10685e9811e482dc90942951ff6"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 282354,
-      "sha256": "11779621f70de483e007bdc6d7be257c52d0098ddd941c8392a3fd2ca07d46c1"
+      "bytes": 299287,
+      "sha256": "4d02883e806395fe043564b1b10f06610e0077ec4aead0b8da9379b85634c933"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1802,6 +1802,401 @@
       "path": "docs/superpowers/plans/2026-11-04-android-branch-tab.md",
       "bytes": 37422,
       "sha256": "c0052c40b78483bab579a241a7fe037847e73dbf4374374fb14b32cbce1a1b4b"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/01-branch-signedout-he-light.png",
+      "bytes": 55754,
+      "sha256": "166c1df9c9541f5cea8700a66bd7a878664a8189d2ec4c17f28d2b1e16de17e2"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/01-signin-he-dark.png",
+      "bytes": 21184,
+      "sha256": "77aa71178c20a2ddcce537136c4eb22660334e69928527621092313cfa16f9f8"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/02-branch-signedout-he-dark-top.png",
+      "bytes": 47695,
+      "sha256": "457eb7e7ebb2945bc01e5ec6d56a1dc1c1a534e552465c691de08b51431add04"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/02-signin-he-light.png",
+      "bytes": 15263,
+      "sha256": "43a32554eeb8bbca1b58099f23b9c539618fa55f6a0ca0cde5ab375678754ab4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/03-branch-signedout-he-dark-bottom.png",
+      "bytes": 61591,
+      "sha256": "ec7bc493afe8a8861fadf7448f4b62b0695cb8971399b0f6d9380ff2bd05d1c6"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/03-branch-signedout-he-light.png",
+      "bytes": 40946,
+      "sha256": "5245bdbeedc114f282abc03ea3e81860be28f0c515510e3a0d236b6fe0dbbfb2"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/04-branch-signedout-bottom-he-light.png",
+      "bytes": 56264,
+      "sha256": "d08763cdce261fa546affb240413c44e5063f425c45831d1f20e6d468beead6a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/04-crash-member-en-dark-note.png",
+      "bytes": 333405,
+      "sha256": "0781360ab2fb78c74fd28b36de1e5d1af5cd2744971464f7ce29c8fd81c772d9"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/05-dialler-he-light.png",
+      "bytes": 27214,
+      "sha256": "3dbd73b4d25bb8dacaac3b3a5c681b57365f3d755a519a2cf30bc26075ad7b82"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/06-crash-dialog-member-he-light.png",
+      "bytes": 118877,
+      "sha256": "9a2f58150b060b42513691f586fc44748564087b0faf18af8af8de88c062262c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-01-branch-member-top-he-light.png",
+      "bytes": 51948,
+      "sha256": "548596dc06cea2ed7c6016944dae555160cc16f2c2d1a672edf3ae895e693fd3"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-02-branch-member-mid-he-light.png",
+      "bytes": 46762,
+      "sha256": "b889c9b64165d322d92a11e28c22fc28d40355e9a7ba2b0de03ba3d4977311ff"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-03-branch-member-bottom-he-light.png",
+      "bytes": 45518,
+      "sha256": "a7a05bc15b2c431204fab964c1067c7c7a2d26f35afde33b5932ce3ba0440757"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-04-gallery-viewer-he-light.png",
+      "bytes": 21220,
+      "sha256": "43edf0d975678cca901e175719a00b245c905ec95fff9d0aa6c96e307d3e10d5"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-05-pinch1-he-light.png",
+      "bytes": 56450,
+      "sha256": "7aa6a1595608bd17b82e47e19d3595a0a8d5b0d7907ab5e314062e3f8abeddff"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-06-pinch-max-he-light.png",
+      "bytes": 56490,
+      "sha256": "2a702869505705d20705757d069de29ae2f00b2721b030736c3aaa3bd159975b"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-07-pinch-max2-he-light.png",
+      "bytes": 56490,
+      "sha256": "2a702869505705d20705757d069de29ae2f00b2721b030736c3aaa3bd159975b"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-08-zoomed-afterswipe-he-light.png",
+      "bytes": 42765,
+      "sha256": "7f259cf5f45c53541d7f6377f5dba285c23770de509cb5ed4db4d19648060655"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-09-zoomed-afterswipe2-he-light.png",
+      "bytes": 56327,
+      "sha256": "611dd2588e897771621dee2e3758c467ad439d9652fb9cb19b34f8b6308ca12e"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-10-pinchin-he-light.png",
+      "bytes": 21232,
+      "sha256": "296fb6a492c2159768a06912da299a68cf1233765b7de7bfbd8d4ead489f5434"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-11-gallery2-he-light.png",
+      "bytes": 20072,
+      "sha256": "76833ad62e57cea0450375eef30788a8080b3a75211625365ae8e07df7a328ef"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-12-trainer-card-top-he-light.png",
+      "bytes": 51094,
+      "sha256": "3cc3f853c00cb70a7458a7a94fb557fec88796acae2f65b3cab744e3cfdd11e3"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-13-trainer-card-bottom-he-light.png",
+      "bytes": 51359,
+      "sha256": "0f327c1f8a1b332f9c59bf6084be0950d5cf51143573a05fee999645d47e607b"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-14-dialler-trainer-he-light.png",
+      "bytes": 29716,
+      "sha256": "1b6aae077dd2b685d8aa027524531b82dbeaa84e468e34afd5822cfe2030d2cb"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-15-copy-he-light.png",
+      "bytes": 51403,
+      "sha256": "32c9a4bf04253f5411912cf14bde8ac9977121f120fbc0d644eb9b0693605ca8"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-16-cert-image-he-light.png",
+      "bytes": 25576,
+      "sha256": "7e8b9f3a5ede1a7fe14b288c80fe3b6dc69312ac4f4ca84bba6e69c4c865e8d1"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-17-pdf-loading-he-light.png",
+      "bytes": 36210,
+      "sha256": "f1c7f4283d8ae16898ca487805cba453d4f3702a9c85c496effffa5e44cb06cc"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-18-pdf-p1-he-light.png",
+      "bytes": 36210,
+      "sha256": "f1c7f4283d8ae16898ca487805cba453d4f3702a9c85c496effffa5e44cb06cc"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-19-pdf-p3-he-light.png",
+      "bytes": 37284,
+      "sha256": "74b034f879686d0d86c641c7eca90923452da95494be1ffcc59cd0c9969b99ed"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-20-pdf-400-he-light.png",
+      "bytes": 22028,
+      "sha256": "825110371c383b114ae992f2147d6a3d65959869b4030f9a5c1d6f5ff1fc0d94"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-21-pdf-pinch-he-light.png",
+      "bytes": 36732,
+      "sha256": "bf32d5703fb4494d5e03f1a0e4b52161361cb302d1c73fe49a2dda058c9562f1"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-22-pdf-pinch2-he-light.png",
+      "bytes": 36732,
+      "sha256": "bf32d5703fb4494d5e03f1a0e4b52161361cb302d1c73fe49a2dda058c9562f1"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-23-pdf-400-pan-he-light.png",
+      "bytes": 21992,
+      "sha256": "f97e73560899fb65ea90d4f0936b4eb0a6773fd57da1eba0bc3785e8cbd6c114"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-24-pdf-200-he-light.png",
+      "bytes": 37751,
+      "sha256": "cd80c238e924df25c4419663f25ebe3e02ed4493278590f219b01a75ddb44ba1"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-25-pdf-150-he-light.png",
+      "bytes": 42687,
+      "sha256": "51e436d685e7a3c9264c3cc90ef7a603443d238e345f40e7a86363060b8b8ac4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-26-avi-card-he-light.png",
+      "bytes": 17066,
+      "sha256": "c6ad45c4b7e0117e68e2990645af970ff631d4772c173201a14c4e376c92ec84"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-27-consultant-card-he-light.png",
+      "bytes": 20468,
+      "sha256": "afe4d3fb9ded87ff0e706de968afc21bce60c5126e3a8cedffe0b2cf8829aa01"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-28-trainer-own-card-certs-he-light.png",
+      "bytes": 52090,
+      "sha256": "8e00eb6b3fbe0aba355c283f8a0ca274bd4f0116db16c72e182fb6a0066730c4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-29-manager-card-certs-he-light.png",
+      "bytes": 51977,
+      "sha256": "c96338126383e9a29195f74a97f25a5341cd1d5a34e1c92f5c05bdda3abb3ff3"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-30-manager-card-top-he-light.png",
+      "bytes": 51154,
+      "sha256": "3df9a9c1ebd6d759bbb8558032469b1b7accc4ccf9280e360e3468626c9796fb"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2-31-certimg-zoom-he-light.png",
+      "bytes": 56114,
+      "sha256": "fcb38c8c95b2f56900bac422a3377963e3e010798e4ea1967620f0e58f7f35f0"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-01-branch-top-en-dark.png",
+      "bytes": 70020,
+      "sha256": "5a42a17a0cdb4a4fdb3048230bc195431e20a05876e065c9c1d384a7c3175e82"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-02-branch-mid-en-dark.png",
+      "bytes": 70612,
+      "sha256": "e095c8eb233710f2fdde35f4e8749f5f7a9581a8606c68a4cf7682c25a88ad2a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-03-gallery1-en-dark.png",
+      "bytes": 30489,
+      "sha256": "a8012dabce2d0f2ce3c17940e2e384a10ef471d58040ebd11e3acbb22077bbbd"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-04-gallery2-en-dark.png",
+      "bytes": 29437,
+      "sha256": "81fa5b7086bbf76981915d60852cfece3d5505376d429c4e3ce8a8c9b9569748"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-05-zoom1-en-dark.png",
+      "bytes": 62177,
+      "sha256": "1fdde40d5fe13650db4c59c6c40006c80e1e025ed8e938fc74dd84d3d7e458e5"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-06-zoomcap-en-dark.png",
+      "bytes": 62171,
+      "sha256": "745ab0e5acb658b83c0d446aecb7fdcf0e34ad45b2009ef8398ac51e9e22333a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-07-zoomcap2-en-dark.png",
+      "bytes": 62171,
+      "sha256": "745ab0e5acb658b83c0d446aecb7fdcf0e34ad45b2009ef8398ac51e9e22333a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-08-zoom-swiped-en-dark.png",
+      "bytes": 62106,
+      "sha256": "24216010f8d173bfe68aa9f2ff05dff36d9741a583b2492899535ae5192a9ce1"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-09-zoomout-en-dark.png",
+      "bytes": 30500,
+      "sha256": "f77e7d4b9e55bdca2c68798fbba676dcf02ea693c58e0eb9a91ce86f3e826414"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-10-trainer-card-top-en-dark.png",
+      "bytes": 63141,
+      "sha256": "8bb2e9cbdcd7927ebb49723b318b66602599e355412efda9dc4cd9046d61ff2e"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-11-trainer-card-bottom-en-dark.png",
+      "bytes": 65127,
+      "sha256": "c06dfdaa153c379890998fb90780d4b9b4850ebc120ffe379279c3be1766790b"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-12-certimg-en-dark.png",
+      "bytes": 34123,
+      "sha256": "47bed6868ce1553f9bf467cb46f7269279234fb620b4cffde400b346a95e9c04"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-13-pdf-p1-en-dark.png",
+      "bytes": 45856,
+      "sha256": "b11a670de764b6ae0e6d259330ff25961591bdd2a55b3649938ff4ae62e3aa67"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-14-pdf-zoommax-en-dark.png",
+      "bytes": 47478,
+      "sha256": "11110579b5f0fecb3c434c07733e86a3a213cf20e507bf243c252600873afb34"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-15-pdf-p2-en-dark.png",
+      "bytes": 46271,
+      "sha256": "58aa53484f6c86ea01590afbba26d2bd0fc598bc3ebd85d0f5ea92d8d106b36d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-16-avi-en-dark.png",
+      "bytes": 29377,
+      "sha256": "be6cc8821bc1a32cbeecc9b1eaef17edef7fa5f5d23c0de8decb85e8a64ed0cf"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-17-consultant-en-dark.png",
+      "bytes": 33676,
+      "sha256": "6e8a4d6bd1084013ec5b5b452a3c5099301898d6982caaf3e4c90a82e2f470c5"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-18-trainer-own-en-dark.png",
+      "bytes": 63529,
+      "sha256": "07f1127fdc78d96634f39e4bc84b006b135b42ea3140a642f40c07f9e38f6f3f"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-19-manager-trainer-card-en-dark.png",
+      "bytes": 63475,
+      "sha256": "d670ad26a63b3725c0c39ebaf0dcf6ad78e8662e28e08a27e57bb8405234aca2"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-20-mgr-certviewer-en-dark.png",
+      "bytes": 35117,
+      "sha256": "4c0a604f2db059555596f82966159e2766b0696fe06db6341eef076a0b005344"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r2b-21-mgr-certviewer-zoom-en-dark.png",
+      "bytes": 62171,
+      "sha256": "a4b2f53741c5994451a840b27b9862165abc59be9a6d44562c56f600f3f44bc8"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-03-branch-public.png",
+      "bytes": 55799,
+      "sha256": "ae049c25eda5b111e44974daea2c0908ffd9a8be56888761b19f73b01c11ead0"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-04-p1-viewer.png",
+      "bytes": 16209,
+      "sha256": "a1338aae8c4d85beae18aab763b6fb0c1aa54f753ee18c320e87448b80712098"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-05-p1-zoom.png",
+      "bytes": 52343,
+      "sha256": "f7379a396043177310f4b78ada7a244846154949620462ba199ebd63f7432a93"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-06-p2-dark.png",
+      "bytes": 17499,
+      "sha256": "82718a8226b6a739bddc28dc7aca83e4ae82dc7999ae4ee2a591096586060a12"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-07-m1-zoom.png",
+      "bytes": 56644,
+      "sha256": "68b48bf30a9b549acdc7ed8940d1335212ce42a39cffda5a99a06cfcd4c1fcf9"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-08-m2-cert-image.png",
+      "bytes": 25369,
+      "sha256": "2429c228c0d78bb04a60e0148d4c5b0db197fbd406457bfa33372c711d0d33bd"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-09-m3-pdf.png",
+      "bytes": 36246,
+      "sha256": "c89a10b6eddfe9b13164caa56828571ccd050685eee0dd0aa86306015cb45051"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-10-m4-dialler.png",
+      "bytes": 29723,
+      "sha256": "406fe650f6f5d38cfb4f6a62dee324eb4c6ff87302cc2470bc255871497d8885"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-11-m4-back.png",
+      "bytes": 51353,
+      "sha256": "8fb783a0938bf81501dc838cf391628042f09de63593ee31b178ba999f4af45c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-12-m5-home-resume.png",
+      "bytes": 51262,
+      "sha256": "0060ccfeee7c6091255bb7fb9f0e36e1e67cf911b052ad9f339af976fe7ad715"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-13-m6-whatsapp.png",
+      "bytes": 35220,
+      "sha256": "bad2fe3a52eb41e1c1010359d31c202f0ebb170909654fcb6a2df1ba65e58a11"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-14-m6-back.png",
+      "bytes": 51402,
+      "sha256": "afa4581ed692f5e4de2c3a0035138abee0959218df05af3d317787d1ebffe855"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-15-m7-tiles.png",
+      "bytes": 45178,
+      "sha256": "fd732680fbe25be3fe9e6111046b2b562a06b587ec11db1e1b08a0a151844543"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-16-m7-loading.png",
+      "bytes": 18936,
+      "sha256": "aaedf081c61b4cd4415086afc840a85055c1e182d2fe371c273f3716944f8d3c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-17-m7-failed.png",
+      "bytes": 18936,
+      "sha256": "aaedf081c61b4cd4415086afc840a85055c1e182d2fe371c273f3716944f8d3c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-18-m7-restored.png",
+      "bytes": 45465,
+      "sha256": "d1e1ef292f5f92a2b4d9d83fbf15662d6bf5f9e2ff082a13a491a14e6baf9e63"
+    },
+    {
+      "path": "docs/walkthroughs/plan37/r3-19-g1-zoom.png",
+      "bytes": 56007,
+      "sha256": "769fe428e2c94626830ac0f7e6205e4407bc0cea07b72150000f79c8e6ecd754"
     }
   ]
 }

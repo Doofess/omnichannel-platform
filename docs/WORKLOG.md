@@ -1971,3 +1971,87 @@ Purpose: after a trip to another app (dialler, WhatsApp, maps, a browser, the ph
 **Next action:** PR with auto-merge.
 
 **Commit or PR / uncommitted work:** `fix/android-resume-keeps-place`, not pushed.
+
+## 2026-11-04 — Claude — plan 37, the read-only Android Branch tab and public branch page
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude (controller, Opus), Sonnet workers per task and for the review fixes, an Opus whole-branch review, Codex read-only reviews, Sonnet testers on the emulator.
+Task / branch / starting commit: plan 37 ([plan](superpowers/plans/2026-11-04-android-branch-tab.md)), `feat/android-branch`, from `main` at `36b305a`.
+Purpose: the native Android Branch tab and the public branch page before sign-in, read-only (D338): this week's hours, contact and map buttons, the gallery, the team, staff cards and the picture and PDF certificate viewers. Plan 37b adds the editors, uploads and the map pin (D339, D340).
+
+**Changed files:**
+- Contract: `packages/api-contract/src/openapi/manifest.ts` and its test (the team and staff-card reads as OpenAPI operations), `openapi.json`, the generated Kotlin models (`TeamMember`, `StaffCardRole`, `TeamMemberRole` and their media shapes).
+- Android: `media/*` (RemoteImages, RemoteImage, ExpiryThrottle, ImageViewer, PdfFile, PdfPages, PdfViewer), `branch/*` (BranchModel, BranchPage, HoursWeek, ContactButtons, TeamModel, TeamList, CardModel, StaffCardScreen, SocialLinks, BranchTabScreen, PublicBranchScreen), `shell/AppRoot.kt`, `shell/Tabs.kt`, `AppGraph.kt`, `api/Endpoints.kt`, `appointments/detail/ExternalLinks.kt`, the sign-in and pending screens (the branch button), `src/debug/res/xml/network_security_config.xml`, `sales/SalesRules.kt` (the sign-in crash fix, cherry-picked from PR #65), `README.md`, and their tests (`DeviceRegexTest` new).
+- Strings: `viewer.pictureOf`, `viewer.loadFailed` (table below); the generated `strings/Generated.kt`.
+- Docs: `docs/DECISIONS.md` (D338-D340 and "Plan 37 rulings" from Task 1; this entry's execution rulings pointer; D233's Android revision now separated from the user's quoted answer), the plan, the roles spec's plan row, `docs/FRONTEND_PLAN.md` (Native Android Branch tab section), `docs/STATUS.md`, this entry, walkthrough screenshots in `docs/walkthroughs/plan37/`.
+
+**Commits on `feat/android-branch` since `36b305a` (before this docs commit):**
+- `56f59ae` docs: plan 37 Android Branch tab, decisions D338-D340
+- `c82455d` feat(contract,android): team and staff card reads for the Android Branch tab
+- `94e666e` feat(android): remote images keyed by media id, without a disk cache
+- `c2904a3` fix(android): plan 37 task 3 review: cancel image requests on leave and on over-limit
+- `47884e7` feat(android): branch page with this week's hours, contact and map buttons (D208)
+- `62e6e83` fix(android): plan 37 task 4 review: assert old branch stays while re-read is pending
+- `598343f` feat(android): picture and PDF certificate viewers, nothing saved (D233 for Android)
+- `416d7ac` fix(android): plan 37 task 5 review: PdfViewer blocks touches to the tab behind
+- `13f47b8` fix(android): plan 37 task 5 review: PdfViewer closes a document opened as the viewer leaves
+- `7c9b423` feat(android): team list and staff cards with certificates (D207)
+- `920d354` fix(android): plan 37 task 6 review: background hidden badge outside the hero
+- `3901d8e` feat(android): the Branch tab and the public branch page before sign-in (D208, D232)
+- `ffc9260` fix(android): plan 37 task 7 review: viewers clear the bottom bar, real inactive-member fixture
+- `ff6edb3` fix(android): debug build reaches local Storage links (plan 37 walkthrough)
+- `44665f3` fix(android): sign-in crash on devices from a JVM-only regex flag (cherry-picked from PR #65)
+- `15d32fd` docs: D233 row separates the user's answer from the Android revision (plan 37 review)
+- `690f014` fix(android): plan 37 review: PDF viewer frees the document on a failed page and caps the page bitmap
+- `20b805b` fix(android): plan 37 review: image viewer says when a picture cannot load and clips a zoomed picture
+- `0646381` fix(android): plan 37 review: open viewers hide the page behind them from TalkBack; the public viewer clears the status bar
+- `e2444b5` fix(android): returning from another app keeps the user's place (cherry-picked from PR #66)
+- `87435ab` merge of `main` (PRs #62-#66: project tooling and docs, and the two fixes already cherry-picked here; no app code changed against `e2444b5`)
+
+**Decisions and their source/status:** D338-D340 are the user's answers of 2026-11-04 (asked while planning plan 37); D338 is built here, D339 and D340 wait for plan 37b. The plan's rulings 1-9 (DECISIONS.md "Plan 37 rulings") and the execution and review rulings below are Claude's, not user-confirmed.
+
+**Verification commands and observed results:**
+- Each task: its focused tests, then `bash scripts/android-gate.sh` by the controller after each Sonnet worker (Task 7 head `ffc9260`: android 1212, drift, Kotlin models, strings and calendar vectors ok).
+- Full gate before the walkthrough (`npx -y pnpm@12.4.1 run db:reset`, then `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0, on `ffc9260`): typecheck ok; db 1190; api 1518 (6 skipped); domain 591; desktop 739; hooks 212; android 1212 (apk built, drift, kotlin models, strings and calendar vectors ok).
+- Full gate after the review fixes (`e2444b5`, `npx -y pnpm@12.4.1 run db:reset`, then `GATE_ANDROID=1 bash scripts/gate.sh`, exit 0): typecheck ok; db 1190; api 1518 (6 skipped); domain 591; desktop 739; hooks 212; android 1227 (15 more than before the walkthrough: the fix pass and the two cherry-picked fixes; apk built, drift, Kotlin models, strings and calendar vectors ok). The later merge of `main` (`87435ab`) brought only tooling, docs and the lockfile; CI `check` runs on the PR.
+
+**Emulator walkthrough** (`omni_pixel`, local stack, synthetic users `walk37-*@example.invalid`; a trainer card with photo, background, bio, a shown phone, Instagram and website links, an image, a 3-page PDF and a hidden certificate; a branch with background, two gallery pictures, reception, customer-service and WhatsApp numbers and a map pin; Wednesday 2026-11-04 with Thursday a special date 08:00-14:00). Testers drove the app through uiautomator and adb input, Hebrew with the device light, then English with the device dark:
+- Round 1: S1 public page (background, hours with "היום"/"Today" and "שעות מיוחדות"/"Special hours", contact buttons, Google Maps and Waze and no Apple Maps, gallery, no team), S2 Back, S3 the dialler opens with `+97235550101` and Google Maps opens a `google.com/maps` link: all passed in both passes. Every sign-in crashed, which blocked the rest (below).
+- Two bugs found and fixed before round 2: (1) the debug build could not load any signed Storage link, since the API signs links on `127.0.0.1:54321` and the debug network config allowed plain HTTP only to `10.0.2.2` (`ff6edb3`: debug-only `127.0.0.1` plus `adb reverse tcp:54321 tcp:54321`, in the README); (2) `sales/SalesRules.kt` (plan 35) compiled a `(?U)` regex, which Android's ICU engine rejects, in a top-level property, so every sign-in crashed with `PatternSyntaxException` on a device while Robolectric (the JVM engine) passed; fixed on `main` by PR #65 (whitespace spelled out, `DeviceRegexTest` guards the flag) and cherry-picked here (`44665f3`).
+- Round 2 (signed in): M1 tab with the team in name order (Avi with initials), M2 gallery viewer with "תמונה 1 מתוך 2"/"Picture 1 of 2" and swiping forward to the right in Hebrew and to the left in English, M3 pinch to the 4x cap with no page change while zoomed, M4 the trainer card with exactly two tiles and no badge (Call opens the dialler with the trainer's number; Copy opens nothing), M5 the certificate image, M6 the PDF (page 1 of 3, Next and Previous, zoom 50% to 400% and Fit; one file in `cache/pdf-view` while open, none after Close), M7 an empty card, M8 the consultant with no phone row and no certificates section, T1 the trainer's own card with "מוסתר"/"Hidden" only on the hidden certificate, G1 the manager the same: all passed in both passes. Pinch does not zoom the PDF (its buttons do).
+- Found in round 2 and fixed in the review pass: the zoomed picture drew over the title and showed through the buttons; on the public page the viewer's title sat under the status bar; and returning from the dialler landed on Home (an app-wide gate bug, below).
+- Device re-check after the fixes: `omni_pixel`, the build with the fixes and the cherry-picked resume fix, Hebrew with the device light (dark for one check), screenshots `r3-*`. The public gallery viewer's title sits below the status bar, light and dark. A picture zoomed three times stays inside its area with the title and buttons clear, on the public page, in the Branch tab and in the manager's certificate viewer. With a viewer open, uiautomator's dump (the tree TalkBack reads) lists only the viewer's controls and the bottom tab bar, which stays on screen and works there (ruling below), and none of the page behind. With the pictures' route removed, the viewer said "לא הצלחנו לטעון את התמונה." within a second, no spinner; with the route back the pictures loaded. After the dialler, after Home and relaunch, and after the WhatsApp link (a browser, as WhatsApp is not installed) the app came back on the same staff card in the same process. A first re-check attempt was blocked because I rebuilt without `OMNI_PILOT_BRANCH_ID` (every account pending, the public page failing); rebuilt with it and re-run.
+
+**Whole-branch review** (Opus, one finding-verifier each; Codex read-only beside it), graded by effect, and the fix pass (`15d32fd`, `690f014`, `20b805b`, `0646381`), each fix test-first:
+- Fixed: open viewers left the page behind them in the accessibility tree, so TalkBack could reach and press Call, WhatsApp, team rows and tiles under a viewer; the page behind is now hidden from accessibility services while a viewer is open.
+- Fixed: a picture that could not load spun forever in the image viewer; it now says "We could not load this picture." (`viewer.loadFailed`, re-graded Important).
+- Fixed: a zoomed picture is clipped to its area (found on the emulator).
+- Fixed: the gallery viewer on the public page clears the status bar and the gesture bar (found on the emulator; inside the tab the Scaffold already clears them).
+- Fixed: the PDF page bitmap could exceed its 16,000,000-pixel cap for an extremely tall page, and a bitmap that does not fit in memory crashed the app; both now show `certificate.pdfUnreadable`.
+- Fixed: after a page failed to draw, the PDF document and its temp file stayed open until the viewer closed; they now close at once (Codex).
+- Fixed: the D233 row read the Android revision as part of the user's quoted answer.
+- Separate PR: returning from another app (dialler, WhatsApp, maps) dropped the user on Home, because supabase-kt 3.8.0 sets `SessionStatus.Initializing` on every `onStop` and the gate showed the splash for it, so the tabs lost their navigation. Fixed on `main` by PR #66 (merged as `ac67bf3`) (`fix/android-resume-keeps-place`) and cherry-picked here for the device re-check.
+- Rulings on the reviewer's set-aside items: the team list shows hidden cards to managers without a badge (the server's team shape has no flag; the card page shows the badges); a role switch on a card page may start one wasted read; pictures stay on their fallback after an offline re-read until the screen is reopened (never-loop rule, as on Windows); team rows download the full photo for the avatar (no thumbnail rendition exists; a server task for later); viewers keep an index, so a reorder during a re-read shifts the open picture; two identical "Hidden" badges when the card and the photo are both hidden (as on Windows); the previous PDF page shows briefly under the new page label.
+- Deferred minors: viewer-size decodes (12-27 MB) evict most of the 32 MB picture cache; "today" on an open branch page does not move at Jerusalem midnight; the PDF keeps its scroll position across a page change; a rotation closes an open viewer; the startup sweep of `cache/pdf-view` is not synchronised with a download; an English-only bio in the Hebrew layout shows its period on the left (Windows too); the "Hidden" badge sits below its tile; and the executor minors in the plan's ledger (generated media shapes duplicated per owner, `team()` drops page info, the 11 MiB test's bound, cache entries above the target size, the per-composition `reported` set, LTR-isolated phone labels untested, the first expiry after `load()` not throttled, a failed dial ignored silently, the zoom label built in code, the 50% and 75% PDF pages possibly not centred, the pinch handler's state reads, the PDF/image tile test's depth, sign-out clearing pictures untested).
+
+**Execution rulings** (Claude's, from the plan's ledger):
+- Task 2: adding `TeamMember` made the model generator rename `Role` to `StaffCardRole` and add `TeamMemberRole` (compare by `.value`); each owner gets its own generated media shape; `team()` returns the list's `data` (the route is unpaged in practice); the wrapper is `card(branchId, staffId, role)`.
+- Task 3: `RemoteImage` finds its loader through `LocalRemoteImages` (provided by AppRoot; none means the fallback shows), takes a `contentScale`, and peeks the cache synchronously (`cached`) to avoid a one-frame fallback; `AppServices.images` is built lazily (an eager client widened an AppRootTest race); one shared OkHttp client serves the API and the pictures, and signed links go out without the bearer; a failed picture reports once per `media_id` and URL pair per composition (stricter than Windows); native graphics run in Robolectric here, so decode cases stay unit tests.
+- Task 4: `BranchModel` takes a `CoroutineScope` and returns the read's `Job`; a day is closed when the server says so or it has no windows; the gallery shows the first 8 pictures unfiltered so the tapped index is the viewer's; map and WhatsApp buttons need an `https://` link; a failed dial is ignored.
+- Task 5: the PDF viewer's single coroutine owns the file, the document and each render, closing and deleting under `NonCancellable`, and opens under `NonCancellable` so a document opened as the viewer leaves is closed; `PdfFile.fetch` reads on an IO child and cancels the OkHttp call on cancellation, deleting the partial file; the startup sweep of `cache/pdf-view` runs in AppGraph; a zoom label (`pdf-zoom`) and `viewer-*` tags for tests; the image viewer is an in-tree full-screen overlay (not a Dialog) that blocks touches and handles Back, with a pinch detector that leaves one-finger swipes at 1x to the pager.
+- Task 6: the team and card models use suspend reads, launched by their screens; Copy shows `common.copied` on the button for 2 s; `StaffCardScreen` takes an `openPages` hook (Robolectric's PdfRenderer cannot open a stub PDF); a re-read that answers `NOT_FOUND` turns the card into "not found" and closes an open viewer; non-https links show no button; the team list carries its own heading; image certificates open one viewer over all image certificates, PDFs open by certificate id.
+- Task 7: the inactive-member test is an admitted member with `member_active: false` (D098 limits only new bookings); `AppServices` takes an optional `PdfFile`; the public page flag survives rotation and resets when the gate route changes; Back from the public page is a button and the system gesture; only the card page copies, so `Tabs` builds the clipboard lambda; the tab and the public page read again whenever they enter composition (fresh links after a card page); `GALLERY_MAX` is shared with the viewer.
+- Task 8 and review: the debug build allows plain HTTP to `127.0.0.1` for local Storage links (release unchanged); the walkthrough's expected "מאמן/מאמנת" was wrong, the team shows the shared `team.role.*` words as Windows does; the scroll reset after closing the gallery viewer did not reproduce; at 400% a PDF page opens at its margin corner; the glass title bar's blur, the manager's viewer counting the hidden certificate and the 2-second "Copied" label are as designed; in the re-check the bottom tab bar stays readable by TalkBack while a viewer inside the tab is open, because it stays on screen and works there (Task 7), so it is beside the viewer, not behind it.
+
+**New Hebrew for the user's later review (D319; does not block the PR):**
+
+| key | English | Hebrew |
+|---|---|---|
+| `viewer.pictureOf` | Picture {n} of {total} | תמונה {n} מתוך {total} |
+| `viewer.loadFailed` | We could not load this picture. | לא הצלחנו לטעון את התמונה. |
+
+**Open questions:** none blocking. Plan 37b (editors, uploads, the map pin) is next per D338-D340. The Hebrew above awaits the user's review.
+
+**Next action:** open the PR from `feat/android-branch` with these results and arm auto-merge (`gh pr merge --auto --merge`); then plan 37b.
+
+**Commit or PR / uncommitted work:** `feat/android-branch`, PR with auto-merge.
