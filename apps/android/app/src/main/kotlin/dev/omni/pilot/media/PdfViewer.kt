@@ -105,9 +105,9 @@ fun PdfViewer(
                 state = PdfState.Failed
                 return@LaunchedEffect
             }
-            // Not cancellable, so a file opened just as the viewer leaves is still closed below.
-            val opened = withContext(NonCancellable + Dispatchers.IO) { latestOpen(file) }
-            pages = opened
+            // Not cancellable, and kept in [pages] inside the block: resuming into an already-cancelled effect can throw
+            // before the result is returned, and a document opened just as the viewer leaves must still be closed below.
+            val opened = withContext(NonCancellable + Dispatchers.IO) { latestOpen(file).also { pages = it } }
             if (opened == null) {
                 state = PdfState.Failed
                 return@LaunchedEffect

@@ -170,6 +170,27 @@ class PdfViewerTest {
     }
 
     @Test
+    fun `disposed while the document is being opened, the pages that open are still closed and the file goes`() {
+        val file = tempFile()
+        val opening = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        var visible by mutableStateOf(true)
+        rule.setOmni(Lang.he) {
+            if (visible) PdfViewer("u1", "t", { file }, {
+                opening.countDown()
+                release.await()
+                FakePages(file = file)
+            }, {}, {})
+        }
+        assertTrue(opening.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        visible = false
+        rule.waitForIdle()
+        release.countDown()
+        rule.waitUntil(5_000) { !file.exists() }
+        assertEquals(listOf("close(file present)"), events.toList())
+    }
+
+    @Test
     fun `the render size keeps the width and pixel caps`() {
         assertEquals(400 to 800, renderSize(100, 200, 400))
         val (w, h) = renderSize(100, 200, 10_000)
