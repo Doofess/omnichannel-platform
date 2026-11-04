@@ -1,0 +1,161 @@
+package dev.omni.pilot.media
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import java.io.File
+import java.util.Collections
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w400dp-h800dp")
+class PdfViewerTest {
+    @get:Rule val rule = createComposeRule()
+
+    private val events: MutableList<String> = Collections.synchronizedList(mutableListOf())
+
+    private inner class FakePages(
+        override val count: Int = 3,
+        private val gate: CompletableDeferred<Unit>? = null,
+        private val file: File? = null,
+    ) : PdfPages {
+        override suspend fun render(index: Int, widthPx: Int): Bitmap {
+            events += "render-start"
+            // A real render cannot be interrupted, so the fake ignores cancellation until released.
+            if (gate != null) withContext(NonCancellable) { gate.await() }
+            events += "render-end"
+            return Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        }
+
+        override fun close() {
+            events += if (file?.exists() == true) "close(file present)" else "close"
+        }
+    }
+
+    private fun tempFile(): File = File.createTempFile("cert", ".pdf").also { it.deleteOnExit() }
+
+    private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private val unreadable get() = hebrew("certificate.pdfUnreadable")
+    private fun pageOf(page: Int) = hebrew("viewer.pageOf", "page" to page, "total" to 3)
+
+    @Test
+    fun `shows page 1 of 3, Next goes to 2 and fit resets the zoom to 1`() {
+        val file = tempFile()
+        rule.setOmni(Lang.he) {
+            PdfViewer("u1", "תעודה", { file }, { FakePages() }, {}, {})
+        }
+        rule.waitUntil(5_000) { shown(pageOf(1)) }
+        rule.onNodeWithText(hebrew("viewer.nextPage")).performClick()
+        rule.waitUntil(5_000) { shown(pageOf(2)) }
+        assertTrue(shown("100%"))
+        rule.onNodeWithText(hebrew("viewer.zoomIn")).performClick()
+        rule.waitForIdle()
+        assertTrue(shown("125%"))
+        rule.onNodeWithText(hebrew("viewer.zoomIn")).performClick()
+        rule.waitForIdle()
+        assertTrue(shown("150%"))
+        rule.onNodeWithText(hebrew("viewer.fit")).performClick()
+        rule.waitForIdle()
+        assertTrue(shown("100%"))
+    }
+
+    @Test
+    fun `an open that returns null shows the unreadable text and removes the file`() {
+        val file = tempFile()
+        rule.setOmni(Lang.he) { PdfViewer("u1", "תעודה", { file }, { null }, {}, {}) }
+        rule.waitUntil(5_000) { shown(unreadable) }
+        rule.waitUntil(5_000) { !file.exists() }
+    }
+
+    @Test
+    fun `a failed fetch reports expiry once, a new url fetches again, a later failure does not report`() {
+        val expired = AtomicInteger()
+        val file = tempFile()
+        var url by mutableStateOf("u1")
+        rule.setOmni(Lang.he) {
+            PdfViewer(url, "תעודה", { if (it == "u2") file else null }, { FakePages() }, {}, { expired.incrementAndGet() })
+        }
+        rule.waitUntil(5_000) { shown(unreadable) }
+        assertEquals(1, expired.get())
+        url = "u2"
+        rule.waitUntil(5_000) { shown(pageOf(1)) }
+        assertFalse(shown(unreadable))
+        url = "u3"
+        rule.waitUntil(5_000) { shown(unreadable) }
+        rule.waitForIdle()
+        assertEquals(1, expired.get())
+    }
+
+    @Test
+    fun `disposed while the fetch is suspended, the fetch is cancelled`() {
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Boolean>()
+        var visible by mutableStateOf(true)
+        rule.setOmni(Lang.he) {
+            if (visible) PdfViewer("u1", "t", {
+                started.complete(Unit)
+                try {
+                    awaitCancellation()
+                } catch (e: CancellationException) {
+                    cancelled.complete(true)
+                    throw e
+                }
+            }, { FakePages() }, {}, {})
+        }
+        rule.waitUntil(5_000) { started.isCompleted }
+        visible = false
+        rule.waitForIdle()
+        rule.waitUntil(5_000) { cancelled.isCompleted }
+    }
+
+    @Test
+    fun `disposed while a render is suspended, the render ends, then the pages close, then the file goes`() {
+        val file = tempFile()
+        val gate = CompletableDeferred<Unit>()
+        var visible by mutableStateOf(true)
+        rule.setOmni(Lang.he) {
+            if (visible) PdfViewer("u1", "t", { file }, { FakePages(gate = gate, file = file) }, {}, {})
+        }
+        rule.waitUntil(5_000) { "render-start" in events }
+        visible = false
+        rule.waitForIdle()
+        Thread.sleep(300)
+        assertEquals(listOf("render-start"), events.toList())
+        assertTrue(file.exists())
+        gate.complete(Unit)
+        rule.waitUntil(5_000) { !file.exists() }
+        assertEquals(listOf("render-start", "render-end", "close(file present)"), events.toList())
+    }
+
+    @Test
+    fun `the render size keeps the width and pixel caps`() {
+        assertEquals(400 to 800, renderSize(100, 200, 400))
+        val (w, h) = renderSize(100, 200, 10_000)
+        assertTrue("$w", w <= 4096)
+        assertTrue(w.toLong() * h <= 16_000_000)
+        val (w2, h2) = renderSize(100, 1000, 4096)
+        assertTrue(w2.toLong() * h2 <= 16_000_000)
+        assertTrue(w2 >= 1 && h2 >= 1)
+    }
+}

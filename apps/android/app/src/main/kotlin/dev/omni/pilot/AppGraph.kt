@@ -13,6 +13,7 @@ import dev.omni.pilot.auth.SupabaseAuthGateway
 import dev.omni.pilot.auth.createSupabase
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.media.PdfFile
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.push.FcmTokenSource
 import dev.omni.pilot.push.InstallationId
@@ -20,10 +21,12 @@ import dev.omni.pilot.push.NotificationPermission
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.shell.AppServices
 import dev.omni.pilot.shell.Prefs
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Holder for app-wide singletons; later tasks add their members here. Members are lazy so that nothing touches the
@@ -49,6 +52,13 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
 
     /** Stored pictures, in memory only (plan 37 ruling 1); the signed links need no bearer. */
     val images: RemoteImages by lazy { RemoteImages(http) }
+
+    /** PDF certificates stream into `cacheDir/pdf-view/` and are deleted by the viewer; leftovers go at app start. */
+    val pdf: PdfFile by lazy { PdfFile(http, File(app.cacheDir, "pdf-view")) }
+
+    init {
+        scope.launch(Dispatchers.IO) { pdf.sweep() }
+    }
 
     // The two refer to each other only inside lambdas, so lazy construction cannot loop.
     val api: ApiClient by lazy {
