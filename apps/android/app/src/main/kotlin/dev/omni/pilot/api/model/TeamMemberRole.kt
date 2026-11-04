@@ -6,9 +6,9 @@ import kotlinx.serialization.Serializable
 /** Open enum: a value the app does not know yet still decodes and compares unequal to every constant. */
 @JvmInline
 @Serializable
-value class Role(val value: String) {
+value class TeamMemberRole(val value: String) {
     companion object {
-        val TRAINER = Role("trainer")
-        val CONSULTANT = Role("consultant")
+        val TRAINER = TeamMemberRole("trainer")
+        val CONSULTANT = TeamMemberRole("consultant")
     }
 }

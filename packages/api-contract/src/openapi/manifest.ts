@@ -96,7 +96,7 @@ import {
   StandingSlotBody,
   StopSeriesBody,
 } from '../standing.js';
-import { BranchInfo, StaffCard } from '../profiles.js';
+import { BranchInfo, StaffCard, TeamMember } from '../profiles.js';
 import { CreatePriceBody, PriceEntry, PriceKindInput, PriceList, RetirePriceBody, UpdatePriceBody } from '../prices.js';
 import {
   FreeWorkoutTotals,
@@ -256,6 +256,7 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   Member,
   MemberCredit,
   StaffCard,
+  TeamMember,
   StaffRow,
   StaffList,
   BranchInfo,
@@ -701,6 +702,24 @@ export const ROUTES: Route[] = [
     summary: "The caller's own trainer or consultant card",
     ...branchRead,
     pathParams: ['branch_id'],
+    response: { kind: 'one', schema: CardEnvelope },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/team',
+    operationId: 'team',
+    summary: "The branch's visible trainers and consultants",
+    ...branchRead,
+    pathParams: ['branch_id'],
+    response: { kind: 'list', schema: TeamMember },
+  },
+  {
+    method: 'GET',
+    path: '/branches/{branch_id}/staff/{staff_id}/card',
+    operationId: 'staffCard',
+    summary: "A trainer's or consultant's card",
+    ...branchRead,
+    pathParams: ['branch_id', 'staff_id'],
     response: { kind: 'one', schema: CardEnvelope },
   },
   {

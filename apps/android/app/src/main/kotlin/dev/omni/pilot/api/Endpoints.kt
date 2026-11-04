@@ -28,6 +28,7 @@ import dev.omni.pilot.api.model.DeactivateStaffBody
 import dev.omni.pilot.api.model.StaffList
 import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
+import dev.omni.pilot.api.model.TeamMember
 import dev.omni.pilot.api.model.DeskRequestBody
 import dev.omni.pilot.api.model.DeskRequestOpened
 import dev.omni.pilot.api.model.DeskRequestWithdrawn
@@ -338,6 +339,14 @@ suspend fun ApiClient.member(branchId: String, role: ActingRole, id: String): Me
 
 suspend fun ApiClient.myCard(branchId: String, role: ActingRole): StaffCard =
     one("GET", branchPath(branchId, "/me/card"), CardEnvelope.serializer(), role = role).card
+
+/** The branch's visible trainers and consultants, in the server's order. */
+suspend fun ApiClient.team(branchId: String, role: ActingRole): List<TeamMember> =
+    list("GET", branchPath(branchId, "/team"), TeamMember.serializer(), role = role).data
+
+/** Another staff member's card. A hidden or unknown card is an [ApiProblem] with code NOT_FOUND. */
+suspend fun ApiClient.card(branchId: String, staffId: String, role: ActingRole): StaffCard =
+    one("GET", branchPath(branchId, "/staff/${enc(staffId)}/card"), CardEnvelope.serializer(), role = role).card
 
 /** The branch page is public: no bearer token and no acting role. */
 suspend fun ApiClient.publicBranch(branchId: String): BranchInfo =
