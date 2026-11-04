@@ -1781,3 +1781,22 @@ Purpose: the user reviewed one text file of the 140 Hebrew strings awaiting revi
 **Next action:** none from this review.
 
 **Commit or PR / uncommitted work:** `docs/hebrew-approved`, PR with auto-merge.
+
+## 2026-11-04 — Claude — media-store setup hook timeout
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: the flake from the plan 36 gate, `fix/media-store-hook-timeout`, from `main` at `c1924ec`.
+Purpose: the plan 36 gate's first run failed only in `apps/api/test/media-store.test.ts`. Its `beforeAll` calls `localStackKeys()`, which runs `npx supabase status` synchronously (up to 60 s), and under the full gate after a cold `supabase start` that passed vitest's 10 s hook limit. The test passed 6/6 alone and on the rerun.
+
+**Changed files:** `apps/api/test/media-store.test.ts` (the hook gets 90 s, with a comment saying why), `docs/STATUS.md` (plan 36 marked merged as PR #59; one line for D337, one for this fix), this entry, `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:** none; a test-timing fix with no product or behaviour change.
+
+**Verification commands and observed results:** `npx -y pnpm@12.4.1 exec vitest run --project api apps/api/test/media-store.test.ts` on this branch: 1 file, 6 tests passed. The CI `check` on the PR runs the rest.
+
+**Open questions:** none.
+
+**Next action:** none; the next full gate (plan 37) shows whether the hook still fails under load.
+
+**Commit or PR / uncommitted work:** `fix/media-store-hook-timeout`, PR with auto-merge.
