@@ -1,5 +1,7 @@
 package dev.omni.pilot.branch.edit
 
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.OnBackPressedDispatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,6 +18,7 @@ import dev.omni.pilot.branch.edit.EditFixtures.cardJson
 import dev.omni.pilot.branch.edit.EditFixtures.cardPath
 import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import okhttp3.OkHttpClient
@@ -142,6 +145,31 @@ class CardEditScreenTest {
     @Test fun `the Back button leaves`() {
         show(ActingRole.trainer)
         rule.onNodeWithTag("card-edit-back").performClick()
+        assertEquals(1, back)
+    }
+
+    @Test fun `while a Save is out Back is off and the system back is swallowed, and both work again after it fails`() {
+        var dispatcher: OnBackPressedDispatcher? = null
+        val hold = h.fake.hold("PATCH", cardPath())
+        h.fake.on("PATCH", cardPath(), Answer.problem(500, "INTERNAL"))
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
+        val model = h.model(h.acting(ActingRole.trainer, "s1"))
+        rule.setOmni(Lang.he) {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ }, onBack = { back++ })
+        }
+        rule.waitUntil(5_000) { exists("card-save") }
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("card-edit-back").assertIsNotEnabled()
+        assertTrue("the system back is taken while the write is out", dispatcher!!.hasEnabledCallbacks())
+        hold.release()
+        rule.waitUntil(5_000) { !model.state.value.busy }
+        rule.waitForIdle()
+        assertFalse(dispatcher!!.hasEnabledCallbacks())
+        rule.onNodeWithTag("card-edit-back").performScrollTo().performClick()
         assertEquals(1, back)
     }
 }

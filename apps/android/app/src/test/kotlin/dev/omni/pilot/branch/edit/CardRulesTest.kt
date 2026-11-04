@@ -37,6 +37,15 @@ class CardRulesTest {
         assertEquals(CardViewer.Owner, cardViewer(acting(ActingRole.manager, "s1", "cards.manage"), "s1"))
     }
 
+    @Test fun `the card page gives Edit to the owner and a manager, Manage to cards manage, and nothing to anyone else`() {
+        assertEquals(CardButtons(edit = true, manage = false), cardButtons(acting(ActingRole.trainer, "s1"), "s1"))
+        assertEquals(CardButtons(edit = true, manage = true), cardButtons(acting(ActingRole.vice_manager, "s9", "cards.manage"), "s1"))
+        assertEquals(CardButtons(edit = true, manage = true), cardButtons(acting(ActingRole.manager, "s1", "cards.manage"), "s1"))
+        assertEquals(CardButtons(edit = false, manage = false), cardButtons(acting(ActingRole.trainer, "s9"), "s1"))
+        assertEquals(CardButtons(edit = false, manage = false), cardButtons(acting(ActingRole.member, "s1"), "s1"))
+        assertEquals(CardButtons(edit = false, manage = false), cardButtons(acting(ActingRole.vice_manager, "s9"), "s1"))
+    }
+
     @Test fun `upload needs trainer, consultant or cards manage`() {
         val receptionist = acting(ActingRole.receptionist, "s1")
         assertFalse(mayUploadCardFiles(ActingRole.receptionist, receptionist.staff))

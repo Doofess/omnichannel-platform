@@ -49,3 +49,9 @@ fun linkLooksValid(url: String): Boolean {
 
 /** The phone switch is shown to the owner always, and to a manager only while it is on (the manager can only turn it off). */
 fun phoneSwitchOffered(viewer: CardViewer, visible: Boolean): Boolean = viewer == CardViewer.Owner || (viewer == CardViewer.Manager && visible)
+
+/** Which top-bar buttons the card page shows (plan 37b ruling 18): Edit to the owner and a manager, Manage to `cards.manage`. */
+data class CardButtons(val edit: Boolean, val manage: Boolean)
+
+fun cardButtons(acting: ActingContext, staffId: String): CardButtons =
+    CardButtons(edit = cardViewer(acting, staffId) != CardViewer.Other, manage = acting.staff.manageCards)

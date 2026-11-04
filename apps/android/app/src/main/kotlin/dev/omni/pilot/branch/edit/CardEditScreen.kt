@@ -1,5 +1,6 @@
 package dev.omni.pilot.branch.edit
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -61,6 +62,8 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
+    // Leaving while Save is out would delete the prepared pictures under the write; the system back waits, as Back does.
+    BackHandler(enabled = state.busy) {}
     LaunchedEffect(state.done) { if (state.done) onDone() }
     val card = state.card
     val title = if (card != null && state.viewer == CardViewer.Manager) str(K.CARD_EDIT_TITLE) + " · " + card.display_name else str(K.CARD_EDIT_TITLE)
@@ -69,7 +72,7 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
         Box(Modifier.fillMaxSize().testTag("card-editor")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
             Screen(title = title, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
-                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-edit-back"))
+                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("card-edit-back"))
                 if (card == null) {
                     val error = state.error
                     if (error == null) {

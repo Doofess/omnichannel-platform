@@ -167,11 +167,11 @@ class CardEditModel(
         write.inputsChanged()
     }
 
-    /** Reads the card and starts the draft from it. A second call keeps the draft and only refreshes the card. */
+    /** Reads the card and starts the draft from it. A second call keeps what the user changed and takes the rest from the newer card. */
     suspend fun load() {
         try {
             val card = api.card(acting.branchId, staffId, acting.role)
-            _state.update { s -> if (s.card == null) fresh(s, card) else s.copy(card = card, mediaLocked = card.media_complete == false) }
+            _state.update { s -> if (s.card == null) fresh(s, card) else rebase(s, card) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -189,6 +189,29 @@ class CardEditModel(
             links = SOCIAL_PLATFORMS.map { p -> LinkDraft(p, card.social_links.firstOrNull { it.platform.value == p.name }?.url.orEmpty()) },
         ),
     )
+
+    /**
+     * The newer [card] replaces the old one; the draft keeps only the fields the user changed against the old card (ruling 12),
+     * and every other field, link row included, follows the newer card, so a Save never sends the other side's fields back
+     * with their old values. Prepared pictures and the reason stay.
+     */
+    private fun rebase(s: CardEditState, card: StaffCard): CardEditState {
+        val old = s.card ?: return fresh(s, card)
+        val d = s.draft
+        val c = changesOf(s)
+        fun linkOf(from: StaffCard, p: SocialPlatformInput) = from.social_links.firstOrNull { it.platform.value == p.name }?.url.orEmpty()
+        return s.copy(
+            card = card,
+            mediaLocked = card.media_complete == false,
+            draft = d.copy(
+                bio = if (c.bio) d.bio else card.bio.orEmpty(),
+                phoneVisible = if (c.phone) d.phoneVisible else card.phone_visible ?: false,
+                links = d.links.map { row ->
+                    if (row.url.trim() != linkOf(old, row.platform)) row else LinkDraft(row.platform, linkOf(card, row.platform))
+                },
+            ),
+        )
+    }
 
     fun setBio(text: String) = edit { it.copy(draft = it.draft.copy(bio = text.take(BIO_MAX))) }
 
@@ -439,7 +462,7 @@ class CardEditModel(
     /** After a conflict: the new card replaces the old one; the draft stays. True when the read worked. */
     private suspend fun reread(): Boolean = try {
         val card = api.card(acting.branchId, staffId, acting.role)
-        _state.update { it.copy(card = card, mediaLocked = card.media_complete == false) }
+        _state.update { s -> rebase(s, card) }
         true
     } catch (e: CancellationException) {
         throw e

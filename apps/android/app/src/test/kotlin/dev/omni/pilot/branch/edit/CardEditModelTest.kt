@@ -205,6 +205,59 @@ class CardEditModelTest {
         assertTrue(m.state.value.done)
     }
 
+    @Test fun `a second load adopts a field the owner of the card changed and the draft stays untouched there`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson(version = 3)), cardAnswer(cardJson(version = 4, bio = "Owner new")))
+        val m = h.model(h.acting(ActingRole.vice_manager, "s9", "cards.manage")).also { runBlocking { it.load() } }
+        m.setReason("Fix")
+        assertFalse(m.state.value.hasChanges())
+        runBlocking { m.load() }
+        val s = m.state.value
+        assertEquals(4, s.card!!.version)
+        assertEquals("the untouched bio follows the newer card", "Owner new", s.draft.bio)
+        assertFalse("nothing the user changed, so nothing to save", s.hasChanges())
+        m.saveAndWait()
+        assertTrue(patch.isEmpty())
+    }
+
+    @Test fun `a second load keeps a field the user changed and adopts the rest`() {
+        h.fake.on(
+            "GET", cardPath(),
+            cardAnswer(cardJson(version = 3)),
+            cardAnswer(cardJson(version = 4, bio = "Owner new", links = listOf("instagram" to "https://instagram.com/noa"))),
+        )
+        val m = h.model(h.acting(ActingRole.trainer, "s1")).also { runBlocking { it.load() } }
+        h.fake.on("PATCH", cardPath(), cardAnswer(cardJson(version = 5)))
+        m.setPhoneVisible(true)
+        runBlocking { m.load() }
+        val s = m.state.value
+        assertEquals("Owner new", s.draft.bio)
+        assertTrue(s.draft.phoneVisible)
+        assertEquals("https://instagram.com/noa", s.draft.links.first { it.platform == SocialPlatformInput.instagram }.url)
+        m.saveAndWait()
+        val sent = body(patch.single())
+        assertEquals(setOf("phone_visible", "expected_version"), sent.keys)
+        assertEquals(JsonPrimitive(4), sent["expected_version"])
+    }
+
+    @Test fun `after a conflict the retry sends only what the user changed, not the other side's fields back`() {
+        h.fake.on(
+            "GET", cardPath(),
+            cardAnswer(cardJson(version = 3)),
+            cardAnswer(cardJson(version = 4, bio = "Owner new", links = listOf("instagram" to "https://instagram.com/noa"))),
+        )
+        val m = h.model(h.acting(ActingRole.trainer, "s1")).also { runBlocking { it.load() } }
+        h.fake.on("PATCH", cardPath(), Answer.problem(409, "VERSION_CONFLICT"), cardAnswer(cardJson(version = 5)))
+        h.okPut()
+        m.pickAndKeep(SLOT_PHOTO, h.gallery())
+        m.saveAndWait()
+        assertEquals("VERSION_CONFLICT", m.state.value.error)
+        m.saveAndWait()
+        val sent = body(patch.last())
+        assertEquals(setOf("photo_media_id", "expected_version"), sent.keys)
+        assertEquals(JsonPrimitive(4), sent["expected_version"])
+        assertTrue(m.state.value.done)
+    }
+
     @Test fun `an upload failure then a retry reserves again only for the failed file`() {
         val m = owner()
         h.fake.on("PATCH", cardPath(), cardAnswer(cardJson(version = 4)))

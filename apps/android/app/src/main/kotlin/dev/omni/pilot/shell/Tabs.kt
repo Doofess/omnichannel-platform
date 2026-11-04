@@ -63,6 +63,7 @@ import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.branch.BranchTabScreen
 import dev.omni.pilot.branch.StaffCardScreen
 import dev.omni.pilot.branch.edit.CardEditScreen
+import dev.omni.pilot.branch.edit.cardButtons
 import dev.omni.pilot.branch.edit.CardViewer
 import dev.omni.pilot.branch.edit.cardViewer
 import dev.omni.pilot.upload.discardCapture
@@ -540,8 +541,8 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             manager?.setPrimaryClip(android.content.ClipData.newPlainText("", text))
                         },
                         onBack = { nav.popResumed() },
-                        // The owner and a manager (cards.manage) edit; Manage visibility arrives with its route (plan 37b Task 9).
-                        onEdit = if (cardViewer(acting, id) != CardViewer.Other) {
+                        // The owner and a manager (cards.manage) edit (`cardButtons`); `Manage` has no route before plan 37b Task 9, so it is not passed yet.
+                        onEdit = if (cardButtons(acting, id).edit) {
                             { nav.navigate("branch/card/${android.net.Uri.encode(id)}/edit") }
                         } else {
                             null
