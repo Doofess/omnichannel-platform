@@ -2055,3 +2055,22 @@ Purpose: the native Android Branch tab and the public branch page before sign-in
 **Next action:** open the PR from `feat/android-branch` with these results and arm auto-merge (`gh pr merge --auto --merge`); then plan 37b.
 
 **Commit or PR / uncommitted work:** `feat/android-branch`, PR with auto-merge.
+
+## 2026-11-04 — Claude — Hebrew review of plan 37
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: record the user's Hebrew review, `docs/hebrew-plan37-approved`, from `main` at `503c590`.
+Purpose: the user reviewed plan 37's two new Hebrew strings (the table in the plan 37 entry above and in PR #67) and approved them as they are.
+
+**Changed files:** `docs/DECISIONS.md` (D341), `docs/STATUS.md` (D341 line), this entry, `FILE_MANIFEST.json`. No string changed.
+
+**Decisions and their source/status:** D341 is the user's answer of 2026-11-04: "hebrew is reviewed and approved", covering `viewer.pictureOf` "תמונה {n} מתוך {total}" and `viewer.loadFailed` "לא הצלחנו לטעון את התמונה.".
+
+**Verification commands and observed results:** docs only; both texts match `packages/strings/src/catalog.he.ts` on `main` at `503c590`.
+
+**Open questions:** none.
+
+**Next action:** plan 37b (editors, uploads and the map pin, D339 and D340).
+
+**Commit or PR / uncommitted work:** `docs/hebrew-plan37-approved`, PR with auto-merge.
