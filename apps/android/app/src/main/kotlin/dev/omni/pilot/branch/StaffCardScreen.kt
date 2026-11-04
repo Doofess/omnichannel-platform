@@ -187,8 +187,8 @@ private fun CardBody(
                 fallback = { Box(Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(12.dp)).background(c.border)) },
                 onExpired = onExpired,
             )
-            if (card.background_hidden == true) HiddenBadge()
         }
+        if (card.background_hidden == true) HiddenBadge()
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             val photo = card.photo?.takeIf { it.content_type.value.startsWith("image/") }
             RemoteImage(

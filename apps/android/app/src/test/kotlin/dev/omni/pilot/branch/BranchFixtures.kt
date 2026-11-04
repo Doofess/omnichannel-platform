@@ -107,12 +107,13 @@ object BranchFixtures {
         phone: Boolean = false,
         version: Int = 3,
         photoHidden: Boolean? = null,
+        backgroundHidden: Boolean? = null,
     ) = """{"staff_id":"$id","display_name":"$name","roles":[${roles.joinToString(",") { "\"$it\"" }}],""" +
         """"bio":${bio?.let { "\"$it\"" } ?: "null"},"photo":${if (photo) media("ph-$id") else "null"},""" +
         """"background":${if (background) media("bg-$id") else "null"},"certificates":[${certificates.joinToString(",")}],""" +
         """"social_links":[${links.joinToString(",") { """{"platform":"${it.first}","url":"${it.second}"}""" }}],""" +
         """"phone":${if (phone) """{"e164":"+972501234567","whatsapp_url":"https://wa.me/972501234567"}""" else "null"},""" +
-        """"version":$version${photoHidden?.let { ""","photo_hidden":$it""" } ?: ""}}"""
+        """"version":$version${photoHidden?.let { ""","photo_hidden":$it""" } ?: ""}${backgroundHidden?.let { ""","background_hidden":$it""" } ?: ""}}"""
 
     fun cardAnswer(json: String) = Answer.ok("""{"card":$json}""")
 }

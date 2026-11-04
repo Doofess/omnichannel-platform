@@ -124,6 +124,16 @@ class StaffCardScreenTest {
         assertEquals(0, count("card-hidden"))
     }
 
+    @Test fun `a hidden background shows its badge even when the background media is missing`() {
+        showCard(BranchFixtures.cardJson(background = false, backgroundHidden = true))
+        assertEquals(1, count("card-hidden"))
+    }
+
+    @Test fun `a hidden background with media shows one badge`() {
+        showCard(BranchFixtures.cardJson(background = true, backgroundHidden = true))
+        assertEquals(1, count("card-hidden"))
+    }
+
     @Test fun `no phone row without a phone`() {
         showCard(BranchFixtures.cardJson(phone = false))
         assertFalse(exists("card-phone"))
