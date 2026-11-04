@@ -1,0 +1,5 @@
+{
+  "name": "pg-lsp",
+  "version": "1.0.0",
+  "description": "Runs the repository's pinned Postgres language server (@postgres-language-server/cli lsp-proxy) for .sql files: syntax, lint and, with the local Supabase stack up, schema checks. Configured by postgres-language-server.jsonc. Needs `pnpm install` first."
+}

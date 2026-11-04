@@ -1,0 +1,5 @@
+{
+  "name": "ts-native-lsp",
+  "version": "1.0.0",
+  "description": "Runs the repository's own TypeScript 7 language server (tsc --lsp --stdio from node_modules), so code intelligence matches the compiler the repo pins. Needs `pnpm install` first."
+}

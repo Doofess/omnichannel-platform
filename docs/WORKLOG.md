@@ -1800,3 +1800,59 @@ Purpose: the plan 36 gate's first run failed only in `apps/api/test/media-store.
 **Next action:** none; the next full gate (plan 37) shows whether the hook still fails under load.
 
 **Commit or PR / uncommitted work:** `fix/media-store-hook-timeout`, PR with auto-merge.
+
+## 2026-11-04 — Claude — project TypeScript language server
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: the user asked to set up the TypeScript LSP for this project; `chore/ts-native-lsp`, from `main` at `36b305a`.
+Purpose: the user-level `typescript-lsp` plugin launches `typescript-language-server`, which is not installed. It also needs `tsserver.js`, which the repo's TypeScript 7.0.2 (typescript-go) no longer ships. TypeScript 7 has its own language server (`tsc --lsp --stdio`), so this project now runs that one.
+
+**Changed files:**
+- `.claude/marketplace/` (a local marketplace `omni-local` with the plugin `ts-native-lsp`: `node ${CLAUDE_PROJECT_DIR}/node_modules/typescript/lib/tsc.js --lsp --stdio` for `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`);
+- `.claude/settings.json`: `extraKnownMarketplaces.omni-local` with a relative directory path; `ts-native-lsp@omni-local` on and `typescript-lsp@claude-plugins-official` off for this project. The file also carries the user's own `/plugin` change from this morning: `kotlin-lsp@claude-plugins-official` on at project level, with the file reformatted;
+- `.claude/rules/environment.md` (one line);
+- this entry; `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:** tooling only, no product decision. The user asked for a project-level TypeScript LSP. Claude chose the native TypeScript 7 server over a global `typescript-language-server`, so the code intelligence matches the compiler the repo pins.
+
+**Verification commands and observed results:**
+- an LSP `initialize` over stdio (scratch probe) to `node node_modules/typescript/lib/tsc.js --lsp --stdio` answered `serverInfo typescript-go 7.0.2` with definition, references and document-symbol support;
+- `claude plugin validate .claude/marketplace` and the plugin folder: passed, with one warning (no author);
+- a headless `claude -p --model haiku` session in the repo: the first run answered `No LSP server available for file type: .ts` while it registered the marketplace (`claude plugin marketplace list` then showed `omni-local`, Folder `C:\dev\omnichannel-platform\.claude\marketplace`). The second run's LSP `documentSymbol` on `packages/api-contract/src/openapi/manifest.ts` returned `Z`, `COLOUR_KEYS`, `FieldError`.
+
+**Open questions:** none.
+
+**Next action:** run `/reload-plugins` in an open session; on another PC, run `pnpm install`, then start a session twice (or once, then `/reload-plugins`).
+
+**Commit or PR / uncommitted work:** `chore/ts-native-lsp`, PR with auto-merge. The untracked `.agents/` and `.codex/` folders in the main checkout are not part of it.
+
+## 2026-11-04 — Claude — project Postgres language server
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: the user asked for a Postgres SQL language server that works for this project only; the same branch `chore/ts-native-lsp`, after the TypeScript commit.
+Purpose: 91 SQL migrations hold the exclusion constraints, RLS policies and tenant checks. A SQL server reports syntax and lint errors while a migration is edited, and with the local stack up it checks names against the live local schema.
+
+**Changed files:**
+- `package.json` and `pnpm-lock.yaml`: the root dev dependency `@postgres-language-server/cli` 0.28.2, pinned exactly;
+- `postgres-language-server.jsonc` (new): linter recommended, splinter, typecheck and plpgsql_check on, formatter off, `migrations.migrationsDir` `supabase/migrations`. Its `db` block is the local Supabase CLI stack only (127.0.0.1:54322, the stack's published default `postgres` credentials, D159), never staging or production;
+- `.claude/marketplace/pg-lsp/` (new plugin: `node ${CLAUDE_PROJECT_DIR}/node_modules/@postgres-language-server/cli/bin/postgres-language-server lsp-proxy` for `.sql`) and its entry in the `omni-local` marketplace;
+- `.claude/settings.json`: `pg-lsp@omni-local` on. Project settings only; `~/.claude/settings.json` has no entry for either local plugin;
+- `.claude/rules/environment.md`: the code-intelligence line;
+- this entry; `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:** tooling only, no product decision. The user asked for the Postgres server for this project only.
+
+**Verification commands and observed results:**
+- `postgres-language-server check` on a probe file (deleted afterwards): it reported `syntax error at or near "where"` and `lint/unknownRelation` for a table that does not exist. The schema connection works;
+- `check` on `supabase/migrations/20261019000100_foundation.sql`: no errors;
+- an LSP `initialize` over stdio to `lsp-proxy` answered `serverInfo pgls_lsp 0.28.2`. It also wrote a harmless "Error reading the log directory" line to stderr. No server process stayed running after the probe;
+- `claude plugin validate` on the marketplace and the plugin: passed. The plugin-directory-only LICENSE rule does not apply to a private project plugin;
+- a headless `claude -p --model haiku` LSP hover on `app.organizations` in `20261019000300_staff_catalog_hours.sql:8`: it returned the table's columns (for example `version: int8 - not null - default: 1`) and a row estimate.
+
+**Open questions:** none.
+
+**Next action:** `/reload-plugins` in open sessions.
+
+**Commit or PR / uncommitted work:** `chore/ts-native-lsp`, PR #62.
