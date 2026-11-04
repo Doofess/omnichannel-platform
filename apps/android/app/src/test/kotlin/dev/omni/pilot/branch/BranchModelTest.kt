@@ -39,7 +39,12 @@ class BranchModelTest {
         val m = model()
         m.load().join()
         fake.on("GET", PATH, Answer.ok(BranchFixtures.json("Second")))
-        m.onMediaExpired().join()
+        val hold = fake.hold("GET", PATH)
+        val refresh = m.onMediaExpired()
+        // While the re-read is out, the old branch stays on screen (never Loading).
+        assertEquals("First", (m.state.value as BranchState.Ready).info.name_en)
+        hold.release()
+        refresh.join()
         m.onMediaExpired().join()
         assertEquals(2, fake.requestsTo("GET", PATH).size)
         assertEquals("Second", (m.state.value as BranchState.Ready).info.name_en)
