@@ -1800,3 +1800,29 @@ Purpose: the plan 36 gate's first run failed only in `apps/api/test/media-store.
 **Next action:** none; the next full gate (plan 37) shows whether the hook still fails under load.
 
 **Commit or PR / uncommitted work:** `fix/media-store-hook-timeout`, PR with auto-merge.
+
+## 2026-11-04 — Claude — project TypeScript language server
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: the user asked to set up the TypeScript LSP for this project; `chore/ts-native-lsp`, from `main` at `36b305a`.
+Purpose: the user-level `typescript-lsp` plugin launches `typescript-language-server`, which is not installed. It also needs `tsserver.js`, which the repo's TypeScript 7.0.2 (typescript-go) no longer ships. TypeScript 7 has its own language server (`tsc --lsp --stdio`), so this project now runs that one.
+
+**Changed files:**
+- `.claude/marketplace/` (a local marketplace `omni-local` with the plugin `ts-native-lsp`: `node ${CLAUDE_PROJECT_DIR}/node_modules/typescript/lib/tsc.js --lsp --stdio` for `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`);
+- `.claude/settings.json`: `extraKnownMarketplaces.omni-local` with a relative directory path; `ts-native-lsp@omni-local` on and `typescript-lsp@claude-plugins-official` off for this project. The file also carries the user's own `/plugin` change from this morning: `kotlin-lsp@claude-plugins-official` on at project level, with the file reformatted;
+- `.claude/rules/environment.md` (one line);
+- this entry; `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:** tooling only, no product decision. The user asked for a project-level TypeScript LSP. Claude chose the native TypeScript 7 server over a global `typescript-language-server`, so the code intelligence matches the compiler the repo pins.
+
+**Verification commands and observed results:**
+- an LSP `initialize` over stdio (scratch probe) to `node node_modules/typescript/lib/tsc.js --lsp --stdio` answered `serverInfo typescript-go 7.0.2` with definition, references and document-symbol support;
+- `claude plugin validate .claude/marketplace` and the plugin folder: passed, with one warning (no author);
+- a headless `claude -p --model haiku` session in the repo: the first run answered `No LSP server available for file type: .ts` while it registered the marketplace (`claude plugin marketplace list` then showed `omni-local`, Folder `C:\dev\omnichannel-platform\.claude\marketplace`). The second run's LSP `documentSymbol` on `packages/api-contract/src/openapi/manifest.ts` returned `Z`, `COLOUR_KEYS`, `FieldError`.
+
+**Open questions:** none.
+
+**Next action:** run `/reload-plugins` in an open session; on another PC, run `pnpm install`, then start a session twice (or once, then `/reload-plugins`).
+
+**Commit or PR / uncommitted work:** `chore/ts-native-lsp`, PR with auto-merge. The untracked `.agents/` and `.codex/` folders in the main checkout are not part of it.

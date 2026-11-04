@@ -1,13 +1,4 @@
 {
-  "enabledPlugins": {
-    "good-css@good-css": false,
-    "modern-web-guidance@claude-plugins-official": false,
-    "pyright-lsp@claude-plugins-official": false,
-    "rust-analyzer-lsp@claude-plugins-official": false,
-    "mcp-server-dev@claude-plugins-official": false
-  },
-  "disableClaudeAiConnectors": true,
-  "enabledMcpjsonServers": ["dbhub"],
   "permissions": {
     "deny": [
       "Read(**/.env)",
@@ -17,6 +8,10 @@
       "Read(**/.env.production)"
     ]
   },
+  "enabledMcpjsonServers": [
+    "dbhub"
+  ],
+  "disableClaudeAiConnectors": true,
   "hooks": {
     "PreToolUse": [
       {
@@ -25,7 +20,9 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.mjs"
+            ],
             "timeout": 10
           }
         ]
@@ -36,22 +33,28 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"
+            ],
             "timeout": 10
           },
           {
             "type": "command",
-            "if": "Bash(git commit*)",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+            ],
+            "if": "Bash(git commit*)",
             "timeout": 60,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "if": "Bash(git -C * commit*)",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+            ],
+            "if": "Bash(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
           }
@@ -63,22 +66,28 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"
+            ],
             "timeout": 10
           },
           {
             "type": "command",
-            "if": "PowerShell(git commit*)",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+            ],
+            "if": "PowerShell(git commit*)",
             "timeout": 60,
             "onFailure": "block"
           },
           {
             "type": "command",
-            "if": "PowerShell(git -C * commit*)",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-commit.mjs"
+            ],
+            "if": "PowerShell(git -C * commit*)",
             "timeout": 60,
             "onFailure": "block"
           }
@@ -91,20 +100,42 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Edit(*.md)",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/line-endings.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/line-endings.mjs"
+            ],
+            "if": "Edit(*.md)",
             "timeout": 10
           },
           {
             "type": "command",
-            "if": "Edit(*.json)",
             "command": "node",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/line-endings.mjs"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/line-endings.mjs"
+            ],
+            "if": "Edit(*.json)",
             "timeout": 10
           }
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "good-css@good-css": false,
+    "modern-web-guidance@claude-plugins-official": false,
+    "pyright-lsp@claude-plugins-official": false,
+    "rust-analyzer-lsp@claude-plugins-official": false,
+    "mcp-server-dev@claude-plugins-official": false,
+    "kotlin-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": false,
+    "ts-native-lsp@omni-local": true
+  },
+  "extraKnownMarketplaces": {
+    "omni-local": {
+      "source": {
+        "source": "directory",
+        "path": "./.claude/marketplace"
+      }
+    }
   }
 }
