@@ -183,6 +183,28 @@ class CertificatesTest {
         assertEquals("what the user typed stays", "My new words", m.state.value.draft.bio)
     }
 
+    @Test fun `a certificate answer carrying another manager's card save does not let the user's save overwrite it`() {
+        val m = manager()
+        m.setReason("fix")
+        m.setBio("My bio")
+        // Another manager saved the card (version 3 -> 4) before this rename; the rename's answer carries version 4.
+        h.fake.on("PATCH", certPath("c2"), answerWith(cert("c1", 1, 5), cert("c2", 2, 8), cert("c3", 3, 9), version = 4))
+        m.renameCertificate("c2", "New title")
+        m.idle()
+        h.fake.on("PATCH", cardPath(), Answer.problem(409, "VERSION_CONFLICT"))
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson(version = 4, bio = "Their bio", certificates = listOf(cert("c1", 1, 5), cert("c2", 2, 8), cert("c3", 3, 9)))))
+        m.saveAndWait()
+        assertEquals("the save still names the version the bio edit started from", JsonPrimitive(3), body(h.fake.requestsTo("PATCH", cardPath()).first())["expected_version"])
+    }
+
+    @Test fun `with no change of the user's, a certificate answer's newer card is taken whole`() {
+        val m = owner()
+        h.fake.on("PATCH", certPath("c2"), answerWith(cert("c1", 1, 5), cert("c2", 2, 8), cert("c3", 3, 9), version = 4))
+        m.renameCertificate("c2", "New title")
+        m.idle()
+        assertEquals(4, m.state.value.card!!.version)
+    }
+
     @Test fun `a certificate action keeps the text and the picture the user is still editing`() {
         val m = owner()
         m.setBio("My new words")
@@ -192,7 +214,7 @@ class CertificatesTest {
         m.moveCertificate("c2", up = true)
         m.idle()
         val s = m.state.value
-        assertEquals(4, s.card!!.version)
+        assertEquals("a certificate write does not move the card's version; a newer one is someone else's save", 3, s.card!!.version)
         assertEquals("My new words", s.draft.bio)
         assertTrue(s.draft.photo is PictureSlot.New)
         assertTrue("the prepared picture is still there", h.leftovers().isNotEmpty())

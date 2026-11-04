@@ -774,9 +774,11 @@ class CardEditModel(
     private fun certSaved(op: CertOp) {
         val card = certAnswer.getAndSet(null) ?: return
         if (op is CertOp.Add) discardCertificate(op.cert)
-        // The certificate actions replace the card; what the user is still typing or has picked stays (ruling 12).
+        // The certificate actions replace the card; what the user is still typing or has picked stays (ruling 12). A certificate
+        // write leaves the card's own version alone, so a newer version in the answer is someone else's card save: under the
+        // user's changes the version they started from stays, as on a reload, and their Save meets VERSION_CONFLICT.
         _state.update { s ->
-            rebase(s, card).copy(
+            rebase(s, card, reload = true).copy(
                 error = null,
                 certificateWrites = s.certificateWrites + 1,
                 certificateDraft = if (op is CertOp.Add) null else s.certificateDraft,
