@@ -6,13 +6,14 @@ import {
   VisibilityBody,
   type StaffCard,
 } from '@omni/api-contract';
-import { DomainError, normalizeSocialLink, type SocialPlatform, STAFF_ROLES, isManagerFamily } from '@omni/booking-domain';
+import { DomainError, normalizeSocialLink, type SocialPlatform, STAFF_ROLES } from '@omni/booking-domain';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { addCertificate, patchCertificate, prepareCertificate, removeCertificate } from '../cards/certificates.js';
 import { readCard, readTeam, renderCard, renderTeam, type CardData } from '../cards/load.js';
 import { prepareCard, saveCard, setVisibility, type Prepared, type SocialLinks } from '../cards/save.js';
+import { mayManageCards } from '../auth/permissions.js';
 import { loadViewer } from '../booking/load.js';
 import { withActor } from '../db/client.js';
 import { UUID, jsonObject, parseBody } from '../http/body.js';
@@ -167,7 +168,7 @@ export function cardRoutes(deps: AppDeps): Hono<AppEnv> {
   routes.post(`${base}/visibility`, async (c) => {
     const actor = c.get('actor');
     const staffId = param(c, 'staff_id');
-    if (!isManagerFamily(actor.role)) throw new DomainError('FORBIDDEN');
+    if (!mayManageCards(actor.role)) throw new DomainError('FORBIDDEN');
     const body = parseBody(await jsonObject(c), VisibilityBody);
     return runIdempotent<{ card: CardData }>(
       c,

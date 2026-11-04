@@ -34,7 +34,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.StaffCard
-import dev.omni.pilot.api.model.StaffCardCertificate
+import dev.omni.pilot.api.model.Certificate
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.ImageViewer
 import dev.omni.pilot.media.LocalRemoteImages
@@ -69,11 +69,11 @@ private sealed interface Open {
     data class Pictures(val index: Int) : Open
 
     /** The PDF viewer for [id]; [captured] is what to show if a re-read card no longer lists it. */
-    data class Pdf(val id: String, val captured: StaffCardCertificate) : Open
+    data class Pdf(val id: String, val captured: Certificate) : Open
 }
 
-private fun StaffCardCertificate.isImage() = file.content_type.value.startsWith("image/")
-private fun StaffCardCertificate.isPdf() = file.content_type.value == "application/pdf"
+private fun Certificate.isImage() = file.content_type.value.startsWith("image/")
+private fun Certificate.isPdf() = file.content_type.value == "application/pdf"
 
 /** A small "Hidden" mark: the word, so the state never relies on colour alone. Tag `card-hidden`. */
 @Composable
@@ -96,7 +96,9 @@ private fun HiddenBadge(modifier: Modifier = Modifier) {
  * `true` flag and nowhere else; no role is checked (ruling 8). A picture or file that fails asks the model to re-read
  * ([CardModel.onMediaExpired]); an open viewer follows the new links. [clipboard] copies text (the website address). [openPages] opens a
  * downloaded PDF (a test replaces it).
- * Tags: `staff-card`, `card-back`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
+ * [onEdit] and [onManage] show the `card.edit` and `card.manage` buttons under Back once the card is read; the route decides
+ * who gets them (plan 37b ruling 18), this screen checks no role.
+ * Tags: `staff-card`, `card-back`, `card-edit`, `card-manage`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
  * `certificate-{id}`, `card-hidden`, `card-loading`, `card-error`, `card-retry`, `card-not-found`.
  */
 @Composable
@@ -109,6 +111,8 @@ fun StaffCardScreen(
     clipboard: (String) -> Unit,
     onBack: () -> Unit,
     openPages: (File) -> PdfPages? = ::openPdfPages,
+    onEdit: (() -> Unit)? = null,
+    onManage: (() -> Unit)? = null,
 ) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -133,7 +137,11 @@ fun StaffCardScreen(
                         OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-retry"))
                     }
 
-                    is CardState.Ready -> CardBody(s.card, links, clipboard, expired) { open = it }
+                    is CardState.Ready -> {
+                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"))
+                        if (onManage != null) OmniButton(str(K.CARD_MANAGE), onClick = onManage, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-manage"))
+                        CardBody(s.card, links, clipboard, expired) { open = it }
+                    }
                 }
             }
             val ready = state as? CardState.Ready
@@ -226,7 +234,7 @@ private fun CardBody(
 }
 
 @Composable
-private fun Certificates(items: List<StaffCardCertificate>, onExpired: () -> Unit, onOpen: (Open) -> Unit) {
+private fun Certificates(items: List<Certificate>, onExpired: () -> Unit, onOpen: (Open) -> Unit) {
     val c = LocalOmniColors.current
     val pictures = items.filter { it.isImage() }
     Column(Modifier.fillMaxWidth().testTag("card-certificates"), verticalArrangement = Arrangement.spacedBy(8.dp)) {

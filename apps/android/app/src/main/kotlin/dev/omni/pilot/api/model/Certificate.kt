@@ -4,11 +4,11 @@ package dev.omni.pilot.api.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class StaffCardCertificate(
+data class Certificate(
     val id: String,
     val title: String,
-    val file: StaffCardCertificateFile,
-    val preview: StaffCardCertificatePreview,
+    val file: CertificateFile,
+    val preview: CertificatePreview,
     val position: Int,
     val version: Int,
     val hidden: Boolean? = null,

@@ -120,6 +120,47 @@ class PdfViewerTest {
     }
 
     @Test
+    fun `a tap at the viewer's edge does not reach the page drawn behind it`() {
+        // As in the app: the page and the viewer are siblings, the viewer drawn over the page.
+        var behindTaps = 0
+        rule.setOmni(Lang.he) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clickable { behindTaps++ })
+                PdfViewer("u1", "תעודה", { awaitCancellation() }, { null }, {}, {})
+            }
+        }
+        // In root coordinates: the viewer's tag sits inside its padding.
+        rule.onRoot().performTouchInput {
+            click(Offset(4f, 4f)); click(Offset(4f, height / 2f)); click(Offset(width - 4f, height / 2f))
+        }
+        rule.waitForIdle()
+        assertEquals(0, behindTaps)
+    }
+
+    @Test
+    fun `a tap with a small move still presses every button`() {
+        val file = tempFile()
+        var closed = 0
+        rule.setOmni(Lang.he) { PdfViewer("u1", "תעודה", { file }, { FakePages() }, { closed++ }, {}) }
+        rule.waitUntil(5_000) { shown(pageOf(1)) }
+        fun tap(tag: String) = rule.onNodeWithTag(tag).performTouchInput { down(center); moveBy(Offset(1f, 0f)); up() }
+        tap("viewer-next-page")
+        rule.waitUntil(5_000) { shown(pageOf(2)) }
+        tap("viewer-previous-page")
+        rule.waitUntil(5_000) { shown(pageOf(1)) }
+        tap("viewer-zoom-in")
+        rule.waitUntil(5_000) { shown("125%") }
+        tap("viewer-zoom-out")
+        rule.waitUntil(5_000) { shown("100%") }
+        tap("viewer-zoom-in")
+        rule.waitUntil(5_000) { shown("125%") }
+        tap("viewer-fit")
+        rule.waitUntil(5_000) { shown("100%") }
+        tap("viewer-close")
+        assertEquals(1, closed)
+    }
+
+    @Test
     fun `an open that returns null shows the unreadable text and removes the file`() {
         val file = tempFile()
         rule.setOmni(Lang.he) { PdfViewer("u1", "תעודה", { file }, { null }, {}, {}) }

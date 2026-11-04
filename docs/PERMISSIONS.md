@@ -168,12 +168,13 @@ Permissions listed per role (an empty cell means not granted). Trainer and consu
 | `members.desk_verify` (D201, D203) | | | yes | yes | yes | | yes | yes |
 | `availability.manage_any` (D185), `standing.manage_any` (D188) | | | | yes | yes | yes | yes | yes |
 | `branch.hours_and_info` (D150) | | | | yes | yes | | yes | yes |
+| `cards.manage` (D207, D335; plan 37b) | | | | yes | yes | yes | yes | yes |
 | `catalog.manage` (D099) | | | | yes | yes | | yes | yes |
 | `import.approve` (D140) | | | | yes | yes | | yes | yes |
 | `staff.admin` | | | | yes | yes | | yes | yes |
 | `staff.grant_branch_manager` | | | | | | | yes | yes |
 
-Notes. `history.read_counts` for a trainer is the flat grant in code today; the "own trainees only" limit comes with plan 31 (history reads). The price-list, sale, history, report and request permissions are in the table and the database mirror but have no endpoints until plans 31 and 32. The receptionist's counselling-only sale is `packages.sell_counselling`; every role with `packages.sell` also has it. The fitness manager has couples (package matter, D304) but not desk verification (admission).
+Notes. `history.read_counts` for a trainer is the flat grant in code today; the "own trainees only" limit comes with plan 31 (history reads). The price-list, sale, history, report and request permissions are in the table and the database mirror but have no endpoints until plans 31 and 32. The receptionist's counselling-only sale is `packages.sell_counselling`; every role with `packages.sell` also has it. The fitness manager has couples (package matter, D304) but not desk verification (admission). `cards.manage` (plan 37b ruling 1) replaces the server's `isManagerFamily` card checks (hide or show a card, edit another person's card, card pictures and certificates) so Android can gate on a permission; it is granted to the same five roles and revises plan 36 ruling 1, which kept cards off the matrix. Windows keeps `isManagerFamily` (the same set). An owner edits their own card in any staff role without it.
 
 **Granting rule and ceiling (D297).** `area_manager` and `chain_admin` grants are operator-only: nobody grants them through the API. A `manager` grant needs `staff.grant_branch_manager` (area manager, chain admin). Every other role needs `staff.admin` and a rank not above the granter's (`ROLE_RANK`: chain admin 5, area manager 4, branch manager 3, vice manager 2, all others 1), so a vice manager may grant a vice manager but not a branch manager. `mayGrant(granter, role)` in `roles.ts` is the one function. Nobody removes their own last manager-family grant (`LAST_OWN_MANAGER_ROLE`). Staff rows that hold an `area_manager` or `chain_admin` grant are not editable through the API by anyone, the holder included.
 

@@ -4,7 +4,6 @@ import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.api.publicBranch
 import dev.omni.pilot.media.ExpiryThrottle
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -36,7 +35,10 @@ class BranchModel(
     private val _state = MutableStateFlow<BranchState>(BranchState.Loading)
     val state: StateFlow<BranchState> = _state.asStateFlow()
     private val throttle = ExpiryThrottle(clock)
-    private val reads = AtomicInteger()
+
+    /** Guards [generation] and the publishing of a read's answer, so the check and the assignment cannot be split by [replace]. */
+    private val lock = Any()
+    private var generation = 0
 
     /** Reads the branch. From Failed it shows Loading again; a Ready page stays until the answer. The job ends with the read. */
     fun load(): Job {
@@ -50,16 +52,27 @@ class BranchModel(
         return read()
     }
 
+    /**
+     * The branch just saved: shown at once. A read that started before it is stale and publishes nothing; the generation is
+     * bumped and the page assigned under one lock, and a read checks and assigns under the same lock.
+     */
+    fun replace(info: BranchInfo) {
+        synchronized(lock) {
+            generation++
+            _state.value = BranchState.Ready(info)
+        }
+    }
+
     private fun read(): Job {
-        val n = reads.incrementAndGet()
+        val n = synchronized(lock) { ++generation }
         return scope.launch {
             try {
                 val info = api.publicBranch(branchId)
-                if (n == reads.get()) _state.value = BranchState.Ready(info)
+                synchronized(lock) { if (n == generation) _state.value = BranchState.Ready(info) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (n == reads.get() && _state.value !is BranchState.Ready) _state.value = BranchState.Failed
+                synchronized(lock) { if (n == generation && _state.value !is BranchState.Ready) _state.value = BranchState.Failed }
             }
         }
     }

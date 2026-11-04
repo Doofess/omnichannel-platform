@@ -20,7 +20,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 /**
  * A single-line text field, or a multi-line one with [multiline] (at least three lines tall; the reason fields, as Expo's).
  * [maxLength] stops input at that many characters. [ltr] forces `LocalLayoutDirection = Ltr` and `textDirection = Ltr` for phone numbers,
- * emails and codes inside a right-to-left screen. [error] is shown under the field.
+ * emails and codes inside a right-to-left screen. The label and [error] (shown under the field) keep the screen's own direction.
  */
 @Composable
 fun OmniTextField(
@@ -37,7 +37,8 @@ fun OmniTextField(
     maxLength: Int? = null,
 ) {
     val c = LocalOmniColors.current
-    val direction = if (ltr) LayoutDirection.Ltr else LocalLayoutDirection.current
+    val outer = LocalLayoutDirection.current
+    val direction = if (ltr) LayoutDirection.Ltr else outer
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         OutlinedTextField(
             value = value,
@@ -46,9 +47,13 @@ fun OmniTextField(
             enabled = enabled,
             singleLine = !multiline,
             minLines = if (multiline) 3 else 1,
-            label = { Text(label) },
+            // The label keeps the screen's direction too, so "הדבקת קישור של Google Maps" reads in order; it still sits where the input starts.
+            label = { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(label) } },
             isError = error != null,
-            supportingText = error?.let { { Text(it) } },
+            // The error keeps the screen's direction, so a Hebrew message under a left-to-right field reads and aligns right to left.
+            supportingText = error?.let {
+                { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(it, Modifier.fillMaxWidth()) } }
+            },
             textStyle = LocalTextStyle.current.copy(textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content),
             keyboardOptions = KeyboardOptions(keyboardType = if (secure) KeyboardType.Password else keyboard),
             visualTransformation = if (secure) PasswordVisualTransformation() else VisualTransformation.None,

@@ -1,6 +1,12 @@
 package dev.omni.pilot.media
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -84,6 +90,45 @@ class ImageViewerTest {
         rule.waitUntil(5_000) { shown(label(Lang.he, 3)) }
         rule.onNodeWithTag("viewer-next").assertIsNotEnabled()
         rule.onNodeWithTag("viewer-previous").assertIsEnabled()
+    }
+
+    @Test fun `a tap with a small move still presses Close, Next and Previous`() {
+        var closed = 0
+        show(start = 1, onClose = { closed++ })
+        rule.waitUntil(5_000) { shown(label(Lang.he, 2)) }
+        rule.onNodeWithTag("viewer-next").performTouchInput { down(center); moveBy(Offset(1f, 0f)); up() }
+        rule.waitUntil(5_000) { shown(label(Lang.he, 3)) }
+        rule.onNodeWithTag("viewer-previous").performTouchInput { down(center); moveBy(Offset(1f, 0f)); up() }
+        rule.waitUntil(5_000) { shown(label(Lang.he, 2)) }
+        rule.onNodeWithTag("viewer-close").performTouchInput { down(center); moveBy(Offset(1f, 0f)); up() }
+        assertEquals(1, closed)
+    }
+
+    @Test fun `a tap on an empty area of the viewer does not reach the tab behind it`() {
+        var behindTaps = 0
+        rule.setOmni(Lang.he) {
+            Box(Modifier.fillMaxSize().clickable { behindTaps++ }) { ImageViewer(images, 0, refused, {}, {}) }
+        }
+        rule.onNodeWithTag("image-viewer", useUnmergedTree = true).performTouchInput { click(Offset(4f, 4f)) }
+        rule.waitForIdle()
+        assertEquals(0, behindTaps)
+    }
+
+    @Test fun `a tap at the viewer's edge does not reach the page drawn behind it`() {
+        // As in the app: the page and the viewer are siblings, the viewer drawn over the page.
+        var behindTaps = 0
+        rule.setOmni(Lang.he) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clickable { behindTaps++ })
+                ImageViewer(images, 0, refused, {}, {})
+            }
+        }
+        // In root coordinates: the viewer's tag sits inside its padding.
+        rule.onRoot().performTouchInput {
+            click(Offset(4f, 4f)); click(Offset(4f, height / 2f)); click(Offset(width - 4f, height / 2f))
+        }
+        rule.waitForIdle()
+        assertEquals(0, behindTaps)
     }
 
     @Test fun `Close calls onClose`() {

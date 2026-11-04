@@ -1,0 +1,161 @@
+package dev.omni.pilot.branch.edit
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.media.LocalRemoteImages
+import dev.omni.pilot.media.RemoteImages
+import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.Screen
+import dev.omni.pilot.ui.theme.LocalOmniColors
+import dev.omni.pilot.upload.CropScreen
+import dev.omni.pilot.upload.cropShape
+import dev.omni.pilot.upload.rememberPhotoSource
+import kotlinx.coroutines.launch
+
+/**
+ * The branch information editor as a full screen (plan 37b ruling 13): the two addresses, the reception, customer-service and
+ * WhatsApp phones (left to right, WhatsApp required) and the background picture, then Save. `media_complete: false` hides the
+ * picture controls with `branch.mediaUnavailable`; the text still saves. While a pick waits for its crop, [CropScreen] covers
+ * the form. [onDone] runs once after a save; [onBack] leaves without saving.
+ * Tags: `branch-edit-screen`, `branch-edit-back`, `branch-edit-loading`, `branch-edit-error`, `branch-edit-retry`,
+ * `branch-edit-address-he`, `branch-edit-address-en`, `branch-edit-reception`, `branch-edit-service`, `branch-edit-whatsapp`,
+ * `branch-edit-background`, `branch-edit-media-locked`, `branch-edit-uploading`, `branch-edit-save`.
+ */
+@Composable
+fun BranchInfoEditScreen(model: BranchInfoEditModel, images: RemoteImages, onDone: () -> Unit, onBack: () -> Unit) {
+    val state by model.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(model) { model.load() }
+    // Leaving while Save is out would delete the prepared picture under the write; the system back waits, as Back does.
+    BackHandler(enabled = state.busy) {}
+    LaunchedEffect(state.done) { if (state.done) onDone() }
+    val cropping = state.pick.cropping
+    CompositionLocalProvider(LocalRemoteImages provides images) {
+        Box(Modifier.fillMaxSize().testTag("branch-edit-screen")) {
+            // While the crop screen is up the form behind it is out of the accessibility tree.
+            Screen(title = str(K.BRANCH_EDIT_TITLE), modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
+                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("branch-edit-back"))
+                if (state.info == null) {
+                    val error = state.error
+                    if (error == null) {
+                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.testTag("branch-edit-loading"))
+                        }
+                    } else {
+                        Banner(resolveError(error, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("branch-edit-error"))
+                        OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-retry"))
+                    }
+                } else {
+                    Form(model, state)
+                }
+            }
+            if (cropping != null) {
+                CropScreen(
+                    image = cropping.image,
+                    shape = cropping.purpose.cropShape,
+                    onApply = { model.cropApplied(it) },
+                    onSkip = { model.cropApplied(null) },
+                    onBack = model::cropCancelled,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Form(model: BranchInfoEditModel, state: BranchInfoEditState) {
+    val c = LocalOmniColors.current
+    val info = state.info ?: return
+    val idle = !state.busy && !state.pick.preparing
+    val draft = state.draft
+    (state.error ?: state.pick.error)?.let {
+        Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("branch-edit-error"))
+    }
+
+    OmniTextField(
+        value = draft.addressHe,
+        onValueChange = model::setAddressHe,
+        label = str(K.BRANCH_EDIT_ADDRESS_HE),
+        modifier = Modifier.testTag("branch-edit-address-he"),
+        maxLength = ADDRESS_MAX,
+        enabled = !state.busy,
+    )
+    OmniTextField(
+        value = draft.addressEn,
+        onValueChange = model::setAddressEn,
+        label = str(K.BRANCH_EDIT_ADDRESS_EN),
+        modifier = Modifier.testTag("branch-edit-address-en"),
+        ltr = true,
+        maxLength = ADDRESS_MAX,
+        enabled = !state.busy,
+    )
+    PhoneField(model, state, BranchPhone.Reception, K.BRANCH_EDIT_RECEPTION_PHONE, draft.reception, "branch-edit-reception")
+    PhoneField(model, state, BranchPhone.Service, K.BRANCH_EDIT_SERVICE_PHONE, draft.service, "branch-edit-service")
+    PhoneField(model, state, BranchPhone.Whatsapp, K.BRANCH_EDIT_WHATSAPP_PHONE, draft.whatsapp, "branch-edit-whatsapp")
+
+    val controls = !state.mediaLocked
+    val source = rememberPhotoSource(SLOT_BACKGROUND, model::picked, model::noCamera)
+    PictureSlotEditor(
+        label = str(K.BRANCH_EDIT_BACKGROUND),
+        slot = draft.background,
+        storedId = info.background?.media_id,
+        storedUrl = info.background?.url,
+        wide = true,
+        controls = controls,
+        enabled = idle,
+        source = source,
+        onRemove = model::removeBackground,
+        fallback = {},
+        tag = "branch-edit-background",
+    )
+    if (!controls) MutedText(str(K.BRANCH_MEDIA_UNAVAILABLE), Modifier.testTag("branch-edit-media-locked"))
+    if (state.busy) Text(str(K.MEDIA_UPLOADING), color = c.muted, modifier = Modifier.testTag("branch-edit-uploading"))
+
+    OmniButton(
+        str(K.BRANCH_EDIT_SAVE),
+        onClick = model::save,
+        busy = state.busy,
+        enabled = state.hasChanges() && state.addressesOk() && !state.pick.preparing,
+        modifier = Modifier.testTag("branch-edit-save"),
+    )
+}
+
+@Composable
+private fun PhoneField(model: BranchInfoEditModel, state: BranchInfoEditState, which: BranchPhone, label: String, value: String, tag: String) {
+    OmniTextField(
+        value = value,
+        onValueChange = { model.setPhone(which, it) },
+        label = str(label),
+        modifier = Modifier.testTag(tag),
+        keyboard = KeyboardType.Phone,
+        ltr = true,
+        error = if (which in state.invalidPhones) str(K.BRANCH_EDIT_PHONE_INVALID) else null,
+        enabled = !state.busy,
+    )
+}

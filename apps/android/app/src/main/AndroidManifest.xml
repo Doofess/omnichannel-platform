@@ -29,11 +29,27 @@
             </intent-filter>
         </activity>
 
+        <!-- Hands one capture file at a time to the camera app, by a temporary grant. Not exported. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.captures"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/capture_paths" />
+        </provider>
+
         <!-- Firebase is started by FirebaseInit from build-time values; its own provider reads google-services.json. -->
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove" />
+
+        <!-- The Google Maps key comes from the build environment (empty when the build has none: the map is then not offered). -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${mapsApiKey}" />
 
         <!-- Nothing asks Firebase for a token until the app has started it and the person is signed in. -->
         <meta-data

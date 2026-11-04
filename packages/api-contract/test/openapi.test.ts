@@ -82,6 +82,15 @@ describe('generated OpenAPI document', () => {
       ['team', 'get', '/branches/{branch_id}/team'],
       ['staffCard', 'get', '/branches/{branch_id}/staff/{staff_id}/card'],
       ['publicBranch', 'get', '/public/branches/{branch_id}'],
+      ['reserveUpload', 'post', '/branches/{branch_id}/media-uploads'],
+      ['saveCard', 'patch', '/branches/{branch_id}/staff/{staff_id}/card'],
+      ['addCertificate', 'post', '/branches/{branch_id}/staff/{staff_id}/card/certificates'],
+      ['patchCertificate', 'patch', '/branches/{branch_id}/staff/{staff_id}/card/certificates/{certificate_id}'],
+      ['removeCertificate', 'post', '/branches/{branch_id}/staff/{staff_id}/card/certificates/{certificate_id}/remove'],
+      ['cardVisibility', 'post', '/branches/{branch_id}/staff/{staff_id}/card/visibility'],
+      ['saveBranchInfo', 'put', '/branches/{branch_id}/branch-info'],
+      ['saveBranchLocation', 'put', '/branches/{branch_id}/branch-info/location'],
+      ['saveBranchGallery', 'put', '/branches/{branch_id}/branch-info/gallery'],
     ];
     for (const [operationId, method, path] of expected) {
       expect(doc.paths[path]?.[method]?.operationId, `${method} ${path}`).toBe(operationId);

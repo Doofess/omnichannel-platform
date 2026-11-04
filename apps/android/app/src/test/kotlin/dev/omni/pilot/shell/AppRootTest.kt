@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -331,6 +332,175 @@ class AppRootTest {
         rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
         rule.onNodeWithTag("tab-branch").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
+    }
+
+    @Test fun `after the app was recreated, the add-certificate page rebuilds the editor it adds into instead of showing nothing`() {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("trainer", "consultant")).replace("\"staff_roles\"", "\"staff_id\":\"s1\",\"staff_roles\"")))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
+        fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.gate.refreshMe() }
+        val tester = StateRestorationTester(rule)
+        tester.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        tap("card-edit")
+        rule.waitUntil(5_000) { rule.onAllTags("cert-add") }
+        tap("cert-add")
+        rule.waitUntil(5_000) { rule.onAllTags("cert-add-screen") }
+        // The process died: every retained model is gone, and only the page on top is composed again.
+        s.release(s.retainedKeys())
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllTags("cert-add-screen") }
+    }
+    /** A vice manager holding cards.manage with staff id [staffId]; the team lists s1. The caller sets the content. */
+    private fun managerServices(staffId: String = "s9"): AppServices {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        val me = meJson(admission = "admitted", staff = listOf("vice_manager"))
+            .replace("\"staff_roles\":[\"vice_manager\"]", "\"staff_roles\":[\"vice_manager\"],\"staff_id\":\"$staffId\",\"role_permissions\":[{\"role\":\"vice_manager\",\"permissions\":[\"cards.manage\"]}]")
+        fake.on("GET", "/me", Answer.ok(me))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
+        fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
+        runBlocking { s.prefs.setActingRole(ActingRole.vice_manager) }
+        runBlocking { s.gate.refreshMe() }
+        return s
+    }
+
+    @Test fun `a manager on another card opens the visibility page from Manage and Back returns to the card`() {
+        val s = managerServices()
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        rule.waitUntil(5_000) { rule.onAllTags("card-manage") }
+        tap("card-manage")
+        rule.waitUntil(5_000) { rule.onAllTags("visibility-screen") && rule.onAllTags("vis-card") }
+        assertEquals(1, s.retainedKeys().count { ":cardVisibility:vice_manager:" in it })
+        tap("visibility-back")
+        rule.waitUntil(5_000) { rule.onAllTags("staff-card") && !rule.onAllTags("visibility-screen") }
+        rule.waitUntil(5_000) { s.retainedKeys().none { ":cardVisibility:" in it } }
+    }
+
+    @Test fun `a manager on their own card has Edit and no Manage, and the owner trainer has neither Manage nor the page`() {
+        val s = managerServices(staffId = "s1")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        rule.waitUntil(5_000) { rule.onAllTags("card-edit") }
+        assertTrue(!rule.onAllTags("card-manage"))
+    }
+
+    @Test fun `after the app was recreated, the visibility page rebuilds its model and reads the card itself`() {
+        val s = managerServices()
+        val tester = StateRestorationTester(rule)
+        tester.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        rule.waitUntil(5_000) { rule.onAllTags("card-manage") }
+        tap("card-manage")
+        rule.waitUntil(5_000) { rule.onAllTags("vis-card") }
+        // The process died: every retained model is gone, and only the page on top is composed again.
+        val before = env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).size
+        s.release(s.retainedKeys())
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllTags("visibility-screen") && rule.onAllTags("vis-card") }
+        assertTrue("the rebuilt page read the card", env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).size > before)
+    }
+
+    /** A branch manager with [role]'s `branch.hours_and_info` as the permission matrix gives it. */
+    private fun branchEditorServices(role: ActingRole = ActingRole.manager): AppServices {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        val perms = dev.omni.pilot.staff.rolePermissions(role).joinToString(",") { "\"$it\"" }
+        val me = meJson(admission = "admitted", staff = listOf(role.wire))
+            .replace("\"staff_roles\":[\"${role.wire}\"]", "\"staff_roles\":[\"${role.wire}\"],\"staff_id\":\"s9\",\"role_permissions\":[{\"role\":\"${role.wire}\",\"permissions\":[$perms]}]")
+        fake.on("GET", "/me", Answer.ok(me))
+        fake.on("GET", BranchFixtures.PATH, dev.omni.pilot.branch.edit.BranchEditFixtures.answer(dev.omni.pilot.branch.edit.BranchEditFixtures.info()))
+        fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
+        runBlocking { s.prefs.setActingRole(role) }
+        runBlocking { s.gate.refreshMe() }
+        return s
+    }
+
+    @Test fun `a branch manager sees Edit, Gallery and Location on the Branch tab`() {
+        val s = branchEditorServices()
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
+        assertTrue(rule.onAllTags("branch-edit-open-gallery"))
+        assertTrue(rule.onAllTags("branch-edit-open-location"))
+    }
+
+    @Test fun `a fitness manager has no branch edit button`() {
+        val s = branchEditorServices(ActingRole.fitness_manager)
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") }
+        assertTrue(!rule.onAllTags("branch-edit-open-info"))
+        assertTrue(!rule.onAllTags("branch-edit-open-gallery"))
+        assertTrue(!rule.onAllTags("branch-edit-open-location"))
+    }
+
+    @Test fun `the branch page, gallery and location open from their buttons, are held per entry and released on Back`() {
+        val s = branchEditorServices()
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
+        tap("branch-edit-open-info")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-screen") && rule.onAllTags("branch-edit-save") }
+        assertEquals(1, s.retainedKeys().count { ":branchEdit:manager:" in it })
+        tap("branch-edit-back")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("branch-edit-screen") }
+        rule.waitUntil(5_000) { s.retainedKeys().none { ":branchEdit:" in it } }
+        tap("branch-edit-open-gallery")
+        rule.waitUntil(5_000) { rule.onAllTags("gallery-edit-screen") && rule.onAllTags("gallery-save") }
+        assertEquals(1, s.retainedKeys().count { ":galleryEdit:manager:" in it })
+        tap("gallery-edit-back")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("gallery-edit-screen") }
+        rule.waitUntil(5_000) { s.retainedKeys().none { ":galleryEdit:" in it } }
+        tap("branch-edit-open-location")
+        rule.waitUntil(5_000) { rule.onAllTags("location-screen") && rule.onAllTags("location-save") }
+        assertEquals(1, s.retainedKeys().count { ":locationEdit:manager:" in it })
+        assertTrue("no Google map without a build key", !rule.onAllTags("location-map"))
+        tap("location-back")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("location-screen") }
+        rule.waitUntil(5_000) { s.retainedKeys().none { ":locationEdit:" in it } }
+    }
+
+    @Test fun `after the app was recreated, the branch page, the gallery and the location rebuild their models and read the branch themselves`() {
+        val s = branchEditorServices()
+        val tester = StateRestorationTester(rule)
+        tester.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
+        for ((open, screen, save) in listOf(
+            Triple("branch-edit-open-info", "branch-edit-screen", "branch-edit-save"),
+            Triple("branch-edit-open-gallery", "gallery-edit-screen", "gallery-save"),
+            Triple("branch-edit-open-location", "location-screen", "location-save"),
+        )) {
+            tap(open)
+            rule.waitUntil(5_000) { rule.onAllTags(screen) && rule.onAllTags(save) }
+            // The process died: every retained model is gone, and only the page on top is composed again.
+            val before = env!!.fake.requestsTo("GET", BranchFixtures.PATH).size
+            s.release(s.retainedKeys())
+            tester.emulateSavedInstanceStateRestore()
+            rule.waitUntil(5_000) { rule.onAllTags(screen) && rule.onAllTags(save) }
+            assertTrue("the rebuilt page read the branch", env!!.fake.requestsTo("GET", BranchFixtures.PATH).size > before)
+            tap(when (screen) { "branch-edit-screen" -> "branch-edit-back"; "gallery-edit-screen" -> "gallery-edit-back"; else -> "location-back" })
+            rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags(screen) }
+        }
     }
 }
 

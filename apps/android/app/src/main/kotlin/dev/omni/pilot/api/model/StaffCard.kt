@@ -11,7 +11,7 @@ data class StaffCard(
     val bio: String?,
     val photo: StaffCardPhoto?,
     val background: StaffCardBackground?,
-    val certificates: List<StaffCardCertificate>,
+    val certificates: List<Certificate>,
     val social_links: List<StaffCardSocialLink>,
     val phone: StaffCardPhone?,
     val version: Int,

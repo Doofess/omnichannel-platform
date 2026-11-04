@@ -10,6 +10,17 @@ import dev.omni.pilot.api.model.Availability
 import dev.omni.pilot.api.model.BookBody
 import dev.omni.pilot.api.model.BranchEnvelope
 import dev.omni.pilot.api.model.BranchInfo
+import dev.omni.pilot.api.model.BranchGalleryBody
+import dev.omni.pilot.api.model.BranchInfoBody
+import dev.omni.pilot.api.model.BranchLocationBody
+import dev.omni.pilot.api.model.CardBody
+import dev.omni.pilot.api.model.CertificateAddedEnvelope
+import dev.omni.pilot.api.model.CertificateBody
+import dev.omni.pilot.api.model.CertificateDeleteBody
+import dev.omni.pilot.api.model.CertificatePatchBody
+import dev.omni.pilot.api.model.UploadBody
+import dev.omni.pilot.api.model.UploadResult
+import dev.omni.pilot.api.model.VisibilityBody
 import dev.omni.pilot.api.model.CancelBody
 import dev.omni.pilot.api.model.CardEnvelope
 import dev.omni.pilot.api.model.ChangeSeriesBody
@@ -343,6 +354,117 @@ suspend fun ApiClient.myCard(branchId: String, role: ActingRole): StaffCard =
 /** The branch's visible trainers and consultants, in the server's order. */
 suspend fun ApiClient.team(branchId: String, role: ActingRole): List<TeamMember> =
     list("GET", branchPath(branchId, "/team"), TeamMember.serializer(), role = role).data
+
+/** Reserves a signed Storage upload for a picture or a certificate file; the bytes go to `upload_url` with a plain PUT. */
+suspend fun ApiClient.reserveUpload(branchId: String, role: ActingRole, body: UploadBody, m: Mutation): UploadResult =
+    one("POST", branchPath(branchId, "/media-uploads"), UploadResult.serializer(), body, UploadBody.serializer(), role = role, mutation = m)
+
+private fun cardPath(branchId: String, staffId: String, rest: String = "") = branchPath(branchId, "/staff/${enc(staffId)}/card$rest")
+
+/** Saves a card. [nulls] (photo_media_id, background_media_id, bio) are sent as explicit JSON nulls to remove that field. */
+suspend fun ApiClient.saveCard(
+    branchId: String,
+    staffId: String,
+    role: ActingRole,
+    body: CardBody,
+    nulls: Set<String>,
+    m: Mutation,
+): StaffCard =
+    one(
+        "PATCH",
+        cardPath(branchId, staffId),
+        CardEnvelope.serializer(),
+        withNulls(body, CardBody.serializer(), nulls),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    ).card
+
+/** Adds a certificate; answers the whole card (the 201 also names the new certificate, which the card lists). */
+suspend fun ApiClient.addCertificate(branchId: String, staffId: String, role: ActingRole, body: CertificateBody, m: Mutation): StaffCard =
+    one("POST", cardPath(branchId, staffId, "/certificates"), CertificateAddedEnvelope.serializer(), body, CertificateBody.serializer(), role = role, mutation = m).card
+
+suspend fun ApiClient.patchCertificate(
+    branchId: String,
+    staffId: String,
+    certificateId: String,
+    role: ActingRole,
+    body: CertificatePatchBody,
+    m: Mutation,
+): StaffCard =
+    one(
+        "PATCH",
+        cardPath(branchId, staffId, "/certificates/${enc(certificateId)}"),
+        CardEnvelope.serializer(),
+        body,
+        CertificatePatchBody.serializer(),
+        role = role,
+        mutation = m,
+    ).card
+
+suspend fun ApiClient.removeCertificate(
+    branchId: String,
+    staffId: String,
+    certificateId: String,
+    role: ActingRole,
+    body: CertificateDeleteBody,
+    m: Mutation,
+): StaffCard =
+    one(
+        "POST",
+        cardPath(branchId, staffId, "/certificates/${enc(certificateId)}/remove"),
+        CardEnvelope.serializer(),
+        body,
+        CertificateDeleteBody.serializer(),
+        role = role,
+        mutation = m,
+    ).card
+
+suspend fun ApiClient.cardVisibility(branchId: String, staffId: String, role: ActingRole, body: VisibilityBody, m: Mutation): StaffCard =
+    one("POST", cardPath(branchId, staffId, "/visibility"), CardEnvelope.serializer(), body, VisibilityBody.serializer(), role = role, mutation = m).card
+
+/**
+ * Saves the branch page. The three phone keys are always sent, `null` included (the server requires them);
+ * [clearBackground] sends `background_media_id: null`, otherwise the stored background stays.
+ */
+suspend fun ApiClient.saveBranchInfo(
+    branchId: String,
+    role: ActingRole,
+    body: BranchInfoBody,
+    clearBackground: Boolean,
+    m: Mutation,
+): BranchInfo {
+    val nulls = buildSet {
+        add("reception_phone_e164")
+        add("customer_service_phone_e164")
+        add("whatsapp_phone_e164")
+        if (clearBackground) add("background_media_id")
+    }
+    return one(
+        "PUT",
+        branchPath(branchId, "/branch-info"),
+        BranchEnvelope.serializer(),
+        withNulls(body, BranchInfoBody.serializer(), nulls),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    ).branch
+}
+
+/** Saves or clears (`location = null`, always sent) the branch pin; the server verifies coordinates. */
+suspend fun ApiClient.saveBranchLocation(branchId: String, role: ActingRole, body: BranchLocationBody, m: Mutation): BranchInfo =
+    one(
+        "PUT",
+        branchPath(branchId, "/branch-info/location"),
+        BranchEnvelope.serializer(),
+        withNulls(body, BranchLocationBody.serializer(), setOf("location")),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    ).branch
+
+suspend fun ApiClient.saveBranchGallery(branchId: String, role: ActingRole, body: BranchGalleryBody, m: Mutation): BranchInfo =
+    one("PUT", branchPath(branchId, "/branch-info/gallery"), BranchEnvelope.serializer(), body, BranchGalleryBody.serializer(), role = role, mutation = m).branch
 
 /** Another staff member's card. A hidden or unknown card is an [ApiProblem] with code NOT_FOUND. */
 suspend fun ApiClient.card(branchId: String, staffId: String, role: ActingRole): StaffCard =

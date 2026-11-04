@@ -47,6 +47,7 @@ import dev.omni.pilot.account.AccountScreen
 import dev.omni.pilot.account.AccountViewModel
 import dev.omni.pilot.account.AppointmentColoursScreen
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.staff.isStaff
 import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.api.Mutation
@@ -60,8 +61,25 @@ import dev.omni.pilot.appointments.member.SelfBookingScreen
 import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
+import dev.omni.pilot.branch.BranchEditActions
 import dev.omni.pilot.branch.BranchTabScreen
+import dev.omni.pilot.branch.branchEditOffered
 import dev.omni.pilot.branch.StaffCardScreen
+import dev.omni.pilot.branch.edit.BranchInfoEditScreen
+import dev.omni.pilot.branch.edit.CardEditModel
+import dev.omni.pilot.branch.edit.CardEditScreen
+import dev.omni.pilot.branch.edit.CertificateAddScreen
+import dev.omni.pilot.branch.edit.cardButtons
+import dev.omni.pilot.branch.edit.CardViewer
+import dev.omni.pilot.branch.edit.cardViewer
+import dev.omni.pilot.branch.edit.GalleryEditScreen
+import dev.omni.pilot.branch.edit.LocationEditScreen
+import dev.omni.pilot.branch.edit.PinMap
+import dev.omni.pilot.branch.edit.VisibilityModel
+import dev.omni.pilot.branch.edit.VisibilityScreen
+import dev.omni.pilot.branch.edit.mapsAvailable
+import dev.omni.pilot.branch.edit.mayUploadCardFiles
+import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.home.HomeScreen
@@ -122,6 +140,22 @@ const val STAFF = "staff"
 // The Branch tab's page: one staff member's card, opened from the team list.
 const val BRANCH_CARD = "branch/card/{staffId}"
 
+// The card editor, a full screen over the card page (D277). Its model edits the card page's own CardModel.
+const val BRANCH_CARD_EDIT = "branch/card/{staffId}/edit"
+
+// Adding a certificate, a full screen over the card editor (D277). It renders over the editor's own retained model.
+const val BRANCH_CARD_CERTIFICATE = "branch/card/{staffId}/certificate"
+
+// A manager hides or shows a card, its pictures or a certificate, a full screen over the card page (plan 37b ruling 11).
+const val BRANCH_CARD_VISIBILITY = "branch/card/{staffId}/visibility"
+
+// The branch information editor and the gallery editor, full screens over the Branch tab (plan 37b rulings 13 and 14).
+const val BRANCH_EDIT = "branch/edit"
+const val BRANCH_GALLERY = "branch/gallery"
+
+// The map-pin editor, a full screen over the Branch tab (plan 37b ruling 16).
+const val BRANCH_LOCATION = "branch/location"
+
 // The Account tab's page.
 const val COLOURS = "account/colours"
 
@@ -165,8 +199,48 @@ private fun <T : Any> NavBackStackEntry.retainedModel(services: AppServices, key
     return remember(key) { owner.hold(key, make) }
 }
 
+/**
+ * The card editor's model for [editEntry] (the back stack entry of the editor page): the card page under it owns the
+ * CardModel and the editor saves into that very model. Held by [editEntry], so the add-certificate page above the editor
+ * gets the same model, and it is built on demand when only the page on top is composed (after the app was recreated).
+ */
+@Composable
+private fun cardEditor(
+    services: AppServices,
+    nav: NavHostController,
+    role: ActingRole,
+    acting: ActingContext,
+    id: String,
+    editEntry: NavBackStackEntry,
+): CardEditModel {
+    val cardEntry = remember(editEntry) { runCatching { nav.getBackStackEntry(BRANCH_CARD) }.getOrDefault(editEntry) }
+    val card = cardEntry.retainedModel(services, "Home:card:${role.wire}:${cardEntry.id}") { services.card(acting, id) }
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    return editEntry.retainedModel(services, "Home:cardEdit:${role.wire}:${editEntry.id}") {
+        services.cardEdit(acting, id, card) { discardCapture(app, it) }
+    }
+}
+
+/**
+ * The visibility page's model for [entry]: it applies into the card page's own CardModel (shown at once), and reads the card
+ * itself, so a rebuilt route after the process died has everything it needs.
+ */
+@Composable
+private fun cardVisibility(
+    services: AppServices,
+    nav: NavHostController,
+    role: ActingRole,
+    acting: ActingContext,
+    id: String,
+    entry: NavBackStackEntry,
+): VisibilityModel {
+    val cardEntry = remember(entry) { runCatching { nav.getBackStackEntry(BRANCH_CARD) }.getOrDefault(entry) }
+    val card = cardEntry.retainedModel(services, "Home:card:${role.wire}:${cardEntry.id}") { services.card(acting, id) }
+    return entry.retainedModel(services, "Home:cardVisibility:${role.wire}:${entry.id}") { services.cardVisibility(acting, id, card) }
+}
+
 /** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card")
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility", "branchEdit", "galleryEdit", "locationEdit")
 
 /** The keys among [keys] that the Appointments and Branch tabs' entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -405,6 +479,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                                 images = services.images,
                                 links = services.external,
                                 onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}") },
+                                edit = if (branchEditOffered(acting)) {
+                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) }, gallery = { nav.navigate(BRANCH_GALLERY) }, location = { nav.navigate(BRANCH_LOCATION) })
+                                } else {
+                                    null
+                                },
                             )
                         }
                         else -> PlaceholderScreen(tab.titleKey)
@@ -533,7 +612,109 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             manager?.setPrimaryClip(android.content.ClipData.newPlainText("", text))
                         },
                         onBack = { nav.popResumed() },
+                        // The owner and a manager (cards.manage) edit (`cardButtons`); Manage goes to a manager on someone else's card.
+                        onEdit = if (cardButtons(acting, id).edit) {
+                            { nav.navigate("branch/card/${android.net.Uri.encode(id)}/edit") }
+                        } else {
+                            null
+                        },
+                        onManage = if (cardButtons(acting, id).manage && cardViewer(acting, id) == CardViewer.Manager) {
+                            { nav.navigate("branch/card/${android.net.Uri.encode(id)}/visibility") }
+                        } else {
+                            null
+                        },
                     )
+                }
+            }
+            composable(BRANCH_CARD_EDIT, arguments = listOf(navArgument("staffId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("staffId")
+                if (role != null && role.isStaff() && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (cardViewer(acting, id) != CardViewer.Other) {
+                        val vm = cardEditor(services, nav, role, acting, id, backStack)
+                        CardEditScreen(
+                            vm,
+                            services.images,
+                            onDone = { nav.popEntry(backStack) },
+                            onBack = { nav.popResumed() },
+                            onAddCertificate = { nav.navigate("branch/card/${android.net.Uri.encode(id)}/certificate") },
+                        )
+                    }
+                }
+            }
+            composable(BRANCH_EDIT) { backStack ->
+                if (role != null && role.isStaff()) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (branchEditOffered(acting)) {
+                        val branch = services.retained("Home:branch") { services.branch() }
+                        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                        val vm = backStack.retainedModel(services, "Home:branchEdit:${role.wire}:${backStack.id}") {
+                            services.branchEdit(acting, branch) { discardCapture(app, it) }
+                        }
+                        BranchInfoEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
+                }
+            }
+            composable(BRANCH_GALLERY) { backStack ->
+                if (role != null && role.isStaff()) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (branchEditOffered(acting)) {
+                        val branch = services.retained("Home:branch") { services.branch() }
+                        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                        val vm = backStack.retainedModel(services, "Home:galleryEdit:${role.wire}:${backStack.id}") {
+                            services.galleryEdit(acting, branch) { discardCapture(app, it) }
+                        }
+                        GalleryEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
+                }
+            }
+            composable(BRANCH_LOCATION) { backStack ->
+                if (role != null && role.isStaff()) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (branchEditOffered(acting)) {
+                        val branch = services.retained("Home:branch") { services.branch() }
+                        // After the app was recreated this builds the model again; the screen reads the branch itself.
+                        val vm = backStack.retainedModel(services, "Home:locationEdit:${role.wire}:${backStack.id}") {
+                            services.locationEdit(acting, branch)
+                        }
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val mapAvailable = remember { mapsAvailable(context) }
+                        LocationEditScreen(
+                            vm,
+                            links = services.external,
+                            mapAvailable = mapAvailable,
+                            map = { pin, onMove -> PinMap(pin, onMove) },
+                            onDone = { nav.popEntry(backStack) },
+                            onBack = { nav.popResumed() },
+                        )
+                    }
+                }
+            }
+            composable(BRANCH_CARD_CERTIFICATE, arguments = listOf(navArgument("staffId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("staffId")
+                if (role != null && role.isStaff() && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // The page adds into the editor underneath it: the same retained model, never a second one. After the app
+                    // was recreated the editor entry under this page is not composed, so nothing holds its model: it is built
+                    // here, held by that entry (it is released and closed when that entry is popped, not with this page), so
+                    // the camera or file result that comes back reaches a page that can take it. Without that entry (it was
+                    // popped) there is nothing to add to, and nothing is built.
+                    val editEntry = remember(backStack) { runCatching { nav.getBackStackEntry(BRANCH_CARD_EDIT) }.getOrNull() }
+                    if (editEntry != null && mayUploadCardFiles(role, acting.staff) && cardViewer(acting, id) != CardViewer.Other) {
+                        val vm = cardEditor(services, nav, role, acting, id, editEntry)
+                        CertificateAddScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
+                }
+            }
+            composable(BRANCH_CARD_VISIBILITY, arguments = listOf(navArgument("staffId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("staffId")
+                if (role != null && role.isStaff() && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // Only a manager (cards.manage) on someone else's card: the owner edits, and nobody else hides anything.
+                    if (cardViewer(acting, id) == CardViewer.Manager) {
+                        val vm = cardVisibility(services, nav, role, acting, id, backStack)
+                        VisibilityScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
                 }
             }
             composable(COLOURS) { backStack ->

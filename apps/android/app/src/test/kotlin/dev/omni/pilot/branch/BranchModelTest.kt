@@ -55,4 +55,29 @@ class BranchModelTest {
         // A failed re-read keeps what is on screen.
         assertEquals("Second", (m.state.value as BranchState.Ready).info.name_en)
     }
+
+    @Test fun `replace shows the saved branch at once`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(BranchFixtures.json("First")))
+        val m = model()
+        m.load().join()
+        m.replace(BranchFixtures.info().copy(name_en = "Saved"))
+        assertEquals("Saved", (m.state.value as BranchState.Ready).info.name_en)
+    }
+
+    @Test fun `a read that started before replace cannot put the old page back`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(BranchFixtures.json("Old")))
+        val m = model()
+        val hold = fake.hold("GET", PATH)
+        val read = m.load()
+        // The read is out; the manager's save lands first.
+        while (fake.requestsTo("GET", PATH).isEmpty()) Thread.sleep(5)
+        m.replace(BranchFixtures.info().copy(name_en = "Saved"))
+        hold.release()
+        read.join()
+        assertEquals("Saved", (m.state.value as BranchState.Ready).info.name_en)
+        // A later read still wins over the replaced page.
+        fake.on("GET", PATH, Answer.ok(BranchFixtures.json("Newest")))
+        m.load().join()
+        assertEquals("Newest", (m.state.value as BranchState.Ready).info.name_en)
+    }
 }

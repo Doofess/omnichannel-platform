@@ -1,4 +1,4 @@
-import { DomainError, ROLE, can, isManagerFamily, type ErrorCode, type Permission } from '@omni/booking-domain';
+import { DomainError, ROLE, STAFF_ROLES, can, isManagerFamily, type ErrorCode, type Permission, type StaffRole } from '@omni/booking-domain';
 import type { ActingRole } from '../db/client.js';
 
 /**
@@ -12,6 +12,14 @@ export function requirePermission(role: ActingRole, permission: Permission, code
 /** True when the acting role holds the permission. The `account` pseudo-role holds none. */
 export function hasPermission(role: ActingRole, permission: Permission): boolean {
   return role !== 'account' && can(role, permission);
+}
+
+/**
+ * May this acting role manage staff cards (hide or show them, edit another person's, upload their pictures)? One helper
+ * for every card call site (plan 37b, ruling 1; D335). `member`, `account` and any other non-staff value answer false.
+ */
+export function mayManageCards(role: string): boolean {
+  return (STAFF_ROLES as readonly string[]).includes(role) && can(role as StaffRole, 'cards.manage');
 }
 
 /**

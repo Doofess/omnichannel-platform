@@ -335,8 +335,8 @@
     },
     {
       "path": "apps/api/test/me.test.ts",
-      "bytes": 23605,
-      "sha256": "6d45328fabd22a7c2582a051e89f37592560abfbdd529702441a09ba4dba87f2"
+      "bytes": 26019,
+      "sha256": "c61ca5dfffd666e055217455f13fae915157088732e13409a02bfcea3e10d65a"
     },
     {
       "path": "apps/api/test/move.test.ts",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 194017,
-      "sha256": "1c388e82b2be72bfe560eee3c4d60b7179953d0e6104bf1056354d7a20709867"
+      "bytes": 199229,
+      "sha256": "ef4866a9e275334265a3a42f4413564c7b5be6da9e7482feec42c2de706c7d84"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 58100,
-      "sha256": "b7b08e1e7bfb1cfe8eaf0bad547ac710ef635e97d41aca1b8c0c229625fc6543"
+      "bytes": 61693,
+      "sha256": "df32c59ffaf0b6259bd42a48c99a26109ab40ee6af5e9d2f366ac17f9d243e9e"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,8 +630,8 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 29345,
-      "sha256": "e31d79c13ef35acae638adc3a1340839f9c1780a01710709637dead86dcd6ff3"
+      "bytes": 29837,
+      "sha256": "b86226b0a163a1b16e4703cd2271bd4142f0ec874889e008031c97b0bfbcaf78"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 62632,
-      "sha256": "8901083db4d8dbf26c61b65c84de7e309ebe00d244d81f72c6c43b48d315e54c"
+      "bytes": 65022,
+      "sha256": "2730bfb9f54d83ddf5d8ef0b4cdaf25afe3d5204028346db1b74ca533ddc5781"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 55585,
-      "sha256": "c0b4340d1ba783a18928defe2509a03fb88d2fe06e998cba3566f6d385b996a1"
+      "bytes": 56512,
+      "sha256": "3c027ba96d29393e205f87a2e4bcefaf78c9d40c1f58b90697a76c96e8ce4d4d"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 300393,
-      "sha256": "9f374654fa7bfb3e0b21aa5b619a227f5430fe563049f31539e3679bddc524ab"
+      "bytes": 327994,
+      "sha256": "8461e401ab8aaf0fdb1a575512199576ef14984a9d880de4769f25b4a2023a7b"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 35160,
-      "sha256": "2cbed258a631b379bf14d8ebc274558396b29e10d059ce34c569767598b06447"
+      "bytes": 35669,
+      "sha256": "1cb955380d7015127c0ccec4318116b43990ceaf4c3fcb5e6bde16b46a1576db"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 46321,
-      "sha256": "c8e020db8a73f741ffadf74fe5e6f893965add308f4be0fc0dc7e88fe15caece"
+      "bytes": 46984,
+      "sha256": "b435e08b9748ae677f3904047b126be19573af2a7d003a9bdcd194f01f5951c0"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1760,8 +1760,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md",
-      "bytes": 26703,
-      "sha256": "ee124404cb3d2e797da79d5244f1571ba6e500557cd347342ce8148044cfcec1"
+      "bytes": 26714,
+      "sha256": "249e3e00b740d5b83f00149aa19b46174ac8bfcac5a0210c8eba18a6f8a51d49"
     },
     {
       "path": "docs/superpowers/plans/2026-11-02-package-sales.md",
@@ -2197,6 +2197,541 @@
       "path": "docs/walkthroughs/plan37/r3-19-g1-zoom.png",
       "bytes": 56007,
       "sha256": "769fe428e2c94626830ac0f7e6205e4407bc0cea07b72150000f79c8e6ecd754"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-android-branch-edit.md",
+      "bytes": 55905,
+      "sha256": "fe7be73fd776731d615a6c3100fc2b21888f8ad06b6fdf2fc5698f930bf6960c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/b-01-branch-top-he-light.png",
+      "bytes": 53312,
+      "sha256": "b69de2956f4807342fc3314a101a23cace65d0445a2f7d6af79186536e551d27"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/b-02-gallery-team-he-light.png",
+      "bytes": 44214,
+      "sha256": "b4295c6feeddc701a2f57653b3c21d8fbbbbac4b194a48e1a0cb20c047521e06"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/b-03-trainer-card-he-light.png",
+      "bytes": 38579,
+      "sha256": "e63061671bf858e24e1357611c1352b7e26b369885d75e056713bea813e23709"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-01-branch-top-he-light.png",
+      "bytes": 45277,
+      "sha256": "c4ac5fb37290fe7c5f4e3bf8a1da1559404a042e1c25057fb96fbff4db81d8de"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-02-branch-edit-top-he-light.png",
+      "bytes": 34826,
+      "sha256": "025dc6d8f0fdc94ddc5bbbefee8e5ae98564f38657eba64e485cd92bfc45bcfe"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-03-picker-he-light.png",
+      "bytes": 48765,
+      "sha256": "e5b0ee72604018be1c00a924f2909b23dd6680aefe93d46ae9718750ff04f6f9"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-04-crop-bg-he-light.png",
+      "bytes": 32245,
+      "sha256": "b3f2535430740df6b0bc8ae4c9b4258c1b9a666b11fb0c44e27a3d94d121bb77"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-05-bg-after-crop-he-light.png",
+      "bytes": 47261,
+      "sha256": "bc35f3b0b00b7099021bbf5bcb03b8197767b0517d9d91a442081c68bfcfda29"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-06-branch-saved-editor-he-light.png",
+      "bytes": 51143,
+      "sha256": "a3737a699b87a5432a5b8d287cb90869a609e42f134591bdc0556a9fae6d24b6"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-07-branch-tab-after-he-light.png",
+      "bytes": 51195,
+      "sha256": "9f8aef87ec0ac1d0ea4f9e6a0dad9b5462e838ba9dd7776b8e0dc64e53b11e85"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-08-gallery-editor-he-light.png",
+      "bytes": 17155,
+      "sha256": "79109545bccde7d178a6f8ce79dcc3d02e02392195e170a2c13abe0e1881156d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-09-gallery-crop1-he-light.png",
+      "bytes": 31074,
+      "sha256": "231cf4b370b0c381a48f3092de9a9f355a6ae4df2dc71ac0b5c1a856d8984a61"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-10-picker2-he-light.png",
+      "bytes": 47323,
+      "sha256": "bec8c40ccabd304886db5a2d33269940cfe0780eb8f499218c28f4ecd2d11dae"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-11-gallery-crop2-he-light.png",
+      "bytes": 26169,
+      "sha256": "6c94165c95fb7c169da82ab1cc19b2ff3014486c18a59ae50cff537adaa34a9d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-12-gallery-two-added-he-light.png",
+      "bytes": 27066,
+      "sha256": "b45a8ed552113dd866a4c36329639b18884103217e94c232fb8f8e5e86c9d8af"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-13-gallery-reordered-he-light.png",
+      "bytes": 27042,
+      "sha256": "920c1d6b214e1d28fd9cdb0989a0939827be63acbf9d4f098b36fa68b6a475f4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-14-gallery-saved-he-light.png",
+      "bytes": 51261,
+      "sha256": "c0579013f1ed9e6554fa9504b90cf37c74d7d0e95d8185511ef43aedfb5a0bbe"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-15-gallery-reopened-he-light.png",
+      "bytes": 26406,
+      "sha256": "042f61aa890e5f37ac8279f278eb209bf110ed6180e7ff76be4009747522a6a4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-16-gallery-remove-confirm-he-light.png",
+      "bytes": 22316,
+      "sha256": "5b833a42c2401fb411f4a9cf004ace2e085089df80ce22f574fcc219daf2e999"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-17-gallery-removed-saved-he-light.png",
+      "bytes": 51089,
+      "sha256": "d5e37536eac0a05d832b25e88a64045be7b6acb8c3bc6c8a07cf6a3cded0350a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-18-gallery-after-remove-reopen-he-light.png",
+      "bytes": 21391,
+      "sha256": "7d94843d2206f024b1d05d352e323fe50efc1de3618299ed59390b3c77cde2ee"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-19-location-editor-he-light.png",
+      "bytes": 25376,
+      "sha256": "14b115744eb4703142d9c8e1294624e187fffbcb30ab85c2e245d50e8e7dcaf6"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-20-location-map-after-wait-he-light.png",
+      "bytes": 25376,
+      "sha256": "14b115744eb4703142d9c8e1294624e187fffbcb30ab85c2e245d50e8e7dcaf6"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-21-paste-link-he-light.png",
+      "bytes": 34454,
+      "sha256": "28232ddba2748e553c0c7c8626c749fd38fb096d75f0083fb0bedf6d43a7819d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-22-location-saved-he-light.png",
+      "bytes": 49593,
+      "sha256": "79b3428e91a0f69c59481f0d119c32589647a6cd02aa962acbbe7758c8426643"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-23-branch-tab-lower-he-light.png",
+      "bytes": 49022,
+      "sha256": "2c9eaea7e1d559c850c39ae1484d2507b09c9f2aa9b22cb8fb7bc4cf0a43d84b"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-24-location-reopened-he-light.png",
+      "bytes": 44276,
+      "sha256": "c9af5c6614720fc4e5beb31e22803411919b771c28ce80c55efc8f5b9c203fc8"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-25-short-link-he-light.png",
+      "bytes": 46087,
+      "sha256": "f34616e27a120d75dd7a746c4944816342a60a111d2485fad3a4cedc2d4fd01b"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-25b-short-link-fixed-he-light.png",
+      "bytes": 46152,
+      "sha256": "a9454a0dc599cbfa748622b49b303abe10e5e2540a22770f39b52e8d0649e883"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-26-typed-coords-he-light.png",
+      "bytes": 43469,
+      "sha256": "5c7bbd63a85c8f984130048e0e8ab534fee6bf4011dda9628d59e6041faf0f78"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-27-coords-saved-he-light.png",
+      "bytes": 46616,
+      "sha256": "3aa0b00365c9a6a0ecf695357271ff0a1e1b0824267bc3e797cf6c1b5f8315d3"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-28-map-tap-he-light.png",
+      "bytes": 44699,
+      "sha256": "24fb9bba2a848120107c632d6b0a8cd2e3a2ddd7fdd73a02d6a60debcfd27887"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-29-after-vertical-drag-he-light.png",
+      "bytes": 44694,
+      "sha256": "0d3bd30830dda35da37c5fbef1eed045f97286b6848b38b1b2c15eda833bbdef"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-30-check-in-maps-he-light.png",
+      "bytes": 113729,
+      "sha256": "6feebc5759b9697b30121f934020827dfb83d38dbe402ffc3518b592b7c3abb6"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-31-back-from-maps-he-light.png",
+      "bytes": 83346,
+      "sha256": "93d2fe1fc3461174b1848582e3d0e9aba3f90ebbcf2e24ef99a3cda2be2851c0"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-32-remove-pin-confirm-he-light.png",
+      "bytes": 46279,
+      "sha256": "0d669b8aaf860140a379189ef5395eca85c91f2eb17aa95844f99da9885f7843"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-33-pin-removed-he-light.png",
+      "bytes": 50243,
+      "sha256": "e2fa682f30cb1d306ee85228b3a8a6e897cb04c2bdfcd2419aca95c0496ca070"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-34-pin-reset-saved-he-light.png",
+      "bytes": 46615,
+      "sha256": "f52db7c62555c0408bdab666b45e39f0e950644bca11de239d4d6df319d6b15a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-p01-manager-edit-phone-switch-he-light.png",
+      "bytes": 68706,
+      "sha256": "eb1acdf80225a654c1d253e62d221b8bf3560c551c5c84b6d43b46c3c8384684"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-p02-manager-switch-off-he-light.png",
+      "bytes": 65401,
+      "sha256": "00eaad0fbd063637d4b91c54748bbf9ef28c6443f25b924406fbd3db01f59eb3"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-p03-manager-card-no-phone-he-light.png",
+      "bytes": 32412,
+      "sha256": "b4781b3dc2d4c2e16c18fe3a5167319098e353612bd0553225b4dc375e681e32"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-p04-team-list-he-light.png",
+      "bytes": 42552,
+      "sha256": "f3c7efa80d7b5d28558af4726d9e8f0424b24d86bfaf04ed0c4c2f040c17b76e"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-p05-trainer-card-reopened-he-light.png",
+      "bytes": 48561,
+      "sha256": "0e9da0df0b40e7743f03b7c83a373e445d911a8d870d3a18bc1aed8e3cc7f54c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/m-p06-edit-again-no-switch-he-light.png",
+      "bytes": 64888,
+      "sha256": "56f40dafe10d99f20f7714c1042ec51841d0e880c85ff74d2340fc108dedcbd6"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/p-01-trainer-edit-phone-switch-he-light.png",
+      "bytes": 29700,
+      "sha256": "211bb2e131cf9f6b677435e1885368abc0d7e15c500d448f0aacab7ee0a2562f"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/p-02-trainer-switch-on-he-light.png",
+      "bytes": 30166,
+      "sha256": "f6a56caeaaa394807c391d9a9b4a4fb5672eb703d9d6fe44bf8431f3a4c68f7c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/p-03-trainer-card-phone-row-he-light.png",
+      "bytes": 48782,
+      "sha256": "d38ef2c8f33efbb1378c63b27c539df7c4389659d6d3262f42551640485e104d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/r-01-card-before-he-light.png",
+      "bytes": 48428,
+      "sha256": "079b67d8b70b72e508688d4789785a13862f58f02a7c28952625b19a77ebb0e4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/r-02-after-save-2s-he-light.png",
+      "bytes": 47530,
+      "sha256": "d5b13ee11e7d95650b29cb6330958c0021744114a8c9b9974c3e443a1fd179aa"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/r-03-after-save-10s-he-light.png",
+      "bytes": 48380,
+      "sha256": "96b1332f4193e3b0b500baecc43233eccd94f2dc2c65508275936723d6be135a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-01-card-he-light.png",
+      "bytes": 19464,
+      "sha256": "5f6f11f06e23c49739eed50ce749c123c0eab81255e45f9636ab4a5e230ccbde"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-02-editor-empty-he-light.png",
+      "bytes": 24286,
+      "sha256": "c3c1f88dcfa6de8223e238a1b5fd05df20176d41526ae21217ef3bb44ed4eaa7"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-03-camera-he-light.png",
+      "bytes": 6167,
+      "sha256": "ab88a3f0b49150757f314fbf88cc2658b5b58385d9d33aa81f8864e9bed6995d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-04-crop-photo-he-light.png",
+      "bytes": 21412,
+      "sha256": "50bd92265c0f31416cbf790c9d8faafed09de6b6a3c413da7c9c052b60741685"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-05-crop-photo-dragged-he-light.png",
+      "bytes": 21719,
+      "sha256": "2bd38e331ade1ddd6a72381d5aadca9c17c94d5a5e247ebacdddcb8473f6ce08"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-05b-crop-zoomed-he-light.png",
+      "bytes": 22043,
+      "sha256": "9543d5075d0db082e52a0f0379dd8cf3dcf016336f1316d595fc6cf515ce94ae"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-06-editor-after-photo-he-light.png",
+      "bytes": 24427,
+      "sha256": "7ba15f33a6a423fa1184701eb6733eb9c994faeb381c34b5ed8e3b865a7745ab"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-07-picker-bg-he-light.png",
+      "bytes": 45843,
+      "sha256": "3010c4886aa9fc3be1cfb11b9de7b0f33464cdd1e88b2c9ea5ad13790bf4d092"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-08-crop-bg-he-light.png",
+      "bytes": 31339,
+      "sha256": "76fd5b44359d44cb1d7a7b4016e9e1b5cc59384d747eca1fc8e9044cc094b37e"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-09-editor-after-bg-he-light.png",
+      "bytes": 34607,
+      "sha256": "5f2286c181dfb351e2047e2318fa9028fbb863f82dd7d19afb0bd7d43e5f8f72"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-10-editor-mid-he-light.png",
+      "bytes": 64574,
+      "sha256": "6a74356fe349f7b5d61d99e0b8e28f4e5057ff9a702495f6b5f194802da91c70"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-11-links-bio-he-light.png",
+      "bytes": 39656,
+      "sha256": "1c9c9dd8f6c89b17212086ae7cc017b190121995960b2ba30427bfa94ac49181"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-12-editor-bottom-he-light.png",
+      "bytes": 26055,
+      "sha256": "140d074c9795ee00b47cb91f80c4902d27a1ca19e9993befbb91b54a9e504f64"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-13-saving-he-light.png",
+      "bytes": 45189,
+      "sha256": "050d484bae6f587fe26baefb004395216cffb88f1e291fe77ae42a484e5eb16c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-14-after-save-he-light.png",
+      "bytes": 39929,
+      "sha256": "5938826337e26772e50b41c6403bfd6357fe8943cbe6b3c328a708d6b39a3037"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-15-add-cert-he-light.png",
+      "bytes": 17944,
+      "sha256": "2c9bc771803397f51228f89b96c1d17c88a6a17b05292607077d0ba0111285c8"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-16-pdf-picker-he-light.png",
+      "bytes": 20016,
+      "sha256": "4e61e636d4dec285ee6d21ae789f1915f4cd89e03e1f7db4c4172eaabaa26db9"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-17-after-pdf-pick-he-light.png",
+      "bytes": 21859,
+      "sha256": "97d47cb37d675a2a5291a9fa5bbc15042470f1b8bce7a7c52f68e69398148599"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-18-cert-pdf-saving-he-light.png",
+      "bytes": 41102,
+      "sha256": "1ecbf15d533c70a262e66d3344622bd3abf26087f1cc7d5ee789962cdfad0edb"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-19-cert-pdf-added-he-light.png",
+      "bytes": 37726,
+      "sha256": "b6f8d560280a0afbe3d3218739dcf870240d844a1e6c741ab6b6f7e0104d01d4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-20-cert-controls-he-light.png",
+      "bytes": 29488,
+      "sha256": "23e6c7d5a69742a7a0d9f140bd5eff6afb1a93af1ef906bda9f9fd52c3fe75f2"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-21-cert-image-picker-he-light.png",
+      "bytes": 47923,
+      "sha256": "21b8235f76e1547e1223e5fcb1a137d5aaead9a8dbf6db76d577b7b437ab3dc5"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-22-cert-image-picked-he-light.png",
+      "bytes": 21644,
+      "sha256": "6c79f57d49c74b3dcc92c36ec216e91c15aa14d830b2a1d571518d2b9f452c1e"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-23-cert-image-saving-he-light.png",
+      "bytes": 45774,
+      "sha256": "fe0e9ae98455484e6b300fe2983ad02ae500c585dd85af8cdc4c783ec41b3c7c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-24-cert-image-added-he-light.png",
+      "bytes": 34071,
+      "sha256": "f93be7c493c5aac71ac2850732e973524042fa285709070670569e5fa960f281"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-25-cert-moved-he-light.png",
+      "bytes": 34125,
+      "sha256": "8886bf609b4ca0b3b8ec55868fe645f9a4a7f12c8cf39609acdb56bd5b3795c4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-26-rename-dialog-he-light.png",
+      "bytes": 57906,
+      "sha256": "b58c76140ef908c428dd1447b08db0df37d71dc6b41ad451cabb8718c2626e1d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-27-rename-typed-he-light.png",
+      "bytes": 60830,
+      "sha256": "6918ed3cfd507711ae8e94a2f747f76a2124670b54074638b539921384276717"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-28-renamed-he-light.png",
+      "bytes": 47928,
+      "sha256": "c4a364d7bf2224ffe5b5fb8fd8ed21a55cf0e77b13069cdd2fed32f97bea2c4a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-29-remove-confirm-he-light.png",
+      "bytes": 61823,
+      "sha256": "6272e4a8ac37194709787a8ae79024efbb59ca81ad1a14d2752827ab145e8898"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-30-removed-he-light.png",
+      "bytes": 38558,
+      "sha256": "dfeaa8348b0ca7a8a7489a7e670a6c46699e6c4fc268f87ad9895313dd842358"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-31-card-final-he-light.png",
+      "bytes": 63569,
+      "sha256": "a18ea14fe12c6a2589d0c915db14c56f59886dac9431034e44665d2a007721cf"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-99-signed-out-he-light.png",
+      "bytes": 15283,
+      "sha256": "b0854302899c044e83910073f6f86c2b9cfd13ebe9c8cc9cb63b8fe9f8012bc7"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-en-00-card-en-light.png",
+      "bytes": 61974,
+      "sha256": "82dced76160a50965599c24f4ea84cbcada561043c9db560931645f4bf4eb977"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-en-01-editor-top-en-light.png",
+      "bytes": 39459,
+      "sha256": "e1bd8adbb405f68b6f9ae5b84361b5fa7403c3dcb36470787b21e4d9c02a4e86"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-en-02-editor-mid-en-light.png",
+      "bytes": 70117,
+      "sha256": "e321db03ceba3e8ca9ee0873ae393f0088f5260d64b2aa0e01150c2048a3dd73"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/t-en-03-editor-bottom-en-light.png",
+      "bytes": 32876,
+      "sha256": "c9f656ad926905e6b11ffb2d6b729a178f4468e7ea6fcea0c2006376dbb24406"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-01-team-list-he-light.png",
+      "bytes": 42802,
+      "sha256": "46e05b9fd79a8c17d1659f3ba3baf0d8a1337638df586f85cc3ea0a79d2bbefe"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-02-card-view-he-light.png",
+      "bytes": 48140,
+      "sha256": "0f6eb2630e3b16792d2cf81112ccf3d30bc5020b2979c96177e50a9e692db3ba"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-03-editor-he-light.png",
+      "bytes": 38237,
+      "sha256": "46f9339ebd32e1dd54a95d6e30e0dab21fc23a20ae590e98544cff21134a4c48"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-04-editor-mid-he-light.png",
+      "bytes": 39401,
+      "sha256": "97531f71ed48a1a2fd227dd9be0a363985aaad48fe52c4eac6edfba47728543d"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-05-editor-bottom-he-light.png",
+      "bytes": 32166,
+      "sha256": "7892b16b248db9872c7c4e29ed42b5598b747effc7a7dd47ba2703573f0fc3cb"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-06-editor-upper-he-light.png",
+      "bytes": 38141,
+      "sha256": "58b5d453faccfa6221b3eb57ff69f642ce13c0fb3e06427f303a50fa3e2708c6"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-07-editor-bio-he-light.png",
+      "bytes": 64185,
+      "sha256": "305304b39a774c30d315e620bf5c3944440aa567d78edcfe4f3fa02c469984b4"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-08-save-no-reason-he-light.png",
+      "bytes": 32617,
+      "sha256": "accd7e46950a387c24dab22c24ca43850fc1241ca1ddd74acb8fb2c2a184e2c7"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-09-after-save-no-reason-he-light.png",
+      "bytes": 41645,
+      "sha256": "fddc4553526c80f274e7a9ff190c1fa5ee3dc131d496d050daaa2886d6c54a83"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-10-after-save-reason-he-light.png",
+      "bytes": 47594,
+      "sha256": "4f06f6ce2267260db8223bc5952e907c2d9d3c11ce537eb19da68b590910429a"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-11-visibility-he-light.png",
+      "bytes": 28228,
+      "sha256": "425bee78f3c957af5dce1b4a815c45c8f8d9963354ba7a02380a883cf1775575"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-12-card-toggled-hidden-he-light.png",
+      "bytes": 28732,
+      "sha256": "cd1b804b14adcc3d0bd341f691ad276bfd29391bcd23fc2369dda4a0fbd0adbf"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-13-hide-no-reason-he-light.png",
+      "bytes": 29388,
+      "sha256": "bdd7c719bed8538e79c40406d7089e1d1304423d0908d9ff512674d2b842cc5e"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-14-hide-applied-he-light.png",
+      "bytes": 49522,
+      "sha256": "06b6c365a1891da21e04f822a51cdb57af99c2d285863abf2c3b9d0db5981315"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-15-team-list-card-hidden-he-light.png",
+      "bytes": 42566,
+      "sha256": "79a4ebf36db029ade2e307c3de935b97cefc16f03020069c55e3b227a5cdd360"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-16-show-again-he-light.png",
+      "bytes": 48579,
+      "sha256": "b2c1997bfa18e06443f188e07012786c842dc6e262010516871b6a26d9bfb66c"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-17-cert-toggled-he-light.png",
+      "bytes": 29619,
+      "sha256": "45487783e38959b1357eb95256a9f79522bceec3cd281ebeebad2ebb03ab9d6e"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-18-cert-hidden-card-he-light.png",
+      "bytes": 48546,
+      "sha256": "bca3f9f09d8415f4637edfa48a74954dcac5a8ef541a3d9bd1d3a26568bd5d97"
+    },
+    {
+      "path": "docs/walkthroughs/plan37b/v-19-cert-hidden-card-bottom-he-light.png",
+      "bytes": 66806,
+      "sha256": "047c984e984187441f88b272e21b6c1f46581311e17b838a7c2c05b28fc390c5"
     }
   ]
 }
