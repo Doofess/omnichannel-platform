@@ -54,10 +54,11 @@ fun contentBottomPadding(base: Dp = 24.dp): Dp {
  * A full-screen page: themed background, safe-area padding, a 16 dp gutter and a scrolling column. A title is a floating
  * glass bar over the scrolling content, which is the bar's blur backdrop (D211). A page whose last item is an action
  * passes [clearNote]: while a [Feedback] note shows, the content is padded by the note's height, so the note (drawn over
- * the bottom of the page) never covers the action.
+ * the bottom of the page) never covers the action. [scrollEnabled] false holds the page still, for a child (a map) that
+ * takes the vertical drag itself.
  */
 @Composable
-fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = false, scrollEnabled: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalOmniColors.current
     val haze = rememberHazeState()
     // Under a bottom bar the bottom inset is content padding (below), not outer padding.
@@ -70,7 +71,7 @@ fun Screen(title: String?, modifier: Modifier = Modifier, clearNote: Boolean = f
     val top = if (title == null) 24.dp else TopBarHeight + WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     Box(modifier.fillMaxSize().background(c.bg).windowInsetsPadding(insets)) {
         Column(
-            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState())
+            Modifier.fillMaxSize().hazeSource(haze).verticalScroll(rememberScrollState(), enabled = scrollEnabled)
                 .padding(start = 16.dp, end = 16.dp, top = top, bottom = contentBottomPadding(24.dp + noteHeight)),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

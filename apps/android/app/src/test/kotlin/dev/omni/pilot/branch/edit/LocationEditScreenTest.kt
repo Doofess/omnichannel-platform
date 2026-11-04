@@ -20,6 +20,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.moveBy
+import androidx.compose.ui.test.up
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -78,6 +84,7 @@ class LocationEditScreenTest {
         json: dev.omni.pilot.api.model.BranchInfo = info(),
         mapAvailable: Boolean = false,
         lang: Lang = Lang.he,
+        mapHeight: Int = 120,
     ): LocationEditModel {
         h.fake.on("GET", READ, answer(json))
         val model = kit.locationModel()
@@ -90,7 +97,7 @@ class LocationEditScreenTest {
                     slotPin = pin
                     slotComposed++
                     // A stand-in for the Google map: a tap on it moves the pin to a fixed place.
-                    Box(Modifier.fillMaxWidth().height(120.dp).testTag("fake-map").clickable { onMove(32.07, 34.79) }) { Text("map") }
+                    Box(Modifier.fillMaxWidth().height(mapHeight.dp).testTag("fake-map").clickable { onMove(32.07, 34.79) }) { Text("map") }
                 },
                 onDone = { done++ },
                 onBack = { back++ },
@@ -166,6 +173,25 @@ class LocationEditScreenTest {
         assertEquals(LatLng(32.07, 34.79), slotPin)
         assertEquals(Pin(32.07, 34.79), model.state.value.pin())
         rule.onNodeWithTag("location-save").performScrollTo().assertIsEnabled()
+    }
+
+    @Test fun `a vertical drag on the map moves the map and not the page, and the page scrolls again after the touch`() {
+        // A map taller than the screen makes the page scrollable, so a drag that reaches the page would move it.
+        show(mapAvailable = true, mapHeight = 900)
+        val top = { rule.onNodeWithTag("location-map-hint").getUnclippedBoundsInRoot().top }
+        val before = top()
+        rule.onNodeWithTag("fake-map").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -300f))
+            moveBy(Offset(0f, -300f))
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(before, top())
+        // Off the map the page still scrolls.
+        rule.onNodeWithTag("location-paste").performScrollTo()
+        rule.waitForIdle()
+        assertTrue(top() < before)
     }
 
     @Test fun `a move on the map clears the place the pin was saved with`() {

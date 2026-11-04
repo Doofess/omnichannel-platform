@@ -22,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -69,8 +71,10 @@ fun LocationEditScreen(
     BackHandler(enabled = state.busy) {}
     LaunchedEffect(state.done) { if (state.done) onDone() }
     var removing by rememberSaveable { mutableStateOf(false) }
+    // True while a finger is down on the map: the page must not scroll under a map pan or a pin drag.
+    var mapTouched by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().testTag("location-screen")) {
-        Screen(title = str(K.BRANCH_EDIT_LOCATION)) {
+        Screen(title = str(K.BRANCH_EDIT_LOCATION), scrollEnabled = !mapTouched) {
             OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("location-back"))
             if (state.info == null) {
                 val error = state.error
@@ -83,7 +87,7 @@ fun LocationEditScreen(
                     OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("location-retry"))
                 }
             } else {
-                Form(model, state, links, mapAvailable, map, showError = !removing, onRemove = { removing = true })
+                Form(model, state, links, mapAvailable, map, showError = !removing, onMapTouch = { mapTouched = it }, onRemove = { removing = true })
             }
         }
         if (removing && state.info?.location != null) {
@@ -100,6 +104,7 @@ private fun Form(
     mapAvailable: Boolean,
     map: @Composable (pin: LatLng?, onMove: (Double, Double) -> Unit) -> Unit,
     showError: Boolean,
+    onMapTouch: (Boolean) -> Unit,
     onRemove: () -> Unit,
 ) {
     val pin = state.pin()
@@ -108,7 +113,7 @@ private fun Form(
     }
     if (mapAvailable) {
         val latLng = remember(pin) { pin?.let { LatLng(it.lat, it.lng) } }
-        Box(Modifier.fillMaxWidth().testTag("location-map")) { map(latLng, model::moved) }
+        Box(Modifier.fillMaxWidth().watchTouch(onMapTouch).testTag("location-map")) { map(latLng, model::moved) }
         MutedText(str(K.BRANCH_LOCATION_DRAG_HINT), Modifier.testTag("location-map-hint"))
     }
     OmniTextField(
@@ -193,6 +198,16 @@ private fun RemoveDialog(model: LocationEditModel, state: LocationEditState, onC
                 busy = state.busy,
                 modifier = Modifier.testTag("location-remove-confirm"),
             )
+        }
+    }
+}
+
+/** Reports whether any finger is down on this node, without consuming anything: the touch still reaches the map. */
+private fun Modifier.watchTouch(onTouch: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            onTouch(event.changes.any { it.pressed })
         }
     }
 }
