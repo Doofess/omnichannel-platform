@@ -1,12 +1,22 @@
 {
   "name": "omni-local",
-  "owner": { "name": "omnichannel-platform" },
-  "metadata": { "description": "Claude Code plugins that belong to this repository only." },
+  "owner": {
+    "name": "omnichannel-platform"
+  },
+  "metadata": {
+    "description": "Claude Code plugins that belong to this repository only."
+  },
   "plugins": [
     {
       "name": "ts-native-lsp",
       "source": "./ts-native-lsp",
       "description": "TypeScript code intelligence from the repository's own TypeScript 7 (typescript-go) language server.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "pg-lsp",
+      "source": "./pg-lsp",
+      "description": "Postgres SQL code intelligence from the repository's pinned Postgres language server, checked against the local Supabase stack.",
       "version": "1.0.0"
     }
   ]

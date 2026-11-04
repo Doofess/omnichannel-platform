@@ -1,0 +1,42 @@
+{
+  // Postgres language server (project plugin pg-lsp@omni-local, .claude/marketplace/).
+  // The db block is the LOCAL Supabase CLI stack only (D159): its published default
+  // credentials, never staging or production. When the stack is down, the server
+  // falls back to syntax and lint checks.
+  "$schema": "https://pg-language-server.com/0.28.2/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true
+    }
+  },
+  "splinter": {
+    "enabled": true
+  },
+  "format": {
+    "enabled": false
+  },
+  "typecheck": {
+    "enabled": true
+  },
+  "plpgsqlCheck": {
+    "enabled": true
+  },
+  "migrations": {
+    "migrationsDir": "supabase/migrations"
+  },
+  "db": {
+    "host": "127.0.0.1",
+    "port": 54322,
+    "username": "postgres",
+    "password": "postgres",
+    "database": "postgres",
+    "connTimeoutSecs": 5,
+    "disableConnection": false
+  }
+}

@@ -169,6 +169,9 @@ importers:
       '@omni/booking-domain':
         specifier: workspace:*
         version: link:packages/booking-domain
+      '@postgres-language-server/cli':
+        specifier: 0.28.2
+        version: 0.28.2
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.5
@@ -1372,6 +1375,58 @@ packages:
 
   '@playwright/test@1.64.1':
     resolution: {integrity: sha512-IaYGml/nSOiZWROfPtuIL7neuu9qDOZ3TNvNljUIrhDMxiGTgPjzj/g9p9RxpS2tSepPDRY+UwAaEeiKtUvIAg==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  '@postgres-language-server/cli-aarch64-apple-darwin@0.28.2':
+    resolution: {integrity: sha512-ZVoy4C3khdCVyI9QkB1mste2y3aZffP7e40YSRcuTrQvUJihu9poF9EHU7Bba1aysZ+Rm2wp2ko6x0ejWtCuQg==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@postgres-language-server/cli-aarch64-linux-gnu@0.28.2':
+    resolution: {integrity: sha512-T3+7bMske1/qGCKAnWAgGA8ynsEori9KBL2ikhE6YcHjTjMPRGjEFoEeRAr9wegoA7C6unotfWTwmu92R8OC+Q==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [linux]
+    libc: glibc
+
+  '@postgres-language-server/cli-aarch64-windows-msvc@0.28.2':
+    resolution: {integrity: sha512-UpDKzasc3/V3ZIwfc+7y9Dy+wHUl7DY67BmqVGaOBfO2girTwzAo882F2wXvjSB3PiB+7VksaqVOhyy1VDQF3g==}
+    engines: {node: '>=20'}
+    cpu: [arm64]
+    os: [win32]
+    libc: msvc
+
+  '@postgres-language-server/cli-x86_64-apple-darwin@0.28.2':
+    resolution: {integrity: sha512-DXm2d2N57q9VhkS8AX9w5yh5ZTkfDLXqM1jHn0Xh7JFCCVoJvtEiXmrKgeJgIeITpxt/sTwHAZc5FFl0ajOz2Q==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@postgres-language-server/cli-x86_64-linux-gnu@0.28.2':
+    resolution: {integrity: sha512-NFsWt9NAMaYNnzXXjJjRZU5qftuzt5k9ip18BfViCt202nWpIZHFsJkoyUXF3omQm2TBVRvb9XImuOwVzYNrhA==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [linux]
+    libc: glibc
+
+  '@postgres-language-server/cli-x86_64-linux-musl@0.28.2':
+    resolution: {integrity: sha512-N9Q1XD8mxN7cXrEZyf3UHamO2dNjr7zLLopT1TfRjypsQUzoaxa9HmT4cDnAHyXoZJ+6e0nN7A7aDO4kvuJp9Q==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [linux]
+    libc: musl
+
+  '@postgres-language-server/cli-x86_64-windows-msvc@0.28.2':
+    resolution: {integrity: sha512-nTd0i87T1WNA6DeMvLwMw5DzHCDIM6vhMebHsKPIx1I/Es11/HdpJlRfpWs3GXtEhxcNGyBW6E0sEHbhsSoakQ==}
+    engines: {node: '>=20'}
+    cpu: [x64]
+    os: [win32]
+    libc: msvc
+
+  '@postgres-language-server/cli@0.28.2':
+    resolution: {integrity: sha512-s1yXOsPv14Tpv/1hbndsSJulVyUnOtlLz4Jc42tnmg9Hmlcct4Fc7EtYQ69Z8Tglgm3FYvXRpdveW3GDzEOpxg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -4285,6 +4340,37 @@ snapshots:
   '@playwright/test@1.64.1':
     dependencies:
       playwright: 1.64.1
+
+  '@postgres-language-server/cli-aarch64-apple-darwin@0.28.2':
+    optional: true
+
+  '@postgres-language-server/cli-aarch64-linux-gnu@0.28.2':
+    optional: true
+
+  '@postgres-language-server/cli-aarch64-windows-msvc@0.28.2':
+    optional: true
+
+  '@postgres-language-server/cli-x86_64-apple-darwin@0.28.2':
+    optional: true
+
+  '@postgres-language-server/cli-x86_64-linux-gnu@0.28.2':
+    optional: true
+
+  '@postgres-language-server/cli-x86_64-linux-musl@0.28.2':
+    optional: true
+
+  '@postgres-language-server/cli-x86_64-windows-msvc@0.28.2':
+    optional: true
+
+  '@postgres-language-server/cli@0.28.2':
+    optionalDependencies:
+      '@postgres-language-server/cli-aarch64-apple-darwin': 0.28.2
+      '@postgres-language-server/cli-aarch64-linux-gnu': 0.28.2
+      '@postgres-language-server/cli-aarch64-windows-msvc': 0.28.2
+      '@postgres-language-server/cli-x86_64-apple-darwin': 0.28.2
+      '@postgres-language-server/cli-x86_64-linux-gnu': 0.28.2
+      '@postgres-language-server/cli-x86_64-linux-musl': 0.28.2
+      '@postgres-language-server/cli-x86_64-windows-msvc': 0.28.2
 
   '@renovatebot/pep440@4.2.1': {}
 
