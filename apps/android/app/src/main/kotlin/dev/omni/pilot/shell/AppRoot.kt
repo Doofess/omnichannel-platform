@@ -37,6 +37,8 @@ import dev.omni.pilot.home.HomeViewModel
 import dev.omni.pilot.inbox.InboxDetailViewModel
 import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.media.LocalRemoteImages
+import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.members.LinkPartnerViewModel
 import dev.omni.pilot.members.MemberPageViewModel
 import dev.omni.pilot.members.MembersViewModel
@@ -93,7 +95,11 @@ class AppServices(
     val pendingTap: MutableStateFlow<NotificationTap?> = MutableStateFlow(null),
     /** Opens a link in another app (WhatsApp); the default finds no app. */
     val external: ExternalLinks = ExternalLinks { false },
+    /** Stored pictures, in memory only; emptied on sign-out. Null builds a loader on first use, so a test pays nothing. */
+    images: RemoteImages? = null,
 ) {
+    val images: RemoteImages by lazy { images ?: RemoteImages(okhttp3.OkHttpClient()) }
+
     /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
     private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }
 
@@ -170,7 +176,10 @@ fun AppRoot(services: AppServices, deviceLanguage: String = LocalConfiguration.c
     val locale = localeFor(gate.me, deviceLanguage)
 
     OmniTheme(theme, locale.direction) {
-        CompositionLocalProvider(LocalStrings provides StringContext(locale.lang, locale.form)) {
+        CompositionLocalProvider(
+            LocalStrings provides StringContext(locale.lang, locale.form),
+            LocalRemoteImages provides services.images,
+        ) {
             Routed(services)
         }
     }

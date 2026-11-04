@@ -146,6 +146,7 @@ export const en = {
   'viewer.previous': 'Previous picture',
   'viewer.next': 'Next picture',
   'viewer.close': 'Close',
+  'viewer.pictureOf': 'Picture {n} of {total}',
   'viewer.pageOf': 'Page {page} of {total}',
   'viewer.previousPage': 'Previous page',
   'viewer.nextPage': 'Next page',

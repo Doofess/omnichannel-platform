@@ -182,6 +182,7 @@ export const he: Record<StringKey, HeEntry> = {
   'viewer.previous': 'התמונה הקודמת',
   'viewer.next': 'התמונה הבאה',
   'viewer.close': 'סגירה',
+  'viewer.pictureOf': 'תמונה {n} מתוך {total}',
   'viewer.pageOf': 'עמוד {page} מתוך {total}',
   'viewer.previousPage': 'העמוד הקודם',
   'viewer.nextPage': 'העמוד הבא',
