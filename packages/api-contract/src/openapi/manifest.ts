@@ -96,7 +96,22 @@ import {
   StandingSlotBody,
   StopSeriesBody,
 } from '../standing.js';
-import { BranchInfo, StaffCard, TeamMember } from '../profiles.js';
+import {
+  BranchGalleryBody,
+  BranchInfo,
+  BranchInfoBody,
+  BranchLocationBody,
+  CardBody,
+  Certificate,
+  CertificateBody,
+  CertificateDeleteBody,
+  CertificatePatchBody,
+  StaffCard,
+  TeamMember,
+  UploadBody,
+  UploadResult,
+  VisibilityBody,
+} from '../profiles.js';
 import { CreatePriceBody, PriceEntry, PriceKindInput, PriceList, RetirePriceBody, UpdatePriceBody } from '../prices.js';
 import {
   FreeWorkoutTotals,
@@ -136,6 +151,10 @@ export type Operation = z.output<typeof Operation>;
 /** `GET /branches/{branch_id}/me/card` answers `{ card }`. */
 export const CardEnvelope = z.object({ card: StaffCard });
 export type CardEnvelope = z.output<typeof CardEnvelope>;
+
+/** `POST .../card/certificates` answers 201 `{ certificate, card }`. */
+export const CertificateAddedEnvelope = z.object({ certificate: Certificate, card: StaffCard });
+export type CertificateAddedEnvelope = z.output<typeof CertificateAddedEnvelope>;
 
 /** `GET /public/branches/{branch_id}` answers `{ branch }`. */
 export const BranchEnvelope = z.object({ branch: BranchInfo });
@@ -261,6 +280,9 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
   StaffList,
   BranchInfo,
   CardEnvelope,
+  CertificateAddedEnvelope,
+  Certificate,
+  UploadResult,
   BranchEnvelope,
   // The member page (plan 28).
   Package,
@@ -298,6 +320,15 @@ export const COMPONENT_SCHEMAS: Record<string, z.ZodType> = {
 
 /** Request bodies, named after their contract export. They convert as input types and stay strict. */
 export const BODY_SCHEMAS: Record<string, z.ZodType> = {
+  UploadBody,
+  CardBody,
+  CertificateBody,
+  CertificatePatchBody,
+  CertificateDeleteBody,
+  VisibilityBody,
+  BranchInfoBody,
+  BranchLocationBody,
+  BranchGalleryBody,
   SignupProfileBody,
   PreferencesBody,
   SignoutBody,
@@ -721,6 +752,96 @@ export const ROUTES: Route[] = [
     ...branchRead,
     pathParams: ['branch_id', 'staff_id'],
     response: { kind: 'one', schema: CardEnvelope },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/media-uploads',
+    operationId: 'reserveUpload',
+    summary: 'Reserve a signed upload URL for a picture or certificate file',
+    ...branchMutate,
+    pathParams: ['branch_id'],
+    body: UploadBody,
+    response: { kind: 'one', schema: UploadResult, status: 201 },
+  },
+  {
+    method: 'PATCH',
+    path: '/branches/{branch_id}/staff/{staff_id}/card',
+    operationId: 'saveCard',
+    summary: 'Save a trainer or consultant card',
+    ...branchMutate,
+    pathParams: ['branch_id', 'staff_id'],
+    body: CardBody,
+    response: { kind: 'one', schema: CardEnvelope },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/staff/{staff_id}/card/certificates',
+    operationId: 'addCertificate',
+    summary: 'Add a certificate to a card',
+    ...branchMutate,
+    pathParams: ['branch_id', 'staff_id'],
+    body: CertificateBody,
+    response: { kind: 'one', schema: CertificateAddedEnvelope, status: 201 },
+  },
+  {
+    method: 'PATCH',
+    path: '/branches/{branch_id}/staff/{staff_id}/card/certificates/{certificate_id}',
+    operationId: 'patchCertificate',
+    summary: 'Rename or reorder a certificate',
+    ...branchMutate,
+    pathParams: ['branch_id', 'staff_id', 'certificate_id'],
+    body: CertificatePatchBody,
+    response: { kind: 'one', schema: CardEnvelope },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/staff/{staff_id}/card/certificates/{certificate_id}/remove',
+    operationId: 'removeCertificate',
+    summary: 'Remove a certificate',
+    ...branchMutate,
+    pathParams: ['branch_id', 'staff_id', 'certificate_id'],
+    body: CertificateDeleteBody,
+    response: { kind: 'one', schema: CardEnvelope },
+  },
+  {
+    method: 'POST',
+    path: '/branches/{branch_id}/staff/{staff_id}/card/visibility',
+    operationId: 'cardVisibility',
+    summary: 'Hide or show a card, its pictures or a certificate',
+    ...branchMutate,
+    pathParams: ['branch_id', 'staff_id'],
+    body: VisibilityBody,
+    response: { kind: 'one', schema: CardEnvelope },
+  },
+  {
+    method: 'PUT',
+    path: '/branches/{branch_id}/branch-info',
+    operationId: 'saveBranchInfo',
+    summary: 'Save the branch address, numbers and background',
+    ...branchMutate,
+    pathParams: ['branch_id'],
+    body: BranchInfoBody,
+    response: { kind: 'one', schema: BranchEnvelope },
+  },
+  {
+    method: 'PUT',
+    path: '/branches/{branch_id}/branch-info/location',
+    operationId: 'saveBranchLocation',
+    summary: 'Save or clear the branch pin',
+    ...branchMutate,
+    pathParams: ['branch_id'],
+    body: BranchLocationBody,
+    response: { kind: 'one', schema: BranchEnvelope },
+  },
+  {
+    method: 'PUT',
+    path: '/branches/{branch_id}/branch-info/gallery',
+    operationId: 'saveBranchGallery',
+    summary: 'Replace the branch gallery',
+    ...branchMutate,
+    pathParams: ['branch_id'],
+    body: BranchGalleryBody,
+    response: { kind: 'one', schema: BranchEnvelope },
   },
   {
     method: 'GET',

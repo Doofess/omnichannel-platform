@@ -6,10 +6,10 @@ import kotlinx.serialization.Serializable
 /** Open enum: a value the app does not know yet still decodes and compares unequal to every constant. */
 @JvmInline
 @Serializable
-value class StaffCardCertificateFileContentType(val value: String) {
+value class CertificatePreviewContentType(val value: String) {
     companion object {
-        val IMAGE_JPEG = StaffCardCertificateFileContentType("image/jpeg")
-        val IMAGE_PNG = StaffCardCertificateFileContentType("image/png")
-        val APPLICATION_PDF = StaffCardCertificateFileContentType("application/pdf")
+        val IMAGE_JPEG = CertificatePreviewContentType("image/jpeg")
+        val IMAGE_PNG = CertificatePreviewContentType("image/png")
+        val APPLICATION_PDF = CertificatePreviewContentType("application/pdf")
     }
 }

@@ -4,10 +4,7 @@ package dev.omni.pilot.api.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class StaffCardCertificatePreview(
-    val media_id: String,
+data class CardBodySocialLink(
+    val platform: SocialPlatformInput,
     val url: String,
-    val expires_at: String,
-    val content_type: StaffCardCertificatePreviewContentType,
-    val byte_size: Int,
 )

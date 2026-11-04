@@ -67,12 +67,19 @@ export function generate(spec) {
 
   const key = (o) => `${o.parent}|${o.prop}`;
   const byBase = new Map();
+  // A request-body enum that would otherwise take (or force a prefix onto) a name an older client already uses.
+  const NAME_OVERRIDES = new Map([['CardBodySocialLink|platform', 'SocialPlatformInput']]);
+  const overridden = new Map();
   for (const o of occurrences) {
+    if (NAME_OVERRIDES.has(key(o))) {
+      overridden.set(key(o), NAME_OVERRIDES.get(key(o)));
+      continue;
+    }
     const base = pascal(o.prop);
     if (!byBase.has(base)) byBase.set(base, []);
     byBase.get(base).push(o);
   }
-  const enumNames = new Map(); // `${parent}|${prop}` -> Kotlin name
+  const enumNames = new Map(overridden); // `${parent}|${prop}` -> Kotlin name
   for (const [base, occ] of byBase) {
     const closed = occ.filter((o) => !o.open);
     const open = occ.filter((o) => o.open);
@@ -117,8 +124,13 @@ export function generate(spec) {
         `/** Open enum: a value the app does not know yet still decodes and compares unequal to every constant. */\n@JvmInline\n@Serializable\nvalue class ${name}(val value: String) {\n    companion object {\n${consts}\n    }\n}\n`,
       );
     } else {
-      for (const v of values) if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(v)) throw new Error(`enum value ${v} is not an identifier`);
-      const entries = values.map((v) => `    @SerialName("${v}") ${v},`).join('\n');
+      // A value that is not an identifier (a media type such as image/jpeg) becomes an UPPER_SNAKE constant.
+      const ident = (v) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(v) ? v : upperSnake(v));
+      const idents = values.map(ident);
+      if (new Set(idents).size !== idents.length || idents.some((x) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(x))) {
+        throw new Error(`enum values of ${name} do not map to distinct identifiers: ${values.join(', ')}`);
+      }
+      const entries = values.map((v) => `    @SerialName("${v}") ${ident(v)},`).join('\n');
       add(name, `@Serializable\nenum class ${name} {\n${entries}\n}\n`);
     }
     return name;

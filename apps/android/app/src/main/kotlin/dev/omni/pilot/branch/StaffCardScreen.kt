@@ -34,7 +34,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.StaffCard
-import dev.omni.pilot.api.model.StaffCardCertificate
+import dev.omni.pilot.api.model.Certificate
 import dev.omni.pilot.appointments.detail.ExternalLinks
 import dev.omni.pilot.media.ImageViewer
 import dev.omni.pilot.media.LocalRemoteImages
@@ -69,11 +69,11 @@ private sealed interface Open {
     data class Pictures(val index: Int) : Open
 
     /** The PDF viewer for [id]; [captured] is what to show if a re-read card no longer lists it. */
-    data class Pdf(val id: String, val captured: StaffCardCertificate) : Open
+    data class Pdf(val id: String, val captured: Certificate) : Open
 }
 
-private fun StaffCardCertificate.isImage() = file.content_type.value.startsWith("image/")
-private fun StaffCardCertificate.isPdf() = file.content_type.value == "application/pdf"
+private fun Certificate.isImage() = file.content_type.value.startsWith("image/")
+private fun Certificate.isPdf() = file.content_type.value == "application/pdf"
 
 /** A small "Hidden" mark: the word, so the state never relies on colour alone. Tag `card-hidden`. */
 @Composable
@@ -226,7 +226,7 @@ private fun CardBody(
 }
 
 @Composable
-private fun Certificates(items: List<StaffCardCertificate>, onExpired: () -> Unit, onOpen: (Open) -> Unit) {
+private fun Certificates(items: List<Certificate>, onExpired: () -> Unit, onOpen: (Open) -> Unit) {
     val c = LocalOmniColors.current
     val pictures = items.filter { it.isImage() }
     Column(Modifier.fillMaxWidth().testTag("card-certificates"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
