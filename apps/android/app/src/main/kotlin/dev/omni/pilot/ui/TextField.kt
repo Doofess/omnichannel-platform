@@ -20,7 +20,7 @@ import dev.omni.pilot.ui.theme.LocalOmniColors
 /**
  * A single-line text field, or a multi-line one with [multiline] (at least three lines tall; the reason fields, as Expo's).
  * [maxLength] stops input at that many characters. [ltr] forces `LocalLayoutDirection = Ltr` and `textDirection = Ltr` for phone numbers,
- * emails and codes inside a right-to-left screen. [error] is shown under the field, in the screen's own direction.
+ * emails and codes inside a right-to-left screen. The label and [error] (shown under the field) keep the screen's own direction.
  */
 @Composable
 fun OmniTextField(
@@ -47,7 +47,8 @@ fun OmniTextField(
             enabled = enabled,
             singleLine = !multiline,
             minLines = if (multiline) 3 else 1,
-            label = { Text(label) },
+            // The label keeps the screen's direction too, so "הדבקת קישור של Google Maps" reads in order; it still sits where the input starts.
+            label = { CompositionLocalProvider(LocalLayoutDirection provides outer) { Text(label) } },
             isError = error != null,
             // The error keeps the screen's direction, so a Hebrew message under a left-to-right field reads and aligns right to left.
             supportingText = error?.let {

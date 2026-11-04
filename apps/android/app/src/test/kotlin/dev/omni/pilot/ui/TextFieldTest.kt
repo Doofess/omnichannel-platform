@@ -56,6 +56,15 @@ class TextFieldTest {
         assertTrue("line ends at ${line.getLineRight(0)} of ${line.size.width}", line.getLineRight(0) >= line.size.width - 1)
     }
 
+    @Test fun `a Hebrew label with Latin words over a left-to-right field is laid out right to left`() {
+        val label = "הדבקת קישור של Google Maps"
+        rule.setOmni(Lang.he) {
+            OmniTextField(value = "https://maps.app.goo.gl/abc", onValueChange = {}, label = label, ltr = true)
+        }
+        val layout = rule.onNodeWithText(label, useUnmergedTree = true).layout()
+        assertEquals(LayoutDirection.Rtl, layout.layoutInput.layoutDirection)
+    }
+
     @Test fun `the typed text of a left-to-right field stays left to right`() {
         rule.setOmni(Lang.he) {
             OmniTextField(value = "+972501234567", onValueChange = {}, label = "טלפון", ltr = true, error = "שגיאה")
