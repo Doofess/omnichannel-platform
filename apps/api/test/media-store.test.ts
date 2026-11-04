@@ -19,10 +19,11 @@ let store: ObjectStore;
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...Array.from({ length: 32 }, (_, i) => i)]);
 const newPath = (): string => `${randomUUID()}/${randomUUID()}/staff_photo/${randomUUID()}`;
 
+// `localStackKeys()` runs `npx supabase status` synchronously (up to 60 s); under a full gate it can pass vitest's 10 s hook limit.
 beforeAll(() => {
   keys = localStackKeys();
   store = supabaseObjectStore({ url: SUPABASE_URL, secretKey: keys.secretKey, bucket: 'media', timeoutMs: 10_000 });
-});
+}, 90_000);
 
 async function upload(path: string, bytes: Uint8Array, contentType = 'image/png'): Promise<Response> {
   const signed = await store.signUpload(path);
