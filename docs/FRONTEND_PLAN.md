@@ -254,6 +254,17 @@ Draft: layout and wording are proposals. Built on both clients over the plan 30 
 - **Idle sign-out minutes (D336):** on Windows, anyone holding a manager-family role at any branch may change them.
 - **Rulings and Hebrew:** Claude's rulings are in DECISIONS.md "Plan 36 rulings". New Hebrew is listed in the WORKLOG for the user's later review (D319).
 
+## Native Android Branch tab, plan 37 — D338, D207, D208, D231-D233
+
+Draft: layout and wording are proposals. Built in `apps/android` to the [plan 37 plan](superpowers/plans/2026-11-04-android-branch-tab.md), read-only (D338): nothing on the Branch tab edits or uploads; plan 37b adds the editors, uploads and the map pin (D339, D340). It reads the same `/api/v1` routes as Windows: the public branch read, `GET B/team` and `GET B/staff/{id}/card`.
+
+- **Public page (D208, D231, D232):** "Branch details and opening hours" on the sign-in and pending screens opens the pilot branch's page without signing in: background, name and address, this week's hours Sunday to Saturday with today marked in words ("Today") and special dates marked ("Special hours"), the reception, customer-service and WhatsApp buttons, Google Maps and Waze (no Apple Maps on Android), and the gallery. No team. Back (the button or the system gesture) returns.
+- **Branch tab:** the same page plus the team: trainers and consultants by name, with photo (or initials) and the role word (`team.role.*`, as on Windows). A row opens the staff card.
+- **Staff card (D207):** background, round photo, name and role word, bio, a phone row with Call and WhatsApp when the person shows it, links (Instagram and the like open in their app; the website's address shows with a Copy button and is never opened), and certificate tiles. The card's owner and the manager family see "Hidden" badges from the server's flags; members never receive hidden items.
+- **Viewers (D233 for Android, D277):** gallery and certificate pictures open full screen over the tab with Previous/Next, swiping in reading order (right goes forward in Hebrew), pinch zoom from 1x to 4x clipped to the picture area (swiping is off while zoomed), Close or Back. A picture that cannot load says so (`viewer.loadFailed`). PDF certificates render with the platform `PdfRenderer` (Windows keeps pdf.js): page n of m, Previous/Next page, zoom 50% to 400% and Fit; the file lives only in `cache/pdf-view/` while the viewer is open, and a damaged, password-protected, oversized or too-large-to-draw file shows `certificate.pdfUnreadable`. While a viewer is open, the page behind it is hidden from TalkBack.
+- **Pictures:** signed links live 15 minutes; a failed picture asks its screen to read again at most once a minute, and the picture cache is in memory only, cleared on sign-out. Debug builds reach local Storage through `adb reverse tcp:54321 tcp:54321` (README).
+- **Rulings and Hebrew:** Claude's rulings are in DECISIONS.md "Plan 37 rulings"; the execution and review rulings, the walkthrough and the new Hebrew are in the WORKLOG entry.
+
 ## Review outcome and readiness
 
 Resolved this review: full staff/manager workflows on desktop and phone; member lists plus assigned-trainer self-booking under D101–D102; employee app workspace; one clear role/channel map. Older web-only/customer-only lead sketches are superseded and current documents are reconciled. Hours/announcements remain deferred roadmap proposals; their earlier member web presentation is revised by D146. One role-aware phone app remains a proposal.

@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 
 /** S-01. Stateless over [SignInViewModel]; the typed email and password live here so a rotation keeps them. */
 @Composable
-fun SignInScreen(vm: SignInViewModel, modifier: Modifier = Modifier) {
+fun SignInScreen(vm: SignInViewModel, modifier: Modifier = Modifier, onOpenBranch: () -> Unit = {}) {
     val state by vm.state.collectAsState()
     val confirmed by vm.justConfirmed.collectAsState()
     val ctx = LocalStrings.current
@@ -98,6 +98,7 @@ fun SignInScreen(vm: SignInViewModel, modifier: Modifier = Modifier) {
             enabled = !state.busy,
             modifier = Modifier.testTag("toggle-mode"),
         )
+        OmniButton(str(K.BRANCH_OPEN), onClick = onOpenBranch, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("branch-open"))
     }
 }
 

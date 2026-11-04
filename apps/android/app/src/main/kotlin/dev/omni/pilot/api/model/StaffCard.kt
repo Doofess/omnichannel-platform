@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 data class StaffCard(
     val staff_id: String,
     val display_name: String,
-    val roles: List<Role>,
+    val roles: List<StaffCardRole>,
     val bio: String?,
     val photo: StaffCardPhoto?,
     val background: StaffCardBackground?,

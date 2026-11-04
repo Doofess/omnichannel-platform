@@ -10,6 +10,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -30,6 +33,11 @@ import dev.omni.pilot.appointments.staff.BookingViewModel
 import dev.omni.pilot.appointments.staff.StaffCalendarViewModel
 import dev.omni.pilot.auth.AuthRepository
 import dev.omni.pilot.auth.IdempotentCall
+import dev.omni.pilot.branch.BranchModel
+import dev.omni.pilot.branch.CardModel
+import dev.omni.pilot.branch.PublicBranchScreen
+import dev.omni.pilot.branch.TeamModel
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
@@ -37,6 +45,9 @@ import dev.omni.pilot.home.HomeViewModel
 import dev.omni.pilot.inbox.InboxDetailViewModel
 import dev.omni.pilot.inbox.InboxViewModel
 import dev.omni.pilot.inbox.NotificationTap
+import dev.omni.pilot.media.LocalRemoteImages
+import dev.omni.pilot.media.PdfFile
+import dev.omni.pilot.media.RemoteImages
 import dev.omni.pilot.members.LinkPartnerViewModel
 import dev.omni.pilot.members.MemberPageViewModel
 import dev.omni.pilot.members.MembersViewModel
@@ -93,7 +104,14 @@ class AppServices(
     val pendingTap: MutableStateFlow<NotificationTap?> = MutableStateFlow(null),
     /** Opens a link in another app (WhatsApp); the default finds no app. */
     val external: ExternalLinks = ExternalLinks { false },
+    /** Stored pictures, in memory only; emptied on sign-out. Null builds a loader on first use, so a test pays nothing. */
+    images: RemoteImages? = null,
+    /** Downloads PDF certificates to a temp file for the viewer. Null builds one on first use, over the system temp folder. */
+    pdf: PdfFile? = null,
 ) {
+    val images: RemoteImages by lazy { images ?: RemoteImages(okhttp3.OkHttpClient()) }
+    val pdf: PdfFile by lazy { pdf ?: PdfFile(okhttp3.OkHttpClient(), java.io.File(System.getProperty("java.io.tmpdir"), "pdf-view")) }
+
     /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
     private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }
 
@@ -124,6 +142,9 @@ class AppServices(
     fun monthly(acting: ActingContext) = MonthlyModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
     fun priceList(acting: ActingContext) = PriceListModel(api, acting)
     fun staffList(acting: ActingContext) = StaffListModel(api, acting)
+    fun branch() = BranchModel(api, pilotBranchId, clock, scope)
+    fun team(acting: ActingContext) = TeamModel(api, acting, clock)
+    fun card(acting: ActingContext, staffId: String) = CardModel(api, acting, staffId, clock)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
         InboxDetailViewModel(api, pilotBranchId, role, id, onRead)
@@ -170,7 +191,10 @@ fun AppRoot(services: AppServices, deviceLanguage: String = LocalConfiguration.c
     val locale = localeFor(gate.me, deviceLanguage)
 
     OmniTheme(theme, locale.direction) {
-        CompositionLocalProvider(LocalStrings provides StringContext(locale.lang, locale.form)) {
+        CompositionLocalProvider(
+            LocalStrings provides StringContext(locale.lang, locale.form),
+            LocalRemoteImages provides services.images,
+        ) {
             Routed(services)
         }
     }
@@ -185,6 +209,10 @@ private fun Routed(services: AppServices) {
     // The app scope, not this composition's: the session ending removes this very screen.
     val signOut: () -> Unit = { services.scope.launch { services.auth.signOut() } }
 
+    // The public branch page (D208) is local state: the signed-out screens are `when` branches, not a NavHost. It ends with
+    // the route, so a gate that moves on (a sign-in, an admission) never leaves it showing.
+    var showPublicBranch by rememberSaveable(gate.route) { mutableStateOf(false) }
+
     // Models of screens the gate has left are dropped; nothing changes while it is still loading.
     SideEffect { if (!gate.loading) services.retainOnly("newPassword", gate.route.name) }
 
@@ -192,11 +220,15 @@ private fun Routed(services: AppServices) {
         newPasswordVisible -> NewPasswordScreen(newPassword)
         gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
         else -> when (gate.route) {
-            GateRoute.SignIn -> SignInScreen(services.retained(gate.route.name) { services.signIn() })
+            GateRoute.SignIn ->
+                if (showPublicBranch) PublicBranch(services, gate.route, onBack = { showPublicBranch = false })
+                else SignInScreen(services.retained(gate.route.name) { services.signIn() }, onOpenBranch = { showPublicBranch = true })
             GateRoute.Phone -> PhoneScreen(services.retained(gate.route.name) { services.phone() }, gate.me?.desk_verification?.state, signOut)
             GateRoute.DeskPending -> DeskPendingScreen(services.retained(gate.route.name) { services.deskPending() }, gate.me?.desk_verification, signOut)
             GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
-            GateRoute.Pending -> PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut)
+            GateRoute.Pending ->
+                if (showPublicBranch) PublicBranch(services, gate.route, onBack = { showPublicBranch = false })
+                else PendingScreen(services.retained(gate.route.name) { services.pending() }, signOut, onOpenBranch = { showPublicBranch = true })
             GateRoute.Retry -> Screen(title = null) {
                 Banner(str(K.COMMON_NETWORK_ERROR), tone = BannerTone.Danger, modifier = Modifier.testTag("retry-banner"))
                 OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { services.gate.refreshMe() } }, modifier = Modifier.testTag("retry"))
@@ -211,4 +243,17 @@ private fun Routed(services: AppServices) {
             }
         }
     }
+}
+
+/** The branch page without the team, for the signed-out screens. Its model is kept under the route's key, so [AppServices.retainOnly] keeps it. */
+@Composable
+private fun PublicBranch(services: AppServices, route: GateRoute, onBack: () -> Unit) {
+    PublicBranchScreen(
+        model = services.retained("${route.name}:publicBranch") { services.branch() },
+        lang = LocalStrings.current.lang,
+        today = JerusalemTime.today(java.time.Instant.ofEpochMilli(services.clock())),
+        images = services.images,
+        links = services.external,
+        onBack = onBack,
+    )
 }

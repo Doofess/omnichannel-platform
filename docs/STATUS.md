@@ -83,6 +83,8 @@ Plan 35 (purchase history, monthly totals and price list on both apps; [plan](su
 
 Plan 36 (staff management and permission gates on both apps; [plan](superpowers/plans/2026-11-03-staff-and-gates.md), D332-D336) was merged to `main` as PR #59 (`76b8522`, not deployed); the full gate result is in the WORKLOG. What changes for people: branch, vice and area managers and the CEO get a Staff section (a Windows sidebar section, a card on Android Home) to add staff, change their roles and remove them from the branch, and the new manager roles now get the controls the server already allowed them.
 
+Plan 37 (the read-only native Android Branch tab and public branch page; [plan](superpowers/plans/2026-11-04-android-branch-tab.md), D338-D340) is built on `feat/android-branch`; the full gate, the two emulator walkthroughs and the review are in the WORKLOG; PR with auto-merge, not deployed. What changes for people: on Android anyone can open the branch's page from the sign-in and pending screens (this week's hours, contact buttons, Google Maps and Waze, the gallery), and signed-in people get the Branch tab with the team and each trainer's or consultant's card, with picture and PDF certificates in full-screen viewers. Editing, uploads and the map pin come in plan 37b (D339, D340).
+
 D337 (2026-11-04): the user approved all 140 Hebrew strings of plans 33-36 as they are and dropped D319's rule against a prefix letter on a name (PR #60).
 
 The API test `apps/api/test/media-store.test.ts` gives its setup hook 90 s instead of vitest's 10 s, because `npx supabase status` can take longer under the full gate (the plan 36 gate's only failure; `fix/media-store-hook-timeout`).

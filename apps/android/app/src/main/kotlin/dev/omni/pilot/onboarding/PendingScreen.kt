@@ -69,7 +69,7 @@ class PendingViewModel(
 }
 
 @Composable
-fun PendingScreen(vm: PendingViewModel, onSignOut: () -> Unit, modifier: Modifier = Modifier) {
+fun PendingScreen(vm: PendingViewModel, onSignOut: () -> Unit, modifier: Modifier = Modifier, onOpenBranch: () -> Unit = {}) {
     val state by vm.state.collectAsState()
     val admission by vm.lastAdmission.collectAsState()
     val ctx = LocalStrings.current
@@ -102,6 +102,7 @@ fun PendingScreen(vm: PendingViewModel, onSignOut: () -> Unit, modifier: Modifie
             enabled = !running,
             modifier = Modifier.testTag("check-again"),
         )
+        OmniButton(str(K.BRANCH_OPEN), onClick = onOpenBranch, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("branch-open"))
         OmniButton(str(K.ACCOUNT_SIGN_OUT), onClick = onSignOut, variant = ButtonVariant.Quiet, modifier = Modifier.testTag("sign-out"))
     }
 }

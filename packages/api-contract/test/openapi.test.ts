@@ -79,6 +79,8 @@ describe('generated OpenAPI document', () => {
       ['members', 'get', '/branches/{branch_id}/members'],
       ['getMember', 'get', '/branches/{branch_id}/members/{id}'],
       ['myCard', 'get', '/branches/{branch_id}/me/card'],
+      ['team', 'get', '/branches/{branch_id}/team'],
+      ['staffCard', 'get', '/branches/{branch_id}/staff/{staff_id}/card'],
       ['publicBranch', 'get', '/public/branches/{branch_id}'],
     ];
     for (const [operationId, method, path] of expected) {
