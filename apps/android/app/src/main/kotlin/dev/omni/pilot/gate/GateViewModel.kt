@@ -38,7 +38,8 @@ class GateViewModel(
         scope.launch {
             auth.session.collectLatest { status ->
                 when (status) {
-                    SessionStatus.Initializing -> _state.value = _state.value.copy(loading = true)
+                    // supabase-kt sets Initializing on every stop of the app, and the screen must survive a trip to another app.
+                    SessionStatus.Initializing -> if (_state.value.me == null) _state.value = _state.value.copy(loading = true)
                     SessionStatus.NotAuthenticated -> _state.value = GateState(GateRoute.SignIn, null, loading = false)
                     // A failed refresh keeps the stored session: the read below decides (offline gives Retry, a 401 ends it).
                     is SessionStatus.Authenticated, SessionStatus.RefreshFailure -> refreshMe()
