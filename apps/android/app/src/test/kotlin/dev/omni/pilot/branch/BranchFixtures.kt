@@ -12,6 +12,7 @@ import dev.omni.pilot.api.model.BranchInfoMapLinks
 import dev.omni.pilot.api.model.BranchInfoPhones
 import dev.omni.pilot.api.model.BranchInfoPhonesCustomerService
 import dev.omni.pilot.api.model.BranchInfoPhonesReception
+import dev.omni.pilot.testing.Answer
 import java.time.LocalDate
 
 /** Synthetic branch data. Sunday 2026-11-01 starts the 14 days; Wednesday 2026-11-04 is a special day with no windows. */
@@ -70,4 +71,48 @@ object BranchFixtures {
             """"location":null,"map_links":null,"phones":{"reception":null,"customer_service":null,"whatsapp":null},""" +
             """"whatsapp_url":null,"background":null,"gallery":[],"hours":{"timezone":"Asia/Jerusalem","days":[$dayJson]},"version":1}}"""
     }
+
+    const val TEAM = "/branches/b1/team"
+    fun cardPath(staffId: String) = "/branches/b1/staff/$staffId/card"
+
+    /** A signed media reference as the server sends it. */
+    fun media(id: String, url: String = "https://files.test/$id", type: String = "image/jpeg") =
+        """{"media_id":"$id","url":"$url","expires_at":"2026-11-04T10:15:00.000Z","content_type":"$type","byte_size":1234}"""
+
+    /** One team row; [roles] are wire role names, [photo] a media id or null. */
+    fun teamRow(id: String, name: String, roles: List<String> = listOf("trainer"), photo: String? = null) =
+        """{"staff_id":"$id","display_name":"$name","roles":[${roles.joinToString(",") { "\"$it\"" }}],"photo":${photo?.let { media(it) } ?: "null"}}"""
+
+    /** The `team` answer (a list envelope) around [rows]. */
+    fun teamAnswer(vararg rows: String) = Answer.Reply(
+        200,
+        """{"data":[${rows.joinToString(",")}],"page":{"next_cursor":null,"has_more":false,"as_of":"2026-11-04T00:00:00.000Z"},"request_id":"r"}""",
+    )
+
+    /** One certificate; [pdf] makes the file a PDF (the preview stays an image). [hidden] null leaves the flag out. */
+    fun certificate(id: String, title: String, pdf: Boolean = false, hidden: Boolean? = null, fileUrl: String = "https://files.test/f-$id") =
+        """{"id":"$id","title":"$title","file":${media("f-$id", fileUrl, if (pdf) "application/pdf" else "image/jpeg")},""" +
+            """"preview":${media("p-$id")},"position":0,"version":1${hidden?.let { ""","hidden":$it""" } ?: ""}}"""
+
+    /** A card's wire JSON. Flag fields are left out unless given, as the server does for a viewer who may not see them. */
+    fun cardJson(
+        id: String = "s1",
+        name: String = "Noa",
+        roles: List<String> = listOf("trainer"),
+        bio: String? = "Hello",
+        photo: Boolean = true,
+        background: Boolean = true,
+        certificates: List<String> = emptyList(),
+        links: List<Pair<String, String>> = emptyList(),
+        phone: Boolean = false,
+        version: Int = 3,
+        photoHidden: Boolean? = null,
+    ) = """{"staff_id":"$id","display_name":"$name","roles":[${roles.joinToString(",") { "\"$it\"" }}],""" +
+        """"bio":${bio?.let { "\"$it\"" } ?: "null"},"photo":${if (photo) media("ph-$id") else "null"},""" +
+        """"background":${if (background) media("bg-$id") else "null"},"certificates":[${certificates.joinToString(",")}],""" +
+        """"social_links":[${links.joinToString(",") { """{"platform":"${it.first}","url":"${it.second}"}""" }}],""" +
+        """"phone":${if (phone) """{"e164":"+972501234567","whatsapp_url":"https://wa.me/972501234567"}""" else "null"},""" +
+        """"version":$version${photoHidden?.let { ""","photo_hidden":$it""" } ?: ""}}"""
+
+    fun cardAnswer(json: String) = Answer.ok("""{"card":$json}""")
 }
