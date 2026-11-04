@@ -38,7 +38,7 @@ interface PhotoSource {
  * no `CAMERA` permission either), plan 37b ruling 5. Both launchers are registered on every composition, so a camera
  * result that arrives after the activity was recreated finds its callback. The pending capture, its [slot] and file,
  * is saved with the instance state; the result goes to that slot, not to whatever slot is on screen now. A cancelled
- * capture deletes its file; a successful one leaves it for the caller to prepare and discard.
+ * capture deletes its file; a successful one leaves it for the caller to prepare and then drop with [discardCapture].
  */
 @Composable
 fun rememberPhotoSource(slot: String, onPicked: (slot: String, uri: Uri) -> Unit, onNoCamera: () -> Unit): PhotoSource =
@@ -104,6 +104,19 @@ internal fun rememberPhotoSource(
 
 internal fun captureUri(context: Context, file: File): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.captures", file)
+
+/**
+ * Deletes the camera file behind a Uri that [rememberPhotoSource] handed to `onPicked`. A successful capture is left
+ * in `cache/captures/` for the caller; call this once the copy into media-prep has finished (not in the result
+ * callback, which would race that copy), and also when the capture is abandoned. Uris of other authorities (the
+ * gallery picker) and names that would leave the captures folder are ignored; deleting twice is harmless.
+ */
+fun discardCapture(context: Context, uri: Uri) {
+    if (uri.authority != "${context.packageName}.captures") return
+    val name = uri.lastPathSegment ?: return
+    if (name.isEmpty() || name.contains('/') || name.contains('\\') || name == "." || name == "..") return
+    File(File(context.cacheDir, "captures"), name).delete()
+}
 
 /** Opens the document picker for one PDF and hands back its Uri (a short-lived grant: copy it at once). */
 @Composable

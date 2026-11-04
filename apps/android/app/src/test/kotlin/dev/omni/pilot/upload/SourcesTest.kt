@@ -121,6 +121,35 @@ class SourcesTest {
     }
 
     @Test
+    fun `discardCapture deletes the file behind a capture Uri once the caller is done with it`() = runComposeUiTest {
+        showSource()
+        source!!.capture()
+        val launch = registry.lastOf(ActivityResultContracts.TakePicture::class.java)
+        val uri = launch.input as Uri
+        cameraWrites(uri)
+        registry.dispatchResult(launch.requestCode, true)
+        waitForIdle()
+        assertEquals(1, captures.listFiles()!!.size)
+        discardCapture(ctx, picked.single().second)
+        assertTrue(captures.listFiles().orEmpty().isEmpty())
+        // Discarding twice is harmless.
+        discardCapture(ctx, uri)
+    }
+
+    @Test
+    fun `discardCapture ignores Uris that are not captures and never leaves the captures folder`() {
+        captures.mkdirs()
+        val keep = File(captures, "keep.jpg").also { it.writeBytes(byteArrayOf(1)) }
+        val outside = File(ctx.cacheDir, "outside.jpg").also { it.writeBytes(byteArrayOf(1)) }
+        discardCapture(ctx, Uri.parse("content://media/picker/1"))
+        discardCapture(ctx, Uri.parse("content://other.authority/captures/keep.jpg"))
+        discardCapture(ctx, Uri.parse("content://${ctx.packageName}.captures/captures/..%2Foutside.jpg"))
+        assertTrue(keep.exists())
+        assertTrue(outside.exists())
+        outside.delete()
+    }
+
+    @Test
     fun `a cancelled capture deletes its file and picks nothing`() = runComposeUiTest {
         val tester = showSource()
         source!!.capture()
