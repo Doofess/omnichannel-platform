@@ -631,20 +631,20 @@ class CardEditModel(
                 is Prep.Ok -> made.value
             }
             val thumb = withContext(NonCancellable) { prep.thumbnail(done.preview, THUMB_PX) }
-            val old = AtomicReference<CertificateDraft?>(null)
             val live = currentCoroutineContext().isActive
             accepted = synchronized(lock) {
                 if (closed || !live) {
                     false
                 } else {
+                    // The replaced pick's files go before the new draft is shown, so whoever sees it never finds them. Nothing
+                    // can be sending them: a certificate write is refused while `preparing` is set.
+                    _state.value.certificateDraft?.prepared?.let { discardCertificate(it) }
                     _state.update { s ->
-                        old.set(s.certificateDraft)
                         s.copy(certificateDraft = CertificateDraft(s.certificateDraft?.title.orEmpty(), done, thumb), preparing = false)
                     }
                     true
                 }
             }
-            old.get()?.prepared?.let { discardCertificate(it) }
             certWrite.inputsChanged()
         } finally {
             discardPick(uri)
