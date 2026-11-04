@@ -38,6 +38,7 @@ import dev.omni.pilot.branch.CardModel
 import dev.omni.pilot.branch.PublicBranchScreen
 import dev.omni.pilot.branch.TeamModel
 import dev.omni.pilot.branch.edit.CardEditModel
+import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
@@ -162,6 +163,9 @@ class AppServices(
     /** The card editor over [card], the model the card page shows: a save replaces what that page shows. [discardPick] drops a camera capture. */
     fun cardEdit(acting: ActingContext, staffId: String, card: CardModel, discardPick: (android.net.Uri) -> Unit = {}) =
         CardEditModel(api, acting, staffId, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), card::replace, scope, discardPick)
+
+    /** The visibility page over [card], the model the card page shows: each answer replaces what that page shows. */
+    fun cardVisibility(acting: ActingContext, staffId: String, card: CardModel) = VisibilityModel(api, acting, staffId, card::replace, scope)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
         InboxDetailViewModel(api, pilotBranchId, role, id, onRead)

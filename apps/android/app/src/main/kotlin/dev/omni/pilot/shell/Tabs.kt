@@ -69,6 +69,8 @@ import dev.omni.pilot.branch.edit.CertificateAddScreen
 import dev.omni.pilot.branch.edit.cardButtons
 import dev.omni.pilot.branch.edit.CardViewer
 import dev.omni.pilot.branch.edit.cardViewer
+import dev.omni.pilot.branch.edit.VisibilityModel
+import dev.omni.pilot.branch.edit.VisibilityScreen
 import dev.omni.pilot.branch.edit.mayUploadCardFiles
 import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
@@ -137,6 +139,9 @@ const val BRANCH_CARD_EDIT = "branch/card/{staffId}/edit"
 // Adding a certificate, a full screen over the card editor (D277). It renders over the editor's own retained model.
 const val BRANCH_CARD_CERTIFICATE = "branch/card/{staffId}/certificate"
 
+// A manager hides or shows a card, its pictures or a certificate, a full screen over the card page (plan 37b ruling 11).
+const val BRANCH_CARD_VISIBILITY = "branch/card/{staffId}/visibility"
+
 // The Account tab's page.
 const val COLOURS = "account/colours"
 
@@ -202,8 +207,26 @@ private fun cardEditor(
     }
 }
 
+/**
+ * The visibility page's model for [entry]: it applies into the card page's own CardModel (shown at once), and reads the card
+ * itself, so a rebuilt route after the process died has everything it needs.
+ */
+@Composable
+private fun cardVisibility(
+    services: AppServices,
+    nav: NavHostController,
+    role: ActingRole,
+    acting: ActingContext,
+    id: String,
+    entry: NavBackStackEntry,
+): VisibilityModel {
+    val cardEntry = remember(entry) { runCatching { nav.getBackStackEntry(BRANCH_CARD) }.getOrDefault(entry) }
+    val card = cardEntry.retainedModel(services, "Home:card:${role.wire}:${cardEntry.id}") { services.card(acting, id) }
+    return entry.retainedModel(services, "Home:cardVisibility:${role.wire}:${entry.id}") { services.cardVisibility(acting, id, card) }
+}
+
 /** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit")
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility")
 
 /** The keys among [keys] that the Appointments and Branch tabs' entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -570,9 +593,14 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             manager?.setPrimaryClip(android.content.ClipData.newPlainText("", text))
                         },
                         onBack = { nav.popResumed() },
-                        // The owner and a manager (cards.manage) edit (`cardButtons`); `Manage` has no route before plan 37b Task 9, so it is not passed yet.
+                        // The owner and a manager (cards.manage) edit (`cardButtons`); Manage goes to a manager on someone else's card.
                         onEdit = if (cardButtons(acting, id).edit) {
                             { nav.navigate("branch/card/${android.net.Uri.encode(id)}/edit") }
+                        } else {
+                            null
+                        },
+                        onManage = if (cardButtons(acting, id).manage && cardViewer(acting, id) == CardViewer.Manager) {
+                            { nav.navigate("branch/card/${android.net.Uri.encode(id)}/visibility") }
                         } else {
                             null
                         },
@@ -608,6 +636,17 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     if (editEntry != null && mayUploadCardFiles(role, acting.staff) && cardViewer(acting, id) != CardViewer.Other) {
                         val vm = cardEditor(services, nav, role, acting, id, editEntry)
                         CertificateAddScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
+                }
+            }
+            composable(BRANCH_CARD_VISIBILITY, arguments = listOf(navArgument("staffId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("staffId")
+                if (role != null && role.isStaff() && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // Only a manager (cards.manage) on someone else's card: the owner edits, and nobody else hides anything.
+                    if (cardViewer(acting, id) == CardViewer.Manager) {
+                        val vm = cardVisibility(services, nav, role, acting, id, backStack)
+                        VisibilityScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
                     }
                 }
             }

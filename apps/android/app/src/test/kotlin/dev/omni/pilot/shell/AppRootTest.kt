@@ -357,6 +357,63 @@ class AppRootTest {
         tester.emulateSavedInstanceStateRestore()
         rule.waitUntil(5_000) { rule.onAllTags("cert-add-screen") }
     }
+    /** A vice manager holding cards.manage with staff id [staffId]; the team lists s1. The caller sets the content. */
+    private fun managerServices(staffId: String = "s9"): AppServices {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        val me = meJson(admission = "admitted", staff = listOf("vice_manager"))
+            .replace("\"staff_roles\":[\"vice_manager\"]", "\"staff_roles\":[\"vice_manager\"],\"staff_id\":\"$staffId\",\"role_permissions\":[{\"role\":\"vice_manager\",\"permissions\":[\"cards.manage\"]}]")
+        fake.on("GET", "/me", Answer.ok(me))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
+        fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
+        runBlocking { s.prefs.setActingRole(ActingRole.vice_manager) }
+        runBlocking { s.gate.refreshMe() }
+        return s
+    }
+
+    @Test fun `a manager on another card opens the visibility page from Manage and Back returns to the card`() {
+        val s = managerServices()
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        rule.waitUntil(5_000) { rule.onAllTags("card-manage") }
+        tap("card-manage")
+        rule.waitUntil(5_000) { rule.onAllTags("visibility-screen") && rule.onAllTags("vis-card") }
+        assertEquals(1, s.retainedKeys().count { ":cardVisibility:vice_manager:" in it })
+        tap("visibility-back")
+        rule.waitUntil(5_000) { rule.onAllTags("staff-card") && !rule.onAllTags("visibility-screen") }
+        rule.waitUntil(5_000) { s.retainedKeys().none { ":cardVisibility:" in it } }
+    }
+
+    @Test fun `a manager on their own card has Edit and no Manage, and the owner trainer has neither Manage nor the page`() {
+        val s = managerServices(staffId = "s1")
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        rule.waitUntil(5_000) { rule.onAllTags("card-edit") }
+        assertTrue(!rule.onAllTags("card-manage"))
+    }
+
+    @Test fun `after the app was recreated, the visibility page rebuilds its model and reads the card itself`() {
+        val s = managerServices()
+        val tester = StateRestorationTester(rule)
+        tester.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        rule.waitUntil(5_000) { rule.onAllTags("card-manage") }
+        tap("card-manage")
+        rule.waitUntil(5_000) { rule.onAllTags("vis-card") }
+        // The process died: every retained model is gone, and only the page on top is composed again.
+        val before = env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).size
+        s.release(s.retainedKeys())
+        tester.emulateSavedInstanceStateRestore()
+        rule.waitUntil(5_000) { rule.onAllTags("visibility-screen") && rule.onAllTags("vis-card") }
+        assertTrue("the rebuilt page read the card", env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).size > before)
+    }
 }
 
 private fun ComposeContentTestRule.onAllTags(tag: String): Boolean = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
