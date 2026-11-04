@@ -1945,3 +1945,29 @@ Purpose: every sign-in crashed the Android app on a phone or emulator since plan
 **Next action:** merge; plan 37 (`feat/android-branch`) carries the same commit and continues its walkthrough.
 
 **Commit or PR / uncommitted work:** `fix/android-sales-regex`, PR with auto-merge.
+
+## 2026-11-04 — Claude — Android: returning from another app lost the user's place
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch: hotfix found by the plan 37 emulator walkthrough; `fix/android-resume-keeps-place`, from `main` at `a71c187`.
+Purpose: after a trip to another app (dialler, WhatsApp, maps, a browser, the photo picker) the app showed the Home tab, not the open card, and lost its stack and any form in progress.
+
+**Changed files:**
+- `apps/android/.../gate/GateViewModel.kt`: on `Initializing` the gate sets `loading = true` only while no account has been loaded (`me == null`); otherwise the state stays as it is. `refreshMe`, `AuthRepository` and the gateway are unchanged.
+- `apps/android/.../gate/GateViewModelTest.kt`: `going to the background keeps the screen that was shown`.
+
+**Cause:** supabase-kt 3.8.0's Android lifecycle observer calls `Auth.setSessionStatus(SessionStatus.Initializing)` in `onStop`. The gate set `loading = true` for it whatever was shown, so `AppRoot` showed the splash, `Tabs` left the composition and lost its `rememberNavController()`, and when `Authenticated` returned on `onStart` a fresh `Tabs` started on Home.
+
+**Decisions and their source/status:** none changed.
+
+**Verification commands and observed results:**
+- RED first: `./gradlew testDebugUnitTest --tests dev.omni.pilot.gate.GateViewModelTest`: 8 tests, 1 failed, `assertFalse(away.loading)` at `GateViewModelTest.kt:102`.
+- GREEN: `dev.omni.pilot.gate.*`, `dev.omni.pilot.shell.AppRootTest` and `dev.omni.pilot.auth.*`: 64 tests, 0 failures. The cold-start test `a stored session still loading is loading, not sign-in` stays green.
+- The emulator proof (Call, then back to the app, still on the card) follows on the plan 37 branch.
+
+**Open questions:** none.
+
+**Next action:** PR with auto-merge.
+
+**Commit or PR / uncommitted work:** `fix/android-resume-keeps-place`, not pushed.

@@ -4,6 +4,7 @@ import dev.omni.pilot.auth.SessionStatus
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -89,5 +90,24 @@ class GateViewModelTest {
         val s = runBlocking { withTimeout(5_000) { e.gate.state.first { it.route == GateRoute.SignIn } } }
         assertNull(s.me)
         assertFalse(s.loading)
+    }
+
+    @Test fun `going to the background keeps the screen that was shown`() {
+        val e = env(SessionStatus.Authenticated("u1"))
+        e.fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted")))
+        val shown = e.gate.awaitSettled()
+        assertEquals(GateRoute.Home, shown.route)
+        // supabase-kt reports Initializing on every stop of the app (a trip to the dialler, WhatsApp, a browser).
+        e.gateway.status.value = SessionStatus.Initializing
+        val away = e.gate.state.value
+        assertFalse(away.loading)
+        assertEquals(GateRoute.Home, away.route)
+        assertEquals(shown.me, away.me)
+        // And back: the session returns, the screen stays and the account is read again.
+        e.gateway.status.value = SessionStatus.Authenticated("u1")
+        runBlocking { withTimeout(5_000) { while (e.fake.requestsTo("GET", "/me").size < 2) delay(10) } }
+        val back = e.gate.awaitSettled()
+        assertEquals(GateRoute.Home, back.route)
+        assertFalse(back.loading)
     }
 }
