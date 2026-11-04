@@ -14,14 +14,18 @@ sealed interface MapsParse {
     data class Failed(val reason: String) : MapsParse
 }
 
-private const val NUMBER = """-?\d{1,3}(?:\.\d+)?"""
+/**
+ * A coordinate in a link. Digits are spelled `[0-9]`: Android's regex engine (ICU) gives `\d` every Unicode decimal digit,
+ * which `toDouble()` refuses, while JavaScript's `\d`, the original's, is 0-9 only.
+ */
+internal const val LINK_NUMBER = """-?[0-9]{1,3}(?:\.[0-9]+)?"""
 
 private val PATTERNS = listOf(
     // The place's own coordinates; a place URL's `@` is only the map's viewport centre, so this comes first.
-    Regex("""!3d($NUMBER)!4d($NUMBER)"""),
-    Regex("""@($NUMBER),($NUMBER)"""),
-    Regex("""[?&](?:q|query|ll|center)=\s*($NUMBER)\s*,\s*($NUMBER)"""),
-    Regex("""^\s*($NUMBER)\s*,\s*($NUMBER)\s*$"""),
+    Regex("""!3d($LINK_NUMBER)!4d($LINK_NUMBER)"""),
+    Regex("""@($LINK_NUMBER),($LINK_NUMBER)"""),
+    Regex("""[?&](?:q|query|ll|center)=\s*($LINK_NUMBER)\s*,\s*($LINK_NUMBER)"""),
+    Regex("""^\s*($LINK_NUMBER)\s*,\s*($LINK_NUMBER)\s*$"""),
 )
 
 private val SHORT_LINK = Regex("""(?:maps\.app\.goo\.gl|goo\.gl/maps)""", RegexOption.IGNORE_CASE)
@@ -88,7 +92,7 @@ private fun encodeUriComponent(text: String): String {
     return out.toString()
 }
 
-private val CID_REF = Regex("""^cid:\d+$""")
+internal val CID_REF = Regex("""^cid:[0-9]+$""") // [0-9], not \d: see LINK_NUMBER.
 
 /** The Google Maps address for the "Check in Maps" button: the place when [placeRef] is known, else the pin (port of `mapLinks().google`). */
 fun googleMapsCheckHref(lat: Double, lng: Double, placeRef: String?): String {

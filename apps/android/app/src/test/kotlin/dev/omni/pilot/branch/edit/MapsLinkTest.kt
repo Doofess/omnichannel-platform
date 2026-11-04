@@ -1,7 +1,10 @@
 package dev.omni.pilot.branch.edit
 
+import java.util.regex.Pattern
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Every case of `packages/client-core/test/parseMapsLink.test.ts`, with the same inputs and outputs. */
@@ -106,5 +109,24 @@ class MapsLinkTest {
     @Test fun `the check link writes whole numbers and small ones as JavaScript does`() {
         assertEquals("https://www.google.com/maps/search/?api=1&query=0.000001,-34.5", googleMapsCheckHref(0.000001, -34.5, null))
         assertEquals("https://www.google.com/maps/search/?api=1&query=0,0", googleMapsCheckHref(0.0, -0.0, null))
+    }
+
+    // Android's regex engine (ICU) gives `\d` every Unicode decimal digit; JavaScript and the JVM give it 0-9 only, so the
+    // JVM tests compile the patterns with UNICODE_CHARACTER_CLASS to see what Android sees. Arabic-Indic digits (an Arabic
+    // keyboard's default) must stay unread: `toDouble()` refuses them, and a pattern that let them in would throw.
+    private fun androidDigits(regex: String) = Pattern.compile(regex, Pattern.UNICODE_CHARACTER_CLASS)
+
+    @Test fun `the link number takes ASCII digits only, also under Android's Unicode digit class`() {
+        assertTrue(androidDigits(LINK_NUMBER).matcher("32.5").matches())
+        assertFalse(androidDigits(LINK_NUMBER).matcher("\u0663\u0662.\u0665").matches())
+    }
+
+    @Test fun `the cid check takes ASCII digits only, also under Android's Unicode digit class`() {
+        assertTrue(androidDigits(CID_REF.pattern).matcher("cid:123").matches())
+        assertFalse(androidDigits(CID_REF.pattern).matcher("cid:\u0661\u0662\u0663").matches())
+    }
+
+    @Test fun `Arabic-Indic digits are unrecognised`() {
+        assertEquals(failed("unrecognised"), parseMapsLink("\u0663\u0662,\u0663\u0664"))
     }
 }

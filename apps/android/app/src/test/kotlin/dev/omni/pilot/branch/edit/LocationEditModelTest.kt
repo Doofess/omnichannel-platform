@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -300,5 +301,18 @@ class LocationEditModelTest {
         m.typed("32.1", "34.8")
         m.saveAndWait()
         assertTrue(put.isEmpty())
+    }
+
+    // Android's regex engine (ICU) gives `\d` every Unicode decimal digit, which `toDouble()` refuses; see MapsLinkTest.
+    @Test fun `the coordinate field takes ASCII digits only, also under Android's Unicode digit class`() {
+        val android = Pattern.compile(NUMBER_TEXT.pattern, Pattern.UNICODE_CHARACTER_CLASS)
+        assertTrue(android.matcher("+32.5").matches())
+        assertFalse(android.matcher("\u0663\u0662.\u0665").matches())
+    }
+
+    @Test fun `Arabic-Indic digits typed in the fields give no pin`() {
+        val m = kit.loadedLocation()
+        m.typed("\u0663\u0662.\u0665", "\u0663\u0664")
+        assertNull(m.state.value.pin())
     }
 }

@@ -48,7 +48,8 @@ data class LocationEditState(
 
 internal fun round6(x: Double) = Math.round(x * 1e6) / 1e6
 
-private val NUMBER_TEXT = Regex("""[+-]?(?:\d+\.?\d*|\.\d+)""")
+/** A typed coordinate. `[0-9]`, not `\d`, which on Android (ICU) admits every Unicode digit and `toDouble()` would then throw. */
+internal val NUMBER_TEXT = Regex("""[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)""")
 
 /** A coordinate field's number, or null when it is empty, not a number or out of range. */
 private fun readCoordinate(text: String, limit: Double): Double? {
