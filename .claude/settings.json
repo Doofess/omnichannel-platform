@@ -129,7 +129,8 @@
     "kotlin-lsp@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": false,
     "ts-native-lsp@omni-local": true,
-    "pg-lsp@omni-local": true
+    "pg-lsp@omni-local": true,
+    "adobe-for-creativity@claude-plugins-official": false
   },
   "extraKnownMarketplaces": {
     "omni-local": {
