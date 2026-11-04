@@ -87,6 +87,7 @@ dependencies {
     implementation(libs.firebase.messaging)
     implementation(libs.haze)
     implementation(libs.haze.blur)
+    implementation(libs.exifinterface)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

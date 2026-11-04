@@ -21,6 +21,7 @@ import dev.omni.pilot.push.NotificationPermission
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.shell.AppServices
 import dev.omni.pilot.shell.Prefs
+import dev.omni.pilot.upload.sweepMediaTemp
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +58,10 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     val pdf: PdfFile by lazy { PdfFile(http, File(app.cacheDir, "pdf-view")) }
 
     init {
-        scope.launch(Dispatchers.IO) { pdf.sweep() }
+        scope.launch(Dispatchers.IO) {
+            pdf.sweep()
+            sweepMediaTemp(app.cacheDir)
+        }
     }
 
     // The two refer to each other only inside lambdas, so lazy construction cannot loop.
