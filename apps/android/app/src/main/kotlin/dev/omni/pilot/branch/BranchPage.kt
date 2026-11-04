@@ -56,6 +56,7 @@ fun BranchPage(
     onExpired: () -> Unit,
     onOpenGallery: (index: Int) -> Unit,
     teamSlot: @Composable () -> Unit = {},
+    edit: BranchEditActions? = null,
 ) {
     CompositionLocalProvider(LocalRemoteImages provides images) {
         Column(Modifier.fillMaxWidth().testTag("branch-page"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -69,7 +70,7 @@ fun BranchPage(
                     OmniButton(str(K.COMMON_RETRY), onClick = onRetry, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-retry"))
                 }
 
-                is BranchState.Ready -> Ready(state.info, lang, today, links, onExpired, onOpenGallery)
+                is BranchState.Ready -> Ready(state.info, lang, today, links, onExpired, onOpenGallery, edit)
             }
             teamSlot()
         }
@@ -84,6 +85,7 @@ private fun Ready(
     links: ExternalLinks,
     onExpired: () -> Unit,
     onOpenGallery: (Int) -> Unit,
+    edit: BranchEditActions?,
 ) {
     val c = LocalOmniColors.current
     val name = if (lang == Lang.he) info.name_he else info.name_en
@@ -105,6 +107,7 @@ private fun Ready(
         MutedText(address)
     }
     ContactButtons(info, links)
+    if (edit != null) EditButtons(edit)
     OmniCard(onClick = null, modifier = Modifier.fillMaxWidth().testTag("branch-hours")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(str(K.HOURS_TITLE), style = MaterialTheme.typography.titleMedium, color = c.text)
@@ -134,6 +137,18 @@ private fun Ready(
                     repeat(GALLERY_COLUMNS - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
+        }
+    }
+}
+
+/** The manager's three edit buttons under the contact buttons (plan 37b ruling 18); location only when its route exists. */
+@Composable
+private fun EditButtons(edit: BranchEditActions) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OmniButton(str(K.BRANCH_EDIT_TITLE), onClick = edit.info, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-info"))
+        OmniButton(str(K.BRANCH_EDIT_GALLERY), onClick = edit.gallery, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-gallery"))
+        edit.location?.let {
+            OmniButton(str(K.BRANCH_EDIT_LOCATION), onClick = it, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("branch-edit-open-location"))
         }
     }
 }

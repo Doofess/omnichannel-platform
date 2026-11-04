@@ -61,14 +61,18 @@ import dev.omni.pilot.appointments.member.SelfBookingScreen
 import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
+import dev.omni.pilot.branch.BranchEditActions
 import dev.omni.pilot.branch.BranchTabScreen
+import dev.omni.pilot.branch.branchEditOffered
 import dev.omni.pilot.branch.StaffCardScreen
+import dev.omni.pilot.branch.edit.BranchInfoEditScreen
 import dev.omni.pilot.branch.edit.CardEditModel
 import dev.omni.pilot.branch.edit.CardEditScreen
 import dev.omni.pilot.branch.edit.CertificateAddScreen
 import dev.omni.pilot.branch.edit.cardButtons
 import dev.omni.pilot.branch.edit.CardViewer
 import dev.omni.pilot.branch.edit.cardViewer
+import dev.omni.pilot.branch.edit.GalleryEditScreen
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.branch.edit.VisibilityScreen
 import dev.omni.pilot.branch.edit.mayUploadCardFiles
@@ -141,6 +145,10 @@ const val BRANCH_CARD_CERTIFICATE = "branch/card/{staffId}/certificate"
 
 // A manager hides or shows a card, its pictures or a certificate, a full screen over the card page (plan 37b ruling 11).
 const val BRANCH_CARD_VISIBILITY = "branch/card/{staffId}/visibility"
+
+// The branch information editor and the gallery editor, full screens over the Branch tab (plan 37b rulings 13 and 14).
+const val BRANCH_EDIT = "branch/edit"
+const val BRANCH_GALLERY = "branch/gallery"
 
 // The Account tab's page.
 const val COLOURS = "account/colours"
@@ -226,7 +234,7 @@ private fun cardVisibility(
 }
 
 /** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility")
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility", "branchEdit", "galleryEdit")
 
 /** The keys among [keys] that the Appointments and Branch tabs' entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -465,6 +473,12 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                                 images = services.images,
                                 links = services.external,
                                 onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}") },
+                                // Location has no route yet (plan 37b Task 11), so its button stays off.
+                                edit = if (branchEditOffered(acting)) {
+                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) }, gallery = { nav.navigate(BRANCH_GALLERY) }, location = null)
+                                } else {
+                                    null
+                                },
                             )
                         }
                         else -> PlaceholderScreen(tab.titleKey)
@@ -620,6 +634,32 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             onBack = { nav.popResumed() },
                             onAddCertificate = { nav.navigate("branch/card/${android.net.Uri.encode(id)}/certificate") },
                         )
+                    }
+                }
+            }
+            composable(BRANCH_EDIT) { backStack ->
+                if (role != null && role.isStaff()) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (branchEditOffered(acting)) {
+                        val branch = services.retained("Home:branch") { services.branch() }
+                        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                        val vm = backStack.retainedModel(services, "Home:branchEdit:${role.wire}:${backStack.id}") {
+                            services.branchEdit(acting, branch) { discardCapture(app, it) }
+                        }
+                        BranchInfoEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
+                }
+            }
+            composable(BRANCH_GALLERY) { backStack ->
+                if (role != null && role.isStaff()) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (branchEditOffered(acting)) {
+                        val branch = services.retained("Home:branch") { services.branch() }
+                        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                        val vm = backStack.retainedModel(services, "Home:galleryEdit:${role.wire}:${backStack.id}") {
+                            services.galleryEdit(acting, branch) { discardCapture(app, it) }
+                        }
+                        GalleryEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
                     }
                 }
             }

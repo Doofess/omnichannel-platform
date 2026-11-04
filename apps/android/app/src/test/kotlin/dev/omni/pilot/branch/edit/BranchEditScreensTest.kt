@@ -1,0 +1,262 @@
+package dev.omni.pilot.branch.edit
+
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.LayoutDirection
+import dev.omni.pilot.branch.edit.BranchEditFixtures.GALLERY
+import dev.omni.pilot.branch.edit.BranchEditFixtures.INFO
+import dev.omni.pilot.branch.edit.BranchEditFixtures.READ
+import dev.omni.pilot.branch.edit.BranchEditFixtures.answer
+import dev.omni.pilot.branch.edit.BranchEditFixtures.info
+import dev.omni.pilot.media.RemoteImages
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h800dp")
+class BranchEditScreensTest {
+    @get:Rule val rule = createComposeRule()
+    private lateinit var h: EditHarness
+    private lateinit var kit: BranchKit
+    private var done = 0
+    private var back = 0
+
+    @Before fun start() {
+        h = EditHarness()
+        kit = BranchKit(h)
+    }
+
+    @After fun stop() { h.close() }
+
+    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun count(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().size
+    private val images = RemoteImages(OkHttpClient())
+
+    private fun showInfo(json: dev.omni.pilot.api.model.BranchInfo = info(), lang: Lang = Lang.he): BranchInfoEditModel {
+        h.fake.on("GET", READ, answer(json))
+        val model = kit.infoModel()
+        rule.setOmni(lang) { BranchInfoEditScreen(model, images, onDone = { done++ }, onBack = { back++ }) }
+        rule.waitUntil(5_000) { exists("branch-edit-save") }
+        return model
+    }
+
+    private fun showGallery(json: dev.omni.pilot.api.model.BranchInfo = info(), lang: Lang = Lang.he): GalleryEditModel {
+        h.fake.on("GET", READ, answer(json))
+        val model = kit.galleryModel()
+        rule.setOmni(lang) { GalleryEditScreen(model, images, onDone = { done++ }, onBack = { back++ }) }
+        rule.waitUntil(5_000) { exists("gallery-save") }
+        return model
+    }
+
+    // The branch information ----------------------------------------------------------------------------------------
+
+    @Test fun `the phone fields and the English address are left to right in Hebrew, the Hebrew address follows the screen`() {
+        showInfo()
+        for (tag in listOf("branch-edit-reception", "branch-edit-service", "branch-edit-whatsapp", "branch-edit-address-en")) {
+            assertEquals(tag, LayoutDirection.Ltr, rule.onNodeWithTag(tag).fetchSemanticsNode().layoutInfo.layoutDirection)
+        }
+        assertEquals(LayoutDirection.Rtl, rule.onNodeWithTag("branch-edit-address-he").fetchSemanticsNode().layoutInfo.layoutDirection)
+    }
+
+    @Test fun `the background has the choose, take and remove buttons and Save waits for a change`() {
+        showInfo()
+        assertTrue(exists("branch-edit-background"))
+        assertEquals(1, count(hebrew("media.pick")))
+        assertEquals(1, count(hebrew("media.takePhoto")))
+        assertEquals(1, count(hebrew("media.remove")))
+        rule.onNodeWithTag("branch-edit-save").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
+        rule.onNodeWithTag("branch-edit-save").performScrollTo().assertIsEnabled()
+    }
+
+    @Test fun `an unreadable WhatsApp number shows the phone message under its field and nothing is sent`() {
+        val model = showInfo()
+        rule.onNodeWithTag("branch-edit-whatsapp").performScrollTo().performTextReplacement("12")
+        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { count(hebrew("branchEdit.phoneInvalid")) == 1 }
+        assertTrue(h.fake.requestsTo("PUT", INFO).isEmpty())
+        assertEquals(setOf(BranchPhone.Whatsapp), model.state.value.invalidPhones)
+    }
+
+    @Test fun `media_complete false locks the background with the unavailable note and text still saves`() {
+        showInfo(info(mediaComplete = false))
+        assertEquals(1, count(hebrew("branch.mediaUnavailable")))
+        assertEquals(0, count(hebrew("media.pick")))
+        assertEquals(0, count(hebrew("media.takePhoto")))
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
+        rule.onNodeWithTag("branch-edit-save").performScrollTo().assertIsEnabled()
+    }
+
+    @Test fun `while a Save is out Back is off and the system back is swallowed, and both work again after it fails`() {
+        var dispatcher: OnBackPressedDispatcher? = null
+        var popped = 0
+        val hold = h.fake.hold("PUT", INFO)
+        h.fake.on("PUT", INFO, Answer.problem(500, "INTERNAL"))
+        h.fake.on("GET", READ, answer(info()))
+        val model = kit.infoModel()
+        rule.setOmni(Lang.he) {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            // What the navigation host does with a system back; the screen's own callback is added after it and wins while it is enabled.
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val pop = object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() { popped++ }
+                }
+                dispatcher!!.addCallback(pop)
+                onDispose { pop.remove() }
+            }
+            BranchInfoEditScreen(model, images, onDone = { done++ }, onBack = { back++ })
+        }
+        rule.waitUntil(5_000) { exists("branch-edit-save") }
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
+        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-back").assertIsNotEnabled()
+        rule.runOnUiThread { dispatcher!!.onBackPressed() }
+        assertEquals("the system back is swallowed while the write is out", 0, popped)
+        hold.release()
+        rule.waitUntil(5_000) { !model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("branch-edit-back").performScrollTo().assertIsEnabled().performClick()
+        assertEquals(1, back)
+        rule.runOnUiThread { dispatcher!!.onBackPressed() }
+        assertEquals("the system back works again", 1, popped)
+        assertEquals(0, done)
+    }
+
+    @Test fun `a saved branch calls onDone once`() {
+        h.fake.on("PUT", INFO, answer(info(version = 2)))
+        val model = showInfo()
+        rule.onNodeWithTag("branch-edit-address-en").performScrollTo().performTextInput(" B")
+        rule.onNodeWithTag("branch-edit-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { done == 1 }
+        assertTrue(model.state.value.done)
+    }
+
+    @Test fun `a branch that cannot be read shows the error with Retry`() {
+        h.fake.on("GET", READ, Answer.NetworkFailure, answer(info()))
+        val model = kit.infoModel()
+        rule.setOmni(Lang.he) { BranchInfoEditScreen(model, images, onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("branch-edit-retry") }
+        rule.onNodeWithTag("branch-edit-retry").performClick()
+        rule.waitUntil(5_000) { exists("branch-edit-save") }
+    }
+
+    // The gallery ---------------------------------------------------------------------------------------------------
+
+    private fun order(m: GalleryEditModel) = m.state.value.items.map { it.key }
+
+    @Test fun `in Hebrew earlier and later act on list order, not on screen direction`() {
+        val m = showGallery(info(gallery = listOf("e1", "e2", "e3")))
+        rule.onNodeWithTag("gallery-earlier-e3").performScrollTo().performClick()
+        rule.waitUntil(5_000) { order(m) == listOf("e1", "e3", "e2") }
+        rule.onNodeWithTag("gallery-later-e1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { order(m) == listOf("e3", "e1", "e2") }
+        rule.onNodeWithTag("gallery-earlier-e3").assertIsNotEnabled()
+        rule.onNodeWithTag("gallery-later-e2").assertIsNotEnabled()
+    }
+
+    @Test fun `Remove acts at once with no confirmation`() {
+        val m = showGallery(info(gallery = listOf("e1", "e2")))
+        rule.onNodeWithTag("gallery-remove-e1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { order(m) == listOf("e2") }
+        assertFalse(exists("gallery-item-e1"))
+        assertEquals("no dialog", 0, count(hebrew("common.cancel")))
+    }
+
+    @Test fun `with fewer than eight photos the add buttons show, at eight gallery full replaces them`() {
+        showGallery(info(gallery = List(3) { "e$it" }))
+        assertTrue(exists("gallery-add"))
+        assertEquals(1, count(hebrew("media.pick")))
+        assertFalse(exists("gallery-full"))
+    }
+
+    @Test fun `at eight photos gallery full shows and the add buttons are absent`() {
+        showGallery(info(gallery = List(8) { "e$it" }))
+        assertTrue(exists("gallery-full"))
+        assertEquals(1, count(hebrew("gallery.full")))
+        assertFalse(exists("gallery-add"))
+        assertEquals(0, count(hebrew("media.pick")))
+        assertEquals(0, count(hebrew("media.takePhoto")))
+    }
+
+    @Test fun `media_complete false locks the whole gallery editor with the unavailable note`() {
+        showGallery(info(mediaComplete = false, gallery = listOf("e1", "e2")))
+        assertEquals(1, count(hebrew("branch.mediaUnavailable")))
+        assertFalse(exists("gallery-add"))
+        rule.onNodeWithTag("gallery-earlier-e2").assertIsNotEnabled()
+        rule.onNodeWithTag("gallery-later-e1").assertIsNotEnabled()
+        rule.onNodeWithTag("gallery-remove-e1").assertIsNotEnabled()
+        rule.onNodeWithTag("gallery-save").performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test fun `Save sends the list and calls onDone`() {
+        h.fake.on("PUT", GALLERY, answer(info(version = 2, gallery = listOf("e2", "e1"))))
+        val m = showGallery()
+        rule.onNodeWithTag("gallery-later-e1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { order(m) == listOf("e2", "e1") }
+        rule.onNodeWithTag("gallery-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { done == 1 }
+        assertEquals(1, h.fake.requestsTo("PUT", GALLERY).size)
+    }
+
+    @Test fun `while the gallery Save is out Back is off and the system back is swallowed`() {
+        var dispatcher: OnBackPressedDispatcher? = null
+        var popped = 0
+        val hold = h.fake.hold("PUT", GALLERY)
+        h.fake.on("PUT", GALLERY, Answer.problem(500, "INTERNAL"))
+        h.fake.on("GET", READ, answer(info()))
+        val model = kit.galleryModel()
+        rule.setOmni(Lang.he) {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val pop = object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() { popped++ }
+                }
+                dispatcher!!.addCallback(pop)
+                onDispose { pop.remove() }
+            }
+            GalleryEditScreen(model, images, onDone = { done++ }, onBack = { back++ })
+        }
+        rule.waitUntil(5_000) { exists("gallery-save") }
+        rule.onNodeWithTag("gallery-later-e1").performScrollTo().performClick()
+        rule.onNodeWithTag("gallery-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { hold.isReached && model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("gallery-edit-back").assertIsNotEnabled()
+        rule.runOnUiThread { dispatcher!!.onBackPressed() }
+        assertEquals(0, popped)
+        hold.release()
+        rule.waitUntil(5_000) { !model.state.value.busy }
+        rule.waitForIdle()
+        rule.onNodeWithTag("gallery-edit-back").assertIsEnabled()
+        rule.runOnUiThread { dispatcher!!.onBackPressed() }
+        assertEquals(1, popped)
+    }
+}

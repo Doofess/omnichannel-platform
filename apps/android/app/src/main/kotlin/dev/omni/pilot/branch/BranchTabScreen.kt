@@ -62,6 +62,7 @@ fun BranchTabScreen(
     images: RemoteImages,
     links: ExternalLinks,
     onOpenCard: (staffId: String) -> Unit,
+    edit: BranchEditActions? = null,
 ) {
     val state by branch.state.collectAsState()
     val teamState by team.state.collectAsState()
@@ -81,6 +82,7 @@ fun BranchTabScreen(
                 onRetry = { branch.load() },
                 onExpired = { branch.onMediaExpired() },
                 onOpenGallery = { gallery = it },
+                edit = edit,
                 teamSlot = {
                     TeamList(
                         state = teamState,

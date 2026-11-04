@@ -37,7 +37,9 @@ import dev.omni.pilot.branch.BranchModel
 import dev.omni.pilot.branch.CardModel
 import dev.omni.pilot.branch.PublicBranchScreen
 import dev.omni.pilot.branch.TeamModel
+import dev.omni.pilot.branch.edit.BranchInfoEditModel
 import dev.omni.pilot.branch.edit.CardEditModel
+import dev.omni.pilot.branch.edit.GalleryEditModel
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.GateRoute
@@ -163,6 +165,14 @@ class AppServices(
     /** The card editor over [card], the model the card page shows: a save replaces what that page shows. [discardPick] drops a camera capture. */
     fun cardEdit(acting: ActingContext, staffId: String, card: CardModel, discardPick: (android.net.Uri) -> Unit = {}) =
         CardEditModel(api, acting, staffId, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), card::replace, scope, discardPick)
+
+    /** The branch information editor over [branch], the model the Branch tab shows: a save replaces what that page shows. [discardPick] drops a camera capture. */
+    fun branchEdit(acting: ActingContext, branch: BranchModel, discardPick: (android.net.Uri) -> Unit = {}) =
+        BranchInfoEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), branch::replace, scope, discardPick)
+
+    /** The gallery editor over [branch], the model the Branch tab shows: a save replaces what that page shows. */
+    fun galleryEdit(acting: ActingContext, branch: BranchModel, discardPick: (android.net.Uri) -> Unit = {}) =
+        GalleryEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), branch::replace, scope, discardPick)
 
     /** The visibility page over [card], the model the card page shows: each answer replaces what that page shows. */
     fun cardVisibility(acting: ActingContext, staffId: String, card: CardModel) = VisibilityModel(api, acting, staffId, card::replace, scope)
