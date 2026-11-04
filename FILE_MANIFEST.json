@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 189606,
-      "sha256": "c5fe7f4270817701589bf56c517d9629854619acc4d3c0b5b121b1dc4f8fda26"
+      "bytes": 193445,
+      "sha256": "1a5d4dcbdd03037c30bf2ffc3b3fb39c9d6f420d0af79fdd2f540314c6e410b2"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -1760,8 +1760,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md",
-      "bytes": 26614,
-      "sha256": "770aa432acb65bac52b48c36cab5b48ebeae64fa6a9649a376ac05728b47e628"
+      "bytes": 26703,
+      "sha256": "ee124404cb3d2e797da79d5244f1571ba6e500557cd347342ce8148044cfcec1"
     },
     {
       "path": "docs/superpowers/plans/2026-11-02-package-sales.md",
@@ -1797,6 +1797,11 @@
       "path": "docs/superpowers/plans/2026-11-03-staff-and-gates.md",
       "bytes": 33683,
       "sha256": "4a22c3049e41d3744db3f879b40ce6ac4ba75f18dc3d534635b3f0ba65b05da1"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-android-branch-tab.md",
+      "bytes": 37422,
+      "sha256": "c0052c40b78483bab579a241a7fe037847e73dbf4374374fb14b32cbce1a1b4b"
     }
   ]
 }
