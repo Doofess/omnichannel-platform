@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -78,7 +79,7 @@ fun ImageViewer(
     val c = LocalOmniColors.current
     CompositionLocalProvider(LocalRemoteImages provides imagesLoader) {
         Column(
-            Modifier.fillMaxSize().background(c.bg).padding(16.dp).testTag("image-viewer")
+            Modifier.fillMaxSize().background(c.bg).padding(bottom = LocalBottomInset.current).padding(16.dp).testTag("image-viewer")
                 // The viewer covers the tab, so touches must not reach it.
                 .pointerInput(Unit) {
                     awaitEachGesture {

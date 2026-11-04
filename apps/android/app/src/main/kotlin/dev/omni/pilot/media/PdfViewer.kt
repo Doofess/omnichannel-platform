@@ -45,6 +45,7 @@ import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import java.io.File
@@ -134,7 +135,7 @@ fun PdfViewer(
     BackHandler(onBack = onClose)
     val c = LocalOmniColors.current
     Column(
-        Modifier.fillMaxSize().background(c.bg).padding(16.dp).testTag("pdf-viewer")
+        Modifier.fillMaxSize().background(c.bg).padding(bottom = LocalBottomInset.current).padding(16.dp).testTag("pdf-viewer")
             // The viewer covers the tab, so touches must not reach it.
             .pointerInput(Unit) {
                 awaitEachGesture {

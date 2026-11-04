@@ -226,6 +226,11 @@ class AppRootTest {
         tap("branch-open")
         rule.waitUntil(5_000) { rule.onAllTags("branch-public") && rule.onAllTags("branch-hours") }
         assertTrue(!rule.onAllTags("team-list"))
+        for (r in fake.requestsTo("GET", BranchFixtures.PATH)) {
+            assertEquals(r.route, null, r.headers["authorization"])
+            assertEquals(r.route, null, r.headers["x-acting-role"])
+        }
+        assertTrue(fake.requests.none { "/team" in it.path || "/card" in it.path })
         val meReads = fake.requestsTo("GET", "/me").size
         runBlocking { s.gate.refreshMe() }
         rule.waitUntil(5_000) { fake.requestsTo("GET", "/me").size > meReads }
@@ -237,10 +242,10 @@ class AppRootTest {
         assertTrue(!rule.onAllTags("branch-public"))
     }
 
-    private fun memberTab(memberId: String? = null): AppServices {
+    private fun memberTab(memberId: String? = null, memberActive: Boolean? = null): AppServices {
         val s = services(SessionStatus.Authenticated("u1"))
         val fake = env!!.fake
-        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = memberId)))
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = memberId, memberActive = memberActive)))
         fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
         fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
         fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
@@ -267,7 +272,9 @@ class AppRootTest {
     }
 
     @Test fun `an inactive member sees the same tab, because D098 blocks only new bookings`() {
-        memberTab(memberId = "m-inactive")
+        val s = memberTab(memberId = "m-inactive", memberActive = false)
+        // The fixture really sends an inactive member: the parsed branch entry says so.
+        assertEquals(false, s.gate.state.value.me?.branches?.single()?.member_active)
         rule.onNodeWithTag("tab-branch").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && rule.onAllTags("team-row-s1") }
         assertTrue(rule.onAllTags("branch-hours"))

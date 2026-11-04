@@ -1,15 +1,20 @@
 package dev.omni.pilot.media
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.testing.english
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
@@ -20,6 +25,7 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +55,16 @@ class ImageViewerTest {
 
     private fun show(lang: Lang = Lang.he, start: Int = 0, onClose: () -> Unit = {}) =
         rule.setOmni(lang) { ImageViewer(images, start, refused, onClose, {}) }
+
+    @Test fun `under a bottom bar the viewer stays clear of it, so Close is not behind the bar`() {
+        rule.setOmni(Lang.he) {
+            CompositionLocalProvider(LocalBottomInset provides 80.dp) { ImageViewer(images, 0, refused, {}, {}) }
+        }
+        rule.waitForIdle()
+        val close = rule.onNodeWithTag("viewer-close").getUnclippedBoundsInRoot()
+        val root = rule.onRoot().getUnclippedBoundsInRoot()
+        assertTrue("close bottom ${close.bottom} must be at least 80dp above the viewer's bottom ${root.bottom}", close.bottom <= root.bottom - 80.dp)
+    }
 
     @Test fun `starts at start and Next moves in list order`() {
         show(start = 1)

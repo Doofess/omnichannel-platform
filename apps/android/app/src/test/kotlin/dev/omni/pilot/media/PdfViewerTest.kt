@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,12 +12,16 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import java.io.File
@@ -86,6 +91,17 @@ class PdfViewerTest {
         rule.onNodeWithText(hebrew("viewer.fit")).performClick()
         rule.waitForIdle()
         assertTrue(shown("100%"))
+    }
+
+    @Test
+    fun `under a bottom bar the viewer stays clear of it, so Close is not behind the bar`() {
+        rule.setOmni(Lang.he) {
+            CompositionLocalProvider(LocalBottomInset provides 80.dp) { PdfViewer("u1", "x", { awaitCancellation() }, { null }, {}, {}) }
+        }
+        rule.waitForIdle()
+        val close = rule.onNodeWithTag("viewer-close").getUnclippedBoundsInRoot()
+        val root = rule.onRoot().getUnclippedBoundsInRoot()
+        assertTrue("close bottom ${close.bottom} must be at least 80dp above ${root.bottom}", close.bottom <= root.bottom - 80.dp)
     }
 
     @Test
