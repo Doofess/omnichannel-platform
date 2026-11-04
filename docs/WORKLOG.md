@@ -1762,3 +1762,22 @@ Purpose: the Staff section on Windows and Android (D298, D332-D334) and moving e
 **Open questions:** none blocking. The Hebrew above and the earlier plan 34/35 strings await the user's review.
 
 **Next action:** open the PR from `feat/staff-ui` with this entry's results and rulings, and arm auto-merge (`gh pr merge --auto --merge`).
+
+## 2026-11-04 — Claude — Hebrew review of plans 33-36
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: record the user's Hebrew review, `docs/hebrew-approved`, from `main` at `76b8522`.
+Purpose: the user reviewed one text file of the 140 Hebrew strings awaiting review (plan 33: 3, plan 34: 49, plan 35: 54, plan 36: 24, and 10 texts with a prefix letter on a name) and approved them all as they are.
+
+**Changed files:** `docs/DECISIONS.md` (D337; D319's prefix-letter follow-up marked withdrawn), this entry, `FILE_MANIFEST.json`. No string changed.
+
+**Decisions and their source/status:** D337 is the user's answer of 2026-11-04: "hebrew is approved", then "Drop the rule" (recommended) for the prefix-letter rule of D319. This closes the "בקשה מ{name}" question: the `credit_request_*` notice texts stay.
+
+**Verification commands and observed results:** docs only; the review file was generated from the current `packages/strings/src/catalog.he.ts`, `catalog.en.ts`, `errors.ts` and `packages/booking-domain/src/messages.ts` on `main` at `76b8522`.
+
+**Open questions:** D319's remaining follow-ups (the member's override-reversal text, the short-message rule after the user looks at real Israeli apps) are unchanged.
+
+**Next action:** none from this review.
+
+**Commit or PR / uncommitted work:** `docs/hebrew-approved`, PR with auto-merge.
