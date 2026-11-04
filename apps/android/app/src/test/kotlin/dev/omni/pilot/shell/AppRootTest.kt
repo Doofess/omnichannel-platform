@@ -430,14 +430,14 @@ class AppRootTest {
         return s
     }
 
-    @Test fun `a branch manager sees Edit and Gallery on the Branch tab and no Location button until that page exists`() {
+    @Test fun `a branch manager sees Edit, Gallery and Location on the Branch tab`() {
         val s = branchEditorServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
         rule.onNodeWithTag("tab-branch").performClick()
         rule.waitUntil(5_000) { rule.onAllTags("branch-edit-open-info") }
         assertTrue(rule.onAllTags("branch-edit-open-gallery"))
-        assertTrue(!rule.onAllTags("branch-edit-open-location"))
+        assertTrue(rule.onAllTags("branch-edit-open-location"))
     }
 
     @Test fun `a fitness manager has no branch edit button`() {
@@ -448,9 +448,10 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("branch-hours") }
         assertTrue(!rule.onAllTags("branch-edit-open-info"))
         assertTrue(!rule.onAllTags("branch-edit-open-gallery"))
+        assertTrue(!rule.onAllTags("branch-edit-open-location"))
     }
 
-    @Test fun `the branch page and gallery open from their buttons, are held per entry and released on Back`() {
+    @Test fun `the branch page, gallery and location open from their buttons, are held per entry and released on Back`() {
         val s = branchEditorServices()
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
@@ -468,9 +469,16 @@ class AppRootTest {
         tap("gallery-edit-back")
         rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("gallery-edit-screen") }
         rule.waitUntil(5_000) { s.retainedKeys().none { ":galleryEdit:" in it } }
+        tap("branch-edit-open-location")
+        rule.waitUntil(5_000) { rule.onAllTags("location-screen") && rule.onAllTags("location-save") }
+        assertEquals(1, s.retainedKeys().count { ":locationEdit:manager:" in it })
+        assertTrue("no Google map without a build key", !rule.onAllTags("location-map"))
+        tap("location-back")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags("location-screen") }
+        rule.waitUntil(5_000) { s.retainedKeys().none { ":locationEdit:" in it } }
     }
 
-    @Test fun `after the app was recreated, the branch page and the gallery rebuild their models and read the branch themselves`() {
+    @Test fun `after the app was recreated, the branch page, the gallery and the location rebuild their models and read the branch themselves`() {
         val s = branchEditorServices()
         val tester = StateRestorationTester(rule)
         tester.setContent { AppRoot(s, deviceLanguage = "he") }
@@ -480,6 +488,7 @@ class AppRootTest {
         for ((open, screen, save) in listOf(
             Triple("branch-edit-open-info", "branch-edit-screen", "branch-edit-save"),
             Triple("branch-edit-open-gallery", "gallery-edit-screen", "gallery-save"),
+            Triple("branch-edit-open-location", "location-screen", "location-save"),
         )) {
             tap(open)
             rule.waitUntil(5_000) { rule.onAllTags(screen) && rule.onAllTags(save) }
@@ -489,7 +498,7 @@ class AppRootTest {
             tester.emulateSavedInstanceStateRestore()
             rule.waitUntil(5_000) { rule.onAllTags(screen) && rule.onAllTags(save) }
             assertTrue("the rebuilt page read the branch", env!!.fake.requestsTo("GET", BranchFixtures.PATH).size > before)
-            tap(if (screen == "branch-edit-screen") "branch-edit-back" else "gallery-edit-back")
+            tap(when (screen) { "branch-edit-screen" -> "branch-edit-back"; "gallery-edit-screen" -> "gallery-edit-back"; else -> "location-back" })
             rule.waitUntil(5_000) { rule.onAllTags("branch-hours") && !rule.onAllTags(screen) }
         }
     }

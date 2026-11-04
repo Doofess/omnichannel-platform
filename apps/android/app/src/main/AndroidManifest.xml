@@ -46,6 +46,11 @@
             android:authorities="${applicationId}.firebaseinitprovider"
             tools:node="remove" />
 
+        <!-- The Google Maps key comes from the build environment (empty when the build has none: the map is then not offered). -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="${mapsApiKey}" />
+
         <!-- Nothing asks Firebase for a token until the app has started it and the person is signed in. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"

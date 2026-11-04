@@ -40,6 +40,7 @@ import dev.omni.pilot.branch.TeamModel
 import dev.omni.pilot.branch.edit.BranchInfoEditModel
 import dev.omni.pilot.branch.edit.CardEditModel
 import dev.omni.pilot.branch.edit.GalleryEditModel
+import dev.omni.pilot.branch.edit.LocationEditModel
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.GateRoute
@@ -173,6 +174,9 @@ class AppServices(
     /** The gallery editor over [branch], the model the Branch tab shows: a save replaces what that page shows. */
     fun galleryEdit(acting: ActingContext, branch: BranchModel, discardPick: (android.net.Uri) -> Unit = {}) =
         GalleryEditModel(api, acting, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), branch::replace, scope, clock, discardPick)
+
+    /** The map-pin editor over [branch], the model the Branch tab shows: a save or a remove replaces what that page shows. */
+    fun locationEdit(acting: ActingContext, branch: BranchModel) = LocationEditModel(api, acting, branch::replace, scope)
 
     /** The visibility page over [card], the model the card page shows: each answer replaces what that page shows. */
     fun cardVisibility(acting: ActingContext, staffId: String, card: CardModel) = VisibilityModel(api, acting, staffId, card::replace, scope)

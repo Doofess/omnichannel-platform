@@ -73,8 +73,11 @@ import dev.omni.pilot.branch.edit.cardButtons
 import dev.omni.pilot.branch.edit.CardViewer
 import dev.omni.pilot.branch.edit.cardViewer
 import dev.omni.pilot.branch.edit.GalleryEditScreen
+import dev.omni.pilot.branch.edit.LocationEditScreen
+import dev.omni.pilot.branch.edit.PinMap
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.branch.edit.VisibilityScreen
+import dev.omni.pilot.branch.edit.mapsAvailable
 import dev.omni.pilot.branch.edit.mayUploadCardFiles
 import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
@@ -149,6 +152,9 @@ const val BRANCH_CARD_VISIBILITY = "branch/card/{staffId}/visibility"
 // The branch information editor and the gallery editor, full screens over the Branch tab (plan 37b rulings 13 and 14).
 const val BRANCH_EDIT = "branch/edit"
 const val BRANCH_GALLERY = "branch/gallery"
+
+// The map-pin editor, a full screen over the Branch tab (plan 37b ruling 16).
+const val BRANCH_LOCATION = "branch/location"
 
 // The Account tab's page.
 const val COLOURS = "account/colours"
@@ -234,7 +240,7 @@ private fun cardVisibility(
 }
 
 /** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility", "branchEdit", "galleryEdit")
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit", "cardVisibility", "branchEdit", "galleryEdit", "locationEdit")
 
 /** The keys among [keys] that the Appointments and Branch tabs' entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -473,9 +479,8 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                                 images = services.images,
                                 links = services.external,
                                 onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}") },
-                                // Location has no route yet (plan 37b Task 11), so its button stays off.
                                 edit = if (branchEditOffered(acting)) {
-                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) }, gallery = { nav.navigate(BRANCH_GALLERY) }, location = null)
+                                    BranchEditActions(info = { nav.navigate(BRANCH_EDIT) }, gallery = { nav.navigate(BRANCH_GALLERY) }, location = { nav.navigate(BRANCH_LOCATION) })
                                 } else {
                                     null
                                 },
@@ -660,6 +665,28 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             services.galleryEdit(acting, branch) { discardCapture(app, it) }
                         }
                         GalleryEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
+                }
+            }
+            composable(BRANCH_LOCATION) { backStack ->
+                if (role != null && role.isStaff()) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (branchEditOffered(acting)) {
+                        val branch = services.retained("Home:branch") { services.branch() }
+                        // After the app was recreated this builds the model again; the screen reads the branch itself.
+                        val vm = backStack.retainedModel(services, "Home:locationEdit:${role.wire}:${backStack.id}") {
+                            services.locationEdit(acting, branch)
+                        }
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val mapAvailable = remember { mapsAvailable(context) }
+                        LocationEditScreen(
+                            vm,
+                            links = services.external,
+                            mapAvailable = mapAvailable,
+                            map = { pin, onMove -> PinMap(pin, onMove) },
+                            onDone = { nav.popEntry(backStack) },
+                            onBack = { nav.popResumed() },
+                        )
                     }
                 }
             }

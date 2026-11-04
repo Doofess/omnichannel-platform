@@ -6,6 +6,7 @@ import dev.omni.pilot.api.OmniJson
 import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.api.model.BranchInfoGallery
 import dev.omni.pilot.api.model.BranchInfoGalleryContentType
+import dev.omni.pilot.api.model.BranchInfoLocation
 import dev.omni.pilot.api.model.BranchInfoPhones
 import dev.omni.pilot.api.model.BranchInfoPhonesCustomerService
 import dev.omni.pilot.api.model.BranchInfoPhonesReception
@@ -26,6 +27,7 @@ object BranchEditFixtures {
     const val READ = BranchFixtures.PATH
     const val INFO = "/branches/b1/branch-info"
     const val GALLERY = "/branches/b1/branch-info/gallery"
+    const val LOCATION = "/branches/b1/branch-info/location"
 
     private val wire = Json(OmniJson.json) {
         explicitNulls = true
@@ -42,10 +44,12 @@ object BranchEditFixtures {
         whatsapp: String? = "+972501234567",
         addressHe: String = "רחוב הבדיקה 1",
         addressEn: String = "1 Test St",
+        location: BranchInfoLocation? = null,
     ): BranchInfo = BranchFixtures.info(background = background, gallery = 0, mediaComplete = mediaComplete).copy(
         version = version,
         address_he = addressHe,
         address_en = addressEn,
+        location = location,
         phones = BranchInfoPhones(
             reception = reception?.let { BranchInfoPhonesReception(it, "tel:$it") },
             customer_service = service?.let { BranchInfoPhonesCustomerService(it, "tel:$it") },
@@ -72,6 +76,8 @@ class BranchKit(val h: EditHarness) {
     fun infoModel(acting: ActingContext = manager()) =
         BranchInfoEditModel(h.fake.api, acting, h.prep, batch(), { saved += it }, h.scope) { discardCapture(h.context, it) }
 
+    fun locationModel(acting: ActingContext = manager()) = LocationEditModel(h.fake.api, acting, { saved += it }, h.scope)
+
     fun galleryModel(acting: ActingContext = manager()) =
         GalleryEditModel(h.fake.api, acting, h.prep, batch(), { saved += it }, h.scope, { now }) { discardCapture(h.context, it) }
 
@@ -79,6 +85,11 @@ class BranchKit(val h: EditHarness) {
     fun loadedInfo(info: BranchInfo = BranchEditFixtures.info()): BranchInfoEditModel {
         h.fake.on("GET", BranchEditFixtures.READ, BranchEditFixtures.answer(info))
         return infoModel().also { kotlinx.coroutines.runBlocking { it.load() } }
+    }
+
+    fun loadedLocation(info: BranchInfo = BranchEditFixtures.info()): LocationEditModel {
+        h.fake.on("GET", BranchEditFixtures.READ, BranchEditFixtures.answer(info))
+        return locationModel().also { kotlinx.coroutines.runBlocking { it.load() } }
     }
 
     fun loadedGallery(info: BranchInfo = BranchEditFixtures.info()): GalleryEditModel {
@@ -115,4 +126,14 @@ fun GalleryEditModel.pickAndKeep(uri: Uri) {
 fun GalleryEditModel.saveAndWait() {
     save()
     EditFixtures.waitFor(what = "the save") { !state.value.busy }
+}
+
+fun LocationEditModel.saveAndWait() {
+    save()
+    EditFixtures.waitFor(what = "the save") { !state.value.busy }
+}
+
+fun LocationEditModel.removeAndWait() {
+    removePin()
+    EditFixtures.waitFor(what = "the remove") { !state.value.busy }
 }

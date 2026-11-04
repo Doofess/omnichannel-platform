@@ -20,6 +20,10 @@ android {
         versionCode = 1
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The Google Maps key is read from the environment only (never written to a file or printed); without it the
+        // location editor falls back to the paste and coordinate fields (plan 37b ruling 17).
+        manifestPlaceholders["mapsApiKey"] = env("OMNI_GOOGLE_MAPS_API_KEY")
+        buildConfigField("boolean", "HAS_MAPS_KEY", env("OMNI_GOOGLE_MAPS_API_KEY").isNotBlank().toString())
     }
 
     buildTypes {
@@ -88,6 +92,8 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.blur)
     implementation(libs.exifinterface)
+    implementation(libs.maps.compose)
+    implementation(libs.play.services.maps)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
