@@ -1919,3 +1919,29 @@ Purpose: the verification the previous entry promised.
 **Next action:** one restart of Claude Code here; plan 37 Task 8 continues on `feat/android-branch`.
 
 **Commit or PR / uncommitted work:** `chore/project-level-verified`, PR with auto-merge.
+
+## 2026-11-04 — Claude — Android sign-in crash on devices (JVM-only regex)
+
+Date/time and timezone: 2026-11-04 about 12:15, Asia/Jerusalem.
+Agent: Claude.
+Task / branch: hotfix found by the plan 37 emulator walkthrough; `fix/android-sales-regex`, from `main` at `de263c3`.
+Purpose: every sign-in crashed the Android app on a phone or emulator since plan 35.
+
+**Changed files:**
+- `apps/android/.../sales/SalesRules.kt`: `WHITESPACE` was `Regex("(?U)\s+")`. Android's `java.util.regex` is ICU, which has no `UNICODE_CHARACTER_CLASS`, so the top-level value threw `PatternSyntaxException` in the class initialiser. `ActingContext` builds sales powers right after sign-in, so every role crashed and the saved session made each cold start crash again. The class is now JavaScript's `\s` spelled out (`[\t\n\u000B\f\r    -     　﻿]`), the same characters `client-core` `parseNis` drops with `/\s+/g`, on both engines.
+- `apps/android/.../DeviceRegexTest.kt` (new): a source guard that fails on an inline `(?U)` flag or `UNICODE_CHARACTER_CLASS` under `src/main/kotlin`.
+- `apps/android/.../sales/SalesRulesTest.kt`: `parseNis` drops U+00A0, U+202F, U+2009, U+3000, U+FEFF, U+000B and U+2028, and refuses U+200B and U+0085 (outside JavaScript's `\s`; the old JVM pattern dropped U+0085).
+
+**Decisions and their source/status:** none. Introduced in `c42705a` (plan 35, PR #58). The plan 35 and plan 36 entries claim no emulator run, so no record claimed a signed-in pass after that commit.
+
+**Verification commands and observed results:**
+- RED first: `./gradlew testDebugUnitTest --tests dev.omni.pilot.DeviceRegexTest --tests dev.omni.pilot.sales.SalesRulesTest`: 27 tests, 2 failed (the guard listed `SalesRules.kt:124`; U+0085 parsed to 108000 instead of null).
+- GREEN: `DeviceRegexTest` plus every `dev.omni.pilot.sales.*` class: 83 tests, 0 failures.
+- On the emulator `omni_pixel` (local stack, synthetic `walk37-member`): before, sign-in crashed with `PatternSyntaxException ... near index 3 "(?U)\s+"` at `SalesRules.kt:124` via `ActingContext.kt:40`; after, the member lands on Home with all five tabs and logcat has no FATAL.
+- The JVM unit tests cannot see a device-only failure: Robolectric runs the JVM regex engine. The same walkthrough also found the debug network config blocking local Storage links (fixed on `feat/android-branch`). A device smoke run after each Android plan would have caught this one the day it landed.
+
+**Open questions:** none.
+
+**Next action:** merge; plan 37 (`feat/android-branch`) carries the same commit and continues its walkthrough.
+
+**Commit or PR / uncommitted work:** `fix/android-sales-regex`, PR with auto-merge.
