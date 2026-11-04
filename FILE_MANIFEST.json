@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 194017,
-      "sha256": "1c388e82b2be72bfe560eee3c4d60b7179953d0e6104bf1056354d7a20709867"
+      "bytes": 199121,
+      "sha256": "e2b979d7d1bf0023574f1aa80e0a3d7b2721952d9c14d4328d502ec4134dfd7e"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 62632,
-      "sha256": "8901083db4d8dbf26c61b65c84de7e309ebe00d244d81f72c6c43b48d315e54c"
+      "bytes": 65022,
+      "sha256": "2730bfb9f54d83ddf5d8ef0b4cdaf25afe3d5204028346db1b74ca533ddc5781"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -1760,8 +1760,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md",
-      "bytes": 26703,
-      "sha256": "ee124404cb3d2e797da79d5244f1571ba6e500557cd347342ce8148044cfcec1"
+      "bytes": 26714,
+      "sha256": "249e3e00b740d5b83f00149aa19b46174ac8bfcac5a0210c8eba18a6f8a51d49"
     },
     {
       "path": "docs/superpowers/plans/2026-11-02-package-sales.md",
@@ -2197,6 +2197,11 @@
       "path": "docs/walkthroughs/plan37/r3-19-g1-zoom.png",
       "bytes": 56007,
       "sha256": "769fe428e2c94626830ac0f7e6205e4407bc0cea07b72150000f79c8e6ecd754"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-04-android-branch-edit.md",
+      "bytes": 55905,
+      "sha256": "fe7be73fd776731d615a6c3100fc2b21888f8ad06b6fdf2fc5698f930bf6960c"
     }
   ]
 }
