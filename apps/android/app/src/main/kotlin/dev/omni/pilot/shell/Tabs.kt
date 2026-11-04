@@ -60,6 +60,9 @@ import dev.omni.pilot.appointments.member.SelfBookingScreen
 import dev.omni.pilot.appointments.staff.BookArgs
 import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
+import dev.omni.pilot.branch.BranchTabScreen
+import dev.omni.pilot.branch.StaffCardScreen
+import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.inbox.InboxDetailScreen
@@ -116,6 +119,9 @@ const val SALES = "sales"
 // The Staff section, opened from a Home card (plan 36). It belongs to the Home tab.
 const val STAFF = "staff"
 
+// The Branch tab's page: one staff member's card, opened from the team list.
+const val BRANCH_CARD = "branch/card/{staffId}"
+
 // The Account tab's page.
 const val COLOURS = "account/colours"
 
@@ -159,10 +165,10 @@ private fun <T : Any> NavBackStackEntry.retainedModel(services: AppServices, key
     return remember(key) { owner.hold(key, make) }
 }
 
-/** The names of the models that a back stack entry of the Appointments tab holds (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff")
+/** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card")
 
-/** The keys among [keys] that the Appointments tab's entries built while [old] was the acting role. */
+/** The keys among [keys] that the Appointments and Branch tabs' entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
     STACK_MODELS.any { key.startsWith("Home:$it:${old.wire}:") || key == "Home:$it:${old.wire}" } ||
         (old == ActingRole.member && key.startsWith("Home:selfBooking:"))
@@ -309,6 +315,11 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                 if (nav.currentDestination?.route?.startsWith("appointments") == true) {
                     nav.popBackStack(Tab.Appointments.key, inclusive = false)
                 }
+                // The Branch tab's card pages read as the old role too.
+                nav.clearBackStack(Tab.Branch.key)
+                if (nav.currentDestination?.route?.startsWith("branch/") == true) {
+                    nav.popBackStack(Tab.Branch.key, inclusive = false)
+                }
                 // The cleared entries never clear their own stores (their tab is not on show), so release their models now,
                 // not when the tab is next shown.
                 services.release(stackKeysOf(services.retainedKeys(), old))
@@ -383,6 +394,19 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             InboxScreen(vm, onOpen = { id -> nav.navigate("inbox/${android.net.Uri.encode(id)}") })
                         }
                         tab == Tab.Appointments && role != null -> AppointmentsTab(role, me, services, nav)
+                        tab == Tab.Branch && role != null -> {
+                            val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                            val branch = services.retained("Home:branch") { services.branch() }
+                            val team = services.retained("Home:team:${role.wire}") { services.team(acting) }
+                            BranchTabScreen(
+                                branch, team,
+                                lang = LocalStrings.current.lang,
+                                today = JerusalemTime.today(java.time.Instant.ofEpochMilli(services.clock())),
+                                images = services.images,
+                                links = services.external,
+                                onOpenCard = { staffId -> nav.navigate("branch/card/${android.net.Uri.encode(staffId)}") },
+                            )
+                        }
                         else -> PlaceholderScreen(tab.titleKey)
                     }
                 }
@@ -489,6 +513,27 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         nav.popEntry(backStack)
                         shellScope.launch { calendar.select(day) }
                     })
+                }
+            }
+            composable(BRANCH_CARD, arguments = listOf(navArgument("staffId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("staffId")
+                if (role != null && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // One model per visit (keyed by the back stack entry), per role: a card read as one role is never shown as another.
+                    val vm = backStack.retainedModel(services, "Home:card:${role.wire}:${backStack.id}") { services.card(acting, id) }
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    StaffCardScreen(
+                        vm,
+                        lang = LocalStrings.current.lang,
+                        images = services.images,
+                        pdf = services.pdf,
+                        links = services.external,
+                        clipboard = { text ->
+                            val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+                            manager?.setPrimaryClip(android.content.ClipData.newPlainText("", text))
+                        },
+                        onBack = { nav.popResumed() },
+                    )
                 }
             }
             composable(COLOURS) { backStack ->

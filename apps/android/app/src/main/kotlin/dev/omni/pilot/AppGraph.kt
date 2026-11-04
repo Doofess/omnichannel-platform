@@ -113,7 +113,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             pilotBranchId = BuildInfo.pilotBranchId, googleClientId = BuildInfo.googleWebClientId,
             scope = scope, clock = System::currentTimeMillis,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
-            external = AndroidExternalLinks(app), images = images,
+            external = AndroidExternalLinks(app), images = images, pdf = pdf,
         )
     }
 }

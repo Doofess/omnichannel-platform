@@ -37,7 +37,7 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniCard
 import dev.omni.pilot.ui.theme.LocalOmniColors
 
-private const val GALLERY_MAX = 8
+internal const val GALLERY_MAX = 8
 private const val GALLERY_COLUMNS = 4
 
 /**

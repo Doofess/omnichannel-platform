@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.branch.BranchFixtures
 import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.Lang
@@ -182,6 +183,147 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("code-input") }
         rule.onNodeWithTag("countdown").assertTextEquals(hebrew(K.COMMON_TRY_AGAIN_IN, "seconds" to 90))
         assertEquals(1, fake.requestsTo("POST", "/auth/phone-challenges").size)
+    }
+
+    private fun tap(tag: String) {
+        rule.onNodeWithTag(tag).performScrollTo()
+        rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun cardModels(s: AppServices, role: String? = null) =
+        s.retainedKeys().filter { ":card:" in it && (role == null || ":card:$role:" in it) }
+
+    @Test fun `signed out, the branch button on sign-in shows the public page with the hours and no team, with no credentials, and Back returns`() {
+        val s = services(SessionStatus.NotAuthenticated)
+        val fake = env!!.fake
+        fake.on("GET", "/auth/configuration", Answer.ok("""{"signup_methods":[],"passkey_supported":false,"phone_code_digits":6}"""))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("branch-open") }
+        tap("branch-open")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-public") && rule.onAllTags("branch-hours") }
+        assertTrue(!rule.onAllTags("team-list"))
+        assertTrue(!rule.onAllTags("email"))
+        assertTrue(fake.requestsTo("GET", BranchFixtures.PATH).isNotEmpty())
+        // The fake adds a token to every call; the public read must not use it.
+        for (r in fake.requestsTo("GET", BranchFixtures.PATH)) {
+            assertEquals(r.route, null, r.headers["authorization"])
+            assertEquals(r.route, null, r.headers["x-acting-role"])
+        }
+        assertTrue(fake.requests.none { "/team" in it.path || "/card" in it.path })
+        tap("branch-public-back")
+        rule.waitUntil(5_000) { rule.onAllTags("email") }
+        assertTrue(!rule.onAllTags("branch-public"))
+    }
+
+    @Test fun `from the pending screen too, and a gate refresh that answers the same route does not leave the page`() {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "pending")))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("branch-open") }
+        tap("branch-open")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-public") && rule.onAllTags("branch-hours") }
+        assertTrue(!rule.onAllTags("team-list"))
+        val meReads = fake.requestsTo("GET", "/me").size
+        runBlocking { s.gate.refreshMe() }
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/me").size > meReads }
+        rule.waitForIdle()
+        assertTrue(rule.onAllTags("branch-public"))
+        assertTrue(!rule.onAllTags("check-again"))
+        tap("branch-public-back")
+        rule.waitUntil(5_000) { rule.onAllTags("check-again") }
+        assertTrue(!rule.onAllTags("branch-public"))
+    }
+
+    private fun memberTab(memberId: String? = null): AppServices {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", memberId = memberId)))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
+        fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        return s
+    }
+
+    @Test fun `a member Branch tab shows the branch page and the team, a row opens the card, Back returns, and the active tab pops to its root`() {
+        memberTab()
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && rule.onAllTags("team-row-s1") }
+        assertTrue(rule.onAllTags("branch-hours"))
+        tap("team-row-s1")
+        rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
+        assertEquals("member", env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).last().headers["x-acting-role"])
+        tap("card-back")
+        rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
+        tap("team-row-s1")
+        rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
+        rule.waitForIdle()
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
+    }
+
+    @Test fun `an inactive member sees the same tab, because D098 blocks only new bookings`() {
+        memberTab(memberId = "m-inactive")
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && rule.onAllTags("team-row-s1") }
+        assertTrue(rule.onAllTags("branch-hours"))
+    }
+
+    private fun staffBranchTab(): AppServices {
+        val s = services(SessionStatus.Authenticated("u1"))
+        val fake = env!!.fake
+        fake.on("GET", "/me", Answer.ok(meJson(admission = "admitted", staff = listOf("trainer", "consultant"))))
+        fake.on("GET", BranchFixtures.PATH, Answer.ok(BranchFixtures.json()))
+        fake.on("GET", BranchFixtures.TEAM, BranchFixtures.teamAnswer(BranchFixtures.teamRow("s1", "Noa")))
+        fake.on("GET", BranchFixtures.cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        runBlocking { s.gate.refreshMe() }
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("tab-branch") }
+        return s
+    }
+
+    private fun openCard() {
+        rule.waitUntil(5_000) { rule.onAllTags("team-row-s1") }
+        tap("team-row-s1")
+        rule.waitUntil(5_000) { rule.onAllTags("staff-card") }
+    }
+
+    private fun lastCardRole() = env!!.fake.requestsTo("GET", BranchFixtures.cardPath("s1")).last().headers["x-acting-role"]
+
+    @Test fun `a role switch on the Branch tab returns it to its root, releases the old card model and reads the card as the new role`() {
+        val s = staffBranchTab()
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        assertEquals("trainer", lastCardRole())
+        assertEquals(cardModels(s).toString(), 1, cardModels(s, "trainer").size)
+        runBlocking { s.prefs.setActingRole(ActingRole.consultant) }
+        rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
+        rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
+        openCard()
+        assertEquals("consultant", lastCardRole())
+        runBlocking { s.prefs.setActingRole(ActingRole.trainer) }
+        rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
+        rule.waitUntil(5_000) { cardModels(s, "consultant").isEmpty() }
+        openCard()
+        assertEquals("trainer", lastCardRole())
+    }
+
+    @Test fun `a role switch while another tab shows clears the saved Branch stack and releases its card model at the switch`() {
+        val s = staffBranchTab()
+        rule.onNodeWithTag("tab-branch").performClick()
+        openCard()
+        rule.onNodeWithTag("tab-account").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("sign-out") }
+        assertEquals("a saved entry keeps its model", 1, cardModels(s, "trainer").size)
+        runBlocking { s.prefs.setActingRole(ActingRole.consultant) }
+        rule.waitUntil(5_000) { cardModels(s, "trainer").isEmpty() }
+        rule.onNodeWithTag("tab-branch").performClick()
+        rule.waitUntil(5_000) { rule.onAllTags("branch-tab") && !rule.onAllTags("staff-card") }
     }
 }
 
