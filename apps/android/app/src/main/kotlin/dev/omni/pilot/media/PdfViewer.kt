@@ -3,6 +3,8 @@ package dev.omni.pilot.media
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -131,7 +134,17 @@ fun PdfViewer(
     BackHandler(onBack = onClose)
     val c = LocalOmniColors.current
     Column(
-        Modifier.fillMaxSize().background(c.bg).padding(16.dp).testTag("pdf-viewer"),
+        Modifier.fillMaxSize().background(c.bg).padding(16.dp).testTag("pdf-viewer")
+            // The viewer covers the tab, so touches must not reach it.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, color = c.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())

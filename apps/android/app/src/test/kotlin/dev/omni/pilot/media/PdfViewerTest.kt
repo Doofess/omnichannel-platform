@@ -1,11 +1,19 @@
 package dev.omni.pilot.media
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.omni.pilot.strings.Lang
@@ -78,6 +86,19 @@ class PdfViewerTest {
         rule.onNodeWithText(hebrew("viewer.fit")).performClick()
         rule.waitForIdle()
         assertTrue(shown("100%"))
+    }
+
+    @Test
+    fun `a tap on an empty area of the viewer does not reach the tab behind it`() {
+        var behindTaps = 0
+        rule.setOmni(Lang.he) {
+            Box(Modifier.fillMaxSize().clickable { behindTaps++ }) {
+                PdfViewer("u1", "תעודה", { awaitCancellation() }, { null }, {}, {})
+            }
+        }
+        rule.onNodeWithTag("pdf-viewer", useUnmergedTree = true).performTouchInput { click(Offset(4f, 4f)) }
+        rule.waitForIdle()
+        assertEquals(0, behindTaps)
     }
 
     @Test
