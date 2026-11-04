@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.OmniButton
@@ -97,12 +100,13 @@ fun ImageViewer(
                 Text(
                     str(K.VIEWER_PICTURE_OF, "n" to pager.currentPage + 1, "total" to total),
                     color = c.text,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("viewer-title"),
                 )
             }
             HorizontalPager(
                 pager,
-                Modifier.weight(1f).fillMaxWidth().testTag("viewer-pager"),
+                // A zoomed picture is cut at the pager, so it does not cover the title or the buttons.
+                Modifier.weight(1f).fillMaxWidth().clipToBounds().testTag("viewer-pager"),
                 userScrollEnabled = scale <= 1f,
             ) { index ->
                 val image = latest.getOrNull(index)
@@ -196,6 +200,9 @@ private fun ZoomablePage(
             modifier = Modifier.fillMaxSize(),
             targetPx = VIEWER_TARGET_PX,
             fallback = { CircularProgressIndicator() },
+            failure = {
+                Banner(str(K.VIEWER_LOAD_FAILED), Modifier.testTag("viewer-load-failed"), tone = BannerTone.Danger)
+            },
             onExpired = onExpired,
             contentScale = ContentScale.Fit,
         )

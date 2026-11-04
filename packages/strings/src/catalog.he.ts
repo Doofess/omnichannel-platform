@@ -189,6 +189,7 @@ export const he: Record<StringKey, HeEntry> = {
   'viewer.zoomIn': 'הגדלה',
   'viewer.zoomOut': 'הקטנה',
   'viewer.fit': 'התאמה לרוחב',
+  'viewer.loadFailed': 'לא הצלחנו לטעון את התמונה.',
   'common.close': 'סגירה',
   'common.copy': 'העתקה',
   'common.copied': 'הועתק',

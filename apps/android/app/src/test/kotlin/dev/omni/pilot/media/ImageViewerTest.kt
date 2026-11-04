@@ -104,4 +104,13 @@ class ImageViewerTest {
         rule.onNodeWithTag("viewer-pager").performTouchInput { swipeLeft() }
         rule.waitUntil(5_000) { shown(label(Lang.en, 2)) }
     }
+
+    @Test fun `a picture that cannot load says so instead of spinning`() {
+        val expired = java.util.concurrent.atomic.AtomicInteger()
+        rule.setOmni(Lang.en) { ImageViewer(images.take(1), 0, refused, {}, { expired.incrementAndGet() }) }
+        rule.waitUntil(5_000) { shown(english("viewer.loadFailed")) }
+        rule.onNodeWithTag("viewer-load-failed").assertExists()
+        rule.onNodeWithTag("viewer-close").assertIsEnabled()
+        assertEquals(1, expired.get())
+    }
 }

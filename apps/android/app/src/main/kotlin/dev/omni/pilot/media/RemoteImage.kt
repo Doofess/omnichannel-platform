@@ -20,6 +20,7 @@ val LocalRemoteImages = staticCompositionLocalOf<RemoteImages?> { null }
  * A stored picture. [fallback] shows while it loads, when it fails and when [mediaId] is null. When the fetch fails
  * (usually an expired signed link), [onExpired] fires once per `mediaId + url` pair, so the owning screen can read its
  * data again; a new link for the same file then loads. The same pair never reports twice, so there is no loop.
+ * When [failure] is given, it replaces [fallback] once the load for the current link has failed.
  */
 @Composable
 fun RemoteImage(
@@ -29,6 +30,7 @@ fun RemoteImage(
     modifier: Modifier,
     targetPx: Int,
     fallback: @Composable () -> Unit = {},
+    failure: (@Composable () -> Unit)? = null,
     onExpired: () -> Unit = {},
     contentScale: ContentScale = ContentScale.Crop,
 ) {
@@ -38,20 +40,24 @@ fun RemoteImage(
     var shown by remember(mediaId, url, targetPx, images) {
         mutableStateOf<ImageBitmap?>(if (mediaId != null) images?.cached(mediaId, targetPx) else null)
     }
+    var failed by remember(mediaId, url, targetPx, images) { mutableStateOf(false) }
     if (mediaId != null && url != null && images != null) {
         LaunchedEffect(mediaId, url, targetPx, images) {
             if (shown != null) return@LaunchedEffect
             val loaded = images.load(mediaId, url, targetPx)
             if (loaded != null) {
                 shown = loaded
-            } else if (reported.add("$mediaId\n$url")) {
-                latestExpired()
+            } else {
+                failed = true
+                if (reported.add("$mediaId\n$url")) {
+                    latestExpired()
+                }
             }
         }
     }
     val bitmap = shown
     if (bitmap == null) {
-        fallback()
+        if (failed && failure != null) failure() else fallback()
     } else {
         Image(bitmap, contentDescription, modifier, contentScale = contentScale)
     }

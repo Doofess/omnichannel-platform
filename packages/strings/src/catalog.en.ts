@@ -153,6 +153,7 @@ export const en = {
   'viewer.zoomIn': 'Zoom in',
   'viewer.zoomOut': 'Zoom out',
   'viewer.fit': 'Fit to width',
+  'viewer.loadFailed': 'We could not load this picture.',
   'common.close': 'Close',
   'common.copy': 'Copy',
   'common.copied': 'Copied',
