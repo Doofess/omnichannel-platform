@@ -147,9 +147,10 @@ fun PdfViewer(
 
     BackHandler(onBack = onClose)
     val c = LocalOmniColors.current
-    Box(Modifier.fillMaxSize().background(c.bg).padding(bottom = LocalBottomInset.current).padding(16.dp).testTag("pdf-viewer")) {
+    Box(Modifier.fillMaxSize().background(c.bg).testTag("pdf-viewer")) {
         // The viewer covers the tab, so touches must not reach it. The blocker is a sibling behind the
         // content: consuming in a parent would cancel button taps that include a move event.
+            // The padding is on the content, so the blocker covers the whole viewer, edges included.
         Spacer(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitEachGesture {
@@ -161,7 +162,7 @@ fun PdfViewer(
                 }
             },
         )
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().padding(bottom = LocalBottomInset.current).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, color = c.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth())
         when (val current = state) {
             PdfState.Loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

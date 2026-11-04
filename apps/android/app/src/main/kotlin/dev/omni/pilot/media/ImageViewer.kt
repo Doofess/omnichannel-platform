@@ -82,9 +82,10 @@ fun ImageViewer(
     BackHandler(onBack = onClose)
     val c = LocalOmniColors.current
     CompositionLocalProvider(LocalRemoteImages provides imagesLoader) {
-        Box(Modifier.fillMaxSize().background(c.bg).padding(bottom = LocalBottomInset.current).padding(16.dp).testTag("image-viewer")) {
+        Box(Modifier.fillMaxSize().background(c.bg).testTag("image-viewer")) {
             // The viewer covers the tab, so touches must not reach it. The blocker is a sibling behind the
             // content: consuming in a parent would cancel button taps that include a move event.
+            // The padding is on the content, so the blocker covers the whole viewer, edges included.
             Spacer(
                 Modifier.fillMaxSize().pointerInput(Unit) {
                     awaitEachGesture {
@@ -96,7 +97,7 @@ fun ImageViewer(
                     }
                 },
             )
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxSize().padding(bottom = LocalBottomInset.current).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val total = images.size
             if (total > 0) {
                 Text(

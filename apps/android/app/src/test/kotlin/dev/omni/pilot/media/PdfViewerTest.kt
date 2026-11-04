@@ -120,6 +120,24 @@ class PdfViewerTest {
     }
 
     @Test
+    fun `a tap at the viewer's edge does not reach the page drawn behind it`() {
+        // As in the app: the page and the viewer are siblings, the viewer drawn over the page.
+        var behindTaps = 0
+        rule.setOmni(Lang.he) {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().clickable { behindTaps++ })
+                PdfViewer("u1", "תעודה", { awaitCancellation() }, { null }, {}, {})
+            }
+        }
+        // In root coordinates: the viewer's tag sits inside its padding.
+        rule.onRoot().performTouchInput {
+            click(Offset(4f, 4f)); click(Offset(4f, height / 2f)); click(Offset(width - 4f, height / 2f))
+        }
+        rule.waitForIdle()
+        assertEquals(0, behindTaps)
+    }
+
+    @Test
     fun `a tap with a small move still presses every button`() {
         val file = tempFile()
         var closed = 0
