@@ -110,39 +110,146 @@ class MediaPrepTest {
         assertEquals(listOf(out.file.name), leftovers())
     }
 
-    /** (orientation, red pixel, blue pixel, oriented width, oriented height) for a 2x1 picture, red then blue. */
+    /**
+     * A 3x2 picture whose top-left pixel is A, top-right B and bottom-left C: where each lands in the oriented picture
+     * (x, y) and the oriented width and height. All eight EXIF values, none of whose rows repeats another.
+     */
+    private class Marker(
+        val orientation: Int,
+        val a: Pair<Int, Int>,
+        val b: Pair<Int, Int>,
+        val c: Pair<Int, Int>,
+        val w: Int,
+        val h: Int,
+    )
+
     private val markers = listOf(
-        listOf(1, 0, 0, 1, 0, 2, 1),
-        listOf(2, 1, 0, 0, 0, 2, 1),
-        listOf(3, 1, 0, 0, 0, 2, 1),
-        listOf(4, 0, 0, 1, 0, 2, 1),
-        listOf(5, 0, 0, 0, 1, 1, 2),
-        listOf(6, 0, 0, 0, 1, 1, 2),
-        listOf(7, 0, 1, 0, 0, 1, 2),
-        listOf(8, 0, 1, 0, 0, 1, 2),
+        Marker(1, 0 to 0, 2 to 0, 0 to 1, 3, 2),
+        Marker(2, 2 to 0, 0 to 0, 2 to 1, 3, 2),
+        Marker(3, 2 to 1, 0 to 1, 2 to 0, 3, 2),
+        Marker(4, 0 to 1, 2 to 1, 0 to 0, 3, 2),
+        Marker(5, 0 to 0, 0 to 2, 1 to 0, 2, 3),
+        Marker(6, 1 to 0, 1 to 2, 0 to 0, 2, 3),
+        Marker(7, 1 to 2, 1 to 0, 0 to 2, 2, 3),
+        Marker(8, 0 to 2, 0 to 0, 1 to 2, 2, 3),
     )
 
     @Test
     fun `orientationMatrix puts a marker pixel where the EXIF spec says for all eight values`() {
-        for (case in markers) {
-            val (orientation, redX, redY, blueX, blueY, w, h) = case
-            val points = floatArrayOf(0.5f, 0.5f, 1.5f, 0.5f)
-            orientationMatrix(orientation, 2, 1).mapPoints(points)
+        for (m in markers) {
+            val points = floatArrayOf(0.5f, 0.5f, 2.5f, 0.5f, 0.5f, 1.5f)
+            orientationMatrix(m.orientation, 3, 2).mapPoints(points)
             val got = points.map { floor(it).toInt() }
-            assertEquals("red x for $orientation", redX, got[0])
-            assertEquals("red y for $orientation", redY, got[1])
-            assertEquals("blue x for $orientation", blueX, got[2])
-            assertEquals("blue y for $orientation", blueY, got[3])
+            assertEquals("A for ${m.orientation}", m.a, got[0] to got[1])
+            assertEquals("B for ${m.orientation}", m.b, got[2] to got[3])
+            assertEquals("C for ${m.orientation}", m.c, got[4] to got[5])
             // The whole source box lands in the oriented box (no negative offsets).
-            val box = floatArrayOf(0f, 0f, 2f, 1f)
-            orientationMatrix(orientation, 2, 1).mapPoints(box)
-            assertEquals("box for $orientation", setOf(0f, w.toFloat()), setOf(box[0], box[2]))
-            assertEquals("box for $orientation", setOf(0f, h.toFloat()), setOf(box[1], box[3]))
+            val box = floatArrayOf(0f, 0f, 3f, 2f)
+            orientationMatrix(m.orientation, 3, 2).mapPoints(box)
+            assertEquals("box for ${m.orientation}", setOf(0f, m.w.toFloat()), setOf(box[0], box[2]))
+            assertEquals("box for ${m.orientation}", setOf(0f, m.h.toFloat()), setOf(box[1], box[3]))
         }
     }
 
-    private operator fun <T> List<T>.component6() = this[5]
-    private operator fun <T> List<T>.component7() = this[6]
+    private val red = Color.rgb(220, 30, 30)
+    private val green = Color.rgb(30, 200, 30)
+    private val blue = Color.rgb(30, 30, 220)
+    private val yellow = Color.rgb(230, 220, 30)
+
+    /** A JPEG of [w] x [h] with one colour per quadrant (top-left red, top-right green, bottom-left blue, bottom-right yellow). */
+    private fun jpegQuadrants(w: Int, h: Int, orientation: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        for (x in 0 until w) for (y in 0 until h) {
+            bitmap.setPixel(x, y, if (y < h / 2) (if (x < w / 2) red else green) else (if (x < w / 2) blue else yellow))
+        }
+        val file = tmp.newFile()
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        bitmap.recycle()
+        ExifInterface(file.absolutePath).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
+            saveAttributes()
+        }
+        return file.readBytes()
+    }
+
+    private fun assertColour(message: String, expected: Int, actual: Int) {
+        val distance = Math.abs(Color.red(expected) - Color.red(actual)) +
+            Math.abs(Color.green(expected) - Color.green(actual)) +
+            Math.abs(Color.blue(expected) - Color.blue(actual))
+        assertTrue("$message: expected ${Integer.toHexString(expected)}, was ${Integer.toHexString(actual)}", distance < 90)
+    }
+
+    @Test
+    fun `an orientation 6 photo comes out upright with its quadrants in the rotated places`() = runBlocking {
+        // Stored 400x200 landscape; turned a quarter clockwise it is 200x400, so the stored bottom-left (blue) is at the
+        // top left, the stored top-left (red) at the top right, the stored bottom-right (yellow) at the bottom left.
+        val uri = source(jpegQuadrants(400, 200, ExifInterface.ORIENTATION_ROTATE_90))
+        val out = prep().photo(uri, PhotoPurpose.StaffPhoto).ok()
+        assertEquals(200 to 400, size(out.file))
+        val image = BitmapFactory.decodeFile(out.file.absolutePath)
+        assertColour("top left", blue, image.getPixel(50, 100))
+        assertColour("top right", red, image.getPixel(150, 100))
+        assertColour("bottom left", yellow, image.getPixel(50, 300))
+        assertColour("bottom right", green, image.getPixel(150, 300))
+    }
+
+    @Test
+    fun `an orientation 8 photo comes out upright with its quadrants in the rotated places`() = runBlocking {
+        // A quarter turn the other way: stored top-right (green) is at the top left, stored top-left (red) at the bottom left.
+        val uri = source(jpegQuadrants(400, 200, ExifInterface.ORIENTATION_ROTATE_270))
+        val out = prep().photo(uri, PhotoPurpose.StaffPhoto).ok()
+        assertEquals(200 to 400, size(out.file))
+        val image = BitmapFactory.decodeFile(out.file.absolutePath)
+        assertColour("top left", green, image.getPixel(50, 100))
+        assertColour("top right", yellow, image.getPixel(150, 100))
+        assertColour("bottom left", red, image.getPixel(50, 300))
+        assertColour("bottom right", blue, image.getPixel(150, 300))
+    }
+
+    @Test
+    fun `a crop is a fraction of the oriented picture, not of the stored one`() = runBlocking {
+        val uri = source(jpegQuadrants(400, 200, ExifInterface.ORIENTATION_ROTATE_90))
+        // Oriented 200x400: the top-right quarter is red, the bottom-left quarter is yellow.
+        val topRight = prep().photo(uri, PhotoPurpose.Gallery, CropRect(0.5f, 0f, 1f, 0.5f)).ok()
+        assertEquals(100 to 200, size(topRight.file))
+        val topRightImage = BitmapFactory.decodeFile(topRight.file.absolutePath)
+        assertColour("top right centre", red, topRightImage.getPixel(50, 100))
+        assertColour("top right corner", red, topRightImage.getPixel(10, 10))
+        assertColour("top right far corner", red, topRightImage.getPixel(90, 190))
+
+        val bottomLeft = prep().photo(uri, PhotoPurpose.Gallery, CropRect(0f, 0.5f, 0.5f, 1f)).ok()
+        assertEquals(100 to 200, size(bottomLeft.file))
+        val bottomLeftImage = BitmapFactory.decodeFile(bottomLeft.file.absolutePath)
+        assertColour("bottom left centre", yellow, bottomLeftImage.getPixel(50, 100))
+        assertColour("bottom left corner", yellow, bottomLeftImage.getPixel(10, 10))
+        assertColour("bottom left far corner", yellow, bottomLeftImage.getPixel(90, 190))
+    }
+
+    @Test
+    fun `an unrotated photo cropped to its bottom-right quarter is the yellow quadrant`() = runBlocking {
+        val uri = source(jpegQuadrants(400, 200, ExifInterface.ORIENTATION_NORMAL))
+        val out = prep().photo(uri, PhotoPurpose.Gallery, CropRect(0.5f, 0.5f, 1f, 1f)).ok()
+        assertEquals(200 to 100, size(out.file))
+        val image = BitmapFactory.decodeFile(out.file.absolutePath)
+        assertColour("centre", yellow, image.getPixel(100, 50))
+        assertColour("corner", yellow, image.getPixel(10, 10))
+        assertColour("far corner", yellow, image.getPixel(190, 90))
+    }
+
+    @Test
+    fun `decoding is sampled on the whole picture and stays inside a pixel budget`() {
+        fun pixels(w: Int, h: Int, s: Int) = ((w + s - 1) / s).toLong() * ((h + s - 1) / s)
+        // The whole picture decides, so a 50 MP picture is read at a quarter size.
+        assertEquals(4, decodeSampleSize(8160, 6120, 8160, 2000))
+        // A tight crop of a 50 MP picture, a 200 MP picture and a huge flat one all stay within 16 megapixels.
+        for ((w, h, kept) in listOf(Triple(8160, 6120, 2000), Triple(16000, 12500, 2000), Triple(40000, 12000, 3000))) {
+            val s = decodeSampleSize(w, h, kept, 2000)
+            assertTrue("${w}x$h kept $kept sampled by $s", pixels(w, h, s) <= 16_000_000L)
+        }
+        // A picture under the budget is not thinned more than its crop needs.
+        assertEquals(1, decodeSampleSize(4000, 3000, 1000, 2000))
+        assertEquals(2, decodeSampleSize(4000, 3000, 4000, 2000))
+    }
 
     @Test
     fun `scaledSize keeps the shape and never enlarges`() {
@@ -305,15 +412,19 @@ class MediaPrepTest {
     // --- cleanup -----------------------------------------------------------------------------------------------
 
     @Test
-    fun `sweepMediaTemp empties captures and media-prep and leaves other cache folders`() {
+    fun `sweepMediaTemp removes old captures and media-prep files and keeps fresh captures and other folders`() {
         val cache = tmp.newFolder("cache")
-        val files = listOf("captures/a.jpg", "captures/b.jpg", "media-prep/c.jpg", "media-prep/d.pdf")
-        files.forEach { File(cache, it).apply { parentFile!!.mkdirs(); writeText("x") } }
+        val old = listOf("captures/a.jpg", "captures/b.jpg", "media-prep/c.jpg", "media-prep/d.pdf")
+        val stale = System.currentTimeMillis() - 2 * 3_600_000L
+        old.forEach { File(cache, it).apply { parentFile!!.mkdirs(); writeText("x"); setLastModified(stale) } }
+        // A capture the camera app may still be writing, or one a restored screen still points at.
+        val fresh = File(cache, "captures/fresh.jpg").apply { writeText("x") }
         val other = File(cache, "pdf-view/e.pdf").apply { parentFile!!.mkdirs(); writeText("x") }
 
         sweepMediaTemp(cache)
 
-        files.forEach { assertFalse(it, File(cache, it).exists()) }
+        old.forEach { assertFalse(it, File(cache, it).exists()) }
+        assertTrue("a capture younger than an hour must survive", fresh.exists())
         assertTrue(other.exists())
         sweepMediaTemp(File(cache, "nothing-here"))
     }

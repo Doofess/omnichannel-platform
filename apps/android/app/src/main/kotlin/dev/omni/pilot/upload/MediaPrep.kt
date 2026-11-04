@@ -30,6 +30,13 @@ private const val MAX_INPUT_BYTES = 52_428_800L
 private const val MAX_PDF_BYTES = 10_485_760L
 private const val BUFFER_BYTES = 8192
 
+/** The most pixels one decode may produce: 16 megapixels, 64 MB as ARGB_8888. */
+private const val DECODE_PIXEL_BUDGET = 16_000_000L
+private const val MAX_SAMPLE = 1 shl 12
+
+/** A capture younger than this is kept at app start: the camera may still be writing it, or a restored screen needs it. */
+private const val CAPTURE_MAX_AGE_MS = 3_600_000L
+
 private const val PHOTO_EDGE = 2000
 private const val PHOTO_CAP = 5_242_880L
 private const val CERTIFICATE_EDGE = 3000
@@ -230,7 +237,7 @@ class MediaPrep(
                 orientedH * (crop?.let { it.bottom.unit() - it.top.unit() } ?: 1f),
             ).toInt().coerceAtLeast(1)
             val options = BitmapFactory.Options().apply {
-                inSampleSize = sampleFor(keptEdge, maxEdge)
+                inSampleSize = decodeSampleSize(orientedW, orientedH, keptEdge, maxEdge)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
             source = input.inputStream().use { BitmapFactory.decodeStream(it, null, options) } ?: return null
@@ -291,10 +298,14 @@ class MediaPrep(
     }
 }
 
-/** Deletes everything in `captures/` and `media-prep/` under [cacheDir]; run at app start for what a crash left. */
-fun sweepMediaTemp(cacheDir: File) {
-    listOf("captures", "media-prep").forEach { name ->
-        File(cacheDir, name).listFiles()?.forEach { it.deleteRecursively() }
+/**
+ * Deletes what a crash left under [cacheDir]; run at app start. `media-prep/` is emptied. `captures/` keeps files
+ * changed within the last hour (a process killed while the camera app was open must still find its photo).
+ */
+fun sweepMediaTemp(cacheDir: File, now: Long = System.currentTimeMillis()) {
+    File(cacheDir, "media-prep").listFiles()?.forEach { it.deleteRecursively() }
+    File(cacheDir, "captures").listFiles()?.forEach {
+        if (now - it.lastModified() > CAPTURE_MAX_AGE_MS) it.deleteRecursively()
     }
 }
 
@@ -368,6 +379,20 @@ private fun sampleFor(longEdge: Int, target: Int): Int {
     while (longEdge / (sample * 2) >= target) sample *= 2
     return sample
 }
+
+/**
+ * The `inSampleSize` for decoding a [width] x [height] picture of which the part kept has a long edge of [keptEdge]:
+ * enough for the part kept to reach [maxEdge], and never so little that the decoded picture passes [DECODE_PIXEL_BUDGET]
+ * (a tight crop of a very large photo would otherwise decode all of it at full size).
+ */
+internal fun decodeSampleSize(width: Int, height: Int, keptEdge: Int, maxEdge: Int): Int {
+    var sample = sampleFor(keptEdge, maxEdge)
+    while (sample < MAX_SAMPLE && decodedPixels(width, height, sample) > DECODE_PIXEL_BUDGET) sample *= 2
+    return sample
+}
+
+private fun decodedPixels(width: Int, height: Int, sample: Int): Long =
+    ((width + sample - 1) / sample).toLong() * ((height + sample - 1) / sample)
 
 private fun Float.unit(): Float = if (isNaN()) 0f else coerceIn(0f, 1f)
 
