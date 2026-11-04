@@ -59,6 +59,9 @@ import kotlinx.coroutines.withContext
 private val ZOOM_STEPS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
 private const val FIT_STEP = 2
 
+/** Ends the render collection so the effect's `finally` frees the document at once. */
+private class RenderFailed : Exception()
+
 private sealed interface PdfState {
     data object Loading : PdfState
     data object Failed : PdfState
@@ -114,15 +117,24 @@ fun PdfViewer(
                 return@LaunchedEffect
             }
             state = PdfState.Ready(opened)
-            snapshotFlow { Triple(page, ZOOM_STEPS[zoomStep], viewWidth) }.collectLatest { (index, zoom, width) ->
-                if (width <= 0) return@collectLatest
-                try {
-                    bitmap = opened.render(index, (width * zoom).toInt()).asImageBitmap()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    state = PdfState.Failed
+            try {
+                snapshotFlow { Triple(page, ZOOM_STEPS[zoomStep], viewWidth) }.collectLatest { (index, zoom, width) ->
+                    if (width <= 0) return@collectLatest
+                    try {
+                        bitmap = opened.render(index, (width * zoom).toInt()).asImageBitmap()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        state = PdfState.Failed
+                        throw RenderFailed()
+                    } catch (_: OutOfMemoryError) {
+                        // A page bitmap that does not fit is an Error, not an Exception; treat it like any render failure.
+                        state = PdfState.Failed
+                        throw RenderFailed()
+                    }
                 }
+            } catch (_: RenderFailed) {
+                // The viewer shows the message; the `finally` below closes the pages and deletes the file now.
             }
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {

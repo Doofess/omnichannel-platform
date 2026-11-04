@@ -37,7 +37,8 @@ internal fun renderSize(pageWidth: Int, pageHeight: Int, widthPx: Int): Pair<Int
             h = (pageHeight.toLong() * w / pageWidth.coerceAtLeast(1)).coerceAtLeast(1)
         }
     }
-    return w to h.toInt()
+    // At a width of 1 the loop cannot shrink further, so a very tall page is cut to the cap here.
+    return w to h.coerceAtMost(MAX_PIXELS / w).coerceAtLeast(1).toInt()
 }
 
 /**

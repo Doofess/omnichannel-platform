@@ -52,8 +52,10 @@ class PdfViewerTest {
         override val count: Int = 3,
         private val gate: CompletableDeferred<Unit>? = null,
         private val file: File? = null,
+        private val failWith: Throwable? = null,
     ) : PdfPages {
         override suspend fun render(index: Int, widthPx: Int): Bitmap {
+            if (failWith != null) throw failWith
             events += "render-start"
             // A real render cannot be interrupted, so the fake ignores cancellation until released.
             if (gate != null) withContext(NonCancellable) { gate.await() }
@@ -215,5 +217,32 @@ class PdfViewerTest {
         val (w2, h2) = renderSize(100, 1000, 4096)
         assertTrue(w2.toLong() * h2 <= 16_000_000)
         assertTrue(w2 >= 1 && h2 >= 1)
+    }
+
+    @Test
+    fun `renderSize keeps an extremely tall page within the pixel cap`() {
+        val (w, h) = renderSize(1, 100_000_000, 1080)
+        assertTrue("w=$w h=$h", w >= 1 && h >= 1)
+        assertTrue("w=$w h=$h", w.toLong() * h <= 16_000_000)
+    }
+
+    @Test
+    fun `a page too large to draw shows the unreadable message`() {
+        val file = tempFile()
+        rule.setOmni(Lang.he) {
+            PdfViewer("u1", "תעודה", { file }, { FakePages(failWith = OutOfMemoryError("bitmap")) }, {}, {})
+        }
+        rule.waitUntil(5_000) { shown(unreadable) }
+    }
+
+    @Test
+    fun `a failed page closes the document and deletes the file at once`() {
+        val file = tempFile()
+        rule.setOmni(Lang.he) {
+            PdfViewer("u1", "תעודה", { file }, { FakePages(file = file, failWith = IllegalStateException("render")) }, {}, {})
+        }
+        rule.waitUntil(5_000) { shown(unreadable) }
+        rule.waitUntil(5_000) { !file.exists() }
+        assertEquals(listOf("close(file present)"), events.toList())
     }
 }
