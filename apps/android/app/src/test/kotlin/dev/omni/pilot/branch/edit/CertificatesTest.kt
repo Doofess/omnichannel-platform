@@ -450,6 +450,19 @@ class CertificatesTest {
         assertTrue(h.leftovers().isEmpty())
     }
 
+    @Test fun `Back from the add page drops the held pick, so the next load does not replay it`() {
+        h.renderPage = { _, _ -> page() }
+        val m = unloaded()
+        m.certificatePicked(h.capture(), pdf = false)
+        assertEquals(1, h.capturesDir.listFiles().orEmpty().size)
+        m.certificateCancel()
+        assertTrue("the held capture is discarded", h.leftovers().isEmpty())
+        runBlocking { m.load() }
+        assertFalse(m.state.value.preparing)
+        assertNull(m.state.value.certificateDraft)
+        assertTrue(h.leftovers().isEmpty())
+    }
+
     @Test fun `a held pick is refused when the loaded card locks pictures, and its capture is discarded`() {
         val m = unloaded(cardJson(mediaComplete = false))
         m.certificatePicked(h.capture(), pdf = false)

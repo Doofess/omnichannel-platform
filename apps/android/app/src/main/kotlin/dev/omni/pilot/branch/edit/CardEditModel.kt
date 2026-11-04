@@ -720,15 +720,18 @@ class CardEditModel(
         startCert { _, reason -> CertOp.Add(title, ready, reason) }
     }
 
-    /** The add was abandoned: a pick still being prepared is cancelled and the prepared files are deleted. */
+    /** The add was abandoned: a pick still being prepared or held for the missing card is dropped and the prepared files are deleted. */
     fun certificateCancel() {
+        var heldCertificate: HeldPick? = null
         val draft = synchronized(lock) {
             pickJob?.cancel()
+            if (held is HeldPick.Certificate) heldCertificate = held.also { held = null }
             val d = _state.value.certificateDraft
             _state.update { it.copy(certificateDraft = null, preparing = false, error = null, reasonMissing = false) }
             d
         }
         draft?.prepared?.let { discardCertificate(it) }
+        heldCertificate?.let { discardPick(it.uri) }
         certWrite.inputsChanged()
     }
 
