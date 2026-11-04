@@ -121,7 +121,9 @@ fun formatNis(minor: Long, lang: Lang): String {
 
 fun formatNis(minor: Int, lang: Lang): String = formatNis(minor.toLong(), lang)
 
-private val WHITESPACE = Regex("(?U)\\s+")
+// JavaScript's `\s` (the TypeScript parser's `/\s+/g`), spelled out: Android's ICU engine rejects the Unicode flag, and
+// a bare `\s` is ASCII on the JVM but Unicode on a phone (DeviceRegexTest).
+private val WHITESPACE = Regex("[\\t\\n\\u000B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]+")
 private val NIS = Regex("(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{1,2}))?")
 
 /**
@@ -129,8 +131,7 @@ private val NIS = Regex("(\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.(\\d{1,2}))?")
  * zero, anything above 1,000,000 NIS and anything else. Works on the digit strings; never multiplies a float.
  */
 fun parseNis(text: String): Int? {
-    // `\s` in JavaScript takes the no-break space and the byte-order mark; `(?U)` gives Java the same reach.
-    val t = text.replace("₪", "").replace(Char(0xFEFF), ' ').replace(WHITESPACE, "")
+    val t = text.replace("₪", "").replace(WHITESPACE, "")
     val m = NIS.matchEntire(t) ?: return null
     val whole = m.groupValues[1].replace(",", "").trimStart('0').ifEmpty { "0" }
     // More than 8 digits is above 1,000,000 NIS already; this also keeps the multiplication far from overflow.
