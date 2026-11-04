@@ -69,6 +69,16 @@ class CertificateAddScreenTest {
         rule.waitUntil(5_000) { exists("cert-add-title") }
     }
 
+    @Test fun `a page over a model that was never loaded reads the card, and a pick made afterwards is prepared`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
+        val model = h.model(h.acting(ActingRole.trainer, "s1"))
+        rule.setOmni(Lang.he) { CertificateAddScreen(model, onDone = { done++ }, onBack = { back++ }) }
+        rule.waitUntil(5_000) { model.state.value.card != null }
+        assertEquals(1, h.fake.requestsTo("GET", cardPath()).size)
+        pickPdf(model)
+        assertTrue(exists("cert-add-preview"))
+    }
+
     @Test fun `the page offers a photo (choose or take) and a PDF, and no title yet`() {
         show()
         assertTrue(shown(hebrew("certificate.fromPhoto")))

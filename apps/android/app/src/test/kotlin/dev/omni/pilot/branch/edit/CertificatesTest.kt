@@ -409,6 +409,77 @@ class CertificatesTest {
         assertFalse("the first one's files are gone", first!!.file.file.exists() || first.preview.file.exists())
     }
 
+    // A pick that comes back before the card is loaded (task 8b) ----------------------------------------------------
+
+    private fun unloaded(json: String = cardJson(), role: ActingRole = ActingRole.trainer): CardEditModel {
+        h.fake.on("GET", cardPath(), cardAnswer(json))
+        return h.model(h.acting(role, "s1"))
+    }
+
+    @Test fun `a certificate chosen before the card loads is prepared once it does`() {
+        h.renderPage = { _, _ -> page() }
+        val m = unloaded()
+        m.certificatePicked(h.gallery("%PDF".toByteArray()), pdf = true)
+        assertFalse(m.state.value.preparing)
+        assertNull(m.state.value.certificateDraft)
+        runBlocking { m.load() }
+        waitFor(what = "the prepared PDF") { m.state.value.certificateDraft?.prepared != null }
+        assertEquals("application/pdf", m.state.value.certificateDraft!!.prepared!!.file.contentType)
+    }
+
+    @Test fun `of two picks before the load only the second is prepared and the first capture is discarded`() {
+        h.renderPage = { _, _ -> page() }
+        val m = unloaded()
+        m.certificatePicked(h.capture(), pdf = false)
+        assertEquals(1, h.capturesDir.listFiles().orEmpty().size)
+        m.certificatePicked(h.gallery("%PDF".toByteArray()), pdf = true)
+        assertTrue("the replaced pick's capture is gone", h.capturesDir.listFiles().orEmpty().isEmpty())
+        runBlocking { m.load() }
+        waitFor(what = "the prepared PDF") { m.state.value.certificateDraft?.prepared != null }
+        assertEquals("application/pdf", m.state.value.certificateDraft!!.prepared!!.file.contentType)
+    }
+
+    @Test fun `closing before the card loads discards the held capture`() {
+        val m = unloaded()
+        m.certificatePicked(h.capture(), pdf = false)
+        assertEquals(1, h.capturesDir.listFiles().orEmpty().size)
+        m.close()
+        assertTrue(h.leftovers().isEmpty())
+        runBlocking { m.load() }
+        assertNull(m.state.value.certificateDraft)
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `a held pick is refused when the loaded card locks pictures, and its capture is discarded`() {
+        val m = unloaded(cardJson(mediaComplete = false))
+        m.certificatePicked(h.capture(), pdf = false)
+        runBlocking { m.load() }
+        assertFalse(m.state.value.preparing)
+        assertNull(m.state.value.certificateDraft)
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `a held pick of a receptionist owner is refused at replay`() {
+        val m = unloaded(role = ActingRole.receptionist)
+        m.certificatePicked(h.capture(), pdf = false)
+        runBlocking { m.load() }
+        assertNull(m.state.value.certificateDraft)
+        assertTrue(h.leftovers().isEmpty())
+    }
+
+    @Test fun `a failed first load keeps the held pick and the next load prepares it`() {
+        h.renderPage = { _, _ -> page() }
+        h.fake.on("GET", cardPath(), Answer.problem(500, "SERVER_ERROR"), cardAnswer(cardJson()))
+        val m = h.model(h.acting(ActingRole.trainer, "s1"))
+        m.certificatePicked(h.gallery("%PDF".toByteArray()), pdf = true)
+        runBlocking { m.load() }
+        assertNull(m.state.value.card)
+        assertNotNull(m.state.value.error)
+        assertFalse(m.state.value.preparing)
+        runBlocking { m.load() }
+        waitFor(what = "the prepared PDF") { m.state.value.certificateDraft?.prepared != null }
+    }
+
     @Test fun `a receptionist owner cannot add, and twelve certificates is the limit`() {
         h.fake.on("GET", cardPath(), cardAnswer(three()))
         val r = h.model(h.acting(ActingRole.receptionist, "s1")).also { runBlocking { it.load() } }

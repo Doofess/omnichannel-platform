@@ -55,6 +55,8 @@ fun CertificateAddScreen(model: CardEditModel, onDone: () -> Unit, onBack: () ->
     // A write started on this page ends it; a count from before it opened (or from before a rotation) does not.
     val opened = rememberSaveable { model.state.value.certificateWrites }
     LaunchedEffect(state.certificateWrites) { if (state.certificateWrites > opened) onDone() }
+    // After process death the rebuilt model has no card yet and a result may already be held; the editor page loads it too.
+    LaunchedEffect(model) { if (model.state.value.card == null) model.load() }
     val leave = { model.certificateCancel(); onBack() }
     BackHandler { if (!model.state.value.working) leave() }
 

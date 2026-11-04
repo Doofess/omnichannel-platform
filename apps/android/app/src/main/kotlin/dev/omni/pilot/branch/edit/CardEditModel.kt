@@ -152,6 +152,13 @@ fun CardEditState.hasChanges(): Boolean = changesOf(this).any
 /** The crop source copy of a pick, until it is prepared or dropped. */
 private class Staged(val slot: String, val file: File, val purpose: PhotoPurpose)
 
+/** A pick that came back before the card was loaded: which call it was and its arguments. */
+private sealed interface HeldPick {
+    val uri: Uri
+    data class Picture(val slot: String, override val uri: Uri) : HeldPick
+    data class Certificate(override val uri: Uri, val pdf: Boolean) : HeldPick
+}
+
 /**
  * The card editor (port of `CardEditorDialog.tsx`, plan 37b). The draft keeps every field; Save sends only what changed.
  * Uploads run inside the write ([UploadBatch] remembers finished ones), so a retry after a failed upload reserves only the
@@ -190,6 +197,9 @@ class CardEditModel(
     private var pickJob: Job? = null
     private var staged: Staged? = null
 
+    /** The one pick that arrived while the card was missing; [load] and [reread] replay it once a card is in. Guarded by [lock]. */
+    private var held: HeldPick? = null
+
     private val write = ConfirmedWrite(
         scope,
         prepare = ::prepareSave,
@@ -225,6 +235,29 @@ class CardEditModel(
             throw e
         } catch (e: Exception) {
             if (_state.value.card == null) _state.update { it.copy(error = errorRef(e)) }
+            return
+        }
+        replayHeld()
+    }
+
+    /**
+     * Keeps [pick] while the card is missing (a result delivered in the first composition after process death comes before the
+     * network load). A pick already held is replaced and its capture dropped. False when the model is closed or has a card.
+     * Call under [lock].
+     */
+    private fun holdLocked(pick: HeldPick, replaced: MutableList<Uri>): Boolean {
+        if (closed || _state.value.card != null) return false
+        held?.let { replaced += it.uri }
+        held = pick
+        return true
+    }
+
+    /** Runs the held pick again through its public entry point, outside [lock], now that a card is in. */
+    private fun replayHeld() {
+        val pick = synchronized(lock) { held.also { held = null } } ?: return
+        when (pick) {
+            is HeldPick.Picture -> picked(pick.slot, pick.uri)
+            is HeldPick.Certificate -> certificatePicked(pick.uri, pick.pdf)
         }
     }
 
@@ -303,9 +336,14 @@ class CardEditModel(
      */
     fun picked(slot: String, uri: Uri) {
         val purpose = purposeOf(slot)
+        val replaced = mutableListOf<Uri>()
+        var keep = false
         val started = synchronized(lock) {
             val s = _state.value
-            if (closed || purpose == null || !canChangePictures(s) || s.preparing || s.cropping != null) {
+            if (purpose != null && holdLocked(HeldPick.Picture(slot, uri), replaced)) {
+                keep = true
+                false
+            } else if (closed || purpose == null || !canChangePictures(s) || s.preparing || s.cropping != null) {
                 false
             } else {
                 _state.update { it.copy(preparing = true, error = null) }
@@ -313,7 +351,8 @@ class CardEditModel(
                 true
             }
         }
-        if (!started) discardPick(uri)
+        replaced.forEach(discardPick)
+        if (!started && !keep) discardPick(uri)
     }
 
     private suspend fun stageAndCrop(slot: String, uri: Uri, purpose: PhotoPurpose) {
@@ -512,6 +551,7 @@ class CardEditModel(
     private suspend fun reread(): Boolean = try {
         val card = api.card(acting.branchId, staffId, acting.role)
         _state.update { s -> rebase(s, card) }
+        replayHeld()
         true
     } catch (e: CancellationException) {
         throw e
@@ -592,10 +632,15 @@ class CardEditModel(
      * now (closed, no right to upload, a write out, twelve certificates already) is dropped.
      */
     fun certificatePicked(uri: Uri, pdf: Boolean) {
+        val replaced = mutableListOf<Uri>()
+        var keep = false
         val started = synchronized(lock) {
             val s = _state.value
             val full = (s.card?.certificates?.size ?: 0) >= CERTIFICATES_MAX
-            if (closed || s.card == null || !s.mayUpload || s.mediaLocked || s.working || s.preparing || s.cropping != null || full) {
+            if (holdLocked(HeldPick.Certificate(uri, pdf), replaced)) {
+                keep = true
+                false
+            } else if (closed || s.card == null || !s.mayUpload || s.mediaLocked || s.working || s.preparing || s.cropping != null || full) {
                 false
             } else {
                 _state.update { it.copy(preparing = true, error = null) }
@@ -603,7 +648,8 @@ class CardEditModel(
                 true
             }
         }
-        if (!started) discardPick(uri)
+        replaced.forEach(discardPick)
+        if (!started && !keep) discardPick(uri)
     }
 
     private suspend fun prepareCertificate(uri: Uri, pdf: Boolean) {
@@ -730,12 +776,16 @@ class CardEditModel(
 
     /** The editor is gone: cancels a pick in flight and deletes every temp file this editor made. Safe to call twice. */
     override fun close() {
+        val heldPick: HeldPick?
         val s = synchronized(lock) {
             closed = true
             pickJob?.cancel()
             dropStaged()
+            heldPick = held
+            held = null
             _state.value
         }
+        heldPick?.let { discardPick(it.uri) }
         listOf(s.draft.photo, s.draft.background).forEach { discardSlot(it) }
         s.certificateDraft?.prepared?.let { discardCertificate(it) }
         _state.update { it.copy(cropping = null, preparing = false) }

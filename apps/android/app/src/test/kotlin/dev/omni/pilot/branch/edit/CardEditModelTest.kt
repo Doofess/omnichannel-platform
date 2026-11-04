@@ -331,6 +331,21 @@ class CardEditModelTest {
         assertEquals(setOf("bio", "expected_version"), body(patch.single()).keys)
     }
 
+    @Test fun `a picture chosen before the card is loaded is kept, and the crop opens once it is`() {
+        h.fake.on("GET", cardPath(), cardAnswer(cardJson()))
+        val m = h.model(h.acting(ActingRole.trainer, "s1"))
+        val capture = h.capture()
+        m.picked(SLOT_PHOTO, capture)
+        assertEquals(1, h.capturesDir.listFiles().orEmpty().size)
+        assertFalse(m.state.value.preparing)
+        assertNull(m.state.value.cropping)
+        runBlocking { m.load() }
+        waitFor(what = "the crop") { m.state.value.cropping != null }
+        assertEquals(SLOT_PHOTO, m.state.value.cropping!!.slot)
+        m.cropCancelled()
+        assertTrue(h.leftovers().isEmpty())
+    }
+
     // Temp files ---------------------------------------------------------------------------------------------------
 
     @Test fun `a gallery pick is staged first and the crop opens on the staged copy`() {
