@@ -1,0 +1,99 @@
+package dev.omni.pilot.upload
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.api.model.ContentType
+import dev.omni.pilot.api.model.Purpose
+import dev.omni.pilot.api.model.UploadBody
+import dev.omni.pilot.api.reserveUpload
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.Response
+
+/** The bytes did not reach Storage: a refused link, a non-2xx answer (a redirect included) or a failed connection. */
+class UploadFailed : Exception()
+
+/**
+ * Uploads one prepared file (plan 37b rulings 4 and 7): reserves a signed link with a fresh idempotency key, checks
+ * the link, then PUTs the file straight from disk over [storage], which carries no credentials. Reservation problems
+ * surface as [dev.omni.pilot.api.ApiProblem]; everything after that is [UploadFailed].
+ */
+class MediaUploader(
+    private val api: ApiClient,
+    private val storage: OkHttpClient,
+    private val branchId: String,
+) {
+    /** The `media_id` of the stored file. */
+    suspend fun upload(role: ActingRole, file: PreparedFile): String {
+        val body = UploadBody(purpose = purposeOf(file.purpose), content_type = contentTypeOf(file.contentType), byte_size = file.byteSize.toInt())
+        // Fresh on every call: a retry never reuses an upload link.
+        val reserved = api.reserveUpload(branchId, role, body, Mutation(newIdempotencyKey()))
+        if (!isUploadUrl(reserved.upload_url)) throw UploadFailed()
+        val request = try {
+            Request.Builder()
+                .url(reserved.upload_url)
+                .put(file.file.asRequestBody(file.contentType.toMediaType()))
+                .build()
+        } catch (_: IllegalArgumentException) {
+            throw UploadFailed()
+        }
+        val status = try {
+            put(storage.newCall(request))
+        } catch (_: IOException) {
+            throw UploadFailed()
+        }
+        if (status !in 200..299) throw UploadFailed()
+        return reserved.media_id
+    }
+
+    /** Runs the call without blocking a thread; cancelling the coroutine cancels the call. The answer is not read. */
+    private suspend fun put(call: Call): Int = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isActive) cont.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val code = response.use { it.code }
+                if (cont.isActive) cont.resume(code)
+            }
+        })
+    }
+
+    private fun purposeOf(wire: String): Purpose = Purpose.entries.firstOrNull { it.name == wire } ?: throw UploadFailed()
+
+    private fun contentTypeOf(mime: String): ContentType = when (mime) {
+        "image/jpeg" -> ContentType.IMAGE_JPEG
+        "image/png" -> ContentType.IMAGE_PNG
+        "application/pdf" -> ContentType.APPLICATION_PDF
+        else -> throw UploadFailed()
+    }
+}
+
+/**
+ * The uploads of one Save. A file that went up is remembered, so a retry after a failure reserves and sends only what
+ * is still missing (a finished upload's `media_id` is reused, plan 37b ruling 4). Not thread-safe: one Save at a time.
+ */
+class UploadBatch(private val uploader: MediaUploader) {
+    private val done = LinkedHashMap<PreparedFile, String>()
+
+    /** The `media_id`s of [files], in order; uploads sequentially and stops at the first failure. */
+    suspend fun ensure(role: ActingRole, files: List<PreparedFile>): List<String> =
+        files.map { file -> done[file] ?: uploader.upload(role, file).also { done[file] = it } }
+
+    /** The file was replaced or removed: a later [ensure] uploads it again. */
+    fun forget(file: PreparedFile) {
+        done.remove(file)
+    }
+}

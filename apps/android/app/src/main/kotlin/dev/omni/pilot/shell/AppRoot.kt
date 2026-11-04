@@ -77,6 +77,8 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.str
+import dev.omni.pilot.upload.MediaPrep
+import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.OmniButton
@@ -108,9 +110,17 @@ class AppServices(
     images: RemoteImages? = null,
     /** Downloads PDF certificates to a temp file for the viewer. Null builds one on first use, over the system temp folder. */
     pdf: PdfFile? = null,
+    /** Prepares pictures and PDFs for upload. Null builds one on first use, over the system temp folder (tests). */
+    prep: MediaPrep? = null,
+    /** The credential-free client for Storage uploads. Null builds the real one on first use. */
+    storage: okhttp3.OkHttpClient? = null,
 ) {
     val images: RemoteImages by lazy { images ?: RemoteImages(okhttp3.OkHttpClient()) }
     val pdf: PdfFile by lazy { pdf ?: PdfFile(okhttp3.OkHttpClient(), java.io.File(System.getProperty("java.io.tmpdir"), "pdf-view")) }
+    val prep: MediaPrep by lazy {
+        prep ?: MediaPrep(open = { null }, dir = java.io.File(System.getProperty("java.io.tmpdir"), "media-prep"))
+    }
+    val storage: okhttp3.OkHttpClient by lazy { storage ?: storageClient() }
 
     /** Shared by the phone and pending screens: only an admission answer carries the branch WhatsApp link. */
     private val checker by lazy { AdmissionChecker(api, IdempotentCall(), pilotBranchId, gate::refreshMe) }

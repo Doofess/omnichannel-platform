@@ -21,6 +21,8 @@ import dev.omni.pilot.push.NotificationPermission
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.shell.AppServices
 import dev.omni.pilot.shell.Prefs
+import dev.omni.pilot.upload.MediaPrep
+import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.upload.sweepMediaTemp
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -56,6 +58,14 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
 
     /** PDF certificates stream into `cacheDir/pdf-view/` and are deleted by the viewer; leftovers go at app start. */
     val pdf: PdfFile by lazy { PdfFile(http, File(app.cacheDir, "pdf-view")) }
+
+    /** Copies picked pictures into `cacheDir/media-prep/` and prepares them; reads picker Uris on the application context. */
+    val prep: MediaPrep by lazy {
+        MediaPrep(open = { app.contentResolver.openInputStream(it) }, dir = File(app.cacheDir, "media-prep").also { it.mkdirs() })
+    }
+
+    /** The Storage PUT client: separate from [http], with no interceptors, so no API credential can ride along. */
+    val storage: okhttp3.OkHttpClient by lazy { storageClient() }
 
     init {
         scope.launch(Dispatchers.IO) {
@@ -117,7 +127,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
             pilotBranchId = BuildInfo.pilotBranchId, googleClientId = BuildInfo.googleWebClientId,
             scope = scope, clock = System::currentTimeMillis,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
-            external = AndroidExternalLinks(app), images = images, pdf = pdf,
+            external = AndroidExternalLinks(app), images = images, pdf = pdf, prep = prep, storage = storage,
         )
     }
 }

@@ -29,6 +29,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Hands one capture file at a time to the camera app, by a temporary grant. Not exported. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.captures"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/capture_paths" />
+        </provider>
+
         <!-- Firebase is started by FirebaseInit from build-time values; its own provider reads google-services.json. -->
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"
