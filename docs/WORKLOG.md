@@ -1800,3 +1800,174 @@ Purpose: the plan 36 gate's first run failed only in `apps/api/test/media-store.
 **Next action:** none; the next full gate (plan 37) shows whether the hook still fails under load.
 
 **Commit or PR / uncommitted work:** `fix/media-store-hook-timeout`, PR with auto-merge.
+
+## 2026-11-04 — Claude — project TypeScript language server
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: the user asked to set up the TypeScript LSP for this project; `chore/ts-native-lsp`, from `main` at `36b305a`.
+Purpose: the user-level `typescript-lsp` plugin launches `typescript-language-server`, which is not installed. It also needs `tsserver.js`, which the repo's TypeScript 7.0.2 (typescript-go) no longer ships. TypeScript 7 has its own language server (`tsc --lsp --stdio`), so this project now runs that one.
+
+**Changed files:**
+- `.claude/marketplace/` (a local marketplace `omni-local` with the plugin `ts-native-lsp`: `node ${CLAUDE_PROJECT_DIR}/node_modules/typescript/lib/tsc.js --lsp --stdio` for `.ts/.tsx/.mts/.cts/.js/.jsx/.mjs/.cjs`);
+- `.claude/settings.json`: `extraKnownMarketplaces.omni-local` with a relative directory path; `ts-native-lsp@omni-local` on and `typescript-lsp@claude-plugins-official` off for this project. The file also carries the user's own `/plugin` change from this morning: `kotlin-lsp@claude-plugins-official` on at project level, with the file reformatted;
+- `.claude/rules/environment.md` (one line);
+- this entry; `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:** tooling only, no product decision. The user asked for a project-level TypeScript LSP. Claude chose the native TypeScript 7 server over a global `typescript-language-server`, so the code intelligence matches the compiler the repo pins.
+
+**Verification commands and observed results:**
+- an LSP `initialize` over stdio (scratch probe) to `node node_modules/typescript/lib/tsc.js --lsp --stdio` answered `serverInfo typescript-go 7.0.2` with definition, references and document-symbol support;
+- `claude plugin validate .claude/marketplace` and the plugin folder: passed, with one warning (no author);
+- a headless `claude -p --model haiku` session in the repo: the first run answered `No LSP server available for file type: .ts` while it registered the marketplace (`claude plugin marketplace list` then showed `omni-local`, Folder `C:\dev\omnichannel-platform\.claude\marketplace`). The second run's LSP `documentSymbol` on `packages/api-contract/src/openapi/manifest.ts` returned `Z`, `COLOUR_KEYS`, `FieldError`.
+
+**Open questions:** none.
+
+**Next action:** run `/reload-plugins` in an open session; on another PC, run `pnpm install`, then start a session twice (or once, then `/reload-plugins`).
+
+**Commit or PR / uncommitted work:** `chore/ts-native-lsp`, PR with auto-merge. The untracked `.agents/` and `.codex/` folders in the main checkout are not part of it.
+
+## 2026-11-04 — Claude — project Postgres language server
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: the user asked for a Postgres SQL language server that works for this project only; the same branch `chore/ts-native-lsp`, after the TypeScript commit.
+Purpose: 91 SQL migrations hold the exclusion constraints, RLS policies and tenant checks. A SQL server reports syntax and lint errors while a migration is edited, and with the local stack up it checks names against the live local schema.
+
+**Changed files:**
+- `package.json` and `pnpm-lock.yaml`: the root dev dependency `@postgres-language-server/cli` 0.28.2, pinned exactly;
+- `postgres-language-server.jsonc` (new): linter recommended, splinter, typecheck and plpgsql_check on, formatter off, `migrations.migrationsDir` `supabase/migrations`. Its `db` block is the local Supabase CLI stack only (127.0.0.1:54322, the stack's published default `postgres` credentials, D159), never staging or production;
+- `.claude/marketplace/pg-lsp/` (new plugin: `node ${CLAUDE_PROJECT_DIR}/node_modules/@postgres-language-server/cli/bin/postgres-language-server lsp-proxy` for `.sql`) and its entry in the `omni-local` marketplace;
+- `.claude/settings.json`: `pg-lsp@omni-local` on. Project settings only; `~/.claude/settings.json` has no entry for either local plugin;
+- `.claude/rules/environment.md`: the code-intelligence line;
+- this entry; `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:** tooling only, no product decision. The user asked for the Postgres server for this project only.
+
+**Verification commands and observed results:**
+- `postgres-language-server check` on a probe file (deleted afterwards): it reported `syntax error at or near "where"` and `lint/unknownRelation` for a table that does not exist. The schema connection works;
+- `check` on `supabase/migrations/20261019000100_foundation.sql`: no errors;
+- an LSP `initialize` over stdio to `lsp-proxy` answered `serverInfo pgls_lsp 0.28.2`. It also wrote a harmless "Error reading the log directory" line to stderr. No server process stayed running after the probe;
+- `claude plugin validate` on the marketplace and the plugin: passed. The plugin-directory-only LICENSE rule does not apply to a private project plugin;
+- a headless `claude -p --model haiku` LSP hover on `app.organizations` in `20261019000300_staff_catalog_hours.sql:8`: it returned the table's columns (for example `version: int8 - not null - default: 1`) and a row estimate.
+
+**Open questions:** none.
+
+**Next action:** `/reload-plugins` in open sessions.
+
+**Commit or PR / uncommitted work:** `chore/ts-native-lsp`, PR #62.
+
+## 2026-11-04 — Claude — project-level Claude Code setup
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch / starting commit: Task 3 of claude-setup's plan `docs/superpowers/plans/2026-11-04-project-level-setup.md` (claude-setup repo); `chore/project-level-claude`, from `main` after PR #62.
+Purpose: the user wants plugins, MCP servers, LSPs, hooks and skills switched on per project, with the user level reduced to the workflow core, and anything never used removed. The usage evidence comes from tool and Skill calls in every local transcript.
+
+**Changed files:**
+- `.claude/settings.json`: `enabledPlugins` is exactly kotlin-lsp, ts-native-lsp, pg-lsp, frontend-design, context7 and security-guidance; the redundant `false` entries and `enabledMcpjsonServers` are removed;
+- `.mcp.json` is deleted (dbhub: 0 calls in 11 sessions). `.claude/dbhub.toml` stays, because the untracked local Codex config (`.codex/config.toml`) still starts dbhub with it;
+- `.claude/rules/tools.md` (new, always loaded) says when each switched-on tool is used and why the others are off;
+- this entry.
+
+**Decisions and their source/status:**
+- user answers of 2026-11-04: "Workflow core only" at user level, claude-setup as the marketplace, omnichannel-platform first; keep frontend-design, context7, Playwright and security-guidance, "make sure that the options i picked are actually used"; remove dbhub, chrome-devtools, mattpocock-skills and hookify; "if a tool isn't used anywhere, remove it entirely";
+- Claude's ruling: Playwright is not switched on here. Its only real call in this project was a one-off pdf.js check in the retired Expo app; the API host has no UI; and the desktop end-to-end tests use `@playwright/test` without the MCP. Cost if wrong: one line in `enabledPlugins`.
+
+**Verification commands and observed results:**
+- `.claude/settings.json` parses, and the commit's pre-commit hook passed;
+- the LSP tool in this session: a hover in `packages/booking-domain/src/overlap.ts` answers from ts-native-lsp (`namespace Temporal`), and a hover on `app.outbox_events` in `supabase/migrations/20261103000200_couple_requests_closed.sql` answers from pg-lsp with the live local table's columns;
+- `claude plugin list --json`: kotlin-lsp, frontend-design, context7 and security-guidance are enabled at project scope here;
+- until plan Task 4 trims the user level, `~/.claude/settings.json` still enables typescript-lsp, pyright-lsp, rust-analyzer-lsp, playwright, chrome-devtools-mcp, hookify, mattpocock-skills, good-css, modern-web-guidance, mcp-server-dev and the anthropic-plugin-directory copies of superpowers, frontend-design, context7 and playwright, so a new session here loads them too. Task 4 removes them and checks the effective set in a fresh session; that result goes in the next entry;
+- `/code-review` of the branch flagged stale wording in `.claude/rules/environment.md` and `docs/COLLABORATION.md`, the unexplained `.claude/dbhub.toml` and the missing verification. All four are fixed in the follow-up commit.
+
+**Open questions:** none.
+
+**Next action:** plan Task 4 on this PC after plan 37's workflow ends, then a restart of Claude Code.
+
+**Commit or PR / uncommitted work:** `chore/project-level-claude`, PR with auto-merge.
+
+## 2026-11-04 — Claude — project-level setup applied and verified
+
+Date/time and timezone: 2026-11-04 about 10:20, Asia/Jerusalem.
+Agent: Claude.
+Task / branch: Task 4 of claude-setup's plan `docs/superpowers/plans/2026-11-04-project-level-setup.md` (apply on this PC); `chore/project-level-verified`.
+Purpose: the verification the previous entry promised.
+
+**Changed files:**
+- in this repo: this entry only;
+- claude-setup PRs:
+  - #59: the repo becomes a marketplace, the user level holds only the workflow core, and unused plugins and skills are retired;
+  - #60: the photo-edit venv moves to `~/.claude/photo-edit/.venv`;
+  - #61: the global TypeScript server is retired through `npm.cmd`;
+- `install.ps1` ran twice on this PC.
+
+**Decisions and their source/status:** none new; see the previous entry.
+
+**Verification commands and observed results:**
+- **claude-setup suite on `main`:** 354 tests ran, with one failure (`MergeParityTest`, failing before this change) and 6 skipped. Ruff is clean, and `claude plugin validate .` passes with one warning, the README install hint.
+- **First `install.ps1` run:** it uninstalled 23 retired plugins, among them typescript-lsp, pyright-lsp, rust-analyzer-lsp, chrome-devtools-mcp, hookify, mcp-server-dev and the anthropic-plugin-directory copies of superpowers, frontend-design, context7 and playwright. It also removed the skills underwater-photoshop and find-skills.
+- **Second run, after #61:** it removed the global typescript-language-server and typescript 6.0.3; `npm ls -g` lists neither.
+- **Enabled plugins:**
+  - `~/.claude/settings.json` enables only superpowers and remember;
+  - `claude plugin list --json` in `C:/dev/marshell` shows superpowers, remember and the session-cards mod;
+  - here it also shows kotlin-lsp, frontend-design, context7 and security-guidance. ts-native-lsp and pg-lsp load from the omni-local directory marketplace, which the list does not show.
+- **A fresh headless session here:** the only MCP server is context7 (no dbhub, chrome-devtools or Playwright), and the LSP tool is present. In marshell there is no LSP tool.
+
+**Open questions:** none. On the desktop PC, the photo project needs the README's "Project-level plugins" block and a new venv at `~/.claude/photo-edit/.venv`; that step is the user's.
+
+**Next action:** one restart of Claude Code here; plan 37 Task 8 continues on `feat/android-branch`.
+
+**Commit or PR / uncommitted work:** `chore/project-level-verified`, PR with auto-merge.
+
+## 2026-11-04 — Claude — Android sign-in crash on devices (JVM-only regex)
+
+Date/time and timezone: 2026-11-04 about 12:15, Asia/Jerusalem.
+Agent: Claude.
+Task / branch: hotfix found by the plan 37 emulator walkthrough; `fix/android-sales-regex`, from `main` at `de263c3`.
+Purpose: every sign-in crashed the Android app on a phone or emulator since plan 35.
+
+**Changed files:**
+- `apps/android/.../sales/SalesRules.kt`: `WHITESPACE` was `Regex("(?U)\s+")`. Android's `java.util.regex` is ICU, which has no `UNICODE_CHARACTER_CLASS`, so the top-level value threw `PatternSyntaxException` in the class initialiser. `ActingContext` builds sales powers right after sign-in, so every role crashed and the saved session made each cold start crash again. The class is now JavaScript's `\s` spelled out (`[\t\n\u000B\f\r    -     　﻿]`), the same characters `client-core` `parseNis` drops with `/\s+/g`, on both engines.
+- `apps/android/.../DeviceRegexTest.kt` (new): a source guard that fails on an inline `(?U)` flag or `UNICODE_CHARACTER_CLASS` under `src/main/kotlin`.
+- `apps/android/.../sales/SalesRulesTest.kt`: `parseNis` drops U+00A0, U+202F, U+2009, U+3000, U+FEFF, U+000B and U+2028, and refuses U+200B and U+0085 (outside JavaScript's `\s`; the old JVM pattern dropped U+0085).
+
+**Decisions and their source/status:** none. Introduced in `c42705a` (plan 35, PR #58). The plan 35 and plan 36 entries claim no emulator run, so no record claimed a signed-in pass after that commit.
+
+**Verification commands and observed results:**
+- RED first: `./gradlew testDebugUnitTest --tests dev.omni.pilot.DeviceRegexTest --tests dev.omni.pilot.sales.SalesRulesTest`: 27 tests, 2 failed (the guard listed `SalesRules.kt:124`; U+0085 parsed to 108000 instead of null).
+- GREEN: `DeviceRegexTest` plus every `dev.omni.pilot.sales.*` class: 83 tests, 0 failures.
+- On the emulator `omni_pixel` (local stack, synthetic `walk37-member`): before, sign-in crashed with `PatternSyntaxException ... near index 3 "(?U)\s+"` at `SalesRules.kt:124` via `ActingContext.kt:40`; after, the member lands on Home with all five tabs and logcat has no FATAL.
+- The JVM unit tests cannot see a device-only failure: Robolectric runs the JVM regex engine. The same walkthrough also found the debug network config blocking local Storage links (fixed on `feat/android-branch`). A device smoke run after each Android plan would have caught this one the day it landed.
+
+**Open questions:** none.
+
+**Next action:** merge; plan 37 (`feat/android-branch`) carries the same commit and continues its walkthrough.
+
+**Commit or PR / uncommitted work:** `fix/android-sales-regex`, PR with auto-merge.
+
+## 2026-11-04 — Claude — Android: returning from another app lost the user's place
+
+Date/time and timezone: 2026-11-04, Asia/Jerusalem.
+Agent: Claude.
+Task / branch: hotfix found by the plan 37 emulator walkthrough; `fix/android-resume-keeps-place`, from `main` at `a71c187`.
+Purpose: after a trip to another app (dialler, WhatsApp, maps, a browser, the photo picker) the app showed the Home tab, not the open card, and lost its stack and any form in progress.
+
+**Changed files:**
+- `apps/android/.../gate/GateViewModel.kt`: on `Initializing` the gate sets `loading = true` only while no account has been loaded (`me == null`); otherwise the state stays as it is. `refreshMe`, `AuthRepository` and the gateway are unchanged.
+- `apps/android/.../gate/GateViewModelTest.kt`: `going to the background keeps the screen that was shown`.
+
+**Cause:** supabase-kt 3.8.0's Android lifecycle observer calls `Auth.setSessionStatus(SessionStatus.Initializing)` in `onStop`. The gate set `loading = true` for it whatever was shown, so `AppRoot` showed the splash, `Tabs` left the composition and lost its `rememberNavController()`, and when `Authenticated` returned on `onStart` a fresh `Tabs` started on Home.
+
+**Decisions and their source/status:** none changed.
+
+**Verification commands and observed results:**
+- RED first: `./gradlew testDebugUnitTest --tests dev.omni.pilot.gate.GateViewModelTest`: 8 tests, 1 failed, `assertFalse(away.loading)` at `GateViewModelTest.kt:102`.
+- GREEN: `dev.omni.pilot.gate.*`, `dev.omni.pilot.shell.AppRootTest` and `dev.omni.pilot.auth.*`: 64 tests, 0 failures. The cold-start test `a stored session still loading is loading, not sign-in` stays green.
+- The emulator proof (Call, then back to the app, still on the card) follows on the plan 37 branch.
+
+**Open questions:** none.
+
+**Next action:** PR with auto-merge.
+
+**Commit or PR / uncommitted work:** `fix/android-resume-keeps-place`, not pushed.

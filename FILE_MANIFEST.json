@@ -490,8 +490,8 @@
     },
     {
       "path": "docs/COLLABORATION.md",
-      "bytes": 17733,
-      "sha256": "2477d5db7183174ebd7347b4d136df007009b3b1e0475de60a986a71fb9cf9f4"
+      "bytes": 18639,
+      "sha256": "df2c8d87e8672e2d2cd174dd5fc5dc92ff597c4c5aea7c827eb2f05d09978416"
     },
     {
       "path": "docs/COSTS.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 266628,
-      "sha256": "a63fd0e9752fc22daf2e4e1f604295d682e43a2f6ab8423c36bfb6c5ccb58e63"
+      "bytes": 282354,
+      "sha256": "11779621f70de483e007bdc6d7be257c52d0098ddd941c8392a3fd2ca07d46c1"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1123,
-      "sha256": "818e131df4c448cf2b1a7677379f380301efc6a34a51ae702efc4973c94a1cfe"
+      "bytes": 1707,
+      "sha256": "f44c260b1324f947b0b9320067b4b67257d9b8c3f8c918d4adfaa176947c6193"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 493035,
-      "sha256": "1bf51aeea74ead673c58fcffc733327499369eb5d97dd954220dc38379bf2fe2"
+      "bytes": 217830,
+      "sha256": "cc052d7abd6878efddfca9a72f3826409da26f2481806dc5a4c73fb85f5b0cc0"
     },
     {
       "path": "pnpm-workspace.yaml",

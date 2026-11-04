@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@omni/booking-domain": "workspace:*",
+    "@postgres-language-server/cli": "0.28.2",
     "@types/node": "^26.6.5",
     "postgres": "^3.4.9",
     "supabase": "^2.121.0",
