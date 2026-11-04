@@ -8,8 +8,14 @@ import dev.omni.pilot.api.Mutation
 import dev.omni.pilot.api.card
 import dev.omni.pilot.api.model.CardBody
 import dev.omni.pilot.api.model.CardBodySocialLink
+import dev.omni.pilot.api.model.CertificateBody
+import dev.omni.pilot.api.model.CertificateDeleteBody
+import dev.omni.pilot.api.model.CertificatePatchBody
 import dev.omni.pilot.api.model.SocialPlatformInput
 import dev.omni.pilot.api.model.StaffCard
+import dev.omni.pilot.api.addCertificate
+import dev.omni.pilot.api.patchCertificate
+import dev.omni.pilot.api.removeCertificate
 import dev.omni.pilot.api.saveCard
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
@@ -21,6 +27,7 @@ import dev.omni.pilot.upload.MediaPrep
 import dev.omni.pilot.upload.PhotoPurpose
 import dev.omni.pilot.upload.Prep
 import dev.omni.pilot.upload.PrepFailure
+import dev.omni.pilot.upload.PreparedCertificate
 import dev.omni.pilot.upload.PreparedFile
 import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.UploadFailed
@@ -29,6 +36,8 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +60,9 @@ data class CardDraft(
 /** A picked picture waiting for its crop: [image] is what the crop screen shows, [uri] the staged copy. */
 data class CropRequest(val slot: String, val uri: Uri, val purpose: PhotoPurpose, val image: ImageBitmap)
 
+/** A certificate being added: the prepared file and preview (null until the pick is ready), the title typed, and a small picture of the preview. */
+data class CertificateDraft(val title: String, val prepared: PreparedCertificate?, val thumb: ImageBitmap?)
+
 data class CardEditState(
     /** The card as last read; null until [CardEditModel.load] has an answer. */
     val card: StaffCard? = null,
@@ -68,7 +80,27 @@ data class CardEditState(
     val reasonMissing: Boolean = false,
     val cropping: CropRequest? = null,
     val done: Boolean = false,
-)
+    /** The certificate being added; null when none is chosen. */
+    val certificateDraft: CertificateDraft? = null,
+    /** A certificate write (add, move, rename or remove) is out. */
+    val certBusy: Boolean = false,
+    /** How many certificate writes have succeeded; a window that started a write closes when it rises. */
+    val certificateWrites: Int = 0,
+) {
+    /** Some write is out: the editor cannot be left and its controls are off. */
+    val working: Boolean get() = busy || certBusy
+}
+
+/** The most certificates a card holds, and the longest title (`profiles.ts`). */
+const val CERTIFICATES_MAX = 12
+const val CERTIFICATE_TITLE_MAX = 120
+
+/** One certificate write; the press fixes it, so a resend after a dropped connection sends the same thing. */
+private sealed interface CertOp {
+    data class Patch(val id: String, val title: String?, val position: Int?, val version: Int, val reason: String?) : CertOp
+    data class Remove(val id: String, val version: Int, val reason: String?) : CertOp
+    data class Add(val title: String, val cert: PreparedCertificate, val reason: String?) : CertOp
+}
 
 const val SLOT_PHOTO = "photo"
 const val SLOT_BACKGROUND = "background"
@@ -145,6 +177,9 @@ class CardEditModel(
     val state: StateFlow<CardEditState> = _state.asStateFlow()
 
     private val answer = AtomicReference<StaffCard?>(null)
+    private val certAnswer = AtomicReference<StaffCard?>(null)
+    @Volatile private var pendingOp: CertOp? = null
+    @Volatile private var lastOp: CertOp? = null
 
     @Volatile private var lastSent: List<SocialPlatformInput> = emptyList()
     private val lock = Any()
@@ -160,6 +195,17 @@ class CardEditModel(
         onError = ::failed,
         reload = ::reread,
         onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, error = null, reasonMissing = false) else it.copy(busy = false) } },
+    )
+
+    /** Certificate writes: move, rename, remove and add. Each action compares the certificate's own version (ruling 11). */
+    private val certWrite = ConfirmedWrite<CertOp>(
+        scope,
+        prepare = { pendingOp },
+        send = ::sendCert,
+        onSuccess = ::certSaved,
+        onError = ::certFailed,
+        reload = ::reread,
+        onBusy = { busy -> _state.update { if (busy) it.copy(certBusy = true, error = null, reasonMissing = false) else it.copy(certBusy = false) } },
     )
 
     private fun edit(change: (CardEditState) -> CardEditState) {
@@ -242,7 +288,7 @@ class CardEditModel(
         else -> null
     }
 
-    private fun canChangePictures(s: CardEditState) = s.mayUpload && !s.mediaLocked && !s.busy && s.card != null
+    private fun canChangePictures(s: CardEditState) = s.mayUpload && !s.mediaLocked && !s.working && s.card != null
 
     /** The phone has no camera app to open. */
     fun noCamera() = _state.update { it.copy(error = K.MEDIA_NO_CAMERA) }
@@ -376,7 +422,7 @@ class CardEditModel(
     /** Starts a Save. Nothing is sent without a reason from a manager, with a refused link, or with nothing changed. */
     fun save() {
         val s = _state.value
-        if (s.card == null || s.preparing || s.cropping != null) return
+        if (s.card == null || s.preparing || s.cropping != null || s.certBusy) return
         write.submit()
     }
 
@@ -470,6 +516,204 @@ class CardEditModel(
         false
     }
 
+    // Certificates --------------------------------------------------------------------------------------------------
+
+    /** Hides the error line (a window that opens starts without the last one). */
+    fun clearError() = _state.update { it.copy(error = null, reasonMissing = false) }
+
+    /**
+     * Starts one certificate write built by [build] from the card as it is now and the manager's reason (null for an owner).
+     * A manager without a reason sends nothing (`reasonMissing`). The same intent pressed again after a dropped connection
+     * goes out under the same idempotency key; a different one is a new intent.
+     */
+    private fun startCert(build: (StaffCard, String?) -> CertOp?) {
+        val s = _state.value
+        val card = s.card ?: return
+        if (s.working || s.preparing || s.cropping != null || s.viewer == CardViewer.Other) return
+        val manager = s.viewer == CardViewer.Manager
+        val reason = s.draft.reason.trim()
+        if (manager && reason.isEmpty()) {
+            _state.update { it.copy(reasonMissing = true) }
+            return
+        }
+        val op = build(card, reason.takeIf { manager }) ?: return
+        // The flag is taken here, on the pressing thread, so a second press before the write starts finds it taken.
+        val claimed = synchronized(lock) {
+            val now = _state.value
+            if (closed || now.working) {
+                false
+            } else {
+                _state.update { it.copy(certBusy = true, error = null, reasonMissing = false) }
+                true
+            }
+        }
+        if (!claimed) return
+        pendingOp = op
+        if (op != lastOp) certWrite.inputsChanged()
+        lastOp = op
+        scope.launch {
+            try {
+                certWrite.confirm()
+            } finally {
+                _state.update { it.copy(certBusy = false) }
+            }
+        }
+    }
+
+    /** Moves certificate [id] one place earlier ([up]) or later. The first cannot go up and the last cannot go down. */
+    fun moveCertificate(id: String, up: Boolean) {
+        val sorted = _state.value.card?.certificates?.sortedBy { it.position } ?: return
+        val i = sorted.indexOfFirst { it.id == id }
+        if (i < 0 || (up && i == 0) || (!up && i == sorted.lastIndex)) return
+        startCert { card, reason ->
+            card.certificates.firstOrNull { it.id == id }?.let { CertOp.Patch(id, null, it.position + if (up) -1 else 1, it.version, reason) }
+        }
+    }
+
+    /** Renames certificate [id]; a title that is empty or longer than 120 characters (trimmed) is refused here. */
+    fun renameCertificate(id: String, title: String) {
+        val t = title.trim()
+        if (t.isEmpty() || t.length > CERTIFICATE_TITLE_MAX) return
+        startCert { card, reason -> card.certificates.firstOrNull { it.id == id }?.let { CertOp.Patch(id, t, null, it.version, reason) } }
+    }
+
+    /** Removes certificate [id]; the screen asks for confirmation first. */
+    fun removeCertificate(id: String) =
+        startCert { card, reason -> card.certificates.firstOrNull { it.id == id }?.let { CertOp.Remove(id, it.version, reason) } }
+
+    /**
+     * A certificate source was chosen ([pdf]: a PDF file, otherwise a photo from the picker or the camera). Like a picture
+     * pick it is copied into media-prep at once and the capture dropped; then the file and its preview are prepared with no
+     * crop (D342). The result is [CertificateDraft.prepared]; a failure is [CardEditState.error]. A pick that cannot be used
+     * now (closed, no right to upload, a write out, twelve certificates already) is dropped.
+     */
+    fun certificatePicked(uri: Uri, pdf: Boolean) {
+        val started = synchronized(lock) {
+            val s = _state.value
+            val full = (s.card?.certificates?.size ?: 0) >= CERTIFICATES_MAX
+            if (closed || s.card == null || !s.mayUpload || s.mediaLocked || s.working || s.preparing || s.cropping != null || full) {
+                false
+            } else {
+                _state.update { it.copy(preparing = true, error = null) }
+                pickJob = scope.launch { prepareCertificate(uri, pdf) }
+                true
+            }
+        }
+        if (!started) discardPick(uri)
+    }
+
+    private suspend fun prepareCertificate(uri: Uri, pdf: Boolean) {
+        var staged: File? = null
+        try {
+            val copy = prep.stage(uri)
+            discardPick(uri)
+            val file = when (copy) {
+                // A PDF that cannot even be copied is "the PDF", not "the picture".
+                is Prep.Failed -> return fail(if (pdf && copy.reason == PrepFailure.Unreadable) PrepFailure.PdfUnreadable else copy.reason)
+                is Prep.Ok -> copy.value
+            }
+            staged = file
+            val fileUri = Uri.fromFile(file)
+            val ready = when (val made = if (pdf) prep.certificatePdf(fileUri) else prep.certificateImage(fileUri)) {
+                is Prep.Failed -> return fail(made.reason)
+                is Prep.Ok -> made.value
+            }
+            val thumb = prep.thumbnail(ready.preview, THUMB_PX)
+            val old = AtomicReference<CertificateDraft?>(null)
+            val live = currentCoroutineContext().isActive
+            val accepted = synchronized(lock) {
+                if (closed || !live) {
+                    false
+                } else {
+                    _state.update { s ->
+                        old.set(s.certificateDraft)
+                        s.copy(certificateDraft = CertificateDraft(s.certificateDraft?.title.orEmpty(), ready, thumb), preparing = false)
+                    }
+                    true
+                }
+            }
+            if (!accepted) discardCertificate(ready)
+            old.get()?.prepared?.let { discardCertificate(it) }
+            certWrite.inputsChanged()
+        } finally {
+            discardPick(uri)
+            staged?.delete()
+        }
+    }
+
+    private fun discardCertificate(cert: PreparedCertificate) {
+        batch.forget(cert.file)
+        batch.forget(cert.preview)
+        prep.discard(cert.file, cert.preview)
+    }
+
+    /** The title typed for the certificate being added (at most 120 characters). */
+    fun certificateTitle(t: String) {
+        _state.update { s -> s.certificateDraft?.let { s.copy(certificateDraft = it.copy(title = t.take(CERTIFICATE_TITLE_MAX))) } ?: s }
+        certWrite.inputsChanged()
+    }
+
+    /** Uploads the preview, then the file, and adds the certificate. Nothing is sent without a file, a title or (for a manager) a reason. */
+    fun addCertificate() {
+        val d = _state.value.certificateDraft ?: return
+        val ready = d.prepared ?: return
+        val title = d.title.trim()
+        if (title.isEmpty() || title.length > CERTIFICATE_TITLE_MAX) return
+        startCert { _, reason -> CertOp.Add(title, ready, reason) }
+    }
+
+    /** The add was abandoned: a pick still being prepared is cancelled and the prepared files are deleted. */
+    fun certificateCancel() {
+        val draft = synchronized(lock) {
+            pickJob?.cancel()
+            val d = _state.value.certificateDraft
+            _state.update { it.copy(certificateDraft = null, preparing = false, error = null, reasonMissing = false) }
+            d
+        }
+        draft?.prepared?.let { discardCertificate(it) }
+        certWrite.inputsChanged()
+    }
+
+    private suspend fun sendCert(op: CertOp, key: String) {
+        val m = Mutation(key)
+        val card = when (op) {
+            is CertOp.Patch -> api.patchCertificate(
+                acting.branchId, staffId, op.id, acting.role,
+                CertificatePatchBody(title = op.title, position = op.position, expected_version = op.version, reason = op.reason), m,
+            )
+            is CertOp.Remove -> api.removeCertificate(
+                acting.branchId, staffId, op.id, acting.role, CertificateDeleteBody(expected_version = op.version, reason = op.reason), m,
+            )
+            is CertOp.Add -> {
+                // The preview first, then the file; a retry reserves only what failed (the batch remembers the rest).
+                val ids = batch.ensure(acting.role, listOf(op.cert.preview, op.cert.file))
+                api.addCertificate(
+                    acting.branchId, staffId, acting.role,
+                    CertificateBody(title = op.title, file_media_id = ids[1], preview_media_id = ids[0], reason = op.reason), m,
+                )
+            }
+        }
+        certAnswer.set(card)
+    }
+
+    private fun certSaved(op: CertOp) {
+        val card = certAnswer.getAndSet(null) ?: return
+        if (op is CertOp.Add) discardCertificate(op.cert)
+        // The certificate actions replace the card; what the user is still typing or has picked stays (ruling 12).
+        _state.update { s ->
+            rebase(s, card).copy(
+                error = null,
+                certificateWrites = s.certificateWrites + 1,
+                certificateDraft = if (op is CertOp.Add) null else s.certificateDraft,
+            )
+        }
+        onSaved(card)
+    }
+
+    private fun certFailed(e: Exception) {
+        _state.update { it.copy(error = if (e is UploadFailed) K.MEDIA_UPLOAD_FAILED else errorRef(e)) }
+    }
+
     // Leaving -------------------------------------------------------------------------------------------------------
 
     /** The editor is gone: cancels a pick in flight and deletes every temp file this editor made. Safe to call twice. */
@@ -481,6 +725,7 @@ class CardEditModel(
             _state.value
         }
         listOf(s.draft.photo, s.draft.background).forEach { discardSlot(it) }
+        s.certificateDraft?.prepared?.let { discardCertificate(it) }
         _state.update { it.copy(cropping = null, preparing = false) }
     }
 

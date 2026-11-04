@@ -62,10 +62,13 @@ import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.branch.BranchTabScreen
 import dev.omni.pilot.branch.StaffCardScreen
+import dev.omni.pilot.branch.edit.CardEditModel
 import dev.omni.pilot.branch.edit.CardEditScreen
+import dev.omni.pilot.branch.edit.CertificateAddScreen
 import dev.omni.pilot.branch.edit.cardButtons
 import dev.omni.pilot.branch.edit.CardViewer
 import dev.omni.pilot.branch.edit.cardViewer
+import dev.omni.pilot.branch.edit.mayUploadCardFiles
 import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.resolveActingRole
@@ -129,6 +132,9 @@ const val BRANCH_CARD = "branch/card/{staffId}"
 
 // The card editor, a full screen over the card page (D277). Its model edits the card page's own CardModel.
 const val BRANCH_CARD_EDIT = "branch/card/{staffId}/edit"
+
+// Adding a certificate, a full screen over the card editor (D277). It renders over the editor's own retained model.
+const val BRANCH_CARD_CERTIFICATE = "branch/card/{staffId}/certificate"
 
 // The Account tab's page.
 const val COLOURS = "account/colours"
@@ -562,7 +568,28 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         val vm = backStack.retainedModel(services, "Home:cardEdit:${role.wire}:${backStack.id}") {
                             services.cardEdit(acting, id, card) { discardCapture(app, it) }
                         }
-                        CardEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                        CardEditScreen(
+                            vm,
+                            services.images,
+                            onDone = { nav.popEntry(backStack) },
+                            onBack = { nav.popResumed() },
+                            onAddCertificate = { nav.navigate("branch/card/${android.net.Uri.encode(id)}/certificate") },
+                        )
+                    }
+                }
+            }
+            composable(BRANCH_CARD_CERTIFICATE, arguments = listOf(navArgument("staffId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("staffId")
+                if (role != null && role.isStaff() && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // The page adds into the editor underneath it: the same retained model, never a new one. Without that
+                    // editor entry (it was popped) there is nothing to add to, and nothing is built here that popping would close.
+                    val editEntry = remember(backStack) { runCatching { nav.getBackStackEntry(BRANCH_CARD_EDIT) }.getOrNull() }
+                    val editorKey = editEntry?.let { "Home:cardEdit:${role.wire}:${it.id}" }
+                    if (editorKey != null && mayUploadCardFiles(role, acting.staff) && editorKey in services.retainedKeys()) {
+                        // Taken, never made: the editor entry owns this model and closes it when it is popped.
+                        val vm = services.retained<CardEditModel>(editorKey) { error("the card editor is retained by its own entry") }
+                        CertificateAddScreen(vm, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
                     }
                 }
             }

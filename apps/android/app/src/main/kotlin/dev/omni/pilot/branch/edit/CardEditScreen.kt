@@ -55,15 +55,16 @@ import kotlinx.coroutines.launch
  * `branch.mediaUnavailable`. While a pick waits for its crop, [CropScreen] covers the form. [onDone] runs once after a
  * save; [onBack] leaves without saving.
  * Tags: `card-editor`, `card-edit-back`, `card-edit-loading`, `card-edit-error`, `card-edit-retry`, `card-edit-photo`,
- * `card-edit-background`, `card-edit-bio`, `card-edit-phone`, `link-{platform}`, `reason-input`, `card-save`.
+ * `card-edit-background`, `card-edit-bio`, `card-edit-phone`, `link-{platform}`, `reason-input`, `card-save`, and the certificate
+ * list's tags ([CertificateList]); [onAddCertificate] opens the add page.
  */
 @Composable
-fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Unit, onBack: () -> Unit) {
+fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Unit, onBack: () -> Unit, onAddCertificate: () -> Unit = {}) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(model) { model.load() }
     // Leaving while Save is out would delete the prepared pictures under the write; the system back waits, as Back does.
-    BackHandler(enabled = state.busy) {}
+    BackHandler(enabled = state.working) {}
     LaunchedEffect(state.done) { if (state.done) onDone() }
     val card = state.card
     val title = if (card != null && state.viewer == CardViewer.Manager) str(K.CARD_EDIT_TITLE) + " · " + card.display_name else str(K.CARD_EDIT_TITLE)
@@ -72,7 +73,7 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
         Box(Modifier.fillMaxSize().testTag("card-editor")) {
             // While the crop screen is up the form behind it is out of the accessibility tree.
             Screen(title = title, modifier = if (cropping != null) Modifier.clearAndSetSemantics {} else Modifier) {
-                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.busy, modifier = Modifier.testTag("card-edit-back"))
+                OmniButton(str(K.COMMON_BACK), onClick = onBack, variant = ButtonVariant.Secondary, enabled = !state.working, modifier = Modifier.testTag("card-edit-back"))
                 if (card == null) {
                     val error = state.error
                     if (error == null) {
@@ -84,7 +85,7 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
                         OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-edit-retry"))
                     }
                 } else {
-                    Form(model, state, card)
+                    Form(model, state, card, onAddCertificate)
                 }
             }
             if (cropping != null) {
@@ -101,9 +102,9 @@ fun CardEditScreen(model: CardEditModel, images: RemoteImages, onDone: () -> Uni
 }
 
 @Composable
-private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard) {
+private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard, onAddCertificate: () -> Unit) {
     val c = LocalOmniColors.current
-    val idle = !state.busy && !state.preparing
+    val idle = !state.working && !state.preparing
     state.error?.let { Banner(resolveError(it, LocalStrings.current), tone = BannerTone.Danger, modifier = Modifier.testTag("card-edit-error")) }
 
     if (!state.mayUpload) {
@@ -176,6 +177,8 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard) {
 
     SocialLinksEditor(state.draft.links, enabled = !state.busy, onChange = model::setLink)
 
+    CertificateList(model, state, card, onAdd = onAddCertificate)
+
     if (state.viewer == CardViewer.Manager) {
         OmniTextField(
             value = state.draft.reason,
@@ -192,7 +195,7 @@ private fun Form(model: CardEditModel, state: CardEditState, card: StaffCard) {
         str(K.CARD_EDIT_SAVE),
         onClick = model::save,
         busy = state.busy,
-        enabled = state.hasChanges() && !state.preparing,
+        enabled = state.hasChanges() && !state.preparing && !state.certBusy,
         modifier = Modifier.testTag("card-save"),
     )
 }

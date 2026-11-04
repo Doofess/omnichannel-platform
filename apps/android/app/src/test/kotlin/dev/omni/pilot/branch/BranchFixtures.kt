@@ -90,9 +90,9 @@ object BranchFixtures {
     )
 
     /** One certificate; [pdf] makes the file a PDF (the preview stays an image). [hidden] null leaves the flag out. */
-    fun certificate(id: String, title: String, pdf: Boolean = false, hidden: Boolean? = null, fileUrl: String = "https://files.test/f-$id") =
+    fun certificate(id: String, title: String, pdf: Boolean = false, hidden: Boolean? = null, fileUrl: String = "https://files.test/f-$id", position: Int = 0, version: Int = 1) =
         """{"id":"$id","title":"$title","file":${media("f-$id", fileUrl, if (pdf) "application/pdf" else "image/jpeg")},""" +
-            """"preview":${media("p-$id")},"position":0,"version":1${hidden?.let { ""","hidden":$it""" } ?: ""}}"""
+            """"preview":${media("p-$id")},"position":$position,"version":$version${hidden?.let { ""","hidden":$it""" } ?: ""}}"""
 
     /** A card's wire JSON. Flag fields are left out unless given, as the server does for a viewer who may not see them. */
     fun cardJson(

@@ -46,8 +46,9 @@ object EditFixtures {
         version: Int = 3,
         phoneVisible: Boolean = false,
         mediaComplete: Boolean = true,
+        certificates: List<String> = emptyList(),
     ): String {
-        val base = BranchFixtures.cardJson(id = id, bio = bio, photo = photo, background = background, links = links, version = version)
+        val base = BranchFixtures.cardJson(id = id, bio = bio, photo = photo, background = background, links = links, version = version, certificates = certificates)
         return base.dropLast(1) + ""","phone_visible":$phoneVisible,"media_complete":$mediaComplete}"""
     }
 
@@ -115,8 +116,11 @@ class EditHarness : AutoCloseable {
             }
         },
         dir = prepDir,
-        renderFirstPage = { _, _ -> null },
+        renderFirstPage = { file, width -> renderPage(file, width) },
     )
+
+    /** What drawing page 1 of a PDF gives (null: the PDF is unreadable). Make a fresh bitmap on each call: the caller recycles it. */
+    @Volatile var renderPage: (File, Int) -> Bitmap? = { _, _ -> null }
 
     /** A picture from the gallery picker. */
     fun gallery(bytes: ByteArray = EditFixtures.jpeg()): Uri = Uri.parse("content://media/picker/${counter++}").also { sources[it] = bytes }
