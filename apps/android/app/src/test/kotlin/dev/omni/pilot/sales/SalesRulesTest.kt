@@ -93,6 +93,20 @@ class SalesRulesTest {
         assertEquals(20000, parseNis("200 ₪"))
     }
 
+    @Test fun `parseNis drops every space JavaScript's backslash-s drops`() {
+        // Spelled out rather than `(?U)`: Android's ICU engine rejects that flag (DeviceRegexTest).
+        for (space in listOf(' ', ' ', ' ', '　', '﻿', '\u000B', ' ')) {
+            assertEquals("U+%04X".format(space.code), 108000, parseNis("1${space}080"))
+        }
+        assertEquals(20000, parseNis("﻿₪ 200　"))
+    }
+
+    @Test fun `parseNis keeps refusing characters JavaScript's backslash-s does not drop`() {
+        // U+200B (zero-width space) and U+0085 (next line) are outside JavaScript's \s, so the TypeScript refuses them.
+        assertNull(parseNis("1​080"))
+        assertNull(parseNis("1\u0085080"))
+    }
+
     @Test fun `parseNis refuses the rest`() {
         for (bad in listOf("0", "-5", "abc", "1.234", "1000000.01", "1,08", "1.", "", "0.00", "1,0800", ",100", "1e3")) {
             assertNull("'$bad'", parseNis(bad))
