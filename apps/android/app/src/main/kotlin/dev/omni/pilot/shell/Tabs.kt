@@ -62,6 +62,10 @@ import dev.omni.pilot.appointments.staff.BookingScreen
 import dev.omni.pilot.appointments.staff.StaffCalendarScreen
 import dev.omni.pilot.branch.BranchTabScreen
 import dev.omni.pilot.branch.StaffCardScreen
+import dev.omni.pilot.branch.edit.CardEditScreen
+import dev.omni.pilot.branch.edit.CardViewer
+import dev.omni.pilot.branch.edit.cardViewer
+import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.home.HomeScreen
@@ -122,6 +126,9 @@ const val STAFF = "staff"
 // The Branch tab's page: one staff member's card, opened from the team list.
 const val BRANCH_CARD = "branch/card/{staffId}"
 
+// The card editor, a full screen over the card page (D277). Its model edits the card page's own CardModel.
+const val BRANCH_CARD_EDIT = "branch/card/{staffId}/edit"
+
 // The Account tab's page.
 const val COLOURS = "account/colours"
 
@@ -166,7 +173,7 @@ private fun <T : Any> NavBackStackEntry.retainedModel(services: AppServices, key
 }
 
 /** The names of the models that the role-dependent entries of the Appointments and Branch tabs hold (see [retainedModel]). */
-private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card")
+private val STACK_MODELS = listOf("appointmentDetail", "members", "memberPage", "purchases", "seriesForm", "linkPartner", "booking", "move", "handoff", "staff", "team", "card", "cardEdit")
 
 /** The keys among [keys] that the Appointments and Branch tabs' entries built while [old] was the acting role. */
 private fun stackKeysOf(keys: Set<String>, old: ActingRole): List<String> = keys.filter { key ->
@@ -533,7 +540,29 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             manager?.setPrimaryClip(android.content.ClipData.newPlainText("", text))
                         },
                         onBack = { nav.popResumed() },
+                        // The owner and a manager (cards.manage) edit; Manage visibility arrives with its route (plan 37b Task 9).
+                        onEdit = if (cardViewer(acting, id) != CardViewer.Other) {
+                            { nav.navigate("branch/card/${android.net.Uri.encode(id)}/edit") }
+                        } else {
+                            null
+                        },
                     )
+                }
+            }
+            composable(BRANCH_CARD_EDIT, arguments = listOf(navArgument("staffId") { type = NavType.StringType })) { backStack ->
+                val id = backStack.arguments?.getString("staffId")
+                if (role != null && role.isStaff() && id != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    if (cardViewer(acting, id) != CardViewer.Other) {
+                        // The card page under this screen owns the CardModel; the editor saves into that very model.
+                        val cardEntry = remember(backStack) { runCatching { nav.getBackStackEntry(BRANCH_CARD) }.getOrDefault(backStack) }
+                        val card = cardEntry.retainedModel(services, "Home:card:${role.wire}:${cardEntry.id}") { services.card(acting, id) }
+                        val app = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                        val vm = backStack.retainedModel(services, "Home:cardEdit:${role.wire}:${backStack.id}") {
+                            services.cardEdit(acting, id, card) { discardCapture(app, it) }
+                        }
+                        CardEditScreen(vm, services.images, onDone = { nav.popEntry(backStack) }, onBack = { nav.popResumed() })
+                    }
                 }
             }
             composable(COLOURS) { backStack ->

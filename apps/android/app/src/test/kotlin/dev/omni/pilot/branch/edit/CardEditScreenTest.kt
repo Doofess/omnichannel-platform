@@ -1,0 +1,147 @@
+package dev.omni.pilot.branch.edit
+
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.LayoutDirection
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.model.SocialPlatformInput
+import dev.omni.pilot.branch.edit.EditFixtures.cardAnswer
+import dev.omni.pilot.branch.edit.EditFixtures.cardJson
+import dev.omni.pilot.branch.edit.EditFixtures.cardPath
+import dev.omni.pilot.media.RemoteImages
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.hebrew
+import dev.omni.pilot.testing.setOmni
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h800dp")
+class CardEditScreenTest {
+    @get:Rule val rule = createComposeRule()
+    private lateinit var h: EditHarness
+    private var done = 0
+    private var back = 0
+
+    @Before fun start() { h = EditHarness() }
+    @After fun stop() { h.close() }
+
+    private fun exists(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+    private fun shown(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun count(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().size
+
+    private fun show(role: ActingRole, json: String = cardJson(), staffId: String = "s1", vararg permissions: String, lang: Lang = Lang.he): CardEditModel {
+        h.fake.on("GET", cardPath(), cardAnswer(json))
+        val model = h.model(h.acting(role, staffId, *permissions))
+        rule.setOmni(lang) { CardEditScreen(model, RemoteImages(OkHttpClient()), onDone = { done++ }, onBack = { back++ }) }
+        rule.waitUntil(5_000) { exists("card-save") }
+        return model
+    }
+
+    @Test fun `link fields are left to right in Hebrew, one per network, named by card platform`() {
+        show(ActingRole.trainer)
+        assertEquals(8, SocialPlatformInput.entries.size)
+        for (platform in SocialPlatformInput.entries) {
+            val node = rule.onNodeWithTag("link-${platform.name}").fetchSemanticsNode()
+            assertEquals(platform.name, LayoutDirection.Ltr, node.layoutInfo.layoutDirection)
+        }
+        for (platform in SocialPlatformInput.entries) {
+            assertEquals(platform.name, 1, rule.onAllNodes(hasTestTag("link-${platform.name}")).fetchSemanticsNodes().size)
+            assertTrue(platform.name, shown(hebrew("card.platform.${platform.name}")))
+        }
+        assertTrue(shown(hebrew("cardEdit.links")))
+    }
+
+    @Test fun `an owner trainer sees the picture controls and no reason field`() {
+        show(ActingRole.trainer)
+        assertTrue(exists("card-edit-photo"))
+        assertTrue(exists("card-edit-background"))
+        assertEquals("choose twice, once per picture", 2, count(hebrew("media.pick")))
+        assertEquals(2, count(hebrew("media.takePhoto")))
+        assertEquals("a stored photo and background can be removed", 2, count(hebrew("media.remove")))
+        assertFalse(exists("reason-input"))
+        assertFalse(shown(hebrew("cardEdit.mediaNeedsRole")))
+    }
+
+    @Test fun `a receptionist owner sees the role note and no picture controls`() {
+        show(ActingRole.receptionist)
+        assertTrue(shown(hebrew("cardEdit.mediaNeedsRole")))
+        assertEquals(0, count(hebrew("media.pick")))
+        assertEquals(0, count(hebrew("media.takePhoto")))
+        assertFalse(exists("card-edit-photo"))
+        // The text fields are still there.
+        assertTrue(exists("card-edit-bio"))
+    }
+
+    @Test fun `media_complete false hides the picture buttons and says why`() {
+        show(ActingRole.trainer, cardJson(mediaComplete = false))
+        assertTrue(shown(hebrew("branch.mediaUnavailable")))
+        assertEquals(0, count(hebrew("media.pick")))
+        assertEquals(0, count(hebrew("media.takePhoto")))
+        assertTrue(exists("card-edit-bio"))
+    }
+
+    @Test fun `a manager sees the reason field and presses Save without a reason to see why nothing was sent`() {
+        show(ActingRole.vice_manager, cardJson(phoneVisible = false), "s9", "cards.manage")
+        assertTrue(exists("reason-input"))
+        assertFalse("the phone switch is not offered while the phone is off", exists("card-edit-phone"))
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { shown(hebrew("common.reasonRequired")) }
+        assertTrue(h.fake.requestsTo("PATCH", cardPath()).isEmpty())
+    }
+
+    @Test fun `a manager sees the phone switch while it is on`() {
+        show(ActingRole.vice_manager, cardJson(phoneVisible = true), "s9", "cards.manage")
+        assertTrue(exists("card-edit-phone"))
+        assertTrue(shown(hebrew("cardEdit.showPhoneHelp")))
+    }
+
+    @Test fun `Save is off until something changes, then saves and leaves`() {
+        h.fake.on("PATCH", cardPath(), cardAnswer(cardJson(version = 4, bio = "Hello more")))
+        show(ActingRole.trainer)
+        rule.onNodeWithTag("card-save").assertIsNotEnabled()
+        rule.onNodeWithTag("card-edit-bio").performScrollTo().performTextInput(" more")
+        rule.onNodeWithTag("card-save").performScrollTo().performClick()
+        rule.waitUntil(5_000) { done == 1 }
+        assertEquals(1, h.fake.requestsTo("PATCH", cardPath()).size)
+    }
+
+    @Test fun `a pick covers the form with the crop screen, and Back from it removes the copy`() {
+        val model = show(ActingRole.trainer)
+        model.picked(SLOT_PHOTO, h.gallery())
+        rule.waitUntil(5_000) { exists("crop-screen") }
+        assertTrue(h.leftovers().isNotEmpty())
+        rule.onNodeWithTag("crop-skip").performClick()
+        rule.waitUntil(5_000) { !exists("crop-screen") && model.state.value.draft.photo is PictureSlot.New }
+        assertTrue(model.state.value.draft.photo is PictureSlot.New)
+        model.picked(SLOT_BACKGROUND, h.gallery())
+        rule.waitUntil(5_000) { exists("crop-screen") }
+        model.cropCancelled()
+        rule.waitUntil(5_000) { !exists("crop-screen") }
+        assertEquals(1, h.leftovers().size)
+    }
+
+    @Test fun `the Back button leaves`() {
+        show(ActingRole.trainer)
+        rule.onNodeWithTag("card-edit-back").performClick()
+        assertEquals(1, back)
+    }
+}

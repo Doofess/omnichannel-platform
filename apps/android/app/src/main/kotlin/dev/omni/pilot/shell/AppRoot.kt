@@ -37,6 +37,7 @@ import dev.omni.pilot.branch.BranchModel
 import dev.omni.pilot.branch.CardModel
 import dev.omni.pilot.branch.PublicBranchScreen
 import dev.omni.pilot.branch.TeamModel
+import dev.omni.pilot.branch.edit.CardEditModel
 import dev.omni.pilot.calendar.JerusalemTime
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
@@ -78,6 +79,8 @@ import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.upload.MediaPrep
+import dev.omni.pilot.upload.MediaUploader
+import dev.omni.pilot.upload.UploadBatch
 import dev.omni.pilot.upload.storageClient
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
@@ -155,6 +158,10 @@ class AppServices(
     fun branch() = BranchModel(api, pilotBranchId, clock, scope)
     fun team(acting: ActingContext) = TeamModel(api, acting, clock)
     fun card(acting: ActingContext, staffId: String) = CardModel(api, acting, staffId, clock)
+
+    /** The card editor over [card], the model the card page shows: a save replaces what that page shows. [discardPick] drops a camera capture. */
+    fun cardEdit(acting: ActingContext, staffId: String, card: CardModel, discardPick: (android.net.Uri) -> Unit = {}) =
+        CardEditModel(api, acting, staffId, prep, UploadBatch(MediaUploader(api, storage, pilotBranchId)), card::replace, scope, discardPick)
     fun inbox(role: ActingRole) = InboxViewModel(api, pilotBranchId, role)
     fun inboxDetail(role: ActingRole, id: String, onRead: (String, String) -> Unit = { _, _ -> }) =
         InboxDetailViewModel(api, pilotBranchId, role, id, onRead)
@@ -173,7 +180,8 @@ class AppServices(
     /** Drops the models under [keys]: the back stack entry that owned them was popped for good. */
     @Synchronized
     fun release(keys: Collection<String>) {
-        retained.keys.removeAll(keys.toSet())
+        // A model that owns temp files (the card editor) is closed with its entry.
+        keys.mapNotNull { retained.remove(it) }.forEach { (it as? AutoCloseable)?.close() }
     }
 
     /** The keys of the models held now. */
@@ -186,7 +194,8 @@ class AppServices(
      */
     @Synchronized
     fun retainOnly(vararg keep: String) {
-        retained.keys.retainAll { key -> keep.any { key == it || key.startsWith("$it:") } }
+        val gone = retained.keys.filterNot { key -> keep.any { key == it || key.startsWith("$it:") } }
+        gone.mapNotNull { retained.remove(it) }.forEach { (it as? AutoCloseable)?.close() }
     }
 }
 

@@ -25,6 +25,8 @@ data class StaffPowers(
     val managesAvailability: Boolean,
     val staffAdmin: Boolean,
     val grantBranchManager: Boolean,
+    /** Edit any card's hidden flags and, with a reason, its content (`cards.manage`, plan 37b ruling 1). */
+    val manageCards: Boolean,
 )
 
 fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
@@ -49,6 +51,7 @@ fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
         managesAvailability = has("availability.manage_any"),
         staffAdmin = has("staff.admin"),
         grantBranchManager = has("staff.grant_branch_manager"),
+        manageCards = has("cards.manage"),
     )
 }
 

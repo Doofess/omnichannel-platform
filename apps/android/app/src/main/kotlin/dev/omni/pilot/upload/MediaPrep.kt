@@ -160,6 +160,18 @@ class MediaPrep(
         }
     }
 
+    /**
+     * Copies a picked picture (at most 52,428,800 bytes, else [PrepFailure.TooLarge]) into [dir] and returns the copy.
+     * A picker grant is short-lived and [photo] and [cropPreview] each read their source again, so an editor stages the
+     * pick first and then works on the copy's file Uri. The caller owns the file and deletes it.
+     */
+    suspend fun stage(source: Uri): Prep<File> = withContext(io) {
+        when (val c = copyBounded(source, MAX_INPUT_BYTES, ".src")) {
+            is Copied.Failed -> Prep.Failed(c.reason)
+            is Copied.Ok -> Prep.Ok(c.file)
+        }
+    }
+
     /** A small picture of a prepared JPEG, longest edge at most [px]. Null for a PDF or an unreadable file. */
     suspend fun thumbnail(file: PreparedFile, px: Int): ImageBitmap? = withContext(io) {
         render(file.file, px, null)?.asImageBitmap()

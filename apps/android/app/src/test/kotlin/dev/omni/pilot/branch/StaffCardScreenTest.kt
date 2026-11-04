@@ -237,4 +237,46 @@ class StaffCardScreenTest {
         assertEquals(2, fake.requestsTo("GET", cardPath("s1")).size)
         assertTrue(exists("pdf-viewer"))
     }
+
+    private var edits = 0
+    private var manages = 0
+
+    /** The route gives the buttons by viewer (plan 37b ruling 18): the owner edit only, a manager both, others neither. */
+    private fun showWithButtons(edit: Boolean, manage: Boolean) {
+        fake.on("GET", cardPath("s1"), BranchFixtures.cardAnswer(BranchFixtures.cardJson()))
+        val model = model()
+        rule.setOmni(Lang.he) {
+            StaffCardScreen(
+                model, Lang.he, images, pdf, links, { copied += it }, {}, { null },
+                onEdit = if (edit) ({ edits++ }) else null,
+                onManage = if (manage) ({ manages++ }) else null,
+            )
+        }
+        rule.waitUntil(5_000) { exists("card-name") }
+    }
+
+    @Test fun `the owner sees card edit only`() {
+        showWithButtons(edit = true, manage = false)
+        assertTrue(shown(hebrew("card.edit")))
+        assertFalse(shown(hebrew("card.manage")))
+        tap("card-edit")
+        assertEquals(1, edits)
+    }
+
+    @Test fun `a manager sees both buttons and each calls back`() {
+        showWithButtons(edit = true, manage = true)
+        assertTrue(shown(hebrew("card.edit")))
+        assertTrue(shown(hebrew("card.manage")))
+        tap("card-manage")
+        assertEquals(1, manages)
+        assertEquals(0, edits)
+    }
+
+    @Test fun `others and members see neither button`() {
+        showWithButtons(edit = false, manage = false)
+        assertFalse(shown(hebrew("card.edit")))
+        assertFalse(shown(hebrew("card.manage")))
+        assertFalse(exists("card-edit"))
+        assertFalse(exists("card-manage"))
+    }
 }

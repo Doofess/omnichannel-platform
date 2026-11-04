@@ -51,6 +51,14 @@ class CardModel(
         if (throttle.tryAcquire()) read()
     }
 
+    /**
+     * The card the server answered to a save: shown at once, and a read still in flight no longer overwrites it.
+     */
+    fun replace(card: StaffCard) {
+        reads.incrementAndGet()
+        _state.value = CardState.Ready(card)
+    }
+
     private suspend fun read() {
         val n = reads.incrementAndGet()
         try {

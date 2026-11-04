@@ -96,7 +96,9 @@ private fun HiddenBadge(modifier: Modifier = Modifier) {
  * `true` flag and nowhere else; no role is checked (ruling 8). A picture or file that fails asks the model to re-read
  * ([CardModel.onMediaExpired]); an open viewer follows the new links. [clipboard] copies text (the website address). [openPages] opens a
  * downloaded PDF (a test replaces it).
- * Tags: `staff-card`, `card-back`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
+ * [onEdit] and [onManage] show the `card.edit` and `card.manage` buttons under Back once the card is read; the route decides
+ * who gets them (plan 37b ruling 18), this screen checks no role.
+ * Tags: `staff-card`, `card-back`, `card-edit`, `card-manage`, `card-name`, `card-hero`, `card-photo`, `card-phone`, `card-call`, `card-whatsapp`,
  * `certificate-{id}`, `card-hidden`, `card-loading`, `card-error`, `card-retry`, `card-not-found`.
  */
 @Composable
@@ -109,6 +111,8 @@ fun StaffCardScreen(
     clipboard: (String) -> Unit,
     onBack: () -> Unit,
     openPages: (File) -> PdfPages? = ::openPdfPages,
+    onEdit: (() -> Unit)? = null,
+    onManage: (() -> Unit)? = null,
 ) {
     val state by model.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -133,7 +137,11 @@ fun StaffCardScreen(
                         OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-retry"))
                     }
 
-                    is CardState.Ready -> CardBody(s.card, links, clipboard, expired) { open = it }
+                    is CardState.Ready -> {
+                        if (onEdit != null) OmniButton(str(K.CARD_EDIT), onClick = onEdit, modifier = Modifier.testTag("card-edit"))
+                        if (onManage != null) OmniButton(str(K.CARD_MANAGE), onClick = onManage, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("card-manage"))
+                        CardBody(s.card, links, clipboard, expired) { open = it }
+                    }
                 }
             }
             val ready = state as? CardState.Ready
