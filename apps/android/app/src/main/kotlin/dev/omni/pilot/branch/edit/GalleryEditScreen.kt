@@ -80,7 +80,7 @@ fun GalleryEditScreen(model: GalleryEditModel, images: RemoteImages, onDone: () 
                         OmniButton(str(K.COMMON_RETRY), onClick = { scope.launch { model.load() } }, variant = ButtonVariant.Secondary, modifier = Modifier.testTag("gallery-edit-retry"))
                     }
                 } else {
-                    Editor(model, state, reread = { scope.launch { model.load() } })
+                    Editor(model, state, reread = { scope.launch { model.onMediaExpired() } })
                 }
             }
             if (cropping != null) {

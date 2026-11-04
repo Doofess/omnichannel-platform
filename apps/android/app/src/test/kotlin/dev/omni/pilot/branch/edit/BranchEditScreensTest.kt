@@ -74,6 +74,18 @@ class BranchEditScreensTest {
         return model
     }
 
+    @Test fun `pictures that stay broken make the gallery read the branch once, not in a loop`() {
+        var n = 0
+        h.fake.on("GET", READ) { _ -> n++; answer(info().copy(gallery = info().gallery.map { it.copy(url = "https://x.test/${it.media_id}?t=$n") })) }
+        val model = kit.galleryModel()
+        rule.setOmni(Lang.he) { GalleryEditScreen(model, images, onDone = { done++ }, onBack = { back++ }) }
+        rule.waitUntil(5_000) { exists("gallery-save") }
+        rule.waitUntil(10_000) { h.fake.requestsTo("GET", READ).size >= 2 }
+        Thread.sleep(1_500)
+        rule.waitForIdle()
+        assertEquals("the pictures' reread is throttled to one", 2, h.fake.requestsTo("GET", READ).size)
+    }
+
     // The branch information ----------------------------------------------------------------------------------------
 
     @Test fun `the phone fields and the English address are left to right in Hebrew, the Hebrew address follows the screen`() {

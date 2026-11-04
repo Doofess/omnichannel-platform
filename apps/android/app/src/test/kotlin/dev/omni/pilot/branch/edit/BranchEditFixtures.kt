@@ -61,6 +61,9 @@ object BranchEditFixtures {
 class BranchKit(val h: EditHarness) {
     val saved = CopyOnWriteArrayList<BranchInfo>()
 
+    /** The clock the gallery model's expiry throttle reads (milliseconds). */
+    @Volatile var now = 1_000_000L
+
     /** A manager: `branch.hours_and_info` as the real permission matrix grants it. */
     fun manager(role: ActingRole = ActingRole.manager): ActingContext = h.acting(role, "s9", *rolePermissions(role).toTypedArray())
 
@@ -70,7 +73,7 @@ class BranchKit(val h: EditHarness) {
         BranchInfoEditModel(h.fake.api, acting, h.prep, batch(), { saved += it }, h.scope) { discardCapture(h.context, it) }
 
     fun galleryModel(acting: ActingContext = manager()) =
-        GalleryEditModel(h.fake.api, acting, h.prep, batch(), { saved += it }, h.scope) { discardCapture(h.context, it) }
+        GalleryEditModel(h.fake.api, acting, h.prep, batch(), { saved += it }, h.scope, { now }) { discardCapture(h.context, it) }
 
     /** A model that has read [info]. */
     fun loadedInfo(info: BranchInfo = BranchEditFixtures.info()): BranchInfoEditModel {

@@ -47,6 +47,17 @@ class GalleryEditModelTest {
 
     private fun sentIds(i: Int = 0) = (body(put[i])["media_ids"] as JsonArray).map { (it as JsonPrimitive).content }
 
+    @Test fun `onMediaExpired reads the branch at most once per 60 seconds and keeps the list`() = runBlocking {
+        val m = kit.loadedGallery()
+        m.onMediaExpired()
+        m.onMediaExpired()
+        assertEquals(2, h.fake.requestsTo("GET", READ).size)
+        kit.now += 61_000
+        m.onMediaExpired()
+        assertEquals(3, h.fake.requestsTo("GET", READ).size)
+        assertEquals(listOf("e1", "e2"), ids(m))
+    }
+
     // The list ------------------------------------------------------------------------------------------------------
 
     @Test fun `load lists the stored pictures in order and nothing is changed`() {

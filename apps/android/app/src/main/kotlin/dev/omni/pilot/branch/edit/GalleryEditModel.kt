@@ -11,6 +11,7 @@ import dev.omni.pilot.api.publicBranch
 import dev.omni.pilot.api.saveBranchGallery
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.branch.GALLERY_MAX
+import dev.omni.pilot.media.ExpiryThrottle
 import dev.omni.pilot.onboarding.errorRef
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
@@ -89,12 +90,20 @@ class GalleryEditModel(
     private val batch: UploadBatch,
     private val onSaved: (BranchInfo) -> Unit,
     private val scope: CoroutineScope,
+    clock: () -> Long,
     private val discardPick: (Uri) -> Unit = {},
 ) : AutoCloseable {
     private val _state = MutableStateFlow(GalleryEditState())
     val state: StateFlow<GalleryEditState> = _state.asStateFlow()
 
     private val answer = AtomicReference<BranchInfo?>(null)
+
+    private val throttle = ExpiryThrottle(clock)
+
+    /** A stored picture failed (its link probably expired): read again unless one read already happened in the last minute. */
+    suspend fun onMediaExpired() {
+        if (throttle.tryAcquire()) load()
+    }
 
     private val picker = PhotoPicker(
         state = _state,
