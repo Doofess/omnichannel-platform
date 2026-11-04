@@ -120,6 +120,29 @@ class PdfViewerTest {
     }
 
     @Test
+    fun `a tap with a small move still presses every button`() {
+        val file = tempFile()
+        var closed = 0
+        rule.setOmni(Lang.he) { PdfViewer("u1", "תעודה", { file }, { FakePages() }, { closed++ }, {}) }
+        rule.waitUntil(5_000) { shown(pageOf(1)) }
+        fun tap(tag: String) = rule.onNodeWithTag(tag).performTouchInput { down(center); moveBy(Offset(1f, 0f)); up() }
+        tap("viewer-next-page")
+        rule.waitUntil(5_000) { shown(pageOf(2)) }
+        tap("viewer-previous-page")
+        rule.waitUntil(5_000) { shown(pageOf(1)) }
+        tap("viewer-zoom-in")
+        rule.waitUntil(5_000) { shown("125%") }
+        tap("viewer-zoom-out")
+        rule.waitUntil(5_000) { shown("100%") }
+        tap("viewer-zoom-in")
+        rule.waitUntil(5_000) { shown("125%") }
+        tap("viewer-fit")
+        rule.waitUntil(5_000) { shown("100%") }
+        tap("viewer-close")
+        assertEquals(1, closed)
+    }
+
+    @Test
     fun `an open that returns null shows the unreadable text and removes the file`() {
         val file = tempFile()
         rule.setOmni(Lang.he) { PdfViewer("u1", "תעודה", { file }, { null }, {}, {}) }

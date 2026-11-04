@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,10 +82,11 @@ fun ImageViewer(
     BackHandler(onBack = onClose)
     val c = LocalOmniColors.current
     CompositionLocalProvider(LocalRemoteImages provides imagesLoader) {
-        Column(
-            Modifier.fillMaxSize().background(c.bg).padding(bottom = LocalBottomInset.current).padding(16.dp).testTag("image-viewer")
-                // The viewer covers the tab, so touches must not reach it.
-                .pointerInput(Unit) {
+        Box(Modifier.fillMaxSize().background(c.bg).padding(bottom = LocalBottomInset.current).padding(16.dp).testTag("image-viewer")) {
+            // The viewer covers the tab, so touches must not reach it. The blocker is a sibling behind the
+            // content: consuming in a parent would cancel button taps that include a move event.
+            Spacer(
+                Modifier.fillMaxSize().pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         do {
@@ -93,8 +95,8 @@ fun ImageViewer(
                         } while (event.changes.any { it.pressed })
                     }
                 },
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+            )
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val total = images.size
             if (total > 0) {
                 Text(
@@ -138,6 +140,7 @@ fun ImageViewer(
                 )
             }
             OmniButton(str(K.VIEWER_CLOSE), onClose, Modifier.testTag("viewer-close"))
+        }
         }
     }
 }
