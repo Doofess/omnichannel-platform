@@ -3,8 +3,13 @@ package dev.omni.pilot.media
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.util.Random
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.imageio.ImageIO
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -43,8 +48,10 @@ class RemoteImagesTest {
 
     private class Server(val answer: (okhttp3.Request) -> Response) {
         val requests = AtomicInteger()
+        @Volatile var lastCall: okhttp3.Call? = null
         val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
             requests.incrementAndGet()
+            lastCall = chain.call()
             answer(chain.request())
         }).build()
     }
@@ -143,6 +150,25 @@ class RemoteImagesTest {
         assertNull(RemoteImages(server.client).load("m1", "https://x/a", 512))
         assertTrue("read ${read.get()}", read.get() <= 10_485_760 + 3 * 8192)
         assertTrue(read.get() > 10_485_760)
+        // The call is cancelled before the response is closed, so the transport never drains the rest of the body.
+        assertTrue(server.lastCall!!.isCanceled())
+    }
+
+    @Test
+    fun `leaving the load cancels the request in flight`() = runBlocking {
+        val started = CountDownLatch(1)
+        val cancelled = CountDownLatch(1)
+        val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
+            started.countDown()
+            val deadline = System.nanoTime() + 3_000_000_000L
+            while (!chain.call().isCanceled() && System.nanoTime() < deadline) Thread.sleep(10)
+            if (chain.call().isCanceled()) cancelled.countDown()
+            throw java.io.IOException("stopped")
+        }).build()
+        val job = launch(Dispatchers.Default) { RemoteImages(client).load("m1", "https://x/a", 64) }
+        assertTrue(started.await(5, TimeUnit.SECONDS))
+        job.cancelAndJoin()
+        assertTrue("the request was left running", cancelled.await(1, TimeUnit.SECONDS))
     }
 
     @Test

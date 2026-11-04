@@ -6,14 +6,18 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.job
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 
 private const val MAX_SIDE = 4096
 private const val MAX_PIXELS = 16_000_000L
@@ -60,7 +64,7 @@ class RemoteImages(
     suspend fun load(mediaId: String, url: String, targetPx: Int): ImageBitmap? {
         cached(mediaId, targetPx)?.let { return it }
         val started = generation.get()
-        val entry = withContext(io) { fetch(url, targetPx) } ?: return null
+        val entry = fetch(url, targetPx) ?: return null
         // The session ended while this was on its way: the picture is returned but never kept for the next account.
         if (started == generation.get()) synchronized(cache) { if (started == generation.get()) cache.put(mediaId, entry) }
         return entry.bitmap.asImageBitmap()
@@ -75,28 +79,45 @@ class RemoteImages(
     }
 
     private suspend fun fetch(url: String, targetPx: Int): Entry? {
+        val bytes = download(url) ?: return null
+        return withContext(io) { decode(bytes, targetPx) }
+    }
+
+    /**
+     * Enqueued rather than executed so that leaving the load cancels the call, which interrupts a blocked connect or
+     * read; the body is read on the HTTP client's own thread.
+     */
+    private suspend fun download(url: String): ByteArray? = suspendCancellableCoroutine { cont ->
         val call = try {
             http.newCall(Request.Builder().url(url).build())
         } catch (_: IllegalArgumentException) {
-            return null
+            cont.resume(null)
+            return@suspendCancellableCoroutine
         }
-        val handle = kotlin.coroutines.coroutineContext.job.invokeOnCompletion { call.cancel() }
-        try {
-            val bytes = try {
-                call.execute().use { response ->
-                    if (!response.isSuccessful) return null
-                    val body = response.body
-                    if (body.contentLength() > maxBytes) return null
-                    readLimited(body.source())
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                cont.resume(null)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                val bytes = try {
+                    response.use {
+                        val body = it.body
+                        // Cancelled before the response closes, so the transport never drains what is left of the body.
+                        if (!it.isSuccessful || body.contentLength() > maxBytes) {
+                            call.cancel()
+                            null
+                        } else {
+                            readLimited(body.source()) ?: run { call.cancel(); null }
+                        }
+                    }
+                } catch (_: Exception) {
+                    null
                 }
-            } catch (_: java.io.IOException) {
-                kotlin.coroutines.coroutineContext.ensureActive()
-                return null
-            } ?: return null
-            return decode(bytes, targetPx)
-        } finally {
-            handle.dispose()
-        }
+                cont.resume(bytes)
+            }
+        })
     }
 
     /** The limit is counted while reading, whatever `Content-Length` says; null once it is passed. */
