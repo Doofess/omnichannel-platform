@@ -1,8 +1,8 @@
 package dev.omni.pilot.branch.edit
 
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.model.BranchInfo
 import dev.omni.pilot.api.model.BranchLocationBody
 import dev.omni.pilot.api.model.BranchLocationBodyLocation
@@ -41,7 +41,7 @@ data class LocationEditState(
     val busy: Boolean = false,
     /** An errorRef (an API error code or a catalog key) of the load or the write. */
     val error: String? = null,
-    /** A remove was sent and its answer is not known (a dropped connection): it goes again with the same key. */
+    /** A remove was sent and its answer is not known (a dropped connection, a 5xx): it goes again with the same key. */
     val removePending: Boolean = false,
     val done: Boolean = false,
 )
@@ -78,7 +78,7 @@ fun LocationEditState.changed(): Boolean {
         placeRef != stored?.google_place_id
 }
 
-/** Everything one write sends, fixed when it is pressed so a resend after a dropped connection sends the same body. [pin] null removes the pin. */
+/** Everything one write sends, fixed when it is pressed so a resend after a lost answer sends the same body. [pin] null removes the pin. */
 private class LocationSnapshot(val expectedVersion: Int, val pin: Pin?, val placeRef: String?)
 
 /**
@@ -226,8 +226,9 @@ class LocationEditModel(
     }
 
     private fun failed(e: Exception) {
-        // Only a dropped connection leaves the remove unanswered: it goes again with its key. Any other outcome ends the intent.
-        _state.update { it.copy(error = errorRef(e), removePending = it.removePending && e is ApiNetworkError) }
+        // An answer that may be lost (as ConfirmedWrite judges it) leaves the remove unanswered: it goes again with its key.
+        // Any other outcome ends the intent.
+        _state.update { it.copy(error = errorRef(e), removePending = it.removePending && answerMayBeLost(e)) }
     }
 
     /** After a conflict: the newer branch replaces the old one; the user's pin stays. True when the read worked. */

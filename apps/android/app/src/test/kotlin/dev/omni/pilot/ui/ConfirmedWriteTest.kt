@@ -143,6 +143,63 @@ class ConfirmedWriteTest {
         assertTrue(w.done.value)
     }
 
+    @Test fun `retry after a 5xx resends the same body and key`() {
+        // The server leaves a 5xx unpinned: a write that committed before it failed (a link it could not sign) answers
+        // again under the same key, so the retry reads the result instead of meeting its own write as a refusal.
+        val w = write()
+        failWith = ApiProblem(503, "TEMPORARILY_UNAVAILABLE")
+        w.submit()
+        settle()
+        assertTrue(errors.single() is ApiProblem)
+        assertFalse(w.done.value)
+        failWith = null
+        next = "v2"
+        w.submit()
+        settle()
+        assertEquals(listOf("v1" to "k0", "v1" to "k0"), sent)
+        assertTrue(w.done.value)
+    }
+
+    @Test fun `retry after OPERATION_IN_PROGRESS resends the same body and key`() {
+        val w = write()
+        failWith = ApiProblem(409, "OPERATION_IN_PROGRESS")
+        w.submit()
+        settle()
+        assertFalse(w.done.value)
+        failWith = null
+        next = "v2"
+        w.submit()
+        settle()
+        assertEquals(listOf("v1" to "k0", "v1" to "k0"), sent)
+        assertTrue(w.done.value)
+    }
+
+    @Test fun `CODE_UNAVAILABLE renews the key like a refusal`() {
+        val w = write()
+        failWith = ApiProblem(503, "CODE_UNAVAILABLE")
+        w.submit()
+        settle()
+        failWith = null
+        next = "v2"
+        w.submit()
+        settle()
+        assertEquals(listOf("v1" to "k0", "v2" to "k1"), sent)
+    }
+
+    @Test fun `an edit after a 5xx sends the new body with a new key`() {
+        val w = write()
+        failWith = ApiProblem(500, "INTERNAL")
+        w.submit()
+        settle()
+        next = "v2"
+        w.inputsChanged()
+        failWith = null
+        w.submit()
+        settle()
+        assertEquals(listOf("v1", "v2"), sent.map { it.first })
+        assertNotEquals(sent[0].second, sent[1].second)
+    }
+
     @Test fun `changed inputs renew the key`() {
         val w = write()
         failWith = network()

@@ -1,7 +1,7 @@
 package dev.omni.pilot.ui
 
-import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.newIdempotencyKey
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -25,8 +25,8 @@ class PageNotReloaded : Exception("the page was not read again")
  *   confirmation, and keeps the body and its key for the press that follows).
  * - [send] makes the request with the idempotency key and throws what the client throws.
  * - [onSuccess] gets the body that was sent (the held one on a retry): announce it, show the note.
- * - [onError] gets every failure that is not a success: a refusal, a dropped connection, a `VERSION_CONFLICT`, and
- *   [PageNotReloaded]. The window shows `errorRef(e)`.
+ * - [onError] gets every failure that is not a success: a refusal, a dropped connection, a 5xx, a `VERSION_CONFLICT`,
+ *   and [PageNotReloaded]. The window shows `errorRef(e)`.
  * - [reload] reads the page again and returns true only when fresh data arrived. It runs after a `VERSION_CONFLICT`, and
  *   again on a press while the write is still blocked.
  * - [onBusy] mirrors [busy] into a window's own state: true is called before the press returns, false after the outcome was
@@ -35,8 +35,10 @@ class PageNotReloaded : Exception("the page was not read again")
  * The rules, tested in `ConfirmedWriteTest`:
  * - A press claims [busy] with a compare-and-set before anything starts, so a second press in the same frame finds it taken
  *   and does nothing. The key and the body are taken together in that same step, before the coroutine launches.
- * - After a dropped connection the next press resends that same body with that same key, whatever it would build now.
- *   [inputsChanged] makes a new intent; an answer from the server (success, a refusal, a conflict) does too.
+ * - After an answer that may be lost (`answerMayBeLost`: a dropped connection, a 5xx other than `CODE_UNAVAILABLE`,
+ *   `OPERATION_IN_PROGRESS`) the next press resends that same body with that same key, whatever it would build now; the
+ *   server leaves those unpinned and answers a write that finished again under the key. [inputsChanged] makes a new
+ *   intent; a decided answer from the server (success, a refusal, a conflict) does too.
  * - After a conflict the write is blocked until [reload] returns true. A press while blocked sends nothing; it reads the page
  *   again and, if that fails, reports [PageNotReloaded].
  * - Every piece of mutable state is a compare-and-set `StateFlow` or an atomic, because the write runs on [scope] (the app
@@ -53,7 +55,7 @@ class ConfirmedWrite<B : Any>(
     private val newKey: () -> String = ::newIdempotencyKey,
     private val allowHeld: (body: B) -> Boolean = { true },
 ) {
-    /** [body] is held only after a dropped connection; [key] belongs to it. */
+    /** [body] is held only after an answer that may be lost; [key] belongs to it. */
     private class Intent<B>(val key: String, val body: B?)
 
     /** What one press does: send [body] (null: only read the page again) under [start]'s key. */
@@ -109,12 +111,14 @@ class ConfirmedWrite<B : Any>(
                 send(body, start.key)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: this body and key go again and it answers once. An edit since wins.
-                intent.compareAndSet(start, Intent(start.key, body))
-                onError(e)
-                return false
             } catch (e: Exception) {
+                if (answerMayBeLost(e)) {
+                    // The answer may be lost (no answer, a 5xx, still running): this body and key go again and the
+                    // server answers once, a write that finished included. An edit since wins.
+                    intent.compareAndSet(start, Intent(start.key, body))
+                    onError(e)
+                    return false
+                }
                 intent.compareAndSet(start, Intent(newKey(), null))
                 if (e is ApiProblem && e.code == VERSION_CONFLICT) blocked.set(true)
                 onError(e)
