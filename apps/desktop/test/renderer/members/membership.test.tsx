@@ -200,10 +200,17 @@ describe('membership expiry', () => {
     await typeInto(field(d, 'Valid until'), '2026-11-04');
     await press(d, 'Confirm');
     expect(calls(call, 'setMembershipExpiry')).toHaveLength(0);
+    expect(d.textContent).toContain('Choose today or a later date.');
     await typeInto(field(d, 'Valid until'), '2026-11-05');
     await press(d, 'Confirm');
     await flush();
     expect(calls(call, 'setMembershipExpiry')[0]![3]).toMatchObject({ expires_on: '2026-11-05' });
+  });
+
+  it('a current expiry that has passed opens on today plus one month', async () => {
+    const { host } = mount('manager', { membership_expires_on: '2026-10-01' }, { setMembershipExpiry: () => member({ id: 'M1' }) });
+    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    expect(field(d, 'Valid until').value).toBe('2026-12-05');
   });
 
   it('no expiry sends expires_on null', async () => {

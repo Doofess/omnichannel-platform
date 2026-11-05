@@ -335,6 +335,7 @@ export const en = {
   'memberAdmin.expiry': 'Membership expiry',
   'memberAdmin.expiryTitle': 'Membership expiry of {name}',
   'memberAdmin.expiryHint': 'The membership is valid through the end of this day.',
+  'memberAdmin.expiryPast': 'Choose today or a later date.',
   'memberAdmin.fixClientNumber': 'Correct client number',
   'memberAdmin.fixClientNumberTitle': 'Correct the client number of {name}',
   'memberAdmin.newClientNumber': 'New client number',

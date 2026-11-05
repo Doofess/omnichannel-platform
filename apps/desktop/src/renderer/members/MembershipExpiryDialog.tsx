@@ -26,7 +26,11 @@ function ExpiryForm({ branchId, role, member, onConflict, onDone, onClose }: Omi
   const { t } = useLocale();
   const failureText = useFailureText();
   const today = todayLocal().toString();
-  const [date, setDate] = useState(() => member.membership_expires_on ?? Temporal.PlainDate.from(today).add({ months: 1 }, { overflow: 'constrain' }).toString());
+  // The current expiry when it is still ahead; otherwise (none, or already passed) today plus one month.
+  const [date, setDate] = useState(() => {
+    const current = member.membership_expires_on;
+    return current && current >= today ? current : Temporal.PlainDate.from(today).add({ months: 1 }, { overflow: 'constrain' }).toString();
+  });
   const [none, setNone] = useState(false);
   const [dateError, setDateError] = useState(false);
   const [reason, setReason] = useState('');
@@ -84,7 +88,7 @@ function ExpiryForm({ branchId, role, member, onConflict, onDone, onClose }: Omi
           value={date}
           noExpiry={none}
           min={today}
-          error={dateError ? t('packages.expiry') : undefined}
+          error={dateError ? t('memberAdmin.expiryPast') : undefined}
           onChange={(v) => {
             setDate(v.value);
             setNone(v.noExpiry);

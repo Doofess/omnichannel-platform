@@ -383,6 +383,7 @@ export const he: Record<StringKey, HeEntry> = {
   'memberAdmin.expiry': 'תוקף המנוי',
   'memberAdmin.expiryTitle': 'תוקף המנוי של {name}',
   'memberAdmin.expiryHint': 'המנוי בתוקף עד סוף היום הזה.',
+  'memberAdmin.expiryPast': 'צריך לבחור את היום או תאריך מאוחר יותר.',
   'memberAdmin.fixClientNumber': 'תיקון מספר לקוח',
   'memberAdmin.fixClientNumberTitle': 'תיקון מספר הלקוח של {name}',
   'memberAdmin.newClientNumber': 'מספר לקוח חדש',
