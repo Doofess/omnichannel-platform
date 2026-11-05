@@ -106,6 +106,22 @@
   color: var(--muted);
   font-size: 0.85em;
 }
+.mp-badge {
+  padding: 0.1em var(--space-s);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mp-badge-active {
+  color: var(--success);
+  background: color-mix(in oklch, var(--success), transparent 90%);
+}
+.mp-badge-inactive {
+  color: var(--danger);
+  background: color-mix(in oklch, var(--danger), transparent 90%);
+}
 .ml-meta {
   grid-column: 2;
   justify-self: end;

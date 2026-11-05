@@ -102,8 +102,20 @@ class MemberPageScreenTest {
 
     @Test fun `inactive shows the inactive word and no book button`() {
         show(member = MemberPageFixtures.json(active = false))
-        rule.onNodeWithTag("member-inactive").assertTextEquals(hebrew(K.APPOINTMENTS_MEMBER_INACTIVE))
+        rule.onNodeWithTag("member-inactive").assertTextEquals(hebrew(K.MEMBER_BADGE_INACTIVE))
+        assertFalse(exists("member-active"))
         assertFalse(exists("member-book"))
+    }
+
+    @Test fun `an active member shows the active badge and no inactive one`() {
+        show(member = MemberPageFixtures.json(active = true))
+        rule.onNodeWithTag("member-active").assertTextEquals(hebrew(K.MEMBER_BADGE_ACTIVE))
+        assertFalse(exists("member-inactive"))
+    }
+
+    @Test fun `a feminine member's inactive badge reads the feminine form`() {
+        show(member = MemberPageFixtures.json(active = false, form = "feminine"))
+        rule.onNodeWithTag("member-inactive").assertTextEquals("לא פעילה")
     }
 
     @Test fun `the expiry reads as words`() {
