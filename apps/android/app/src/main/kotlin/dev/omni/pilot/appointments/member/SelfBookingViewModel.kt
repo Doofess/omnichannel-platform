@@ -1,10 +1,10 @@
 package dev.omni.pilot.appointments.member
 
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.AvailabilityQuery
 import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.appointmentTypes
 import dev.omni.pilot.api.availability
 import dev.omni.pilot.api.book
@@ -214,6 +214,7 @@ class SelfBookingViewModel(
     }
 
     fun choose(s: OfferedStart) {
+        key = null // a kept key belongs to the body it first went with
         _state.update { it.copy(chosen = s) }
     }
 
@@ -229,8 +230,9 @@ class SelfBookingViewModel(
     }
 
     /**
-     * Books the chosen time. A second press while the first is out does nothing. After a dropped connection the same key
-     * goes again (the server answers once); after any answer from the server a new one does.
+     * Books the chosen time. A second press while the first is out does nothing. When the answer may have been lost
+     * ([answerMayBeLost]: a dropped connection, a 5xx or OPERATION_IN_PROGRESS) the same key goes again, the window stays open
+     * and the server answers once; after any other answer a new key does.
      */
     suspend fun confirm() {
         if (!mutex.tryLock()) return
@@ -256,9 +258,11 @@ class SelfBookingViewModel(
                     AppointmentChanges.changed(booked.id)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: ApiNetworkError) {
-                    _state.update { it.copy(error = errorRef(e)) }
                 } catch (e: Exception) {
+                    if (answerMayBeLost(e)) {
+                        _state.update { it.copy(error = errorRef(e)) }
+                        return@withContext
+                    }
                     key = newKey()
                     val code = (e as? ApiProblem)?.code
                     reload = code in TIME_GONE

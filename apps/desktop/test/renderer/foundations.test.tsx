@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localDate } from '@omni/client-core';
 import { Providers } from '../../src/renderer/app/Providers';
-import { failureOf } from '../../src/renderer/app/failure';
+import { answerMayBeLost, failureOf } from '../../src/renderer/app/failure';
 import { useActingRole } from '../../src/renderer/app/actingRole';
 import { useSubmit } from '../../src/renderer/app/useSubmit';
 import { useCalendar } from '../../src/renderer/calendar/useCalendar';
@@ -70,13 +70,53 @@ describe('useSubmit', () => {
     expect(s.current.pending).toBe(false);
   });
 
-  it('retry of the same body after network reuses the key; after a problem a new key', async () => {
+  it('retry of the same body after network reuses the key; after a decided problem (409) a new key', async () => {
     const { keys, send } = queued([network(), problem('VERSION_CONFLICT'), ok('x')]);
     const s = mountSubmit(send);
     for (let i = 0; i < 3; i += 1) await act(async () => void (await s.current.submit({ a: 1 })));
     expect(keys[0]).toBeTruthy();
     expect(keys[1]).toBe(keys[0]);
     expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it.each([
+    ['a 502', problem('BAD_GATEWAY', { status: 502 })],
+    ['a 500', problem('INTERNAL', { status: 500 })],
+    ['OPERATION_IN_PROGRESS', problem('OPERATION_IN_PROGRESS')],
+  ])('retry of the same body after %s reuses the key', async (_name, lost) => {
+    const { keys, send } = queued([lost, ok('x')]);
+    const s = mountSubmit(send);
+    for (let i = 0; i < 2; i += 1) await act(async () => void (await s.current.submit({ a: 1 })));
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it.each([
+    ['a 409 VERSION_CONFLICT', problem('VERSION_CONFLICT')],
+    ['a 503 CODE_UNAVAILABLE', problem('CODE_UNAVAILABLE', { status: 503 })],
+  ])('retry of the same body after %s gets a new key', async (_name, decided) => {
+    const { keys, send } = queued([decided, ok('x')]);
+    const s = mountSubmit(send);
+    for (let i = 0; i < 2; i += 1) await act(async () => void (await s.current.submit({ a: 1 })));
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('a different body after a 502 gets a new key', async () => {
+    const { keys, send } = queued([problem('BAD_GATEWAY', { status: 502 }), ok('x')]);
+    const s = mountSubmit(send);
+    await act(async () => void (await s.current.submit({ a: 1 })));
+    await act(async () => void (await s.current.submit({ a: 2 })));
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it('answerMayBeLost is true for a dropped connection, a 5xx and OPERATION_IN_PROGRESS, not for CODE_UNAVAILABLE or other answers', () => {
+    expect(answerMayBeLost(network())).toBe(true);
+    expect(answerMayBeLost(problem('X', { status: 504 }))).toBe(true);
+    expect(answerMayBeLost(problem('OPERATION_IN_PROGRESS'))).toBe(true);
+    expect(answerMayBeLost(problem('CODE_UNAVAILABLE', { status: 503 }))).toBe(false);
+    expect(answerMayBeLost(problem('VERSION_CONFLICT'))).toBe(false);
+    expect(answerMayBeLost(ok(1))).toBe(false);
+    expect(answerMayBeLost({ ok: false, auth: 'x' })).toBe(false);
   });
 
   it('a different body after network gets a new key', async () => {

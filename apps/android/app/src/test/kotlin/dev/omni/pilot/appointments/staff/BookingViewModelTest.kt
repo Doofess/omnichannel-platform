@@ -332,6 +332,67 @@ class BookingViewModelTest {
         assertEquals("a9", vm.state.value.done?.id)
     }
 
+    @Test fun `after a 500 the same key goes again, the window stays open and nothing is read again`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(500, "INTERNAL"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        val asked = fake.requestsTo("GET", availability).size
+        vm.confirm()
+        val s = vm.state.value
+        assertEquals("INTERNAL", s.error)
+        assertEquals("the window stays open for the retry", ConfirmStep.Summary, s.confirm)
+        assertNotNull("the chosen time stays", s.chosen)
+        assertEquals(asked, fake.requestsTo("GET", availability).size)
+        vm.confirm()
+        val keys = postKeys()
+        assertEquals(2, keys.size)
+        assertEquals(keys[0], keys[1])
+        assertEquals("a9", vm.state.value.done?.id)
+    }
+
+    @Test fun `after OPERATION_IN_PROGRESS the same key goes again`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "OPERATION_IN_PROGRESS"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertEquals(ConfirmStep.Summary, vm.state.value.confirm)
+        vm.confirm()
+        val keys = postKeys()
+        assertEquals(2, keys.size)
+        assertEquals(keys[0], keys[1])
+    }
+
+    @Test fun `a 500 on the overlap resend keeps the key and the token`() = runBlocking {
+        program()
+        fake.on(
+            "POST", book,
+            Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", overlapExtra),
+            Answer.problem(502, "BAD_GATEWAY"),
+            Answer.ok(MemberFixtures.appointment("a9", mon9)),
+        )
+        val vm = ready(vm())
+        vm.confirm()
+        vm.confirmOverlap()
+        assertTrue("the window stays for the retry", vm.state.value.confirm is ConfirmStep.Overlap)
+        vm.confirmOverlap()
+        val keys = postKeys()
+        assertNotEquals(keys[0], keys[1])
+        assertEquals(keys[1], keys[2])
+        assertTrue("tok-1" in fake.requestsTo("POST", book)[2].body)
+    }
+
+    @Test fun `a refusal from the server makes the next try a new key`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "CONSULTANT_REQUIRED"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertEquals(ConfirmStep.Summary, vm.state.value.confirm)
+        vm.confirm()
+        val keys = postKeys()
+        assertEquals(2, keys.size)
+        assertNotEquals(keys[0], keys[1])
+    }
+
     @Test fun `a double tap books once`() = runBlocking {
         program()
         val entered = CountDownLatch(1)

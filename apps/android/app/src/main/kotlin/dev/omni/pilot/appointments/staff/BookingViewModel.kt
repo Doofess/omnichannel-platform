@@ -2,10 +2,10 @@ package dev.omni.pilot.appointments.staff
 
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.AvailabilityQuery
 import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.appointmentTypes
 import dev.omni.pilot.api.availability
 import dev.omni.pilot.api.book
@@ -165,8 +165,8 @@ internal fun fundingRef(code: String, counselling: Boolean): String = when {
  * may turn into an overlap or other-consultant window. Actions are suspend; each returns when its loads are done.
  *
  * One write is one user intent: its key is made when the confirm window opens and reused for every retry (a dropped
- * connection, a double tap). Any answer from the server ends the intent, so the next send (the overlap token, the other
- * consultant flag) is a new one.
+ * connection, a 5xx, OPERATION_IN_PROGRESS, a double tap; see [answerMayBeLost]). Any other answer from the server ends
+ * the intent, so the next send (the overlap token, the other consultant flag) is a new one.
  */
 class BookingViewModel(
     private val api: ApiClient,
@@ -532,10 +532,13 @@ class BookingViewModel(
                     AppointmentChanges.changed(booked.id)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: ApiNetworkError) {
-                    // The server may not have heard: the same key goes again and it answers once.
-                    _state.update { it.copy(error = errorRef(e)) }
                 } catch (e: Exception) {
+                    if (answerMayBeLost(e)) {
+                        // The server may have done it without our hearing: the same key goes again and it answers once. The
+                        // window stays open (a new press through openConfirm would mint a new key) and nothing is read again.
+                        _state.update { it.copy(error = errorRef(e)) }
+                        return@withContext
+                    }
                     key = newKey()
                     reload = answered(e)
                 }

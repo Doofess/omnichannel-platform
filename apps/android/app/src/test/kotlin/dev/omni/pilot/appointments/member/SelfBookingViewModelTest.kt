@@ -137,15 +137,56 @@ class SelfBookingViewModelTest {
         assertEquals("a9", vm.state.value.done?.id)
     }
 
-    @Test fun `an answer from the server makes the next try a new booking with a new key`() = runBlocking {
+    @Test fun `after a 500 the same key goes again and the window stays open`() = runBlocking {
         program()
         fake.on("POST", book, Answer.problem(500, "INTERNAL"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
         val vm = ready(vm())
         vm.confirm()
+        assertEquals("INTERNAL", vm.state.value.error)
+        assertTrue("the window stays open for the retry", vm.state.value.confirmOpen)
+        assertEquals("no times are read again", 1, fake.requestsTo("GET", availability).size)
+        vm.confirm()
+        val keys = postKeys()
+        assertEquals(2, keys.size)
+        assertEquals(keys[0], keys[1])
+        assertEquals("a9", vm.state.value.done?.id)
+    }
+
+    @Test fun `after OPERATION_IN_PROGRESS the same key goes again`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "OPERATION_IN_PROGRESS"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertTrue(vm.state.value.confirmOpen)
+        assertNotNull(vm.state.value.chosen)
+        vm.confirm()
+        val keys = postKeys()
+        assertEquals(2, keys.size)
+        assertEquals(keys[0], keys[1])
+    }
+
+    @Test fun `a refusal from the server makes the next try a new booking with a new key`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(409, "MEMBER_OVERLAP"), Answer.ok(MemberFixtures.appointment("a9", mon9)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertTrue("an overlap shows inside the open window", vm.state.value.confirmOpen)
         vm.confirm()
         val keys = postKeys()
         assertEquals(2, keys.size)
         assertNotEquals(keys[0], keys[1])
+    }
+
+    @Test fun `a changed choice under a kept key is a new booking with a new key`() = runBlocking {
+        program()
+        fake.on("POST", book, Answer.problem(500, "INTERNAL"), Answer.ok(MemberFixtures.appointment("a9", mon10)))
+        val vm = ready(vm())
+        vm.confirm()
+        vm.choose(vm.state.value.starts.getValue(LocalDate.of(2026, 11, 2)).last())
+        vm.confirm()
+        val keys = postKeys()
+        assertNotEquals(keys[0], keys[1])
+        assertTrue("""starts_at":"$mon10""" in fake.requestsTo("POST", book)[1].body)
     }
 
     @Test fun `a changed choice is a new booking with a new key`() = runBlocking {
