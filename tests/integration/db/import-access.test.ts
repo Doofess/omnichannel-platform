@@ -5,7 +5,9 @@ import { type ApiContext, asApi, expectRule, expectSqlState, owner } from './sup
 import {
   type Actor,
   type Branch,
+  assignTrainer,
   managerActor,
+  nextClientNumber,
   operatorActor,
   randomPhone,
   registerPhone,
@@ -639,5 +641,79 @@ describe('app.import_recheck', () => {
     const a = await approvedImportBatch();
     await change(a);
     await expectRule(recheck(a), 'IMPORT_STALE');
+  });
+});
+
+describe('staff arms refuse import provenance', () => {
+  it('a_staff_session_cannot_insert_a_package_that_claims_the_import_source', async () => {
+    const a = await approvedImportBatch();
+    const manager = await managerActor(a.b);
+    const { memberId } = await seedMember(a.b);
+    const insert = (tx: postgres.TransactionSql, source: string, rowId: string | null) => tx`
+      insert into app.workout_packages
+        (organization_id, branch_id, member_id, count, used, source, entered_by_staff_id, import_row_id)
+      values (${a.b.orgId}, ${a.b.branchId}, ${memberId}, 5, 0, ${source},
+              ${source === 'import' ? null : a.approver}, ${rowId})`;
+    // control: the ordinary staff entry still works
+    await rolledBack(ctxOf(a.b, manager), null, (tx) => insert(tx, 'consultant_entry', null));
+    await expectSqlState(rolledBack(ctxOf(a.b, manager), null, (tx) => insert(tx, 'import', a.rowId)), '42501');
+    // the import_row_id alone is refused too (the source CHECK would also reject this pairing)
+    await expectSqlState(
+      rolledBack(ctxOf(a.b, manager), null, (tx) => insert(tx, 'consultant_entry', a.rowId)),
+      '42501',
+    );
+  });
+
+  it('a_staff_session_cannot_insert_a_member_record_that_names_an_import_row', async () => {
+    const a = await approvedImportBatch();
+    const manager = await managerActor(a.b);
+    const insert = (tx: postgres.TransactionSql, customerId: string, rowId: string | null) => tx`
+      insert into app.member_records
+        (id, organization_id, branch_id, customer_id, phone_e164, active, workout_history_state, import_row_id)
+      values (${randomUUID()}, ${a.b.orgId}, ${a.b.branchId}, ${customerId}, ${randomPhone()}, false, 'unknown', ${rowId})`;
+    const customer = async () => {
+      const id = randomUUID();
+      await owner.begin(async (tx) => {
+        await tx`insert into app.customers (id, organization_id, display_name)
+                 values (${id}, ${a.b.orgId}, ${'member-' + id})`;
+        await tx`insert into app.customer_numbers (organization_id, customer_id, client_number)
+                 values (${a.b.orgId}, ${id}, ${nextClientNumber()})`;
+      });
+      return id;
+    };
+    // control: an inactive staff-made record without provenance is allowed
+    await rolledBack(ctxOf(a.b, manager), null, async (tx) => void (await insert(tx, await customer(), null)));
+    await expectSqlState(
+      rolledBack(ctxOf(a.b, manager), null, async (tx) => void (await insert(tx, await customer(), a.rowId))),
+      '42501',
+    );
+  });
+
+  it('a_staff_session_cannot_re_point_an_imported_couple_at_another_batch', async () => {
+    const a = await approvedImportBatch();
+    const otherBatch = await seedImportBatch(a.b);
+    const x = await seedMember(a.b);
+    const y = await seedMember(a.b);
+    const trainer = await seedProvider(a.b, 'trainer');
+    await assignTrainer(a.b, x.memberId, trainer.staffId);
+    await assignTrainer(a.b, y.memberId, trainer.staffId);
+    const [memberA, memberB] = x.memberId < y.memberId ? [x.memberId, y.memberId] : [y.memberId, x.memberId];
+    const coupleId = randomUUID();
+    await owner.begin(async (tx) => {
+      await tx`
+        insert into app.couples (id, organization_id, branch_id, member_a, member_b, import_batch_id)
+        values (${coupleId}, ${a.b.orgId}, ${a.b.branchId}, ${memberA}, ${memberB}, ${a.batchId})`;
+      await tx`
+        update app.member_records set couple_id = ${coupleId}
+        where organization_id = ${a.b.orgId} and branch_id = ${a.b.branchId} and id in (${memberA}, ${memberB})`;
+    });
+    const manager = await managerActor(a.b);
+    await expectRule(
+      rolledBack(ctxOf(a.b, manager), null, (tx) => tx`
+        update app.couples set import_batch_id = ${otherBatch} where id = ${coupleId}`),
+      'FORBIDDEN',
+    );
+    const [row] = await owner`select import_batch_id from app.couples where id = ${coupleId}`;
+    expect(row?.['import_batch_id']).toBe(a.batchId);
   });
 });
