@@ -42,6 +42,7 @@ export function MemberPane({
   onOpenMember,
   onOpenAppointment,
   onMember,
+  onWrite,
 }: {
   branchId: string;
   role: StaffRole;
@@ -63,6 +64,8 @@ export function MemberPane({
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
   /** Every read of the member (first read and each reload after a write) is reported, so the list beside it can follow. */
   onMember?: ((member: Member) => void) | undefined;
+  /** Called after a membership write (activity, expiry, client number); the list beside the page reads again. */
+  onWrite?: (() => void) | undefined;
 }) {
   const { t, tAbout, lang } = useLocale();
   const dates = useDateText();

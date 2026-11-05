@@ -55,7 +55,7 @@ describe('members section', () => {
   it('other roles have no All switch and list everyone', async () => {
     const { host, call } = mount('manager');
     await flush();
-    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(host.querySelector('.ml-all:not(.ml-inactive) input')).toBeNull();
     expect(calls(call, 'members')[0]).toEqual(['members', 'b1', 'manager', {}]);
   });
 
@@ -245,5 +245,43 @@ describe('detail pane links to the member page', () => {
     expect(open).toHaveBeenCalledWith('M1');
     await click(buttonByText(host, 'Partner P'));
     expect(open).toHaveBeenLastCalledWith('M7');
+  });
+});
+
+describe('member administration in the list', () => {
+  it('the inactive switch shows only with setsActivity and sends active: false', async () => {
+    const trainer = mount('trainer');
+    await flush();
+    expect(trainer.host.querySelector('[data-testid="members-inactive"]')).toBeNull();
+    cleanup();
+    const { host, call } = mount('manager');
+    await flush();
+    await click(must(host.querySelector('[data-testid="members-inactive"]'), 'inactive switch'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { active: false }]);
+    await click(host.querySelector('[data-testid="members-inactive"]'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', {}]);
+  });
+
+  it('the list reads again after a registration', async () => {
+    const registered = member({ id: 'M9', display_name: 'New Person', phone_e164: '+972521234567', active: false, version: 1 });
+    let n = 0;
+    const { host, call } = mount('receptionist', {
+      members: () => ({ data: ++n > 1 ? [dana, registered] : [dana], next_cursor: null }),
+      registerMember: () => registered,
+      member: () => registered,
+    });
+    await flush();
+    await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
+    await typeInto(host.querySelector('[data-testid="register-name"]'), 'New Person');
+    await typeInto(host.querySelector('[data-testid="register-phone"]'), '0521234567');
+    await typeInto(host.querySelector('[data-testid="register-client"]'), '12345');
+    await click(host.querySelector('[data-testid="register-continue"]'));
+    await click(host.querySelector('[data-testid="register-confirm"]'));
+    await flush();
+    await flush();
+    expect(calls(call, 'members').length).toBe(2);
+    expect(option(host, 'New Person')).toBeTruthy();
   });
 });

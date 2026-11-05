@@ -1,0 +1,196 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Member } from '@omni/api-contract';
+import { Providers } from '../../../src/renderer/app/Providers';
+import { RegisterMemberDialog } from '../../../src/renderer/members/RegisterMemberDialog';
+import { en, member, must } from '../appointments/bookFixtures';
+import { installApi, type Handler } from '../calendar/fakeApi';
+import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
+
+beforeEach(() => {
+  setNavigatorLanguage('en-US');
+  stubMatchMedia(() => false);
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const fresh = member({ id: 'M9', display_name: 'Dana Levi', phone_e164: '+972521234567', active: false, version: 1 });
+const active = member({ id: 'M9', display_name: 'Dana Levi', phone_e164: '+972521234567', active: true, version: 2 });
+const problem = (code: string, status = 409) => ({ ok: false, problem: { status, code, fieldErrors: [] } });
+const BODY = { display_name: 'Dana Levi', phone_e164: '+972521234567', client_number: '12345' };
+
+function mount(role: 'manager' | 'receptionist' | 'trainer', handlers: Record<string, Handler> = {}) {
+  const onRegistered = vi.fn();
+  const onClose = vi.fn();
+  const call = installApi({ registerMember: () => fresh, member: () => fresh, ...handlers });
+  const host = render(
+    <Providers me={en}>
+      <RegisterMemberDialog open branchId="b1" role={role} mayActivate={role === 'manager'} onRegistered={onRegistered} onClose={onClose} />
+    </Providers>,
+  );
+  return { host, call, onRegistered, onClose };
+}
+const calls = (call: ReturnType<typeof vi.fn>, method: string) => call.mock.calls.filter((c) => c[0] === method);
+const id = (host: ParentNode, tid: string) => host.querySelector<HTMLElement>(`[data-testid="${tid}"]`);
+async function fill(host: HTMLElement, over: { name?: string; phone?: string; client?: string } = {}) {
+  await typeInto(id(host, 'register-name'), over.name ?? ' Dana Levi ');
+  await typeInto(id(host, 'register-phone'), over.phone ?? '052-123-4567');
+  await typeInto(id(host, 'register-client'), over.client ?? '12345');
+}
+async function toConfirm(host: HTMLElement) {
+  await fill(host);
+  await click(id(host, 'register-continue'));
+}
+const confirm = (host: HTMLElement) => click(id(host, 'register-confirm'));
+const text = (host: HTMLElement) => host.textContent ?? '';
+
+describe('RegisterMemberDialog', () => {
+  it('continue with a blank name, an unreadable phone or a three-digit client number marks the fields and stays on the form', async () => {
+    const { host } = mount('manager');
+    await typeInto(id(host, 'register-client'), '123');
+    await typeInto(id(host, 'register-phone'), 'abc');
+    await click(id(host, 'register-continue'));
+    expect(id(host, 'register-confirm')).toBeNull();
+    expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(3);
+  });
+
+  it('confirm sends the trimmed name, the E164 phone and the client number, and one call goes without activate now', async () => {
+    const { host, call, onRegistered } = mount('manager');
+    await toConfirm(host);
+    expect(text(host)).toContain('client number 12345');
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+    expect(calls(call, 'registerMember')[0]!.slice(0, 4)).toEqual(['registerMember', 'b1', BODY, 'manager']);
+    expect(calls(call, 'setMemberActivity')).toHaveLength(0);
+    expect(onRegistered).toHaveBeenCalledWith(fresh);
+  });
+
+  it('the chosen form of address goes with the body', async () => {
+    const { host, call } = mount('manager');
+    await fill(host);
+    await click(host.querySelector('[data-form="feminine"]'));
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')[0]![2]).toEqual({ ...BODY, form_of_address: 'feminine' });
+  });
+
+  it('activate now sends register, then activity with the answered version and the fixed reason', async () => {
+    const { host, call, onRegistered } = mount('manager', { setMemberActivity: () => active, member: () => active });
+    await fill(host);
+    expect((id(host, 'register-activate') as HTMLInputElement).checked).toBe(false);
+    await click(id(host, 'register-activate'));
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+    const act = calls(call, 'setMemberActivity');
+    expect(act).toHaveLength(1);
+    expect(act[0]!.slice(0, 4)).toEqual(['setMemberActivity', 'b1', 'M9', { active: true, expected_version: 1, reason: 'Activated at registration' }]);
+    expect(onRegistered).toHaveBeenCalledWith(active);
+  });
+
+  it('a refused activation shows activationFailed, and open member calls onRegistered', async () => {
+    const { host, call, onRegistered } = mount('manager', { setMemberActivity: () => problem('FORBIDDEN', 403) });
+    await fill(host);
+    await click(id(host, 'register-activate'));
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(text(host)).toContain('The registration is saved, but the membership is not active.');
+    expect(onRegistered).not.toHaveBeenCalled();
+    await click(id(host, 'register-open-member'));
+    await flush();
+    expect(onRegistered).toHaveBeenCalledTimes(1);
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+  });
+
+  it('a conflict on activation re-reads the member and the retry sends the new version', async () => {
+    let n = 0;
+    const { host, call } = mount('manager', {
+      setMemberActivity: () => (++n === 1 ? problem('VERSION_CONFLICT') : { ...active }),
+      member: () => ({ ...fresh, version: 4 }) as Member,
+    });
+    await fill(host);
+    await click(id(host, 'register-activate'));
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'member')).toHaveLength(1);
+    await click(id(host, 'register-retry'));
+    await flush();
+    const act = calls(call, 'setMemberActivity');
+    expect(act.map((c) => (c[3] as { expected_version: number }).expected_version)).toEqual([1, 4]);
+    expect((act[0]![5] as { idempotencyKey: string }).idempotencyKey).not.toBe((act[1]![5] as { idempotencyKey: string }).idempotencyKey);
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+  });
+
+  it('PHONE_ALREADY_REGISTERED goes back with the error; open existing lists by the normalised phone and opens the hit', async () => {
+    const { host, call, onRegistered } = mount('manager', {
+      registerMember: () => problem('PHONE_ALREADY_REGISTERED'),
+      members: () => ({ data: [fresh], next_cursor: null }),
+    });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(id(host, 'register-confirm')).toBeNull();
+    await click(id(host, 'register-open-existing'));
+    await flush();
+    expect(calls(call, 'members')[0]).toEqual(['members', 'b1', 'manager', { phone_e164: '+972521234567' }]);
+    expect(onRegistered).toHaveBeenCalledWith(fresh);
+  });
+
+  it('open existing with no hit shows existingNotFound', async () => {
+    const { host, onRegistered } = mount('trainer', {
+      registerMember: () => problem('PHONE_ALREADY_REGISTERED'),
+      members: () => ({ data: [], next_cursor: null }),
+    });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    await click(id(host, 'register-open-existing'));
+    await flush();
+    expect(text(host)).toContain('We could not find that member in this branch.');
+    expect(onRegistered).not.toHaveBeenCalled();
+  });
+
+  it('a taken client number goes back to the form and marks the client number', async () => {
+    const { host } = mount('manager', { registerMember: () => problem('CLIENT_NUMBER_TAKEN') });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(id(host, 'register-client')!.getAttribute('aria-invalid')).toBe('true');
+    expect(id(host, 'register-phone')!.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  it('two presses send one call', async () => {
+    let release: (m: Member) => void = () => {};
+    const { host, call } = mount('manager', { registerMember: () => new Promise<Member>((r) => (release = r)) });
+    await toConfirm(host);
+    const button = must(id(host, 'register-confirm'), 'confirm');
+    await click(button);
+    await click(button);
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+    release(fresh);
+    await flush();
+  });
+
+  it('a receptionist sees the starts-inactive note and no switch', async () => {
+    const { host } = mount('receptionist');
+    expect(id(host, 'register-activate')).toBeNull();
+    expect(id(host, 'register-starts-inactive')!.textContent).toContain('The membership starts inactive.');
+  });
+
+  it('when the new member cannot be read (a trainer), the dialog closes with the feedback and opens nothing', async () => {
+    const { host, onRegistered, onClose } = mount('trainer', { member: () => problem('NOT_FOUND', 404) });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(onRegistered).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(document.body.textContent).toContain('Registration saved');
+  });
+});

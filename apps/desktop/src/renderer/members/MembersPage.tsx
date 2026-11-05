@@ -5,8 +5,10 @@ import type { RequestPowers } from '@omni/client-core/requests';
 import type { SalesPowers } from '@omni/client-core/sales';
 import { useT } from '../app/Providers';
 import type { StaffRole } from '../app/actingRole';
+import { Button } from '../ui/Button';
 import { MemberList } from './MemberList';
 import { MemberPane } from './MemberPane';
+import { RegisterMemberDialog } from './RegisterMemberDialog';
 import './members.css';
 
 /**
@@ -47,18 +49,38 @@ export function MembersPage({
   const [picked, setPicked] = useState<string | null>(selectedId ?? null);
   // The member as the page last read it; the list patches that row so a write is not stale beside the page.
   const [fresh, setFresh] = useState<Member | null>(null);
+  const [registering, setRegistering] = useState(false);
+  // Bumped after a registration and after a membership write, so the list reads again (ruling 11).
+  const [refreshKey, setRefreshKey] = useState(0);
+  const refresh = () => setRefreshKey((k) => k + 1);
   useEffect(() => {
     if (selectedId) setPicked(selectedId);
   }, [selectedId]);
 
   return (
     <section className="members" aria-labelledby="members-title">
-      <h1 id="members-title" className="members-title">
-        {t('members.title')}
-      </h1>
+      <div className="members-head">
+        <h1 id="members-title" className="members-title">
+          {t('members.title')}
+        </h1>
+        {role ? (
+          <Button variant="primary" data-testid="members-register" onClick={() => setRegistering(true)}>
+            {t('memberAdmin.register')}
+          </Button>
+        ) : null}
+      </div>
       {role ? (
         <div className="members-body">
-          <MemberList branchId={branchId} role={role} ownStaffId={ownStaffId} selectedId={picked} fresh={fresh} onPick={(m) => setPicked(m.id)} />
+          <MemberList
+            branchId={branchId}
+            role={role}
+            ownStaffId={ownStaffId}
+            selectedId={picked}
+            fresh={fresh}
+            inactiveFilter={staff.setsActivity}
+            refreshKey={refreshKey}
+            onPick={(m) => setPicked(m.id)}
+          />
           {picked ? (
             <MemberPane
               key={picked}
@@ -75,9 +97,27 @@ export function MembersPage({
               onOpenMember={setPicked}
               onOpenAppointment={onOpenAppointment}
               onMember={setFresh}
+              onWrite={refresh}
             />
           ) : null}
         </div>
+      ) : null}
+      {role && registering ? (
+        <RegisterMemberDialog
+          open
+          branchId={branchId}
+          role={role}
+          mayActivate={staff.setsActivity}
+          onRegistered={(m) => {
+            setRegistering(false);
+            setPicked(m.id);
+            refresh();
+          }}
+          onClose={() => {
+            setRegistering(false);
+            refresh();
+          }}
+        />
       ) : null}
     </section>
   );
