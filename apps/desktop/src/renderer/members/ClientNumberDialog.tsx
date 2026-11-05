@@ -9,6 +9,7 @@ import { Dialog } from '../ui/Dialog';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
 import { updateClientNumber } from './api';
+import { useConflictBlock } from './useConflictBlock';
 import type { MembershipDialogProps } from './ActivityDialog';
 import '../appointments/appointments.css';
 
@@ -31,16 +32,25 @@ function ClientNumberForm({ branchId, role, member, onConflict, onDone, onClose 
   const [reasonError, setReasonError] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const finished = useRef(false);
+  const { blocked, markConflict } = useConflictBlock(member.version);
 
   const { submit, pending, failure, reset } = useSubmit<UpdateClientNumberBody, Member>(async (body, m) => {
     const r = await updateClientNumber(branchId, member.id, body, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict();
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+      markConflict(body.expected_member_version);
+      onConflict();
+    }
     return r;
   });
 
   const trimmed = reason.trim();
   const confirm = async () => {
     if (finished.current) return;
+    // The member read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      return;
+    }
     const bad = !CLIENT.test(number) ? t('memberAdmin.clientNumberHint') : number === member.client_number ? t('memberAdmin.sameClientNumber') : null;
     setNumberError(bad);
     setReasonError(!trimmed);

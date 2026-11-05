@@ -137,6 +137,70 @@ class MoveViewModelTest {
         assertEquals(1, sent.toSet().size)
     }
 
+    @Test fun `after a 500 the same key goes again, the window stays open and nothing is read again`() = runBlocking {
+        program()
+        fake.on("POST", move, Answer.problem(500, "INTERNAL"), Answer.ok(appt(version = 4)))
+        val vm = ready(vm())
+        val reads = fake.requestsTo("GET", PATH).size
+        val times = fake.requestsTo("GET", availability).size
+        vm.confirm()
+        val s = vm.state.value
+        assertEquals("INTERNAL", s.error)
+        assertEquals(MoveStep.Summary, s.confirm)
+        assertEquals(mon9, s.chosen?.starts_at)
+        assertEquals(reads, fake.requestsTo("GET", PATH).size)
+        assertEquals(times, fake.requestsTo("GET", availability).size)
+        vm.confirm()
+        val sent = keys()
+        assertEquals(2, sent.size)
+        assertEquals(sent[0], sent[1])
+        assertEquals(4, vm.state.value.done?.version)
+    }
+
+    @Test fun `after OPERATION_IN_PROGRESS the same key goes again`() = runBlocking {
+        program()
+        fake.on("POST", move, Answer.problem(409, "OPERATION_IN_PROGRESS"), Answer.ok(appt(version = 4)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertEquals(MoveStep.Summary, vm.state.value.confirm)
+        vm.confirm()
+        val sent = keys()
+        assertEquals(2, sent.size)
+        assertEquals(sent[0], sent[1])
+    }
+
+    @Test fun `a changed reason under a kept key is a new move with a new key`() = runBlocking {
+        program()
+        fake.on("POST", move, Answer.problem(500, "INTERNAL"), Answer.ok(appt(version = 4)))
+        val vm = ready(vm())
+        vm.confirm()
+        vm.setReason("another reason")
+        vm.confirm()
+        val sent = keys()
+        assertEquals(2, sent.size)
+        assertNotEquals(sent[0], sent[1])
+        assertTrue(fake.requestsTo("POST", move)[1].body, "another reason" in fake.requestsTo("POST", move)[1].body)
+    }
+
+    @Test fun `a newer version read while the window stays open is sent under a new key`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4)))
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10)))))
+        fake.on("POST", move, Answer.problem(502, "BAD_GATEWAY"), Answer.ok(appt(version = 5)))
+        val vm = ready(vm())
+        vm.confirm()
+        assertEquals(MoveStep.Summary, vm.state.value.confirm)
+        // A screen that is made again reads the appointment again; the chosen time is still offered, so the window stays.
+        vm.load()
+        assertEquals(4, vm.state.value.appt?.version)
+        assertEquals(MoveStep.Summary, vm.state.value.confirm)
+        vm.confirm()
+        val posts = fake.requestsTo("POST", move)
+        assertEquals(2, posts.size)
+        assertTrue(posts[0].body, """"expected_version":3""" in posts[0].body)
+        assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)
+        assertNotEquals("another body needs another key", posts[0].headers["idempotency-key"], posts[1].headers["idempotency-key"])
+    }
+
     @Test fun `version conflict reloads and keeps the reason and time`() = runBlocking {
         fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.ok(appt(version = 4)))
         fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10)))))

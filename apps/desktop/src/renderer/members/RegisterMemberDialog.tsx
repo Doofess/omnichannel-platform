@@ -65,6 +65,18 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const [looking, setLooking] = useState(false);
   const regRef = useRef(registered);
   regRef.current = registered;
+  // The version a refused activation sent. While the registered member still has it, the re-read after the conflict has
+  // not supplied a newer one (it is out, or it failed), so Retry reads again instead of sending.
+  const conflictRef = useRef<number | null>(null);
+  /** Reads the registered member again; a read that succeeds replaces the version the activation sends. */
+  const rereadRegistered = async (memberId: string) => {
+    const again = await readMember(branchId, memberId, role);
+    if (again.ok) {
+      setRegistered(again.data);
+      regRef.current = again.data;
+    }
+  };
+  const waitingForRead = () => regRef.current !== null && conflictRef.current === regRef.current.version;
   // One confirm (register, activation, the follow-up read) runs at a time; Back, Confirm and Retry wait for it to end.
   const [working, setWorking] = useState(false);
   const workingRef = useRef(false);
@@ -92,11 +104,8 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const act = useSubmit<ActivityBody & { member_id: string }, Member>(async ({ member_id, ...body }, m) => {
     const r = await setMemberActivity(branchId, member_id, body, role, m);
     if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
-      const again = await readMember(branchId, member_id, role);
-      if (again.ok) {
-        setRegistered(again.data);
-        regRef.current = again.data;
-      }
+      conflictRef.current = body.expected_version;
+      await rereadRegistered(member_id);
     }
     return r;
   });
@@ -180,6 +189,12 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const retry = async () => {
     const m = regRef.current;
     if (!m || !begin()) return;
+    // The read the conflict started has not supplied a newer version: read again instead of sending the old one.
+    if (waitingForRead()) {
+      await rereadRegistered(m.id);
+      end();
+      return;
+    }
     if (!(await activate(m))) end();
   };
 

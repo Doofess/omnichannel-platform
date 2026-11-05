@@ -4,16 +4,19 @@ import { defineConfig } from 'vitest/config';
 // `// @vitest-environment jsdom` or the renderer project below. e2e/ belongs to Playwright, not Vitest.
 // `renderer-tz` runs the `*.tz.test.tsx` files with the PC in America/New_York, to prove that no instant is built
 // from the device's time zone (Review Focus 1).
+const SETUP = ['./test/setup/temporalNow.ts']; // Temporal.Now reads the faked Date (issue #70)
+
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'main', include: ['test/main/**/*.test.ts'], environment: 'node' } },
+      { test: { name: 'main', include: ['test/main/**/*.test.ts'], environment: 'node', setupFiles: SETUP } },
       {
         test: {
           name: 'renderer',
           include: ['test/renderer/**/*.test.{ts,tsx}'],
           exclude: ['test/renderer/**/*.tz.test.tsx'],
           environment: 'jsdom',
+          setupFiles: SETUP,
         },
       },
       {
@@ -21,6 +24,7 @@ export default defineConfig({
           name: 'renderer-tz',
           include: ['test/renderer/**/*.tz.test.tsx'],
           environment: 'jsdom',
+          setupFiles: SETUP,
           env: { TZ: 'America/New_York' },
         },
       },

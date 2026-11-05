@@ -13,6 +13,19 @@ export function failureOf(r: BridgeResult<unknown>): Failure | null {
   return { kind: 'other' };
 }
 
+/**
+ * Whether the server may have run the write although the answer did not arrive or said so late: a dropped connection,
+ * a 5xx other than CODE_UNAVAILABLE (a 503 raised before any work), or OPERATION_IN_PROGRESS (the first request still
+ * runs). The same write is then sent again under the same Idempotency-Key, so one operation results. The phone's
+ * `answerMayBeLost` is the same rule.
+ */
+export function answerMayBeLost(r: BridgeResult<unknown>): boolean {
+  if (r.ok) return false;
+  if ('network' in r) return true;
+  if ('problem' in r) return (r.problem.status >= 500 || r.problem.code === 'OPERATION_IN_PROGRESS') && r.problem.code !== 'CODE_UNAVAILABLE';
+  return false;
+}
+
 /** The user-facing sentence for a failure, in the user's language. Never shows server text or codes. */
 export function useFailureText(): (f: Failure) => string {
   const { lang, t } = useLocale();

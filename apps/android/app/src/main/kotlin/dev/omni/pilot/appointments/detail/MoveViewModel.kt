@@ -1,10 +1,10 @@
 package dev.omni.pilot.appointments.detail
 
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.AvailabilityQuery
 import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.appointment
 import dev.omni.pilot.api.availability
 import dev.omni.pilot.api.model.Appointment
@@ -109,8 +109,8 @@ const val MOVE_REASON_MAX = 500
  * moved session keeps its credit (D138), and the server still checks overlaps and hours on the move itself.
  *
  * One write is one user intent: its key is made when the confirm window opens and reused for every retry (a dropped
- * connection, a double tap). Any answer from the server ends the intent, so the next send (the overlap token, a new
- * version) is a new one; so is a changed time or reason. After a VERSION_CONFLICT the appointment is read again, the
+ * connection, a 5xx, OPERATION_IN_PROGRESS, a double tap; see [answerMayBeLost]). Any other answer from the server ends
+ * the intent, so the next send (the overlap token, a new version) is a new one; so is a changed time or reason. After a VERSION_CONFLICT the appointment is read again, the
  * reason and time stay, and nothing is sent with the stale version.
  */
 class MoveViewModel(
@@ -131,6 +131,9 @@ class MoveViewModel(
     private val timesGen = AtomicInteger()
 
     private var key: String? = null
+
+    /** What [key] first went with: the same key must not carry another body (the server would answer IDEMPOTENCY_CONFLICT). */
+    private var keyedBody: MoveBody? = null
     private var overlapToken: String? = null
     private var stale = false
 
@@ -287,6 +290,7 @@ class MoveViewModel(
     /** What a first answer added to the request belongs to one move: any change of choice drops it. */
     private fun reset() {
         key = null
+        keyedBody = null
         overlapToken = null
     }
 
@@ -388,7 +392,6 @@ class MoveViewModel(
             if (mode == MoveMode.Handoff && target == null) return
             val reason = s.reason.trim()
             if (reason.isEmpty()) return
-            val intent = key ?: newKey().also { key = it }
             val body = MoveBody(
                 provider_staff_id = if (mode == MoveMode.Handoff) target?.id else null,
                 starts_at = chosen.starts_at,
@@ -397,6 +400,10 @@ class MoveViewModel(
                 reason = reason,
                 overlap_confirmation = overlapToken,
             )
+            // A read between two tries (a screen made again) can bring another version: that is another body.
+            if (keyedBody != null && keyedBody != body) key = newKey()
+            val intent = key ?: newKey().also { key = it }
+            keyedBody = body
             _state.update { it.copy(busy = true, error = null) }
             // The request is out: it runs to its answer even if the screen (and the scope it was launched from) is gone, so the
             // move and its note are announced either way.
@@ -404,6 +411,7 @@ class MoveViewModel(
                 try {
                     val moved = api.moveAppointment(branchId, role, id, body, Mutation(intent))
                     key = null
+                    keyedBody = null
                     overlapToken = null
                     _state.update { it.copy(done = moved, appt = moved, confirm = null) }
                     if (mode == MoveMode.Handoff) {
@@ -414,11 +422,15 @@ class MoveViewModel(
                     AppointmentChanges.changed(id)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: ApiNetworkError) {
-                    // The server may not have heard: the same key goes again and it answers once.
-                    _state.update { it.copy(error = errorRef(e)) }
                 } catch (e: Exception) {
+                    if (answerMayBeLost(e)) {
+                        // The server may have done it without our hearing: the same key goes again and it answers once. The
+                        // window stays open (a new press through openConfirm would mint a new key); nothing is read again.
+                        _state.update { it.copy(error = errorRef(e)) }
+                        return@withContext
+                    }
                     key = newKey()
+                    keyedBody = null
                     again = answered(e)
                 }
             }

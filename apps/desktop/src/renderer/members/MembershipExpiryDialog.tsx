@@ -10,6 +10,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextArea } from '../ui/TextArea';
 import { setMembershipExpiry } from './api';
+import { useConflictBlock } from './useConflictBlock';
 import { ExpiryInput } from './ExpiryInput';
 import type { MembershipDialogProps } from './ActivityDialog';
 import '../appointments/appointments.css';
@@ -37,16 +38,25 @@ function ExpiryForm({ branchId, role, member, onConflict, onDone, onClose }: Omi
   const [reasonError, setReasonError] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const finished = useRef(false);
+  const { blocked, markConflict } = useConflictBlock(member.version);
 
   const { submit, pending, failure, reset } = useSubmit<MembershipExpiryBody, Member>(async (body, m) => {
     const r = await setMembershipExpiry(branchId, member.id, body, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict();
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+      markConflict(body.expected_version);
+      onConflict();
+    }
     return r;
   });
 
   const trimmed = reason.trim();
   const confirm = async () => {
     if (finished.current) return;
+    // The member read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      return;
+    }
     // Today as of the press, not the last render: a dialog left open past midnight must not send yesterday.
     const dateBad = !none && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayLocal().toString());
     setDateError(dateBad);

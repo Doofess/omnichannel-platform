@@ -3,6 +3,7 @@ import { errorMessage } from '@omni/strings';
 import { PHONE_E164 } from '@omni/api-contract';
 import type { BridgeResult } from '../../shared/bridge';
 import { useLocale } from '../app/Providers';
+import { answerMayBeLost } from '../app/failure';
 
 type Failure = Exclude<BridgeResult<unknown>, { ok: true }>;
 
@@ -82,9 +83,7 @@ export function useIdempotentCall(): <T>(
   return useCallback(async <T,>(signature: string, run: (key: string) => Promise<BridgeResult<T>>) => {
     if (current.current?.signature !== signature) current.current = { key: crypto.randomUUID(), signature };
     const result = await run(current.current.key);
-    const retryable =
-      !result.ok && ('network' in result || ('problem' in result && (result.problem.status >= 500 || result.problem.code === 'OPERATION_IN_PROGRESS') && result.problem.code !== 'CODE_UNAVAILABLE'));
-    if (!retryable) current.current = null;
+    if (!answerMayBeLost(result)) current.current = null;
     return result;
   }, []);
 }

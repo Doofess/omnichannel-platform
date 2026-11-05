@@ -229,6 +229,71 @@ class AppointmentDetailViewModelTest {
         assertNull(vm.extras.value.cancel)
     }
 
+    @Test fun `after a 500 the same key goes again, the window stays open and nothing is read again`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.problem(500, "INTERNAL"), Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        val form = vm.extras.value.cancel
+        assertNotNull("the window stays for the retry", form)
+        assertEquals("INTERNAL", form!!.error)
+        assertEquals(1, fake.requestsTo("GET", PATH).size)
+        vm.cancel("sick", true)
+        val sent = keys(cancel)
+        assertEquals(2, sent.size)
+        assertEquals(sent[0], sent[1])
+        assertNull(vm.extras.value.cancel)
+    }
+
+    @Test fun `after OPERATION_IN_PROGRESS the same key goes again`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.problem(409, "OPERATION_IN_PROGRESS"), Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        assertNotNull(vm.extras.value.cancel)
+        vm.cancel("sick", true)
+        val sent = keys(cancel)
+        assertEquals(2, sent.size)
+        assertEquals(sent[0], sent[1])
+    }
+
+    @Test fun `a refusal from the server makes the next try a new key`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt()))
+        fake.on("POST", cancel, Answer.problem(422, "VALIDATION"), Answer.ok(appt(status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        assertNotNull(vm.extras.value.cancel)
+        vm.cancel("sick", true)
+        val sent = keys(cancel)
+        assertEquals(2, sent.size)
+        assertNotEquals(sent[0], sent[1])
+    }
+
+    @Test fun `a version read between a lost answer and the retry is a new key`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)))
+        fake.on("POST", cancel, Answer.problem(502, "BAD_GATEWAY"), Answer.ok(appt(version = 5, status = "cancelled", actions = "[]")))
+        val vm = vm()
+        vm.load()
+        vm.openCancel()
+        vm.cancel("sick", true)
+        val watcher = async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) { vm.watch() }
+        fake.on("GET", PATH, Answer.ok(appt(version = 4)))
+        AppointmentChanges.changedAll()
+        withTimeout(5_000) { while (loaded(vm).appt.version != 4) kotlinx.coroutines.delay(20) }
+        watcher.cancel()
+        vm.confirmCancel()
+        val posts = fake.requestsTo("POST", cancel)
+        assertEquals(2, posts.size)
+        assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)
+        assertNotEquals("another version is another body", posts[0].headers["idempotency-key"], posts[1].headers["idempotency-key"])
+    }
+
     @Test fun `another reason or choice is a new key`() = runBlocking {
         fake.on("GET", PATH, Answer.ok(appt()))
         fake.on("POST", cancel, Answer.NetworkFailure)

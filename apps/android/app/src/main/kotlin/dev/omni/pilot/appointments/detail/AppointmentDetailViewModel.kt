@@ -4,9 +4,9 @@ import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.staff.StaffPowers
 import dev.omni.pilot.staff.mayHandoff
 import dev.omni.pilot.api.ApiClient
-import dev.omni.pilot.api.ApiNetworkError
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.answerMayBeLost
 import dev.omni.pilot.api.appointment
 import dev.omni.pilot.api.appointmentContact
 import dev.omni.pilot.api.cancelAppointment
@@ -127,8 +127,9 @@ private const val VERSION_CONFLICT = "VERSION_CONFLICT"
  * One appointment with the actions the server allows this viewer (port of `AppointmentDetail.tsx` and `CancelSheet.tsx`).
  * Actions are suspend; each returns when its calls are done.
  *
- * Cancelling is one intent: its key is made when the window opens and reused for every retry after a dropped connection
- * or a double tap; another reason or choice, or any answer from the server, makes a new one. After a VERSION_CONFLICT the
+ * Cancelling is one intent: its key is made when the window opens and reused for every retry after an answer that may
+ * have been lost ([answerMayBeLost]: a dropped connection, a 5xx, OPERATION_IN_PROGRESS) or a double tap; another reason,
+ * choice or version, or any other answer from the server, makes a new one. After a VERSION_CONFLICT the
  * appointment is read again and the typed reason stays; nothing is sent with the stale version.
  */
 class AppointmentDetailViewModel(
@@ -166,6 +167,9 @@ class AppointmentDetailViewModel(
 
     /** The key of the cancellation the open window stands for. */
     private var key: String? = null
+
+    /** What [key] first went with: the same key must not carry another body (the server would answer IDEMPOTENCY_CONFLICT). */
+    private var keyedBody: CancelBody? = null
 
     /** A conflict was answered and the appointment has not been read since: its version cannot be sent. */
     private var stale = false
@@ -218,11 +222,13 @@ class AppointmentDetailViewModel(
     /** Opens the cancel window; this cancellation now has its own key. */
     fun openCancel() {
         key = newKey()
+        keyedBody = null
         _extras.update { it.copy(cancel = CancelForm(), error = null) }
     }
 
     fun closeCancel() {
         key = null
+        keyedBody = null
         _extras.update { it.copy(cancel = null) }
     }
 
@@ -263,7 +269,6 @@ class AppointmentDetailViewModel(
                 return
             }
             val appt = (_state.value as? DetailState.Loaded)?.appt ?: return
-            val intent = key ?: newKey().also { key = it }
             // Asking for the workout back is its own request: the cancel itself returns nothing (plan 34).
             val asking = form.askNoCharge && mayAskNoCharge(appt, acting.powers)
             val body = CancelBody(
@@ -279,21 +284,30 @@ class AppointmentDetailViewModel(
                     else -> null
                 },
             )
+            // A read between two tries (another screen's change) can bring another version: that is another body.
+            if (keyedBody != null && keyedBody != body) key = newKey()
+            val intent = key ?: newKey().also { key = it }
+            keyedBody = body
             updateForm { it.copy(busy = true, error = null) }
             try {
                 val done = api.cancelAppointment(branchId, role, id, body, Mutation(intent))
                 key = null
+                keyedBody = null
                 _state.value = DetailState.Loaded(done, role)
                 _extras.update { it.copy(cancel = null) }
                 Feedback.show(if (asking) K.FEEDBACK_CANCELLED_REQUESTED else K.FEEDBACK_CANCELLED)
                 AppointmentChanges.changed(id)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: ApiNetworkError) {
-                // The server may not have heard: the same key goes again and it answers once.
-                updateForm { it.copy(error = errorRef(e)) }
             } catch (e: Exception) {
+                if (answerMayBeLost(e)) {
+                    // The server may have done it without our hearing: the same key goes again and it answers once. The window
+                    // stays open (a new press through openCancel would mint a new key) and nothing is read again.
+                    updateForm { it.copy(error = errorRef(e)) }
+                    return
+                }
                 key = newKey()
+                keyedBody = null
                 updateForm { it.copy(error = errorRef(e)) }
                 if ((e as? ApiProblem)?.code == VERSION_CONFLICT) conflicted()
                 else if ((e as? ApiProblem)?.code == "NOT_FOUND") read()
