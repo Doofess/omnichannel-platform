@@ -18,7 +18,8 @@ export type MembershipDialogProps = {
   member: Member;
   /** A VERSION_CONFLICT: read the member again so the next press sends the new version; the input stays. */
   onConflict: () => void;
-  onDone: () => void;
+  /** The write succeeded; `answered` is the member the server returned. */
+  onDone: (answered: Member) => void;
   onClose: () => void;
 };
 
@@ -57,7 +58,7 @@ function ActivityForm({ branchId, role, member, onConflict, onDone, onClose }: O
     const r = await submit({ active: activating, expected_version: member.version, reason: trimmed });
     if (r?.ok) {
       finished.current = true;
-      onDone();
+      onDone(r.data);
     }
   };
   const close = () => {

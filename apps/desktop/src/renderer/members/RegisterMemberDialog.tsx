@@ -65,6 +65,19 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const [looking, setLooking] = useState(false);
   const regRef = useRef(registered);
   regRef.current = registered;
+  // One confirm (register, activation, the follow-up read) runs at a time; Back, Confirm and Retry wait for it to end.
+  const [working, setWorking] = useState(false);
+  const workingRef = useRef(false);
+  const begin = () => {
+    if (workingRef.current) return false;
+    workingRef.current = true;
+    setWorking(true);
+    return true;
+  };
+  const end = () => {
+    workingRef.current = false;
+    setWorking(false);
+  };
 
   const e164 = normalizePhone(phone.trim());
   const trimmedName = name.trim();
@@ -120,17 +133,20 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     else onClose();
   };
 
+  /** True when the membership is active and the dialog is finishing; false leaves the failed state for a retry. */
   const activate = async (m: Member) => {
     const r = await act.submit({ member_id: m.id, active: true, expected_version: m.version, reason: t('memberAdmin.activatedOnRegister') });
     if (r?.ok) {
       setActivationFailed(false);
       await finish(r.data);
-    } else if (r) {
-      setActivationFailed(true);
+      return true;
     }
+    if (r) setActivationFailed(true);
+    return false;
   };
 
   const confirm = async () => {
+    if (!begin()) return;
     let m = regRef.current;
     if (!m) {
       const r = await reg.submit({
@@ -139,13 +155,22 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
         client_number: client,
         ...(form ? { form_of_address: form } : {}),
       });
-      if (!r?.ok) return;
+      if (!r?.ok) {
+        end();
+        return;
+      }
       m = r.data;
       setRegistered(m);
       regRef.current = m;
     }
-    if (willActivate) await activate(m);
-    else await finish(m);
+    if (!willActivate) await finish(m);
+    else if (!(await activate(m))) end();
+  };
+
+  const retry = async () => {
+    const m = regRef.current;
+    if (!m || !begin()) return;
+    if (!(await activate(m))) end();
   };
 
   const openExisting = async () => {
@@ -159,7 +184,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     else setNotFound(true);
   };
 
-  const pending = reg.pending || act.pending;
+  const pending = reg.pending || act.pending || working;
   const summary = t(willActivate ? 'memberAdmin.confirmRegisterActive' : 'memberAdmin.confirmRegister', {
     name: trimmedName,
     phone: `⁦${e164 ?? phone}⁩`,
@@ -183,7 +208,7 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
             <Button variant="secondary" data-testid="register-open-member" disabled={pending} onClick={() => onRegistered(registered)}>
               {t('memberAdmin.openMember')}
             </Button>
-            <Button variant="primary" data-testid="register-retry" busy={act.pending} onClick={() => void activate(registered)}>
+            <Button variant="primary" data-testid="register-retry" busy={pending} onClick={() => void retry()}>
               {t('memberAdmin.activateRetry')}
             </Button>
           </>

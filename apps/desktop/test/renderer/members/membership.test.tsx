@@ -166,6 +166,20 @@ describe('activity', () => {
     await press(d, 'Confirm');
     await flush();
     expect(calls(call, 'setMemberActivity')[1]![3]).toEqual({ active: false, expected_version: 8, reason: 'left the gym' });
+    expect(dialogOf(host, 'Membership deactivated')).not.toBeNull();
+    expect(dialogOf(host, 'Membership activated')).toBeNull();
+  });
+
+  it('a VERSION_CONFLICT also reads the list again', async () => {
+    const { host, call, setLive } = mount('manager', { version: 7 }, { setMemberActivity: () => conflict });
+    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    await typeArea(d.querySelector('textarea'), 'x');
+    const before = calls(call, 'members').length;
+    setLive({ version: 8 });
+    await press(d, 'Confirm');
+    await flush();
+    expect(calls(call, 'members').length).toBeGreaterThan(before);
+    expect(d.querySelector('textarea')!.value).toBe('x');
   });
 
   it('two presses send one call, also while the follow-up read runs', async () => {

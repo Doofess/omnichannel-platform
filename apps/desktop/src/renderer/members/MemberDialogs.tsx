@@ -105,7 +105,12 @@ export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, m
     onWrite?.();
     success(title);
   };
-  const membershipProps = { open: true, branchId, role, member, onConflict: reload, onClose: close };
+  // A conflict reads the page and the list again: another manager's change may move the member out of a filtered list.
+  const membershipConflict = () => {
+    reload();
+    onWrite?.();
+  };
+  const membershipProps = { open: true, branchId, role, member, onConflict: membershipConflict, onClose: close };
   const standingProps = {
     branchId,
     role,
@@ -204,7 +209,10 @@ export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, m
         />
       ) : null}
       {action?.kind === 'activity' && staff.setsActivity ? (
-        <ActivityDialog {...membershipProps} onDone={membershipDone(t(member.active ? 'feedback.membershipDeactivated' : 'feedback.membershipActivated'))} />
+        <ActivityDialog
+          {...membershipProps}
+          onDone={(answered) => membershipDone(t(answered.active ? 'feedback.membershipActivated' : 'feedback.membershipDeactivated'))()}
+        />
       ) : null}
       {action?.kind === 'membershipExpiry' && staff.setsActivity ? (
         <MembershipExpiryDialog {...membershipProps} onDone={membershipDone(t('feedback.membershipExpiry'))} />

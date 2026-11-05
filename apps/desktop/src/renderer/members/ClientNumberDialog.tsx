@@ -51,7 +51,7 @@ function ClientNumberForm({ branchId, role, member, onConflict, onDone, onClose 
     const r = await submit({ client_number: number, reason: trimmed, expected_member_version: member.version });
     if (r?.ok) {
       finished.current = true;
-      onDone();
+      onDone(r.data);
     }
   };
   const close = () => {

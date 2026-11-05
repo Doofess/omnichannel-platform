@@ -178,6 +178,25 @@ describe('RegisterMemberDialog', () => {
     await flush();
   });
 
+  it('while the follow-up read runs, back and confirm do nothing and the page opens once', async () => {
+    let release: (m: Member) => void = () => {};
+    const { host, call, onRegistered } = mount('manager', { member: () => new Promise<Member>((r) => (release = r)) });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+    const back = must([...host.querySelectorAll('button')].find((b) => b.textContent === 'Back'), 'back');
+    expect(back.disabled).toBe(true);
+    await click(back);
+    expect(id(host, 'register-name')).toBeNull();
+    await confirm(host);
+    release(fresh);
+    await flush();
+    expect(calls(call, 'registerMember')).toHaveLength(1);
+    expect(calls(call, 'setMemberActivity')).toHaveLength(0);
+    expect(onRegistered).toHaveBeenCalledTimes(1);
+  });
+
   it('a receptionist sees the starts-inactive note and no switch', async () => {
     const { host } = mount('receptionist');
     expect(id(host, 'register-activate')).toBeNull();

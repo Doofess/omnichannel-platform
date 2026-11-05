@@ -57,7 +57,7 @@ function ExpiryForm({ branchId, role, member, onConflict, onDone, onClose }: Omi
     const r = await submit({ expires_on: none ? null : date, expected_version: member.version, reason: trimmed });
     if (r?.ok) {
       finished.current = true;
-      onDone();
+      onDone(r.data);
     }
   };
   const close = () => {
