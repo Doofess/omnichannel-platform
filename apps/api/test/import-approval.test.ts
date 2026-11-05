@@ -319,7 +319,10 @@ describe('GET /branches/:branch_id/import-batches/:id', () => {
     for (let n = 1; n <= 55; n += 1) {
       const id = await seedImportRow(b, batchId, n);
       await owner`
-        update app.import_rows set state = 'error', issues = '[{"field":"phone_e164","code":"duplicate"}]'::jsonb
+        update app.import_rows set state = 'error',
+            external_member_key = null, display_name = null, phone_e164 = null, remaining_workouts = null,
+            expires_on = null, trainer_external_key = null, mapped_trainer_staff_id = null, active = null,
+            issues = '[{"field":"phone_e164","code":"duplicate"}]'::jsonb
         where id = ${id}`;
     }
     await owner`
@@ -338,7 +341,10 @@ describe('GET /branches/:branch_id/import-batches/:id', () => {
     const batchId = await seedImportBatch(b);
     const id = await seedImportRow(b, batchId, 1);
     await owner`
-      update app.import_rows set state = 'error', issues = ${owner.json([
+      update app.import_rows set state = 'error',
+        external_member_key = null, display_name = null, phone_e164 = null, remaining_workouts = null,
+        expires_on = null, trainer_external_key = null, mapped_trainer_staff_id = null, active = null,
+        issues = ${owner.json([
         { field: 'phone_e164', code: 'duplicate', value: '+972500000042', message: 'Dana Levi is listed twice' },
         { field: '+972500000043', code: 'Dana Levi' },
         'free text +972500000044',

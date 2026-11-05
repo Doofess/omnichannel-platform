@@ -489,7 +489,8 @@ describe('import tables', () => {
       'import_batches_applied_check',
     );
     await expectSqlState(Promise.resolve(insertApplied({ approvedDigest: digest, approver: null })), '23514', 'import_batches_applied_check');
-    await expectSqlState(Promise.resolve(insertApplied({ approvedDigest: digest, errors: 1 })), '23514', 'import_batches_applied_check');
+    // excluded rows no longer block an apply (member importer, migration A)
+    await insertApplied({ approvedDigest: digest, errors: 1 });
     await insertApplied({ approvedDigest: digest });
   });
 
