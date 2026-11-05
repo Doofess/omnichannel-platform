@@ -51,6 +51,12 @@
             android:name="com.google.android.geo.API_KEY"
             android:value="${mapsApiKey}" />
 
+        <!-- Play services' legacy map renderer fetches tiles with Apache HTTP, which Android 9+ gives only to apps that
+             declare it; without this the map's tile thread crashes the app (MapsManifestTest). Optional for installs. -->
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
+
         <!-- Nothing asks Firebase for a token until the app has started it and the person is signed in. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"
