@@ -8,6 +8,7 @@ import dev.omni.pilot.appointments.member.MemberFixtures.query
 import dev.omni.pilot.appointments.staff.StaffFixtures
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -28,7 +29,7 @@ class MembersViewModelTest {
     private val members = "/branches/b1/members"
 
     private fun vm(role: ActingRole, debounceMs: Long = 0) =
-        MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.me), debounceMs)
+        MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), debounceMs)
 
     private fun asked() = fake.requestsTo("GET", members).map { query(it.query) }
 
@@ -84,6 +85,43 @@ class MembersViewModelTest {
         second.join()
         assertEquals("da", asked().single()["search"])
         assertEquals(500L, currentTime)
+    }
+
+    @Test fun `the inactive filter sends active=false with the search text, and off sends no active`() = runBlocking {
+        fake.on("GET", members, page(emptyList()))
+        val v = vm(ActingRole.manager)
+        v.load()
+        assertNull("off by default", asked().last()["active"])
+        v.search("da")
+        v.setInactiveOnly(true)
+        assertTrue(v.state.value.inactiveOnly)
+        assertEquals("false", asked().last()["active"])
+        assertEquals("da", asked().last()["search"])
+        v.setInactiveOnly(false)
+        assertNull(asked().last()["active"])
+        assertEquals("da", asked().last()["search"])
+    }
+
+    @Test fun `the filter is offered to the roles holding members activity only`() {
+        assertTrue(vm(ActingRole.manager).mayFilterInactive)
+        assertTrue(!vm(ActingRole.receptionist).mayFilterInactive)
+        assertTrue(!vm(ActingRole.fitness_manager).mayFilterInactive)
+        assertTrue(!vm(ActingRole.trainer).mayFilterInactive)
+    }
+
+    @Test fun `openRegister makes a model, closeRegister drops it`() {
+        val v = vm(ActingRole.manager)
+        assertNull(v.register.value)
+        v.openRegister { "reason" }
+        val first = v.register.value
+        assertTrue(first != null && first.mayActivate)
+        v.openRegister { "again" }
+        assertTrue("an open window is kept", v.register.value === first)
+        v.closeRegister()
+        assertNull(v.register.value)
+        val r = vm(ActingRole.receptionist)
+        r.openRegister { "reason" }
+        assertTrue(!r.register.value!!.mayActivate)
     }
 
     @Test fun `a member change refreshes the list`() = runBlocking {

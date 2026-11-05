@@ -6,8 +6,10 @@ import dev.omni.pilot.api.members
 import dev.omni.pilot.api.model.Member
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.staff.isStaff
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,18 +29,38 @@ data class MembersState(
     val searched: Boolean = false,
     val error: String? = null,
     val listed: Boolean = true,
+    /** The manager's "inactive only" filter (`members.activity`, D345): the list asks for `active=false`. */
+    val inactiveOnly: Boolean = false,
 )
 
 /** Port of `MembersScreen.tsx`: a trainer starts on their own trainees, every other staff role searches everyone. */
 class MembersViewModel(
     private val api: ApiClient,
     private val acting: ActingContext,
+    private val scope: CoroutineScope,
     private val debounceMs: Long = 300,
 ) {
     private val role: ActingRole = acting.role
     private val _state = MutableStateFlow(MembersState())
     val state: StateFlow<MembersState> = _state.asStateFlow()
     private val gen = AtomicInteger()
+    private val _register = MutableStateFlow<RegisterMemberModel?>(null)
+
+    /** The open register window (plan 38), or null. It outlives the screen with this model, on the app [scope]. */
+    val register: StateFlow<RegisterMemberModel?> = _register.asStateFlow()
+
+    /** The "inactive only" filter is offered to the roles holding `members.activity` (D335, D345). */
+    val mayFilterInactive: Boolean get() = acting.staff.setsActivity
+
+    /** Opens the register window (every staff role); an open one is kept. [activationReason] is the fixed reason text of "activate now". */
+    fun openRegister(activationReason: () -> String) {
+        if (!role.isStaff()) return
+        _register.update { it ?: RegisterMemberModel(api, acting, scope, acting.staff.setsActivity, activationReason) }
+    }
+
+    fun closeRegister() {
+        _register.value = null
+    }
 
     /** Reads the trainer's own card (once) and the first page. */
     suspend fun load() {
@@ -69,6 +91,12 @@ class MembersViewModel(
         query(gen.incrementAndGet())
     }
 
+    suspend fun setInactiveOnly(on: Boolean) {
+        if (on && !mayFilterInactive) return
+        _state.update { it.copy(inactiveOnly = on) }
+        query(gen.incrementAndGet())
+    }
+
     /** Reads the list again whenever a member changes. Runs until cancelled. */
     suspend fun watch() {
         MemberChanges.events.collect { query(gen.incrementAndGet()) }
@@ -83,7 +111,7 @@ class MembersViewModel(
         }
         val term = s.text.trim().ifEmpty { null }
         try {
-            val page = api.members(acting.branchId, role, term, if (trainerOnly) s.ownStaffId else null, null)
+            val page = api.members(acting.branchId, role, term, if (trainerOnly) s.ownStaffId else null, null, active = if (s.inactiveOnly) false else null)
             if (mine == gen.get()) _state.update { it.copy(listed = true, results = page.data, searched = true, error = null) }
         } catch (e: CancellationException) {
             throw e
