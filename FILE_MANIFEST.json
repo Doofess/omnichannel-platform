@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 237448,
-      "sha256": "17b25d08b2b302b3a5ccffb904ac67d6ea38757e4bd044ac44082c95696bee82"
+      "bytes": 242613,
+      "sha256": "da968b4d842993e5d99d59e5a2e93a7c79ced4e2992a0d4d3a3b6dcec22ae7f4"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 65343,
-      "sha256": "4c5304e50928ce2f3c765e86e7949fb2450327cc39d9552e52704061ae6746e7"
+      "bytes": 66136,
+      "sha256": "17e7d2f99c172ab190fcd186332752fa6e6e175d80e49da09e5c32cefd91b638"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 59666,
-      "sha256": "3b18b4fde9f59139bc001962b43e351c00800a917d75172271e3fffc50c2370c"
+      "bytes": 60731,
+      "sha256": "9385c8251759c98815b4785fae0ab11dc80aa774ea41796f9def4ab99e4f74be"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 375652,
-      "sha256": "0c7af70b90c2764d78e0c674e3f55c55b0a1384f686d0ba4203c1c14504ee150"
+      "bytes": 382762,
+      "sha256": "cc584dc01056e811484c6019856fa50928bd45d0b2751d8c8a7cb0e72c731c34"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 15484,
-      "sha256": "7fc41fde9ebd64d1df371db1e3301aa6b7931ee3aa842c84b19159ade96f6a6e"
+      "bytes": 15661,
+      "sha256": "e9cac85093253bb6c095c44c605f882fb2f29a2f859b014efb56a53f241824f9"
     },
     {
       "path": "packages/api-contract/tsconfig.json",
