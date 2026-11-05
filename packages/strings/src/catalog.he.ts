@@ -395,6 +395,8 @@ export const he: Record<StringKey, HeEntry> = {
   'feedback.membershipExpiry': 'תוקף המנוי עודכן',
   'feedback.clientNumber': 'מספר הלקוח עודכן',
   'member.expires': 'המנוי בתוקף עד {date}',
+  'member.badgeActive': g('פעיל', 'פעילה', 'פעיל/ה'),
+  'member.badgeInactive': g('לא פעיל', 'לא פעילה', 'לא פעיל/ה'),
   'member.couplesLeft': 'אימונים זוגיים שנותרו: {n}',
   'member.counsellingLeft': 'ייעוץ כושר: נשארו {n}',
   'member.trainer': 'מאמן: {name}',

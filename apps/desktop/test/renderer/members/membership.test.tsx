@@ -6,6 +6,7 @@ import type { Member } from '@omni/api-contract';
 import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
+import { he } from '../calendar/dragFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
 import { buttonByText, cleanup, click, render, stubMatchMedia, typeCapped, typeInto } from '../helpers';
 
@@ -25,7 +26,7 @@ afterEach(() => {
 type Role = 'manager' | 'receptionist' | 'fitness_manager';
 const conflict = { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } };
 
-function mount(role: Role, over: Partial<Member> & { client_number?: string } = {}, handlers: Record<string, Handler> = {}) {
+function mount(role: Role, over: Partial<Member> & { client_number?: string } = {}, handlers: Record<string, Handler> = {}, me: typeof en | typeof he = en) {
   let live: Record<string, unknown> = {};
   const call = installApi({
     members: () => ({ data: [member({ id: 'M1' })], next_cursor: null }),
@@ -38,7 +39,7 @@ function mount(role: Role, over: Partial<Member> & { client_number?: string } = 
     ...handlers,
   });
   const host = render(
-    <Providers me={en}>
+    <Providers me={me}>
       <MembersPage branchId="b1" role={role} staff={powersOf(role)} ownStaffId="S9" selectedId="M1" />
     </Providers>,
   );
@@ -401,5 +402,29 @@ describe('client number', () => {
     await flush();
     await click(confirm);
     expect(calls(call, 'updateClientNumber')).toHaveLength(1);
+  });
+});
+
+describe('the status badge', () => {
+  const badge = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+  it('an active member shows Active and no inactive badge', async () => {
+    const { host } = mount('manager', { active: true });
+    await flush();
+    expect(badge(host, 'member-active')?.textContent).toBe('Active');
+    expect(badge(host, 'member-inactive')).toBeNull();
+  });
+
+  it('an inactive member shows Inactive and no active badge', async () => {
+    const { host } = mount('manager', { active: false });
+    await flush();
+    expect(badge(host, 'member-inactive')?.textContent).toBe('Inactive');
+    expect(badge(host, 'member-active')).toBeNull();
+  });
+
+  it('a feminine member reads the feminine Hebrew form', async () => {
+    const { host } = mount('manager', { active: false, form_of_address: 'feminine' }, {}, he);
+    await flush();
+    expect(badge(host, 'member-inactive')?.textContent).toBe('לא פעילה');
   });
 });

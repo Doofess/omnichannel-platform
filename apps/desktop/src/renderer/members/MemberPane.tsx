@@ -116,7 +116,12 @@ export function MemberPane({
         <h2 className="mp-name" tabIndex={-1} ref={heading}>
           {member.display_name}
         </h2>
-        {!member.active ? <span className="ml-tag">{t('appointments.memberInactive')}</span> : null}
+        <span
+          className={member.active ? 'mp-badge mp-badge-active' : 'mp-badge mp-badge-inactive'}
+          data-testid={member.active ? 'member-active' : 'member-inactive'}
+        >
+          {tAbout(member.form_of_address, member.active ? 'member.badgeActive' : 'member.badgeInactive')}
+        </span>
       </header>
       {failure ? (
         <Banner tone="danger">

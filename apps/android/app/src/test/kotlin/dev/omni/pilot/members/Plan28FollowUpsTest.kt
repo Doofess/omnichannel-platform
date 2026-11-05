@@ -303,6 +303,6 @@ class Plan28FollowUpsTest {
     @Test fun `an inactive member shows the one badge line Expo shows and no other explanation`() {
         showPage(MemberPageFixtures.json(active = false))
         val text = rule.onNodeWithTag("member-inactive").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString("") { it.text }
-        assertEquals(hebrew(K.APPOINTMENTS_MEMBER_INACTIVE), text)
+        assertEquals(hebrew(K.MEMBER_BADGE_INACTIVE), text)
     }
 }

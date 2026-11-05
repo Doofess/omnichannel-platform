@@ -1,10 +1,13 @@
 package dev.omni.pilot.members
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -122,14 +125,31 @@ private fun StateSection(member: Member) {
             style = MaterialTheme.typography.bodyMedium.merge(TextStyle(textDirection = TextDirection.Ltr)),
             modifier = Modifier.testTag("member-phone"),
         )
-        if (!member.active) {
-            Text(str(K.APPOINTMENTS_MEMBER_INACTIVE), color = c.danger, modifier = Modifier.testTag("member-inactive"))
-        }
+        StatusBadge(member)
         member.membership_expires_on?.let { iso ->
             val date = runCatching { LocalDate.parse(iso) }.getOrNull()
             if (date != null) MutedText(about(member, K.MEMBER_EXPIRES, "date" to longDate(date)), Modifier.testTag("member-expires"))
         }
     }
+}
+
+/** A pill sized to its text: success colour for an active member, danger for an inactive one; tinted so it reads in both themes. */
+@Composable
+private fun StatusBadge(member: Member) {
+    val c = LocalOmniColors.current
+    val color = if (member.active) c.success else c.danger
+    val shape = RoundedCornerShape(50)
+    Text(
+        about(member, if (member.active) K.MEMBER_BADGE_ACTIVE else K.MEMBER_BADGE_INACTIVE),
+        color = color,
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .background(color.copy(alpha = 0.1f), shape)
+            .border(1.dp, color, shape)
+            .padding(horizontal = 10.dp, vertical = 2.dp)
+            .testTag(if (member.active) "member-active" else "member-inactive"),
+    )
 }
 
 @Composable

@@ -347,6 +347,8 @@ export const en = {
   'feedback.membershipExpiry': 'Membership expiry updated',
   'feedback.clientNumber': 'Client number updated',
   'member.expires': 'Membership valid until {date}',
+  'member.badgeActive': 'Active',
+  'member.badgeInactive': 'Inactive',
   'member.couplesLeft': 'Couples workouts left: {n}',
   'member.counsellingLeft': 'Fitness counselling left: {n}',
   'member.trainer': 'Trainer: {name}',
