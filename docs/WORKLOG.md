@@ -2356,3 +2356,39 @@ One point for the review: `memberAdmin.activateBody` reads "New appointments can
 **Next action:** merge this PR; the user reviews the 37 strings. The Windows conflict-retry minor goes with issue #71.
 
 **Commit or PR / uncommitted work:** `feat/member-admin-screens`, PR with auto-merge.
+
+## 2026-11-05 — Claude — Hebrew approvals, the member page badge, the location map crash
+
+Date/time and timezone: 2026-11-05, Asia/Jerusalem.
+Agent: Claude (controller, Opus); a Sonnet worker for the badge.
+Task / branch / starting commit: `feat/member-status-badge`, from `main` at `6dac859` (plan 38 merged).
+Purpose: record the user's approval of the Hebrew of plans 37b and 38 (D347); add the Active or Inactive badge the user asked for on the staff member page (D348); use the Google Maps key the user pointed to in 1Password to close plan 37b's open map item.
+
+**Changed files:** `packages/strings/src/catalog.{en,he}.ts` (`member.badgeActive`, `member.badgeInactive`), the generated `strings/Generated.kt`; Android `members/MemberPageScreen.kt` and its tests (`MemberPageScreenTest.kt`, `Plan28FollowUpsTest.kt`), `app/src/main/AndroidManifest.xml` and the new `branch/edit/MapsManifestTest.kt`, `apps/android/README.md` (the Maps key variable and the emulator GPU flag); Windows `members/MemberPane.tsx`, `members/members.css`, `test/renderer/members/membership.test.tsx`; docs `DECISIONS.md` (D347, D348), `STATUS.md` (plans 37b and 38 merged, Hebrew approved, the badge, the map fix), `pilot/LAUNCH_READINESS.md` (O20 status), this entry, `FILE_MANIFEST.json`.
+
+**Commits on `feat/member-status-badge` since `6dac859`:**
+- `c94c70e` feat(members): an Active or Inactive badge on the member page (Sonnet worker).
+- `1da7636` fix(android): the location map no longer closes the app on the legacy renderer.
+- This commit: the docs above and `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:** D347 and D348 are the user's (quoted in DECISIONS.md). The badge's look (success and danger colours, a pill under the phone on Android and beside the name on Windows) and the gendered Hebrew are Claude's choices within D143/D144 and D149/D152, not user-confirmed; the two new strings are listed below for review (D319). The manifest change is a bug fix, not a decision.
+
+**Verification commands and observed results:**
+- Worker (`c94c70e`), each new test seen failing first, then passing: Android `MemberPageScreenTest` "an active member shows the active badge and no inactive one" and "a feminine member's inactive badge reads the feminine form" (the inactive test and `Plan28FollowUpsTest` now expect `K.MEMBER_BADGE_INACTIVE`); Windows `membership.test.tsx` "the status badge" (three tests: active, inactive, feminine).
+- Full gate on `c94c70e`: Android 1660 tests passed, strings drift ok; `typecheck` ok; database 1190 passed (60 files); API 1524 passed, 6 skipped; booking domain 595 passed; desktop 788 passed (66 files); hooks 212, 0 failed.
+- `MapsManifestTest` "the application declares the Apache HTTP legacy library as optional" (`1da7636`): failed with "missing <uses-library org.apache.http.legacy required=false> inside <application>" before the manifest line, passed after.
+- `bash scripts/android-gate.sh` again on `1da7636`: exit 0, "android: 1661 tests passed" (one more than before, `MapsManifestTest`; the JUnit XML sums to 1661 tests, 1 skipped, 0 failures, 0 errors), drift, Kotlin models, strings and calendar vectors ok, debug APK built.
+
+**Google Maps key** (the plan 37b open item; the key is the `password` field of `op://Projects/Google Maps API Key`, read only through `op run`, never printed): `gcloud services api-keys lookup` found it in project `project-86bdbdbd-ca34-44bf-bdc` ("My First Project"); `describe` shows it limited to 32 Maps Platform APIs, `maps-android-backend` and `mapsandroid` among them, with no application restriction; `gcloud services list --enabled` shows the Maps SDK for Android, Maps JavaScript, Static Maps, Places, Geocoding and Map Tiles enabled; billing is on; one Static Maps request with the key answered 200 with a PNG. Still open as launch item O20 (the user's console): limit the key to the Maps SDK for Android and add the Android app restriction with each SHA-1.
+
+**The location map on the emulator, with the key** (debug APK built through `op run`; `aapt2` showed the key in the manifest, checked by length only): with the default host GPU (`gfxstream`, Vulkan on the RTX 5060) the emulator process itself died as the map opened. With `-gpu swiftshader_indirect` the emulator ran and the app closed instead: logcat `FATAL EXCEPTION`, `java.lang.NoClassDefFoundError: Failed resolution of: Lorg/apache/http/ProtocolVersion;` in `com.google.android.gms.dynamite_mapsdynamite`, after `MapsInitializer: loadedRenderer: LEGACY` with `preferredRenderer: null`. Cause: Play services chose its legacy renderer (the app requests none), and that renderer fetches tiles with Apache HTTP classes, which Android 9 and later give only to apps that declare `org.apache.http.legacy`. Fix (`1da7636`): the manifest declares it with `android:required="false"`, as Google's Maps samples do. After the fix, on swiftshader, signed in as the synthetic walk37 manager: no `FATAL` in logcat; the map drew street tiles around Sarona Market with Hebrew labels and the saved pin at 32.0718, 34.7867; a tap on the map moved the pin to 32.073293, 34.784738; a long-press drag of the marker (raw `input motionevent` DOWN, MOVE, UP) moved it to 32.071977, 34.787354, and the marker left its old spot; pasting `https://www.google.com/maps/@32.0853,34.7818,16z` moved the pin and the camera to central Tel Aviv; a vertical swipe inside the map left the page where it was (the scroll hold of `f7a6285`). Nothing was saved, and the stored pin stayed 32.0718. Not proven: whether plan 37b's blank beige tile had the same cause (that run did not crash). Observed, not changed: in dark mode the map stays light, because the legacy renderer ignores the map colour scheme (logcat: `setMapColorScheme is not supported with the legacy renderer`). Requesting the latest renderer (`MapsInitializer.Renderer.LATEST`) might give a dark map on phones that have it; that is untested and left for a later change. Emulator runs on this PC that open the map need `-gpu swiftshader_indirect` (now in `apps/android/README.md`).
+
+**The badge on the emulator** (the walk37 branch's one synthetic member, masculine; Hebrew, dark mode): the member page showed a green pill "פעיל" under the phone at the start edge; switching the member off with plan 38's control (reason "badge check") showed a red "לא פעיל" in the same place; switching it back on showed "פעיל" again, and the API then read the member as active. The feminine and neutral forms and the Windows badge are covered by unit tests only, not seen on a screen.
+
+**New Hebrew for the user's later review (D319; does not block the PR):** `member.badgeActive` "פעיל" / "פעילה" / "פעיל/ה" (masculine, feminine, prefer not to say) and `member.badgeInactive` "לא פעיל" / "לא פעילה" / "לא פעיל/ה"; English "Active" and "Inactive".
+
+**Open questions:** none new.
+
+**Next action:** merge this PR. Then the next plan, or issue #71. Optional later: request the latest map renderer for a dark map, checked on a device.
+
+**Commit or PR / uncommitted work:** `feat/member-status-badge`, PR with auto-merge.
