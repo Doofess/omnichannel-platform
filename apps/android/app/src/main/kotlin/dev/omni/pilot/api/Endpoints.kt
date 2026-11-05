@@ -47,7 +47,11 @@ import dev.omni.pilot.api.model.Device
 import dev.omni.pilot.api.model.DeviceRegistered
 import dev.omni.pilot.api.model.DeviceRevoked
 import dev.omni.pilot.api.model.DurationBody
+import dev.omni.pilot.api.model.ActivityBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
+import dev.omni.pilot.api.model.MembershipExpiryBody
+import dev.omni.pilot.api.model.RegisterMemberBody
+import dev.omni.pilot.api.model.UpdateClientNumberBody
 import dev.omni.pilot.api.model.FreeWorkoutBody
 import dev.omni.pilot.api.model.FreeWorkoutRequestBody
 import dev.omni.pilot.api.model.Key
@@ -332,7 +336,15 @@ suspend fun ApiClient.providers(
 suspend fun ApiClient.availability(branchId: String, role: ActingRole, q: AvailabilityQuery): Availability =
     one("GET", branchPath(branchId, "/availability"), Availability.serializer(), role = role, query = q.toMap())
 
-suspend fun ApiClient.members(branchId: String, role: ActingRole, search: String?, assignedTrainerId: String?, cursor: String?): Paged<Member> =
+suspend fun ApiClient.members(
+    branchId: String,
+    role: ActingRole,
+    search: String?,
+    assignedTrainerId: String?,
+    cursor: String?,
+    phoneE164: String? = null,
+    active: Boolean? = null,
+): Paged<Member> =
     list(
         "GET",
         branchPath(branchId, "/members"),
@@ -342,6 +354,8 @@ suspend fun ApiClient.members(branchId: String, role: ActingRole, search: String
             search?.let { put("search", it) }
             assignedTrainerId?.let { put("assigned_trainer_id", it) }
             cursor?.let { put("cursor", it) }
+            phoneE164?.let { put("phone_e164", it) }
+            active?.let { put("active", it.toString()) }
         },
     )
 
@@ -524,6 +538,28 @@ suspend fun ApiClient.extendPackageExpiry(
             put("expected_version", JsonPrimitive(body.expected_version))
             put("reason", JsonPrimitive(body.reason))
         },
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
+/** Registers a member's phone with the client number (D094, D286); answers the new Member (201). */
+suspend fun ApiClient.registerMember(branchId: String, role: ActingRole, body: RegisterMemberBody, m: Mutation): Member =
+    one("POST", branchPath(branchId, "/members"), Member.serializer(), body, RegisterMemberBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.updateClientNumber(branchId: String, role: ActingRole, memberId: String, body: UpdateClientNumberBody, m: Mutation): Member =
+    one("PATCH", memberPath(branchId, memberId, "/client-number"), Member.serializer(), body, UpdateClientNumberBody.serializer(), role = role, mutation = m)
+
+suspend fun ApiClient.setMemberActivity(branchId: String, role: ActingRole, memberId: String, body: ActivityBody, m: Mutation): Member =
+    one("POST", memberPath(branchId, memberId, "/activity"), Member.serializer(), body, ActivityBody.serializer(), role = role, mutation = m)
+
+/** `expires_on = null` removes the membership expiry; the default JSON drops nulls, so the key is written explicitly. */
+suspend fun ApiClient.setMembershipExpiry(branchId: String, role: ActingRole, memberId: String, body: MembershipExpiryBody, m: Mutation): Member =
+    one(
+        "POST",
+        memberPath(branchId, memberId, "/membership-expiry"),
+        Member.serializer(),
+        withNulls(body, MembershipExpiryBody.serializer(), if (body.expires_on == null) setOf("expires_on") else emptySet()),
         JsonObject.serializer(),
         role = role,
         mutation = m,

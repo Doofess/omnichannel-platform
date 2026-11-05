@@ -2,7 +2,11 @@ package dev.omni.pilot.api
 
 import dev.omni.pilot.api.model.ChangeSeriesBody
 import dev.omni.pilot.api.model.CreatePackageBody
+import dev.omni.pilot.api.model.ActivityBody
 import dev.omni.pilot.api.model.ExtendExpiryBody
+import dev.omni.pilot.api.model.MembershipExpiryBody
+import dev.omni.pilot.api.model.RegisterMemberBody
+import dev.omni.pilot.api.model.UpdateClientNumberBody
 import dev.omni.pilot.api.model.LinkCoupleBody
 import dev.omni.pilot.api.model.PackageKind
 import dev.omni.pilot.api.model.PackageKindInput
@@ -270,5 +274,63 @@ class MemberEndpointsTest {
         assertEquals("gone", Json.parseToJsonElement(retire.body).jsonObject["reason"]!!.jsonPrimitive.content)
         assertEquals("manager", fake.requestsTo("GET", "$base/members/m1/purchases").single().headers["x-acting-role"])
         assertEquals("from=2025-12&to=2026-11", fake.requestsTo("GET", "$base/reports/monthly").single().query)
+    }
+
+    // ---- plan 38: member administration ----
+
+    private fun memberAnswer(status: Int = 200) = Answer.Reply(status, """{"data":${memberJson()},"operation_id":"o","request_id":"r"}""")
+
+    @Test fun `registerMember posts the body without a form and parses the 201`() = runBlocking {
+        fake.on("POST", "/branches/$branch/members", memberAnswer(201))
+        val out = fake.api.registerMember(branch, ActingRole.receptionist, RegisterMemberBody(display_name = "Dana", phone_e164 = "+972501234567", client_number = "1234"), key)
+        assertEquals("m1", out.id)
+        val req = fake.requestsTo("POST", "/branches/$branch/members").single()
+        assertEquals("receptionist", req.headers["x-acting-role"])
+        assertEquals("k".repeat(32), req.headers["idempotency-key"])
+        assertEquals(Json.parseToJsonElement("""{"display_name":"Dana","phone_e164":"+972501234567","client_number":"1234"}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `updateClientNumber patches with expected_member_version`() = runBlocking {
+        fake.on("PATCH", "$members/client-number", memberAnswer())
+        fake.api.updateClientNumber(branch, ActingRole.manager, "m1", UpdateClientNumberBody(client_number = "54321", reason = "typo", expected_member_version = 7), key)
+        val req = fake.requestsTo("PATCH", "$members/client-number").single()
+        assertEquals("manager", req.headers["x-acting-role"])
+        assertEquals("k".repeat(32), req.headers["idempotency-key"])
+        assertEquals(Json.parseToJsonElement("""{"client_number":"54321","reason":"typo","expected_member_version":7}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `setMemberActivity posts active, version and reason`() = runBlocking {
+        fake.on("POST", "$members/activity", memberAnswer())
+        fake.api.setMemberActivity(branch, ActingRole.manager, "m1", ActivityBody(active = false, expected_version = 7, reason = "left"), key)
+        val req = fake.requestsTo("POST", "$members/activity").single()
+        assertEquals("manager", req.headers["x-acting-role"])
+        assertEquals("k".repeat(32), req.headers["idempotency-key"])
+        assertEquals(Json.parseToJsonElement("""{"active":false,"expected_version":7,"reason":"left"}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `setMembershipExpiry with null sends an explicit null`() = runBlocking {
+        fake.on("POST", "$members/membership-expiry", memberAnswer())
+        fake.api.setMembershipExpiry(branch, ActingRole.manager, "m1", MembershipExpiryBody(expires_on = null, expected_version = 3, reason = "r"), key)
+        val req = fake.requestsTo("POST", "$members/membership-expiry").single()
+        assertEquals("manager", req.headers["x-acting-role"])
+        assertEquals("k".repeat(32), req.headers["idempotency-key"])
+        assertEquals(Json.parseToJsonElement("""{"expires_on":null,"expected_version":3,"reason":"r"}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `setMembershipExpiry with a date sends the string`() = runBlocking {
+        fake.on("POST", "$members/membership-expiry", memberAnswer())
+        fake.api.setMembershipExpiry(branch, ActingRole.manager, "m1", MembershipExpiryBody(expires_on = "2026-12-31", expected_version = 3, reason = "r"), key)
+        val req = fake.requestsTo("POST", "$members/membership-expiry").single()
+        assertEquals(Json.parseToJsonElement("""{"expires_on":"2026-12-31","expected_version":3,"reason":"r"}"""), Json.parseToJsonElement(req.body))
+    }
+
+    @Test fun `members sends phone_e164 and active only when given`() = runBlocking {
+        fake.on("GET", "/branches/$branch/members", page(listOf(memberJson()), null))
+        fake.api.members(branch, ActingRole.manager, null, null, null, phoneE164 = "+972521234567", active = false)
+        fake.api.members(branch, ActingRole.manager, null, null, null)
+        val calls = fake.requestsTo("GET", "/branches/$branch/members")
+        assertTrue(calls[0].query.contains("phone_e164=%2B972521234567"))
+        assertTrue(calls[0].query.contains("active=false"))
+        assertTrue(!calls[1].query.contains("phone_e164") && !calls[1].query.contains("active"))
     }
 }

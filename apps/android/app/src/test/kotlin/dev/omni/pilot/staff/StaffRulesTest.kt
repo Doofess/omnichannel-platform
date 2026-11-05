@@ -93,6 +93,8 @@ class StaffRulesTest {
             assertEquals(n, has("branch.hours_and_info"), p.editBranchInfo)
             assertEquals(n, has("members.desk_verify"), p.deskVerify)
             assertEquals(n, has("members.reassign_trainer"), p.reassignsTrainer)
+            assertEquals(n, has("members.activity"), p.setsActivity)
+            assertEquals(n, has("members.edit_client_number"), p.editsClientNumber)
             assertEquals(n, has("packages.sell"), p.sellsPersonal)
             assertEquals(n, has("packages.sell_counselling"), p.sellsCounselling)
             assertEquals(n, has("packages.extend_expiry"), p.extendsExpiry)
