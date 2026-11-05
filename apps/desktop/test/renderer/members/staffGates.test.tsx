@@ -58,3 +58,21 @@ describe('the other roles keep their scope', () => {
     expect(dialogOf(host, 'Add a standing time')!.textContent).not.toContain('A manager must give a reason.');
   });
 });
+
+describe('membership administration follows members.activity and members.edit_client_number', () => {
+  const sectionText = (host: HTMLElement) => text(host, 'section-membership');
+  it.each(['receptionist', 'fitness_manager'] as const)('a %s sees the client number line and none of the three buttons', async (role) => {
+    const { host } = mountStanding(role, { own: 'S9', over: { client_number: '12345' } as never, handlers });
+    await vi.waitFor(() => expect(sectionText(host)).toContain('Client number 12345'));
+    expect(sectionText(host)).not.toContain('Deactivate membership');
+    expect(sectionText(host)).not.toContain('Membership expiry');
+    expect(sectionText(host)).not.toContain('Correct client number');
+  });
+
+  it('a manager sees all three', async () => {
+    const { host } = mountStanding('manager', { own: 'S9', over: { client_number: '12345' } as never, handlers });
+    await vi.waitFor(() => expect(sectionText(host)).toContain('Correct client number'));
+    expect(sectionText(host)).toContain('Deactivate membership');
+    expect(sectionText(host)).toContain('Membership expiry');
+  });
+});

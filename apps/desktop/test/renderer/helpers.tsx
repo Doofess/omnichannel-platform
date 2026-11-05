@@ -70,6 +70,12 @@ export async function typeInto(el: Element | null | undefined, value: string): P
   });
 }
 
+/** As typeInto, but first cut to the input's maxlength, as a browser does with typed or pasted text (jsdom does not). */
+export async function typeCapped(el: Element | null | undefined, value: string): Promise<void> {
+  if (!(el instanceof HTMLInputElement)) throw new Error('typeCapped: input not found');
+  await typeInto(el, el.maxLength >= 0 ? value.slice(0, el.maxLength) : value);
+}
+
 export async function pasteInto(el: Element | null | undefined, text: string): Promise<void> {
   if (!el) throw new Error('pasteInto: element not found');
   await act(async () => {

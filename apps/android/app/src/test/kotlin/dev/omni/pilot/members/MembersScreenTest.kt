@@ -1,20 +1,28 @@
 package dev.omni.pilot.members
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
 import dev.omni.pilot.appointments.member.MemberFixtures.page
 import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.setOmni
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,10 +40,22 @@ class MembersScreenTest {
 
     private fun show(row: String) {
         fake.on("GET", "/branches/b1/members", page(listOf(row)))
-        val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), 0)
+        val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", ActingRole.manager, MemberFixtures.me), appScope(), 0)
         rule.setOmni { MembersScreen(vm, ActingRole.manager, onOpen = { opened += it.id }) }
         rule.waitUntil(5_000) { exists("member-m1") }
     }
+
+    /** The screen as [role] holds its full ROLE_PERMISSIONS entry; a trainer with no card has no list. */
+    private fun showAs(role: ActingRole, rows: List<String> = emptyList()) {
+        fake.on("GET", "/branches/b1/members", page(rows))
+        if (role == ActingRole.trainer) fake.on("GET", "/branches/b1/me/card", Answer.problem(404, "NOT_FOUND"))
+        val vm = MembersViewModel(fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), 0)
+        rule.setOmni { MembersScreen(vm, role, onOpen = { opened += it.id }) }
+        rule.waitUntil(5_000) { exists("members-register") }
+    }
+
+    private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
+    private fun tap(tag: String) = rule.onNodeWithTag(tag).performScrollTo().performClick()
 
     @Test fun `an inactive member opens from the Members list`() {
         show(MemberFixtures.member(bookable = false))
@@ -50,5 +70,80 @@ class MembersScreenTest {
         show(couple)
         rule.onNodeWithTag("member-m1").assertTextContains(hebrew(K.APPOINTMENTS_WORKOUTS_LEFT, "n" to 5), substring = true)
         rule.onNodeWithTag("member-m1").assertTextContains(hebrew(K.MEMBER_COUPLES_LEFT, "n" to 3), substring = true)
+    }
+
+    @Test fun `register shows for a receptionist and for a trainer with no own card`() {
+        showAs(ActingRole.receptionist)
+        assertTrue(exists("members-register"))
+    }
+
+    @Test fun `register shows for a trainer whose list is hidden`() {
+        showAs(ActingRole.trainer)
+        assertTrue(exists("members-register"))
+        assertFalse("no list without a card", exists("member-m1"))
+    }
+
+    @Test fun `the inactive switch shows only with members activity`() {
+        showAs(ActingRole.manager)
+        assertTrue(exists("members-inactive"))
+    }
+
+    @Test fun `no inactive switch for a receptionist or a fitness manager`() {
+        showAs(ActingRole.receptionist)
+        assertFalse(exists("members-inactive"))
+    }
+
+    @Test fun `no inactive switch for a fitness manager`() {
+        showAs(ActingRole.fitness_manager)
+        assertFalse(exists("members-inactive"))
+    }
+
+    @Test fun `the inactive switch asks for inactive members only`() {
+        showAs(ActingRole.manager)
+        tap("members-inactive")
+        rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/members").any { "active=false" in it.query } }
+    }
+
+    @Test fun `a receptionist's form shows the starts-inactive note and no activate switch`() {
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        assertTrue(exists("register-starts-inactive"))
+        assertFalse(exists("register-activate"))
+    }
+
+    @Test fun `a manager's form has the activate switch, off`() {
+        showAs(ActingRole.manager)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        assertTrue(exists("register-activate"))
+        assertFalse(exists("register-starts-inactive"))
+        rule.onNodeWithTag("register-activate").assertIsOff()
+    }
+
+    @Test fun `a pasted client number with a dash keeps its five digits`() {
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        type("register-client", "12-345")
+        val text = rule.onNodeWithTag("register-client").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        assertEquals("12345", text)
+    }
+
+    @Test fun `after a registration the new member's page opens and the window closes`() {
+        fake.on("POST", "/branches/b1/members", Answer.ok(MemberFixtures.member()))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        type("register-name", "Dana Levi")
+        type("register-phone", "0521234567")
+        type("register-client", "12345")
+        tap("register-continue")
+        rule.waitUntil(5_000) { exists("register-confirm") }
+        tap("register-confirm")
+        rule.waitUntil(5_000) { opened == listOf("m1") }
+        rule.waitUntil(5_000) { !exists("register-dialog") }
+        assertEquals(1, fake.requestsTo("POST", "/branches/b1/members").size)
     }
 }

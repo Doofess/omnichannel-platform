@@ -42,6 +42,7 @@ export function MemberPane({
   onOpenMember,
   onOpenAppointment,
   onMember,
+  onWrite,
 }: {
   branchId: string;
   role: StaffRole;
@@ -63,6 +64,8 @@ export function MemberPane({
   onOpenAppointment?: ((appt: Appointment) => void) | undefined;
   /** Every read of the member (first read and each reload after a write) is reported, so the list beside it can follow. */
   onMember?: ((member: Member) => void) | undefined;
+  /** Called after a membership write (activity, expiry, client number); the list beside the page reads again. */
+  onWrite?: (() => void) | undefined;
 }) {
   const { t, tAbout, lang } = useLocale();
   const dates = useDateText();
@@ -131,6 +134,33 @@ export function MemberPane({
           </p>
         ) : null}
         {member.membership_expires_on ? <p className="mp-line">{t('member.expires', { date: dates.long(parseDay(member.membership_expires_on)) })}</p> : null}
+      </section>
+
+      <section className="mp-section" data-testid="section-membership">
+        {member.client_number ? (
+          <p className="mp-line" data-testid="member-client-number">
+            {t('memberAdmin.clientNumberLine', { number: member.client_number })}
+          </p>
+        ) : null}
+        {staff.setsActivity || staff.editsClientNumber ? (
+          <div className="mp-row">
+            {staff.setsActivity ? (
+              <Button data-testid={member.active ? 'membership-deactivate' : 'membership-activate'} onClick={ask({ kind: 'activity' })}>
+                {t(member.active ? 'memberAdmin.deactivate' : 'memberAdmin.activate')}
+              </Button>
+            ) : null}
+            {staff.setsActivity ? (
+              <Button data-testid="membership-expiry" onClick={ask({ kind: 'membershipExpiry' })}>
+                {t('memberAdmin.expiry')}
+              </Button>
+            ) : null}
+            {staff.editsClientNumber ? (
+              <Button data-testid="membership-client-number" onClick={ask({ kind: 'clientNumber' })}>
+                {t('memberAdmin.fixClientNumber')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </section>
 
       {shown.length > 0 ? (
@@ -256,6 +286,7 @@ export function MemberPane({
         standingFresh={standing.fresh}
         packages={packages}
         reload={reload}
+        onWrite={onWrite}
         close={() => setAction(null)}
       />
     </article>

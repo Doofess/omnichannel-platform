@@ -6,7 +6,10 @@ import type { StaffPowers } from '@omni/client-core/staff';
 import { useLocale } from '../app/Providers';
 import { useFeedback } from '../ui/FeedbackDialog';
 import { ConsultantDialog } from '../appointments/ConsultantDialog';
+import { ActivityDialog } from './ActivityDialog';
 import { AddPackageDialog } from './AddPackageDialog';
+import { ClientNumberDialog } from './ClientNumberDialog';
+import { MembershipExpiryDialog } from './MembershipExpiryDialog';
 import { SeriesDialog, StopSeriesDialog } from './SeriesDialog';
 import { ExtendExpiryDialog } from './ExtendExpiryDialog';
 import { FreeWorkoutDialog } from './FreeWorkoutDialog';
@@ -25,6 +28,9 @@ export type MemberAction =
   | { kind: 'linkPartner' }
   | { kind: 'unlink' }
   | { kind: 'freeWorkout' }
+  | { kind: 'activity' }
+  | { kind: 'membershipExpiry' }
+  | { kind: 'clientNumber' }
   | { kind: 'addStanding' }
   | { kind: 'editSeries'; series: StandingSeries }
   | { kind: 'stopSeries'; series: StandingSeries };
@@ -53,6 +59,8 @@ export type MemberDialogsProps = {
   packages: Package[] | null;
   /** Re-reads the member and the page's lists: call it after a write and after a VERSION_CONFLICT. */
   reload: () => void;
+  /** Called after a membership write (activity, expiry, client number), so the list beside the page reads again. */
+  onWrite?: (() => void) | undefined;
   close: () => void;
 };
 
@@ -61,7 +69,7 @@ export type MemberDialogsProps = {
  * task renders its dialog for its kinds here. A write that finishes closes the dialog, reloads the page and ends with
  * the summary window (D238); a VERSION_CONFLICT only reloads, so the dialog stays with its input.
  */
-export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, close }: MemberDialogsProps) {
+export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, mayCouples = false, maySell = false, powers, member, profileId, standingSeries, standingFresh, packages, reload, onWrite, close }: MemberDialogsProps) {
   const { t } = useLocale();
   const { success } = useFeedback();
   // A sale or a free workout changes the purchase totals the page shows. The client is optional: a tree without one has no totals.
@@ -90,6 +98,19 @@ export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, m
   useEffect(() => {
     if (extendGone) close();
   }, [extendGone, close]);
+  // The membership writes (activity, expiry, client number) are gated by permission; the member comes from the page's last read.
+  const membershipDone = (title: string) => () => {
+    close();
+    reload();
+    onWrite?.();
+    success(title);
+  };
+  // A conflict reads the page and the list again: another manager's change may move the member out of a filtered list.
+  const membershipConflict = () => {
+    reload();
+    onWrite?.();
+  };
+  const membershipProps = { open: true, branchId, role, member, onConflict: membershipConflict, onClose: close };
   const standingProps = {
     branchId,
     role,
@@ -186,6 +207,18 @@ export function MemberDialogs({ action, branchId, role, staff, noChargeCancel, m
           onDone={finish}
           onClose={close}
         />
+      ) : null}
+      {action?.kind === 'activity' && staff.setsActivity ? (
+        <ActivityDialog
+          {...membershipProps}
+          onDone={(answered) => membershipDone(t(answered.active ? 'feedback.membershipActivated' : 'feedback.membershipDeactivated'))()}
+        />
+      ) : null}
+      {action?.kind === 'membershipExpiry' && staff.setsActivity ? (
+        <MembershipExpiryDialog {...membershipProps} onDone={membershipDone(t('feedback.membershipExpiry'))} />
+      ) : null}
+      {action?.kind === 'clientNumber' && staff.editsClientNumber ? (
+        <ClientNumberDialog {...membershipProps} onDone={membershipDone(t('feedback.clientNumber'))} />
       ) : null}
       {action?.kind === 'addStanding' && mayStand && member.bookable ? <SeriesDialog mode="create" {...standingProps} /> : null}
       {action?.kind === 'editSeries' && mayStand ? <SeriesDialog mode="change" series={current(action.series)} {...standingProps} /> : null}

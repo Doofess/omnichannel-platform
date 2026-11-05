@@ -304,6 +304,43 @@ object K {
     const val DURATION_CONFIRM = "duration.confirm"
     const val MEMBERS_TITLE = "members.title"
     const val MEMBERS_ALL_MEMBERS = "members.allMembers"
+    const val MEMBERS_INACTIVE_ONLY = "members.inactiveOnly"
+    const val MEMBER_ADMIN_REGISTER = "memberAdmin.register"
+    const val MEMBER_ADMIN_REGISTER_TITLE = "memberAdmin.registerTitle"
+    const val MEMBER_ADMIN_CLIENT_NUMBER = "memberAdmin.clientNumber"
+    const val MEMBER_ADMIN_CLIENT_NUMBER_HINT = "memberAdmin.clientNumberHint"
+    const val MEMBER_ADMIN_ACTIVATE_NOW = "memberAdmin.activateNow"
+    const val MEMBER_ADMIN_STARTS_INACTIVE = "memberAdmin.startsInactive"
+    const val MEMBER_ADMIN_CONFIRM_REGISTER = "memberAdmin.confirmRegister"
+    const val MEMBER_ADMIN_CONFIRM_REGISTER_ACTIVE = "memberAdmin.confirmRegisterActive"
+    const val MEMBER_ADMIN_OPEN_EXISTING = "memberAdmin.openExisting"
+    const val MEMBER_ADMIN_EXISTING_NOT_FOUND = "memberAdmin.existingNotFound"
+    const val MEMBER_ADMIN_ACTIVATION_FAILED = "memberAdmin.activationFailed"
+    const val MEMBER_ADMIN_ACTIVATE_RETRY = "memberAdmin.activateRetry"
+    const val MEMBER_ADMIN_OPEN_MEMBER = "memberAdmin.openMember"
+    const val MEMBER_ADMIN_ACTIVATED_ON_REGISTER = "memberAdmin.activatedOnRegister"
+    const val MEMBER_ADMIN_SECTION = "memberAdmin.section"
+    const val MEMBER_ADMIN_CLIENT_NUMBER_LINE = "memberAdmin.clientNumberLine"
+    const val MEMBER_ADMIN_ACTIVATE = "memberAdmin.activate"
+    const val MEMBER_ADMIN_DEACTIVATE = "memberAdmin.deactivate"
+    const val MEMBER_ADMIN_ACTIVATE_TITLE = "memberAdmin.activateTitle"
+    const val MEMBER_ADMIN_DEACTIVATE_TITLE = "memberAdmin.deactivateTitle"
+    const val MEMBER_ADMIN_ACTIVATE_BODY = "memberAdmin.activateBody"
+    const val MEMBER_ADMIN_DEACTIVATE_BODY = "memberAdmin.deactivateBody"
+    const val MEMBER_ADMIN_EXPIRY = "memberAdmin.expiry"
+    const val MEMBER_ADMIN_EXPIRY_TITLE = "memberAdmin.expiryTitle"
+    const val MEMBER_ADMIN_EXPIRY_HINT = "memberAdmin.expiryHint"
+    const val MEMBER_ADMIN_EXPIRY_PAST = "memberAdmin.expiryPast"
+    const val MEMBER_ADMIN_FIX_CLIENT_NUMBER = "memberAdmin.fixClientNumber"
+    const val MEMBER_ADMIN_FIX_CLIENT_NUMBER_TITLE = "memberAdmin.fixClientNumberTitle"
+    const val MEMBER_ADMIN_NEW_CLIENT_NUMBER = "memberAdmin.newClientNumber"
+    const val MEMBER_ADMIN_SAME_CLIENT_NUMBER = "memberAdmin.sameClientNumber"
+    const val FEEDBACK_MEMBER_REGISTERED = "feedback.memberRegistered"
+    const val FEEDBACK_MEMBER_REGISTERED_ACTIVE = "feedback.memberRegisteredActive"
+    const val FEEDBACK_MEMBERSHIP_ACTIVATED = "feedback.membershipActivated"
+    const val FEEDBACK_MEMBERSHIP_DEACTIVATED = "feedback.membershipDeactivated"
+    const val FEEDBACK_MEMBERSHIP_EXPIRY = "feedback.membershipExpiry"
+    const val FEEDBACK_CLIENT_NUMBER = "feedback.clientNumber"
     const val MEMBER_EXPIRES = "member.expires"
     const val MEMBER_COUPLES_LEFT = "member.couplesLeft"
     const val MEMBER_COUNSELLING_LEFT = "member.counsellingLeft"
@@ -1034,6 +1071,46 @@ internal object CatalogEn {
         "duration.confirm" to "Confirm the change",
         "members.title" to "Members",
         "members.allMembers" to "All members",
+        "members.inactiveOnly" to "Inactive only",
+        "memberAdmin.register" to "Register member",
+        "memberAdmin.registerTitle" to "Register a member",
+        "memberAdmin.clientNumber" to "Client number",
+        "memberAdmin.clientNumberHint" to "4 or 5 digits",
+        "memberAdmin.activateNow" to "Activate now",
+        "memberAdmin.startsInactive" to "The membership starts inactive. A manager activates it.",
+        "memberAdmin.confirmRegister" to "{name} ({phone}), client number {number}. The membership starts inactive.",
+        "memberAdmin.confirmRegisterActive" to "{name} ({phone}), client number {number}. The membership is activated at once.",
+        "memberAdmin.openExisting" to "Open the registered member",
+        "memberAdmin.existingNotFound" to "We could not find that member in this branch.",
+        "memberAdmin.activationFailed" to "The registration is saved, but the membership is not active.",
+        "memberAdmin.activateRetry" to "Activation retry",
+        "memberAdmin.openMember" to "Open member page",
+        "memberAdmin.activatedOnRegister" to "Activated at registration",
+        "memberAdmin.section" to "Membership",
+        "memberAdmin.clientNumberLine" to "Client number {number}",
+        "memberAdmin.activate" to "Activate membership",
+        "memberAdmin.deactivate" to "Deactivate membership",
+        "memberAdmin.activateTitle" to "Activate the membership of {name}",
+        "memberAdmin.deactivateTitle" to "Deactivate the membership of {name}",
+        "memberAdmin.activateBody" to "New appointments can be booked again.",
+        "memberAdmin.deactivateBody" to "Existing appointments stay booked. No new appointments can be booked until it is activated again.",
+    )
+
+    private fun part4(): Map<String, String> = mapOf(
+        "memberAdmin.expiry" to "Membership expiry",
+        "memberAdmin.expiryTitle" to "Membership expiry of {name}",
+        "memberAdmin.expiryHint" to "The membership is valid through the end of this day.",
+        "memberAdmin.expiryPast" to "Choose today or a later date.",
+        "memberAdmin.fixClientNumber" to "Correct client number",
+        "memberAdmin.fixClientNumberTitle" to "Correct the client number of {name}",
+        "memberAdmin.newClientNumber" to "New client number",
+        "memberAdmin.sameClientNumber" to "This is the current number.",
+        "feedback.memberRegistered" to "Registration saved",
+        "feedback.memberRegisteredActive" to "Registered and activated",
+        "feedback.membershipActivated" to "Membership activated",
+        "feedback.membershipDeactivated" to "Membership deactivated",
+        "feedback.membershipExpiry" to "Membership expiry updated",
+        "feedback.clientNumber" to "Client number updated",
         "member.expires" to "Membership valid until {date}",
         "member.couplesLeft" to "Couples workouts left: {n}",
         "member.counsellingLeft" to "Fitness counselling left: {n}",
@@ -1057,9 +1134,6 @@ internal object CatalogEn {
         "packages.countPersonal" to "Number of workouts",
         "packages.countCounselling" to "Number of sessions",
         "packages.countInvalid" to "Enter a whole number from 1 to 200",
-    )
-
-    private fun part4(): Map<String, String> = mapOf(
         "packages.expiry" to "Valid until",
         "packages.noExpiry" to "No expiry",
         "packages.monthBack" to "Previous month",
@@ -1103,6 +1177,9 @@ internal object CatalogEn {
         "partner.link" to "Link as a couple",
         "partner.needTrainer" to "A trainer must be assigned first.",
         "partner.choose" to "Choose a partner.",
+    )
+
+    private fun part5(): Map<String, String> = mapOf(
         "partner.sameTrainer" to "Only members of the same trainer are listed.",
         "partner.self" to "This member",
         "partner.linked" to "Already linked",
@@ -1140,9 +1217,6 @@ internal object CatalogEn {
         "standing.keep" to "Keep them",
         "standing.cancelBooked" to "Cancel them",
         "standing.keepExplain" to "Sessions already booked stay and go ahead as usual.",
-    )
-
-    private fun part5(): Map<String, String> = mapOf(
         "standing.cancelExplain" to "Sessions already booked are cancelled, and the members are notified.",
         "standing.rowsIncomplete" to "Please choose a day and time for each standing time",
         "standing.save" to "Save",
@@ -1186,6 +1260,9 @@ internal object CatalogEn {
         "cardEdit.reason" to "Reason for the change",
         "cardEdit.save" to "Save",
         "cardEdit.saved" to "The card was saved",
+    )
+
+    private fun part6(): Map<String, String> = mapOf(
         "cardEdit.mediaNeedsRole" to "Pictures and certificates can be changed only in the trainer or consultant role.",
         "visibility.title" to "Manage visibility",
         "visibility.card" to "The card",
@@ -1223,9 +1300,6 @@ internal object CatalogEn {
         "gallery.add" to "Add photo",
         "gallery.moveEarlier" to "Move earlier",
         "gallery.moveLater" to "Move later",
-    )
-
-    private fun part6(): Map<String, String> = mapOf(
         "gallery.full" to "The gallery holds up to 8 photos.",
         "branch.location.paste" to "Paste a Google Maps link",
         "branch.location.lat" to "Latitude",
@@ -1269,6 +1343,9 @@ internal object CatalogEn {
         "observance.pesach_eve" to "Erev Pesach",
         "observance.pesach" to "Pesach",
         "observance.pesach_chol_hamoed" to "Pesach (Chol HaMoed)",
+    )
+
+    private fun part7(): Map<String, String> = mapOf(
         "observance.pesach_seventh" to "Seventh day of Pesach",
         "observance.yom_hashoah" to "Holocaust Remembrance Day",
         "observance.yom_hazikaron" to "Memorial Day",
@@ -1306,9 +1383,6 @@ internal object CatalogEn {
         "auth.loadFailed" to "We could not load the account.",
         "auth.staffOnly.title" to "This app is for staff",
         "auth.staffOnly.body" to "Sessions and appointments are in the mobile app.",
-    )
-
-    private fun part7(): Map<String, String> = mapOf(
         "idle.title" to "Still there?",
         "idle.body" to "With no activity, the account is signed out in {seconds} s.",
         "idle.stay" to "Stay signed in",
@@ -1352,6 +1426,9 @@ internal object CatalogEn {
         "requests.ageYesterday" to "Opened yesterday",
         "requests.ageDays" to "Open {n} days",
         "requests.session" to "Cancelled session: {when}",
+    )
+
+    private fun part8(): Map<String, String> = mapOf(
         "requests.approve" to "Approve",
         "requests.reject" to "Reject",
         "requests.withdraw" to "Withdraw",
@@ -1389,9 +1466,6 @@ internal object CatalogEn {
         "feedback.freeGiven" to "Free workout added",
         "feedback.cancelledRequested" to "Cancelled; request sent",
         "sales.title" to "Sales",
-    )
-
-    private fun part8(): Map<String, String> = mapOf(
         "sales.tabTotals" to "Monthly totals",
         "sales.tabPrices" to "Price list",
         "sales.from" to "From",
@@ -1435,6 +1509,9 @@ internal object CatalogEn {
         "staff.title" to "Staff",
         "staff.add" to "Add staff member",
         "staff.addTitle" to "New staff member",
+    )
+
+    private fun part9(): Map<String, String> = mapOf(
         "staff.changeRoles" to "Change roles",
         "staff.remove" to "Remove from branch",
         "staff.removeTitle" to "Remove from this branch",
@@ -1471,7 +1548,7 @@ internal object CatalogEn {
         "purchases.with" to "With {name}",
     )
 
-    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() }
+    val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() }
 }
 
 internal object CatalogHe {
@@ -1782,6 +1859,46 @@ internal object CatalogHe {
         "duration.confirm" to HeEntry.Plain("אישור השינוי"),
         "members.title" to HeEntry.Plain("מתאמנים"),
         "members.allMembers" to HeEntry.Plain("כל המתאמנים"),
+        "members.inactiveOnly" to HeEntry.Plain("רק לא פעילים"),
+        "memberAdmin.register" to HeEntry.Plain("רישום מתאמן"),
+        "memberAdmin.registerTitle" to HeEntry.Plain("רישום מתאמן חדש"),
+        "memberAdmin.clientNumber" to HeEntry.Plain("מספר לקוח"),
+        "memberAdmin.clientNumberHint" to HeEntry.Plain("4 או 5 ספרות"),
+        "memberAdmin.activateNow" to HeEntry.Plain("הפעלה מיידית"),
+        "memberAdmin.startsInactive" to HeEntry.Plain("המנוי יתחיל כלא פעיל. ההפעלה נעשית על ידי מנהל."),
+        "memberAdmin.confirmRegister" to HeEntry.Plain("{name} ({phone}), מספר לקוח {number}. המנוי יתחיל כלא פעיל."),
+        "memberAdmin.confirmRegisterActive" to HeEntry.Plain("{name} ({phone}), מספר לקוח {number}. המנוי יופעל מיד."),
+        "memberAdmin.openExisting" to HeEntry.Plain("פתיחת המתאמן הרשום"),
+        "memberAdmin.existingNotFound" to HeEntry.Plain("לא הצלחנו למצוא את המתאמן בסניף הזה."),
+        "memberAdmin.activationFailed" to HeEntry.Plain("הרישום נשמר, אבל המנוי לא הופעל."),
+        "memberAdmin.activateRetry" to HeEntry.Plain("ניסיון הפעלה חוזר"),
+        "memberAdmin.openMember" to HeEntry.Plain("פתיחת דף המתאמן"),
+        "memberAdmin.activatedOnRegister" to HeEntry.Plain("הופעל בעת הרישום"),
+        "memberAdmin.section" to HeEntry.Plain("מנוי"),
+        "memberAdmin.clientNumberLine" to HeEntry.Plain("מספר לקוח {number}"),
+        "memberAdmin.activate" to HeEntry.Plain("הפעלת המנוי"),
+        "memberAdmin.deactivate" to HeEntry.Plain("השבתת המנוי"),
+        "memberAdmin.activateTitle" to HeEntry.Plain("הפעלת המנוי של {name}"),
+        "memberAdmin.deactivateTitle" to HeEntry.Plain("השבתת המנוי של {name}"),
+        "memberAdmin.activateBody" to HeEntry.Plain("ניתן יהיה לקבוע תורים חדשים."),
+        "memberAdmin.deactivateBody" to HeEntry.Plain("התורים הקיימים נשמרים. לא ניתן לקבוע תורים חדשים עד להפעלה מחדש."),
+    )
+
+    private fun part4(): Map<String, HeEntry> = mapOf(
+        "memberAdmin.expiry" to HeEntry.Plain("תוקף המנוי"),
+        "memberAdmin.expiryTitle" to HeEntry.Plain("תוקף המנוי של {name}"),
+        "memberAdmin.expiryHint" to HeEntry.Plain("המנוי בתוקף עד סוף היום הזה."),
+        "memberAdmin.expiryPast" to HeEntry.Plain("צריך לבחור את היום או תאריך מאוחר יותר."),
+        "memberAdmin.fixClientNumber" to HeEntry.Plain("תיקון מספר לקוח"),
+        "memberAdmin.fixClientNumberTitle" to HeEntry.Plain("תיקון מספר הלקוח של {name}"),
+        "memberAdmin.newClientNumber" to HeEntry.Plain("מספר לקוח חדש"),
+        "memberAdmin.sameClientNumber" to HeEntry.Plain("זה המספר הנוכחי."),
+        "feedback.memberRegistered" to HeEntry.Plain("הרישום נשמר"),
+        "feedback.memberRegisteredActive" to HeEntry.Plain("הרישום נשמר והמנוי הופעל"),
+        "feedback.membershipActivated" to HeEntry.Plain("המנוי הופעל"),
+        "feedback.membershipDeactivated" to HeEntry.Plain("המנוי הושבת"),
+        "feedback.membershipExpiry" to HeEntry.Plain("תוקף המנוי עודכן"),
+        "feedback.clientNumber" to HeEntry.Plain("מספר הלקוח עודכן"),
         "member.expires" to HeEntry.Plain("המנוי בתוקף עד {date}"),
         "member.couplesLeft" to HeEntry.Plain("אימונים זוגיים שנותרו: {n}"),
         "member.counsellingLeft" to HeEntry.Plain("ייעוץ כושר: נשארו {n}"),
@@ -1805,9 +1922,6 @@ internal object CatalogHe {
         "packages.countPersonal" to HeEntry.Plain("מספר אימונים"),
         "packages.countCounselling" to HeEntry.Plain("מספר פגישות"),
         "packages.countInvalid" to HeEntry.Plain("צריך להזין מספר שלם בין 1 ל-200"),
-    )
-
-    private fun part4(): Map<String, HeEntry> = mapOf(
         "packages.expiry" to HeEntry.Plain("תוקף עד"),
         "packages.noExpiry" to HeEntry.Plain("ללא תוקף"),
         "packages.monthBack" to HeEntry.Plain("חודש קודם"),
@@ -1851,6 +1965,9 @@ internal object CatalogHe {
         "partner.link" to HeEntry.Plain("קישור כזוג"),
         "partner.needTrainer" to HeEntry.Plain("צריך קודם לשייך מאמן."),
         "partner.choose" to HeEntry.Plain("ניתן לבחור בן/בת זוג."),
+    )
+
+    private fun part5(): Map<String, HeEntry> = mapOf(
         "partner.sameTrainer" to HeEntry.Plain("מוצגים רק מתאמנים של אותו מאמן."),
         "partner.self" to HeEntry.Forms("המתאמן עצמו", "המתאמנת עצמה", "המתאמן/ת עצמו/ה"),
         "partner.linked" to HeEntry.Forms("כבר מקושר לזוג", "כבר מקושרת לזוג", "כבר מקושר/ת לזוג"),
@@ -1888,9 +2005,6 @@ internal object CatalogHe {
         "standing.keep" to HeEntry.Plain("להשאיר אותם"),
         "standing.cancelBooked" to HeEntry.Plain("לבטל אותם"),
         "standing.keepExplain" to HeEntry.Plain("התורים שכבר נקבעו יישארו ויתקיימו כרגיל."),
-    )
-
-    private fun part5(): Map<String, HeEntry> = mapOf(
         "standing.cancelExplain" to HeEntry.Plain("התורים שכבר נקבעו יבוטלו, והמתאמנים יקבלו הודעה."),
         "standing.rowsIncomplete" to HeEntry.Plain("צריך לבחור יום ושעה לכל תור קבוע"),
         "standing.save" to HeEntry.Plain("שמירה"),
@@ -1934,6 +2048,9 @@ internal object CatalogHe {
         "cardEdit.reason" to HeEntry.Plain("סיבת השינוי"),
         "cardEdit.save" to HeEntry.Plain("שמירה"),
         "cardEdit.saved" to HeEntry.Plain("הכרטיס נשמר"),
+    )
+
+    private fun part6(): Map<String, HeEntry> = mapOf(
         "cardEdit.mediaNeedsRole" to HeEntry.Plain("ניתן לשנות תמונות ותעודות רק בתפקיד מאמן או יועץ."),
         "visibility.title" to HeEntry.Plain("ניהול נראות"),
         "visibility.card" to HeEntry.Plain("הכרטיס"),
@@ -1971,9 +2088,6 @@ internal object CatalogHe {
         "gallery.add" to HeEntry.Plain("הוספת תמונה"),
         "gallery.moveEarlier" to HeEntry.Plain("הזזה קדימה"),
         "gallery.moveLater" to HeEntry.Plain("הזזה אחורה"),
-    )
-
-    private fun part6(): Map<String, HeEntry> = mapOf(
         "gallery.full" to HeEntry.Plain("הגלריה מכילה עד 8 תמונות."),
         "branch.location.paste" to HeEntry.Plain("הדבקת קישור של Google Maps"),
         "branch.location.lat" to HeEntry.Plain("קו רוחב"),
@@ -2017,6 +2131,9 @@ internal object CatalogHe {
         "observance.pesach_eve" to HeEntry.Plain("ערב פסח"),
         "observance.pesach" to HeEntry.Plain("פסח"),
         "observance.pesach_chol_hamoed" to HeEntry.Plain("חול המועד פסח"),
+    )
+
+    private fun part7(): Map<String, HeEntry> = mapOf(
         "observance.pesach_seventh" to HeEntry.Plain("שביעי של פסח"),
         "observance.yom_hashoah" to HeEntry.Plain("יום השואה והגבורה"),
         "observance.yom_hazikaron" to HeEntry.Plain("יום הזיכרון"),
@@ -2054,9 +2171,6 @@ internal object CatalogHe {
         "auth.loadFailed" to HeEntry.Plain("לא הצלחנו לטעון את החשבון."),
         "auth.staffOnly.title" to HeEntry.Plain("האפליקציה הזו מיועדת לצוות"),
         "auth.staffOnly.body" to HeEntry.Plain("את האימונים והתורים ניתן לראות באפליקציה בנייד."),
-    )
-
-    private fun part7(): Map<String, HeEntry> = mapOf(
         "idle.title" to HeEntry.Plain("עדיין כאן?"),
         "idle.body" to HeEntry.Plain("אם לא תהיה פעילות, החשבון יתנתק בעוד {seconds} שנ׳."),
         "idle.stay" to HeEntry.Forms("להישאר מחובר", "להישאר מחוברת", "להישאר מחובר/ת"),
@@ -2100,6 +2214,9 @@ internal object CatalogHe {
         "requests.ageYesterday" to HeEntry.Plain("נפתחה אתמול"),
         "requests.ageDays" to HeEntry.Plain("פתוחה {n} ימים"),
         "requests.session" to HeEntry.Plain("האימון שבוטל: {when}"),
+    )
+
+    private fun part8(): Map<String, HeEntry> = mapOf(
         "requests.approve" to HeEntry.Plain("אישור"),
         "requests.reject" to HeEntry.Plain("דחייה"),
         "requests.withdraw" to HeEntry.Plain("ביטול הבקשה"),
@@ -2137,9 +2254,6 @@ internal object CatalogHe {
         "feedback.freeGiven" to HeEntry.Plain("אימון המתנה נוסף"),
         "feedback.cancelledRequested" to HeEntry.Plain("התור בוטל והבקשה נשלחה"),
         "sales.title" to HeEntry.Plain("מכירות"),
-    )
-
-    private fun part8(): Map<String, HeEntry> = mapOf(
         "sales.tabTotals" to HeEntry.Plain("סיכום חודשי"),
         "sales.tabPrices" to HeEntry.Plain("מחירון"),
         "sales.from" to HeEntry.Plain("מחודש"),
@@ -2183,6 +2297,9 @@ internal object CatalogHe {
         "staff.title" to HeEntry.Plain("צוות"),
         "staff.add" to HeEntry.Plain("הוספת איש צוות"),
         "staff.addTitle" to HeEntry.Plain("איש צוות חדש"),
+    )
+
+    private fun part9(): Map<String, HeEntry> = mapOf(
         "staff.changeRoles" to HeEntry.Plain("שינוי תפקידים"),
         "staff.remove" to HeEntry.Plain("הסרה מהסניף"),
         "staff.removeTitle" to HeEntry.Plain("הסרה מהסניף הזה"),
@@ -2219,7 +2336,7 @@ internal object CatalogHe {
         "purchases.with" to HeEntry.Plain("יחד עם {name}"),
     )
 
-    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() }
+    val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() }
 }
 
 internal object ErrorsEn {

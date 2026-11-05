@@ -80,6 +80,10 @@ import {
   type LinkCoupleBody,
   type MoveBody,
   type ReassignBody,
+  type ActivityBody,
+  type MembershipExpiryBody,
+  type RegisterMemberBody,
+  type UpdateClientNumberBody,
   type ReassignConsultantBody,
   type StandingSeries,
   type StopSeriesBody,
@@ -488,11 +492,20 @@ export function createApiClient(o: ApiClientOptions) {
     members: async (
       branchId: string,
       role: ActingRole,
-      q?: { search?: string; assigned_trainer_id?: string; active?: boolean; limit?: number; cursor?: string },
+      q?: { search?: string; assigned_trainer_id?: string; phone_e164?: string; active?: boolean; limit?: number; cursor?: string },
     ): Promise<OkList<Member>> =>
       (await call('GET', `/branches/${e(branchId)}/members`, OkList(Member), { role, query: qs(q) })) as OkList<Member>,
     member: (branchId: string, id: string, role: ActingRole): Promise<Member> =>
       one('GET', `/branches/${e(branchId)}/members/${e(id)}`, Member, { role }),
+    // Member administration (plan 38, D345): register, correct the client number, activity and membership expiry.
+    registerMember: (branchId: string, b: RegisterMemberBody, role: ActingRole, m?: Mutation): Promise<Member> =>
+      write('POST', `/branches/${e(branchId)}/members`, Member, b, role, m),
+    updateClientNumber: (branchId: string, memberId: string, b: UpdateClientNumberBody, role: ActingRole, m?: Mutation): Promise<Member> =>
+      write('PATCH', `/branches/${e(branchId)}/members/${e(memberId)}/client-number`, Member, b, role, m),
+    setMemberActivity: (branchId: string, memberId: string, b: ActivityBody, role: ActingRole, m?: Mutation): Promise<Member> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/activity`, Member, b, role, m),
+    setMembershipExpiry: (branchId: string, memberId: string, b: MembershipExpiryBody, role: ActingRole, m?: Mutation): Promise<Member> =>
+      write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/membership-expiry`, Member, b, role, m),
     book: (branchId: string, b: BookBody, role: ActingRole, m?: Mutation): Promise<Appointment> =>
       write('POST', `/branches/${e(branchId)}/appointments`, Appointment, b, role, m),
     moveAppointment: (branchId: string, id: string, b: MoveBody, role: ActingRole, m?: Mutation): Promise<Appointment> =>

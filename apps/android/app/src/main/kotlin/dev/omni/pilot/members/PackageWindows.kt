@@ -6,7 +6,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 
 /**
- * The add or extend window that [vm] holds open, shown over the page whatever the page itself shows: a refresh that fails
+ * The add, extend, member-administration or other window that [vm] holds open, shown over the page whatever the page itself shows: a refresh that fails
  * and swaps the page for its error banner leaves the window and its input alone. The extend window closes once a reload
  * no longer has its package.
  */
@@ -40,6 +40,18 @@ fun PackageWindows(vm: MemberPageViewModel) {
         is PackageWindow.Free -> {
             val member = state.member
             if (member != null) FreeWorkoutDialog(w.model, member, onDone = close, onDismiss = close)
+        }
+        is PackageWindow.Activity -> {
+            val member = state.member
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) ActivityDialog(w.model, member, onDone = close, onDismiss = close) }
+        }
+        is PackageWindow.MembershipExpiry -> {
+            val member = state.member
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) MembershipExpiryDialog(w.model, member, onDone = close, onDismiss = close) }
+        }
+        is PackageWindow.ClientNumber -> {
+            val member = state.member
+            ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) ClientNumberDialog(w.model, member, onDone = close, onDismiss = close) }
         }
         null -> {}
     }

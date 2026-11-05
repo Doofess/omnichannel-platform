@@ -41,7 +41,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 /**
- * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, packages, trainer (and consultant), partner,
+ * A member's page (port of `MemberPage.tsx`). Sections, top to bottom: state, membership (client number and the manager's buttons, see [MembershipSection]), packages, trainer (and consultant), partner,
  * standing times (only when [MemberGates.canStand]), upcoming appointments, then Book. A failed read shows [Banner]
  * `member-error` with Retry (`member-retry`); the sections of the last good read stay below it, and a first read that
  * failed shows the banner alone. Every window the page opens (add and extend package, change trainer, change consultant,
@@ -83,6 +83,7 @@ fun MemberPageScreen(
         }
         if (member != null && gates != null) {
             StateSection(member)
+            MembershipSection(member, gates, onActivity = vm::openActivity, onExpiry = vm::openMembershipExpiry, onClientNumber = vm::openClientNumber)
             PackagesSection(
                 member, state.packages, gates,
                 onAdd = { kind -> scope.launch { vm.openAddPackage(kind) } },

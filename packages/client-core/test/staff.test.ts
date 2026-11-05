@@ -10,12 +10,18 @@ const perms = (role: (typeof STAFF_ROLES)[number]): readonly string[] => ROLE_PE
 
 describe('staffPowers', () => {
   const table = [
-    ['vice_manager', { deskVerify: true, editBranchInfo: true, manageWorkouts: true, correctAfterStart: true, meetingsOnly: false, handlesConsultants: true, staffAdmin: true }],
-    ['fitness_manager', { deskVerify: false, editBranchInfo: false, manageWorkouts: true, correctAfterStart: true, meetingsOnly: false, handlesConsultants: true, staffAdmin: false }],
-    ['receptionist', { deskVerify: true, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: true, handlesConsultants: true, staffAdmin: false }],
-    ['consultant', { deskVerify: false, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: false, handlesConsultants: true, staffAdmin: false }],
-    ['trainer', { deskVerify: false, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: false, handlesConsultants: false, staffAdmin: false }],
+    ['vice_manager', { setsActivity: true, editsClientNumber: true, deskVerify: true, editBranchInfo: true, manageWorkouts: true, correctAfterStart: true, meetingsOnly: false, handlesConsultants: true, staffAdmin: true }],
+    ['fitness_manager', { setsActivity: false, editsClientNumber: false, deskVerify: false, editBranchInfo: false, manageWorkouts: true, correctAfterStart: true, meetingsOnly: false, handlesConsultants: true, staffAdmin: false }],
+    ['receptionist', { setsActivity: false, editsClientNumber: false, deskVerify: true, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: true, handlesConsultants: true, staffAdmin: false }],
+    ['consultant', { setsActivity: false, editsClientNumber: false, deskVerify: false, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: false, handlesConsultants: true, staffAdmin: false }],
+    ['trainer', { setsActivity: false, editsClientNumber: false, deskVerify: false, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: false, handlesConsultants: false, staffAdmin: false }],
   ] as const;
+
+  it('manager, area_manager and chain_admin hold both member administration powers', () => {
+    for (const role of ['manager', 'area_manager', 'chain_admin'] as const) {
+      expect(staffPowers(perms(role), role)).toMatchObject({ setsActivity: true, editsClientNumber: true });
+    }
+  });
 
   for (const [role, expected] of table) {
     it(`${role} literal answers`, () => {
@@ -33,6 +39,8 @@ describe('staffPowers', () => {
       sellsPersonal: 'packages.sell',
       sellsCounselling: 'packages.sell_counselling',
       extendsExpiry: 'packages.extend_expiry',
+      setsActivity: 'members.activity',
+      editsClientNumber: 'members.edit_client_number',
       managesStanding: 'standing.manage_any',
       managesAvailability: 'availability.manage_any',
       staffAdmin: 'staff.admin',

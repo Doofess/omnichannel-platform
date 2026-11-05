@@ -150,7 +150,7 @@ class AppServices(
     fun move(acting: ActingContext, id: String) = MoveViewModel(api, acting, id)
     fun handoff(acting: ActingContext, id: String) = MoveViewModel(api, acting, id, MoveMode.Handoff)
     fun purchases(acting: ActingContext, memberId: String) = PurchasesModel(api, acting, memberId)
-    fun members(acting: ActingContext) = MembersViewModel(api, acting)
+    fun members(acting: ActingContext) = MembersViewModel(api, acting, scope)
     fun memberPage(acting: ActingContext, id: String) = MemberPageViewModel(api, acting, scope, id)
     fun linkPartner(acting: ActingContext, id: String) = LinkPartnerViewModel(api, acting, scope, id)
     fun seriesForm(acting: ActingContext, memberId: String, seriesId: String?) = SeriesFormViewModel(api, acting, scope, memberId, seriesId)

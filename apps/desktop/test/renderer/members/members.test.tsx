@@ -55,7 +55,7 @@ describe('members section', () => {
   it('other roles have no All switch and list everyone', async () => {
     const { host, call } = mount('manager');
     await flush();
-    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(host.querySelector('.ml-all:not(.ml-inactive) input')).toBeNull();
     expect(calls(call, 'members')[0]).toEqual(['members', 'b1', 'manager', {}]);
   });
 
@@ -245,5 +245,86 @@ describe('detail pane links to the member page', () => {
     expect(open).toHaveBeenCalledWith('M1');
     await click(buttonByText(host, 'Partner P'));
     expect(open).toHaveBeenLastCalledWith('M7');
+  });
+});
+
+describe('member administration in the list', () => {
+  it('the inactive switch shows only with setsActivity and sends active: false', async () => {
+    const trainer = mount('trainer');
+    await flush();
+    expect(trainer.host.querySelector('[data-testid="members-inactive"]')).toBeNull();
+    cleanup();
+    const { host, call } = mount('manager');
+    await flush();
+    await click(must(host.querySelector('[data-testid="members-inactive"]'), 'inactive switch'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', { active: false }]);
+    await click(host.querySelector('[data-testid="members-inactive"]'));
+    await flush();
+    expect(calls(call, 'members').at(-1)).toEqual(['members', 'b1', 'manager', {}]);
+  });
+
+  it('the list reads again after a registration', async () => {
+    const registered = member({ id: 'M9', display_name: 'New Person', phone_e164: '+972521234567', active: false, version: 1 });
+    let n = 0;
+    const { host, call } = mount('receptionist', {
+      members: () => ({ data: ++n > 1 ? [dana, registered] : [dana], next_cursor: null }),
+      registerMember: () => registered,
+      member: () => registered,
+    });
+    await flush();
+    await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
+    await typeInto(host.querySelector('[data-testid="register-name"]'), 'New Person');
+    await typeInto(host.querySelector('[data-testid="register-phone"]'), '0521234567');
+    await typeInto(host.querySelector('[data-testid="register-client"]'), '12345');
+    await click(host.querySelector('[data-testid="register-continue"]'));
+    await click(host.querySelector('[data-testid="register-confirm"]'));
+    await flush();
+    await flush();
+    expect(calls(call, 'members').length).toBe(2);
+    expect(option(host, 'New Person')).toBeTruthy();
+  });
+
+  it('a duplicate-phone lookup that answers after Cancel opens nothing, also not over a newly opened Register', async () => {
+    let answer!: (v: unknown) => void;
+    const { host } = mount('receptionist', {
+      members: (_b, _r, q) =>
+        q && typeof q === 'object' && 'phone_e164' in q ? new Promise((r) => (answer = r)) : { data: [dana, omer], next_cursor: null },
+      registerMember: () => ({ ok: false, problem: { status: 409, code: 'PHONE_ALREADY_REGISTERED', fieldErrors: [] } }),
+    });
+    await flush();
+    await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
+    await typeInto(host.querySelector('[data-testid="register-name"]'), 'New Person');
+    await typeInto(host.querySelector('[data-testid="register-phone"]'), '0501234567');
+    await typeInto(host.querySelector('[data-testid="register-client"]'), '12345');
+    await click(host.querySelector('[data-testid="register-continue"]'));
+    await click(host.querySelector('[data-testid="register-confirm"]'));
+    await flush();
+    await click(must(host.querySelector('[data-testid="register-open-existing"]'), 'open existing'));
+    await click(must(buttonByText(must(host.querySelector('[data-testid="register-dialog"]')?.closest('dialog'), 'dialog'), 'Cancel'), 'cancel'));
+    await flush();
+    expect(host.querySelector('[data-testid="register-dialog"]')).toBeNull();
+    await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
+    await typeInto(host.querySelector('[data-testid="register-name"]'), 'Someone Else');
+    await act(async () => answer({ ok: true, data: { data: [dana], next_cursor: null } }));
+    await flush();
+    expect(host.querySelector('[data-testid="member-pane"]')).toBeNull();
+    expect((host.querySelector('[data-testid="register-name"]') as HTMLInputElement | null)?.value).toBe('Someone Else');
+  });
+
+  it('the list reads again after an activity write', async () => {
+    const { host, call } = mount('manager', { setMemberActivity: () => ({ ...dana, active: false }) as Member }, { selectedId: 'M1' });
+    await flush();
+    const before = calls(call, 'members').length;
+    await click(must(buttonByText(host.querySelector('[data-testid="section-membership"]')!, 'Deactivate membership'), 'deactivate'));
+    const area = must(host.querySelector('textarea'), 'reason');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, 'left');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(must(buttonByText(host, 'Confirm'), 'confirm'));
+    await flush();
+    await flush();
+    expect(calls(call, 'members').length).toBeGreaterThan(before);
   });
 });

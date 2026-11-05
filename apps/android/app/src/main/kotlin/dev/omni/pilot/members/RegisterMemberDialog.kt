@@ -1,0 +1,158 @@
+package dev.omni.pilot.members
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import dev.omni.pilot.onboarding.normalizePhone
+import dev.omni.pilot.onboarding.resolveError
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.strings.LocalStrings
+import dev.omni.pilot.strings.str
+import dev.omni.pilot.ui.Banner
+import dev.omni.pilot.ui.BannerTone
+import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.MutedText
+import dev.omni.pilot.ui.OmniButton
+import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.glass.OmniDialog
+import dev.omni.pilot.ui.isolate
+import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.launch
+
+private val FORM_CHOICES = listOf(
+    "masculine" to K.ACCOUNT_FORM_MASCULINE,
+    "feminine" to K.ACCOUNT_FORM_FEMININE,
+    "prefer_not_to_say" to K.ACCOUNT_FORM_PREFER_NOT_TO_SAY,
+)
+
+/**
+ * A switch row of the Members screen and the register window: the whole row toggles, the switch only shows the state.
+ * Same look as the trainer's "all members" switch.
+ */
+@Composable
+internal fun SwitchRow(label: String, checked: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    val c = LocalOmniColors.current
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .testTag(tag),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = c.text, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = c.onAccent, checkedTrackColor = c.accent,
+                uncheckedThumbColor = c.text, uncheckedTrackColor = c.surface, uncheckedBorderColor = c.border,
+            ),
+        )
+    }
+}
+
+/**
+ * The window that registers a member's phone with the client number, and activates the membership when the role may (D094,
+ * D286, D345): the form, then the confirmation, then the writes. When the registration is saved but the activation is not,
+ * it offers the retry and the member's page. [onDismiss] closes it; the screen closes it when [RegisterMemberModel.open] or
+ * [RegisterMemberModel.closed] fires. The close cross is off while a write or the follow-up read is out.
+ * Tags: `register-dialog`, `register-error`, `register-name`, `register-phone`, `register-client`, `register-form-<x>`,
+ * `register-activate`, `register-starts-inactive`, `register-open-existing`, `register-existing-not-found`,
+ * `register-cancel`, `register-continue`, `register-summary`, `register-back`, `register-confirm`,
+ * `register-activation-failed`, `register-retry`, `register-open-member`.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RegisterMemberDialog(model: RegisterMemberModel, onDismiss: () -> Unit) {
+    val ctx = LocalStrings.current
+    val s by model.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val failed = s.registered != null && s.activationFailed
+    OmniDialog(
+        title = str(K.MEMBER_ADMIN_REGISTER_TITLE), onDismiss = onDismiss,
+        dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "register-dialog",
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (failed) Banner(str(K.MEMBER_ADMIN_ACTIVATION_FAILED), tone = BannerTone.Danger, modifier = Modifier.testTag("register-activation-failed"))
+            s.error?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("register-error")) }
+            when {
+                failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OmniButton(str(K.MEMBER_ADMIN_ACTIVATE_RETRY), onClick = model::retryActivation, busy = s.busy, modifier = Modifier.testTag("register-retry"))
+                    OmniButton(str(K.MEMBER_ADMIN_OPEN_MEMBER), onClick = model::openRegistered, variant = ButtonVariant.Secondary, enabled = !s.busy, modifier = Modifier.testTag("register-open-member"))
+                    OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Quiet, enabled = !s.busy, modifier = Modifier.testTag("register-cancel"))
+                }
+                s.confirming -> {
+                    val active = model.mayActivate && s.activateNow
+                    val key = if (active) K.MEMBER_ADMIN_CONFIRM_REGISTER_ACTIVE else K.MEMBER_ADMIN_CONFIRM_REGISTER
+                    val phone = normalizePhone(s.phone.trim()) ?: s.phone
+                    Text(
+                        str(key, "name" to s.name.trim(), "phone" to isolate(phone), "number" to s.clientNumber),
+                        color = LocalOmniColors.current.text, modifier = Modifier.testTag("register-summary"),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OmniButton(str(K.COMMON_BACK), onClick = model::back, variant = ButtonVariant.Secondary, enabled = !s.busy, modifier = Modifier.weight(1f).testTag("register-back"))
+                        OmniButton(str(K.STAFF_CONFIRM), onClick = model::confirm, busy = s.busy, modifier = Modifier.weight(1f).testTag("register-confirm"))
+                    }
+                }
+                else -> {
+                    // An empty name blocks Continue with no message text (the field turns red).
+                    OmniTextField(
+                        value = s.name, onValueChange = model::setName, label = str(K.STAFF_NAME), maxLength = 120,
+                        error = if (s.nameError) " " else null, modifier = Modifier.testTag("register-name"),
+                    )
+                    OmniTextField(
+                        value = s.phone, onValueChange = model::setPhone, label = str(K.STAFF_PHONE), keyboard = KeyboardType.Phone, ltr = true,
+                        error = if (s.phoneError) resolveError("PHONE_INVALID", ctx) else null, modifier = Modifier.testTag("register-phone"),
+                    )
+                    // No maxLength: the field would cut a paste such as "12-345" before the model drops the dash and keeps five digits.
+                    OmniTextField(
+                        value = s.clientNumber, onValueChange = model::setClientNumber, label = str(K.MEMBER_ADMIN_CLIENT_NUMBER),
+                        keyboard = KeyboardType.Number, ltr = true,
+                        error = s.clientNumberError?.let { resolveError(it, ctx) }, modifier = Modifier.testTag("register-client"),
+                    )
+                    MutedText(str(K.MEMBER_ADMIN_CLIENT_NUMBER_HINT))
+                    MutedText(str(K.ACCOUNT_FORM_LABEL))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((value, key) in FORM_CHOICES) ChoiceChip(str(key), s.form == value, "register-form-$value") { model.setForm(value) }
+                    }
+                    if (model.mayActivate) {
+                        SwitchRow(str(K.MEMBER_ADMIN_ACTIVATE_NOW), s.activateNow, "register-activate", model::setActivateNow)
+                    } else {
+                        MutedText(str(K.MEMBER_ADMIN_STARTS_INACTIVE), Modifier.testTag("register-starts-inactive"))
+                    }
+                    if (s.existing) {
+                        OmniButton(
+                            str(K.MEMBER_ADMIN_OPEN_EXISTING), onClick = { scope.launch { model.openExisting() } },
+                            variant = ButtonVariant.Secondary, modifier = Modifier.testTag("register-open-existing"),
+                        )
+                        if (s.existingNotFound) {
+                            Text(str(K.MEMBER_ADMIN_EXISTING_NOT_FOUND), color = LocalOmniColors.current.danger, modifier = Modifier.testTag("register-existing-not-found"))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OmniButton(str(K.COMMON_CANCEL), onClick = onDismiss, variant = ButtonVariant.Secondary, modifier = Modifier.weight(1f).testTag("register-cancel"))
+                        OmniButton(str(K.COMMON_CONTINUE), onClick = model::next, modifier = Modifier.weight(1f).testTag("register-continue"))
+                    }
+                }
+            }
+        }
+    }
+}

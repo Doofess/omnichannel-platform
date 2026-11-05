@@ -1,0 +1,356 @@
+package dev.omni.pilot.members
+
+import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.api.OmniJson
+import dev.omni.pilot.api.model.ActivityBody
+import dev.omni.pilot.api.model.FormOfAddress
+import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.RegisterMemberBody
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.appointments.member.MemberFixtures
+import dev.omni.pilot.appointments.member.MemberFixtures.page
+import dev.omni.pilot.appointments.member.MemberFixtures.query
+import dev.omni.pilot.appointments.member.awaitUntil
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.FakeApi
+import dev.omni.pilot.testing.appScope
+import dev.omni.pilot.ui.Feedback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** The register window's model (plan 38, Task 4): two writes, then a read of the new member. */
+class RegisterMemberModelTest {
+    private val fake = FakeApi()
+    private var keys = 0
+    private val list = "/branches/b1/members"
+    private val one = "/branches/b1/members/m1"
+    private val activity = "/branches/b1/members/m1/activity"
+    private val reason = "Activated at registration"
+
+    @Before fun clean() = Feedback.clear()
+
+    private fun row(active: Boolean, version: Int): String =
+        MemberFixtures.member().replace(""""active":true""", """"active":$active""").replace(""""version":1}""", """"version":$version}""")
+
+    private fun member(active: Boolean, version: Int): Member = OmniJson.json.decodeFromString(Member.serializer(), row(active, version))
+
+    private fun model(mayActivate: Boolean = true, role: ActingRole = ActingRole.manager) =
+        RegisterMemberModel(
+            fake.api, ActingContext(fake.api, "b1", role, MemberFixtures.meFor(role)), appScope(), mayActivate, { reason }, { "key-${keys++}" },
+        )
+
+    private fun RegisterMemberModel.fill(phone: String = "052-123 4567", client: String = "12345", form: String? = null) {
+        setName("  Dana Levi ")
+        setPhone(phone)
+        setClientNumber(client)
+        if (form != null) setForm(form)
+        next()
+    }
+
+    private suspend fun RegisterMemberModel.press() {
+        confirm()
+        awaitUntil { !state.value.busy }
+    }
+
+    private fun answered(active: Boolean = false, version: Int = 1) = Answer.ok(row(active, version))
+
+    private fun body(path: String, i: Int = 0): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", path)[i].body).jsonObject
+    private fun keyOf(path: String, i: Int) = fake.requestsTo("POST", path)[i].headers["idempotency-key"]
+
+    @Test fun `next with a blank name, an unreadable phone or a three-digit client number marks those fields and stays on the form`() {
+        val m = model()
+        m.setName("   ")
+        m.setPhone("12345")
+        m.setClientNumber("123")
+        m.next()
+        val s = m.state.value
+        assertTrue(s.nameError)
+        assertTrue(s.phoneError)
+        assertEquals("CLIENT_NUMBER_INVALID", s.clientNumberError)
+        assertFalse(s.confirming)
+        m.setName("Dana")
+        assertFalse("typing clears the line", m.state.value.nameError)
+        m.confirm()
+        assertEquals("nothing goes before the confirmation", 0, fake.requests.size)
+    }
+
+    @Test fun `the client number keeps digits only, at most five`() {
+        val m = model()
+        m.setClientNumber("12a3-4 567")
+        assertEquals("12345", m.state.value.clientNumber)
+    }
+
+    @Test fun `confirm sends the trimmed name, the E164 phone, the client number and the chosen form`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.fill(form = "feminine")
+        assertTrue(m.state.value.confirming)
+        m.press()
+        val sent = OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body)
+        assertEquals(RegisterMemberBody("Dana Levi", "+972521234567", "12345", FormOfAddress.feminine), sent)
+        assertEquals("manager", fake.requestsTo("POST", list).single().headers["x-acting-role"])
+    }
+
+    @Test fun `without a form the field is null, and picking the form again clears it`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false)
+        m.setForm("feminine")
+        m.setForm("feminine")
+        assertNull(m.state.value.form)
+        m.fill()
+        m.press()
+        assertFalse("form_of_address" in body(list))
+        assertEquals(RegisterMemberBody("Dana Levi", "+972521234567", "12345", null), OmniJson.json.decodeFromString(RegisterMemberBody.serializer(), fake.requestsTo("POST", list).single().body))
+    }
+
+    @Test fun `without activate now one write goes and the new member opens`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model()
+        m.fill()
+        m.press()
+        assertEquals(1, fake.requestsTo("POST", list).size)
+        assertTrue(fake.requestsTo("POST", activity).isEmpty())
+        assertEquals(member(active = false, version = 1), m.open.value)
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED, Feedback.message.value)
+        assertFalse(m.closed.value)
+    }
+
+    @Test fun `activate now sends register, then activity with the answered version and the fixed reason`() = runBlocking {
+        fake.on("POST", list, answered(active = false, version = 1))
+        fake.on("POST", activity, answered(active = true, version = 2))
+        fake.on("GET", one, answered(active = true, version = 2))
+        val m = model()
+        m.setActivateNow(true)
+        m.fill()
+        m.press()
+        assertEquals(1, fake.requestsTo("POST", list).size)
+        val sent = OmniJson.json.decodeFromString(ActivityBody.serializer(), fake.requestsTo("POST", activity).single().body)
+        assertEquals(ActivityBody(active = true, expected_version = 1, reason = "Activated at registration"), sent)
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED_ACTIVE, Feedback.message.value)
+        assertEquals(member(active = true, version = 2), m.open.value)
+    }
+
+    @Test fun `a lost activation answer retries activation only, under the same key`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("POST", activity, Answer.NetworkFailure, answered(active = true, version = 2))
+        fake.on("GET", one, answered(active = true, version = 2))
+        val m = model()
+        m.setActivateNow(true)
+        m.fill()
+        m.press()
+        assertTrue(m.state.value.activationFailed)
+        assertNotNull(m.state.value.registered)
+        assertNull(m.open.value)
+        m.retryActivation()
+        awaitUntil { !m.state.value.busy }
+        assertEquals("register is never sent twice", 1, fake.requestsTo("POST", list).size)
+        assertEquals(2, fake.requestsTo("POST", activity).size)
+        assertEquals(keyOf(activity, 0), keyOf(activity, 1))
+        assertEquals(body(activity, 0), body(activity, 1))
+        assertEquals(member(active = true, version = 2), m.open.value)
+        assertFalse(m.state.value.activationFailed)
+    }
+
+    @Test fun `a refused activation shows activationFailed and keeps the member, and openRegistered opens it`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("POST", activity, Answer.problem(403, "FORBIDDEN"))
+        val m = model()
+        m.setActivateNow(true)
+        m.fill()
+        m.press()
+        val s = m.state.value
+        assertTrue(s.activationFailed)
+        assertEquals(member(active = false, version = 1), s.registered)
+        assertEquals("FORBIDDEN", s.error)
+        assertNull(m.open.value)
+        assertFalse(m.closed.value)
+        m.openRegistered()
+        assertEquals(member(active = false, version = 1), m.open.value)
+        assertEquals("register still went once", 1, fake.requestsTo("POST", list).size)
+    }
+
+    @Test fun `a VERSION_CONFLICT on activation re-reads the member and the retry sends its new version under a new key`() = runBlocking {
+        fake.on("POST", list, answered(active = false, version = 1))
+        fake.on("POST", activity, Answer.problem(409, "VERSION_CONFLICT"), answered(active = true, version = 3))
+        fake.on("GET", one, answered(active = false, version = 2), answered(active = true, version = 3))
+        val m = model()
+        m.setActivateNow(true)
+        m.fill()
+        m.press()
+        assertTrue(m.state.value.activationFailed)
+        assertEquals("the re-read member is kept", 2, m.state.value.registered?.version)
+        m.retryActivation()
+        awaitUntil { !m.state.value.busy }
+        assertEquals(1, fake.requestsTo("POST", list).size)
+        assertEquals(2, fake.requestsTo("POST", activity).size)
+        assertEquals(1, body(activity, 0)["expected_version"].toString().toInt())
+        assertEquals(2, body(activity, 1)["expected_version"].toString().toInt())
+        assertNotEquals(keyOf(activity, 0), keyOf(activity, 1))
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED_ACTIVE, Feedback.message.value)
+        assertNotNull(m.open.value)
+    }
+
+    @Test fun `activate now cannot be turned on without the permission`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val m = model(mayActivate = false, role = ActingRole.receptionist)
+        m.setActivateNow(true)
+        assertFalse(m.state.value.activateNow)
+        m.fill()
+        m.press()
+        assertTrue(fake.requestsTo("POST", activity).isEmpty())
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED, Feedback.message.value)
+    }
+
+    @Test fun `CLIENT_NUMBER_TAKEN and CLIENT_NUMBER_INVALID go back to the form and mark the client number`() = runBlocking {
+        for ((status, code) in listOf(409 to "CLIENT_NUMBER_TAKEN", 400 to "CLIENT_NUMBER_INVALID")) {
+            fake.on("POST", list, Answer.problem(status, code))
+            val m = model()
+            m.fill()
+            m.press()
+            val s = m.state.value
+            assertFalse(code, s.confirming)
+            assertEquals(code, s.clientNumberError)
+            assertFalse(code, s.phoneError)
+            assertNull(code, s.registered)
+            m.setClientNumber("54321")
+            assertNull("typing clears the mark", m.state.value.clientNumberError)
+        }
+    }
+
+    @Test fun `PHONE_INVALID goes back to the form and marks the phone`() = runBlocking {
+        fake.on("POST", list, Answer.problem(400, "PHONE_INVALID"))
+        val m = model()
+        m.fill()
+        m.press()
+        assertFalse(m.state.value.confirming)
+        assertTrue(m.state.value.phoneError)
+        assertNull(m.state.value.clientNumberError)
+        m.setPhone("0521234568")
+        assertFalse(m.state.value.phoneError)
+    }
+
+    @Test fun `PHONE_ALREADY_REGISTERED goes back with the error, and openExisting lists by the normalised phone and opens the hit`() = runBlocking {
+        fake.on("POST", list, Answer.problem(409, "PHONE_ALREADY_REGISTERED"))
+        fake.on("GET", list, page(listOf(row(active = true, version = 4))))
+        val m = model()
+        m.fill()
+        m.press()
+        val s = m.state.value
+        assertFalse(s.confirming)
+        assertTrue(s.existing)
+        assertEquals("PHONE_ALREADY_REGISTERED", s.error)
+        m.openExisting()
+        val asked = fake.requestsTo("GET", list).single()
+        assertEquals("+972521234567", query(asked.query)["phone_e164"])
+        assertEquals(member(active = true, version = 4), m.open.value)
+        assertFalse(m.state.value.existingNotFound)
+    }
+
+    @Test fun `openExisting with no hit shows existingNotFound`() = runBlocking {
+        fake.on("POST", list, Answer.problem(409, "PHONE_ALREADY_REGISTERED"))
+        fake.on("GET", list, page(emptyList()))
+        val m = model()
+        m.fill()
+        m.press()
+        m.openExisting()
+        assertTrue(m.state.value.existingNotFound)
+        assertNull(m.open.value)
+        m.setPhone("0521234569")
+        assertFalse("editing the phone clears the note", m.state.value.existingNotFound)
+        assertFalse(m.state.value.existing)
+    }
+
+    @Test fun `a lost register answer resends the same body under the same key`() = runBlocking {
+        fake.on("POST", list, Answer.NetworkFailure, answered())
+        fake.on("GET", one, answered())
+        val m = model()
+        m.fill()
+        m.press()
+        assertTrue(m.state.value.confirming)
+        assertEquals(K.COMMON_NETWORK_ERROR, m.state.value.error)
+        assertNull(m.state.value.registered)
+        m.press()
+        assertEquals(2, fake.requestsTo("POST", list).size)
+        assertEquals(body(list, 0), body(list, 1))
+        assertEquals(keyOf(list, 0), keyOf(list, 1))
+        assertNotNull(m.open.value)
+    }
+
+    @Test fun `when the new member cannot be read (a trainer), the window closes with the feedback and opens no page`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, Answer.problem(404, "NOT_FOUND"))
+        val m = model(mayActivate = false, role = ActingRole.trainer)
+        m.fill()
+        m.press()
+        assertTrue(m.closed.value)
+        assertNull(m.open.value)
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED, Feedback.message.value)
+    }
+
+    @Test fun `a press while the new member is being read does nothing`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val hold = fake.hold("GET", one)
+        val m = model(mayActivate = false)
+        m.fill()
+        m.confirm()
+        awaitUntil { hold.isReached }
+        assertTrue(m.state.value.busy)
+        m.confirm()
+        m.retryActivation()
+        hold.release()
+        awaitUntil { !m.state.value.busy }
+        assertEquals(1, fake.requestsTo("POST", list).size)
+        assertTrue(fake.requestsTo("POST", activity).isEmpty())
+        assertEquals(1, fake.requestsTo("GET", one).size)
+        m.confirm()
+        assertEquals("a finished window sends nothing more", 1, fake.requestsTo("POST", list).size)
+    }
+
+    @Test fun `an openExisting answer that arrives after the phone was edited opens nothing`() = runBlocking {
+        fake.on("POST", list, Answer.problem(409, "PHONE_ALREADY_REGISTERED"))
+        fake.on("GET", list, page(listOf(row(active = true, version = 4))))
+        val hold = fake.hold("GET", list)
+        val m = model()
+        m.fill()
+        m.press()
+        val lookup = launch(Dispatchers.IO) { m.openExisting() }
+        awaitUntil { hold.isReached }
+        m.setPhone("0527654321")
+        hold.release()
+        lookup.join()
+        assertNull(m.open.value)
+        assertFalse(m.state.value.existingNotFound)
+    }
+
+    @Test fun `the feedback shows once the new member was read, not before`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val hold = fake.hold("GET", one)
+        val m = model(mayActivate = false)
+        m.fill()
+        m.confirm()
+        awaitUntil { hold.isReached }
+        assertNull(Feedback.message.value)
+        hold.release()
+        awaitUntil { !m.state.value.busy }
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED, Feedback.message.value)
+    }
+}

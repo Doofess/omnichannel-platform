@@ -21,6 +21,8 @@ export function MemberList({
   ownStaffId,
   selectedId,
   fresh,
+  inactiveFilter = false,
+  refreshKey = 0,
   onPick,
 }: {
   branchId: string;
@@ -29,6 +31,10 @@ export function MemberList({
   selectedId: string | null;
   /** The member as the page beside the list last read it; its row is replaced so a write shows at once. */
   fresh?: Member | null | undefined;
+  /** Shows the "inactive only" switch (the acting role holds `members.activity`, D345). */
+  inactiveFilter?: boolean | undefined;
+  /** A changed value reads the list again (after a registration or a membership write). */
+  refreshKey?: number | undefined;
   onPick: (member: Member) => void;
 }) {
   const t = useT();
@@ -37,6 +43,7 @@ export function MemberList({
   const [text, setText] = useState('');
   const [search, setSearch] = useState('');
   const [all, setAll] = useState(false);
+  const [inactiveOnly, setInactiveOnly] = useState(false);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [paging, setPaging] = useState(false);
@@ -54,7 +61,11 @@ export function MemberList({
   const trainerId = narrowed ? (ownStaffId ?? null) : null;
   const waiting = narrowed && trainerId === null;
 
-  const query = { ...(trainerId ? { assigned_trainer_id: trainerId } : {}), ...(search ? { search } : {}) };
+  const query = {
+    ...(trainerId ? { assigned_trainer_id: trainerId } : {}),
+    ...(search ? { search } : {}),
+    ...(inactiveFilter && inactiveOnly ? { active: false } : {}),
+  };
   const queryKey = JSON.stringify(query);
 
   useEffect(() => {
@@ -72,7 +83,7 @@ export function MemberList({
     return () => {
       seq.current += 1;
     };
-  }, [branchId, role, queryKey, waiting]);
+  }, [branchId, role, queryKey, waiting, refreshKey]);
 
   // A newer read of one member replaces its row; whether it still belongs in the query is settled by the next read.
   useEffect(() => {
@@ -129,6 +140,12 @@ export function MemberList({
           <label className="ml-all">
             <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
             <span>{t('members.allMembers')}</span>
+          </label>
+        ) : null}
+        {inactiveFilter ? (
+          <label className="ml-all ml-inactive">
+            <input type="checkbox" data-testid="members-inactive" checked={inactiveOnly} onChange={(e) => setInactiveOnly(e.target.checked)} />
+            <span>{t('members.inactiveOnly')}</span>
           </label>
         ) : null}
       </div>

@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 199229,
-      "sha256": "ef4866a9e275334265a3a42f4413564c7b5be6da9e7482feec42c2de706c7d84"
+      "bytes": 202954,
+      "sha256": "adf0a12c7ca81c085547f7ad33004f367553841dfe8ffde995265fd875b00fd4"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 56512,
-      "sha256": "3c027ba96d29393e205f87a2e4bcefaf78c9d40c1f58b90697a76c96e8ce4d4d"
+      "bytes": 57570,
+      "sha256": "35a4d64a86060649d7b79c32738f192f62fe4fc3c513c1a4dc55c7c727b1d038"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 332132,
-      "sha256": "02c05e680bbbbfee0241e4fdabde2c666ff96d942a5091c3a1ac704038737f96"
+      "bytes": 351866,
+      "sha256": "10ea03b73b27cd71860bd0be2925d0057b352739d4a2840639d8bd9140dda1c8"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1760,8 +1760,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md",
-      "bytes": 26714,
-      "sha256": "249e3e00b740d5b83f00149aa19b46174ac8bfcac5a0210c8eba18a6f8a51d49"
+      "bytes": 26940,
+      "sha256": "dab70794af2984a36f02e6001eb1c85220de6b87c5c8d8c27c5c5665c6592ac0"
     },
     {
       "path": "docs/superpowers/plans/2026-11-02-package-sales.md",
@@ -2732,6 +2732,306 @@
       "path": "docs/walkthroughs/plan37b/v-19-cert-hidden-card-bottom-he-light.png",
       "bytes": 66806,
       "sha256": "047c984e984187441f88b272e21b6c1f46581311e17b838a7c2c05b28fc390c5"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-05-member-admin-screens.md",
+      "bytes": 41363,
+      "sha256": "209efc3b1c9c5880c857725928b6d13b6c80349331e6669794814de584cf303b"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a00-branch-load-error-he-light.png",
+      "bytes": 20969,
+      "sha256": "cb405b26e7efc83e0efa6e3d3ccbcf131b9ffb3799c0b72d9eb3dc38cb25034a"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a01-members-reception-he-light.png",
+      "bytes": 25307,
+      "sha256": "bb1ecdfaccc87431998e17d1de63071b4849f14fa3ad7dd181a5e075e36283ec"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a02-register-form-he-light.png",
+      "bytes": 42500,
+      "sha256": "cc6e0761f8c4e8142ab921db1e6339fe5eaa00af1f82ecb6010fa2d4cfba5669"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a03-register-empty-errors-he-light.png",
+      "bytes": 47162,
+      "sha256": "7d6d07ca964bb3ee248f478f4f8b6fa5212130428b9aefc11830695fcdeaeaed"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a04-register-filled-he-light.png",
+      "bytes": 46154,
+      "sha256": "98ce9b06e6650be6d3379b02bdd394d28d27391965135e0ec9103effb9c39f55"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a05-register-confirm-he-light.png",
+      "bytes": 48098,
+      "sha256": "f3a3fd4270f7a6f956c7c1e6ba800417ee9c36ac14629195e7c4010daa6d211e"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a06-register-saved-note-he-light.png",
+      "bytes": 36323,
+      "sha256": "67448fc61340adfc4c5987e6a618848bae13d46ef535d5595ac273b1bb66082f"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a07-members-manager-he-light.png",
+      "bytes": 36384,
+      "sha256": "c9bac0308b5022a3ff42d2fb1f464b7031e266915ebbc5ffbab0d355c9a30aa9"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a08-register-form-manager-he-light.png",
+      "bytes": 44726,
+      "sha256": "e53f0a3510c28d7c8b3c78e72edebce7d3213731f838e8ab69e061411962ca44"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a09-register-form-switch-on-he-light.png",
+      "bytes": 48206,
+      "sha256": "865f537d80442703bf470576bfb1736f8a0b66c6391412898377ddb4b503d84c"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a10-register-confirm-active-he-light.png",
+      "bytes": 55850,
+      "sha256": "f8333050f0c7e6b91d2aa9abf7663b1f07614c4b717652fdf7c2ad22568ffa71"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a11-registered-activated-note-he-light.png",
+      "bytes": 43704,
+      "sha256": "45d5d8eedfe160b5809e6a4b2f0f051733cfaa1fcc8f940219188c7b43832636"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a12-register-duplicate-he-light.png",
+      "bytes": 52590,
+      "sha256": "8cd5816fa90690b0b6ffe81b28c83d30453fc54399a9e7b63442e04a75b86b6b"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a13-duplicate-opened-member-he-light.png",
+      "bytes": 42330,
+      "sha256": "3ddbcf76f1c9fa5680cc012772501451c002d9c6d0a3ecbe2cbc0a65c64b8744"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a14-deactivate-window-he-light.png",
+      "bytes": 54173,
+      "sha256": "023d4be4feecac83158215ce2d7aac258b8f4ec0d3d4e89ad91c8b4e1fe37db7"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a15-deactivate-blank-reason-he-light.png",
+      "bytes": 57015,
+      "sha256": "2372834ba3eb757fec0356a44141b9744e895ed29d5df1533bed0a3657ca9096"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a16-deactivated-he-light.png",
+      "bytes": 38422,
+      "sha256": "3f6c8c89bc0f09935eb21ad1c9c8049434fcdec90beac6d97fe1939041d97e4c"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a17-expiry-window-he-light.png",
+      "bytes": 52986,
+      "sha256": "56845a84f71c92e108281671c494d735f35b6893422d3e9bbd13c7f6bffffd10"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a18-expiry-at-today-he-light.png",
+      "bytes": 52901,
+      "sha256": "59446d3e61787e54ae18d895ed5a2ab8349184837a2436eebdd882c0f8c5b5d9"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a19-expiry-updated-he-light.png",
+      "bytes": 39941,
+      "sha256": "e8b0b35e3332d7c86f7867bc02d93150aa8edb00bbc2aefc196136915ff4f627"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a20-expiry-none-he-light.png",
+      "bytes": 52715,
+      "sha256": "b5fe1b8c7d611f44bb5bd62e21dc94f7876a8070da4e6d85863d985d6db072e5"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a21-client-same-number-he-light.png",
+      "bytes": 54619,
+      "sha256": "7d88ab4b3add388f8c9f6186d727e4ff0d7f85b9068510c9c17107e63253ad45"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a22-client-123-he-light.png",
+      "bytes": 50040,
+      "sha256": "1e767271dab62c795b6eaf78ce0c2d9ebdaa613cf43c93c696cabf30d5da5071"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a23-client-taken-he-light.png",
+      "bytes": 51661,
+      "sha256": "5af59a9ba5305434a92da8073265612d333b5d7305503f68cb4b1b19dd3e7d28"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a24-client-updated-he-light.png",
+      "bytes": 39193,
+      "sha256": "2c717618da79eab0711768597a5c580c8344382756ba906e693a366fb702dfa6"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a25-inactive-filter-he-light.png",
+      "bytes": 30389,
+      "sha256": "4e502514f53fd388b288820d738053f0c6c80118385f0670b908efe3924745c1"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a26-filter-off-he-light.png",
+      "bytes": 41304,
+      "sha256": "1431d2ff10aa3a4ee796e57510d38c56091735911d8b5d11ff800bf859762b79"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a27-members-trainer-he-light.png",
+      "bytes": 25286,
+      "sha256": "861c05a781ad92183395c215d96e70b86149589dce994bcfd5644f49c0ae7264"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a28-register-form-trainer-he-light.png",
+      "bytes": 42764,
+      "sha256": "5263a494787e4e6e77b92c1a3ac200aef60364ca6970bfad7a6ea079e1f3af54"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/a29-trainer-registered-note-he-light.png",
+      "bytes": 26524,
+      "sha256": "2e43ce228fc68a7fe8fb4759f858b695bc04e8614232a6f59ed6d4d3c0eb30fc"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b01-members-reception-en-dark.png",
+      "bytes": 49903,
+      "sha256": "fc0d70cd7c45e8c12d322d97d792d90a7da3c03cf5058bfed5f2c4fd9ef8192a"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b02-register-form-reception-en-dark.png",
+      "bytes": 51294,
+      "sha256": "78de8d56541ca64ea576118d50754e4ec9da579412b9c18cbbb204e92c2cbe05"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b03-register-empty-en-dark.png",
+      "bytes": 55920,
+      "sha256": "43db8b5ed7c7f4139ff820bf65cf864597bb3d53ffa5ecb1f1a563afff9f38a9"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b04-register-123-en-dark.png",
+      "bytes": 55805,
+      "sha256": "42cde852117e14f99e5af6d637286592caf0b07380d08782e892ced2f9ca6ecc"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b05-register-filled-en-dark.png",
+      "bytes": 54931,
+      "sha256": "2eda65f471720c7ddee26d3258ed4e5a34178cc0678c842f35cda11ae84b8dcb"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b06-register-confirm-en-dark.png",
+      "bytes": 58958,
+      "sha256": "3d233992bd6ecc2878d790d2ffb815adf378fb3c68a28b57e5bf5fc241c515e9"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b07-after-confirm-en-dark.png",
+      "bytes": 60706,
+      "sha256": "887c9cb05ab89406111e2a8a888f3a9f7251f1aaccaf68cead74dee8c53fc81a"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b08-members-manager-en-dark.png",
+      "bytes": 67940,
+      "sha256": "1878b06c3ece4b1a877be6762d55fc1cc9f087d9b36ede794d146643296a03bf"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b09-register-form-switch-off-en-dark.png",
+      "bytes": 56743,
+      "sha256": "5eb368eac6455390c440a64f146f6c1cc172f913c291295d56909523a281b231"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b10-register-form-switch-on-en-dark.png",
+      "bytes": 56938,
+      "sha256": "f973f325a93fc590d51f2fc676d0b3187846bd40ee6f952cae4c5501279ab51d"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b11-manager-page-en-dark.png",
+      "bytes": 63469,
+      "sha256": "6e2f5a440e955684930483a923f5862c82a2fccd0463a1bca2e961f13ba0c9bc"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b12-duplicate-error-en-dark.png",
+      "bytes": 55876,
+      "sha256": "76e58582cbd53c37c33f8a08c8dbf6c2bbb4c8e724569079e361bc4075512a24"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b13-duplicate-open-en-dark.png",
+      "bytes": 65251,
+      "sha256": "3b73bd03af709142bb6749420598be5089a90affac5103deb28617f183adf26c"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b14-deactivate-window-en-dark.png",
+      "bytes": 58036,
+      "sha256": "2d9bec43b8348e9df8fa2c88b64758f52146c31ef1dff836837e3099079120de"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b15-deactivate-blank-en-dark.png",
+      "bytes": 60269,
+      "sha256": "3060421bfd3d379e25eaeb2858fb3610c1ea202f3a4333a03349a64b29c524e6"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b16-deactivated-en-dark.png",
+      "bytes": 61110,
+      "sha256": "eaa13513c662722f10ef49d5b30fb779ee2b30f26561f62b6d0485874b93686d"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b17-expiry-window-en-dark.png",
+      "bytes": 56788,
+      "sha256": "96a0d3da9b3e85f8124ec774377fd1879b12baa147d9de1ba17d9b25fa45645f"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b18-expiry-before-today-en-dark.png",
+      "bytes": 56812,
+      "sha256": "7753012c625c7b1ee7dce2c0797ef4ec8642b13fadb690dc90110e2b0628e9b8"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b19-expiry-today-page-en-dark.png",
+      "bytes": 64032,
+      "sha256": "b51064b06b5ab8136be84b12901e7831e93fb8f198f389002f7a60b4181acf35"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b20-expiry-none-window-en-dark.png",
+      "bytes": 52929,
+      "sha256": "255c988ce8721be8e1b0332bbce0065ca400b4f5179f4c27035e70dd3c52ee19"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b21-no-expiry-page-en-dark.png",
+      "bytes": 61293,
+      "sha256": "226f25da7a27780edc8660f3459d81d378389266b17400817d3c270cfe3bc1ba"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b22-same-number-en-dark.png",
+      "bytes": 53802,
+      "sha256": "7377f75db459c998095e1140d0eca9493f20f7f50b93188d73c24e38a58132bb"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b23-123-en-dark.png",
+      "bytes": 50300,
+      "sha256": "f0addb5386e1d0723d5817a43715030c7ae49ab39257fe784f13bb61e6ca2774"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b24-taken-en-dark.png",
+      "bytes": 52927,
+      "sha256": "8dde99307595afb579b1bb13c58ee2dd401dc6488327124702256c71f41ac1ea"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b25-corrected-en-dark.png",
+      "bytes": 60859,
+      "sha256": "dac14f128eda2911f1ca8d75fe6032fdf060b9035d5412b03323be72678be896"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b26-inactive-filter-en-dark.png",
+      "bytes": 63025,
+      "sha256": "8877c1bfcbb11157171433d14578c701227645fc2aadea6ca4f52d8649dedfdf"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b27-filter-search-syn-en-dark.png",
+      "bytes": 34808,
+      "sha256": "7591153d16535b5df133088f130ba4203be38ab3e4330ea3bfe7298640961935"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b28-filter-state-en-dark.png",
+      "bytes": 62852,
+      "sha256": "3697146968b8fce33807f6622449434cf5b99167a3ded8be2b377ab4aa6f3d52"
+    },
+    {
+      "path": "docs/walkthroughs/plan38/b29-filter-off-en-dark.png",
+      "bytes": 67038,
+      "sha256": "6962a924691e8d1dc4c35f4b1c4320b89f76e038f0d693e1ddfa53ae7aefc478"
     }
   ]
 }

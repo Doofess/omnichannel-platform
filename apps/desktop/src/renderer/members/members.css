@@ -7,10 +7,23 @@
   block-size: calc(100dvh - var(--titlebar-height) - 2 * var(--space-xxl));
   min-block-size: 360px;
 }
+.members-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
 .members-title {
   flex: none;
   margin: 0;
   font-size: var(--step-1);
+}
+/* Register: the duplicate-phone answer sits with the one button that resolves it. */
+.reg-existing {
+  display: grid;
+  gap: var(--space-s);
+  justify-items: start;
 }
 .members-body {
   flex: 1;

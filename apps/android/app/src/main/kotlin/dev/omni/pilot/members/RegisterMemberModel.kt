@@ -1,0 +1,293 @@
+package dev.omni.pilot.members
+
+import dev.omni.pilot.api.ApiClient
+import dev.omni.pilot.api.ApiProblem
+import dev.omni.pilot.api.Mutation
+import dev.omni.pilot.api.member
+import dev.omni.pilot.api.members
+import dev.omni.pilot.api.model.ActivityBody
+import dev.omni.pilot.api.model.FormOfAddress
+import dev.omni.pilot.api.model.Member
+import dev.omni.pilot.api.model.RegisterMemberBody
+import dev.omni.pilot.api.newIdempotencyKey
+import dev.omni.pilot.api.registerMember
+import dev.omni.pilot.api.setMemberActivity
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.onboarding.errorRef
+import dev.omni.pilot.onboarding.normalizePhone
+import dev.omni.pilot.strings.K
+import dev.omni.pilot.ui.ConfirmedWrite
+import dev.omni.pilot.ui.Feedback
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * What the register window holds. [clientNumberError] is the errorRef code shown under the client-number field (a local
+ * check or the server's). [confirming] is the second step. [error] is an errorRef shown as a banner. [registered] is the
+ * member once the register write was answered: from then on register is never sent again. [activationFailed] says the
+ * registration is saved but the follow-up activation was not done. [existing] is the duplicate-phone state (the window
+ * offers the member already registered), [existingNotFound] says that member could not be listed.
+ */
+data class RegisterMemberState(
+    val name: String = "",
+    val phone: String = "",
+    val clientNumber: String = "",
+    val form: String? = null,
+    val activateNow: Boolean = false,
+    val nameError: Boolean = false,
+    val phoneError: Boolean = false,
+    val clientNumberError: String? = null,
+    val confirming: Boolean = false,
+    val busy: Boolean = false,
+    val error: String? = null,
+    val registered: Member? = null,
+    val activationFailed: Boolean = false,
+    val existing: Boolean = false,
+    val existingNotFound: Boolean = false,
+)
+
+private const val NAME_MAX = 120
+private const val CLIENT_NUMBER_INVALID = "CLIENT_NUMBER_INVALID"
+private val CLIENT_NUMBER = Regex("^[0-9]{4,5}$")
+private val FORMS = mapOf("masculine" to FormOfAddress.masculine, "feminine" to FormOfAddress.feminine, "prefer_not_to_say" to FormOfAddress.prefer_not_to_say)
+
+/**
+ * The register window (plan 38, D094, D286, D345; port of the desktop `RegisterMemberDialog`): a form, a confirmation
+ * ([next], [confirm]), then up to two writes and a read.
+ *
+ * - Register and activate are two intents, each a [ConfirmedWrite]. Once register was answered the window keeps the answered
+ *   [Member] and never sends register again. A lost answer of either write goes again with the same body and key.
+ * - Activation ([mayActivate] and [RegisterMemberState.activateNow]) sends the answered version with the fixed reason. A
+ *   `VERSION_CONFLICT` reads the member again and the retry ([retryActivation]) sends its new version under a new key. Any
+ *   failure leaves [RegisterMemberState.activationFailed]: the registration is saved and [openRegistered] opens it.
+ * - When the writes are done the model reads the member: on success [open] holds it (the page to open), on failure
+ *   [closed] turns true (a trainer cannot read a member they do not train): the window closes with the feedback.
+ * - One press at a time: a press while a write or that read is out does nothing, and a finished window sends nothing more.
+ *
+ * `PHONE_INVALID`, `CLIENT_NUMBER_INVALID` and `CLIENT_NUMBER_TAKEN` go back to the form and mark the field.
+ * `PHONE_ALREADY_REGISTERED` goes back with the error and [openExisting].
+ */
+class RegisterMemberModel(
+    private val api: ApiClient,
+    private val acting: ActingContext,
+    private val scope: CoroutineScope,
+    val mayActivate: Boolean,
+    private val activationReason: () -> String,
+    newKey: () -> String = ::newIdempotencyKey,
+) {
+    private val _state = MutableStateFlow(RegisterMemberState())
+    val state: StateFlow<RegisterMemberState> = _state.asStateFlow()
+
+    private val _open = MutableStateFlow<Member?>(null)
+
+    /** The member whose page should open (just registered, or the one already registered under that phone). */
+    val open: StateFlow<Member?> = _open.asStateFlow()
+
+    private val _closed = MutableStateFlow(false)
+
+    /** True when the registration is done but the new member cannot be read: the window closes and opens no page. */
+    val closed: StateFlow<Boolean> = _closed.asStateFlow()
+
+    private val working = AtomicBoolean(false)
+    private val finished = AtomicBoolean(false)
+    private val looking = AtomicBoolean(false)
+
+    // Each edit makes an [openExisting] lookup that is still out stale: its answer opens nothing.
+    private val lookupGen = AtomicInteger(0)
+
+    private val registerWrite = ConfirmedWrite<RegisterMemberBody>(
+        scope,
+        prepare = ::prepareRegister,
+        send = { body, key ->
+            val answered = api.registerMember(acting.branchId, acting.role, body, Mutation(key))
+            _state.update { it.copy(registered = answered) }
+        },
+        onError = ::registerFailed,
+        newKey = newKey,
+        allowHeld = { _state.value.confirming },
+    )
+
+    private val activateWrite = ConfirmedWrite<ActivityBody>(
+        scope,
+        prepare = { _state.value.registered?.let { ActivityBody(active = true, expected_version = it.version, reason = activationReason()) } },
+        send = { body, key ->
+            val id = _state.value.registered?.id ?: throw IllegalStateException("not registered")
+            val answered = api.setMemberActivity(acting.branchId, acting.role, id, body, Mutation(key))
+            _state.update { it.copy(registered = answered) }
+        },
+        onError = { e -> _state.update { it.copy(activationFailed = true, error = errorRef(e)) } },
+        reload = {
+            val id = _state.value.registered?.id
+            if (id == null) {
+                false
+            } else {
+                val fresh = api.member(acting.branchId, acting.role, id)
+                _state.update { it.copy(registered = fresh) }
+                true
+            }
+        },
+        newKey = newKey,
+    )
+
+    private fun willActivate(): Boolean = mayActivate && _state.value.activateNow
+
+    private fun edit(change: (RegisterMemberState) -> RegisterMemberState) {
+        if (_state.value.registered != null || finished.get()) return
+        lookupGen.incrementAndGet()
+        _state.update(change)
+        registerWrite.inputsChanged()
+    }
+
+    fun setName(text: String) = edit { it.copy(name = text.take(NAME_MAX), nameError = false) }
+
+    fun setPhone(text: String) = edit { it.copy(phone = text, phoneError = false, existing = false, existingNotFound = false, error = null) }
+
+    /** Digits only, at most five. */
+    fun setClientNumber(text: String) =
+        edit { it.copy(clientNumber = text.filter { c -> c in '0'..'9' }.take(5), clientNumberError = null, existing = false, existingNotFound = false, error = null) }
+
+    /** Picks the form of address; picking the chosen one again clears it (nothing chosen sends no field). */
+    fun setForm(form: String) {
+        if (form !in FORMS) return
+        edit { it.copy(form = if (it.form == form) null else form) }
+    }
+
+    /** Ignored unless the acting role may activate (`members.activity`). */
+    fun setActivateNow(on: Boolean) {
+        if (!mayActivate || _state.value.registered != null || finished.get()) return
+        _state.update { it.copy(activateNow = on) }
+    }
+
+    /** The form's press: checks the input and, when it is complete, opens the confirmation. Sends nothing. */
+    fun next() {
+        val s = _state.value
+        if (s.registered != null || s.busy || finished.get()) return
+        val badName = s.name.isBlank()
+        val badPhone = normalizePhone(s.phone.trim()) == null
+        val badClient = !CLIENT_NUMBER.matches(s.clientNumber)
+        _state.update {
+            it.copy(
+                nameError = badName, phoneError = badPhone, clientNumberError = if (badClient) CLIENT_NUMBER_INVALID else null,
+                existing = false, existingNotFound = false, error = null,
+                confirming = !(badName || badPhone || badClient),
+            )
+        }
+    }
+
+    /** Leaves the confirmation for the form; the input stays. */
+    fun back() {
+        val s = _state.value
+        if (s.registered != null || s.busy || finished.get()) return
+        _state.update { it.copy(confirming = false, error = null) }
+    }
+
+    /** The confirmation's press: register (once), then activate if asked, then read the member. A press while one runs does nothing. */
+    fun confirm() {
+        val s = _state.value
+        if (!s.confirming && s.registered == null) return
+        start()
+    }
+
+    /** After a failed activation: sends activation again (register is not sent), then reads the member. */
+    fun retryActivation() {
+        val s = _state.value
+        if (s.registered == null || !s.activationFailed) return
+        start()
+    }
+
+    /** After a failed activation: the registered member's page. */
+    fun openRegistered() {
+        _state.value.registered?.let { _open.value = it }
+    }
+
+    /** Duplicate phone: lists this branch's members with the normalised phone and opens the first hit, or says there is none. */
+    suspend fun openExisting() {
+        val phone = normalizePhone(_state.value.phone.trim()) ?: return
+        if (!looking.compareAndSet(false, true)) return
+        try {
+            _state.update { it.copy(existingNotFound = false) }
+            val gen = lookupGen.get()
+            val hit = try {
+                api.members(acting.branchId, acting.role, null, null, null, phoneE164 = phone).data.firstOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (gen != lookupGen.get()) return
+            if (hit != null) _open.value = hit else _state.update { it.copy(existingNotFound = true) }
+        } finally {
+            looking.set(false)
+        }
+    }
+
+    private fun start() {
+        if (finished.get() || !working.compareAndSet(false, true)) return
+        if (finished.get()) {
+            working.set(false)
+            return
+        }
+        _state.update { it.copy(busy = true, error = null) }
+        scope.launch {
+            try {
+                proceed()
+            } finally {
+                _state.update { it.copy(busy = false) }
+                working.set(false)
+            }
+        }
+    }
+
+    private suspend fun proceed() {
+        if (_state.value.registered == null) {
+            if (!registerWrite.confirm()) return
+            _state.value.registered?.let { MemberChanges.changed(it.id) }
+        }
+        val activate = willActivate()
+        if (activate) {
+            if (!activateWrite.confirm()) return
+            _state.update { it.copy(activationFailed = false, error = null) }
+        }
+        val id = _state.value.registered?.id ?: return
+        finished.set(true)
+        MemberChanges.changed(id)
+        val fresh = try {
+            api.member(acting.branchId, acting.role, id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        // The note shows as the window closes, so a slow read cannot use up its time behind the window.
+        Feedback.show(if (activate) K.FEEDBACK_MEMBER_REGISTERED_ACTIVE else K.FEEDBACK_MEMBER_REGISTERED)
+        if (fresh != null) _open.value = fresh else _closed.value = true
+    }
+
+    private fun prepareRegister(): RegisterMemberBody? {
+        val s = _state.value
+        if (!s.confirming) return null
+        val phone = normalizePhone(s.phone.trim()) ?: return null
+        val name = s.name.trim()
+        if (name.isEmpty() || !CLIENT_NUMBER.matches(s.clientNumber)) return null
+        return RegisterMemberBody(name, phone, s.clientNumber, s.form?.let { FORMS[it] })
+    }
+
+    private suspend fun registerFailed(e: Exception) {
+        val code = (e as? ApiProblem)?.code
+        _state.update {
+            when (code) {
+                "PHONE_INVALID" -> it.copy(confirming = false, phoneError = true)
+                CLIENT_NUMBER_INVALID, "CLIENT_NUMBER_TAKEN" -> it.copy(confirming = false, clientNumberError = code)
+                "PHONE_ALREADY_REGISTERED" -> it.copy(confirming = false, existing = true, error = code)
+                else -> it.copy(error = errorRef(e))
+            }
+        }
+    }
+}

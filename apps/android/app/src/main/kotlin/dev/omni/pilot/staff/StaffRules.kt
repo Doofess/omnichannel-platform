@@ -16,6 +16,10 @@ data class StaffPowers(
     val editBranchInfo: Boolean,
     val deskVerify: Boolean,
     val reassignsTrainer: Boolean,
+    /** Switch a member active or inactive and set the membership expiry (`members.activity`, plan 38). */
+    val setsActivity: Boolean,
+    /** Correct a member's client number (`members.edit_client_number`, plan 38). */
+    val editsClientNumber: Boolean,
     /** Mirrors mayHandleConsultants on the server: the consultant role or manage_consultant_meetings. */
     val handlesConsultants: Boolean,
     val sellsPersonal: Boolean,
@@ -42,6 +46,8 @@ fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
         editBranchInfo = has("branch.hours_and_info"),
         deskVerify = has("members.desk_verify"),
         reassignsTrainer = has("members.reassign_trainer"),
+        setsActivity = has("members.activity"),
+        editsClientNumber = has("members.edit_client_number"),
         // Ruling carried from the TypeScript: a consultant whose permission list is absent (empty here) handles nothing.
         handlesConsultants = (permissions.isNotEmpty() && role == ActingRole.consultant) || manageMeetings,
         sellsPersonal = has("packages.sell"),
