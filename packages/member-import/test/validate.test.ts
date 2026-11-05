@@ -187,12 +187,12 @@ describe('validateWorkbook', () => {
     expect(v.orphanPackageRows).toEqual([9]);
   });
 
-  it('a_package_with_a_malformed_client_id_is_excluded_but_not_an_orphan', () => {
+  it('a_package_with_a_malformed_client_id_is_excluded_and_counted_as_an_orphan', () => {
     const v = validateWorkbook(raw([member()], [pkg(), pkg({ client_id: 1234 })], 8), ctx());
     expect(v.excluded).toContainEqual(
       expect.objectContaining({ sheet: 'packages', rowNumber: 9, clientId: null, issues: [{ field: 'external_member_key', code: 'malformed' }] }),
     );
-    expect(v.orphanPackageRows).toEqual([]);
+    expect(v.orphanPackageRows).toEqual([9]);
     expect(v.members.map((m) => m.clientId)).toEqual([A]);
   });
 

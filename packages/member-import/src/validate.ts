@@ -348,7 +348,7 @@ export function validateWorkbook(raw: RawWorkbook, ctx: ValidationContext): Vali
   // 6. Packages.
   const packages = raw.packages.map((row) => readPackage(row, ctx, byClient));
   const orphanPackageRows = packages
-    .filter((p) => p.own.some((i) => i.field === 'external_member_key' && i.code === 'foreign'))
+    .filter((p) => p.owner === undefined)
     .map((p) => p.rowNumber);
 
   // 5. A trainer is required for a partner, or workouts left on a personal or couples package on that member's side.
