@@ -284,4 +284,20 @@ describe('member administration in the list', () => {
     expect(calls(call, 'members').length).toBe(2);
     expect(option(host, 'New Person')).toBeTruthy();
   });
+
+  it('the list reads again after an activity write', async () => {
+    const { host, call } = mount('manager', { setMemberActivity: () => ({ ...dana, active: false }) as Member }, { selectedId: 'M1' });
+    await flush();
+    const before = calls(call, 'members').length;
+    await click(must(buttonByText(host.querySelector('[data-testid="section-membership"]')!, 'Deactivate membership'), 'deactivate'));
+    const area = must(host.querySelector('textarea'), 'reason');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, 'left');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(must(buttonByText(host, 'Confirm'), 'confirm'));
+    await flush();
+    await flush();
+    expect(calls(call, 'members').length).toBeGreaterThan(before);
+  });
 });
