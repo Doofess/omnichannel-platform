@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 202487,
-      "sha256": "2fd07e13d4f2fcc91b703b1bb6ecc2a9b51df4d22f6939780c1cbed09ee6987a"
+      "bytes": 202787,
+      "sha256": "b110b74cada804f317761ef15fb428c0886330f1671b03e83f5d117a6c9a90e0"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -2735,8 +2735,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-05-member-admin-screens.md",
-      "bytes": 38980,
-      "sha256": "b4b12ac3cc52ae945849fb0b71e9f58d5e7213235e6f785bdbe70a82848a23f2"
+      "bytes": 41227,
+      "sha256": "06454f998377f450d91aaab411f9e07a4bccde6f2488eaf8bbbbc59b2fed9772"
     }
   ]
 }

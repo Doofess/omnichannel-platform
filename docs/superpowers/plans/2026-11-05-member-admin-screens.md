@@ -53,7 +53,7 @@ Revoke admission stays out (D346).
    - `PHONE_INVALID` returns to the form and marks the phone.
    - `CLIENT_NUMBER_INVALID` and `CLIENT_NUMBER_TAKEN` return to the form and mark the client number.
    - `PHONE_ALREADY_REGISTERED` returns to the form with the error and `memberAdmin.openExisting`. That button lists this branch's members with `phone_e164` = the normalised phone and opens the first hit. The registry is unique per branch (`phone_registry_org_branch_phone_key`), so a hit is expected.
-   - With no hit (for example, a revoked member the list leaves out: UNVERIFIED), the window shows `memberAdmin.existingNotFound`.
+   - With no hit, the window shows `memberAdmin.existingNotFound`. A revoked member is still listed to staff (`routes/members.ts:70-80` has no admission filter). The no-hit case is a trainer, who cannot see a member they do not train.
 7. **Membership expiry.**
    - Dates run from today (Asia/Jerusalem) onward, and the day is inclusive (D213). The server sets no limit.
    - The window opens on the current expiry, or on today plus one month when there is none.
@@ -65,8 +65,10 @@ Revoke admission stays out (D346).
    - The state section keeps its inactive and expiry lines and their tags.
 10. **Inactive filter.** A switch, `members.inactiveOnly`, for `setsActivity`. It sends `active=false` together with the search text and the trainer narrowing. Off sends no `active`.
 11. **After a write, the page and the list re-read.**
-    - Android uses `MemberChanges.changed(id)`. Windows uses the page's `reload` and `onMember`.
-    - After a registration the new member's page opens: Android navigates to it through `onOpen`, and Windows sets `picked`.
+    - Android uses `MemberChanges.changed(id)`, which the Members list already watches.
+    - Windows `MemberList` only patches rows it already holds (`MemberList.tsx:77-81`). It therefore gains a `refreshKey` prop in its fetch effect, and `MembersPage` bumps it after a registration and after an activity, expiry or client-number write.
+    - After a registration, the window reads the new member (`GET member`). When that works, the member's page opens: Android navigates through `onOpen`, and Windows sets `picked`.
+    - When the read fails, the window closes with the feedback and opens nothing. This happens for a trainer: their row policy shows only trainees and members with an appointment with them (`register.ts:22-25`, `staff_sees_member`).
 12. **Key rules stay as they are.** Android writes use `ConfirmedWrite` (`answerMayBeLost`). Windows `useSubmit` keeps its network-only rule (issue #71).
 13. **Order.** Task 2 comes first. After it, the Android tasks 3 → 4 → 5 run one after another (no parallel Gradle runs). The Windows tasks 6 → 7 may run beside them.
 
@@ -219,7 +221,7 @@ Revoke admission stays out (D346).
   - `A/api/Endpoints.kt`: `members` (`:335`) and the four writes after `extendPackageExpiry`;
   - `A/staff/StaffRules.kt`: the two flags;
   - the callers of `members(...)` (find them with `grep -rn "\.members(" A`).
-- Test: `T/api/MemberEndpointsTest.kt`, `T/staff/StaffRulesTest.kt`; the `T/staff/RolePowers.kt` fixture if it lists every flag.
+- Test: `T/api/MemberEndpointsTest.kt`, `T/staff/StaffRulesTest.kt`. In the `T/staff/RolePowers.kt` fixture, add `members.activity` and `members.edit_client_number` to the no-fitness manager roles in `rolePermissions()` (`:18-45`); otherwise the manager fixtures of Tasks 4 and 5 lack them.
 
 **Interfaces:**
 - Consumes: the generated models from Task 2.
@@ -256,7 +258,7 @@ Revoke admission stays out (D346).
 - Produces:
   - `data class RegisterMemberState(name, phone, clientNumber, form: String?, activateNow: Boolean, nameError, phoneError, clientNumberError: String?, confirming, busy, error: String?, registered: Member?, activationFailed: Boolean, existing: Boolean, existingNotFound: Boolean)`. `clientNumberError` is the errorRef code shown under the field.
   - `class RegisterMemberModel(api: ApiClient, acting: ActingContext, scope: CoroutineScope, val mayActivate: Boolean, activationReason: () -> String, newKey: () -> String = ::newIdempotencyKey)`. Its members:
-    - `state: StateFlow<RegisterMemberState>` and `open: StateFlow<Member?>`, the page to open;
+    - `state: StateFlow<RegisterMemberState>`, `open: StateFlow<Member?>` (the page to open) and `closed: StateFlow<Boolean>` (done, but the new member cannot be read);
     - `setName`, `setPhone`, `setClientNumber` (digits only, at most 5), `setForm` (picking the chosen form again clears it), `setActivateNow` (ignored unless `mayActivate`);
     - `next()`, `back()`, `confirm()`, `retryActivation()`, `openRegistered()`;
     - `suspend fun openExisting()`.
@@ -282,6 +284,7 @@ Revoke admission stays out (D346).
   - `PHONE_ALREADY_REGISTERED goes back with the error; openExisting lists by the normalised phone and opens the hit`: the list call carries `phoneE164 = "+972521234567"`.
   - `openExisting with no hit shows existingNotFound`
   - `a lost register answer resends the same body under the same key`
+  - `when the new member cannot be read (a trainer), the window closes with the feedback and opens no page`
 - [ ] **Step 2: Write the failing tests** (`MembersViewModelTest`, `MembersScreenTest`):
   - `the inactive filter sends active=false with the search text, and off sends no active`
   - `register shows for a receptionist and for a trainer with no own card`
@@ -291,9 +294,10 @@ Revoke admission stays out (D346).
   - `after a registration the new member's page opens and the window closes`
 - [ ] **Step 3:** `bash scripts/android-gate.sh`. Expected: FAIL on the new tests.
 - [ ] **Step 4:** Implement.
-  - Two `ConfirmedWrite`s. Register uses `allowHeld = { state.value.confirming }`. Activation's `reload` reads `api.member(...)`, keeps it as `registered` and returns true.
+  - Two `ConfirmedWrite`s. Register uses `allowHeld = { state.value.confirming }`. `ConfirmedWrite.send` returns `Unit`, and `onSuccess` gets only the body (`ConfirmedWrite.kt:50-51`), so each `send` stores the answered `Member` in the model before returning. Activation's `reload` reads `api.member(...)`, keeps it as `registered` and returns true.
+  - After the writes, the model reads `api.member(...)` (ruling 11). On success it sets `open`; on failure it sets the new `closed: StateFlow<Boolean>` instead, and the screen closes the window.
   - The dialog is an `OmniDialog` with `dismissEnabled = !busy`. The confirmation shows `memberAdmin.confirmRegister` or `memberAdmin.confirmRegisterActive`, with the phone isolated LTR.
-  - The screen passes `{ str(K.MEMBER_ADMIN_ACTIVATED_ON_REGISTER) }` as `activationReason` (use the generated constant names), and a `LaunchedEffect` on `open` calls `onOpen` and closes the window.
+  - `str` is `@Composable` (`strings/StringContext.kt:23`). The screen therefore resolves `val reason = str(K.MEMBER_ADMIN_ACTIVATED_ON_REGISTER)` during composition and passes `{ reason }` as `activationReason`; use the generated constant names. A `LaunchedEffect` on `open` calls `onOpen` and closes the window.
 - [ ] **Step 5:** `bash scripts/android-gate.sh`. Expected: pass.
 - [ ] **Step 6:** Commit `feat(android): register a member with activate now, inactive filter (D345)`.
 
@@ -315,7 +319,7 @@ Revoke admission stays out (D346).
   - `MemberGatesTest.kt`, `MemberPageScreenTest.kt`.
 
 **Interfaces:**
-- Consumes: Task 3's endpoints and flags. `MemberFixtures.kt` for members.
+- Consumes: Task 3's endpoints and flags. Member fixtures come from `MemberPageFixtures` (`T/members/MemberFixtures.kt:7`). Its `member()` (`:53-66`) gains `clientNumber: String? = null` and `membershipExpiresOn: String? = null` inputs, because the fixture JSON (`:40-51`) has no `client_number`.
 - Produces: each model has the shape `(api: ApiClient, acting: ActingContext, scope: CoroutineScope, member: () -> Member?, onConflict: suspend () -> Boolean, newKey: () -> String = ::newIdempotencyKey)`, plus:
   - `ActivityModel`: `setReason`, `submit()`, `suspend confirm(): Boolean`, `done`, `gone`, `val activating: Boolean`. It sends `!member.active`.
   - `MembershipExpiryModel(…, today: () -> LocalDate = { JerusalemTime.today() })`: `step(weeks: Long, months: Long)` (not below today), `setNone(on: Boolean)`, `setReason`, `submit`, `confirm`, `done`, `gone`.
@@ -355,7 +359,7 @@ Revoke admission stays out (D346).
 - Modify:
   - `W/members/api.ts`: `registerMember`, `updateClientNumber`, `setMemberActivity`, `setMembershipExpiry`;
   - `W/members/MembersPage.tsx`: the Register button in the header, for every staff role; on success, `setPicked(member.id)`;
-  - `W/members/MemberList.tsx`: an `inactiveFilter?: boolean` prop that shows the `members.inactiveOnly` switch; `active: false` joins the query when it is on;
+  - `W/members/MemberList.tsx`: an `inactiveFilter?: boolean` prop that shows the `members.inactiveOnly` switch; `active: false` joins the query when it is on. A `refreshKey?: number` prop joins the fetch effect's dependencies (ruling 11). `MembersPage` bumps it after a registration, and through a new `MemberPane` prop `onWrite?: () => void` that Task 7 calls after the three membership writes;
   - `W/members/members.css`.
 - Test: `WT/members/register.test.tsx` (new), `WT/members/members.test.tsx`.
 
@@ -372,9 +376,12 @@ Revoke admission stays out (D346).
   - a conflict on activation re-reads (`member`) and resends the new version;
   - `PHONE_ALREADY_REGISTERED` then open existing calls `members` with `{phone_e164: '+972521234567'}`, and no hit shows `memberAdmin.existingNotFound`;
   - "two presses send one call";
-  - a receptionist sees the note and no switch.
+  - a receptionist sees the note and no switch;
+  - when `member` fails after a registration (a trainer), the dialog closes with the feedback and `onRegistered` is not called.
 
-  In `members.test.tsx`: `the inactive switch shows only with setsActivity and sends active: false`.
+  In `members.test.tsx`:
+  - `the inactive switch shows only with setsActivity and sends active: false`;
+  - `the list reads again after a registration`.
 - [ ] **Step 2:** `npx -y pnpm@12.4.1 run test:desktop`. Expected: FAIL.
 - [ ] **Step 3:** Implement. There are two `useSubmit`s; register keeps the answered member in state and never runs again in that dialog. Follow `StaffWindow.tsx` for the two steps and the phone field.
 - [ ] **Step 4:** `npx -y pnpm@12.4.1 run test:desktop` and `npx -y pnpm@12.4.1 run typecheck`. Expected: pass.
@@ -386,9 +393,9 @@ Revoke admission stays out (D346).
 - Create: `W/members/ActivityDialog.tsx`, `W/members/MembershipExpiryDialog.tsx`, `W/members/ClientNumberDialog.tsx`.
 - Modify:
   - `W/members/MemberDialogs.tsx`: `MemberAction` cases `activity`, `membershipExpiry`, `clientNumber`, gated by `staff.setsActivity` and `staff.editsClientNumber`;
-  - `W/members/MemberPane.tsx`: `section-membership` after `section-state`;
+  - `W/members/MemberPane.tsx`: `section-membership` after `section-state`; the three writes' `onDone` also calls Task 6's `onWrite`;
   - `W/members/members.css`.
-- Test: `WT/members/membership.test.tsx` (new), `WT/members/staffGates.test.tsx`.
+- Test: `WT/members/membership.test.tsx` (new), `WT/members/staffGates.test.tsx`. Add `the list reads again after an activity write` to `WT/members/members.test.tsx`.
 
 **Interfaces:**
 - Consumes: Task 6's `W/members/api.ts` wrappers, and the `ExpiryInput.tsx` date field.
