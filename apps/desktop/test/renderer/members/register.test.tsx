@@ -5,7 +5,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { RegisterMemberDialog } from '../../../src/renderer/members/RegisterMemberDialog';
 import { en, member, must } from '../appointments/bookFixtures';
 import { installApi, type Handler } from '../calendar/fakeApi';
-import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeInto } from '../helpers';
+import { cleanup, click, flush, render, setNavigatorLanguage, stubMatchMedia, typeCapped, typeInto } from '../helpers';
 
 beforeEach(() => {
   setNavigatorLanguage('en-US');
@@ -54,6 +54,12 @@ describe('RegisterMemberDialog', () => {
     await click(id(host, 'register-continue'));
     expect(id(host, 'register-confirm')).toBeNull();
     expect(host.querySelectorAll('[aria-invalid="true"]').length).toBe(3);
+  });
+
+  it('a pasted client number with a dash keeps its five digits', async () => {
+    const { host } = mount('manager');
+    await typeCapped(id(host, 'register-client'), '12-345');
+    expect((id(host, 'register-client') as HTMLInputElement).value).toBe('12345');
   });
 
   it('confirm sends the trimmed name, the E164 phone and the client number, and one call goes without activate now', async () => {

@@ -7,7 +7,7 @@ import { Providers } from '../../../src/renderer/app/Providers';
 import { MembersPage } from '../../../src/renderer/members/MembersPage';
 import { dialogOf, en, member, must, PROVIDERS, TYPES } from '../appointments/bookFixtures';
 import { flush, installApi, type Handler } from '../calendar/fakeApi';
-import { buttonByText, cleanup, click, render, stubMatchMedia, typeInto } from '../helpers';
+import { buttonByText, cleanup, click, render, stubMatchMedia, typeCapped, typeInto } from '../helpers';
 
 // The membership section and its three dialogs (plan 38, Task 7). "Today" is 5 November 2026 in Asia/Jerusalem.
 beforeEach(() => {
@@ -322,6 +322,13 @@ describe('client number', () => {
       'manager',
     ]);
     expect(dialogOf(host, 'Client number updated')).not.toBeNull();
+  });
+
+  it('a pasted number with a dash keeps its five digits', async () => {
+    const { host } = mount('manager', { client_number: '12345' }, { updateClientNumber: () => member({ id: 'M1' }) });
+    const d = await open(host, ...OPEN);
+    await typeCapped(field(d, 'New client number'), '54-321');
+    expect(field(d, 'New client number').value).toBe('54321');
   });
 
   it('the current number shows the same-number text and sends nothing', async () => {

@@ -272,6 +272,15 @@ class MemberPageScreenTest {
         assertTrue(exists("expiry-no-expiry"))
     }
 
+    @Test fun `a pasted client number with a dash keeps its five digits`() {
+        show(member = MemberPageFixtures.json(clientNumber = "12345"))
+        rule.onNodeWithTag("membership-client-number").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("client-number-dialog") }
+        rule.onNodeWithTag("client-number-input").performTextInput("54-321")
+        val text = rule.onNodeWithTag("client-number-input").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        assertEquals("54321", text)
+    }
+
     @Test fun `the client number button opens its window`() {
         show(member = MemberPageFixtures.json(clientNumber = "12345"))
         rule.onNodeWithTag("membership-client-number").performScrollTo().performClick()

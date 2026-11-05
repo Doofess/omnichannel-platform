@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ActivityBody, Member, RegisterMemberBody } from '@omni/api-contract';
 import { normalizePhone } from '../auth/support';
 import { useFailureText } from '../app/failure';
@@ -110,6 +110,13 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
 
   // Each edit makes an "open existing" lookup that is still out stale: its answer opens nothing.
   const lookupGen = useRef(0);
+  // A lookup still out when the dialog closes opens nothing either (the page could be showing a new Register by then).
+  useEffect(
+    () => () => {
+      lookupGen.current += 1;
+    },
+    [],
+  );
   const edited = () => {
     lookupGen.current += 1;
     reg.reset();
@@ -284,7 +291,6 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
               dir="ltr"
               autoComplete="off"
               inputMode="numeric"
-              maxLength={5}
               placeholder={t('memberAdmin.clientNumberHint')}
               value={client}
               onChange={(e) => {

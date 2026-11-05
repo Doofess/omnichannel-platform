@@ -1,5 +1,6 @@
 package dev.omni.pilot.members
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
@@ -118,6 +119,15 @@ class MembersScreenTest {
         assertTrue(exists("register-activate"))
         assertFalse(exists("register-starts-inactive"))
         rule.onNodeWithTag("register-activate").assertIsOff()
+    }
+
+    @Test fun `a pasted client number with a dash keeps its five digits`() {
+        showAs(ActingRole.receptionist)
+        tap("members-register")
+        rule.waitUntil(5_000) { exists("register-dialog") }
+        type("register-client", "12-345")
+        val text = rule.onNodeWithTag("register-client").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        assertEquals("12345", text)
     }
 
     @Test fun `after a registration the new member's page opens and the window closes`() {

@@ -54,9 +54,10 @@ fun ClientNumberDialog(model: ClientNumberModel, member: Member, onDone: () -> U
             s.error?.let {
                 Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.fieldTarget(bannerAt).testTag("client-number-error"))
             }
+            // No maxLength: the field would cut a paste such as "54-321" before the model drops the dash and keeps five digits.
             OmniTextField(
                 value = s.number, onValueChange = model::setNumber, label = str(K.MEMBER_ADMIN_NEW_CLIENT_NUMBER),
-                keyboard = KeyboardType.Number, ltr = true, maxLength = 5,
+                keyboard = KeyboardType.Number, ltr = true,
                 error = s.numberError?.let { resolveError(it, ctx) },
                 modifier = Modifier.fieldTarget(numberAt, focusable = true).testTag("client-number-input"),
             )

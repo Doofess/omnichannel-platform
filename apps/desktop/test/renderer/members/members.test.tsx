@@ -285,6 +285,33 @@ describe('member administration in the list', () => {
     expect(option(host, 'New Person')).toBeTruthy();
   });
 
+  it('a duplicate-phone lookup that answers after Cancel opens nothing, also not over a newly opened Register', async () => {
+    let answer!: (v: unknown) => void;
+    const { host } = mount('receptionist', {
+      members: (_b, _r, q) =>
+        q && typeof q === 'object' && 'phone_e164' in q ? new Promise((r) => (answer = r)) : { data: [dana, omer], next_cursor: null },
+      registerMember: () => ({ ok: false, problem: { status: 409, code: 'PHONE_ALREADY_REGISTERED', fieldErrors: [] } }),
+    });
+    await flush();
+    await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
+    await typeInto(host.querySelector('[data-testid="register-name"]'), 'New Person');
+    await typeInto(host.querySelector('[data-testid="register-phone"]'), '0501234567');
+    await typeInto(host.querySelector('[data-testid="register-client"]'), '12345');
+    await click(host.querySelector('[data-testid="register-continue"]'));
+    await click(host.querySelector('[data-testid="register-confirm"]'));
+    await flush();
+    await click(must(host.querySelector('[data-testid="register-open-existing"]'), 'open existing'));
+    await click(must(buttonByText(must(host.querySelector('[data-testid="register-dialog"]')?.closest('dialog'), 'dialog'), 'Cancel'), 'cancel'));
+    await flush();
+    expect(host.querySelector('[data-testid="register-dialog"]')).toBeNull();
+    await click(must(host.querySelector('[data-testid="members-register"]'), 'Register button'));
+    await typeInto(host.querySelector('[data-testid="register-name"]'), 'Someone Else');
+    await act(async () => answer({ ok: true, data: { data: [dana], next_cursor: null } }));
+    await flush();
+    expect(host.querySelector('[data-testid="member-pane"]')).toBeNull();
+    expect((host.querySelector('[data-testid="register-name"]') as HTMLInputElement | null)?.value).toBe('Someone Else');
+  });
+
   it('the list reads again after an activity write', async () => {
     const { host, call } = mount('manager', { setMemberActivity: () => ({ ...dana, active: false }) as Member }, { selectedId: 'M1' });
     await flush();

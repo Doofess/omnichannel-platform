@@ -83,7 +83,6 @@ function ClientNumberForm({ branchId, role, member, onConflict, onDone, onClose 
           dir="ltr"
           inputMode="numeric"
           autoComplete="off"
-          maxLength={5}
           value={number}
           onChange={(e) => {
             setNumber(e.target.value.replace(/[^0-9]/g, '').slice(0, 5));
