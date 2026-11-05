@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 205011,
-      "sha256": "55ddbe76cfc09380e4bbd1a7d591333b77d08b135ffbb305e4a28398cdd2d1eb"
+      "bytes": 208907,
+      "sha256": "945f43e9a4b0b07d8d7f827d8e33239207e6612781ec2fa8bf22ebef46a951c2"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -3102,6 +3102,16 @@
       "path": "docs/assets/readme/android-appointment-he-light.png",
       "bytes": 21519,
       "sha256": "48350b91a37094a939512bdb75dad8e3cf7efa4b97cd6dfd723af979db7192f2"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-05-member-importer.md",
+      "bytes": 99422,
+      "sha256": "8d0fa116bd443103062d08d5abada5c8c35074f1346a3e9e65600c154cb4bb30"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-11-05-member-importer-design.md",
+      "bytes": 17718,
+      "sha256": "ca1a9d1ac6b30c88076334a493d8cf7e56a386726cfd8179457306efb1dc8b57"
     }
   ]
 }
