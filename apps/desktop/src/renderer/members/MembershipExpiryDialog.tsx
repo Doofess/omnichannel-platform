@@ -47,7 +47,8 @@ function ExpiryForm({ branchId, role, member, onConflict, onDone, onClose }: Omi
   const trimmed = reason.trim();
   const confirm = async () => {
     if (finished.current) return;
-    const dateBad = !none && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today);
+    // Today as of the press, not the last render: a dialog left open past midnight must not send yesterday.
+    const dateBad = !none && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayLocal().toString());
     setDateError(dateBad);
     setReasonError(!trimmed);
     if (dateBad || !trimmed) {

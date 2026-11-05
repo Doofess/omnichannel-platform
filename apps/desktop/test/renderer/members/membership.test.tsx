@@ -237,6 +237,19 @@ describe('membership expiry', () => {
     expect(calls(call, 'setMembershipExpiry')[0]![3]).toMatchObject({ expires_on: '2026-11-05' });
   });
 
+  it('a press after midnight in Israel checks the date against the new day', async () => {
+    const { host, call } = mount('manager', { membership_expires_on: '2026-11-05' }, { setMembershipExpiry: () => member({ id: 'M1' }) });
+    const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');
+    expect(field(d, 'Valid until').value).toBe('2026-11-05');
+    await typeArea(d.querySelector('textarea'), 'x');
+    // 22:30 UTC is 00:30 on 6 November in Israel; the dialog has not drawn again since.
+    vi.mocked(Temporal.Now.instant).mockImplementation(() => Temporal.Instant.from('2026-11-05T22:30:00Z'));
+    await press(d, 'Confirm');
+    await flush();
+    expect(calls(call, 'setMembershipExpiry')).toHaveLength(0);
+    expect(d.textContent).toContain('Choose today or a later date.');
+  });
+
   it('a current expiry that has passed opens on today plus one month', async () => {
     const { host } = mount('manager', { membership_expires_on: '2026-10-01' }, { setMembershipExpiry: () => member({ id: 'M1' }) });
     const d = await open(host, 'Membership expiry', 'Membership expiry of Dana Levi');

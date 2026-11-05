@@ -76,7 +76,19 @@ class MembershipExpiryModel(
         reload = reloadAndAnnounce(memberId, onConflict),
         onBusy = { busy -> _state.update { if (busy) it.copy(busy = true, error = null) else it.copy(busy = false) } },
         newKey = newKey,
+        allowHeld = ::heldStillValid,
     )
+
+    /**
+     * A lost answer's body goes again as it was, without [prepare]. If its date has passed since (the retry came after
+     * midnight in Israel), nothing is sent and the date field says so; the held key stays until the manager edits.
+     */
+    private fun heldStillValid(held: MembershipExpiryBody): Boolean {
+        val date = held.expires_on?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return true
+        if (!date.isBefore(today())) return true
+        _state.update { it.copy(dateError = true, focusTick = it.focusTick + 1) }
+        return false
+    }
 
     /** True once the write is done; the window closes from it. */
     val done: StateFlow<Boolean> get() = write.done

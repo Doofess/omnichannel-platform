@@ -121,6 +121,24 @@ class MembershipExpiryModelTest {
         assertEquals(JsonNull, body()["expires_on"])
     }
 
+    @Test fun `a lost answer whose date has passed by the retry sends nothing until the manager edits`() = runBlocking {
+        // Today's expiry went out, the answer was lost, and the retry comes after midnight in Israel.
+        current = MemberPageFixtures.member(membershipExpiresOn = "2026-11-05")
+        fake.on("POST", path, Answer.NetworkFailure, saved(null))
+        val m = model()
+        m.setReason("x")
+        assertFalse(m.confirm())
+        assertEquals(1, fake.requestsTo("POST", path).size)
+        today = LocalDate.of(2026, 11, 6)
+        assertFalse(m.confirm())
+        assertTrue(m.state.value.dateError)
+        assertEquals("yesterday's date is not sent again", 1, fake.requestsTo("POST", path).size)
+        m.setNone(true)
+        assertTrue(m.confirm())
+        assertEquals(JsonNull, body(1)["expires_on"])
+        assertNotEquals(key(0), key(1))
+    }
+
     @Test fun `a VERSION_CONFLICT reloads and resends the new version under a new key`() = runBlocking {
         fake.on("POST", path, Answer.problem(409, "VERSION_CONFLICT"), saved("2027-01-20", version = 7))
         val m = model { reloads++; current = MemberPageFixtures.member(membershipExpiresOn = "2027-03-01", version = 6); true }
