@@ -19,8 +19,7 @@
   flex-wrap: wrap;
   gap: var(--space-l);
 }
-.cal-nav,
-.cal-tools {
+.cal-nav {
   display: flex;
   align-items: center;
   gap: var(--space-s);
@@ -30,9 +29,29 @@
   font-size: var(--step-1);
   font-variant-numeric: tabular-nums;
 }
+/* The base reset sets min-width: 0 on every element, so flex items can shrink below their longest word and
+   overflow-wrap: break-word then splits it ("Da/y"). The groups keep their width and wrap as whole units instead. */
 .cal-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-inline-start: auto;
-  gap: var(--space-l);
+  gap: var(--space-s) var(--space-l);
+}
+.cal-nav,
+.cal-tools > :not(.cal-types),
+.cal-seg,
+.cal-filter,
+.cal-type {
+  flex-shrink: 0;
+}
+.cal-today,
+.cal-seg button,
+.cal-filter,
+.cal-type,
+.cal-tools > button {
+  white-space: nowrap;
 }
 
 .cal-iconbtn,
