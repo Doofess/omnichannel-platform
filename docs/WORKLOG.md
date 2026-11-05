@@ -2489,3 +2489,41 @@ Purpose: the user chose "Bug batch #71, #75, #70" as the next work.
 **Next action:** merge this PR. Then the next plan.
 
 **Commit or PR / uncommitted work:** `fix/bug-batch-71-75-70`, PR with auto-merge.
+
+## 2026-11-05 — Claude — bug batch #78/#79: conflict re-reads in the other dialogs, preferences keys, toolbars at 1024 px
+
+Date/time and timezone: 2026-11-05, Asia/Jerusalem.
+Agent: Claude (controller, Opus); five Sonnet workers in parallel plus one for the review fixes; a review workflow (three Opus reviewers by area, one Opus refuter per finding, one Sonnet worker for the real-app check); Codex reviewed the whole diff (read-only).
+Task / branch / starting commit: `fix/bug-batch-78-79`, from `main` at `5672d82` (PR #77 merged).
+Purpose: the user asked to go on, with workflows "one last time" before the weekly usage reset; #78 and #79 were the follow-ups PR #77 filed.
+
+**Changed files and what changes for people:**
+- `renderer/members/useConflictBlock.ts`: the key may be a string joining several versions, so a write that sends a package, series, partner or couple version is blocked on that version, not on the member's.
+- #78, Windows dialogs (`AddPackageDialog.tsx`, `LinkPartnerDialog.tsx`, `UnlinkDialog.tsx`, `ExtendExpiryDialog.tsx`, `FreeWorkoutDialog.tsx`, `ReassignDialog.tsx`, `SeriesDialog.tsx` edit and stop forms, `appointments/ConsultantDialog.tsx`): after a `VERSION_CONFLICT` (only that code), a press before the re-read lands, or after it failed, reads again and sends nothing; once a read brings a newer version the press sends it. The button is never disabled for the block, so a failed read is no dead end. The re-reads are no longer awaited inside the send, so the button frees at once; a partner read lands only on the partner still picked and never replaces a newer version.
+  - The standing-series forms are enabled while blocked even when the series has not been read again, so a press can start the read (`fresh || blocked`).
+  - The consultant dialog reads the member itself (its version comes from its own read).
+- #78 comment, Windows `account/AccountPage.tsx`: the preferences write keeps its idempotency key for the same body after an answer that may be lost (`answerMayBeLost`), and after a conflict whose re-read brought no newer version it shows the conflict and sends nothing until a read does (the automatic retry's second conflict is remembered too).
+- #78, Android (`members/MemberPageViewModel.kt` `openStop`, `account/AccountViewModel.kt` `patch`): the other eleven member models already block through `ConfirmedWrite`; the stop-series window's reload now fails when the standing-series read failed, and the account preferences no longer resend a refused version when the re-read failed.
+- Tests: `test/renderer/members/conflictBlock.couples.test.tsx`, `conflictBlock.members.test.tsx`, `conflictBlock.standing.test.tsx`, `test/renderer/account/preferencesKey.test.tsx` (new); `MemberPageViewModelTest.kt`, `AccountViewModelTest.kt` (new).
+- #79: no file changed. The window cannot be narrower than 1024 px (`src/main/window.ts`), and every toolbar either wraps or sits beside a `flex: 1` sibling that takes the squeeze.
+
+**Decisions and their source/status:** no new decision. Claude's rulings, not user-confirmed:
+- #79 is closed on measurement without a defensive CSS rule; a global `white-space: nowrap` on `.btn` could push dialog actions out of the 480 px dialog.
+- Review findings deferred as minor (each costs at most one more conflict message or round trip, never a wrong write): changing the partner or the package kind after a conflict lifts the member block before the member is read again; two re-reads of the member answering out of order in the consultant and unlink dialogs; no test pins the block for a plain personal package sale; the "press before the re-read lands" tests do not then let the read land; a blocked press whose read fails again shows only the first conflict message; the unlink dialog stays disabled when its first couple read fails (older behaviour).
+
+**Verification commands and observed results (controller's own runs on the final tree):**
+- `bash scripts/android-gate.sh`: "android: 1679 tests passed", drift, kotlin models, strings and calendar vectors ok.
+- `pnpm typecheck` (root): ok.
+- `pnpm --filter @omni/desktop test`: "Test Files 71 passed (71)", "Tests 846 passed (846)".
+- `pnpm --filter @omni/desktop test:e2e`: "5 passed".
+- Workers' reports: each dialog's "press during the read" and "press after a failed read" test failed first; the "read changes only the sent version" tests passed before the fix and are guards; the late-partner, preferences and Android tests failed first.
+- #79 in the app (local stack, API with `VERIFY_MODE=dev`, the synthetic walk37 manager, Playwright `_electron`, line boxes by `Range.getClientRects`): desk, Requests, Members, Sales, Staff and Branch at 1024x768 and 1280x800, English and Hebrew: no word split and no sideways scroll; the only two-line elements are the Branch team-list rows and the calendar day buttons, stacked by design. A static harness with the built CSS showed the same and does break below 1024 px.
+- Review: the workflow kept two Important findings (a late partner read replacing the partner picked since; the Windows preferences resending a refused version), both fixed with tests that failed first; Codex found the first independently. One finding was refuted (an out-of-order consultant read, a three-way race that recovers by itself).
+
+**Local state changed (synthetic):** the real-app check set `walk37-manager@example.invalid`'s local password again and toggled its language back to English; the local sign-in code limiter was close to its hourly cap.
+
+**Open questions / follow-ups:** the deferred minors above (filed as an issue).
+
+**Next action:** merge this PR. Then the next plan (member importer update, the Windows installer, or the staging catch-up).
+
+**Commit or PR / uncommitted work:** `fix/bug-batch-78-79`, PR with auto-merge.
