@@ -142,6 +142,7 @@ const SCOPE_BRANCH = [
   'credit_overrides',
   'credit_requests',
   'import_batches',
+  'import_package_rows',
   'import_rows',
   'import_source_links',
   'member_auth_bindings',
@@ -363,6 +364,13 @@ describe('rls structure: every app table', () => {
       const mustNot = accountAware ? scoped.filter((m) => m !== 'ctx_account') : scoped;
       for (const p of ps) {
         const text = String(p['qual']) + ' ' + String(p['wc']);
+        if (p['p'] === 'api_operations_import_insert') {
+          // Migration B: the importer's operation row belongs to no account (account_id IS NULL), so the account-scope
+          // rule does not fit it. Its arm is scoped by organisation, branch and the approved batch instead.
+          for (const m of ['ctx_org', 'ctx_branch', 'import_applying']) expect(text, String(p['p'])).toContain(m);
+          expect(text, String(p['p'])).toContain('account_id IS NULL');
+          continue;
+        }
         for (const m of must) expect(text, `${t}.${String(p['p'])}`).toContain(m);
         for (const m of mustNot) expect(text, `${t}.${String(p['p'])}`).not.toContain(m);
         // INSERT/UPDATE/ALL policies carry a WITH CHECK (UPDATE and ALL also a USING)
@@ -376,8 +384,10 @@ describe('rls structure: every app table', () => {
     const rows = await asApiRaw(
       (tx) => tx`select tablename::text as t, cmd::text as cmd from pg_policies
                  where schemaname = 'app' and roles::text = '{app_api}'
-                 and tablename = any(${[...APPEND_ONLY]}::text[])`,
+                 and tablename = any(${[...APPEND_ONLY]}::text[])
+                 and policyname not like '%!_import!_insert' escape '!'`,
     );
+    // The operator's <table>_import_insert arms (migration B) are extra INSERT policies, never UPDATE or DELETE ones.
     expect(rows.map((r) => r['cmd'] as string).sort()).toEqual(
       APPEND_ONLY.flatMap(() => ['INSERT', 'SELECT']).sort(),
     );
