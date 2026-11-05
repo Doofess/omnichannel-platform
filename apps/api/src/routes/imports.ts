@@ -1,22 +1,16 @@
-import { IMPORT_ISSUE_CODES, IMPORT_ISSUE_FIELDS } from '@omni/api-contract';
+import { IMPORT_ISSUE_CODES, IMPORT_ISSUE_FIELDS, ImportApprovalBody, ImportBatchListQuery } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { Hono } from 'hono';
-import { z } from 'zod';
 import type { AppDeps, AppEnv } from '../app.js';
 import { withActor, type Tx } from '../db/client.js';
-import { idParam, jsonObject, parseBody } from '../http/body.js';
+import { idParam, jsonObject, parseBody, parseQuery } from '../http/body.js';
 import { mapPgError, VersionConflictError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { runIdempotent } from '../ops/idempotency.js';
 import { requirePermission } from '../auth/permissions.js';
 
 const ISSUES_SAMPLE_LIMIT = 50;
-
-const ApprovalBody = z.strictObject({
-  approved_digest: z.string().regex(/^[0-9a-f]{64}$/i),
-  expected_version: z.number().int().min(1),
-});
 
 interface BatchRow extends Record<string, unknown> {
   id: string;
@@ -55,41 +49,49 @@ function issueNames(value: unknown): { field: string; code: string }[] {
 }
 
 /**
- * The batch as the manager reviews it: state, digests, counts and a sample of issues. Never a phone number, a
+ * The batches as the manager reviews them: state, digests, counts and a sample of issues. Never a phone number, a
  * name or the organization; rows are named by their row number only. Reads through RLS, so a batch outside the
- * acting branch is simply absent (null).
+ * acting branch is simply absent. `where` is a fixed fragment built here, never request input.
  */
-async function loadBatch(tx: Tx, id: string): Promise<Record<string, unknown> | null> {
-  const rows = await tx.execute<BatchRow>(sql`
+async function loadBatches(tx: Tx, where: SQL, limit: number): Promise<Record<string, unknown>[]> {
+  const batches = await tx.execute<BatchRow>(sql`
     select id, state, encode(validated_digest, 'hex') as validated_digest,
            row_count, valid_count, error_count,
            encode(approved_digest, 'hex') as approved_digest,
            to_char(approved_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as approved_at,
            approved_by_staff_id, version::int as version
-    from app.import_batches where id = ${id}::uuid`);
-  const b = rows[0];
-  if (b === undefined) return null;
-  const issues = await tx.execute<{ row_number: number; issues: unknown }>(sql`
-    select row_number, issues from app.import_rows
-    where batch_id = ${id}::uuid and jsonb_array_length(issues) > 0
-    order by row_number limit ${ISSUES_SAMPLE_LIMIT}`);
-  const data: Record<string, unknown> = {
-    id: b.id,
-    state: b.state,
-    validated_digest: b.validated_digest,
-    row_counts: {
-      valid: b.valid_count,
-      error: b.error_count,
-      pending: b.row_count - b.valid_count - b.error_count,
-    },
-    issues_sample: issues.map((r) => ({ row_number: r.row_number, issues: issueNames(r.issues) })),
-  };
-  if (b.approved_digest !== null) data['approved_digest'] = b.approved_digest;
-  if (b.approved_at !== null) data['approved_at'] = b.approved_at;
-  if (b.approved_by_staff_id !== null) data['approved_by_staff_id'] = b.approved_by_staff_id;
-  data['version'] = b.version;
-  return data;
+    from app.import_batches where ${where}
+    order by created_at desc, id limit ${limit}`);
+  const out: Record<string, unknown>[] = [];
+  for (const b of batches) {
+    const issues = await tx.execute<{ row_number: number; issues: unknown }>(sql`
+      select row_number, issues from app.import_rows
+      where batch_id = ${b.id}::uuid and jsonb_array_length(issues) > 0
+      order by row_number limit ${ISSUES_SAMPLE_LIMIT}`);
+    const data: Record<string, unknown> = {
+      id: b.id,
+      state: b.state,
+      validated_digest: b.validated_digest,
+      row_counts: {
+        valid: b.valid_count,
+        error: b.error_count,
+        pending: b.row_count - b.valid_count - b.error_count,
+      },
+      issues_sample: issues.map((r) => ({ row_number: r.row_number, issues: issueNames(r.issues) })),
+    };
+    if (b.approved_digest !== null) data['approved_digest'] = b.approved_digest;
+    if (b.approved_at !== null) data['approved_at'] = b.approved_at;
+    if (b.approved_by_staff_id !== null) data['approved_by_staff_id'] = b.approved_by_staff_id;
+    data['version'] = b.version;
+    out.push(data);
+  }
+  return out;
 }
+
+const loadBatch = async (tx: Tx, id: string): Promise<Record<string, unknown> | null> =>
+  (await loadBatches(tx, sql`id = ${id}::uuid`, 1))[0] ?? null;
+
+const LIST_LIMIT = 20;
 
 /**
  * Manager review and approval of an import validation report (Q19, D140). Mounted at /api/v1 behind the auth and
@@ -99,6 +101,16 @@ async function loadBatch(tx: Tx, id: string): Promise<Record<string, unknown> | 
 export function importRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
   const base = '/branches/:branch_id/import-batches/:id';
+
+  routes.get('/branches/:branch_id/import-batches', async (c) => {
+    const actor = c.get('actor');
+    requirePermission(actor.role, 'import.approve');
+    parseQuery(c.req.query(), ImportBatchListQuery); // only `state=validated` exists
+    const batches = await withActor(deps.db, actor, (tx) =>
+      loadBatches(tx, sql`state = 'validated'`, LIST_LIMIT),
+    );
+    return ok(c, { batches });
+  });
 
   routes.get(base, async (c) => {
     const id = idParam(c);
@@ -111,7 +123,7 @@ export function importRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
 
   routes.post(`${base}/approval`, async (c) => {
     const id = idParam(c);
-    const body = parseBody(await jsonObject(c), ApprovalBody);
+    const body = parseBody(await jsonObject(c), ImportApprovalBody);
     const digest = body.approved_digest.toLowerCase();
     requirePermission(c.get('actor').role, 'import.approve');
 

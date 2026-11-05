@@ -64,6 +64,10 @@ import {
   type ApproveCreditRequestBody,
   type CreateSeriesBody,
   type CreditRequestListQuery,
+  ImportBatch,
+  ImportBatchList,
+  type ImportApprovalBody,
+  type ImportBatchListQuery,
   type FreeWorkoutBody,
   type CreatePriceBody,
   type UpdatePriceBody,
@@ -582,6 +586,12 @@ export function createApiClient(o: ApiClientOptions) {
       write('POST', `/branches/${e(branchId)}/credit-requests/${e(id)}/reject`, CreditRequest, b, role, m),
     withdrawCreditRequest: (branchId: string, id: string, b: WithdrawCreditRequestBody, role: ActingRole, m?: Mutation): Promise<CreditRequest> =>
       write('POST', `/branches/${e(branchId)}/credit-requests/${e(id)}/withdraw`, CreditRequest, b, role, m),
+    importBatches: async (branchId: string, role: ActingRole, q?: ImportBatchListQuery): Promise<ImportBatch[]> =>
+      (await one('GET', `/branches/${e(branchId)}/import-batches${qs(q)}`, ImportBatchList, { role })).batches,
+    importBatch: (branchId: string, id: string, role: ActingRole): Promise<ImportBatch> =>
+      one('GET', `/branches/${e(branchId)}/import-batches/${e(id)}`, ImportBatch, { role }),
+    approveImport: (branchId: string, id: string, b: ImportApprovalBody, role: ActingRole, m?: Mutation): Promise<ImportBatch> =>
+      write('POST', `/branches/${e(branchId)}/import-batches/${e(id)}/approval`, ImportBatch, b, role, m),
     requestFreeWorkout: (branchId: string, memberId: string, b: FreeWorkoutRequestBody, role: ActingRole, m?: Mutation): Promise<CreditRequest> =>
       write('POST', `/branches/${e(branchId)}/members/${e(memberId)}/free-workout-requests`, CreditRequest, b, role, m),
     giveFreeWorkout: (branchId: string, memberId: string, b: FreeWorkoutBody, role: ActingRole, m?: Mutation): Promise<CreatePackageResult> =>

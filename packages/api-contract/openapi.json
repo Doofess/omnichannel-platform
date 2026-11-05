@@ -4714,6 +4714,218 @@
         }
       }
     },
+    "/branches/{branch_id}/import-batches": {
+      "get": {
+        "operationId": "importBatches",
+        "summary": "The validated member-import batches awaiting a manager's approval, newest first, at most 20 (import.approve)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "validated",
+              "type": "string",
+              "enum": [
+                "validated"
+              ]
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportBatchList"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/import-batches/{id}": {
+      "get": {
+        "operationId": "importBatch",
+        "summary": "One import batch: state, digests, counts and a sample of issues by row number; no names or phones (import.approve)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportBatch"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/branches/{branch_id}/import-batches/{id}/approval": {
+      "post": {
+        "operationId": "approveImport",
+        "summary": "A manager approves the validated digest of an import batch; applying stays an operator command (import.approve)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "branch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/XActingRole"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/XRequestId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportApprovalBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "request_id"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImportBatch"
+                    },
+                    "operation_id": {
+                      "type": "string"
+                    },
+                    "request_id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/branches/{branch_id}/price-list": {
       "get": {
         "operationId": "priceList",
@@ -8065,6 +8277,179 @@
         "required": [
           "personal",
           "couples"
+        ]
+      },
+      "ImportApprovalBody": {
+        "type": "object",
+        "properties": {
+          "approved_digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "approved_digest",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "ImportBatch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "validated_digest": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "row_counts": {
+            "type": "object",
+            "properties": {
+              "valid": {
+                "type": "integer"
+              },
+              "error": {
+                "type": "integer"
+              },
+              "pending": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "valid",
+              "error",
+              "pending"
+            ]
+          },
+          "issues_sample": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row_number": {
+                  "type": "integer"
+                },
+                "issues": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportIssueEntry"
+                  }
+                }
+              },
+              "required": [
+                "row_number",
+                "issues"
+              ]
+            }
+          },
+          "approved_digest": {
+            "type": "string"
+          },
+          "approved_at": {
+            "type": "string"
+          },
+          "approved_by_staff_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "validated_digest",
+          "row_counts",
+          "issues_sample",
+          "version"
+        ]
+      },
+      "ImportBatchList": {
+        "type": "object",
+        "properties": {
+          "batches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportBatch"
+            }
+          }
+        },
+        "required": [
+          "batches"
+        ]
+      },
+      "ImportIssueEntry": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "external_member_key",
+                  "display_name",
+                  "phone_e164",
+                  "remaining_workouts",
+                  "expires_on",
+                  "trainer_external_key",
+                  "mapped_trainer_staff_id",
+                  "active",
+                  "membership_expires_on",
+                  "consultant_external_key",
+                  "partner_external_key",
+                  "packages",
+                  "kind",
+                  "size",
+                  "level",
+                  "sold_on",
+                  "partner_remaining",
+                  "price_per_workout_minor"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "unknown"
+              }
+            ]
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "duplicate",
+                  "missing",
+                  "foreign",
+                  "invalid",
+                  "malformed",
+                  "negative",
+                  "zero_credit",
+                  "collision",
+                  "not_listed",
+                  "mismatch",
+                  "cascade"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "unknown"
+              }
+            ]
+          }
+        },
+        "required": [
+          "field",
+          "code"
         ]
       },
       "LinkCoupleBody": {

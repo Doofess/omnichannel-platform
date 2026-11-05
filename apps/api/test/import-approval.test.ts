@@ -411,3 +411,63 @@ describe('GET /branches/:branch_id/import-batches/:id', () => {
     await expectProblem(await app.request(url(v.b, v.batchId), { headers: noRole }), 400, 'ACTING_ROLE_REQUIRED');
   });
 });
+
+describe('GET /branches/:branch_id/import-batches', () => {
+  const listUrl = (b: Branch, query = '') => `/api/v1/branches/${b.branchId}/import-batches${query}`;
+  const list = async (actor: Actor, b: Branch, role = 'manager', query = '') =>
+    app.request(listUrl(b, query), { headers: await headersFor(actor, role, null) });
+
+  it('returns_validated_batches_newest_first_with_the_batch_projection', async () => {
+    const first = await validated();
+    const second = await validated(first.b);
+    const uploaded = await seedImportBatch(first.b);
+    await owner`update app.import_batches set created_at = now() - interval '2 hours' where id = ${first.batchId}`;
+    await owner`update app.import_batches set created_at = now() - interval '1 hour' where id = ${second.batchId}`;
+    const m = await managerActor(first.b);
+    const res = await list(m, first.b);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data?: { batches: Batch[] } };
+    const batches = body.data?.batches ?? [];
+    expect(batches.map((x) => x.id)).toEqual([second.batchId, first.batchId]);
+    expect(batches.map((x) => x.id)).not.toContain(uploaded);
+    const one = (await (await show(m, first.b, first.batchId)).json()) as Body;
+    expect(Object.keys(batches[1] ?? {}).sort()).toEqual(Object.keys(one.data ?? {}).sort());
+    expect(batches[1]).toEqual(one.data);
+  });
+
+  it('needs_import_approve', async () => {
+    const v = await validated();
+    const r = await seedStaffActor(v.b, 'receptionist', { write: true });
+    await expectProblem(await list(r, v.b, 'receptionist'), 403, 'FORBIDDEN');
+    const f = await seedStaffActor(v.b, 'fitness_manager', { write: true });
+    await expectProblem(await list(f, v.b, 'fitness_manager'), 403, 'FORBIDDEN');
+  });
+
+  it('another_branchs_batches_are_absent', async () => {
+    const other = await validated();
+    const mine = await seedBranch();
+    const m = await managerActor(mine);
+    const res = await list(m, mine);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { data?: { batches: Batch[] } }).data?.batches).toEqual([]);
+    expect(other.batchId).toBeTruthy();
+  });
+
+  it('never_carries_names_or_phones', async () => {
+    const v = await validated();
+    const m = await managerActor(v.b);
+    const raw = await (await list(m, v.b)).text();
+    const rows = await owner`select display_name, phone_e164 from app.import_rows where batch_id = ${v.batchId}`;
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(raw).not.toContain(r['display_name']);
+      expect(raw).not.toContain(r['phone_e164']);
+    }
+  });
+
+  it('refuses_another_state', async () => {
+    const v = await validated();
+    const m = await managerActor(v.b);
+    expect((await list(m, v.b, 'manager', '?state=uploaded')).status).toBe(400);
+  });
+});

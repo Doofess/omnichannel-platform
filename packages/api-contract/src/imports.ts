@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 // The member importer's issue vocabulary, shared by the importer (which writes issues into staging) and the API's
 // import-batch projection (which lets only these names through). An issue names a field and a code, never a value.
 
@@ -43,3 +45,38 @@ export function importShortCode(hex: string): string {
   if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error('importShortCode needs a 64-character hex digest');
   return `${hex.slice(0, 4)}-${hex.slice(-4)}`.toLowerCase();
 }
+
+// The batch review wire shapes (spec §3). A batch is projected without names, phones or the organization: rows are
+// named by row number only, and an issue by its field and code.
+
+export const ImportIssueEntry = z.object({
+  field: z.enum(IMPORT_ISSUE_FIELDS).or(z.literal('unknown')),
+  code: z.enum(IMPORT_ISSUE_CODES).or(z.literal('unknown')),
+});
+export type ImportIssueEntry = z.output<typeof ImportIssueEntry>;
+
+export const ImportBatch = z.object({
+  id: z.string(),
+  state: z.string(),
+  validated_digest: z.string().nullable(),
+  row_counts: z.object({ valid: z.number().int(), error: z.number().int(), pending: z.number().int() }),
+  issues_sample: z.array(z.object({ row_number: z.number().int(), issues: z.array(ImportIssueEntry) })),
+  approved_digest: z.string().optional(),
+  approved_at: z.string().optional(),
+  approved_by_staff_id: z.string().optional(),
+  version: z.number().int(),
+});
+export type ImportBatch = z.output<typeof ImportBatch>;
+
+export const ImportBatchList = z.object({ batches: z.array(ImportBatch) });
+export type ImportBatchList = z.output<typeof ImportBatchList>;
+
+/** `GET /branches/{branch_id}/import-batches`: only validated batches are listed. */
+export const ImportBatchListQuery = z.strictObject({ state: z.enum(['validated']).default('validated') });
+export type ImportBatchListQuery = z.input<typeof ImportBatchListQuery>;
+
+export const ImportApprovalBody = z.strictObject({
+  approved_digest: z.string().regex(/^[0-9a-f]{64}$/i),
+  expected_version: z.number().int().min(1),
+});
+export type ImportApprovalBody = z.output<typeof ImportApprovalBody>;
