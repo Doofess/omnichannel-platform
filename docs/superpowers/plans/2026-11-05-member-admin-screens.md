@@ -120,6 +120,7 @@ Revoke admission stays out (D346).
   | `memberAdmin.expiry` | Membership expiry | תוקף המנוי |
   | `memberAdmin.expiryTitle` | Membership expiry of {name} | תוקף המנוי של {name} |
   | `memberAdmin.expiryHint` | The membership is valid through the end of this day. | המנוי בתוקף עד סוף היום הזה. |
+  | `memberAdmin.expiryPast` | Choose today or a later date. | צריך לבחור את היום או תאריך מאוחר יותר. |
   | `memberAdmin.fixClientNumber` | Correct client number | תיקון מספר לקוח |
   | `memberAdmin.fixClientNumberTitle` | Correct the client number of {name} | תיקון מספר הלקוח של {name} |
   | `memberAdmin.newClientNumber` | New client number | מספר לקוח חדש |
