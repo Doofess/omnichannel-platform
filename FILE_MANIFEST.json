@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 205011,
-      "sha256": "55ddbe76cfc09380e4bbd1a7d591333b77d08b135ffbb305e4a28398cdd2d1eb"
+      "bytes": 208907,
+      "sha256": "945f43e9a4b0b07d8d7f827d8e33239207e6612781ec2fa8bf22ebef46a951c2"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 237448,
-      "sha256": "17b25d08b2b302b3a5ccffb904ac67d6ea38757e4bd044ac44082c95696bee82"
+      "bytes": 242896,
+      "sha256": "bfb7d559352956888326bb1614624a368c26134b6e00be47afee04518a10107b"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 65343,
-      "sha256": "4c5304e50928ce2f3c765e86e7949fb2450327cc39d9552e52704061ae6746e7"
+      "bytes": 66136,
+      "sha256": "17e7d2f99c172ab190fcd186332752fa6e6e175d80e49da09e5c32cefd91b638"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 59666,
-      "sha256": "3b18b4fde9f59139bc001962b43e351c00800a917d75172271e3fffc50c2370c"
+      "bytes": 60814,
+      "sha256": "4a8ff10754d559cf94956e3da19b4e0427ef311825daf5dd99668c101275e7a2"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 375652,
-      "sha256": "0c7af70b90c2764d78e0c674e3f55c55b0a1384f686d0ba4203c1c14504ee150"
+      "bytes": 382762,
+      "sha256": "cc584dc01056e811484c6019856fa50928bd45d0b2751d8c8a7cb0e72c731c34"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1540,8 +1540,8 @@
     },
     {
       "path": "packages/api-contract/test/contract.test.ts",
-      "bytes": 15484,
-      "sha256": "7fc41fde9ebd64d1df371db1e3301aa6b7931ee3aa842c84b19159ade96f6a6e"
+      "bytes": 15661,
+      "sha256": "e9cac85093253bb6c095c44c605f882fb2f29a2f859b014efb56a53f241824f9"
     },
     {
       "path": "packages/api-contract/tsconfig.json",
@@ -3102,6 +3102,16 @@
       "path": "docs/assets/readme/android-appointment-he-light.png",
       "bytes": 21519,
       "sha256": "48350b91a37094a939512bdb75dad8e3cf7efa4b97cd6dfd723af979db7192f2"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-05-member-importer.md",
+      "bytes": 99422,
+      "sha256": "8d0fa116bd443103062d08d5abada5c8c35074f1346a3e9e65600c154cb4bb30"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-11-05-member-importer-design.md",
+      "bytes": 18287,
+      "sha256": "69a561ebc6dcdc58473b3893e5189904830c36b0cd58ca5d7ef8ad82ada2fa3f"
     }
   ]
 }

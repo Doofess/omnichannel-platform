@@ -523,6 +523,15 @@ object K {
     const val BRANCH_EDIT_LOCATION = "branchEdit.location"
     const val BRANCH_EDIT_SAVE = "branchEdit.save"
     const val BRANCH_EDIT_SAVED = "branchEdit.saved"
+    const val IMPORT_APPROVAL_TITLE = "importApproval.title"
+    const val IMPORT_APPROVAL_INCLUDED = "importApproval.included"
+    const val IMPORT_APPROVAL_EXCLUDED = "importApproval.excluded"
+    const val IMPORT_APPROVAL_CODE = "importApproval.code"
+    const val IMPORT_APPROVAL_CODE_HINT = "importApproval.codeHint"
+    const val IMPORT_APPROVAL_APPROVE = "importApproval.approve"
+    const val IMPORT_APPROVAL_CONFIRM = "importApproval.confirm"
+    const val IMPORT_APPROVAL_APPROVED = "importApproval.approved"
+    const val IMPORT_APPROVAL_CHANGED = "importApproval.changed"
     const val GALLERY_ADD = "gallery.add"
     const val GALLERY_MOVE_EARLIER = "gallery.moveEarlier"
     const val GALLERY_MOVE_LATER = "gallery.moveLater"
@@ -1301,6 +1310,15 @@ internal object CatalogEn {
         "branchEdit.location" to "Map location",
         "branchEdit.save" to "Save",
         "branchEdit.saved" to "The branch page was saved",
+        "importApproval.title" to "Approve member import",
+        "importApproval.included" to "Members to import",
+        "importApproval.excluded" to "Members left out",
+        "importApproval.code" to "Check code",
+        "importApproval.codeHint" to "Check that the code matches the code in the report.",
+        "importApproval.approve" to "Approve import",
+        "importApproval.confirm" to "Approve importing {count} members with check code {code}?",
+        "importApproval.approved" to "Import approved.",
+        "importApproval.changed" to "The import changed. Check it again.",
         "gallery.add" to "Add photo",
         "gallery.moveEarlier" to "Move earlier",
         "gallery.moveLater" to "Move later",
@@ -1336,6 +1354,9 @@ internal object CatalogEn {
         "observance.yom_kippur" to "Yom Kippur",
         "observance.sukkot_eve" to "Erev Sukkot",
         "observance.sukkot" to "Sukkot",
+    )
+
+    private fun part7(): Map<String, String> = mapOf(
         "observance.sukkot_chol_hamoed" to "Sukkot (Chol HaMoed)",
         "observance.simchat_torah" to "Shemini Atzeret and Simchat Torah",
         "observance.chanukah" to "Chanukah",
@@ -1345,9 +1366,6 @@ internal object CatalogEn {
         "observance.purim" to "Purim",
         "observance.shushan_purim" to "Shushan Purim",
         "observance.pesach_eve" to "Erev Pesach",
-    )
-
-    private fun part7(): Map<String, String> = mapOf(
         "observance.pesach" to "Pesach",
         "observance.pesach_chol_hamoed" to "Pesach (Chol HaMoed)",
         "observance.pesach_seventh" to "Seventh day of Pesach",
@@ -1419,6 +1437,9 @@ internal object CatalogEn {
         "inbox.notificationsOff" to "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
         "requests.title" to "Requests",
         "requests.openCount" to "{n} open",
+    )
+
+    private fun part8(): Map<String, String> = mapOf(
         "requests.empty" to "No open requests.",
         "requests.recent" to "Recent decisions",
         "requests.kindFree" to "Free workout",
@@ -1428,9 +1449,6 @@ internal object CatalogEn {
         "requests.mine" to "Your request",
         "requests.ageToday" to "Opened today",
         "requests.ageYesterday" to "Opened yesterday",
-    )
-
-    private fun part8(): Map<String, String> = mapOf(
         "requests.ageDays" to "Open {n} days",
         "requests.session" to "Cancelled session: {when}",
         "requests.approve" to "Approve",
@@ -1502,6 +1520,9 @@ internal object CatalogEn {
         "prices.priceInvalid" to "Enter a price above 0, up to 1,000,000 ₪",
         "prices.takenHint" to "Already on the list.",
         "prices.next" to "Continue",
+    )
+
+    private fun part9(): Map<String, String> = mapOf(
         "prices.back" to "Back",
         "prices.confirm" to "Confirm",
         "prices.confirmAdd" to "{item} will be added at {price}.",
@@ -1511,9 +1532,6 @@ internal object CatalogEn {
         "feedback.priceChanged" to "Price changed",
         "feedback.priceRetired" to "Entry removed",
         "staff.title" to "Staff",
-    )
-
-    private fun part9(): Map<String, String> = mapOf(
         "staff.add" to "Add staff member",
         "staff.addTitle" to "New staff member",
         "staff.changeRoles" to "Change roles",
@@ -2091,6 +2109,15 @@ internal object CatalogHe {
         "branchEdit.location" to HeEntry.Plain("מיקום במפה"),
         "branchEdit.save" to HeEntry.Plain("שמירה"),
         "branchEdit.saved" to HeEntry.Plain("דף הסניף נשמר"),
+        "importApproval.title" to HeEntry.Plain("אישור ייבוא מנויים"),
+        "importApproval.included" to HeEntry.Plain("מנויים לייבוא"),
+        "importApproval.excluded" to HeEntry.Plain("מנויים שלא ייובאו"),
+        "importApproval.code" to HeEntry.Plain("קוד בדיקה"),
+        "importApproval.codeHint" to HeEntry.Plain("צריך לוודא שהקוד זהה לקוד שבדוח."),
+        "importApproval.approve" to HeEntry.Plain("אישור הייבוא"),
+        "importApproval.confirm" to HeEntry.Plain("לאשר ייבוא של {count} מנויים עם קוד הבדיקה {code}?"),
+        "importApproval.approved" to HeEntry.Plain("הייבוא אושר."),
+        "importApproval.changed" to HeEntry.Plain("הייבוא השתנה. צריך לבדוק אותו שוב."),
         "gallery.add" to HeEntry.Plain("הוספת תמונה"),
         "gallery.moveEarlier" to HeEntry.Plain("הזזה קדימה"),
         "gallery.moveLater" to HeEntry.Plain("הזזה אחורה"),
@@ -2126,6 +2153,9 @@ internal object CatalogHe {
         "observance.yom_kippur" to HeEntry.Plain("יום כיפור"),
         "observance.sukkot_eve" to HeEntry.Plain("ערב סוכות"),
         "observance.sukkot" to HeEntry.Plain("סוכות"),
+    )
+
+    private fun part7(): Map<String, HeEntry> = mapOf(
         "observance.sukkot_chol_hamoed" to HeEntry.Plain("חול המועד סוכות"),
         "observance.simchat_torah" to HeEntry.Plain("שמיני עצרת ושמחת תורה"),
         "observance.chanukah" to HeEntry.Plain("חנוכה"),
@@ -2135,9 +2165,6 @@ internal object CatalogHe {
         "observance.purim" to HeEntry.Plain("פורים"),
         "observance.shushan_purim" to HeEntry.Plain("שושן פורים"),
         "observance.pesach_eve" to HeEntry.Plain("ערב פסח"),
-    )
-
-    private fun part7(): Map<String, HeEntry> = mapOf(
         "observance.pesach" to HeEntry.Plain("פסח"),
         "observance.pesach_chol_hamoed" to HeEntry.Plain("חול המועד פסח"),
         "observance.pesach_seventh" to HeEntry.Plain("שביעי של פסח"),
@@ -2209,6 +2236,9 @@ internal object CatalogHe {
         "inbox.notificationsOff" to HeEntry.Plain("ההתראות של האפליקציה כבויות. ניתן להפעיל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה."),
         "requests.title" to HeEntry.Plain("בקשות"),
         "requests.openCount" to HeEntry.Plain("{n} פתוחות"),
+    )
+
+    private fun part8(): Map<String, HeEntry> = mapOf(
         "requests.empty" to HeEntry.Plain("אין בקשות פתוחות."),
         "requests.recent" to HeEntry.Plain("החלטות אחרונות"),
         "requests.kindFree" to HeEntry.Plain("אימון מתנה"),
@@ -2218,9 +2248,6 @@ internal object CatalogHe {
         "requests.mine" to HeEntry.Plain("הבקשה שלך"),
         "requests.ageToday" to HeEntry.Plain("נפתחה היום"),
         "requests.ageYesterday" to HeEntry.Plain("נפתחה אתמול"),
-    )
-
-    private fun part8(): Map<String, HeEntry> = mapOf(
         "requests.ageDays" to HeEntry.Plain("פתוחה {n} ימים"),
         "requests.session" to HeEntry.Plain("האימון שבוטל: {when}"),
         "requests.approve" to HeEntry.Plain("אישור"),
@@ -2292,6 +2319,9 @@ internal object CatalogHe {
         "prices.priceInvalid" to HeEntry.Plain("צריך להזין מחיר גדול מ-0 ועד 1,000,000 ₪"),
         "prices.takenHint" to HeEntry.Plain("כבר קיים במחירון."),
         "prices.next" to HeEntry.Plain("המשך"),
+    )
+
+    private fun part9(): Map<String, HeEntry> = mapOf(
         "prices.back" to HeEntry.Plain("חזרה"),
         "prices.confirm" to HeEntry.Plain("אישור"),
         "prices.confirmAdd" to HeEntry.Plain("{item} יתווסף במחיר {price}."),
@@ -2301,9 +2331,6 @@ internal object CatalogHe {
         "feedback.priceChanged" to HeEntry.Plain("המחיר עודכן"),
         "feedback.priceRetired" to HeEntry.Plain("הפריט הוסר"),
         "staff.title" to HeEntry.Plain("צוות"),
-    )
-
-    private fun part9(): Map<String, HeEntry> = mapOf(
         "staff.add" to HeEntry.Plain("הוספת איש צוות"),
         "staff.addTitle" to HeEntry.Plain("איש צוות חדש"),
         "staff.changeRoles" to HeEntry.Plain("שינוי תפקידים"),
@@ -2423,13 +2450,14 @@ internal object ErrorsEn {
         "IMPORT_APPROVAL_REQUIRED" to "The import is waiting for manager approval.",
         "IMPORT_COLLISION" to "The import conflicts with existing data.",
         "IMPORT_INVALID" to "The import file is not valid.",
+        "IMPORT_STALE" to "The import is out of date. It needs validating again.",
         "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
         "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
         "OPERATION_EXPIRED" to "This operation expired. Start again.",
-        "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
         "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
         "MEMBER_INACTIVE" to "The membership is inactive, so no new booking can be made. Please contact reception.",
         "TRAINER_NOT_ASSIGNED" to "You can only book with your assigned trainer.",
@@ -2537,13 +2565,14 @@ internal object ErrorsHe {
         "IMPORT_APPROVAL_REQUIRED" to HeEntry.Plain("הייבוא ממתין לאישור מנהל."),
         "IMPORT_COLLISION" to HeEntry.Plain("הייבוא מתנגש עם נתונים קיימים."),
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
+        "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),
         "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),
         "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
         "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
-        "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
         "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
         "MEMBER_INACTIVE" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פני לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה/י לקבלה."),
         "TRAINER_NOT_ASSIGNED" to HeEntry.Plain("ניתן לקבוע אימון רק עם המאמן שהוקצה לך."),

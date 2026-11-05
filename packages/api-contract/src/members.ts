@@ -114,7 +114,7 @@ export type Package = z.output<typeof Package>;
 
 export const PackageList = OkList(Package);
 
-export const CREDIT_ENTRY_KINDS = ['opening', 'consume', 'return', 'override_consume', 'override_return'] as const;
+export const CREDIT_ENTRY_KINDS = ['opening', 'consume', 'return', 'override_consume', 'override_return', 'import_used'] as const;
 
 /**
  * One credit ledger row. `reason` and `actor` are staff-facing: they are left out when the member reads their own

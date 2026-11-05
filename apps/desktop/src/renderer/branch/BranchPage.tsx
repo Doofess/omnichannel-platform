@@ -10,6 +10,7 @@ import { RemoteImage } from '../ui/RemoteImage';
 import { Spinner } from '../ui/Spinner';
 import { BranchDialogs, type BranchAction } from './BranchDialogs';
 import { ContactActions } from './ContactActions';
+import { ImportApproval } from './ImportApproval';
 import { Gallery } from './Gallery';
 import { StaffCard, type CardViewer } from './StaffCard';
 import { TeamList } from './TeamList';
@@ -132,6 +133,7 @@ export function BranchPage({ branchId, role, staff }: { branchId: string; role: 
       <div className="branch-body">
         {role ? (
           <div className="branch-side">
+            {staff.approvesImport ? <ImportApproval branchId={branchId} role={role} /> : null}
             {team.failure ? (
               <Banner tone="danger">
                 {failureText(team.failure)} <Button variant="quiet" onClick={team.reload}>{t('common.retry')}</Button>

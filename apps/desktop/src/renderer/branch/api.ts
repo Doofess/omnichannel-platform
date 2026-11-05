@@ -21,3 +21,6 @@ export const saveBranchLocation = (...a: Args<'saveBranchLocation'>) => api().ca
 export const saveBranchGallery = (...a: Args<'saveBranchGallery'>) => api().call('saveBranchGallery', ...a);
 export const publicBranch = (...a: Args<'publicBranch'>) => api().call('publicBranch', ...a);
 export const myCard = (...a: Args<'myCard'>) => api().call('myCard', ...a);
+export const importBatches = (...a: Args<'importBatches'>) => api().call('importBatches', ...a);
+export const importBatch = (...a: Args<'importBatch'>) => api().call('importBatch', ...a);
+export const approveImport = (...a: Args<'approveImport'>) => api().call('approveImport', ...a);

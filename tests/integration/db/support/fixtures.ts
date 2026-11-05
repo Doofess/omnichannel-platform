@@ -562,9 +562,9 @@ export async function seedImportRow(
   await owner`
     insert into app.import_rows
       (id, organization_id, branch_id, batch_id, row_number, external_member_key, display_name,
-       phone_e164, remaining_workouts, state)
+       phone_e164, remaining_workouts, active, state)
     values (${id}, ${b.orgId}, ${b.branchId}, ${batchId}, ${rowNumber}, ${'ext-' + id},
-            ${'row-' + id}, ${randomPhone()}, 0, 'pending')`;
+            ${'row-' + id}, ${randomPhone()}, 0, true, 'pending')`;
   return id;
 }
 

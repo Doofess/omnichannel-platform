@@ -17,6 +17,11 @@ describe('staffPowers', () => {
     ['trainer', { setsActivity: false, editsClientNumber: false, deskVerify: false, editBranchInfo: false, manageWorkouts: false, correctAfterStart: false, meetingsOnly: false, handlesConsultants: false, staffAdmin: false }],
   ] as const;
 
+  it('approvesImport: manager, vice and area manager yes; fitness manager and receptionist no', () => {
+    for (const role of ['manager', 'vice_manager', 'area_manager'] as const) expect(staffPowers(perms(role), role).approvesImport, role).toBe(true);
+    for (const role of ['fitness_manager', 'receptionist'] as const) expect(staffPowers(perms(role), role).approvesImport, role).toBe(false);
+  });
+
   it('manager, area_manager and chain_admin hold both member administration powers', () => {
     for (const role of ['manager', 'area_manager', 'chain_admin'] as const) {
       expect(staffPowers(perms(role), role)).toMatchObject({ setsActivity: true, editsClientNumber: true });
@@ -45,6 +50,7 @@ describe('staffPowers', () => {
       managesAvailability: 'availability.manage_any',
       staffAdmin: 'staff.admin',
       grantBranchManager: 'staff.grant_branch_manager',
+      approvesImport: 'import.approve',
       manageWorkouts: 'appointments.manage_workouts',
     };
     for (const role of STAFF_ROLES) {

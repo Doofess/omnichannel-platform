@@ -7,6 +7,7 @@ import {
   BranchInfo,
   BranchInfoBody,
   CancelBody,
+  CREDIT_ENTRY_KINDS,
   ChangeSeriesBody,
   CreateSeriesBody,
   DurationBody,
@@ -348,4 +349,8 @@ describe('standing series, duration (plan 19)', () => {
     const occ = { local_date: '2026-11-01', local_time: '19:00', outcome: 'booked', appointment_id: ID, appointment_status: null };
     expect(SeriesList.safeParse({ series: [{ ...series, occurrences: [occ] }] }).success).toBe(true);
   });
+});
+
+describe('member importer (D350)', () => {
+  it('credit_entry_kinds_include_import_used', () => expect(CREDIT_ENTRY_KINDS).toContain('import_used'));
 });

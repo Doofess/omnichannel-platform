@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type postgres from 'postgres';
 import { describe, expect, it } from 'vitest';
 import { asApi, expectRule, expectSqlState, owner, type ApiContext } from './support/db.js';
@@ -10,6 +10,7 @@ import {
   seedBranchIn,
   seedImportBatch,
   seedImportRow,
+  seedManager,
   seedMember,
   seedOperation,
   seedPackage,
@@ -452,11 +453,37 @@ describe('package_sales: who inserts and reads (RLS)', () => {
   it('the operator inserts source import only', async () => {
     const b = await seedBranch();
     const m = await seedMember(b);
-    const row = await seedImportRow(b, await seedImportBatch(b));
+    const batchId = await seedImportBatch(b);
+    const row = await seedImportRow(b, batchId);
+    const approver = await seedManager(b);
+    const digest = randomBytes(32);
+    await owner`
+      update app.import_batches
+      set state = 'validated', row_count = 1, valid_count = 1, error_count = 0, validated_digest = ${digest},
+          approved_by_staff_id = ${approver}, approved_at = now(), approved_digest = ${digest}
+      where id = ${batchId}`;
     const ctx = ctxOf(b, operatorActor());
-    expect(
-      await tryInsert(ctx, b, { source: 'import', memberId: m.memberId, importRowId: row, level: 2 }),
-    ).toBe('allowed');
+    // Migration B: the import arm needs the approved batch named in the transaction, not just the operator.
+    const insertImport = async (named: boolean): Promise<'allowed'> => {
+      try {
+        await asApi(ctx, async (tx) => {
+          if (named) await tx`select set_config('app.import_batch_id', ${batchId}, true)`;
+          await insertSaleRow(tx as unknown as postgres.Sql, b, {
+            source: 'import',
+            memberId: m.memberId,
+            importRowId: row,
+            level: 2,
+          });
+          throw new Error(ROLLBACK);
+        });
+      } catch (e) {
+        if ((e as Error).message === ROLLBACK) return 'allowed';
+        throw e;
+      }
+      throw new Error('unreachable');
+    };
+    expect(await insertImport(true)).toBe('allowed');
+    await expectSqlState(insertImport(false), '42501');
     await expectSqlState(tryInsert(ctx, b, { memberId: m.memberId, soldBy: await seedStaff(b.orgId) }), '42501');
   });
 

@@ -1,0 +1,16 @@
+{
+  "name": "@omni/member-import",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@omni/api-contract": "workspace:*",
+    "@omni/booking-domain": "workspace:*",
+    "exceljs": "4.4.0",
+    "postgres": "^3.4.9",
+    "temporal-polyfill": "^1.0.6"
+  }
+}
