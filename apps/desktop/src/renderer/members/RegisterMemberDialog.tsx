@@ -108,7 +108,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
   const existing = regCode === 'PHONE_ALREADY_REGISTERED';
   const fieldFailure = regCode === 'PHONE_INVALID' || regCode === 'CLIENT_NUMBER_INVALID' || regCode === 'CLIENT_NUMBER_TAKEN';
 
+  // Each edit makes an "open existing" lookup that is still out stale: its answer opens nothing.
+  const lookupGen = useRef(0);
   const edited = () => {
+    lookupGen.current += 1;
     reg.reset();
     setNotFound(false);
   };
@@ -177,8 +180,10 @@ function RegisterForm({ branchId, role, mayActivate, onRegistered, onClose }: Om
     if (looking || e164 === null) return;
     setLooking(true);
     setNotFound(false);
+    const gen = lookupGen.current;
     const r = await fetchMembers(branchId, role, { phone_e164: e164 });
     setLooking(false);
+    if (gen !== lookupGen.current) return;
     const hit = r.ok ? r.data.data[0] : undefined;
     if (hit) onRegistered(hit);
     else setNotFound(true);

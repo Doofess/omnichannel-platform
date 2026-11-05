@@ -143,6 +143,23 @@ describe('RegisterMemberDialog', () => {
     expect(onRegistered).toHaveBeenCalledWith(fresh);
   });
 
+  it('a lookup that answers after the phone was edited opens nothing', async () => {
+    let answer: (v: unknown) => void = () => {};
+    const { host, onRegistered } = mount('manager', {
+      registerMember: () => problem('PHONE_ALREADY_REGISTERED'),
+      members: () => new Promise((r) => (answer = r)),
+    });
+    await toConfirm(host);
+    await confirm(host);
+    await flush();
+    await click(id(host, 'register-open-existing'));
+    await typeInto(id(host, 'register-phone'), '052-765-4321');
+    answer({ data: [fresh], next_cursor: null });
+    await flush();
+    expect(onRegistered).not.toHaveBeenCalled();
+    expect(id(host, 'register-name')).not.toBeNull();
+  });
+
   it('open existing with no hit shows existingNotFound', async () => {
     const { host, onRegistered } = mount('trainer', {
       registerMember: () => problem('PHONE_ALREADY_REGISTERED'),
