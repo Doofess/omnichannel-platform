@@ -374,6 +374,31 @@ describe('GET /branches/:branch_id/import-batches/:id', () => {
     });
   });
 
+  it('issues_sample_passes_the_importer_vocabulary', async () => {
+    const b = await seedBranch();
+    const batchId = await seedImportBatch(b);
+    const id = await seedImportRow(b, batchId, 1);
+    const issues = [
+      { field: 'membership_expires_on', code: 'cascade' },
+      { field: 'packages', code: 'not_listed' },
+      { field: 'partner_external_key', code: 'mismatch' },
+      { field: 'consultant_external_key', code: 'foreign' },
+      { field: 'level', code: 'missing' },
+      { field: 'price_per_workout_minor', code: 'invalid' },
+    ];
+    await owner`
+      update app.import_rows set state = 'error',
+        external_member_key = null, display_name = null, phone_e164 = null, remaining_workouts = null,
+        expires_on = null, trainer_external_key = null, mapped_trainer_staff_id = null, active = null,
+        issues = ${owner.json(issues)}::jsonb
+      where id = ${id}`;
+    await owner`update app.import_batches set row_count = 1, valid_count = 0, error_count = 1 where id = ${batchId}`;
+    const m = await managerActor(b);
+    const res = await show(m, b, batchId);
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as Body).data?.issues_sample[0]).toEqual({ row_number: 1, issues });
+  });
+
   it('GET needs a manager whose phone matches', async () => {
     const v = await validated();
     const t = await seedStaffActor(v.b, 'trainer');

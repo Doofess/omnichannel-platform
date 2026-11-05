@@ -1,3 +1,4 @@
+import { IMPORT_ISSUE_CODES, IMPORT_ISSUE_FIELDS } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -37,28 +38,10 @@ function asJson(value: unknown): unknown {
 
 // An issue names the problem (`code`) and the field it is about, never the offending value. The stored JSON
 // may carry more (values, messages), and a free-text or identifier-shaped value could sit in either key, so
-// only the importer's own vocabulary passes (fields: the import_rows columns it validates; codes: the checks of
-// DATA_MODEL_AND_API.md section 5, "Validate import") and everything else is dropped to `unknown`.
-export const ISSUE_FIELDS: ReadonlySet<string> = new Set([
-  'external_member_key',
-  'display_name',
-  'phone_e164',
-  'remaining_workouts',
-  'expires_on',
-  'trainer_external_key',
-  'mapped_trainer_staff_id',
-  'active',
-]);
-export const ISSUE_CODES: ReadonlySet<string> = new Set([
-  'duplicate',
-  'missing',
-  'foreign',
-  'invalid',
-  'malformed',
-  'negative',
-  'zero_credit',
-  'collision',
-]);
+// only the importer's own vocabulary passes (`@omni/api-contract` imports.ts, shared with the member importer)
+// and everything else is dropped to `unknown`.
+export const ISSUE_FIELDS: ReadonlySet<string> = new Set(IMPORT_ISSUE_FIELDS);
+export const ISSUE_CODES: ReadonlySet<string> = new Set(IMPORT_ISSUE_CODES);
 
 function issueNames(value: unknown): { field: string; code: string }[] {
   const list = asJson(value);
