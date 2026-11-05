@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 242613,
-      "sha256": "da968b4d842993e5d99d59e5a2e93a7c79ced4e2992a0d4d3a3b6dcec22ae7f4"
+      "bytes": 242896,
+      "sha256": "bfb7d559352956888326bb1614624a368c26134b6e00be47afee04518a10107b"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 60731,
-      "sha256": "9385c8251759c98815b4785fae0ab11dc80aa774ea41796f9def4ab99e4f74be"
+      "bytes": 60814,
+      "sha256": "4a8ff10754d559cf94956e3da19b4e0427ef311825daf5dd99668c101275e7a2"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -3110,8 +3110,8 @@
     },
     {
       "path": "docs/superpowers/specs/2026-11-05-member-importer-design.md",
-      "bytes": 17718,
-      "sha256": "ca1a9d1ac6b30c88076334a493d8cf7e56a386726cfd8179457306efb1dc8b57"
+      "bytes": 18287,
+      "sha256": "69a561ebc6dcdc58473b3893e5189904830c36b0cd58ca5d7ef8ad82ada2fa3f"
     }
   ]
 }

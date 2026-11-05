@@ -84,16 +84,18 @@ Commands:
 - `app.import_collisions(batch)`, SECURITY DEFINER, operator only, returning only row number, field and code for client IDs anywhere in the organization, phones registered in the branch, and existing source links.
 - New issue fields and codes (`not_listed`, `mismatch`, `cascade`) in `ISSUE_FIELDS`/`ISSUE_CODES` (`apps/api/src/routes/imports.ts:42-61`).
 
+**Migration C (provenance guards, `20261105000300`):** import provenance belongs to the operator's arms alone. `workout_packages_insert` refuses `source = 'import'` and any `import_row_id`; `member_records_insert` refuses an `import_row_id` (as `20261105000210` did for `phone_registry_insert`); `guard_couple_update` also freezes `import_batch_id` outside the operator session.
+
 ## 5. The apply transaction
 
 One `db.transaction` through `withOperator`, `SET LOCAL lock_timeout='5s'`, `statement_timeout='120s'`, set-based inserts (`INSERT … SELECT` from staging joined to `unnest` of ids made in TypeScript):
 
 1. Lock the batch `FOR UPDATE`. Already `applied`: print the summary and exit 0. Otherwise require `validated`, `approved_digest = validated_digest = --digest`, an approver still holding a live `import.approve` write grant, and an approval at most 7 days old, else `IMPORT_STALE`.
 2. Recompute the digest from staging; a mismatch is `IMPORT_APPROVAL_REQUIRED`.
-3. Lock the mapped staff `provider_profiles` `FOR SHARE` in id order and re-check each serial's id, grant and profile, else `IMPORT_STALE`.
-4. Lock the price entries `FOR SHARE` in id order; each must be live with the snapshot price, else `IMPORT_STALE`.
-5. Per-phone advisory locks in ascending E.164 order (`hashtextextended('phone:' || phone, 0)`, as `register.ts:40`), after a preflight that the count fits `max_locks_per_transaction`.
-6. Re-run `import_collisions`; any hit is `IMPORT_COLLISION` and the whole apply rolls back.
+3. Per-phone advisory locks in ascending E.164 order (`hashtextextended('phone:' || phone, 0)`, as `register.ts:40`), after a preflight that the count fits `max_locks_per_transaction`. They come first among the row locks, as `.claude/rules/migrations.md` orders the phone paths, so the apply cannot deadlock against a staff registration.
+4. Re-run `import_collisions`; any hit is `IMPORT_COLLISION` and the whole apply rolls back.
+5. `import_recheck`: lock the mapped staff `provider_profiles` `FOR SHARE` in id order and re-check each serial's id, grant and profile, else `IMPORT_STALE`.
+6. In the same call, lock the price entries `FOR SHARE` in id order; each must be live with the snapshot price, else `IMPORT_STALE`.
 7. Insert `customers` (form of address null) and `customer_numbers`.
 8. Insert `member_records` with `active` and `membership_expires_on` from the file, `workout_history_state` `has_purchase` when a personal or couples package is imported else `unknown`, and `import_row_id`.
 9. Insert `phone_registry` (`import_row_id`) and `admission_events` `register` with the operator as actor.
