@@ -2559,3 +2559,30 @@ Purpose: the user picked the member importer as the next work, answered all eigh
 **Next action:** the final whole-branch review, its fix pass, then a PR with auto-merge.
 
 **Commit or PR / uncommitted work:** `feat/member-importer`, commits `18f8ac5`..this one; PR to follow.
+
+## 2026-11-05 — Claude — member importer: final review and fix pass
+
+Date/time and timezone: 2026-11-05, Asia/Jerusalem.
+Agent: Claude (controller, Opus); an Opus reviewer for the whole branch (attempt 2; attempt 1 stalled before a PC restart); a Sonnet `worker` (high effort) for the fix pass; Opus advisor on.
+Task / branch / starting commit: `feat/member-importer` (worktree `C:\dev\omni-wt-importer`) at `e82af33`.
+Purpose: the final whole-branch review of the member importer and one fix pass before the PR.
+
+**Review verdict:** "With fixes", no Critical. Fixed (commits `2dfb8e0`..`f1fe7d0`):
+- Important: the Windows approval dialog could approve a re-validated digest the manager never matched. `ImportApproval.tsx` now sends only the digest captured when the dialog opened, and closes the dialog when a re-read brings another digest. A batch re-read as no longer validated leaves the list.
+- Important (regraded by Claude from Minor): staff insert policies could forge import provenance, which this branch now trusts. Migration `20261105000300_import_provenance_guards.sql`: `workout_packages_insert` refuses `source = 'import'` and `import_row_id`, `member_records_insert` refuses `import_row_id`, and `app.guard_couple_update` freezes `couples.import_batch_id` for non-operator sessions.
+- Minor: the orphan package count now includes package rows whose client ID is malformed or blank (any package with no member).
+- Docs: `--digest` mismatch is `IMPORT_STALE`; `stage` stores skeleton rows only; spec §5 lists the implemented lock order (phones, collisions, recheck); migration 0300 noted in the spec and STATUS.
+
+**Decisions and their source/status:** no new user decision. Claude's rulings: #3 regraded Important; the open-question check of `useSubmit` (the synthetic success after a conflict clears the key, so the next approve gets a fresh one; the server freeze guard already refuses a digest other than the validated one).
+
+**Deferred minors (not fixed):** the approval list is read once on mount (an applied or week-old approval keeps showing, a failed read renders nothing); `member_records_import_update` is not limited to `couple_id`; `import_recheck` does not lock `staff_role_grants`; `assertOutsideRepo` ignores symlinks/junctions and other checkouts; validate writes the report after it commits; a `VALIDATE CONSTRAINT import_rows_state_data_check` migration after the next local reset.
+
+**Verification commands and observed results (controller's own runs on `f1fe7d0`):** `pnpm typecheck` "typecheck ok"; db "Tests 1272 passed (1272)"; api "Tests 1532 passed | 6 skipped (1538)"; domain "Tests 748 passed (748)"; desktop "Tests 855 passed (855)"; hooks "tests 212", "fail 0". Android not rerun: the fix pass changes no Android file (1679 passed on `e82af33`).
+
+**Local state changed (synthetic):** the shared local stack also carries `20261105000300`.
+
+**Open questions / follow-ups:** the deferred minors above (to file as an issue); the user's staging to-dos from the previous entry.
+
+**Next action:** merge the PR; file the deferred minors.
+
+**Commit or PR / uncommitted work:** `feat/member-importer`, PR with auto-merge.
