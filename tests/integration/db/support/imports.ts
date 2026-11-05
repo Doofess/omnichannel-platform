@@ -140,3 +140,34 @@ export function STANDARD_FILE(w: ImportWorld): {
     ],
   };
 }
+
+const BATCH_ID = /^batch ([0-9a-f-]{36}) staged: /;
+
+/**
+ * Stages and validates `file` through the CLI, then has the manager approve it. Returns the batch id and the digest
+ * (hex) the apply must be given.
+ */
+export async function stageValidateApprove(
+  w: ImportWorld,
+  env: NodeJS.ProcessEnv,
+  file: string,
+): Promise<{ id: string; digest: string }> {
+  const staged = await runCli(['stage', file, '--branch', w.b.branchId, '--cutover', '2026-11-30'], env);
+  const id = BATCH_ID.exec(staged.lines[0] ?? '')?.[1];
+  if (staged.code !== 0 || id === undefined) throw new Error(`stage failed: ${JSON.stringify(staged.lines)}`);
+  const validated = await runCli(['validate', id, '--branch', w.b.branchId, '--file', file], env);
+  if (validated.code !== 0) throw new Error(`validate failed: ${JSON.stringify(validated.lines)}`);
+  await approveAsManager(w, id);
+  const [row] = await owner`select encode(validated_digest, 'hex') as digest from app.import_batches where id = ${id}`;
+  return { id, digest: String(row?.['digest']) };
+}
+
+/** The `apply` arguments for a batch. */
+export const applyArgs = (w: ImportWorld, id: string, digest: string): string[] => [
+  'apply',
+  id,
+  '--branch',
+  w.b.branchId,
+  '--digest',
+  digest,
+];

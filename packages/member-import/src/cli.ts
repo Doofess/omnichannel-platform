@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
 import { importShortCode } from '@omni/api-contract';
+import { applyBatch } from './apply.js';
 import { assertOperatorLogin, branchOf, openOperator, withOperator, type OperatorContext } from './db.js';
 import { computeDigest } from './digest.js';
 import { ImportCliError, exitCodeOf, formatError } from './output.js';
@@ -40,6 +41,7 @@ const USAGE_TEXT = [
   '       member-import stage <file> --branch <id> --cutover <YYYY-MM-DD> [--confirm <x>]',
   '       member-import validate <batch> --branch <id> --file <file> [--confirm <x>]',
   '       member-import status <batch> --branch <id>',
+  '       member-import apply <batch> --branch <id> --digest <hex> [--confirm <x>]',
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -276,6 +278,26 @@ async function runStatus(args: readonly string[], env: NodeJS.ProcessEnv, io: Cl
   });
 }
 
+async function runApply(args: readonly string[], env: NodeJS.ProcessEnv, io: CliIo): Promise<void> {
+  const p = parse(args, ['branch', 'digest', 'confirm']);
+  const batchId = needUuid(onlyPositional(p));
+  const branchId = needUuid(p.values['branch']);
+  const digest = need(p.values['digest']);
+  if (!/^[0-9a-f]{64}$/i.test(digest)) throw new ImportCliError('USAGE');
+  const operatorId = operatorIdOf(env);
+  const url = urlOf(env);
+  requireConfirm(url, branchId, p.values['confirm']);
+
+  await withConnection(url, async (sql) => {
+    const { orgId } = await branchOf(sql, operatorId, branchId);
+    const s = await applyBatch(sql, { orgId, branchId, operatorId }, batchId, digest);
+    io.out(
+      `batch ${s.batchId} ${s.alreadyApplied ? 'was already applied' : 'applied'}: ${s.members} members, ` +
+        `${s.packages} packages, ${s.excluded} left out`,
+    );
+  });
+}
+
 /** Runs one command. Reads only `env`, never `process.env`. Returns the exit code. */
 export async function main(argv: readonly string[], env: NodeJS.ProcessEnv, io: CliIo): Promise<number> {
   try {
@@ -292,6 +314,9 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv, io: 
         break;
       case 'status':
         await runStatus(rest, env, io);
+        break;
+      case 'apply':
+        await runApply(rest, env, io);
         break;
       default:
         throw new ImportCliError('USAGE');

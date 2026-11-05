@@ -8,6 +8,7 @@ export * from './digest.js';
 export * from './report-text.js';
 export { writeReport, type ReportInput } from './report.js';
 export { main, requireConfirm, type CliIo } from './cli.js';
+export { applyBatch, COLLISION_CONSTRAINTS, type ApplySummary } from './apply.js';
 export { openOperator, withOperator, assertOperatorLogin, branchOf, type OperatorContext } from './db.js';
 export { loadDigestInput, lockBatch, stageBatch, writeValidation, markValidated, withdrawApproval, batchStatus } from './staging.js';
 export type { BatchMeta, BatchStatus } from './staging.js';
