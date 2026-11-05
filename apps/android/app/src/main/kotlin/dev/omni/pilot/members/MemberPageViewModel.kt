@@ -260,7 +260,10 @@ class MemberPageViewModel(
     fun openStop(seriesId: String) {
         if (_window.value != null) return
         val profileId = _state.value.standing?.profileId ?: return
-        val model = StopSeriesModel(api, acting, scope, profileId, { _state.value.standing?.series?.firstOrNull { it.id == seriesId } }, ::reload)
+        val model = StopSeriesModel(api, acting, scope, profileId, { _state.value.standing?.series?.firstOrNull { it.id == seriesId } }, onConflict = {
+            // The page read without its series list still returns true: the series version would be the old one.
+            reload() && _state.value.standing?.fresh == true
+        })
         if (model.gone) return
         _window.value = PackageWindow.Stop(model)
     }

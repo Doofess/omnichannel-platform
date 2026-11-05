@@ -1,0 +1,82 @@
+package dev.omni.pilot.account
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import dev.omni.pilot.auth.SessionStatus
+import dev.omni.pilot.shell.Prefs
+import dev.omni.pilot.strings.Lang
+import dev.omni.pilot.testing.Answer
+import dev.omni.pilot.testing.TestEnv
+import dev.omni.pilot.testing.meJson
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class AccountViewModelTest {
+    private val env = TestEnv(SessionStatus.Authenticated("u1"))
+    private val file = File(System.getProperty("java.io.tmpdir"), "acct-vm-${UUID.randomUUID()}.preferences_pb")
+    private val prefs = Prefs(PreferenceDataStoreFactory.create(scope = env.scope) { file })
+    private val patch = "/me/preferences"
+    private val saved = Answer.ok("""{"language":"en","form_of_address":"feminine","version":5,"updated_at":"2026-10-29T08:00:00Z"}""")
+
+    @After fun tearDown() {
+        env.close()
+        file.delete()
+    }
+
+    private var version = 3
+    private var meFails = false
+
+    private fun vm(): AccountViewModel {
+        env.fake.on("GET", "/me") { if (meFails) Answer.problem(500, "INTERNAL") else Answer.ok(meJson(version = version)) }
+        runBlocking { env.gate.state.first { !it.loading } }
+        return AccountViewModel(env.fake.api, env.auth, prefs, env.gate, env.scope)
+    }
+
+    private fun sentVersions() = env.fake.requestsTo("PATCH", patch).map {
+        Json.parseToJsonElement(it.body).jsonObject["expected_version"]!!.jsonPrimitive.content
+    }
+
+    @Test fun `a retry after a lost answer reuses the idempotency key`() = runBlocking {
+        env.fake.on("PATCH", patch, Answer.NetworkFailure, saved)
+        val v = vm()
+        v.setLanguage(Lang.en)
+        assertNotNull(v.state.value.error)
+        v.setLanguage(Lang.en)
+        val keys = env.fake.requestsTo("PATCH", patch).map { it.headers["idempotency-key"] }
+        assertEquals(2, keys.size)
+        assertEquals(keys[0], keys[1])
+    }
+
+    @Test fun `after a conflict whose re-read failed the old version is not sent again`() = runBlocking {
+        env.fake.on("PATCH", patch, Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":4"), saved)
+        val v = vm()
+        // The server moved on to 4, but the account cannot be read again.
+        meFails = true
+        v.setLanguage(Lang.en)
+        assertEquals(listOf("3"), sentVersions())
+        assertNotNull(v.state.value.error)
+        // A press while the account is still unreadable sends nothing.
+        v.setLanguage(Lang.en)
+        assertEquals(listOf("3"), sentVersions())
+        assertNotNull(v.state.value.error)
+        // Read again: the press sends the new version, under a new key.
+        meFails = false
+        version = 4
+        v.setLanguage(Lang.en)
+        assertEquals(listOf("3", "4"), sentVersions())
+        val keys = env.fake.requestsTo("PATCH", patch).map { it.headers["idempotency-key"] }
+        assertNotEquals(keys[0], keys[1])
+    }
+}

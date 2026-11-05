@@ -16,6 +16,7 @@ import { TextField } from '../ui/TextField';
 import { ExpiryInput } from './ExpiryInput';
 import { partnerBlockReason } from './LinkPartnerDialog';
 import { createPackage, priceList, type ActingRole } from './api';
+import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
 
 export type AddKind = 'personal' | 'couples' | 'counselling';
@@ -58,6 +59,9 @@ export function AddPackageDialog({ open, ...rest }: AddPackageDialogProps) {
   return open ? <AddPackageForm {...rest} /> : null;
 }
 
+/** What a sale sends as versions: the member's, and the named partner's with its id. Built the same way from the body and from the state. */
+const saleVersions = (memberVersion: number, partner: { id: string; version: number } | null) => `${memberVersion}:${partner ? `${partner.id}:${partner.version}` : ''}`;
+
 function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples = false, onConflict, onDone, onClose }: Omit<AddPackageDialogProps, 'open'>) {
   const locale = useLocale();
   const { t, tAbout, lang } = locale;
@@ -88,6 +92,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
   // An unlinked member's couples sale names the partner to link.
   const needsPartner = kind === 'couples' && member.partner === null;
   const needsTrainer = kind === 'personal' && member.assigned_trainer === null;
+  const { blocked, markConflict } = useConflictBlock(saleVersions(member.version, needsPartner && partner ? partner : null));
   const priced = kind !== 'counselling';
   const entries = prices?.filter((p) => p.kind === kind) ?? [];
   const selectedPrice = entries.find((p) => p.price_id === priceId);
@@ -119,20 +124,34 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
     };
   }, [needsTrainer, branchId, role]);
 
+  // The partner picked in the dialog is not on the page, so the page's reload does not refresh it: read it here.
+  const refreshPartner = async (id: string) => {
+    const fresh = await fetchMember(branchId, id, role);
+    // A late answer applies only while it is still the picked partner and not older than what is held (versions only go up).
+    if (fresh.ok) setPartner((cur) => (cur && cur.id === id && fresh.data.version >= cur.version ? fresh.data : cur));
+  };
+
   const { submit, pending, failure, reset } = useSubmit<CreatePackageBody, CreatePackageResult>(async (body, m) => {
     const r = await createPackage(branchId, member.id, body, role, m);
     if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) {
-      onConflict();
-      // A sale that names a partner: read the partner again too, so the next press sends its current version.
-      if (r.problem.code === 'VERSION_CONFLICT' && body.partner_member_id) {
-        const fresh = await fetchMember(branchId, body.partner_member_id, role);
-        if (fresh.ok) setPartner(fresh.data);
+      if (r.problem.code === 'VERSION_CONFLICT') {
+        const named = body.partner_member_id !== undefined && body.expected_partner_version !== undefined;
+        markConflict(saleVersions(body.expected_member_version, named ? { id: body.partner_member_id!, version: body.expected_partner_version! } : null));
+        // A sale that names a partner: read the partner again too, so the next press sends its current version.
+        if (body.partner_member_id) void refreshPartner(body.partner_member_id);
       }
+      onConflict();
     }
     return r;
   });
 
   const confirm = async () => {
+    // The reads the conflict asked for have not supplied a newer version: read again instead of sending the old ones.
+    if (blocked) {
+      onConflict();
+      if (needsPartner && partner) void refreshPartner(partner.id);
+      return;
+    }
     const n = /^\d{1,4}$/.test(count.trim()) ? Number(count.trim()) : 0;
     const countBad = !priced && (n < 1 || n > MAX_COUNT);
     const minor = priced || price.trim() === '' ? undefined : (priceToMinor(price) ?? null);

@@ -192,4 +192,27 @@ class MemberPageViewModelTest {
         assertTrue(model.confirm())
         assertEquals(2, fake.requestsTo("POST", post).size)
     }
+
+    @Test fun `the stop window stays blocked while the series list could not be read again`() = runBlocking {
+        program()
+        StandingFixtures.program(fake, StandingFixtures.seriesJson(version = 3))
+        val v = vm()
+        v.load()
+        v.openStop("sr1")
+        val model = (v.packageWindow.value as PackageWindow.Stop).model
+        val stop = "${StandingFixtures.SERIES}/sr1/stop"
+        fake.on("POST", stop, Answer.problem(409, "VERSION_CONFLICT"), StandingFixtures.written(StandingFixtures.seriesJson(state = "stopped")))
+        // The member and the packages read fine, the standing list does not: the page is read, but not the series.
+        fake.on("GET", StandingFixtures.SERIES, Answer.problem(500, "INTERNAL"))
+        model.setReason("x")
+        assertEquals(false, model.confirm())
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", stop).size)
+        StandingFixtures.program(fake, StandingFixtures.seriesJson(version = 4))
+        assertEquals(false, model.confirm())
+        assertEquals(1, fake.requestsTo("POST", stop).size)
+        assertTrue(model.confirm())
+        assertEquals(2, fake.requestsTo("POST", stop).size)
+        assertTrue(fake.requestsTo("POST", stop)[1].body.contains("\"expected_version\":4"))
+    }
 }

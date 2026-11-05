@@ -41,6 +41,10 @@ class AccountViewModel(
     val state: StateFlow<AccountState> = _state.asStateFlow()
     private val inFlight = AtomicBoolean(false)
 
+    // The account version the server refused, and its error, while the re-read that should have replaced it failed.
+    private var refused: Int? = null
+    private var refusedError: String? = null
+
     val theme = prefs.themePreference
     val role = prefs.actingRole
 
@@ -75,10 +79,20 @@ class AccountViewModel(
         _state.update { AccountState(busy = true) }
         try {
             var version = gate.state.value.me?.account_version ?: return
+            if (version == refused) {
+                // The last conflict's re-read failed: read again, and send nothing until the version is a new one.
+                gate.refreshMe()
+                version = gate.state.value.me?.account_version ?: return
+                if (version == refused) {
+                    _state.update { it.copy(error = refusedError) }
+                    return
+                }
+            }
             for (attempt in 0..1) {
                 val expected = version
                 try {
                     calls.run("prefs:$signature:$expected") { key -> api.patchPreferences(body(expected), Mutation(key)) }
+                    refused = null
                     gate.refreshMe()
                     return
                 } catch (e: CancellationException) {
@@ -87,10 +101,13 @@ class AccountViewModel(
                     if (attempt == 0 && e is ApiProblem && e.code == "VERSION_CONFLICT") {
                         gate.refreshMe()
                         val fresh = gate.state.value.me?.account_version
-                        if (fresh != null) {
+                        // A conflict means the server holds another version: the same one back is a failed read.
+                        if (fresh != null && fresh != expected) {
                             version = fresh
                             continue
                         }
+                        refused = expected
+                        refusedError = errorRef(e)
                     }
                     _state.update { it.copy(error = errorRef(e)) }
                     return

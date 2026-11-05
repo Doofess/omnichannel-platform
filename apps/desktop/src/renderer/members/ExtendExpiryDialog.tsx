@@ -10,6 +10,7 @@ import { Dialog } from '../ui/Dialog';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
 import { extendPackageExpiry, type ActingRole } from './api';
+import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
 
 export type ExtendExpiryDialogProps = {
@@ -44,15 +45,25 @@ function ExtendForm({ branchId, role, memberId, pkg, onConflict, onDone, onClose
   const [reasonError, setReasonError] = useState(false);
   const [dateError, setDateError] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  // The write sends the package's version, so that is what the block keys on (the page re-reads the packages too).
+  const { blocked, markConflict } = useConflictBlock(pkg.version);
 
   const { submit, pending, failure, reset } = useSubmit<ExtendExpiryBody, Package>(async (body, m) => {
     const r = await extendPackageExpiry(branchId, memberId, pkg.id, body, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict();
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+      markConflict(body.expected_version);
+      onConflict();
+    }
     return r;
   });
 
   const trimmed = reason.trim();
   const confirm = async () => {
+    // The read the conflict asked for has not supplied a newer package version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      return;
+    }
     const dateBad = !none && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < earliest);
     setDateError(dateBad);
     setReasonError(!trimmed);
