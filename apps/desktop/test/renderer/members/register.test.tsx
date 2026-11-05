@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Member } from '@omni/api-contract';
 import { Providers } from '../../../src/renderer/app/Providers';
@@ -132,6 +133,60 @@ describe('RegisterMemberDialog', () => {
     expect(act.map((c) => (c[3] as { expected_version: number }).expected_version)).toEqual([1, 4]);
     expect((act[0]![5] as { idempotencyKey: string }).idempotencyKey).not.toBe((act[1]![5] as { idempotencyKey: string }).idempotencyKey);
     expect(calls(call, 'registerMember')).toHaveLength(1);
+  });
+
+  it('a Retry while the member is read again after the conflict sends nothing; after the read it sends the new version', async () => {
+    let n = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const { host, call } = mount('manager', {
+      setMemberActivity: () => (++n === 1 ? problem('VERSION_CONFLICT') : { ...active }),
+      member: async () => {
+        await gate;
+        return { ...fresh, version: 4 } as Member;
+      },
+    });
+    await fill(host);
+    await click(id(host, 'register-activate'));
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(id(host, 'register-retry')).toBeNull();
+    await click(id(host, 'register-confirm'));
+    expect(calls(call, 'setMemberActivity')).toHaveLength(1);
+    await act(async () => release());
+    await flush();
+    await click(id(host, 'register-retry'));
+    await flush();
+    expect(calls(call, 'setMemberActivity').map((c) => (c[3] as { expected_version: number }).expected_version)).toEqual([1, 4]);
+  });
+
+  it('a Retry after the re-read failed sends no write and reads again; once a read succeeds Retry sends the new version', async () => {
+    let reads = 0;
+    const { host, call } = mount('manager', {
+      setMemberActivity: (_b: unknown, _m: unknown, body: unknown) =>
+        (body as { expected_version: number }).expected_version === 1 ? problem('VERSION_CONFLICT') : { ...active },
+      member: () => (++reads < 3 ? problem('INTERNAL', 500) : ({ ...fresh, version: 4 } as Member)),
+    });
+    await fill(host);
+    await click(id(host, 'register-activate'));
+    await click(id(host, 'register-continue'));
+    await confirm(host);
+    await flush();
+    expect(calls(call, 'member')).toHaveLength(1);
+    const retry = id(host, 'register-retry') as HTMLButtonElement;
+    expect(retry.disabled).toBe(false);
+    await click(retry);
+    await flush();
+    expect(calls(call, 'setMemberActivity')).toHaveLength(1);
+    expect(calls(call, 'member')).toHaveLength(2);
+    await click(id(host, 'register-retry'));
+    await flush();
+    expect(calls(call, 'setMemberActivity')).toHaveLength(1);
+    expect(calls(call, 'member')).toHaveLength(3);
+    await click(id(host, 'register-retry'));
+    await flush();
+    expect(calls(call, 'setMemberActivity').map((c) => (c[3] as { expected_version: number }).expected_version)).toEqual([1, 4]);
   });
 
   it('PHONE_ALREADY_REGISTERED goes back with the error; open existing lists by the normalised phone and opens the hit', async () => {

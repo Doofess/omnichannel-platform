@@ -405,6 +405,96 @@ describe('client number', () => {
   });
 });
 
+// After a VERSION_CONFLICT the dialog waits for the member read it asked for: a press during that read, or after it failed,
+// sends no write but reads the member again (the old version would only meet another VERSION_CONFLICT); the press after a successful read sends the new one.
+describe.each([
+  {
+    name: 'activity',
+    method: 'setMemberActivity',
+    open: ['Deactivate membership', 'Deactivate the membership of Dana Levi'] as [string, string],
+    version: (b: Record<string, unknown>) => b.expected_version,
+    fill: async (d: HTMLElement) => typeArea(d.querySelector('textarea'), 'keep me'),
+  },
+  {
+    name: 'membership expiry',
+    method: 'setMembershipExpiry',
+    open: ['Membership expiry', 'Membership expiry of Dana Levi'] as [string, string],
+    version: (b: Record<string, unknown>) => b.expected_version,
+    fill: async (d: HTMLElement) => typeArea(d.querySelector('textarea'), 'keep me'),
+  },
+  {
+    name: 'client number',
+    method: 'updateClientNumber',
+    open: ['Correct client number', 'Correct the client number of Dana Levi'] as [string, string],
+    version: (b: Record<string, unknown>) => b.expected_member_version,
+    fill: async (d: HTMLElement) => {
+      await typeInto(field(d, 'New client number'), '54321');
+      await typeArea(d.querySelector('textarea'), 'keep me');
+    },
+  },
+])('the $name dialog after a VERSION_CONFLICT', ({ method, open: opening, version, fill }) => {
+  /** The first read of the member is version 7; the read after the conflict is `phase`: held, failed, or version 8. */
+  function conflicted() {
+    const g = gated();
+    let phase: 'held' | 'failed' | 'ok' = 'ok';
+    let reads = 0;
+    const m = mount('manager', { client_number: '12345', version: 7 }, {
+      [method]: () => conflict,
+      member: async () => {
+        if (++reads === 1) return member({ id: 'M1', client_number: '12345', version: 7 });
+        if (phase === 'held') await g.gate;
+        if (phase === 'failed') return { ok: false, problem: { status: 500, code: 'INTERNAL', fieldErrors: [] } };
+        return member({ id: 'M1', client_number: '12345', version: 8 });
+      },
+    });
+    return { ...m, g, setPhase: (p: typeof phase) => (phase = p) };
+  }
+  const sentVersions = (call: ReturnType<typeof vi.fn>) => calls(call, method).map((c) => version(c[3] as Record<string, unknown>));
+
+  const reads = (call: ReturnType<typeof vi.fn>) => calls(call, 'member').length;
+
+  it('a press while the member is read again sends no write; the press after the read sends the new version', async () => {
+    const { host, call, g, setPhase } = conflicted();
+    const d = await open(host, ...opening);
+    await fill(d);
+    setPhase('held');
+    await press(d, 'Confirm');
+    await flush();
+    expect(sentVersions(call)).toEqual([7]);
+    expect(must(buttonByText(d, 'Confirm'), 'confirm').disabled).toBe(false);
+    await press(d, 'Confirm');
+    await flush();
+    expect(sentVersions(call)).toEqual([7]);
+    await g.release();
+    await flush();
+    await press(d, 'Confirm');
+    await flush();
+    expect(sentVersions(call)).toEqual([7, 8]);
+  });
+
+  it('a press after the read failed sends no write and reads again; once a read succeeds the press sends the new version', async () => {
+    const { host, call, setPhase } = conflicted();
+    const d = await open(host, ...opening);
+    await fill(d);
+    setPhase('failed');
+    await press(d, 'Confirm');
+    await flush();
+    const afterFailure = reads(call);
+    expect(must(buttonByText(d, 'Confirm'), 'confirm').disabled).toBe(false);
+    await press(d, 'Confirm');
+    await flush();
+    expect(sentVersions(call)).toEqual([7]);
+    expect(reads(call)).toBe(afterFailure + 1);
+    setPhase('ok');
+    await press(d, 'Confirm');
+    await flush();
+    expect(sentVersions(call)).toEqual([7]);
+    await press(d, 'Confirm');
+    await flush();
+    expect(sentVersions(call)).toEqual([7, 8]);
+  });
+});
+
 describe('the status badge', () => {
   const badge = (host: ParentNode, id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 
