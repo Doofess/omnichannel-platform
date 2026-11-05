@@ -119,6 +119,10 @@ describe('generated OpenAPI document', () => {
   it('the member routes are in the document', () => {
     const B = '/branches/{branch_id}';
     const expected: [string, string, string, string][] = [
+      ['registerMember', 'post', `${B}/members`, '201'],
+      ['updateClientNumber', 'patch', `${B}/members/{id}/client-number`, '200'],
+      ['setMemberActivity', 'post', `${B}/members/{id}/activity`, '200'],
+      ['setMembershipExpiry', 'post', `${B}/members/{id}/membership-expiry`, '200'],
       ['listPackages', 'get', `${B}/members/{id}/packages`, '200'],
       ['createPackage', 'post', `${B}/members/{id}/packages`, '201'],
       ['extendPackageExpiry', 'post', `${B}/members/{id}/packages/{package_id}/extend-expiry`, '200'],

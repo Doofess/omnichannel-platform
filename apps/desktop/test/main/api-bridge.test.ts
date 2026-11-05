@@ -20,6 +20,14 @@ describe('api bridge', () => {
     expect(creditRequests).toHaveBeenCalledWith('b1', 'manager', { state: 'open' });
   });
 
+  it('the plan 38 member methods are allowlisted', async () => {
+    const fns = { registerMember: vi.fn(async () => 1), updateClientNumber: vi.fn(async () => 2), setMemberActivity: vi.fn(async () => 3), setMembershipExpiry: vi.fn(async () => 4) };
+    const bridge = createApiBridge(() => fns);
+    for (const [name, data] of [['registerMember', 1], ['updateClientNumber', 2], ['setMemberActivity', 3], ['setMembershipExpiry', 4]] as const) {
+      expect(await bridge.call(name, ['b1', 'manager', {}])).toEqual({ ok: true, data });
+    }
+  });
+
   it('args must be an array', async () => {
     const me = vi.fn();
     const bridge = createApiBridge(() => ({ me }));

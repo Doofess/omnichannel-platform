@@ -760,6 +760,36 @@ describe('appointment action client (plan 19)', () => {
     expect(headers(calls2[0]!).get('x-acting-role')).toBe('manager');
   });
 
+  it('the member administration writes send the method, path, body and key (plan 38)', async () => {
+    const { client, calls } = setup(() => wrap(memberCard));
+    const k = (i: number) => ({ idempotencyKey: `k${i}` });
+    await client.registerMember('b1', { display_name: 'N', phone_e164: '+972521234567', client_number: '12345' }, 'receptionist', k(1));
+    await client.updateClientNumber('b1', 'm1', { client_number: '23456', reason: 'r', expected_member_version: 2 }, 'manager', k(2));
+    await client.setMemberActivity('b1', 'm1', { active: true, expected_version: 2, reason: 'r' }, 'manager', k(3));
+    await client.setMembershipExpiry('b1', 'm1', { expires_on: null, expected_version: 2, reason: 'r' }, 'manager', k(4));
+    const want: [string, string, unknown][] = [
+      ['POST', '/api/v1/branches/b1/members', { display_name: 'N', phone_e164: '+972521234567', client_number: '12345' }],
+      ['PATCH', '/api/v1/branches/b1/members/m1/client-number', { client_number: '23456', reason: 'r', expected_member_version: 2 }],
+      ['POST', '/api/v1/branches/b1/members/m1/activity', { active: true, expected_version: 2, reason: 'r' }],
+      ['POST', '/api/v1/branches/b1/members/m1/membership-expiry', { expires_on: null, expected_version: 2, reason: 'r' }],
+    ];
+    want.forEach(([method, path, body], i) => {
+      expect(calls[i]!.init.method).toBe(method);
+      expect(new URL(calls[i]!.url).pathname).toBe(path);
+      expect(headers(calls[i]!).get('idempotency-key')).toBe(`k${i + 1}`);
+      expect(JSON.parse(String(calls[i]!.init.body))).toEqual(body);
+    });
+    expect(String(calls[3]!.init.body)).toContain('"expires_on":null');
+  });
+
+  it('members sends phone_e164 and active=false (plan 38)', async () => {
+    const { client, calls } = setup(() => json({ data: [], page: { next_cursor: null, has_more: false, as_of: 'a' }, request_id: 'r' }));
+    await client.members('b1', 'manager', { phone_e164: '+972521234567', active: false });
+    const q = new URL(calls[0]!.url).search;
+    expect(q).toContain('phone_e164=%2B972521234567');
+    expect(q).toContain('active=false');
+  });
+
   it('consultantAssignments GETs the list and reassignConsultant POSTs consultant-assignments', async () => {
     const row = {
       id: ID, member_id: ID, consultant_staff_id: ID, consultant_display_name: 'C', valid_from: '2027-01-03', valid_until: null, reason: 'r',

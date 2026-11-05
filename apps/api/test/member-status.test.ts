@@ -75,6 +75,23 @@ const revoke = async (actor: Actor, role: string, memberId: string, extra: Recor
   });
 
 describe('activity', () => {
+  it('the version register answers is the one activity accepts', async () => {
+    const reg = await send('POST', w.manager, 'manager', 'members', {
+      display_name: 'Synthetic Chain Member',
+      client_number: String(40000 + Math.floor(Math.random() * 50_000)),
+      phone_e164: `+9725${Math.floor(10_000_000 + Math.random() * 89_999_999)}`,
+    });
+    expect(reg.status, JSON.stringify(reg.body)).toBe(201);
+    const res = await send('POST', w.manager, 'manager', `members/${reg.body['data']['id']}/activity`, {
+      active: true,
+      expected_version: reg.body['data']['version'],
+      reason: 'Activated at registration',
+    });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body['data']).toMatchObject({ active: true });
+    expect(res.body['data']['version']).toBeGreaterThan(reg.body['data']['version'] as number);
+  });
+
   it('a manager switches a new member on: bookable, activity_changed_at moves, reactivate and audit rows exist', async () => {
     const reg = await send('POST', w.receptionist, 'receptionist', 'members', {
       display_name: 'Synthetic New Member',

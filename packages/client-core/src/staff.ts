@@ -21,6 +21,8 @@ export type StaffPowers = {
   sellsPersonal: boolean;
   sellsCounselling: boolean;
   extendsExpiry: boolean;
+  setsActivity: boolean;
+  editsClientNumber: boolean;
   managesStanding: boolean;
   managesAvailability: boolean;
   staffAdmin: boolean;
@@ -44,6 +46,8 @@ export function staffPowers(permissions: readonly string[] | undefined, role: st
     sellsPersonal: has('packages.sell'),
     sellsCounselling: has('packages.sell_counselling'),
     extendsExpiry: has('packages.extend_expiry'),
+    setsActivity: has('members.activity'),
+    editsClientNumber: has('members.edit_client_number'),
     managesStanding: has('standing.manage_any'),
     managesAvailability: has('availability.manage_any'),
     staffAdmin: has('staff.admin'),
