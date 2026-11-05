@@ -16,6 +16,8 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import dev.omni.pilot.ui.Feedback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -320,5 +322,35 @@ class RegisterMemberModelTest {
         assertEquals(1, fake.requestsTo("GET", one).size)
         m.confirm()
         assertEquals("a finished window sends nothing more", 1, fake.requestsTo("POST", list).size)
+    }
+
+    @Test fun `an openExisting answer that arrives after the phone was edited opens nothing`() = runBlocking {
+        fake.on("POST", list, Answer.problem(409, "PHONE_ALREADY_REGISTERED"))
+        fake.on("GET", list, page(listOf(row(active = true, version = 4))))
+        val hold = fake.hold("GET", list)
+        val m = model()
+        m.fill()
+        m.press()
+        val lookup = launch(Dispatchers.IO) { m.openExisting() }
+        awaitUntil { hold.isReached }
+        m.setPhone("0527654321")
+        hold.release()
+        lookup.join()
+        assertNull(m.open.value)
+        assertFalse(m.state.value.existingNotFound)
+    }
+
+    @Test fun `the feedback shows once the new member was read, not before`() = runBlocking {
+        fake.on("POST", list, answered())
+        fake.on("GET", one, answered())
+        val hold = fake.hold("GET", one)
+        val m = model(mayActivate = false)
+        m.fill()
+        m.confirm()
+        awaitUntil { hold.isReached }
+        assertNull(Feedback.message.value)
+        hold.release()
+        awaitUntil { !m.state.value.busy }
+        assertEquals(K.FEEDBACK_MEMBER_REGISTERED, Feedback.message.value)
     }
 }

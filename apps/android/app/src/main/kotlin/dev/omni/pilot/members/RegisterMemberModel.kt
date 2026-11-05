@@ -19,6 +19,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.ui.ConfirmedWrite
 import dev.omni.pilot.ui.Feedback
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,6 +99,9 @@ class RegisterMemberModel(
     private val finished = AtomicBoolean(false)
     private val looking = AtomicBoolean(false)
 
+    // Each edit makes an [openExisting] lookup that is still out stale: its answer opens nothing.
+    private val lookupGen = AtomicInteger(0)
+
     private val registerWrite = ConfirmedWrite<RegisterMemberBody>(
         scope,
         prepare = ::prepareRegister,
@@ -136,6 +140,7 @@ class RegisterMemberModel(
 
     private fun edit(change: (RegisterMemberState) -> RegisterMemberState) {
         if (_state.value.registered != null || finished.get()) return
+        lookupGen.incrementAndGet()
         _state.update(change)
         registerWrite.inputsChanged()
     }
@@ -208,6 +213,7 @@ class RegisterMemberModel(
         if (!looking.compareAndSet(false, true)) return
         try {
             _state.update { it.copy(existingNotFound = false) }
+            val gen = lookupGen.get()
             val hit = try {
                 api.members(acting.branchId, acting.role, null, null, null, phoneE164 = phone).data.firstOrNull()
             } catch (e: CancellationException) {
@@ -215,6 +221,7 @@ class RegisterMemberModel(
             } catch (_: Exception) {
                 null
             }
+            if (gen != lookupGen.get()) return
             if (hit != null) _open.value = hit else _state.update { it.copy(existingNotFound = true) }
         } finally {
             looking.set(false)
@@ -251,7 +258,6 @@ class RegisterMemberModel(
         val id = _state.value.registered?.id ?: return
         finished.set(true)
         MemberChanges.changed(id)
-        Feedback.show(if (activate) K.FEEDBACK_MEMBER_REGISTERED_ACTIVE else K.FEEDBACK_MEMBER_REGISTERED)
         val fresh = try {
             api.member(acting.branchId, acting.role, id)
         } catch (e: CancellationException) {
@@ -259,6 +265,8 @@ class RegisterMemberModel(
         } catch (_: Exception) {
             null
         }
+        // The note shows as the window closes, so a slow read cannot use up its time behind the window.
+        Feedback.show(if (activate) K.FEEDBACK_MEMBER_REGISTERED_ACTIVE else K.FEEDBACK_MEMBER_REGISTERED)
         if (fresh != null) _open.value = fresh else _closed.value = true
     }
 
