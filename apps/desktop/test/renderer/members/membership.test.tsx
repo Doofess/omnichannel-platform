@@ -152,6 +152,22 @@ describe('activity', () => {
     expect(sent[1]![5]).not.toEqual(sent[0]![5]);
   });
 
+  it('a VERSION_CONFLICT where another manager already switched the member keeps the direction it was opened with', async () => {
+    let n = 0;
+    const { host, call, setLive } = mount('manager', { version: 7 }, {
+      setMemberActivity: () => (++n === 1 ? conflict : member({ id: 'M1', active: false })),
+    });
+    const d = await open(host, 'Deactivate membership', 'Deactivate the membership of Dana Levi');
+    await typeArea(d.querySelector('textarea'), 'left the gym');
+    setLive({ version: 8, active: false });
+    await press(d, 'Confirm');
+    await flush();
+    expect(d.textContent).toContain('Deactivate the membership of Dana Levi');
+    await press(d, 'Confirm');
+    await flush();
+    expect(calls(call, 'setMemberActivity')[1]![3]).toEqual({ active: false, expected_version: 8, reason: 'left the gym' });
+  });
+
   it('two presses send one call, also while the follow-up read runs', async () => {
     const g = gated();
     const { host, call } = mount('manager', {}, {

@@ -24,7 +24,7 @@ export type MembershipDialogProps = {
 
 /**
  * A manager switches a membership active or inactive (D098, D345), with a required reason. One step: the title, the text
- * and the reason are the confirmation. It sends the opposite of the state the page last read, with that version.
+ * and the reason are the confirmation. It sends the opposite of the state it opened on, with the version the page last read.
  */
 export function ActivityDialog({ open, ...rest }: MembershipDialogProps) {
   return open ? <ActivityForm {...rest} /> : null;
@@ -33,7 +33,8 @@ export function ActivityDialog({ open, ...rest }: MembershipDialogProps) {
 function ActivityForm({ branchId, role, member, onConflict, onDone, onClose }: Omit<MembershipDialogProps, 'open'>) {
   const { t } = useLocale();
   const failureText = useFailureText();
-  const activating = !member.active;
+  // The direction the manager opened the dialog for; a re-read after a conflict changes the version, never the intent.
+  const [activating] = useState(() => !member.active);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
