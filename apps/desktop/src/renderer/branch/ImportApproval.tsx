@@ -30,7 +30,10 @@ export function ImportApproval({ branchId, role }: { branchId: string; role: Sta
   }, [branchId, role]);
 
   const replace = useCallback((next: ImportBatch) => {
-    setBatches((all) => all.map((b) => (b.id === next.id ? next : b)));
+    // A batch that is no longer validated has nothing left to approve; drop it instead of keeping a dead button.
+    setBatches((all) =>
+      next.state === 'validated' ? all.map((b) => (b.id === next.id ? next : b)) : all.filter((b) => b.id !== next.id),
+    );
   }, []);
 
   if (!role || batches.length === 0) return null;
@@ -56,6 +59,8 @@ function BatchPanel({
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
+  // The digest the manager saw when the dialog opened. Only this one is ever sent.
+  const [openedDigest, setOpenedDigest] = useState<string | null>(null);
   const [noticed, setNoticed] = useState(false);
   const { blocked, markConflict } = useConflictBlock(batch.version);
   const digest = batch.validated_digest;
@@ -83,13 +88,21 @@ function BatchPanel({
     reset();
     setOpen(false);
   };
+  // A re-read that brought another digest (the operator re-validated): the code the manager matched no longer covers
+  // the batch. Close the dialog; opening it again captures the new digest and shows the new count and code.
+  useEffect(() => {
+    if (open && openedDigest !== null && digest !== openedDigest) {
+      reset();
+      setOpen(false);
+    }
+  }, [open, openedDigest, digest, reset]);
   const confirm = async () => {
     // The re-read has not supplied a newer version yet: read again instead of sending the old one.
-    if (blocked || !digest) {
+    if (blocked || !digest || openedDigest === null) {
       await reread();
       return;
     }
-    const r = await submit({ approved_digest: digest, expected_version: batch.version });
+    const r = await submit({ approved_digest: openedDigest, expected_version: batch.version });
     if (r?.ok && r.data !== batch) {
       onChange(r.data);
       setNoticed(false);
@@ -115,7 +128,13 @@ function BatchPanel({
       {approved ? (
         <Banner tone="success">{t('importApproval.approved')}</Banner>
       ) : (
-        <Button variant="primary" onClick={() => setOpen(true)}>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setOpenedDigest(digest ?? null);
+            setOpen(true);
+          }}
+        >
           {t('importApproval.approve')}
         </Button>
       )}

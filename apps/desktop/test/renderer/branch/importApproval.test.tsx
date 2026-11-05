@@ -9,7 +9,19 @@ import { flush, installApi, type Handler } from '../calendar/fakeApi';
 import { powersOf } from '../powers';
 import { buttonByText, cleanup, click, render, stubMatchMedia } from '../helpers';
 
-beforeEach(() => stubMatchMedia(() => false));
+// jsdom has no <dialog> behaviour: give it the two methods the component calls, with the platform's state change.
+beforeEach(() => {
+  stubMatchMedia(() => false);
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    },
+    close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    },
+  });
+});
 afterEach(cleanup);
 
 const HEX = 'abcd' + '0'.repeat(56) + '1234';
@@ -127,6 +139,54 @@ describe('import approval window', () => {
     await flush();
     expect(calls(call, 'approveImport')).toHaveLength(1);
     expect(calls(call, 'importBatch')).toHaveLength(2);
+  });
+
+  it('a_re_validated_batch_closes_the_dialog_and_the_next_approval_sends_the_new_digest', async () => {
+    const HEX2 = 'ef56' + '0'.repeat(56) + '7890';
+    let n = 0;
+    const { host, call } = mount({
+      importBatches: () => [batch()],
+      importBatch: () => batch({ version: 4, validated_digest: HEX2, row_counts: { valid: 411, error: 10, pending: 0 } }),
+      approveImport: () =>
+        ++n === 1
+          ? { ok: false, problem: { status: 409, code: 'VERSION_CONFLICT', fieldErrors: [] } }
+          : batch({ version: 4, validated_digest: HEX2, approved_digest: HEX2 }),
+    });
+    await flush();
+    await click(buttonByText(host, 'אישור הייבוא'));
+    expect(host.querySelector('dialog')!.hasAttribute('open')).toBe(true);
+    await click(dialogButton(host, 'אישור הייבוא'));
+    await flush();
+    // The re-read carries a new digest: the dialog closes, the banner stays and the panel shows the new code.
+    expect(host.querySelector('dialog')!.hasAttribute('open')).toBe(false);
+    expect(host.textContent).toContain('הייבוא השתנה. צריך לבדוק אותו שוב.');
+    expect(host.querySelector('bdi')?.textContent).toBe('ef56-7890');
+    expect(calls(call, 'approveImport')).toHaveLength(1);
+
+    await click(buttonByText(host, 'אישור הייבוא'));
+    expect(host.querySelector('dialog')!.textContent!.replace(/[⁦-⁩]/g, '')).toContain('411 מנויים עם קוד הבדיקה ef56-7890');
+    await click(dialogButton(host, 'אישור הייבוא'));
+    await flush();
+    const sent = calls(call, 'approveImport');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.slice(1, 5)).toEqual(['b1', 'I1', { approved_digest: HEX2, expected_version: 4 }, 'manager']);
+    expect((sent[1]![5] as { idempotencyKey: string }).idempotencyKey).not.toBe(
+      (sent[0]![5] as { idempotencyKey: string }).idempotencyKey,
+    );
+    expect(host.textContent).toContain('הייבוא אושר.');
+  });
+
+  it('a_re_read_batch_that_is_no_longer_validated_leaves_the_list', async () => {
+    const { host } = mount({
+      importBatches: () => [batch()],
+      importBatch: () => batch({ state: 'applied' }),
+      approveImport: () => ({ ok: false, problem: { status: 409, code: 'IMPORT_NOT_VALIDATED', fieldErrors: [] } }),
+    });
+    await flush();
+    await click(buttonByText(host, 'אישור הייבוא'));
+    await click(dialogButton(host, 'אישור הייבוא'));
+    await flush();
+    expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
   });
 
   it('an_approved_batch_shows_approved_and_no_button', async () => {
