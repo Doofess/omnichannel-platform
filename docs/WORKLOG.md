@@ -2392,3 +2392,61 @@ Purpose: record the user's approval of the Hebrew of plans 37b and 38 (D347); ad
 **Next action:** merge this PR. Then the next plan, or issue #71. Optional later: request the latest map renderer for a dark map, checked on a device.
 
 **Commit or PR / uncommitted work:** `feat/member-status-badge`, PR with auto-merge.
+
+## 2026-11-05 — Claude — MIT license and a showcase README with app screenshots
+
+Date/time and timezone: 2026-11-05, Asia/Jerusalem.
+Agent: Claude (controller, Opus); a Sonnet worker captured the Windows screenshots; Codex fact-checked the README (read-only).
+Task / branch / starting commit: `docs/readme-license`, from `main` at `be7221e` (PR #74 merged).
+Purpose: the user asked "can we add to github the MIT and copyright stuff ?" and "and also refine the README to look more nice. add photos from the apps". Their answers to Claude's questions: copyright holder Rotem Grinhut; a showcase README with a documentation map; Hebrew light and English dark pairs; phone and Windows screenshots (D349).
+
+**Changed files:**
+- New `LICENSE` (the standard MIT text, "Copyright (c) 2026 Rotem Grinhut").
+- `"license": "MIT"` added to the root `package.json`.
+- `README.md` rewritten.
+- 14 new images in `docs/assets/readme/`:
+  - eight Android images (540x1200), copied unchanged from `docs/walkthroughs/plan28b`, `followups-28` and `plan37`;
+  - six Windows images (1280x802, 256 colours), newly captured.
+- Docs: `docs/DECISIONS.md` (D349), `docs/STATUS.md` (D348 now names PR #74 `be7221e`; a D349 line), this entry, and `FILE_MANIFEST.json`.
+
+**Decisions and their source/status:**
+- D349 is the user's (quoted in DECISIONS.md).
+- Claude's choices, not user-confirmed: the README's wording and section order, which screens to show, the licence note that excludes the Gold's Gym name and logo, and no per-file licence headers.
+
+**Windows screenshots** (Sonnet worker; the local stack, the walk37 branch `6a651a99-...`, signed in as the synthetic manager; Playwright `_electron`):
+- Screens: calendar week 8-14 Nov 2026, the member page with the Active badge, and the branch page.
+- The calendars were recaptured in a 1440x900 window and scaled to 1280 px wide. At 1280 px the English toolbar wraps its labels mid-word ("Da/y", "Wee/k", "Provid/er"); that is filed as issue #75.
+- Synthetic data the worker added to the local stack, and left there:
+  - two appointment types in organization `21b4cebe-...`: Personal training `b6fbc35d-...` and Consultation `c3debc94-...`;
+  - three draft availability periods for 8-14 Nov (Synthetic Trainer, Avi, the consultant);
+  - seven personal-training appointments for Synthetic Member `917dad84-...`, which used 7 of the member's 10 workouts.
+  No members were added.
+- **Phone numbers in the screenshots.** The plan 37 walkthrough seed (`walk37/seed1.mts`, in an older session's scratchpad) made up member and staff phones as `+97250` plus seven random digits, so a featured number could belong to a real person.
+  - Claude changed Synthetic Member's phone in the local stack from that random number to the fictional +972500000001 (`member_records`, `phone_registry`, `app_accounts` and `member_auth_bindings`, in one transaction), and the worker recaptured the two member images.
+  - The Android trainer-card pair showed the synthetic trainer's random number, so the README shows the appointment details pair instead (`plan28b/l13-detail-8nov-he-light.png`, `l26-detail-8nov-en-dark.png`).
+  - Older walkthrough images in `docs/walkthroughs/` still show such seed numbers. Future walkthrough seeds should use obviously fictional numbers such as `+97250000xxxx`.
+
+**Verification commands and observed results:**
+- Claude looked at all 14 images:
+  - each shows the right language and theme, nothing half-loaded, and no error banner, key, token or real person's data;
+  - the recaptured English calendar has no wrapped labels.
+- README link check (a Python scan of every `](...)` and `src="..."` target): "60 targets; missing: []".
+- Line-ending check for the hook, `git diff HEAD --numstat` with and without `--ignore-cr-at-eol`:
+  - README.md "148 95" both ways;
+  - DECISIONS.md "1 0" both ways;
+  - STATUS.md "3 1" both ways.
+- Codex fact-check of the README against the repository. Claude checked each finding against the cited file before acting on it:
+  - **Corrected:** role details. Only trainers send prepared WhatsApp reminders and hand sessions to another trainer (D136). Consultants manage only their own meetings (D103). Receptionists do not manage activity, expiry or trainer assignment, and fitness managers do not edit hours or the branch page (`packages/booking-domain/src/roles.ts`).
+  - **Corrected:** Windows sign-in asks for a WhatsApp code every time (D250).
+  - **Corrected:** the Windows setup now starts the API and names the branch id, which `supabase status` does not supply.
+  - **Corrected:** the manifest updater works on staged files.
+  - **Corrected:** the "public demo keys" sentence was rewritten.
+  - **Corrected by Claude, not Codex:** "up to two weeks ahead" for member self-booking was removed, because trainer weeks publish only on the Friday before (D113).
+- The README's API step was checked against `apps/api/src/index.ts` and `env.ts`: `VERIFY_MODE=dev` uses `DevCodeSender` and the fixed code 123456, so no WhatsApp message is sent.
+- No code changed, so the test suites were not re-run; CI runs on the PR.
+
+**Open questions:** none. The licence note, the screenshot set and the README wording are open to the user's changes.
+
+**Next action:** merge this PR. Then the next plan, issue #71, or issue #75 (the toolbar wrap).
+
+**Commit or PR / uncommitted work:** `docs/readme-license`, PR with auto-merge.

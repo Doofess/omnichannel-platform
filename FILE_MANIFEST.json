@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 203930,
-      "sha256": "5ab7ed5538156ec4e8600d65ccaefd9a0878f9de168eb3f885fca2ca17dea33a"
+      "bytes": 205011,
+      "sha256": "55ddbe76cfc09380e4bbd1a7d591333b77d08b135ffbb305e4a28398cdd2d1eb"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 57987,
-      "sha256": "2c574b64c2b3e19f86146076cd4c826cf33076918c2b89b101587bb5e4d7540f"
+      "bytes": 58233,
+      "sha256": "9a0fbe0e7a45c07da3b3347f2582bd2ed402c29b070e3e2f54bd17649786b449"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 358997,
-      "sha256": "24db506aca863ee967aeda3cc3e47818068410e862f99a1a0f9ea6edbeed5d11"
+      "bytes": 364389,
+      "sha256": "05ad226f185c7b1b33a652c501d354dc4700d1eb7f41c8ffc31c7801bd5be0ee"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1707,
-      "sha256": "f44c260b1324f947b0b9320067b4b67257d9b8c3f8c918d4adfaa176947c6193"
+      "bytes": 1727,
+      "sha256": "fa2abc1175d4504ec8795784df645244be7d7da03b877376bc0e71aaee2c8871"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -1000,8 +1000,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 14656,
-      "sha256": "0e892c1aa97ec2821687aa0c69a6ab5309c54b3dce3cb00d6ec5d7b6014216ce"
+      "bytes": 11898,
+      "sha256": "24fee3de6aa1875b63b4a5cc8ec4bff200da35b689cd2ac639f63ac05e4edc9a"
     },
     {
       "path": "supabase/.gitignore",
@@ -3032,6 +3032,76 @@
       "path": "docs/walkthroughs/plan38/b29-filter-off-en-dark.png",
       "bytes": 67038,
       "sha256": "6962a924691e8d1dc4c35f4b1c4320b89f76e038f0d693e1ddfa53ae7aefc478"
+    },
+    {
+      "path": "docs/assets/readme/android-branch-en-dark.png",
+      "bytes": 70020,
+      "sha256": "5a42a17a0cdb4a4fdb3048230bc195431e20a05876e065c9c1d384a7c3175e82"
+    },
+    {
+      "path": "docs/assets/readme/android-branch-he-light.png",
+      "bytes": 51948,
+      "sha256": "548596dc06cea2ed7c6016944dae555160cc16f2c2d1a672edf3ae895e693fd3"
+    },
+    {
+      "path": "docs/assets/readme/android-calendar-en-dark.png",
+      "bytes": 52715,
+      "sha256": "fab938c45a1424a9930ba9f9693131802fed31c37d9770bb847a20ba2bf16969"
+    },
+    {
+      "path": "docs/assets/readme/android-calendar-he-light.png",
+      "bytes": 37049,
+      "sha256": "a27fce1e2127f31397f3d5f8a9e0d6e8050ba8e2fbb1a26e77d2f6b6abf26a0e"
+    },
+    {
+      "path": "docs/assets/readme/android-self-booking-en-dark.png",
+      "bytes": 54047,
+      "sha256": "6f8d06be690d9bffa17ef804fa1ea506542d5505e214dac2f0ac69258b811d12"
+    },
+    {
+      "path": "docs/assets/readme/android-self-booking-he-light.png",
+      "bytes": 35848,
+      "sha256": "603c9fbda52b68870a4d3f66bbc21d41e53682890ecda60f779f8b860dff6f7b"
+    },
+    {
+      "path": "docs/assets/readme/windows-branch-en-dark.png",
+      "bytes": 61003,
+      "sha256": "2be634c4aaaf0ba8a761e0c840d7f7b221e94bfc16f004f6b0ecef9bae17a798"
+    },
+    {
+      "path": "docs/assets/readme/windows-branch-he-light.png",
+      "bytes": 55973,
+      "sha256": "0932abd530a4120461315ef18e55afc95ba232a90ba96ed05608451540b04746"
+    },
+    {
+      "path": "docs/assets/readme/windows-calendar-en-dark.png",
+      "bytes": 48669,
+      "sha256": "54244e3fd2b061a1adcece22b5a19d07eb1d80b30e55dd2479dcd1a8ca61f84d"
+    },
+    {
+      "path": "docs/assets/readme/windows-calendar-he-light.png",
+      "bytes": 40301,
+      "sha256": "cb189afe40a053ceb6e1980c67d8134d7deb1d16b657acd6121df1b223712bf0"
+    },
+    {
+      "path": "docs/assets/readme/windows-member-en-dark.png",
+      "bytes": 51526,
+      "sha256": "03edc5ac6cb28b6d6c1b3ef8bcee9c0d82c7102febd226768e0fa9b360f45416"
+    },
+    {
+      "path": "docs/assets/readme/windows-member-he-light.png",
+      "bytes": 42375,
+      "sha256": "5b4e3cf56e18db81fedf7406eb34e76f6e8c1a799cfa7b03073126fb6591c6c6"
+    },
+    {
+      "path": "docs/assets/readme/android-appointment-en-dark.png",
+      "bytes": 37439,
+      "sha256": "bae6c20be470a93c8bc9668196d5856a8bb7a21c84e7bbec93ee17047f2c5eb4"
+    },
+    {
+      "path": "docs/assets/readme/android-appointment-he-light.png",
+      "bytes": 21519,
+      "sha256": "48350b91a37094a939512bdb75dad8e3cf7efa4b97cd6dfd723af979db7192f2"
     }
   ]
 }
