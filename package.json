@@ -12,7 +12,8 @@
     "test:hooks": "node --test .claude/hooks/test/ scripts/observances/ scripts/openapi/",
     "test:db": "vitest run --project db",
     "test:api": "vitest run --project api",
-    "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && tsc -p packages/client-core/tsconfig.json && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p apps/desktop/tsconfig.e2e.json",
+    "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && tsc -p packages/client-core/tsconfig.json && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p apps/desktop/tsconfig.e2e.json && tsc -p packages/member-import/tsconfig.json",
+    "member-import": "tsx packages/member-import/src/cli.ts",
     "openapi:generate": "tsx scripts/openapi/generate.ts",
     "strings:kotlin": "tsx packages/strings/scripts/generate-kotlin.ts",
     "openapi:check": "node scripts/openapi/check.mjs",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@omni/booking-domain": "workspace:*",
+    "@omni/member-import": "workspace:*",
     "@postgres-language-server/cli": "0.28.2",
     "@types/node": "^26.6.5",
     "postgres": "^3.4.9",

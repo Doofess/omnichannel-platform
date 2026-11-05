@@ -24,6 +24,7 @@ supabase/.branches/
 # Local files
 *.log
 *.tsbuildinfo
+*.xlsx
 .DS_Store
 Thumbs.db
 /.repo-bootstrap/
