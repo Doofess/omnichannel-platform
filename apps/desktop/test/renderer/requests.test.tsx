@@ -36,7 +36,8 @@ const VICE = ['requests.decide_free_workout', 'credits.grant_free_workout'];
 const RECEPTIONIST = ['credits.request_free_workout'];
 const TRAINER = ['credits.request_free_workout', 'credits.request_no_charge'];
 
-const ago = (hours: number) => Temporal.Now.instant().subtract({ hours }).toString();
+// Module-level fixtures are built before beforeEach pins the clock, so count back from NOW, not from the live clock.
+const ago = (hours: number) => Temporal.Instant.from(NOW).subtract({ hours }).toString();
 
 function req(over: Partial<CreditRequest> = {}): CreditRequest {
   return {
