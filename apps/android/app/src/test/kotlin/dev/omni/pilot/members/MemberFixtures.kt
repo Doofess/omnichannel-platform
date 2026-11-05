@@ -36,8 +36,9 @@ object MemberPageFixtures {
         partner: Pair<String, String>? = null,
         form: String? = null,
         version: Int = 1,
+        clientNumber: String? = null,
     ): String =
-        """{"id":"$id","branch_id":"b1","display_name":"$name","form_of_address":${form?.let { "\"$it\"" } ?: "null"},
+        """{"id":"$id","branch_id":"b1","display_name":"$name","client_number":${clientNumber?.let { "\"$it\"" } ?: "null"},"form_of_address":${form?.let { "\"$it\"" } ?: "null"},
         |"phone_e164":"+972501234567","active":$active,"membership_expires_on":${expires?.let { "\"$it\"" } ?: "null"},
         |"membership_current":true,"bookable":$bookable,"admission_state":"admitted",
         |"assigned_trainer":${trainer?.let { """{"staff_id":"$it","display_name":"Noa"}""" } ?: "null"},
@@ -55,8 +56,13 @@ object MemberPageFixtures {
         partner: Pair<String, String>? = null,
         form: String? = null,
         version: Int = 1,
+        clientNumber: String? = null,
+        membershipExpiresOn: String? = null,
     ): Member = OmniJson.json.decodeFromString(
         Member.serializer(),
-        json(trainer = trainer, consultant = consultant, active = active, bookable = bookable, partner = partner, form = form, version = version),
+        json(
+            trainer = trainer, consultant = consultant, active = active, bookable = bookable, expires = membershipExpiresOn,
+            partner = partner, form = form, version = version, clientNumber = clientNumber,
+        ),
     )
 }

@@ -77,6 +77,12 @@ sealed interface PackageWindow {
     data class Stop(val model: StopSeriesModel) : PackageWindow
 
     data class Free(val model: FreeWorkoutModel) : PackageWindow
+
+    data class Activity(val model: ActivityModel) : PackageWindow
+
+    data class MembershipExpiry(val model: MembershipExpiryModel) : PackageWindow
+
+    data class ClientNumber(val model: ClientNumberModel) : PackageWindow
 }
 
 /**
@@ -266,6 +272,33 @@ class MemberPageViewModel(
         val gates = _state.value.gates ?: return
         if (!gates.canGiveFree && !gates.canAskFree) return
         _window.value = PackageWindow.Free(FreeWorkoutModel(api, acting, scope, { _state.value.member ?: member }, ::reload))
+    }
+
+    /** Opens the activity window: it switches the membership the other way from how the member is now (plan 38, D098). */
+    fun openActivity() {
+        if (_window.value != null) return
+        if (_state.value.gates?.canSetActivity != true) return
+        val model = ActivityModel(api, acting, scope, { _state.value.member }, ::reload)
+        if (model.gone) return
+        _window.value = PackageWindow.Activity(model)
+    }
+
+    /** Opens the membership-expiry window. */
+    fun openMembershipExpiry() {
+        if (_window.value != null) return
+        if (_state.value.gates?.canSetActivity != true) return
+        val model = MembershipExpiryModel(api, acting, scope, { _state.value.member }, ::reload, today = today)
+        if (model.gone) return
+        _window.value = PackageWindow.MembershipExpiry(model)
+    }
+
+    /** Opens the client-number window. */
+    fun openClientNumber() {
+        if (_window.value != null) return
+        if (_state.value.gates?.canEditClientNumber != true) return
+        val model = ClientNumberModel(api, acting, scope, { _state.value.member }, ::reload)
+        if (model.gone) return
+        _window.value = PackageWindow.ClientNumber(model)
     }
 
     private suspend fun providersOf(kind: String): List<Provider> = api.providers(acting.branchId, role, kind = kind)

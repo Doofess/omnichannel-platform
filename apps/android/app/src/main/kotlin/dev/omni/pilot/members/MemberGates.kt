@@ -25,6 +25,10 @@ data class MemberGates(
     val canGiveFree: Boolean = false,
     /** `credits.request_free_workout` without the grant: asks for one. A role that can give never asks. */
     val canAskFree: Boolean = false,
+    /** `members.activity` (plan 38, D098, D335): switches the membership active or inactive and sets its expiry. */
+    val canSetActivity: Boolean = false,
+    /** `members.edit_client_number` (D305): corrects the client number. */
+    val canEditClientNumber: Boolean = false,
 )
 
 /**
@@ -66,5 +70,7 @@ fun memberGates(
         canExtend = staff.extendsExpiry,
         canGiveFree = requests.giveFree,
         canAskFree = requests.requestFree && !requests.giveFree,
+        canSetActivity = staff.setsActivity,
+        canEditClientNumber = staff.editsClientNumber,
     )
 }

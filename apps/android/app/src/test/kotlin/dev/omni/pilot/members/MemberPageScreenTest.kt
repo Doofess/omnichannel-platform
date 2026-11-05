@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.appointments.ActingContext
 import dev.omni.pilot.appointments.member.MemberFixtures
@@ -76,7 +77,7 @@ class MemberPageScreenTest {
 
     @Test fun `manager sees the sections in order`() {
         show(member = MemberPageFixtures.json(partner = "m2" to "Gili"))
-        val order = listOf("section-state", "section-trainer", "section-partner", "section-upcoming", "member-book")
+        val order = listOf("section-state", "section-membership", "section-trainer", "section-partner", "section-upcoming", "member-book")
         for (tag in order) assertTrue("$tag exists", exists(tag))
         val ys = order.map { y(it) }
         assertEquals(ys.sorted(), ys)
@@ -202,5 +203,79 @@ class MemberPageScreenTest {
         rule.onNodeWithTag("member-free-give").performScrollTo().performClick()
         rule.waitUntil(5_000) { exists("free-dialog") }
         assertFalse("no couples choice without a partner", exists("free-kind"))
+    }
+
+    private val membershipTags = listOf("membership-activate", "membership-deactivate", "membership-expiry", "membership-client-number")
+
+    @Test fun `a receptionist sees the client number and no membership buttons`() {
+        show(role = ActingRole.receptionist, member = MemberPageFixtures.json(clientNumber = "12345"))
+        assertTrue(exists("section-membership"))
+        rule.onNodeWithTag("member-client-number").assertTextContains(hebrew(K.MEMBER_ADMIN_CLIENT_NUMBER_LINE, "number" to "12345"), substring = true)
+        for (tag in membershipTags) assertFalse(tag, exists(tag))
+    }
+
+    @Test fun `a manager sees activate on an inactive member, deactivate on an active one, expiry and correct client number`() {
+        var served = MemberPageFixtures.json(active = false, clientNumber = "12345")
+        fake.on("GET", "/branches/b1/members/m1") { Answer.ok(served) }
+        show(member = served)
+        assertTrue(exists("membership-activate"))
+        assertFalse(exists("membership-deactivate"))
+        rule.onNodeWithTag("membership-activate").assertTextEquals(hebrew(K.MEMBER_ADMIN_ACTIVATE))
+        assertTrue(exists("membership-expiry"))
+        assertTrue(exists("membership-client-number"))
+        rule.onNodeWithTag("member-client-number").assertTextContains(hebrew(K.MEMBER_ADMIN_CLIENT_NUMBER_LINE, "number" to "12345"), substring = true)
+        // Another manager activates them: the page reads again and the button turns around.
+        served = MemberPageFixtures.json(active = true, clientNumber = "12345", version = 2)
+        rule.waitUntil(5_000) { MemberChanges.subscribers.value > 0 }
+        MemberChanges.changed("m1")
+        rule.waitUntil(5_000) { exists("membership-deactivate") }
+        assertFalse(exists("membership-activate"))
+        rule.onNodeWithTag("membership-deactivate").assertTextEquals(hebrew(K.MEMBER_ADMIN_DEACTIVATE))
+    }
+
+    @Test fun `a fitness manager sees none of the three`() {
+        show(role = ActingRole.fitness_manager, member = MemberPageFixtures.json(clientNumber = "12345"))
+        for (tag in membershipTags) assertFalse(tag, exists(tag))
+        assertTrue("the client number line still shows", exists("member-client-number"))
+    }
+
+    @Test fun `no client number and no buttons leaves no membership section`() {
+        show(role = ActingRole.receptionist)
+        assertFalse(exists("section-membership"))
+        assertFalse(exists("member-client-number"))
+    }
+
+    @Test fun `the state section keeps its inactive and expiry lines`() {
+        show(member = MemberPageFixtures.json(active = false, expires = "2027-12-01"))
+        assertTrue(exists("member-inactive"))
+        assertTrue(exists("member-expires"))
+    }
+
+    @Test fun `the activate button opens its window and the window sends the reason`() {
+        fake.on("POST", "/branches/b1/members/m1/activity", Answer.ok(MemberPageFixtures.json(active = true, version = 2)))
+        show(member = MemberPageFixtures.json(active = false, version = 1))
+        rule.onNodeWithTag("membership-activate").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("activity-dialog") }
+        rule.onNodeWithTag("activity-reason").performTextInput("paid")
+        rule.onNodeWithTag("activity-confirm").performClick()
+        rule.waitUntil(5_000) { !exists("activity-dialog") }
+        val sent = fake.requestsTo("POST", "/branches/b1/members/m1/activity")
+        assertEquals(1, sent.size)
+        assertTrue(sent[0].body.contains(""""active":true"""))
+    }
+
+    @Test fun `the expiry and client number buttons open their windows`() {
+        show(member = MemberPageFixtures.json(clientNumber = "12345"))
+        rule.onNodeWithTag("membership-expiry").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("expiry-dialog") }
+        assertTrue(exists("expiry-date"))
+        assertTrue(exists("expiry-no-expiry"))
+    }
+
+    @Test fun `the client number button opens its window`() {
+        show(member = MemberPageFixtures.json(clientNumber = "12345"))
+        rule.onNodeWithTag("membership-client-number").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("client-number-dialog") }
+        assertTrue(exists("client-number-input"))
     }
 }

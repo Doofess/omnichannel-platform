@@ -66,7 +66,7 @@ class MemberGatesTest {
             MemberGates(
                 canReassign = true, canSeeConsultant = true, canChangeConsultant = true, canLink = true, canUnlink = true,
                 canBook = true, canStand = true, canAdd = setOf("counselling", "personal"),
-                canExtend = true,
+                canExtend = true, canSetActivity = true, canEditClientNumber = true,
             ),
             gates(ActingRole.manager, ownTrainee, null),
         )
@@ -136,6 +136,34 @@ class MemberGatesTest {
         assertTrue(gates(ActingRole.manager, MemberPageFixtures.member(), null).canLink)
         val linked = MemberPageFixtures.member(active = true, bookable = false, partner = "m2" to "Lior")
         assertTrue(gates(ActingRole.manager, linked, null).canUnlink)
+    }
+
+    @Test fun `canSetActivity follows setsActivity and canEditClientNumber follows editsClientNumber`() {
+        for (role in family - ActingRole.fitness_manager) {
+            val g = gates(role, ownTrainee, "s1")
+            assertTrue("$role activity", g.canSetActivity)
+            assertTrue("$role client number", g.canEditClientNumber)
+        }
+        // The fitness manager holds neither permission.
+        val fitness = gates(ActingRole.fitness_manager, ownTrainee, "s1")
+        assertFalse(fitness.canSetActivity || fitness.canEditClientNumber)
+        // The two gates are separate permissions.
+        val activityOnly = gates(ActingRole.manager, ownTrainee, null, without = setOf("members.edit_client_number"))
+        assertTrue(activityOnly.canSetActivity)
+        assertFalse(activityOnly.canEditClientNumber)
+        val numberOnly = gates(ActingRole.manager, ownTrainee, null, without = setOf("members.activity"))
+        assertFalse(numberOnly.canSetActivity)
+        assertTrue(numberOnly.canEditClientNumber)
+        // Taken from a manager and given to a trainer: the permission list decides, not the role name.
+        val trainer = gates(ActingRole.trainer, ownTrainee, "s1", with = setOf("members.activity", "members.edit_client_number"))
+        assertTrue(trainer.canSetActivity && trainer.canEditClientNumber)
+        // A member role never reaches either.
+        val member = gates(ActingRole.member, ownTrainee, null, with = setOf("members.activity", "members.edit_client_number"))
+        assertFalse(member.canSetActivity || member.canEditClientNumber)
+        for (role in listOf(ActingRole.receptionist, ActingRole.consultant)) {
+            val g = gates(role, ownTrainee, null)
+            assertFalse("$role", g.canSetActivity || g.canEditClientNumber)
+        }
     }
 
     @Test fun `a giver gives and never asks, an asker asks, a member role gets neither`() {
