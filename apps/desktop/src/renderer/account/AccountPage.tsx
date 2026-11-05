@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Me } from '@omni/api-contract';
 import { holdsManagerFamily } from '@omni/client-core/staff';
 import { useBridge, useLocale, type ThemePreference } from '../app/Providers';
 import type { BridgeResult } from '../../shared/bridge';
 import type { StaffRole } from '../app/actingRole';
-import { failureOf, useFailureText, type Failure } from '../app/failure';
+import { answerMayBeLost, failureOf, useFailureText, type Failure } from '../app/failure';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { AppointmentColours } from './AppointmentColours';
@@ -44,6 +44,10 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
   const [signingOut, setSigningOut] = useState(false);
   const [idle, setIdle] = useState<number | null>(null);
   const [idleSaved, setIdleSaved] = useState(false);
+  // The last preferences write, for the Idempotency-Key rule of `useSubmit`: after an answer that may be lost the same body keeps its key.
+  const lastWrite = useRef<{ json: string; key: string; lost: boolean } | null>(null);
+  // The account version the server refused (VERSION_CONFLICT) and its error, while the re-read that should have replaced it did not bring a newer one.
+  const refused = useRef<{ version: number; failure: Failure } | null>(null);
 
   // Anyone holding a manager-family role at any branch may change (D336) the PC setting; main checks it again (403 FORBIDDEN).
   const isManager = holdsManagerFamily(me);
@@ -63,20 +67,40 @@ export function AccountPage({ me, branchId: _branchId, acting, themePreference, 
     setSaving(true);
     try {
       let version = me.account_version;
+      if (refused.current?.version === version) {
+        // The last conflict's re-read did not bring a newer version: read again, and send nothing until the version is a new one.
+        const fresh = await onMeChanged();
+        version = fresh ? fresh.account_version : version;
+        if (version === refused.current.version) {
+          setError(refused.current.failure);
+          return;
+        }
+      }
       for (let attempt = 0; attempt < 2; attempt += 1) {
-        const r = await bridge.api.call('patchPreferences', { ...change, expected_version: version }, { idempotencyKey: crypto.randomUUID() });
+        const body = { ...change, expected_version: version };
+        const json = JSON.stringify(body);
+        const prev = lastWrite.current;
+        const key = prev && prev.lost && prev.json === json ? prev.key : crypto.randomUUID();
+        lastWrite.current = { json, key, lost: false };
+        const r = await bridge.api.call('patchPreferences', body, { idempotencyKey: key });
+        lastWrite.current = answerMayBeLost(r) ? { json, key, lost: true } : null;
         if (r.ok) {
+          refused.current = null;
           await onMeChanged();
           return;
         }
-        if (attempt === 0 && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
-          const fresh = await onMeChanged();
-          if (fresh) {
-            version = fresh.account_version;
-            continue;
+        const failure = failureOfResult(r);
+        if ('problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+          if (attempt === 0) {
+            const fresh = await onMeChanged();
+            if (fresh && fresh.account_version !== version) {
+              version = fresh.account_version;
+              continue;
+            }
           }
+          refused.current = { version, failure };
         }
-        setError(failureOfResult(r));
+        setError(failure);
         return;
       }
     } finally {

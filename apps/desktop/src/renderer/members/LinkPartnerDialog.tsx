@@ -8,7 +8,11 @@ import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { linkCouple, type ActingRole } from './api';
+import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
+
+/** The versions a link sends: the member's and the partner's, with the partner's id. Built the same way from the body and from the state. */
+const linkVersions = (memberVersion: number, partner: { id: string; version: number } | null) => `${memberVersion}:${partner ? `${partner.id}:${partner.version}` : ''}`;
 
 export type LinkPartnerDialogProps = {
   branchId: string;
@@ -43,22 +47,36 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
   const [picked, setPicked] = useState<Member | null>(null);
   const [confirming, setConfirming] = useState(false);
   const trainerId = member.assigned_trainer?.staff_id ?? null;
+  const { blocked, markConflict } = useConflictBlock(linkVersions(member.version, picked));
+
+  // The picked partner keeps its search-snapshot version and the page's reload does not refresh it: read it here.
+  const refreshPartner = async (id: string) => {
+    const fresh = await fetchMember(branchId, id, role);
+    // A late answer applies only while it is still the picked partner and not older than what is held (versions only go up).
+    if (fresh.ok) setPicked((cur) => (cur && cur.id === id && fresh.data.version >= cur.version ? fresh.data : cur));
+  };
 
   const { submit, pending, failure, reset } = useSubmit<LinkCoupleBody, unknown>(async (body, m) => {
     const r = await linkCouple(branchId, body, role, m);
     if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) {
-      onConflict();
-      // The picked partner keeps its search-snapshot version; read it again so the next Link sends the current one.
       if (r.problem.code === 'VERSION_CONFLICT') {
-        const fresh = await fetchMember(branchId, body.member_ids[1], role);
-        if (fresh.ok) setPicked(fresh.data);
+        markConflict(linkVersions(body.expected_member_versions[0], { id: body.member_ids[1], version: body.expected_member_versions[1] }));
+        // Read the partner again so the next Link sends the current version.
+        void refreshPartner(body.member_ids[1]);
       }
+      onConflict();
     }
     return r;
   });
 
   const send = async () => {
     if (!picked) return;
+    // The reads the conflict asked for have not supplied a newer version: read again instead of sending the old ones.
+    if (blocked) {
+      onConflict();
+      void refreshPartner(picked.id);
+      return;
+    }
     const r = await submit({ member_ids: [member.id, picked.id], expected_member_versions: [member.version, picked.version] });
     if (r?.ok) onDone(picked);
   };

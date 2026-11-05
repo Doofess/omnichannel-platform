@@ -13,6 +13,7 @@ import { Dialog } from '../ui/Dialog';
 import { TextArea } from '../ui/TextArea';
 import { changeSeries, createSeries, stopSeries, type ActingRole } from './api';
 import { useSummaryLines } from './standingText';
+import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
 
 const MAX_SLOTS = 14;
@@ -144,12 +145,18 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
     setRowsError(false);
   };
 
+  // The series as the page last read it: after a VERSION_CONFLICT a press waits for a read that brings a newer version.
+  const { blocked, markConflict } = useConflictBlock(series?.version ?? 0);
+
   const { submit, pending, failure, reset } = useSubmit<CreateSeriesBody | ChangeSeriesBody, SeriesWriteResult>(async (body, m) => {
     const r =
       mode === 'change'
         ? await changeSeries(branchId, profileId, series!.id, body as ChangeSeriesBody, role, m)
         : await createSeries(branchId, profileId, body as CreateSeriesBody, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict();
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+      if (mode === 'change') markConflict((body as ChangeSeriesBody).expected_version);
+      onConflict();
+    }
     return r;
   });
 
@@ -162,9 +169,15 @@ export function SeriesDialog({ mode, series, ...rest }: Common & { mode: 'create
 
   const trimmed = reason.trim();
   const complete = rows.length >= 1 && rows.every((r) => r.weekday !== null && r.time !== '');
-  const ready = !!chosenTypeId && (mode === 'create' || (!!series && fresh));
+  // A blocked press reads again, so the button stays on while the read the conflict asked for is out or has failed.
+  const ready = !!chosenTypeId && (mode === 'create' || (!!series && (fresh || blocked)));
 
   const save = async () => {
+    // The series read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      return;
+    }
     if (!ready || !chosenTypeId) return;
     if (!complete) {
       setRowsError(true);
@@ -299,9 +312,14 @@ export function StopSeriesDialog({ series, ...rest }: Common & { series: Standin
   const [reasonMissing, setReasonMissing] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
 
+  const { blocked, markConflict } = useConflictBlock(series.version);
+
   const { submit, pending, failure, reset } = useSubmit<StopSeriesBody, SeriesWriteResult>(async (body, m) => {
     const r = await stopSeries(branchId, profileId, series.id, body, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict();
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+      markConflict(body.expected_version);
+      onConflict();
+    }
     return r;
   });
 
@@ -314,6 +332,11 @@ export function StopSeriesDialog({ series, ...rest }: Common & { series: Standin
 
   const trimmed = reason.trim();
   const confirm = async () => {
+    // The series read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      return;
+    }
     if (!fresh) return;
     if (needsReason(staff, booked, noChargeCancel) && !trimmed) {
       setReasonMissing(true);
@@ -339,7 +362,7 @@ export function StopSeriesDialog({ series, ...rest }: Common & { series: Standin
           <Button variant="quiet" onClick={close} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button variant="danger" busy={pending} disabled={!fresh} onClick={() => void confirm()}>
+          <Button variant="danger" busy={pending} disabled={!fresh && !blocked} onClick={() => void confirm()}>
             {t('standing.stopConfirm')}
           </Button>
         </>

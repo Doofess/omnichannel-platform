@@ -7,6 +7,7 @@ import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextArea } from '../ui/TextArea';
+import { useConflictBlock } from '../members/useConflictBlock';
 import { fetchMember, reassignConsultant, type ActingRole } from './api';
 import './appointments.css';
 
@@ -43,24 +44,38 @@ export function ConsultantDialog({
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
   const [pickMissing, setPickMissing] = useState(false);
+  // The version this dialog sends comes from its own read of the member (the `member` prop may be a stale copy).
   const [version, setVersion] = useState(member.version);
+  const { blocked, markConflict } = useConflictBlock(version);
   const currentId = member.assigned_consultant?.staff_id ?? null;
   const consultants = providers.filter(
     (p) => p.id !== currentId && p.provider_profiles.some((x) => x.kind === 'consultant' && x.enabled),
   );
 
+  // Reads the member again for the version to send, and asks the page that shows the member to read it too.
+  const reread = async () => {
+    const fresh = await fetchMember(branchId, member.id, role);
+    if (fresh.ok) setVersion(fresh.data.version);
+    onConflict?.();
+  };
+
   const { submit, pending, failure, reset } = useSubmit<ReassignConsultantBody, Member>(async (body, m) => {
     const r = await reassignConsultant(branchId, member.id, body, role, m);
     if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
-      const fresh = await fetchMember(branchId, member.id, role);
-      if (fresh.ok) setVersion(fresh.data.version);
-      onConflict?.();
+      markConflict(body.expected_member_version);
+      // Not awaited: the button frees at once, and a press while this read runs reads again instead of sending.
+      void reread();
     }
     return r;
   });
 
   const trimmed = reason.trim();
   const confirm = async () => {
+    // The read the conflict asked for has not supplied a newer version (or failed): read again instead of sending the old one.
+    if (blocked) {
+      await reread();
+      return;
+    }
     if (!picked) setPickMissing(true);
     if (!trimmed) setReasonMissing(true);
     if (!picked || !trimmed) {

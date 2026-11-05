@@ -9,6 +9,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextArea } from '../ui/TextArea';
 import { unlinkCouple, type ActingRole } from './api';
+import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
 
 export type UnlinkDialogProps = {
@@ -36,6 +37,8 @@ export function UnlinkDialog({ branchId, role, member, onConflict, onDone, onClo
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  // The write sends the couple's version, which only this dialog reads.
+  const { blocked, markConflict } = useConflictBlock(version ?? '');
 
   const readCouple = async (live: () => boolean) => {
     if (!coupleId) return;
@@ -56,8 +59,9 @@ export function UnlinkDialog({ branchId, role, member, onConflict, onDone, onClo
   const { submit, pending, failure, reset } = useSubmit<UnlinkCoupleBody, unknown>(async (body, m) => {
     const r = await unlinkCouple(branchId, coupleId!, body, role, m);
     if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+      markConflict(body.expected_version);
       onConflict();
-      await readCouple(() => true);
+      void readCouple(() => true);
     }
     return r;
   });
@@ -65,6 +69,12 @@ export function UnlinkDialog({ branchId, role, member, onConflict, onDone, onClo
   const trimmed = reason.trim();
   const confirm = async () => {
     if (version === null || !coupleId) return;
+    // The couple read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      void readCouple(() => true);
+      return;
+    }
     if (!trimmed) {
       setReasonMissing(true);
       reasonRef.current?.focus();

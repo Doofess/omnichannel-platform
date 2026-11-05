@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { TextArea } from '../ui/TextArea';
 import { reassignTrainer, type ActingRole } from './api';
+import { useConflictBlock } from './useConflictBlock';
 import { useProviders } from './useMember';
 import '../appointments/appointments.css';
 
@@ -37,18 +38,27 @@ export function ReassignDialog({ branchId, role, member, onConflict, onDone, onC
   const [reasonMissing, setReasonMissing] = useState(false);
   const [pickMissing, setPickMissing] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const { blocked, markConflict } = useConflictBlock(member.version);
   const current = member.assigned_trainer;
   const trainers = providers.filter((p) => p.id !== current?.staff_id && p.provider_profiles.some((x) => x.kind === 'trainer' && x.enabled));
   const pickedName = trainers.find((p) => p.id === picked)?.display_name ?? null;
 
   const { submit, pending, failure, reset } = useSubmit<ReassignBody, ReassignResult>(async (body, m) => {
     const r = await reassignTrainer(branchId, member.id, body, role, m);
-    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') onConflict();
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT') {
+      markConflict(body.expected_member_version);
+      onConflict();
+    }
     return r;
   });
 
   const trimmed = reason.trim();
   const confirm = async () => {
+    // The member read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      return;
+    }
     if (!picked) setPickMissing(true);
     if (!trimmed) setReasonMissing(true);
     if (!picked || !trimmed) {

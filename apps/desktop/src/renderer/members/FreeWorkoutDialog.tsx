@@ -12,6 +12,7 @@ import { TextArea } from '../ui/TextArea';
 import { giveFreeWorkout, requestFreeWorkout } from '../requests/api';
 import type { ActingRole } from './api';
 import { ExpiryInput } from './ExpiryInput';
+import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
 
 export type FreeWorkoutDialogProps = {
@@ -52,9 +53,12 @@ export function FreeWorkoutDialog({ branchId, role, member, mode, onDone, onConf
   const partner = member.partner;
   const kind: Kind = picked === 'couples' && partner ? 'couples' : 'personal';
   const trimmed = reason.trim();
+  // Only a give carries the member's version; a request sends none, so it has nothing to block on.
+  const { blocked, markConflict } = useConflictBlock(member.version);
 
   const { submit, pending, failure, reset } = useSubmit<FreeWorkoutBody | { kind: Kind; reason: string }, unknown>(async (body, m) => {
     const r = give ? await giveFreeWorkout(branchId, member.id, body as FreeWorkoutBody, role, m) : await requestFreeWorkout(branchId, member.id, body as { kind: Kind; reason: string }, role, m);
+    if (!r.ok && 'problem' in r && r.problem.code === 'VERSION_CONFLICT' && 'expected_member_version' in body) markConflict(body.expected_member_version);
     if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'COUPLE_REQUIRED')) onConflict();
     // The partner is gone: back to the form (error shown, no couples choice) so the kind is never switched under a confirm.
     if (!r.ok && 'problem' in r && r.problem.code === 'COUPLE_REQUIRED') setConfirming(false);
@@ -62,6 +66,11 @@ export function FreeWorkoutDialog({ branchId, role, member, mode, onDone, onConf
   });
 
   const send = async () => {
+    // The member read the conflict asked for has not supplied a newer version: read again instead of sending the old one.
+    if (blocked) {
+      onConflict();
+      return;
+    }
     const base = { kind, reason: trimmed };
     const r = await submit(give ? { ...base, ...(noExpiry ? {} : { expires_on: expiry }), expected_member_version: member.version } : base);
     if (r?.ok) onDone(t(give ? 'feedback.freeGiven' : 'feedback.requestSent'));
