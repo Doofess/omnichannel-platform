@@ -193,6 +193,18 @@ class LocationEditModelTest {
         assertFalse(m.state.value.removePending)
     }
 
+    @Test fun `a remove that meets a 5xx stays pending and goes again with the same key`() {
+        val m = kit.loadedLocation(info(location = stored))
+        h.fake.on("PUT", LOCATION, Answer.problem(503, "TEMPORARILY_UNAVAILABLE"), answer(info(version = 2)))
+        m.removeAndWait()
+        assertTrue(m.state.value.removePending)
+        assertEquals("TEMPORARILY_UNAVAILABLE", m.state.value.error)
+        m.removeAndWait()
+        assertEquals(put[0].headers["idempotency-key"], put[1].headers["idempotency-key"])
+        assertTrue(m.state.value.done)
+        assertFalse(m.state.value.removePending)
+    }
+
     @Test fun `VERSION_CONFLICT keeps the pin the user set, takes the new version and shows the conflict`() {
         val m = kit.loadedLocation(info(version = 2, location = stored))
         h.fake.on("PUT", LOCATION, Answer.problem(409, "VERSION_CONFLICT"), answer(info(version = 8)))
