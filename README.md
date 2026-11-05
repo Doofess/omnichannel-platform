@@ -26,19 +26,19 @@ All screenshots use synthetic data. Each screen is shown in Hebrew with the ligh
     <th>Week calendar</th>
     <th>Booking a session</th>
     <th>Branch page</th>
-    <th>Trainer card</th>
+    <th>Appointment details</th>
   </tr>
   <tr>
     <td><img src="docs/assets/readme/android-calendar-he-light.png" width="200" alt="Staff week calendar, Hebrew, light theme"></td>
     <td><img src="docs/assets/readme/android-self-booking-he-light.png" width="200" alt="A member choosing a time with their trainer, Hebrew, light theme"></td>
     <td><img src="docs/assets/readme/android-branch-he-light.png" width="200" alt="Branch page with contacts and opening hours, Hebrew, light theme"></td>
-    <td><img src="docs/assets/readme/android-trainer-card-he-light.png" width="200" alt="Trainer profile card, Hebrew, light theme"></td>
+    <td><img src="docs/assets/readme/android-appointment-he-light.png" width="200" alt="Appointment details, Hebrew, light theme"></td>
   </tr>
   <tr>
     <td><img src="docs/assets/readme/android-calendar-en-dark.png" width="200" alt="Staff week calendar, English, dark theme"></td>
     <td><img src="docs/assets/readme/android-self-booking-en-dark.png" width="200" alt="A member choosing a time with their trainer, English, dark theme"></td>
     <td><img src="docs/assets/readme/android-branch-en-dark.png" width="200" alt="Branch page with contacts and opening hours, English, dark theme"></td>
-    <td><img src="docs/assets/readme/android-trainer-card-en-dark.png" width="200" alt="Trainer profile card, English, dark theme"></td>
+    <td><img src="docs/assets/readme/android-appointment-en-dark.png" width="200" alt="Appointment details, English, dark theme"></td>
   </tr>
 </table>
 
@@ -127,7 +127,7 @@ pnpm db:stop
 Read the local stack's keys from `supabase status` and keep them out of the repository; real secrets live in 1Password.
 
 - **Android:** setup, build-time values and the emulator are covered in [apps/android/README.md](apps/android/README.md). The full Android check is `bash scripts/android-gate.sh`.
-- **Windows:** copy `apps/desktop/.env.example` to `apps/desktop/.env.local`, then fill in the publishable key from `supabase status` and the pilot branch's id. Start the API with `pnpm --filter @omni/api dev` (port 8787), then run `pnpm desktop:dev` for a window with hot reload, or `pnpm --filter @omni/desktop test:e2e` to build and launch the app under Playwright. The `MAIN_VITE_*` values stay in the main process and never reach the renderer. Electron research notes are in [docs/research/DESKTOP_ELECTRON.md](docs/research/DESKTOP_ELECTRON.md).
+- **Windows:** copy `apps/desktop/.env.example` to `apps/desktop/.env.local`, then fill in the publishable key from `supabase status` and the pilot branch's id. Start the local API with `pnpm --filter @omni/api dev` (port 8787). It reads its settings from the environment (`apps/api/src/env.ts`); locally set `VERIFY_MODE=dev`, which accepts the code 123456 and sends no WhatsApp message. Then run `pnpm desktop:dev` for a window with hot reload, or `pnpm --filter @omni/desktop test:e2e` to build and launch the app under Playwright. The `MAIN_VITE_*` values stay in the main process and never reach the renderer. Electron research notes are in [docs/research/DESKTOP_ELECTRON.md](docs/research/DESKTOP_ELECTRON.md).
 
 ## Status
 

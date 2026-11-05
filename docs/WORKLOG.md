@@ -2421,6 +2421,10 @@ Purpose: the user asked "can we add to github the MIT and copyright stuff ?" and
   - three draft availability periods for 8-14 Nov (Synthetic Trainer, Avi, the consultant);
   - seven personal-training appointments for Synthetic Member `917dad84-...`, which used 7 of the member's 10 workouts.
   No members were added.
+- **Phone numbers in the screenshots.** The plan 37 walkthrough seed (`walk37/seed1.mts`, in an older session's scratchpad) made up member and staff phones as `+97250` plus seven random digits, so a featured number could belong to a real person.
+  - Claude changed Synthetic Member's phone in the local stack from that random number to the fictional +972500000001 (`member_records`, `phone_registry`, `app_accounts` and `member_auth_bindings`, in one transaction), and the worker recaptured the two member images.
+  - The Android trainer-card pair showed the synthetic trainer's random number, so the README shows the appointment details pair instead (`plan28b/l13-detail-8nov-he-light.png`, `l26-detail-8nov-en-dark.png`).
+  - Older walkthrough images in `docs/walkthroughs/` still show such seed numbers. Future walkthrough seeds should use obviously fictional numbers such as `+97250000xxxx`.
 
 **Verification commands and observed results:**
 - Claude looked at all 14 images:
@@ -2438,6 +2442,7 @@ Purpose: the user asked "can we add to github the MIT and copyright stuff ?" and
   - **Corrected:** the manifest updater works on staged files.
   - **Corrected:** the "public demo keys" sentence was rewritten.
   - **Corrected by Claude, not Codex:** "up to two weeks ahead" for member self-booking was removed, because trainer weeks publish only on the Friday before (D113).
+- The README's API step was checked against `apps/api/src/index.ts` and `env.ts`: `VERIFY_MODE=dev` uses `DevCodeSender` and the fixed code 123456, so no WhatsApp message is sent.
 - No code changed, so the test suites were not re-run; CI runs on the PR.
 
 **Open questions:** none. The licence note, the screenshot set and the README wording are open to the user's changes.
