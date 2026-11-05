@@ -27,6 +27,7 @@ export type StaffPowers = {
   managesAvailability: boolean;
   staffAdmin: boolean;
   grantBranchManager: boolean;
+  approvesImport: boolean;
 };
 
 export function staffPowers(permissions: readonly string[] | undefined, role: string | null | undefined): StaffPowers {
@@ -52,6 +53,7 @@ export function staffPowers(permissions: readonly string[] | undefined, role: st
     managesAvailability: has('availability.manage_any'),
     staffAdmin: has('staff.admin'),
     grantBranchManager: has('staff.grant_branch_manager'),
+    approvesImport: has('import.approve'),
   };
 }
 

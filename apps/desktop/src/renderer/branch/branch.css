@@ -509,3 +509,32 @@
   color: var(--muted);
   font-size: 0.9em;
 }
+
+/* Import approval: one panel per validated batch, above the team list. Counts and the check code only. */
+.ia {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-s);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.ia-title {
+  margin: 0;
+  font-size: var(--step-0, 1rem);
+}
+.ia-counts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-xs, 4px) var(--space-s);
+  margin: 0;
+}
+.ia-counts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.ia-code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.05em;
+}
