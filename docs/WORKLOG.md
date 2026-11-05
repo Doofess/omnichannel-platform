@@ -2227,3 +2227,132 @@ Purpose: `ConfirmedWrite` minted a new idempotency key after a 5xx or `OPERATION
 **Next action:** merge this PR; then the next plan. Issue #71 when the appointment flows are next touched.
 
 **Commit or PR / uncommitted work:** `fix/confirmed-write-key-policy`, PR with auto-merge.
+
+## 2026-11-05 — Claude — plan 38, member administration screens on Android and Windows
+
+Date/time and timezone: 2026-11-05, Asia/Jerusalem.
+Agent: Claude (controller, Opus); Sonnet workers per task through Workflow; Codex read-only reviews of the plan, Tasks 2, 4, 5 and 7 and the branch; a whole-branch review by five Opus area reviewers with a verifier per finding; Sonnet testers on the emulator.
+Task / branch / starting commit: plan 38 ([plan](superpowers/plans/2026-11-05-member-admin-screens.md)), `feat/member-admin-screens`, from `main` at `b48e2c2`.
+Purpose: the staff screens for the member administration the server already had (D094, D098, D286, D305, D345): register a member's phone with the client number, with "activate now" for roles holding `members.activity`; switch a member active or inactive, set or remove the membership expiry and correct the client number, each with a reason; and an "inactive only" filter in the Members list. Revoke admission stays out (D346). The API routes are unchanged; the contract and both clients gain the operations.
+
+**Changed files:**
+- Contract and shared clients: `packages/api-contract/src/openapi/manifest.ts` and its test (register, activity, membership expiry, client-number correction, and the members list's `phone_e164` query), `openapi.json`, `packages/api-client/src/client.ts` and its test, `packages/client-core/src/staff.ts` (`setsActivity`, `editsClientNumber`) and its test, `apps/api/test/member-status.test.ts`.
+- Strings: the 37 keys in the table below (`packages/strings/src/catalog.{en,he}.ts`); the generated `strings/Generated.kt`.
+- Windows: `apps/desktop/src/renderer/members/` (`RegisterMemberDialog`, `ActivityDialog`, `MembershipExpiryDialog`, `ClientNumberDialog`, `MemberDialogs`, `MemberList`, `MemberPane`, `MembersPage`, `api.ts`, `members.css`), `apps/desktop/src/shared/bridge.ts`; tests `test/renderer/members/{register,membership,members,staffGates}.test.tsx`, `test/renderer/helpers.tsx` (`typeCapped`, the browser's `maxlength` cut that jsdom does not apply), `test/main/api-bridge.test.ts`.
+- Android: `members/` (`RegisterMemberDialog` and `RegisterMemberModel`, `ActivityDialog` and `ActivityModel`, `MembershipExpiryDialog` and `MembershipExpiryModel`, `ClientNumberDialog` and `ClientNumberModel`, `MembershipSection`, `MemberGates`, `MemberPageScreen`, `MemberPageViewModel`, `MembersScreen`, `MembersViewModel`, `PackageWindows`), `api/Endpoints.kt`, `shell/AppRoot.kt`, `staff/StaffRules.kt`, the generated models under `api/model/` (`RegisterMemberBody`, `ActivityBody`, `MembershipExpiryBody`, `UpdateClientNumberBody`), and their tests (`members/*Test.kt`, `MemberFixtures.kt`, `api/MemberEndpointsTest.kt`, `staff/{RolePowers,StaffRulesTest}.kt`).
+- Docs: the plan, `docs/DECISIONS.md` (D345-D346 and "Plan 38 rulings"), the roles spec's plan row (`docs/superpowers/specs/2026-11-01-roles-packages-numbers-design.md`), `docs/STATUS.md`, this entry, `FILE_MANIFEST.json`, walkthrough screenshots in `docs/walkthroughs/plan38/`.
+
+**Commits on `feat/member-admin-screens` since `b48e2c2`:**
+- `8cc437a` docs: plan 38 member administration screens, decisions D345-D346
+- `c9a4305` feat(contract,client): member administration operations, powers and copy (D345)
+- `898f8bc` docs: plan 38 corrections from the pre-flight check
+- `0650fdf` feat(desktop): register a member with activate now, inactive filter (D345)
+- `1dd9cdb` feat(desktop): membership section, activity, expiry and client-number dialogs
+- `605711d` feat(android): member administration endpoints and powers
+- `713262b` fix(desktop): membership expiry says when a date is in the past
+- `5486af5` fix(desktop): the activity dialog keeps the direction it was opened with
+- `d49b00f` fix(desktop): register waits for its follow-up read; conflicts refresh the list
+- `1fa885d` feat(android): register a member with activate now, inactive filter (D345)
+- `4e54967` fix(desktop): an open-existing lookup answered after an edit opens nothing
+- `927ced4` feat(android): membership section, activity, expiry and client-number windows
+- `d638deb` fix(android): register ignores a stale lookup and shows its note as it closes
+- `d168e83` fix(members): an expiry retry after midnight in Israel sends nothing for yesterday
+- `ff1359b` docs: plan 38 ruling 7 covers a past date and the retry after midnight; strings table has expiryPast
+- `c3aa1b8` fix(members): a pasted client number keeps its five digits; a late lookup after Cancel opens nothing
+- `2346ae9` docs: plan 38 emulator walkthrough screenshots (Hebrew light, English dark)
+- this commit: this entry and STATUS
+
+**Decisions and their source/status:** D345 (a manager activates in the registration form) and D346 (revoke admission stays out) are the user's answers of 2026-11-05 while planning plan 38; both are built here. The plan's rulings (DECISIONS.md "Plan 38 rulings") and the execution and review rulings below are Claude's, not user-confirmed.
+
+**Verification commands and observed results:**
+- Baseline at `b48e2c2`: `pnpm test` 592; `bash scripts/android-gate.sh` exit 0, android 1578.
+- Per task, after each worker, the controller's own runs: Task 2 typecheck ok, domain 595, `openapi:check` ok, desktop 740, api `member-status` 10, android 1578; Windows Tasks 6-7 desktop 754, then 781 after their review fixes, typecheck ok each time; Android Tasks 3-4 gate 1613; Task 5 gate 1653 (worker). Each review fix was red first (named below).
+- After the final review fixes (`c3aa1b8`): Android `members` tests 344/344; desktop `members` 171/171; `test:desktop` build and `test:e2e` exit 0, 5 passed.
+- Final head `2346ae9` (the code of `c3aa1b8` plus the screenshots): `bash scripts/android-gate.sh` exit 0, "android: 1658 tests passed", drift, Kotlin models, strings and calendar vectors ok; `bash scripts/gate.sh` exit 0: typecheck ok, db 1190, api 1524 (6 skipped), domain 595, desktop 785 (66 files), hooks 212 (0 failed); `pnpm openapi:check` "openapi.json is current".
+
+**Emulator walkthrough** (`omni_pixel`, local stack and API, the debug build; synthetic users `walk38-*` (manager, receptionist, trainer) on a seeded organization and branch, members with client numbers 40001 and 40002, and six free synthetic phones; two Sonnet testers in turn, each write checked through the API; screenshots in `docs/walkthroughs/plan38/`):
+- Pass A, Hebrew light (`a00`-`a29`), all PASS. R1, a receptionist registers: the starts-inactive note and no switch; an empty Continue marks the three fields; `123` is marked; the confirmation shows the phone left to right; Back keeps the input; Confirm opens the page (client number 40011, no membership buttons). R2, a manager registers with activate now (off by default): the "registered and activated" note, and the page has the three membership buttons. R3: a registered phone returns to the form with the banner and opens that member; nothing is created. R4: deactivate refuses a blank reason, and with a reason makes the member inactive. R5: expiry opens on today plus one month and steps no earlier than today; it saved 2026-11-05, then no expiry (null). R6: the current number says so and sends nothing, a taken number keeps the input, and 40077 saves. R7: the filter lists only inactive members, with search. T1: a trainer registers; the window closes with the note and no page opens (a trainer cannot read the member).
+- Pass B, English dark (`b01`-`b29`): R1-R7 again, all PASS; the dark theme reads well, and yellow stays on buttons and switches.
+- RTL: mirroring is correct, phone and client-number digits read left to right, also inside the parenthesised confirmation, and the switches mirror.
+- Not plan 38: the Branch tab's load-failed banner in `a00` comes from the seed. The walk38 branch has no `branch_profiles` row, so `/public/branches/{id}` answers 404.
+- Not reproduced: the tester's "tapping the Inactive only label does not toggle it". `MembersScreenTest` taps the row centre, which is the label, and the list reads again with `active=false`.
+- Pre-existing, not changed here (for the user): an active member's page has no "Active" label while an inactive one shows "Inactive"; list rows carry no inactive tag; the bottom note covers content for its few seconds.
+
+**Per-task reviews** (graded by effect; each fix test-first):
+- Pre-flight, Codex on the plan, each point checked in the code: a trainer cannot read a member they just registered, so the window opens the page only when the read works; Windows `MemberList` patched only rows it held, so it gains a refresh key; revoked members stay listed. The plan and DECISIONS rulings 6 and 11 were corrected before Tasks 3-7.
+- Task 2: Codex found no defects.
+- Task 7, Windows (`713262b`, `5486af5`, `d49b00f`): Fixed: the expiry window showed the "Valid until" label as its past-date error, so `memberAdmin.expiryPast` was added. Fixed: after a conflict where another manager had switched the member, the activity dialog flipped its title and the value it sends; it keeps the direction it opened with. Codex fixed three: Back stayed enabled during the follow-up read, so a changed form plus activate now could activate the member just registered; a `VERSION_CONFLICT` patched only the list row, leaving an activated member under Inactive only; the activity feedback came from the re-read member and announced the opposite.
+- Task 4 (`4e54967`, `d638deb`): Fixed, on both clients: a duplicate-phone lookup answered after the phone was edited opened the old member. Fixed, on Android: the feedback showed before the follow-up read, so a slow read let it expire behind the window. Codex's third point is deferred (below).
+- Task 5 (`d168e83`): Fixed (Codex P2): after a lost answer, Android resent a held expiry body after midnight, a date that had become yesterday; `allowHeld` now refuses it and marks the date (`MembershipExpiryModelTest` "a lost answer whose date has passed by the retry sends nothing until the manager edits"). Windows checked the date against the last render's today; it now uses the press's (`membership.test.tsx` "a press after midnight in Israel checks the date against the new day").
+
+**Whole-branch review** (five Opus area reviewers: Android register, Android membership, Windows register, Windows membership, and gates, parity and copy, each finding checked by a verifier; Codex read-only beside them), graded by effect, and the fix pass (`c3aa1b8`):
+- Fixed (Important, both clients): the client-number fields cut the text to five characters before the digit filter, so a pasted `12-345` saved `1234`. `maxLength` is gone from both fields; the models keep five digits (`MembersScreenTest` and `MemberPageScreenTest` "a pasted client number with a dash keeps its five digits", red as 1234 and 5432; desktop `register.test.tsx` and `membership.test.tsx` paste tests red, through `typeCapped`).
+- Fixed (re-graded from Minor to Important by effect): on Windows a duplicate-phone lookup that answered after Cancel still navigated, and could close a newly opened Register and lose its input. The dialog's lookup generation moves on when it closes (`members.test.tsx` "a duplicate-phone lookup that answers after Cancel opens nothing, also not over a newly opened Register", red first). Android was not affected.
+- Deferred (Codex, P2, graded Minor): the Windows dialogs do not block a retry until the conflict re-read succeeds (below).
+
+**Execution rulings** (Claude's, from the plan's ledger):
+- Pre-flight: workers use the generated string constants (`memberAdmin.activatedOnRegister` becomes `K.MEMBER_ADMIN_ACTIVATED_ON_REGISTER`); Android resolves the activation reason during composition and passes it to the model; `ConfirmedWrite.send` returns nothing, so the register model keeps the answered member inside `send`; the test `RolePowers.kt` gains `members.activity` and `members.edit_client_number` for the manager roles without fitness.
+- Task 3: the null-expiry test compares parsed JSON, since key order does not matter on the wire.
+- Task 4: `nameError` and `phoneError` are Boolean, and only the client number carries an error code; `openRegister` does nothing for a non-staff role, and `setInactiveOnly(true)` is ignored without `members.activity`.
+- Task 5: the conflict announcement comes after the window's reload, not in `onError`, so the page's own reload does not run beside it and leave the write blocked; the Membership section is left out when it would be empty.
+- Task 6: after a `VERSION_CONFLICT` on activation the dialog reads again, and Retry sends the new version under a new key (no automatic resend); `MembersPage` bumps the refresh key on close as well as on registration, since a trainer's registration ends in close (cost: one extra list read on a plain cancel); "open member" opens the held member without another read.
+- Task 7: `memberAdmin.expiryPast` is the 37th key; an expiry already passed opens on today plus one month, not on the past date; the activity dialog fixes its direction when it opens, so a conflict re-read changes only the version (Android does the same).
+- Tasks 3-4 (Android) and 6-7 (Windows) ran side by side, so their ledger ranges interleave. The commits per task are `605711d` (3), `1fa885d` (4), `0650fdf` (6), and `1dd9cdb`, `713262b`, `5486af5`, `d49b00f` (7).
+
+**Deferred minors:**
+- A failed duplicate-phone lookup shows `memberAdmin.existingNotFound` instead of the request's error, on both clients (nothing is written; a second press works).
+- Android: closing the register window after a lost register or activation answer does not read the list again (Windows reads it on every close); any search, toggle or re-entry reads it.
+- `memberAdmin.activateBody` says bookings open again even when the membership expiry has passed (the member stays not bookable), and its Hebrew lacks the English "again"; raised for the Hebrew review below.
+- Windows: the dialogs (activity, expiry, client number, and the register activation retry) do not block a retry until the conflict re-read succeeds. A quick retry, or one after a failed read, sends the old version and meets another `VERSION_CONFLICT`; the server refuses it and nothing is written. It belongs with issue #71.
+- A registration answered after the person left the Members screen opens the new member's page when they return, and the feedback shows on another screen (Codex, Task 4). The page is the member they just registered.
+- From the walkthrough: with "No expiry" on, the Android expiry window keeps a bare "Valid until" caption (`b20`); the correction window marks a bad number with "4 or 5 digits" right above the same grey hint, on both clients (`b23`), while Register shows the full `CLIENT_NUMBER_INVALID` sentence; long window titles wrap mid-name (`b17`, `b23`).
+
+**New Hebrew for the user's later review (D319; does not block the PR):**
+
+| key | English | Hebrew |
+|---|---|---|
+| `members.inactiveOnly` | Inactive only | רק לא פעילים |
+| `memberAdmin.register` | Register member | רישום מתאמן |
+| `memberAdmin.registerTitle` | Register a member | רישום מתאמן חדש |
+| `memberAdmin.clientNumber` | Client number | מספר לקוח |
+| `memberAdmin.clientNumberHint` | 4 or 5 digits | 4 או 5 ספרות |
+| `memberAdmin.activateNow` | Activate now | הפעלה מיידית |
+| `memberAdmin.startsInactive` | The membership starts inactive. A manager activates it. | המנוי יתחיל כלא פעיל. ההפעלה נעשית על ידי מנהל. |
+| `memberAdmin.confirmRegister` | {name} ({phone}), client number {number}. The membership starts inactive. | {name} ({phone}), מספר לקוח {number}. המנוי יתחיל כלא פעיל. |
+| `memberAdmin.confirmRegisterActive` | {name} ({phone}), client number {number}. The membership is activated at once. | {name} ({phone}), מספר לקוח {number}. המנוי יופעל מיד. |
+| `memberAdmin.openExisting` | Open the registered member | פתיחת המתאמן הרשום |
+| `memberAdmin.existingNotFound` | We could not find that member in this branch. | לא הצלחנו למצוא את המתאמן בסניף הזה. |
+| `memberAdmin.activationFailed` | The registration is saved, but the membership is not active. | הרישום נשמר, אבל המנוי לא הופעל. |
+| `memberAdmin.activateRetry` | Activation retry | ניסיון הפעלה חוזר |
+| `memberAdmin.openMember` | Open member page | פתיחת דף המתאמן |
+| `memberAdmin.activatedOnRegister` | Activated at registration | הופעל בעת הרישום |
+| `memberAdmin.section` | Membership | מנוי |
+| `memberAdmin.clientNumberLine` | Client number {number} | מספר לקוח {number} |
+| `memberAdmin.activate` | Activate membership | הפעלת המנוי |
+| `memberAdmin.deactivate` | Deactivate membership | השבתת המנוי |
+| `memberAdmin.activateTitle` | Activate the membership of {name} | הפעלת המנוי של {name} |
+| `memberAdmin.deactivateTitle` | Deactivate the membership of {name} | השבתת המנוי של {name} |
+| `memberAdmin.activateBody` | New appointments can be booked again. | ניתן יהיה לקבוע תורים חדשים. |
+| `memberAdmin.deactivateBody` | Existing appointments stay booked. No new appointments can be booked until it is activated again. | התורים הקיימים נשמרים. לא ניתן לקבוע תורים חדשים עד להפעלה מחדש. |
+| `memberAdmin.expiry` | Membership expiry | תוקף המנוי |
+| `memberAdmin.expiryTitle` | Membership expiry of {name} | תוקף המנוי של {name} |
+| `memberAdmin.expiryHint` | The membership is valid through the end of this day. | המנוי בתוקף עד סוף היום הזה. |
+| `memberAdmin.expiryPast` | Choose today or a later date. | צריך לבחור את היום או תאריך מאוחר יותר. |
+| `memberAdmin.fixClientNumber` | Correct client number | תיקון מספר לקוח |
+| `memberAdmin.fixClientNumberTitle` | Correct the client number of {name} | תיקון מספר הלקוח של {name} |
+| `memberAdmin.newClientNumber` | New client number | מספר לקוח חדש |
+| `memberAdmin.sameClientNumber` | This is the current number. | זה המספר הנוכחי. |
+| `feedback.memberRegistered` | Registration saved | הרישום נשמר |
+| `feedback.memberRegisteredActive` | Registered and activated | הרישום נשמר והמנוי הופעל |
+| `feedback.membershipActivated` | Membership activated | המנוי הופעל |
+| `feedback.membershipDeactivated` | Membership deactivated | המנוי הושבת |
+| `feedback.membershipExpiry` | Membership expiry updated | תוקף המנוי עודכן |
+| `feedback.clientNumber` | Client number updated | מספר הלקוח עודכן |
+
+One point for the review: `memberAdmin.activateBody` reads "New appointments can be booked again." in English, and the Hebrew has no word for "again"; both are also shown when the membership expiry has passed, when bookings stay closed (deferred minor above).
+
+**Open questions:** the Hebrew above and the `activateBody` point. UX questions, not defects and not changed here: an "Active" label on the member page and an inactive tag in the list. Still open from plan 37b: the Maps key setup in Google Cloud, and the Hebrew review of its nine strings.
+
+**Next action:** merge this PR; the user reviews the 37 strings. The Windows conflict-retry minor goes with issue #71.
+
+**Commit or PR / uncommitted work:** `feat/member-admin-screens`, PR with auto-merge.
