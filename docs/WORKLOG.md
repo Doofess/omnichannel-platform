@@ -2450,3 +2450,42 @@ Purpose: the user asked "can we add to github the MIT and copyright stuff ?" and
 **Next action:** merge this PR. Then the next plan, issue #71, or issue #75 (the toolbar wrap).
 
 **Commit or PR / uncommitted work:** `docs/readme-license`, PR with auto-merge.
+
+## 2026-11-05 — Claude — bug batch: idempotency keys after a lost answer, the calendar toolbar, the test clock
+
+Date/time and timezone: 2026-11-05, Asia/Jerusalem.
+Agent: Claude (controller, Opus); four Sonnet workers (one per fix); Codex reviewed the whole diff (read-only).
+Task / branch / starting commit: `fix/bug-batch-71-75-70`, from `main` at `d81a35c` (PR #76 merged).
+Purpose: the user chose "Bug batch #71, #75, #70" as the next work.
+
+**Changed files and what changes for people:**
+- #71, Android (`appointments/staff/BookingViewModel.kt`, `member/SelfBookingViewModel.kt`, `detail/MoveViewModel.kt`, `detail/AppointmentDetailViewModel.kt` and their tests): after a 5xx other than `CODE_UNAVAILABLE` or `OPERATION_IN_PROGRESS`, the next press sends the same idempotency key, so a write the server did but whose answer was lost is replayed instead of meeting its own booking as "slot taken" or its own version as a conflict. The confirm window stays open and nothing is read again, exactly as after a dropped connection (`answerMayBeLost`, the rule `ConfirmedWrite` follows since PR #72). A refusal still makes a new key.
+  - A kept key never carries another body: self-booking renews it when another time is chosen; move and cancel remember the body the key went with and renew it when a re-read brought another version.
+- #71, Windows (`renderer/app/failure.ts`, `useSubmit.ts`, `auth/support.ts`): `useSubmit` reuses the key for the same body after the same answers, through one exported `answerMayBeLost`, which `useIdempotentCall` (sign-in) now uses too.
+- Plan 38 deferred minor, assigned to #71 (`renderer/members/useConflictBlock.ts`, new; `ActivityDialog.tsx`, `MembershipExpiryDialog.tsx`, `ClientNumberDialog.tsx`, `RegisterMemberDialog.tsx`): after a `VERSION_CONFLICT`, while the member still has the version that conflicted, a press reads the member again instead of sending; once a read brings the new version the press sends it.
+- #75 (`renderer/calendar/calendar.css`): toolbar labels, buttons and type chips never break inside a word; the groups wrap as whole units and the type-chip row wraps its chips inside it. Cause: the base reset's `min-width: 0` on every element let flex items shrink below their longest word, and the inherited `overflow-wrap: break-word` then split it.
+- #70 (`apps/desktop/test/setup/temporalNow.ts`, new; `vitest.config.ts`; `tsconfig.node.json`; `test/main/temporalNow.test.ts`, new; `test/renderer/requests.test.tsx`): every desktop test project derives `Temporal.Now` from `Date.now()`, so `vi.setSystemTime` pins it. The `requests.test.tsx` fixtures were built at import time from the real clock, which caused the 00:00-01:00 failure; they now count back from the pinned time.
+
+**Decisions and their source/status:** no new decision. Claude's rulings, not user-confirmed:
+- After a conflict, a press on a blocked member dialog reads the member again rather than doing nothing (a disabled button would leave only Cancel after a failed read; D237).
+- No layout test is committed for #75: the e2e harness reaches only the sign-in screen.
+- Known cost (as `IdempotentCall` already accepts): after a 5xx whose transaction rolled back, a same-key retry within the server's 30 s lease answers `OPERATION_IN_PROGRESS` until the lease ends.
+
+**Verification commands and observed results (controller's own runs on the final tree):**
+- `bash scripts/android-gate.sh`: "android: 1676 tests passed", drift, kotlin models, strings and calendar vectors ok.
+- `pnpm typecheck` (root): ok.
+- `pnpm --filter @omni/desktop test`: "Test Files 67 passed (67)", "Tests 805 passed (805)".
+- `pnpm --filter @omni/desktop test:e2e`: "5 passed".
+- Each new key and dialog test was seen failing first (workers' reports); the old Android test "an answer from the server makes the next try a new booking with a new key" was rewritten for the new rule.
+- #75 in the app (local stack, API with `VERIFY_MODE=dev`, the synthetic walk37 manager, Playwright `_electron`): at 1280x800 and 1024x768, English and Hebrew, week and day view, no toolbar element renders on more than one line and the page does not scroll sideways. A static harness with the built CSS and six long type chips showed the same at 1024, 1280 and 1920 px, LTR and RTL. Claude looked at the screenshots.
+- Codex review: one Important finding, confirmed in the code and fixed (a re-read after a lost answer could send a newer `expected_version` under the kept key from the move screen; `MoveViewModelTest` "a newer version read while the window stays open is sent under a new key", red first).
+
+**Local state changed (synthetic):** the worker set `walk37-manager@example.invalid`'s local password through the auth admin API and toggled its language back to English; repeated sign-ins hit the local code limiter for about an hour.
+
+**Open questions / follow-ups:**
+- The other Windows dialogs that read again on a conflict (add package, extend expiry, free workout, link partner, reassign, unlink, standing series, consultant) can still resend an old version before the re-read lands; the server refuses it and nothing is written.
+- The base reset's `min-width: 0` also applies to the other Windows toolbars (Members, desk, Sales, Requests, Staff, Branch); most use `flex-wrap: wrap`, but none was checked at 1024 px.
+
+**Next action:** merge this PR. Then the next plan.
+
+**Commit or PR / uncommitted work:** `fix/bug-batch-71-75-70`, PR with auto-merge.
