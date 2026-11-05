@@ -196,8 +196,8 @@ class ConfirmedWriteTest {
         failWith = null
         w.submit()
         settle()
-        assertEquals(listOf("v1", "v2"), sent.map { it.first })
-        assertNotEquals(sent[0].second, sent[1].second)
+        // The 5xx holds k0 and mints nothing; the edit mints k1 (the old code minted one on the 5xx too and sent k2).
+        assertEquals(listOf("v1" to "k0", "v2" to "k1"), sent)
     }
 
     @Test fun `changed inputs renew the key`() {
