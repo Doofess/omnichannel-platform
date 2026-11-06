@@ -1,6 +1,6 @@
 # WhatsApp verification codes: owner setup guide (D200)
 
-**Status as of 2026-11-06: the owner has created a Meta developer account (user, 2026-11-06).** The business keeps two numbers apart: the branch phone that staff use to text members in the WhatsApp app, and a separate number only for the Cloud API, which becomes the sender of the codes (section 1, step 3). The rest of section 1 onward is still to do. **Status as of 2026-10-23: nothing has been created at Meta.** There is no business portfolio, WhatsApp Business Account, app, phone number, token or template yet, and nothing has been paid for. The API code that will send the codes is built and tested with a mocked Meta response only; no message has ever been sent. This guide lists what you, as the business owner (D118, D199), create and fill in. Do not send test messages until the template is approved and the values are in 1Password.
+**Status as of 2026-11-06: the owner has created a Meta developer account (user, 2026-11-06).** The business keeps two numbers apart: the branch phone that staff use to text members in the WhatsApp app, and a separate number only for the Cloud API, which becomes the sender of the codes (section 1, step 3). The rest of section 1 onward is still to do. On 2026-11-06 Meta's free **test number** ("Try it out" on the app's API Setup page) was set up: its temporary token, its phone number ID and a verified recipient (the owner's phone) are in 1Password, and one `hello_world` sent through Graph `v26.0` from this repository's PC was accepted (HTTP 200) after the recipient was on the allowed list. Our authentication template cannot be made there yet (see "Test number" below). **Status as of 2026-10-23: nothing has been created at Meta.** There is no business portfolio, WhatsApp Business Account, app, phone number, token or template yet, and nothing has been paid for. The API code that will send the codes is built and tested with a mocked Meta response only; no message has ever been sent. This guide lists what you, as the business owner (D118, D199), create and fill in. Do not send test messages until the template is approved and the values are in 1Password.
 
 Facts about Meta's rules are in [PHONE_VERIFICATION_OPTIONS.md](PHONE_VERIFICATION_OPTIONS.md) section 3, each with its source link. Items marked UNVERIFIED there are still unconfirmed (for example whether business verification is required before the first authentication template send, and how long Meta takes). Recheck Meta's pages when you reach each step.
 
@@ -20,6 +20,12 @@ Facts about Meta's rules are in [PHONE_VERIFICATION_OPTIONS.md](PHONE_VERIFICATI
 5. A **system user** in the portfolio, assigned to the app and the WhatsApp Business Account, with a **permanent access token** that has the `whatsapp_business_messaging` permission. A temporary token from the app dashboard expires within a day and is only for looking around.
 
 Business verification is one route to a higher sending limit (below); whether Meta requires it before you can send authentication templates is UNVERIFIED.
+
+### Test number (Meta's "Try it out")
+
+- Meta's free test sender can message only phone numbers on its allowed list (at most 5). A number not on it gets error **131030** "Recipient phone number not in allowed list"; add and confirm the number in the API Setup page's Recipient section first.
+- The WhatsApp Business Account Meta creates for the test number holds only Meta's sample templates (`hello_world` and the "Jasper's Market" demos). Creating `gymbro_verify_code` there through the API failed on 2026-11-06 with error **10** "This WhatsApp business account does not have permission to create message template", for `he` and `en`. The real template therefore waits for the dedicated number under the business's own WhatsApp Business Account (Step 2, Production setup, with a payment method).
+- The temporary token from "Generate token" expires within about a day. Graph `v26.0`, the API's default, exists (checked against an invalid version on 2026-11-06).
 
 ## 2. Create the authentication template
 
@@ -46,11 +52,11 @@ Authentication templates have fixed preset text; you cannot add URLs, media or e
 
 Everything lives in the **Projects** vault (D199). Never paste a value into chat, a file in Git or an `.env` file.
 
-**Item `GymBro - WhatsApp`** (created for you with empty fields). Fill in these three in the 1Password app:
+**Item `GymBro - WhatsApp`**, an API Credential item the owner created on 2026-11-06 (the empty secure note of 2026-10-23 is archived). The access token is the item's built-in **`credential`** field, which `apps/api/.env.op` references; the other values are fields with these labels. `WHATSAPP_TEST_TO` holds the verified test recipient (E.164) for one-off test sends only; the API never reads it.
 
 | Field | Where the value comes from |
 |---|---|
-| `WHATSAPP_ACCESS_TOKEN` | The system user's permanent token from section 1 |
+| `credential` (the access token) | The system user's permanent token from section 1 (for now the test number's temporary token) |
 | `WHATSAPP_PHONE_NUMBER_ID` | The numeric **Phone number ID** of the sender (WhatsApp, API setup page). Not the phone number itself |
 | `WHATSAPP_TEMPLATE_NAME` | The approved template name from section 2 |
 
@@ -64,7 +70,7 @@ Staging stays at `VERIFY_MODE=disabled` until the template is approved and the t
 |---|---|
 | `VERIFY_MODE` | change `disabled` to `whatsapp` last, after the rest are set |
 | `VERIFY_CODE_KEY` | 1Password `GymBro staging - API keys`, field `VERIFY_CODE_KEY` |
-| `WHATSAPP_ACCESS_TOKEN` | 1Password `GymBro - WhatsApp`, same field |
+| `WHATSAPP_ACCESS_TOKEN` | 1Password `GymBro - WhatsApp`, field `credential` |
 | `WHATSAPP_PHONE_NUMBER_ID` | 1Password `GymBro - WhatsApp`, same field |
 | `WHATSAPP_TEMPLATE_NAME` | 1Password `GymBro - WhatsApp`, same field |
 | `WHATSAPP_GRAPH_VERSION` | optional; defaults to `v26.0` |
