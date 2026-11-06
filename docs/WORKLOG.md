@@ -2718,3 +2718,19 @@ Purpose: the final whole-branch review of desktop plan 3 and one fix pass.
 **Next action:** wait for Meta's business verification; then Meta Step 2 with the dedicated number (payment method, `gymbro_verify_code` in `he` and `en`, system user token), and one real code send only on the user's go-ahead.
 
 **Commit or PR / uncommitted work:** `docs/business-website`, PR with auto-merge.
+
+## 2026-11-07 — Claude — staging brought up to date
+
+**Changed files:** `.vercelignore` (leaves out `apps/android`, `apps/desktop`, `.agents`, `.codex`, `.claude`), `docs/INFRASTRUCTURE.md` (staging row, deploy note, November 7 update), `docs/STATUS.md`, `docs/WORKLOG.md`.
+
+**Decisions:** none new. The user chose "Restore staging" for the wait on Meta's business verification; the Supabase project `gymbro-staging` was already `ACTIVE_HEALTHY`. I had offered the #85 live checks with it; they cannot run yet (below).
+
+**What happened:** `supabase db push --dry-run` listed the 47 migrations after `20261024000400` (none creates or alters a role; one inserts the private `media` bucket), then `supabase db push --linked --yes` applied them all. The first `vercel deploy --prod` failed: the upload included `apps/android` (about 7,700 files with build output) and hit Vercel Free's limit of 5000 uploaded files a day ("api-upload-free"). A frozen `pnpm install --lockfile-only` without `apps/desktop` and `apps/android` passes, so both now stay out of the upload, and `vercel deploy --prod --yes --archive=tgz` succeeded.
+
+**Verification:** `supabase migration list --linked`: 98 migrations, 0 mismatched, last `20261106000100`. Staging API (`dpl_56hKBhFm3aewzCMSh2G3ZUiTQYbS`, `c3e56ab`, aliased to https://gymbro-api-staging.vercel.app): `GET /api/v1/auth/configuration` 200; `GET /api/v1/me` 401 `UNAUTHENTICATED`; `GET /api/v1/public/branches` 200 with `data: []`; `GET /api/v1/public/branches/<random uuid>` 404. No function log records in the 30 minutes after the deploy. Rollback target: `dpl_ANUeXqfTsmjx1Sb2FxbbJ1eLvDA1` (October 24, `eb78119`).
+
+**Open questions / follow-ups:** the #85 live checks (sign-out before install with a real session, the update icon in Hebrew RTL) need a signed-in desktop session, and desktop sign-in asks for a WhatsApp code every time; staging keeps `VERIFY_MODE=disabled` until `gymbro_verify_code` exists on the business's own WhatsApp Business Account (Meta Step 2, after business verification). Staging has no organization, branch or staff, and nothing outside the tests creates them: a bootstrap tool (organization, Landmark TLV branch with its hours, staff numbering, the first manager) needs its own short plan; the production launch needs it too. `PILOT_BRANCH_ID` in "GymBro staging - API keys" stays a placeholder until then.
+
+**Next action:** offer the bootstrap plan to the user; after Meta's business verification, Meta Step 2, then `VERIFY_MODE=whatsapp` on staging and the #85 checks.
+
+**Commit or PR / uncommitted work:** `fix/vercelignore-apps`, PR with auto-merge.
