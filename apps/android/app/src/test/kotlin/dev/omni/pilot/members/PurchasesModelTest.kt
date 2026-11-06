@@ -6,6 +6,7 @@ import dev.omni.pilot.sales.SalesFixtures.PURCHASES
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -91,14 +92,13 @@ class PurchasesModelTest {
             awaitUntil { MemberChanges.subscribers.value > 0 }
             MemberChanges.changed("m2")
             MemberChanges.changed("m1")
-            awaitUntil { fake.requestsTo("GET", PURCHASES).size == 2 }
-            // The second event for m1 is a marker: it is read after the first, so a read for m2 could no longer be on its way.
-            MemberChanges.changed("m1")
-            awaitUntil { fake.requestsTo("GET", PURCHASES).size >= 3 }
+            awaitUntil { fake.requestsTo("GET", PURCHASES).size >= 2 }
+            // A read for the other member's event would be one more, on its way or already in: give it time to show.
+            delay(300)
         } finally {
             job.cancel()
         }
-        assertEquals(3, fake.requestsTo("GET", PURCHASES).size)
+        assertEquals(2, fake.requestsTo("GET", PURCHASES).size)
     }
 
     @Test fun `a change announced while the page was not listening is read on the next load`() = runBlocking {

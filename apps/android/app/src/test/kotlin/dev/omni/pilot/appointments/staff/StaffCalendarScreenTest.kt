@@ -18,6 +18,7 @@ import dev.omni.pilot.shell.Prefs
 import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.ui.Feedback
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -109,6 +110,22 @@ class StaffCalendarScreenTest {
         assertEquals(monday, b.day)
         assertEquals("s1", b.provider)
         assertEquals(null, b.start)
+    }
+
+    @Test fun `the plus button stays above a success note`() {
+        show(ActingRole.manager, listOf(providerJson("s1", "trainer")), listOf(typeJson("t1", "trainer_session")), mutableListOf())
+        rule.waitUntil(5_000) { exists("add-booking") }
+        rule.waitForIdle()
+        val rest = rule.onNodeWithTag("add-booking").fetchSemanticsNode().boundsInRoot.bottom
+        try {
+            // The note is drawn over the bottom of the page and reports its height; the button clears it.
+            rule.runOnUiThread { Feedback.setHeight(120) }
+            rule.waitForIdle()
+            val raised = rule.onNodeWithTag("add-booking").fetchSemanticsNode().boundsInRoot.bottom
+            assertEquals(120f, rest - raised, 1f)
+        } finally {
+            rule.runOnUiThread { Feedback.setHeight(0) }
+        }
     }
 
     @Test fun `the plus button is hidden for a receptionist without consultant meetings`() {

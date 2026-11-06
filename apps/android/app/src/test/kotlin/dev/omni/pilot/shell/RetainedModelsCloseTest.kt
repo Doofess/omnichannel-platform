@@ -59,4 +59,27 @@ class RetainedModelsCloseTest {
         assertEquals(1, gone.closed)
         assertEquals(0, kept.closed)
     }
+
+    @Test fun `a key held by two entries is released with the last one, not the first`() {
+        val s = services()
+        val a = s.hold("Home:members:trainer") { Owned() }
+        val again = s.hold("Home:members:trainer") { Owned() }
+        assertEquals(a, again)
+        s.releaseHeld(listOf("Home:members:trainer"))
+        assertEquals(0, a.closed)
+        assertEquals(setOf("Home:members:trainer"), s.retainedKeys())
+        s.releaseHeld(listOf("Home:members:trainer"))
+        assertEquals(1, a.closed)
+        assertEquals(emptySet<String>(), s.retainedKeys())
+    }
+
+    @Test fun `an entry cleared after a role switch released its key does not drop the model built since`() {
+        val s = services()
+        s.hold("Home:members:trainer") { Owned() }
+        s.release(listOf("Home:members:trainer"))
+        val rebuilt = s.retained("Home:members:trainer") { Owned() }
+        s.releaseHeld(listOf("Home:members:trainer"))
+        assertEquals(0, rebuilt.closed)
+        assertEquals(setOf("Home:members:trainer"), s.retainedKeys())
+    }
 }

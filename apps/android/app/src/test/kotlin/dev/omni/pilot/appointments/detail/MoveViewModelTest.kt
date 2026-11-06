@@ -236,6 +236,24 @@ class MoveViewModelTest {
         assertEquals(mon9, vm.state.value.chosen?.starts_at)
     }
 
+    @Test fun `a press that had to read the appointment again only reads, the next one sends`() = runBlocking {
+        fake.on("GET", PATH, Answer.ok(appt(version = 3)), Answer.NetworkFailure, Answer.ok(appt(version = 4)))
+        fake.on("GET", availability, Answer.ok(MemberFixtures.availability(listOf(start(mon9), start(mon10)))))
+        fake.on("POST", move, Answer.problem(409, "VERSION_CONFLICT"), Answer.ok(appt(version = 5)))
+        val vm = ready(vm())
+        vm.confirm()
+        // The reload failed. This press reads again, shows the new version and sends nothing.
+        vm.confirm()
+        assertEquals(1, fake.requestsTo("POST", move).size)
+        assertEquals(4, vm.state.value.appt?.version)
+        assertFalse(vm.state.value.busy)
+        // The next press sends it.
+        vm.confirm()
+        val posts = fake.requestsTo("POST", move)
+        assertEquals(2, posts.size)
+        assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)
+    }
+
     @Test fun `overlap asks and resends with the token`() = runBlocking {
         program()
         fake.on("POST", move, Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", overlapExtra), Answer.ok(appt(version = 4)))

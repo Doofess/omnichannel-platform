@@ -2,6 +2,7 @@ package dev.omni.pilot.members
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -66,6 +67,16 @@ class SeriesFormScreenTest {
         rule.waitUntil(5_000) { !exists("time-dialog") }
         rule.onNodeWithTag("slot-0-time").assertTextContains("19:00")
         assertEquals("19:00", vm.state.value.rows[0].time)
+    }
+
+    @Test fun `a length stepper at its end is shown and marked disabled`() {
+        val vm = show()
+        rule.onNodeWithTag("slot-0-minus").performScrollTo().assertIsEnabled()
+        rule.runOnUiThread { vm.stepMinutes(0, -Standing.MAX_MINUTES) }
+        rule.onNodeWithTag("slot-0-minus").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithTag("slot-0-plus").assertIsEnabled()
+        rule.runOnUiThread { vm.stepMinutes(0, 2 * Standing.MAX_MINUTES) }
+        rule.onNodeWithTag("slot-0-plus").performScrollTo().assertIsNotEnabled()
     }
 
     @Test fun `no access reads in the member's form`() {

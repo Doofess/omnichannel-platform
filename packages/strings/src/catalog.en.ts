@@ -302,6 +302,7 @@ export const en = {
   'handoff.choose': 'Choose a trainer.',
   'handoff.none': 'There are no other trainers to choose.',
   'handoff.confirm': 'Confirm the hand-off',
+  'handoff.overlapConfirm': 'Hand off anyway',
   'handoff.summary': 'Hand off {type} for {name} to {trainer}. New time: {day} at {time}',
   'handoff.notify': 'Both trainers are notified of the hand-off.',
   'duration.action': 'Change duration',

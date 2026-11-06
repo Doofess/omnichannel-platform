@@ -195,9 +195,33 @@ class AppServices(
     @Synchronized
     fun <T : Any> retained(key: String, make: () -> T): T = retained.getOrPut(key, make) as T
 
+    /** How many back stack entries hold each key taken with [hold]. */
+    private val holders = mutableMapOf<String, Int>()
+
+    /** [retained] for a back stack entry: the entry counts as one holder of [key], so the first to leave does not drop it. */
+    @Synchronized
+    fun <T : Any> hold(key: String, make: () -> T): T {
+        holders[key] = (holders[key] ?: 0) + 1
+        return retained(key, make)
+    }
+
+    /**
+     * One entry holding [keys] was popped for good: a model goes with its last holder. A key already released by force
+     * (a role switch) is skipped, so a model built since under the same key stays.
+     */
+    @Synchronized
+    fun releaseHeld(keys: Collection<String>) {
+        val last = keys.filter { key ->
+            val n = holders[key] ?: return@filter false
+            if (n > 1) { holders[key] = n - 1; false } else { holders.remove(key); true }
+        }
+        release(last)
+    }
+
     /** Drops the models under [keys]: the back stack entry that owned them was popped for good. */
     @Synchronized
     fun release(keys: Collection<String>) {
+        keys.forEach { holders.remove(it) }
         // A model that owns temp files (the card editor) is closed with its entry.
         keys.mapNotNull { retained.remove(it) }.forEach { (it as? AutoCloseable)?.close() }
     }
@@ -213,6 +237,7 @@ class AppServices(
     @Synchronized
     fun retainOnly(vararg keep: String) {
         val gone = retained.keys.filterNot { key -> keep.any { key == it || key.startsWith("$it:") } }
+        gone.forEach { holders.remove(it) }
         gone.mapNotNull { retained.remove(it) }.forEach { (it as? AutoCloseable)?.close() }
     }
 }

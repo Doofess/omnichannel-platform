@@ -350,6 +350,7 @@ export const he: Record<StringKey, HeEntry> = {
   'handoff.choose': 'ניתן לבחור מאמן.',
   'handoff.none': 'אין מאמנים אחרים לבחירה.',
   'handoff.confirm': 'אישור ההעברה למאמן',
+  'handoff.overlapConfirm': 'העברה בכל זאת',
   'handoff.summary': 'העברת {type} של {name} אל {trainer}. מועד חדש: {day} ב-{time}',
   'handoff.notify': 'שני המאמנים יקבלו הודעה על ההעברה.',
   'duration.action': 'שינוי משך',
