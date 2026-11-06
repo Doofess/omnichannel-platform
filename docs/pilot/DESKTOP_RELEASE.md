@@ -1,0 +1,36 @@
+# Desktop release runbook (staging)
+
+Releases of the Windows staff app (D359-D365) are built on the operator's own PC and published to the public repository `Doofess/gymbro-desktop-releases`. No GitHub Actions workflow builds them.
+
+## Before the first release
+
+- 1Password is signed in (`op whoami`) and `gh` is signed in (`gh auth status`).
+- The repository `Doofess/gymbro-desktop-releases` exists (created once, Task 6 of the installer plan).
+- The staging Supabase project `gymbro-staging` is paused (Free plan). Restore it from the Supabase dashboard before testing sign-in on a release.
+- The 1Password field `PILOT_BRANCH_ID` (item "GymBro staging - API keys") holds a placeholder until the staging catch-up seeds the branch; test releases show no branch screens until then. Updates do not need it.
+
+## Publishing
+
+```
+node scripts/desktop-release.mjs --version X.Y.Z [--dry-run]
+```
+
+The script refuses a dirty tree, a HEAD that is on no remote branch, and a version that is not newer than the latest release. Staging releases may come from any pushed branch; the release notes name the commit and branch. The version is not committed: it is passed to the build and recorded in the tag `desktop-vX.Y.Z` and the release `vX.Y.Z`. `--dry-run` builds and checks the files but uploads and tags nothing.
+
+It uploads the installer, its `.blockmap` and `latest.yml`. GitHub stores asset names with dots instead of spaces, so the script uploads copies with the dotted names that `latest.yml` lists.
+
+## Installing
+
+Staff download the `.exe` from the releases page and run it. The build is unsigned (D359), so SmartScreen shows "Windows protected your PC": choose "More info", then "Run anyway". It installs per user, with no administrator rights. Installed apps then update themselves (icon in the title bar, or automatically at next start).
+
+## Forcing an update
+
+After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel to that version. Older apps then show "Update required" (D364). Clear the variable to lift it.
+
+## Rollback
+
+Publish a higher version built from the older commit. Never delete a release: PCs may have half downloaded it.
+
+## When signing is ready (W1 closed)
+
+Set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_SIGN_ENDPOINT`, `AZURE_SIGN_ACCOUNT`, `AZURE_SIGN_PROFILE` in the shell (from 1Password) and add `--sign`. Until then `--sign` refuses with "signing is not set up yet (D359)". The signing path is untested; try it with a dry run first.

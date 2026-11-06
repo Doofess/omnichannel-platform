@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1727,
-      "sha256": "fa2abc1175d4504ec8795784df645244be7d7da03b877376bc0e71aaee2c8871"
+      "bytes": 1903,
+      "sha256": "e3b771e2e6486158bd73539431fa77b5b2a85e18c8ab0a8a042bf8623453ae83"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -3117,6 +3117,11 @@
       "path": "docs/superpowers/plans/2026-11-06-desktop-installer.md",
       "bytes": 31623,
       "sha256": "af01e29d7d39184db772f1ba2db0a4ce0c7488ca1bd76dc3f14f73dc66da7e67"
+    },
+    {
+      "path": "docs/pilot/DESKTOP_RELEASE.md",
+      "bytes": 2511,
+      "sha256": "b8f6dcbe5cb076c0db4d8a7515311e82cc4b06eb962f25177135a207a1b9eb27"
     }
   ]
 }

@@ -9,7 +9,7 @@
   "scripts": {
     "test": "vitest run --project domain",
     "worker": "pnpm --filter @omni/api exec tsx src/worker/main.ts",
-    "test:hooks": "node --test .claude/hooks/test/ scripts/observances/ scripts/openapi/",
+    "test:hooks": "node --test .claude/hooks/test/ scripts/observances/ scripts/openapi/ scripts/desktop-release/",
     "test:db": "vitest run --project db",
     "test:api": "vitest run --project api",
     "typecheck": "tsc -p packages/booking-domain/tsconfig.json && tsc -p tests/integration/tsconfig.json && tsc -p apps/api/tsconfig.json && tsc -p packages/api-contract/tsconfig.json && tsc -p packages/api-client/tsconfig.json && npx tsc -p packages/strings/tsconfig.json && tsc -p packages/client-core/tsconfig.json && tsc -p apps/desktop/tsconfig.node.json && tsc -p apps/desktop/tsconfig.web.json && tsc -p apps/desktop/tsconfig.e2e.json && tsc -p packages/member-import/tsconfig.json",
