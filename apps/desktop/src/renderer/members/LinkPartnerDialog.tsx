@@ -76,12 +76,27 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
     return r;
   });
 
+  // Reads the member (the page) and the partner again, for a press while blocked and for Try again.
+  const readAgain = (partnerId: string) => {
+    onConflict();
+    void refreshPartner(partnerId);
+  };
+  const readFailureBanner = readFailure ? (
+    <Banner tone="danger">
+      {failureText(readFailure)}{' '}
+      {picked ? (
+        <Button variant="quiet" onClick={() => readAgain(picked.id)}>
+          {t('common.retry')}
+        </Button>
+      ) : null}
+    </Banner>
+  ) : null;
+
   const send = async () => {
     if (!picked) return;
     // The reads the conflict asked for have not supplied a newer version: read again instead of sending the old ones.
     if (blocked) {
-      onConflict();
-      void refreshPartner(picked.id);
+      readAgain(picked.id);
       return;
     }
     const r = await submit({ member_ids: [member.id, picked.id], expected_member_versions: [member.version, picked.version] });
@@ -100,7 +115,7 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
         body={
           <>
             {t('partner.summary', { a: member.display_name, b: picked.display_name })}
-            {readFailure ? <Banner tone="danger">{failureText(readFailure)}</Banner> : null}
+            {readFailureBanner}
           </>
         }
         confirmLabel={t('partner.confirm')}
@@ -132,7 +147,7 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
       }
     >
       <p className="appt-lead">{member.display_name}</p>
-      {readFailure ? <Banner tone="danger">{failureText(readFailure)}</Banner> : null}
+      {readFailureBanner}
       {trainerId ? (
         <>
           <p className="appt-lead">{t('partner.choose')}</p>

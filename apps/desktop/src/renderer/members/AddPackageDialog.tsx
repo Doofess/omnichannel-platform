@@ -148,11 +148,24 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
     return r;
   });
 
+  // Reads the member (the page) and the named partner again, for a press while blocked and for Try again.
+  const readAgain = () => {
+    onConflict();
+    if (needsPartner && partner) void refreshPartner(partner.id);
+  };
+  const readFailureBanner = readFailure ? (
+    <Banner tone="danger">
+      {failureText(readFailure)}{' '}
+      <Button variant="quiet" onClick={readAgain}>
+        {t('common.retry')}
+      </Button>
+    </Banner>
+  ) : null;
+
   const confirm = async () => {
     // The reads the conflict asked for have not supplied a newer version: read again instead of sending the old ones.
     if (blocked) {
-      onConflict();
-      if (needsPartner && partner) void refreshPartner(partner.id);
+      readAgain();
       return;
     }
     const n = /^\d{1,4}$/.test(count.trim()) ? Number(count.trim()) : 0;
@@ -201,7 +214,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
         body={
           <>
             {t('partner.summary', { a: member.display_name, b: partner.display_name })}
-            {readFailure ? <Banner tone="danger">{failureText(readFailure)}</Banner> : null}
+            {readFailureBanner}
           </>
         }
         confirmLabel={t('partner.confirm')}
@@ -236,7 +249,7 @@ function AddPackageForm({ branchId, role, member, kind: initialKind, mayCouples 
       <div className="book-form" ref={form}>
         {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
         {priceFailure ? <Banner tone="danger">{failureText(priceFailure)}</Banner> : null}
-        {readFailure ? <Banner tone="danger">{failureText(readFailure)}</Banner> : null}
+        {readFailureBanner}
         {canCouples ? (
           <div>
             <p className="appt-lead">{t('packages.kindLabel')}</p>
