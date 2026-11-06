@@ -12,3 +12,10 @@ tests
 deploy
 .github
 FILE_MANIFEST.json
+# The phone and desktop apps are not part of the API build (pnpm installs without them); Android build output alone
+# is thousands of files, over the Free plan's 5000-uploads-a-day limit.
+apps/android
+apps/desktop
+.agents
+.codex
+.claude
