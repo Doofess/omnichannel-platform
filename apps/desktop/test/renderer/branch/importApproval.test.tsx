@@ -235,7 +235,7 @@ describe('import approval list stays current', () => {
     const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: old })] });
     await flush();
     expect(host.textContent).not.toContain('הייבוא אושר.');
-    expect(host.textContent).toContain('הייבוא השתנה. צריך לבדוק אותו שוב.');
+    expect(host.textContent).toContain('תוקף האישור פג. צריך לבדוק את הייבוא שוב.');
     expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
     cleanup();
     const fresh = new Date(Date.now() - 6 * 24 * 3600 * 1000).toISOString();
@@ -274,7 +274,7 @@ describe('import approval list stays current', () => {
       expect(host.textContent).toContain('הייבוא אושר.');
       await act(async () => void (await vi.advanceTimersByTimeAsync(2 * 60 * 1000)));
       expect(host.textContent).not.toContain('הייבוא אושר.');
-      expect(host.textContent).toContain('הייבוא השתנה. צריך לבדוק אותו שוב.');
+      expect(host.textContent).toContain('תוקף האישור פג. צריך לבדוק את הייבוא שוב.');
       expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
     } finally {
       vi.useRealTimers();

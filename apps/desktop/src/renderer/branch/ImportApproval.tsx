@@ -181,7 +181,7 @@ function BatchPanel({
         </dd>
       </dl>
       <p className="appt-note">{t('importApproval.codeHint')}</p>
-      {noticed || expired ? <Banner tone="danger">{t('importApproval.changed')}</Banner> : null}
+      {expired ? <Banner tone="danger">{t('importApproval.expired')}</Banner> : noticed ? <Banner tone="danger">{t('importApproval.changed')}</Banner> : null}
       {approved ? (
         <Banner tone="success">{t('importApproval.approved')}</Banner>
       ) : expired ? null : (
