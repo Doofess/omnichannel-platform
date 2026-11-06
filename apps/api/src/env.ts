@@ -39,7 +39,11 @@ const EnvSchema = z
     // unless VERIFY_MODE=disabled.
     SUPABASE_SECRET_KEY: z.string().optional(),
     // Minimum Windows app version (D364): a desktop request below it, sent in x-desktop-version, answers 426 CLIENT_UPDATE_REQUIRED.
-    DESKTOP_MIN_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
+    // An empty value (a cleared Vercel variable) means no minimum, never a start-up failure.
+    DESKTOP_MIN_VERSION: z.preprocess(
+      (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+      z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
+    ),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

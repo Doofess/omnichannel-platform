@@ -113,4 +113,9 @@ describe('DESKTOP_MIN_VERSION', () => {
     expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', DESKTOP_MIN_VERSION: '0.2.0' }).DESKTOP_MIN_VERSION).toBe('0.2.0');
     expect(() => parseEnv({ ...BASE, VERIFY_MODE: 'fake', DESKTOP_MIN_VERSION: '0.2' })).toThrow(/DESKTOP_MIN_VERSION/);
   });
+
+  it('an_empty_value_counts_as_unset_so_the_api_still_starts', () => {
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', DESKTOP_MIN_VERSION: '' }).DESKTOP_MIN_VERSION).toBeUndefined();
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', DESKTOP_MIN_VERSION: '  ' }).DESKTOP_MIN_VERSION).toBeUndefined();
+  });
 });

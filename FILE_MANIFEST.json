@@ -130,8 +130,8 @@
     },
     {
       "path": "apps/api/src/env.ts",
-      "bytes": 4659,
-      "sha256": "87677a10255d2fc1163575946eae71a60424266e3bf1d7352d4786667210083b"
+      "bytes": 4853,
+      "sha256": "39c865e9fc94d5f2663d637c1003cbcbadc68f1863547c6810b7834db28e00d9"
     },
     {
       "path": "apps/api/src/http/body.ts",
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "apps/api/test/env.test.ts",
-      "bytes": 5509,
-      "sha256": "155c5e08a485e4de9e4a9fbe5c24b0c9a31771e64e322d3a87fce23073e58a95"
+      "bytes": 5823,
+      "sha256": "ffbf3301fd8222edb6da3b474e66b3d9d1df15bd348c77959084e4e417b2ace7"
     },
     {
       "path": "apps/api/test/standing-occurrence.test.ts",
