@@ -266,6 +266,14 @@ class SeriesFormViewModelTest {
         assertEquals(1, fake.requestsTo("PUT", put).size)
     }
 
+    @Test fun `a stopped series opens in the gone state`() = runBlocking {
+        program(MemberPageFixtures.json(), StandingFixtures.seriesJson(state = "stopped"))
+        val v = vm(seriesId = "sr1")
+        v.load()
+        assertNull(v.state.value.existing)
+        assertFalse(v.state.value.waiting)
+    }
+
     @Test fun `a conflict whose series is no longer listed shows it as gone`() = runBlocking {
         program(MemberPageFixtures.json(), StandingFixtures.seriesJson(version = 3))
         fake.on("GET", StandingFixtures.SERIES, StandingFixtures.list(StandingFixtures.seriesJson(version = 3)), StandingFixtures.list())

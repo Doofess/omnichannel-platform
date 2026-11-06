@@ -247,8 +247,10 @@ class MoveViewModelTest {
         assertEquals(1, fake.requestsTo("POST", move).size)
         assertEquals(4, vm.state.value.appt?.version)
         assertFalse(vm.state.value.busy)
-        // The next press sends it.
+        assertEquals("the person is told it changed", "VERSION_CONFLICT", vm.state.value.error)
+        // The next press sends it, and the note goes.
         vm.confirm()
+        assertNull(vm.state.value.error)
         val posts = fake.requestsTo("POST", move)
         assertEquals(2, posts.size)
         assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)

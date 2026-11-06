@@ -195,25 +195,26 @@ class AppServices(
     @Synchronized
     fun <T : Any> retained(key: String, make: () -> T): T = retained.getOrPut(key, make) as T
 
-    /** How many back stack entries hold each key taken with [hold]. */
-    private val holders = mutableMapOf<String, Int>()
+    /** The back stack entries (owners) that hold each key taken with [hold]. */
+    private val holders = mutableMapOf<String, MutableSet<Any>>()
 
-    /** [retained] for a back stack entry: the entry counts as one holder of [key], so the first to leave does not drop it. */
+    /**
+     * [retained] for a back stack entry: [owner] is registered as a holder of [key] every time, so an entry whose key was
+     * released by force (a role switch) and then asked again is a holder of the model it gets now.
+     */
     @Synchronized
-    fun <T : Any> hold(key: String, make: () -> T): T {
-        holders[key] = (holders[key] ?: 0) + 1
+    fun <T : Any> hold(owner: Any, key: String, make: () -> T): T {
+        holders.getOrPut(key) { mutableSetOf() }.add(owner)
         return retained(key, make)
     }
 
-    /**
-     * One entry holding [keys] was popped for good: a model goes with its last holder. A key already released by force
-     * (a role switch) is skipped, so a model built since under the same key stays.
-     */
+    /** [owner] was popped for good: each of [keys] goes with its last holder (and is closed if it is [AutoCloseable]). */
     @Synchronized
-    fun releaseHeld(keys: Collection<String>) {
+    fun releaseHeld(owner: Any, keys: Collection<String>) {
         val last = keys.filter { key ->
-            val n = holders[key] ?: return@filter false
-            if (n > 1) { holders[key] = n - 1; false } else { holders.remove(key); true }
+            val set = holders[key] ?: return@filter false
+            set.remove(owner)
+            if (set.isEmpty()) { holders.remove(key); true } else false
         }
         release(last)
     }

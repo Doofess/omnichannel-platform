@@ -150,7 +150,7 @@ class SeriesFormViewModel(
                 ?.provider_profiles?.firstOrNull { it.kind == ProviderProviderProfileKind.TRAINER && it.enabled }?.id
             allTypes = api.appointmentTypes(acting.branchId, role)
             val list = profileId?.let { api.standingSeries(acting.branchId, role, it) }.orEmpty()
-            val existing = seriesId?.let { id -> list.firstOrNull { it.id == id } }
+            val existing = seriesId?.let { id -> list.firstOrNull { it.id == id && it.state != StandingSeriesState.STOPPED } }
             _state.update { s ->
                 val rows = if (existing != null && !seeded) existing.slots.map { SlotRow(it.weekday, it.local_time, it.duration_minutes) } else s.rows
                 seeded = seeded || existing != null

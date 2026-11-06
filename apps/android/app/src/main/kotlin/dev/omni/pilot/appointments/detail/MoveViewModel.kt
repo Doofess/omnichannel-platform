@@ -387,7 +387,8 @@ class MoveViewModel(
                 if (!refreshAfterConflict()) {
                     _state.update { it.copy(error = it.loadError ?: K.COMMON_NETWORK_ERROR) }
                 } else {
-                    _state.update { it.copy(error = null) }
+                    // Nothing was sent: say the appointment changed, so the press does not look like it did nothing.
+                    _state.update { it.copy(error = VERSION_CONFLICT) }
                     closeIfNotAllowed()
                 }
                 return
