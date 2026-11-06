@@ -242,6 +242,10 @@ importers:
 
   apps/desktop:
     dependencies:
+      electron-updater:
+        specifier: 6.8.12
+        version: 6.8.12(supports-color@8.1.1)
+    devDependencies:
       '@omni/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -254,31 +258,15 @@ importers:
       '@omni/strings':
         specifier: workspace:*
         version: link:../../packages/strings
+      '@playwright/test':
+        specifier: 1.64.1
+        version: 1.64.1
       '@supabase/supabase-js':
         specifier: 2.118.0
         version: 2.118.0
       '@tanstack/react-query':
         specifier: 5.104.5
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
-      electron-updater:
-        specifier: 6.8.12
-        version: 6.8.12(supports-color@8.1.1)
-      leaflet:
-        specifier: 1.9.4
-        version: 1.9.4
-      pdfjs-dist:
-        specifier: 6.4.299
-        version: 6.4.299
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@playwright/test':
-        specifier: 1.64.1
-        version: 1.64.1
       '@types/leaflet':
         specifier: 1.9.22
         version: 1.9.22
@@ -306,6 +294,18 @@ importers:
       jsdom:
         specifier: 30.1.3
         version: 30.1.3(@noble/hashes@1.8.0)
+      leaflet:
+        specifier: 1.9.4
+        version: 1.9.4
+      pdfjs-dist:
+        specifier: 6.4.299
+        version: 6.4.299
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
