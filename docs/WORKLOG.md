@@ -2672,3 +2672,17 @@ Purpose: the final whole-branch review of desktop plan 3 and one fix pass.
 **Next action:** merge the PR; the user reviews the two Hebrew strings; Meta setup per WHATSAPP_SETUP (owner); restore staging, then the staging catch-up.
 
 **Commit or PR / uncommitted work:** `fix/issue-cleanup`, PR with auto-merge.
+
+## 2026-11-06 — Claude — issue clean-up Hebrew approved (D366)
+
+**Changed files:** `docs/DECISIONS.md` (D366), `docs/STATUS.md` (issue clean-up merged as PR #87, Hebrew approved), `docs/WORKLOG.md`.
+
+**Decisions:** D366, explicit user answer ("hebrew is approved"): `handoff.overlapConfirm` and `importApproval.expired` stay as written in PR #87.
+
+**Verification:** docs only; PR #87 merged with CI `check` passing (`653c1c9`).
+
+**Open questions / follow-ups:** the owner is setting up Meta's test number (API Setup: test sender, verified recipient, temporary token; authentication template `gymbro_verify_code` in he and en; the 1Password item `GymBro - WhatsApp` plus a `WHATSAPP_TEST_TO` field). Then one live send of a random code through `WhatsAppCodeSender` to that recipient, only on the user's go-ahead. #83 item 3 (grant lock), #83 `VALIDATE CONSTRAINT`, #85 live checks and #48 walkthrough gaps stay open.
+
+**Next action:** the user's go-ahead for the test send; restore staging for the catch-up.
+
+**Commit or PR / uncommitted work:** `docs/hebrew-d366`, PR with auto-merge.
