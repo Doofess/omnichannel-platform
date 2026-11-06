@@ -130,6 +130,28 @@ describe('update dialog', () => {
 });
 
 describe('start-up and required screens', () => {
+  it('no_icon_over_the_startup_or_required_screens', async () => {
+    const pending = status({ kind: 'available', version: '0.2.0' }, { startup: 'pending' });
+    const first = await mount(pending);
+    expect(icon(first.host)).toBeNull();
+    cleanup();
+    const second = await mount(status({ kind: 'available', version: '0.2.0' }, { required: true }));
+    expect(second.host.textContent).toContain('Update required');
+    expect(icon(second.host)).toBeNull();
+    cleanup();
+    const third = await mount(status({ kind: 'available', version: '0.2.0' }));
+    expect(icon(third.host)).not.toBeNull();
+  });
+
+  it('progress_is_not_nested_in_a_paragraph', async () => {
+    const { host, fake } = await mount(status({ kind: 'available', version: '0.2.0' }));
+    await click(icon(host));
+    await click(buttonByText(dialog(host)!, 'Update and restart'));
+    await act(async () => fake.push(status({ kind: 'downloading', version: '0.2.0', percent: 42 })));
+    expect(dialog(host)?.querySelector('progress')).not.toBeNull();
+    expect(dialog(host)?.querySelector('p div, p progress')).toBeNull();
+  });
+
   it('startup_pending_shows_the_updating_screen_not_sign_in', async () => {
     const pending = status({ kind: 'downloading', version: '0.2.0', percent: 10 }, { startup: 'pending' });
     const { host, fake } = await mount(pending);
