@@ -79,4 +79,23 @@ class AccountViewModelTest {
         val keys = env.fake.requestsTo("PATCH", patch).map { it.headers["idempotency-key"] }
         assertNotEquals(keys[0], keys[1])
     }
+
+    @Test fun `a second conflict on the automatic retry is remembered as refused`() = runBlocking {
+        val conflict = Answer.problem(409, "VERSION_CONFLICT", "\"current_version\":4")
+        env.fake.on("PATCH", patch, conflict, conflict, saved)
+        val v = vm()
+        // The server moved to 4 before the press; the retry at 4 is refused too.
+        version = 4
+        v.setLanguage(Lang.en)
+        assertEquals(listOf("3", "4"), sentVersions())
+        assertNotNull(v.state.value.error)
+        // The account still reads 4: nothing is sent again.
+        v.setLanguage(Lang.en)
+        assertEquals(listOf("3", "4"), sentVersions())
+        assertNotNull(v.state.value.error)
+        // A new version is sent.
+        version = 5
+        v.setLanguage(Lang.en)
+        assertEquals(listOf("3", "4", "5"), sentVersions())
+    }
 }

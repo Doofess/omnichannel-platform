@@ -189,7 +189,7 @@ private fun Windows(vm: MoveViewModel, state: MoveState, step: MoveStep, scope: 
                         )
                     }
                 }
-                OmniButton(str(K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("$tag-overlap-confirm"))
+                OmniButton(str(if (vm.mode == MoveMode.Handoff) K.HANDOFF_OVERLAP_CONFIRM else K.APPOINTMENTS_OVERLAP_CONFIRM), onClick = { scope.launch(start = CoroutineStart.UNDISPATCHED) { vm.confirmOverlap() } }, busy = state.busy, modifier = Modifier.testTag("$tag-overlap-confirm"))
             }
         }
     }

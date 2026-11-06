@@ -247,6 +247,35 @@ class SeriesFormViewModelTest {
         assertEquals(1, fake.requestsTo("PUT", put).size)
     }
 
+    @Test fun `a conflict on a series stopped elsewhere shows it as gone, not a generic read error`() = runBlocking {
+        program(MemberPageFixtures.json(), StandingFixtures.seriesJson(version = 3))
+        fake.on(
+            "GET", StandingFixtures.SERIES,
+            StandingFixtures.list(StandingFixtures.seriesJson(version = 3)),
+            StandingFixtures.list(StandingFixtures.seriesJson(version = 4, state = "stopped")),
+        )
+        val put = "${StandingFixtures.SERIES}/sr1"
+        fake.on("PUT", put, FakeAnswer.problem(409, "VERSION_CONFLICT"), StandingFixtures.written())
+        val v = vm(seriesId = "sr1")
+        v.load()
+        v.setTime(0, "21:00")
+        assertFalse(v.save())
+        // The screen reads "no longer available" from a missing series; nothing more is sent.
+        assertNull(v.state.value.existing)
+        assertFalse(v.save())
+        assertEquals(1, fake.requestsTo("PUT", put).size)
+    }
+
+    @Test fun `a conflict whose series is no longer listed shows it as gone`() = runBlocking {
+        program(MemberPageFixtures.json(), StandingFixtures.seriesJson(version = 3))
+        fake.on("GET", StandingFixtures.SERIES, StandingFixtures.list(StandingFixtures.seriesJson(version = 3)), StandingFixtures.list())
+        fake.on("PUT", "${StandingFixtures.SERIES}/sr1", FakeAnswer.problem(409, "VERSION_CONFLICT"), StandingFixtures.written())
+        val v = vm(seriesId = "sr1")
+        v.load()
+        assertFalse(v.save())
+        assertNull(v.state.value.existing)
+    }
+
     @Test fun `a retry after a dropped connection reuses the key, an edit makes a new one`() = runBlocking {
         program()
         fake.on("POST", StandingFixtures.SERIES, FakeAnswer.NetworkFailure, FakeAnswer.NetworkFailure, StandingFixtures.written())

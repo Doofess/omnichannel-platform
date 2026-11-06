@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
@@ -105,6 +106,24 @@ class HandoffScreenTest {
         val body = fake.requestsTo("POST", "$PATH/move").single().body
         assertTrue(body, """"provider_staff_id":"s2"""" in body)
         assertEquals(1, fake.requestsTo("POST", "$PATH/move").size)
+    }
+
+    @Test fun `the member overlap window offers a hand-off label, not the booking one`() {
+        program()
+        val extra = """"overlap_confirmation":"tok-1","conflicts":[{"appointment_id":"x1","starts_at":"2026-11-02T07:00:00Z","ends_at":"2026-11-02T08:00:00Z"}]"""
+        fake.on("POST", "$PATH/move", Answer.problem(409, "MEMBER_OVERLAP_CONFIRMATION_REQUIRED", extra), Answer.ok(appt(version = 4)))
+        rule.setOmni { MoveScreen(vm(), onDone = {}, onBack = {}) }
+        rule.waitUntil(5_000) { exists("trainer-s2") }
+        rule.onNodeWithTag("trainer-s2").performClick()
+        rule.waitUntil(5_000) { exists("time-$mon10") }
+        rule.onNodeWithTag("time-$mon10").performClick()
+        rule.onNodeWithTag("handoff-reason").performTextInput("covering a trip")
+        rule.onNodeWithTag("handoff-open").performClick()
+        rule.waitUntil(5_000) { exists("handoff-confirm") }
+        rule.onNodeWithTag("handoff-confirm").performClick()
+        rule.waitUntil(5_000) { exists("handoff-overlap-confirm") }
+        rule.onNodeWithTag("handoff-overlap-confirm").assertTextContains(hebrew(K.HANDOFF_OVERLAP_CONFIRM))
+        assertTrue(rule.onAllNodesWithText(hebrew(K.APPOINTMENTS_OVERLAP_CONFIRM)).fetchSemanticsNodes().isEmpty())
     }
 
     @Config(sdk = [35], qualifiers = "w400dp-h360dp")

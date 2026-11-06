@@ -70,7 +70,8 @@ class AppointmentColoursViewModel(private val api: ApiClient, private val scope:
             try {
                 // A pick while one is out waits its turn, so the last pick is the one the server ends on.
                 out.withLock {
-                    _state.update { it.copy(error = null) }
+                    // The banner of a failed read stays: its Retry is still on screen.
+                    _state.update { if (it.readFailed) it else it.copy(error = null) }
                     try {
                         api.setTypeColour(typeId, key)
                         load()

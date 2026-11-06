@@ -16,6 +16,7 @@ import dev.omni.pilot.api.model.ProviderProviderProfileKind
 import dev.omni.pilot.api.model.SeriesBookedFuture
 import dev.omni.pilot.api.model.SeriesWriteResult
 import dev.omni.pilot.api.model.StandingSeries
+import dev.omni.pilot.api.model.StandingSeriesState
 import dev.omni.pilot.api.model.StandingSlotBody
 import dev.omni.pilot.api.newIdempotencyKey
 import dev.omni.pilot.api.providers
@@ -265,7 +266,12 @@ class SeriesFormViewModel(
         try {
             val list = api.standingSeries(acting.branchId, role, profile)
             if (seriesId == null) return true
-            val existing = list.firstOrNull { it.id == seriesId } ?: return false
+            val existing = list.firstOrNull { it.id == seriesId && it.state != StandingSeriesState.STOPPED }
+            if (existing == null) {
+                // Stopped or removed elsewhere: the form says so (STANDING_GONE) instead of a generic read error.
+                _state.update { it.copy(existing = null) }
+                return false
+            }
             _state.update { s -> s.member?.let { derive(s.copy(existing = existing), it) } ?: s }
             return true
         } catch (e: CancellationException) {

@@ -1,6 +1,5 @@
 package dev.omni.pilot.members
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +43,7 @@ import dev.omni.pilot.ui.ButtonVariant
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
+import dev.omni.pilot.ui.BlockLeaving
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.theme.LocalOmniColors
 import kotlinx.coroutines.launch
@@ -70,7 +70,7 @@ fun SeriesFormScreen(vm: SeriesFormViewModel, onDone: () -> Unit, modifier: Modi
     val bannerAt = rememberFieldTarget()
     val scope = rememberCoroutineScope()
     // Leaving mid-save would drop the screen (and a fresh visit would send a second series with a new key).
-    BackHandler(enabled = s.busy) {}
+    BlockLeaving(s.busy)
     LaunchedEffect(vm) { vm.load() }
     // The first field in error, in the order it shows: the rows, then the reason.
     LaunchedEffect(s.focusTick) {

@@ -98,14 +98,17 @@ class AccountViewModel(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (attempt == 0 && e is ApiProblem && e.code == "VERSION_CONFLICT") {
-                        gate.refreshMe()
-                        val fresh = gate.state.value.me?.account_version
-                        // A conflict means the server holds another version: the same one back is a failed read.
-                        if (fresh != null && fresh != expected) {
-                            version = fresh
-                            continue
+                    if (e is ApiProblem && e.code == "VERSION_CONFLICT") {
+                        if (attempt == 0) {
+                            gate.refreshMe()
+                            val fresh = gate.state.value.me?.account_version
+                            // A conflict means the server holds another version: the same one back is a failed read.
+                            if (fresh != null && fresh != expected) {
+                                version = fresh
+                                continue
+                            }
                         }
+                        // The retry's own conflict counts too: the next press must read first.
                         refused = expected
                         refusedError = errorRef(e)
                     }

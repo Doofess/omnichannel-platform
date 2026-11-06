@@ -358,8 +358,10 @@ class HandoffViewModelTest {
         vm.confirm()
         assertEquals("the window stays", MoveStep.Summary, vm.state.value.confirm)
         vm.confirm()
-        // The second press read both again first (the trainers now answered) and then sent.
+        // The second press read both again (the trainers now answered) and sent nothing; the third sends.
         assertEquals(3, fake.requestsTo("GET", providers).size)
+        assertEquals(1, fake.requestsTo("POST", move).size)
+        vm.confirm()
         val posts = fake.requestsTo("POST", move)
         assertEquals(2, posts.size)
         assertTrue(posts[1].body, """"expected_version":4""" in posts[1].body)

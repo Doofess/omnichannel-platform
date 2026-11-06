@@ -99,6 +99,17 @@ class DurationModelTest {
         assertEquals(240, m.state.value.minutes)
     }
 
+    @Test fun `the steps do nothing once the window is over`() = runBlocking {
+        fake.on("PATCH", path, Answer.ok(appt(version = 4)))
+        val r = Run()
+        r.ready().press()
+        assertTrue(r.model.state.value.done)
+        val minutes = r.model.state.value.minutes
+        r.model.more()
+        r.model.less()
+        assertEquals(minutes, r.model.state.value.minutes)
+    }
+
     @Test fun `needs a reason and a changed length`() = runBlocking {
         val m = Run().model
         m.setReason("x")
