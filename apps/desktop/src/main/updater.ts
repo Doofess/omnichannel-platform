@@ -1,10 +1,15 @@
 import { compareVersions } from '@omni/api-contract';
 import type { BridgeResult, UpdateState, UpdateStatus } from '../shared/bridge';
 
+/** What a download needs of electron-updater's CancellationToken: `cancel()` aborts it (the promise then rejects). */
+export interface DownloadToken {
+  cancel(): void;
+}
+
 /** The slice of electron-updater's `autoUpdater` used here, so tests can fake it. */
 export interface UpdaterPort {
   checkForUpdates(): Promise<{ updateInfo: { version: string } } | null>;
-  downloadUpdate(): Promise<unknown>;
+  downloadUpdate(cancellationToken?: DownloadToken): Promise<unknown>;
   quitAndInstall(isSilent: boolean, isForceRunAfter: boolean): void;
   on(event: 'download-progress', cb: (p: { percent: number }) => void): void;
 }
@@ -18,9 +23,11 @@ export interface UpdateDeps {
   signOut: () => Promise<void>;
   /** Lets the next `before-quit` through, so the app really exits and the installer runs. */
   prepareQuit: () => void;
+  /** A fresh token for each download, so a stalled one can be cancelled (wired to `new CancellationToken()`). */
+  createCancellationToken: () => DownloadToken;
   emit: (status: UpdateStatus) => void;
   startupTimeoutMs?: number;
-  /** A start-up download with no progress for this long gives up on the start-up screen (default 30 s). */
+  /** A download with no progress for this long is cancelled and fails (default 30 s). */
   stallMs?: number;
   intervalMs?: number;
   setTimer?: typeof setTimeout;
@@ -50,10 +57,8 @@ export function createUpdateService(deps: UpdateDeps) {
   let startup: 'pending' | 'done' = enabled ? 'pending' : 'done';
   let startupRun: Promise<UpdateStatus> | null = null;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Re-arms the start-up stall watchdog; set only while start-up waits on a download. */
+  /** Re-arms the stall watchdog of the download in flight; set only while one runs. */
   let onProgress: (() => void) | null = null;
-  /** Start-up stopped waiting for its download: when it finishes it waits for a click instead of installing. */
-  let detached = false;
 
   const status = (): UpdateStatus => ({ state, required, startup });
   const publish = (): void => deps.emit(status());
@@ -91,23 +96,43 @@ export function createUpdateService(deps: UpdateDeps) {
     }
   }
 
-  /** Downloads the offered version, signs out, then hands over to the installer. Only `available` or `failed` starts. */
+  /**
+   * Downloads the offered version, signs out, then hands over to the installer. Only `available` or `failed` starts.
+   * A download with no progress for `stallMs` is cancelled and fails at once, without waiting for its promise: a hung
+   * socket may never settle. Whatever that promise does afterwards changes nothing, because this call has returned.
+   */
   async function install(): Promise<BridgeResult<null>> {
     if (state.kind !== 'available' && state.kind !== 'failed') return ok(); // already underway, or nothing to install
     const version = state.version;
     set({ kind: 'downloading', version, percent: 0 });
+    const token = deps.createCancellationToken();
+    let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    const stalled = new Promise<'stalled'>((resolve) => {
+      const arm = (): void => {
+        clearTimer(stallTimer);
+        stallTimer = setTimer(() => resolve('stalled'), stallMs);
+      };
+      onProgress = arm;
+      arm();
+    });
+    let outcome: 'done' | 'stalled' | 'error';
     try {
-      await updater.downloadUpdate();
+      outcome = await Promise.race([updater.downloadUpdate(token).then(() => 'done' as const), stalled]);
     } catch {
-      detached = false;
+      outcome = 'error';
+    }
+    clearTimer(stallTimer);
+    onProgress = null;
+    if (outcome !== 'done') {
+      if (outcome === 'stalled') {
+        try {
+          token.cancel();
+        } catch {
+          // The download is abandoned either way.
+        }
+      }
       set({ kind: 'failed', version });
       return { ok: false, network: true };
-    }
-    if (detached) {
-      // The user is signed in by now; installing would sign them out unasked. The click installs from the cache.
-      detached = false;
-      set({ kind: 'available', version });
-      return ok();
     }
     set({ kind: 'installing', version });
     // A sign-out that fails must not keep the installer from running; auth caps its own wait.
@@ -127,21 +152,8 @@ export function createUpdateService(deps: UpdateDeps) {
       const outcome = await Promise.race([check().then(() => false as const), timedOut]);
       clearTimer(timer);
       if (outcome && state.kind === 'checking') state = { kind: 'none' };
-      if (!outcome && state.kind === 'available') {
-        let stallTimer: ReturnType<typeof setTimeout> | undefined;
-        const stalled = new Promise<true>((resolve) => {
-          const arm = (): void => {
-            clearTimer(stallTimer);
-            stallTimer = setTimer(() => resolve(true), stallMs);
-          };
-          onProgress = arm;
-          arm();
-        });
-        const gaveUp = await Promise.race([install().then(() => false as const), stalled]);
-        clearTimer(stallTimer);
-        onProgress = null;
-        if (gaveUp) detached = true;
-      }
+      // The download has its own stall watchdog: a stalled one fails here and sign-in shows.
+      if (!outcome && state.kind === 'available') await install();
       // While the installer takes over, sign-in must not appear: startup stays pending.
       if (state.kind !== 'installing') startup = 'done';
       publish();

@@ -3,7 +3,10 @@ import { useT } from '../app/Providers';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { UpdateProgress } from './UpdateProgress';
 
-/** Asks before anything downloads. While it downloads or installs, Cancel and Esc do nothing and Confirm is busy. */
+/**
+ * Asks before anything downloads. While it downloads or installs Confirm is busy. A download can be hidden (Cancel, Esc,
+ * Close) and goes on; only the installing step, when the app is about to quit, cannot be closed.
+ */
 export function UpdateDialog({
   open,
   state,
@@ -26,6 +29,7 @@ export function UpdateDialog({
       confirmLabel={t('update.confirm')}
       onConfirm={onConfirm}
       pending={busy}
+      closeDisabled={state.kind === 'installing'}
       failure={null}
       onClose={onClose}
     />

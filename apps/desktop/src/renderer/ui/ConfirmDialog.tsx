@@ -15,6 +15,7 @@ export function ConfirmDialog({
   tone,
   onConfirm,
   pending,
+  closeDisabled = pending,
   failure,
   onClose,
 }: {
@@ -27,6 +28,8 @@ export function ConfirmDialog({
   tone?: 'danger';
   onConfirm: () => void;
   pending: boolean;
+  /** Cancel, Esc and Close stay off. Defaults to `pending`; a long-running write that may be hidden passes false. */
+  closeDisabled?: boolean;
   failure: Failure | null;
   onClose: () => void;
 }) {
@@ -37,10 +40,10 @@ export function ConfirmDialog({
       open={open}
       title={title}
       onClose={onClose}
-      closeDisabled={pending}
+      closeDisabled={closeDisabled}
       actions={
         <>
-          <Button variant="quiet" onClick={onClose} disabled={pending}>
+          <Button variant="quiet" onClick={onClose} disabled={closeDisabled}>
             {t('common.cancel')}
           </Button>
           <Button variant={tone === 'danger' ? 'danger' : 'primary'} busy={pending} disabled={confirmDisabled} onClick={onConfirm}>

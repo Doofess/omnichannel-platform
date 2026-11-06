@@ -92,6 +92,30 @@ describe('update dialog', () => {
     expect(fake.update.install).toHaveBeenCalledTimes(2);
   });
 
+  it('the_dialog_closes_while_downloading_and_the_icon_stays', async () => {
+    const { host, fake } = await mount(status({ kind: 'available', version: '0.2.0' }));
+    await click(icon(host));
+    await click(buttonByText(dialog(host)!, 'Update and restart'));
+    await act(async () => fake.push(status({ kind: 'downloading', version: '0.2.0', percent: 42 })));
+    // Cancel, Esc and Close are all live; closing only hides the dialog, the download goes on.
+    expect(buttonByText(dialog(host)!, 'Cancel')?.disabled).toBe(false);
+    expect(buttonByText(dialog(host)!, 'Close')?.disabled).toBe(false);
+    const esc = new Event('cancel', { cancelable: true });
+    await act(async () => {
+      host.querySelector('dialog')!.dispatchEvent(esc);
+    });
+    expect(esc.defaultPrevented).toBe(false);
+    await click(buttonByText(dialog(host)!, 'Cancel'));
+    expect(dialog(host)).toBeNull();
+    expect(icon(host)).not.toBeNull();
+    expect(fake.update.install).toHaveBeenCalledTimes(1);
+    await click(icon(host));
+    expect(dialog(host)?.textContent).toContain('42%');
+    await click(buttonByText(dialog(host)!, 'Close'));
+    expect(dialog(host)).toBeNull();
+    expect(icon(host)).not.toBeNull();
+  });
+
   it('installing_stays_in_front_after_the_session_ends', async () => {
     const { host, fake, auth } = await mount(status({ kind: 'available', version: '0.2.0' }));
     await click(icon(host));

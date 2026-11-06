@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
-import { autoUpdater } from 'electron-updater';
+import { autoUpdater, CancellationToken } from 'electron-updater';
 import type { Me } from '@omni/api-contract';
 import { app, dialog, nativeImage, Notification, safeStorage, type BrowserWindow } from 'electron';
 import { CHANNELS, type BridgeResult } from '../shared/bridge';
@@ -158,6 +158,7 @@ if (!app.requestSingleInstanceLock()) {
         await service.signOut();
       },
       prepareQuit,
+      createCancellationToken: () => new CancellationToken(),
       emit: (status) => send(CHANNELS.updateChanged, status),
     });
     updates.startPolling();

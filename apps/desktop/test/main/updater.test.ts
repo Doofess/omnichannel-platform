@@ -18,20 +18,24 @@ function setup(opts: { enabled?: boolean; found?: string | null } = {}) {
       progress = cb;
     }),
   };
-  /** The next download waits until `finish()` is called. */
+  /** The next download waits until `finish()` (or `finish.reject()`) is called. */
   const holdDownload = () => {
     let finish: () => void = () => {};
+    let reject: () => void = () => {};
     updater.downloadUpdate.mockImplementationOnce(
       () =>
-        new Promise((resolve) => {
+        new Promise((resolve, rej) => {
           finish = () => {
             calls.push('download');
             resolve([]);
           };
+          reject = () => rej(new Error('cancelled'));
         }),
     );
-    return () => finish();
+    return Object.assign(() => finish(), { reject: () => reject() });
   };
+  /** One fake token per download, in order. */
+  const tokens: { cancel: ReturnType<typeof vi.fn> }[] = [];
   const signOut = vi.fn(async () => {
     calls.push('signOut');
   });
@@ -46,8 +50,13 @@ function setup(opts: { enabled?: boolean; found?: string | null } = {}) {
     signOut,
     prepareQuit,
     emit: (s) => emitted.push(s),
+    createCancellationToken: () => {
+      const token = { cancel: vi.fn() };
+      tokens.push(token);
+      return token;
+    },
   });
-  return { service, updater, holdDownload, signOut, prepareQuit, emitted, calls, progress: (percent: number) => progress({ percent }) };
+  return { service, updater, holdDownload, tokens, signOut, prepareQuit, emitted, calls, progress: (percent: number) => progress({ percent }) };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -78,7 +87,7 @@ describe('update service', () => {
     }
   });
 
-  it('a_stalled_startup_download_goes_on_to_sign_in_and_never_installs_by_itself', async () => {
+  it('a_stalled_startup_download_fails_and_goes_on_to_sign_in', async () => {
     const t = setup();
     const finish = t.holdDownload();
     const run = t.service.runStartup();
@@ -90,13 +99,28 @@ describe('update service', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(t.service.status().startup).toBe('pending');
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(await run).toMatchObject({ startup: 'done' });
-    // The download finishing later waits for a click instead of signing the user out.
+    expect(await run).toMatchObject({ state: { kind: 'failed', version: '0.2.0' }, startup: 'done' });
+    expect(t.tokens[0]?.cancel).toHaveBeenCalledTimes(1);
+    // A download that still settles later changes nothing: no sign-out, no installer.
     finish();
     await vi.advanceTimersByTimeAsync(0);
-    expect(t.service.status().state).toEqual({ kind: 'available', version: '0.2.0' });
+    expect(t.service.status().state).toEqual({ kind: 'failed', version: '0.2.0' });
     expect(t.signOut).not.toHaveBeenCalled();
     expect(t.updater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it('a_startup_check_result_after_the_limit_becomes_available', async () => {
+    const t = setup();
+    let answer: (r: { updateInfo: { version: string } }) => void = () => {};
+    t.updater.checkForUpdates.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const run = t.service.runStartup();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await run).toMatchObject({ state: { kind: 'none' }, startup: 'done' });
+    answer({ updateInfo: { version: '0.2.0' } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.service.status().state).toEqual({ kind: 'available', version: '0.2.0' });
+    expect(t.updater.downloadUpdate).not.toHaveBeenCalled();
+    expect(t.emitted.at(-1)?.state).toEqual({ kind: 'available', version: '0.2.0' });
   });
 
   it('startup_installs_a_newer_version', async () => {
@@ -205,6 +229,103 @@ describe('update service', () => {
     expect(await t.service.install()).toEqual({ ok: true, data: null });
     expect(t.updater.downloadUpdate).toHaveBeenCalledTimes(2);
     expect(t.updater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+
+  it('a_stalled_click_download_is_cancelled_and_fails', async () => {
+    const t = setup();
+    await t.service.check();
+    t.holdDownload();
+    const click = t.service.install();
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(t.tokens[0]?.cancel).not.toHaveBeenCalled();
+    expect(t.service.status().state.kind).toBe('downloading');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.tokens[0]?.cancel).toHaveBeenCalledTimes(1);
+    expect(t.service.status().state).toEqual({ kind: 'failed', version: '0.2.0' });
+    expect(await click).toEqual({ ok: false, network: true });
+    expect(t.emitted.at(-1)?.state).toEqual({ kind: 'failed', version: '0.2.0' });
+    expect(t.updater.downloadUpdate).toHaveBeenCalledWith(t.tokens[0]);
+  });
+
+  it('a_download_settling_after_a_stall_changes_nothing', async () => {
+    for (const how of ['resolve', 'reject'] as const) {
+      const t = setup();
+      await t.service.check();
+      const finish = t.holdDownload();
+      void t.service.install();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(t.service.status().state.kind).toBe('failed');
+      const emits = t.emitted.length;
+      if (how === 'resolve') finish();
+      else finish.reject();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(t.service.status().state).toEqual({ kind: 'failed', version: '0.2.0' });
+      expect(t.emitted.length).toBe(emits);
+      expect(t.signOut).not.toHaveBeenCalled();
+      expect(t.prepareQuit).not.toHaveBeenCalled();
+      expect(t.updater.quitAndInstall).not.toHaveBeenCalled();
+    }
+  });
+
+  it('progress_rearms_the_click_download_watchdog', async () => {
+    const t = setup();
+    await t.service.check();
+    t.holdDownload();
+    void t.service.install();
+    await vi.advanceTimersByTimeAsync(20_000);
+    t.progress(10);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(t.service.status().state).toMatchObject({ kind: 'downloading', percent: 10 });
+    expect(t.tokens[0]?.cancel).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(t.service.status().state.kind).toBe('failed');
+    expect(t.tokens[0]?.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('a_click_after_a_stall_starts_a_new_download', async () => {
+    const t = setup();
+    await t.service.check();
+    const first = t.holdDownload();
+    void t.service.install();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(t.service.status().state.kind).toBe('failed');
+    const second = t.holdDownload();
+    const click = t.service.install();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.service.status().state).toEqual({ kind: 'downloading', version: '0.2.0', percent: 0 });
+    expect(t.tokens).toHaveLength(2);
+    expect(t.updater.downloadUpdate).toHaveBeenLastCalledWith(t.tokens[1]);
+    // The first download dying late does not touch the second one.
+    first.reject();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.service.status().state.kind).toBe('downloading');
+    second();
+    expect(await click).toEqual({ ok: true, data: null });
+    expect(t.tokens[1]?.cancel).not.toHaveBeenCalled();
+    expect(t.updater.quitAndInstall).toHaveBeenCalledWith(true, true);
+  });
+
+  it('check_while_downloading_or_installing_does_nothing', async () => {
+    const t = setup();
+    await t.service.check();
+    expect(t.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    const finish = t.holdDownload();
+    let release: () => void = () => {};
+    t.signOut.mockImplementation(() => new Promise<void>((resolve) => (release = resolve)));
+    const click = t.service.install();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.service.status().state.kind).toBe('downloading');
+    await t.service.check();
+    expect(t.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    expect(t.service.status().state.kind).toBe('downloading');
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.service.status().state.kind).toBe('installing');
+    await t.service.check();
+    expect(t.updater.checkForUpdates).toHaveBeenCalledTimes(1);
+    expect(t.service.status().state.kind).toBe('installing');
+    release();
+    await click;
   });
 
   it('polling_checks_hourly_and_stops', async () => {
