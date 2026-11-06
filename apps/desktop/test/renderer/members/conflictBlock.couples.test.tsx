@@ -574,3 +574,62 @@ describe('unlink: the couple read', () => {
     expect(buttonByText(d, 'Confirm unlinking')?.disabled).toBe(false);
   });
 });
+
+describe('a failed partner re-read after a VERSION_CONFLICT', () => {
+  /** The partner's read fails until `heal()`; every other read answers. */
+  function partnerDown(write: 'linkCouple' | 'createPackage') {
+    let down = false;
+    let n = 0;
+    const done = write === 'linkCouple' ? { id: 'c2' } : { package: {}, member: member({ id: 'M1', version: 9 }) };
+    const m = mount({}, {
+      [write]: () => {
+        n += 1;
+        if (n > 1) return done;
+        down = true;
+        return conflict();
+      },
+      member: (_b, id) => {
+        if (id === 'M4') return down ? failed : member({ id: 'M4', display_name: 'Dani Free', version: 6 });
+        return member({ id: 'M1', version: 3 });
+      },
+    });
+    return { ...m, heal: () => (down = false) };
+  }
+
+  it('link: Try again reads the partner, the block lifts and the next press sends', async () => {
+    const m = partnerDown('linkCouple');
+    const w = await linkWindow(m.host);
+    await press(w, 'Link');
+    await flush();
+    expect(w.textContent).toContain('Something went wrong. Please try again.');
+    await press(w, 'Link'); // blocked, the partner read fails again
+    await flush();
+    expect(calls(m.call, 'linkCouple')).toHaveLength(1);
+    m.heal();
+    await press(w, 'Try again');
+    await flush();
+    expect(w.textContent).not.toContain('Something went wrong. Please try again.');
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'linkCouple')).toHaveLength(2);
+    expect(calls(m.call, 'linkCouple')[1]![2]).toEqual({ member_ids: ['M1', 'M4'], expected_member_versions: [3, 6] });
+  });
+
+  it('sale: Try again reads the partner, the block lifts and the next press sends', async () => {
+    const m = partnerDown('createPackage');
+    const w = await saleWindow(m.host);
+    await press(w, 'Link');
+    await flush();
+    expect(w.textContent).toContain('Something went wrong. Please try again.');
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(1);
+    m.heal();
+    await press(w, 'Try again');
+    await flush();
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(2);
+    expect(calls(m.call, 'createPackage')[1]![3]).toMatchObject({ partner_member_id: 'M4', expected_partner_version: 6 });
+  });
+});

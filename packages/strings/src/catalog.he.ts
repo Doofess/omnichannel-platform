@@ -603,6 +603,7 @@ export const he: Record<StringKey, HeEntry> = {
   'importApproval.confirm': 'לאשר ייבוא של {count} מנויים עם קוד הבדיקה {code}?',
   'importApproval.approved': 'הייבוא אושר.',
   'importApproval.changed': 'הייבוא השתנה. צריך לבדוק אותו שוב.',
+  'importApproval.expired': 'תוקף האישור פג. צריך לבדוק את הייבוא שוב.',
   'gallery.add': 'הוספת תמונה',
   'gallery.moveEarlier': 'הזזה קדימה',
   'gallery.moveLater': 'הזזה אחורה',

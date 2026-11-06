@@ -533,6 +533,7 @@ object K {
     const val IMPORT_APPROVAL_CONFIRM = "importApproval.confirm"
     const val IMPORT_APPROVAL_APPROVED = "importApproval.approved"
     const val IMPORT_APPROVAL_CHANGED = "importApproval.changed"
+    const val IMPORT_APPROVAL_EXPIRED = "importApproval.expired"
     const val GALLERY_ADD = "gallery.add"
     const val GALLERY_MOVE_EARLIER = "gallery.moveEarlier"
     const val GALLERY_MOVE_LATER = "gallery.moveLater"
@@ -1333,6 +1334,7 @@ internal object CatalogEn {
         "importApproval.confirm" to "Approve importing {count} members with check code {code}?",
         "importApproval.approved" to "Import approved.",
         "importApproval.changed" to "The import changed. Check it again.",
+        "importApproval.expired" to "The approval expired. The import needs to be checked again.",
         "gallery.add" to "Add photo",
         "gallery.moveEarlier" to "Move earlier",
         "gallery.moveLater" to "Move later",
@@ -2145,6 +2147,7 @@ internal object CatalogHe {
         "importApproval.confirm" to HeEntry.Plain("לאשר ייבוא של {count} מנויים עם קוד הבדיקה {code}?"),
         "importApproval.approved" to HeEntry.Plain("הייבוא אושר."),
         "importApproval.changed" to HeEntry.Plain("הייבוא השתנה. צריך לבדוק אותו שוב."),
+        "importApproval.expired" to HeEntry.Plain("תוקף האישור פג. צריך לבדוק את הייבוא שוב."),
         "gallery.add" to HeEntry.Plain("הוספת תמונה"),
         "gallery.moveEarlier" to HeEntry.Plain("הזזה קדימה"),
         "gallery.moveLater" to HeEntry.Plain("הזזה אחורה"),

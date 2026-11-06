@@ -471,3 +471,23 @@ describe('GET /branches/:branch_id/import-batches', () => {
     expect((await list(m, v.b, 'manager', '?state=uploaded')).status).toBe(400);
   });
 });
+
+describe('a second approval of an already approved batch', () => {
+  it('is refused with 409 IMPORT_APPROVAL_REQUIRED and keeps the first approval (the desktop shows an old approval as expired, without an Approve button)', async () => {
+    const v = await validated();
+    const m = await managerActor(v.b);
+    const first = await approve(m, v.b, v.batchId, { approved_digest: hex(v.digest), expected_version: 2 });
+    expect(first.status).toBe(200);
+    const firstBatch = ((await first.json()) as Body).data!;
+    const [before] = await owner`select approved_at from app.import_batches where id = ${v.batchId}`;
+    await expectProblem(
+      await approve(m, v.b, v.batchId, { approved_digest: hex(v.digest), expected_version: firstBatch.version }),
+      409,
+      'IMPORT_APPROVAL_REQUIRED',
+    );
+    const [after] = await owner`select approved_at, version::int as version from app.import_batches where id = ${v.batchId}`;
+    expect(after?.['approved_at']).toEqual(before?.['approved_at']);
+    expect(after?.['version']).toBe(firstBatch.version);
+    expect(await auditRows(v.batchId)).toHaveLength(1);
+  });
+});

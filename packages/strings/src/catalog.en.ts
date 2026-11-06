@@ -539,6 +539,7 @@ export const en = {
   'importApproval.confirm': 'Approve importing {count} members with check code {code}?',
   'importApproval.approved': 'Import approved.',
   'importApproval.changed': 'The import changed. Check it again.',
+  'importApproval.expired': 'The approval expired. The import needs to be checked again.',
   'gallery.add': 'Add photo',
   'gallery.moveEarlier': 'Move earlier',
   'gallery.moveLater': 'Move later',
