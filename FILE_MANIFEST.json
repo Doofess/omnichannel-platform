@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 35669,
-      "sha256": "1cb955380d7015127c0ccec4318116b43990ceaf4c3fcb5e6bde16b46a1576db"
+      "bytes": 39411,
+      "sha256": "a67885ebeecb69b056bbe055930046fb687dbf08979f35008cd4de0d627e995d"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 46984,
-      "sha256": "b435e08b9748ae677f3904047b126be19573af2a7d003a9bdcd194f01f5951c0"
+      "bytes": 51461,
+      "sha256": "f61a55b3d4c8054458bb6e605a5048bf323f82d3d7ed22c1f67ea86c1c10b89b"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1585,8 +1585,8 @@
     },
     {
       "path": "packages/strings/test/strings.test.ts",
-      "bytes": 8426,
-      "sha256": "5ed3c99cb119490c8276f82722867cf2a256cb854ee618eb1254552b9c870247"
+      "bytes": 10664,
+      "sha256": "d57525fea9b74c26b8e59516058e07ef4f8c79ee0bec09fee1c7aae90b416cc8"
     },
     {
       "path": "packages/strings/tsconfig.json",
