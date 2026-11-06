@@ -2457,6 +2457,7 @@ internal object ErrorsEn {
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "CLIENT_UPDATE_REQUIRED" to "This version of the app is no longer supported. Update it to continue.",
         "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
         "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
         "MEMBER_INACTIVE" to "The membership is inactive, so no new booking can be made. Please contact reception.",
@@ -2572,6 +2573,7 @@ internal object ErrorsHe {
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "CLIENT_UPDATE_REQUIRED" to HeEntry.Plain("הגרסה הזו של האפליקציה כבר לא נתמכת. צריך לעדכן אותה כדי להמשיך."),
         "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
         "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
         "MEMBER_INACTIVE" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פני לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה/י לקבלה."),

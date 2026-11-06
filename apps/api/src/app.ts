@@ -2,6 +2,7 @@ import { DomainError } from '@omni/booking-domain';
 import { Hono } from 'hono';
 import type { Db } from './db/client.js';
 import type { Env } from './env.js';
+import { clientVersionMiddleware } from './http/client-version.js';
 import { toProblem } from './http/problem.js';
 import { actingRoleMiddleware, authMiddleware } from './auth/actor.js';
 import { operationsRoutes } from './ops/routes.js';
@@ -106,6 +107,9 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
     c.header('Cache-Control', 'private, no-store');
     await next();
   });
+
+  // Before the guard: an out-of-date Windows app is told to update even on a public route or without a session.
+  app.use('/api/v1/*', clientVersionMiddleware(deps.env.DESKTOP_MIN_VERSION));
 
   // One guard in front of everything under /api/v1: a route mounted later is authenticated by default.
   // The only way out is the explicit allowlist below; adding to it is a deliberate act.

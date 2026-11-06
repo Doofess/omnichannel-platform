@@ -18,6 +18,7 @@ import { registerAppProtocol } from './protocol';
 import { createRememberedStore, type RememberedCrypto } from './remembered';
 import { createSettings, type Settings } from './settings';
 import { createUpdateService, type UpdateService } from './updater';
+import { withDesktopVersion } from './version-header';
 import { createMainWindow, registerWindowIpc } from './window';
 
 // Fail fast, naming the missing build-time variable. The AppUserModelID follows the per-environment app id.
@@ -114,6 +115,13 @@ if (!app.requestSingleInstanceLock()) {
     const service = createAuthService({
       config,
       remembered: createRememberedStore(userData, deviceCrypto),
+      // Every API client the service builds sends the app version; the Supabase client keeps its own fetch (no header).
+      // A 426 reaches the update service created below, so the callback is late-bound.
+      fetch: withDesktopVersion((...a) => globalThis.fetch(...a), {
+        apiUrl: config.apiUrl,
+        version: app.getVersion(),
+        onUpdateRequired: () => updates?.markRequired(),
+      }),
       createSupabase: (url, key, options) => createClient(url, key, options),
       photoToDataUrl: shrinkPhoto,
       emitSessionEnded: (reason) => send(CHANNELS.authSessionEnded, reason),

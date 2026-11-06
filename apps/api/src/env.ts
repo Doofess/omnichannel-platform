@@ -38,6 +38,8 @@ const EnvSchema = z
     // Server-only Supabase secret key (never sent to a client): mints desktop quick sign-in sessions (plan 23). Required
     // unless VERIFY_MODE=disabled.
     SUPABASE_SECRET_KEY: z.string().optional(),
+    // Minimum Windows app version (D364): a desktop request below it, sent in x-desktop-version, answers 426 CLIENT_UPDATE_REQUIRED.
+    DESKTOP_MIN_VERSION: z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

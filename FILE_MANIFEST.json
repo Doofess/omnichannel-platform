@@ -45,8 +45,8 @@
     },
     {
       "path": "apps/api/src/app.ts",
-      "bytes": 6414,
-      "sha256": "67ef037be959e729ef12601eb2dbb90fec0258a7a33419a04c89517ca00100af"
+      "bytes": 7742,
+      "sha256": "6aa2dee87abbc18f17661b76935fc0a84c9803087330205250b99d5cad029f8f"
     },
     {
       "path": "apps/api/src/auth/actor.ts",
@@ -130,8 +130,8 @@
     },
     {
       "path": "apps/api/src/env.ts",
-      "bytes": 3947,
-      "sha256": "17174ca4cf0881ebcb69d18a4705eaeda06c28650e3b957629e6646e7a86c88e"
+      "bytes": 4659,
+      "sha256": "87677a10255d2fc1163575946eae71a60424266e3bf1d7352d4786667210083b"
     },
     {
       "path": "apps/api/src/http/body.ts",
@@ -645,8 +645,8 @@
     },
     {
       "path": "docs/pilot/DATA_MODEL_AND_API.md",
-      "bytes": 242896,
-      "sha256": "bfb7d559352956888326bb1614624a368c26134b6e00be47afee04518a10107b"
+      "bytes": 243549,
+      "sha256": "5f56cffa8519d5ee236ebd83aa9ffb9382d6b3880ce68481bf35e8bbd668371a"
     },
     {
       "path": "docs/pilot/END_TO_END_AUDIT.md",
@@ -850,8 +850,8 @@
     },
     {
       "path": "packages/booking-domain/src/errors.ts",
-      "bytes": 2958,
-      "sha256": "f0b7e2001261f9bb14032d7e9da063cda948ca1fa0403d6a6921bdb33445fe66"
+      "bytes": 3330,
+      "sha256": "7b1c75b4424d804d4acc667b3f051c8e79e48bb26bcfbeb6d8c5804a0311186e"
     },
     {
       "path": "packages/booking-domain/src/funding.ts",
@@ -930,8 +930,8 @@
     },
     {
       "path": "packages/booking-domain/test/errors.test.ts",
-      "bytes": 2012,
-      "sha256": "f6501fdc2062db796a3b76c4d5527068a1cba4e90aae2691b04ed23ede8d74bc"
+      "bytes": 2448,
+      "sha256": "4f593bb9117276166f00941466d5cd042314eedfabe150d313fe1c64731c574e"
     },
     {
       "path": "packages/booking-domain/test/funding.test.ts",
@@ -1450,8 +1450,8 @@
     },
     {
       "path": "apps/api/test/env.test.ts",
-      "bytes": 4199,
-      "sha256": "6acbedaccd00a3a67da646d9cd20bf5f0aa3b1fbb881e18e21a71d3e5542c02b"
+      "bytes": 5509,
+      "sha256": "155c5e08a485e4de9e4a9fbe5c24b0c9a31771e64e322d3a87fce23073e58a95"
     },
     {
       "path": "apps/api/test/standing-occurrence.test.ts",
@@ -1575,8 +1575,8 @@
     },
     {
       "path": "packages/strings/src/errors.ts",
-      "bytes": 21974,
-      "sha256": "267c5f666baa620b117ac76b22914b5b55e5490080fbb77c471990a2281ae081"
+      "bytes": 22526,
+      "sha256": "20758edd17287052fdaf5354065b2dc00db77e53f0fb602636f506a058cadf6c"
     },
     {
       "path": "packages/strings/src/index.ts",
