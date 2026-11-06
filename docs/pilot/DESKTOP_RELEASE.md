@@ -25,7 +25,7 @@ Staff download the `.exe` from the releases page and run it. The build is unsign
 
 ## Forcing an update
 
-After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel to that version. Older apps then show "Update required" (D364). Clear the variable to lift it.
+After a release that every PC must have, raise `DESKTOP_MIN_VERSION` on Vercel to that version, then redeploy the API (Vercel → Deployments → Redeploy): Vercel applies environment changes only to new deployments, and the API reads the value when it starts. Older apps then show "Update required" (D364). Clear the variable and redeploy to lift it.
 
 ## Rollback
 

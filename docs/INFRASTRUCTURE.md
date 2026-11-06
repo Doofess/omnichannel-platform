@@ -65,7 +65,7 @@ The staging Windows staff app is distributed only through the public GitHub repo
 
 | Variable | Where | Meaning |
 |---|---|---|
-| `DESKTOP_MIN_VERSION` | API host (Vercel for staging and production), optional | `x.y.z`. Desktop requests whose `x-desktop-version` header is below it get `426 CLIENT_UPDATE_REQUIRED` and the app shows "Update required" (D364). Blank or unset means no minimum. Set it to force desktop updates; clear it to lift. Requests without the header (Android, tools) are never blocked. |
+| `DESKTOP_MIN_VERSION` | API host (Vercel for staging and production), optional | `x.y.z`. Desktop requests whose `x-desktop-version` header is below it get `426 CLIENT_UPDATE_REQUIRED` and the app shows "Update required" (D364). Blank or unset means no minimum. Set it to force desktop updates; clear it to lift. Either change takes effect only after a redeploy (the API reads it at start). Requests without the header (Android, tools) are never blocked. |
 
 ## Reliability and recovery
 

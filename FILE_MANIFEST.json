@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 213335,
-      "sha256": "9ebf63709af0ccdafed6f8bcccbc19ca0ceb3c62f3bae7d996bf0824cbf18144"
+      "bytes": 213479,
+      "sha256": "1fd053b9359832363bbcca76c2a5711a7ae66a0fd3da59e144a68ede2325977b"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 23118,
-      "sha256": "00994ea35678db90336c0995da2109cef3223f6050a2a43adc23373591b0f7c5"
+      "bytes": 23196,
+      "sha256": "fc586473c15d46fa6fb84e0ba061a6748bdc8b0c9846a215833d7b806e839608"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 68830,
-      "sha256": "3aa0380ea9aa631743c3b4b3a5dc054fb78e5a682e31b5bd6498aa1558f3e2b8"
+      "bytes": 68768,
+      "sha256": "72a1f470c87d2f5d229f77c81e123e2925fdbdc74935e387331c9b4fdcbeb6ee"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -3120,8 +3120,8 @@
     },
     {
       "path": "docs/pilot/DESKTOP_RELEASE.md",
-      "bytes": 2592,
-      "sha256": "a143b31b1ab0a093f965646f4189d94255d2e19b44b105b8d3e5d4e708f8f698"
+      "bytes": 2770,
+      "sha256": "68e30ae9ff7739d7ff2548b1a500b50cda461ec12761704c153c27035157b0f2"
     }
   ]
 }
