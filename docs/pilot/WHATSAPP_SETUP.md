@@ -21,6 +21,12 @@ Facts about Meta's rules are in [PHONE_VERIFICATION_OPTIONS.md](PHONE_VERIFICATI
 
 Business verification is one route to a higher sending limit (below); whether Meta requires it before you can send authentication templates is UNVERIFIED.
 
+### Business portfolio status (2026-11-07)
+
+- The portfolio is **Greentech**. Meta's onboarding stopped without a business website (error **#2494070**). The business website is now **https://bookandry.com** (D367). Use **https://bookandry.com/privacy** for the privacy-policy URL and **https://bookandry.com/privacy#delete** for the data-deletion URL, at Meta and at Google Play.
+- The domain is **verified** in the portfolio (Settings, Domains). The home page carries Meta's `facebook-domain-verification` tag; keep it, because Meta re-checks verified domains. Meta's first check of the tag failed ("unable to find the Verification File") although the page served it; the DNS TXT option avoids the crawler if that happens again.
+- **Business verification** was submitted on 2026-11-07. Meta said it answers in about two days.
+
 ### Test number (Meta's "Try it out")
 
 - Meta's free test sender can message only phone numbers on its allowed list (at most 5). A number not on it gets error **131030** "Recipient phone number not in allowed list"; add and confirm the number in the API Setup page's Recipient section first.
