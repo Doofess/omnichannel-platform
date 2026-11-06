@@ -18,9 +18,11 @@ import { createRememberedStore, type RememberedCrypto } from './remembered';
 import { createSettings, type Settings } from './settings';
 import { createMainWindow, registerWindowIpc } from './window';
 
-app.setAppUserModelId('il.gymbro.staff');
+// Fail fast, naming the missing build-time variable. The AppUserModelID follows the per-environment app id.
+const config = loadConfig();
+app.setAppUserModelId(config.appId);
 
-// Must run before the app is ready. Electron fuses are left for plan 3.
+// Must run before the app is ready. Electron fuses are set in electron-builder.yml.
 registerAppProtocol(join(__dirname, '../renderer'));
 
 /** The remembered-users file is encrypted as a whole with the OS key store (DPAPI on Windows). */
@@ -73,8 +75,6 @@ function toJpeg(bytes: Uint8Array, maxEdge: number, quality: number, orientation
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  const config = loadConfig(); // fail fast, naming the missing build-time variable
-
   let main: BrowserWindow | null = null;
   let auth: AuthService | null = null;
 
