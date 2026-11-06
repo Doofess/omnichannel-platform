@@ -1,6 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
+import { autoUpdater } from 'electron-updater';
 import type { Me } from '@omni/api-contract';
 import { app, dialog, nativeImage, Notification, safeStorage, type BrowserWindow } from 'electron';
 import { CHANNELS, type BridgeResult } from '../shared/bridge';
@@ -16,6 +17,7 @@ import { createInboxService, createToaster, summaryTitle } from './notify';
 import { registerAppProtocol } from './protocol';
 import { createRememberedStore, type RememberedCrypto } from './remembered';
 import { createSettings, type Settings } from './settings';
+import { createUpdateService, type UpdateService } from './updater';
 import { createMainWindow, registerWindowIpc } from './window';
 
 // Fail fast, naming the missing build-time variable. The AppUserModelID follows the per-environment app id.
@@ -98,19 +100,27 @@ if (!app.requestSingleInstanceLock()) {
     event.preventDefault();
     void auth.signOut().finally(() => app.quit());
   });
+  // An update install signs out itself, then calls this so its quitAndInstall is not held up by the handler above.
+  const prepareQuit = () => {
+    quitting = true;
+  };
 
   void app.whenReady().then(() => {
     const userData = app.getPath('userData');
     let settings: Settings | null = null;
     let inbox: ReturnType<typeof createInboxService> | null = null;
     let upload: MediaUpload | null = null;
+    let updates: UpdateService | null = null;
     const service = createAuthService({
       config,
       remembered: createRememberedStore(userData, deviceCrypto),
       createSupabase: (url, key, options) => createClient(url, key, options),
       photoToDataUrl: shrinkPhoto,
       emitSessionEnded: (reason) => send(CHANNELS.authSessionEnded, reason),
-      onSignedIn: () => inbox?.signedIn(),
+      onSignedIn: () => {
+        inbox?.signedIn();
+        void updates?.check();
+      },
       onSignedOut: () => {
         inbox?.signedOut();
         // Prepared files and uploads in flight belong to the session that ended.
@@ -126,6 +136,23 @@ if (!app.requestSingleInstanceLock()) {
       (minutes) => service.setIdleMinutes(minutes),
     );
     auth = service;
+
+    // Nothing downloads or installs by itself except the start-up step (D363); closing the app stays instant.
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    // An updater error is absorbed by the service from the promises; the event must not go unhandled.
+    autoUpdater.on('error', () => {});
+    updates = createUpdateService({
+      enabled: app.isPackaged,
+      currentVersion: app.getVersion(),
+      updater: autoUpdater,
+      signOut: async () => {
+        await service.signOut();
+      },
+      prepareQuit,
+      emit: (status) => send(CHANNELS.updateChanged, status),
+    });
+    updates.startPolling();
 
     // A click on a Windows notification brings the window forward, then tells the renderer which item to open.
     const toaster = createToaster({
@@ -175,7 +202,7 @@ if (!app.requestSingleInstanceLock()) {
       userAgent: `OmniStaffDesktop/${app.getVersion()}`,
       signedIn: () => service.client() !== null,
     });
-    registerBridgeIpc({ auth: service, api, settings, inbox, media: { ...media, ...upload }, tiles });
+    registerBridgeIpc({ auth: service, api, settings, inbox, media: { ...media, ...upload }, tiles, update: updates });
     main = createMainWindow(app.getVersion(), { pilotBranchId: config.pilotBranchId, whatsAppUrl: config.branchWhatsAppUrl });
     main.on('closed', () => {
       main = null;

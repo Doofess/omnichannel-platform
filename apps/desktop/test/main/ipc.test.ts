@@ -43,7 +43,10 @@ function services() {
     discard: vi.fn(),
   };
   const tiles = { tile: vi.fn(async () => ({ ok: true, data: 'data:image/png;base64,AA' })) };
-  return { auth, api, settings, inbox, media, tiles } as unknown as BridgeServices & {
+  const stat = { state: { kind: 'none' }, required: false, startup: 'done' };
+  const update = { status: vi.fn(() => stat), runStartup: vi.fn(async () => stat), install: vi.fn(async () => ok) };
+  return { auth, api, settings, inbox, media, tiles, update } as unknown as BridgeServices & {
+    update: typeof update;
     auth: typeof auth;
     api: typeof api;
     settings: typeof settings;
@@ -68,7 +71,7 @@ describe('bridge ipc', () => {
   it('registers a handler for every channel except the window and event ones', () => {
     const registered = [...handlers.keys()].sort();
     const expected = Object.values(CHANNELS)
-      .filter((c) => !c.startsWith('desktop:window:') && c !== CHANNELS.authSessionEnded && c !== CHANNELS.idleWarning && c !== CHANNELS.inboxOpen)
+      .filter((c) => !c.startsWith('desktop:window:') && c !== CHANNELS.authSessionEnded && c !== CHANNELS.idleWarning && c !== CHANNELS.inboxOpen && c !== CHANNELS.updateChanged)
       .sort();
     expect(registered).toEqual(expected);
   });
@@ -90,6 +93,20 @@ describe('bridge ipc', () => {
     expect(s.media.upload).not.toHaveBeenCalled();
     expect(s.media.discard).not.toHaveBeenCalled();
     expect(s.tiles.tile).not.toHaveBeenCalled();
+  });
+
+  it('update_channels_require_a_trusted_sender', async () => {
+    for (const channel of [CHANNELS.updateStatus, CHANNELS.updateStartup, CHANNELS.updateInstall]) {
+      expect(() => invoke(channel, foreign)).toThrow('Untrusted sender');
+      expect(() => invoke(channel, {})).toThrow('Untrusted sender');
+    }
+    expect(s.update.status).not.toHaveBeenCalled();
+    expect(s.update.runStartup).not.toHaveBeenCalled();
+    expect(s.update.install).not.toHaveBeenCalled();
+    expect(await invoke(CHANNELS.updateStatus, trusted)).toMatchObject({ startup: 'done' });
+    expect(await invoke(CHANNELS.updateStartup, trusted)).toMatchObject({ startup: 'done' });
+    expect(await invoke(CHANNELS.updateInstall, trusted)).toEqual(ok);
+    expect(s.update.install).toHaveBeenCalledWith();
   });
 
   it('strips the event: modules only get the arguments', async () => {

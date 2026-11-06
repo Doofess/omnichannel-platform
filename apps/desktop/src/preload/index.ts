@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { CHANNELS, type DesktopBridge, type SessionEndReason, type TitleBarTheme } from '../shared/bridge';
+import { CHANNELS, type DesktopBridge, type SessionEndReason, type TitleBarTheme, type UpdateStatus } from '../shared/bridge';
 
 const VERSION_ARG = '--desktop-app-version=';
 const appVersion = process.argv.find((a) => a.startsWith(VERSION_ARG))?.slice(VERSION_ARG.length) ?? '0.0.0';
@@ -22,6 +22,9 @@ function subscribe<T>(channel: string, accept: (payload: unknown) => payload is 
     ipcRenderer.removeListener(channel, listener);
   };
 }
+
+const isUpdateStatus = (p: unknown): p is UpdateStatus =>
+  typeof p === 'object' && p !== null && 'state' in p && 'required' in p && 'startup' in p;
 
 const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args);
 
@@ -73,6 +76,12 @@ const bridge: DesktopBridge = {
   },
   map: {
     tile: (z, x, y) => invoke(CHANNELS.mapTile, z, x, y),
+  },
+  update: {
+    status: () => invoke(CHANNELS.updateStatus),
+    startup: () => invoke(CHANNELS.updateStartup),
+    install: () => invoke(CHANNELS.updateInstall),
+    onChanged: (cb) => subscribe(CHANNELS.updateChanged, isUpdateStatus, cb),
   },
   activity: () => {
     const now = Date.now();

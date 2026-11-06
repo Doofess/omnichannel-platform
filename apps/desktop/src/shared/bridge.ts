@@ -35,6 +35,10 @@ export const CHANNELS = Object.freeze({
   mediaUpload: 'desktop:media:upload',
   mediaDiscard: 'desktop:media:discard',
   mapTile: 'desktop:map:tile',
+  updateStatus: 'desktop:update:status',
+  updateStartup: 'desktop:update:startup',
+  updateInstall: 'desktop:update:install',
+  updateChanged: 'desktop:update:changed',
 } as const);
 
 export type TitleBarTheme = 'light' | 'dark';
@@ -194,6 +198,26 @@ export type PreparedRef = {
  */
 export type Chosen = { file: PreparedRef; preview: PreparedRef | null; pdf: Uint8Array | null };
 
+/** Where the app update stands (D362-D364). `off` means an unpackaged or test build: no checks, no icon. */
+export type UpdateState =
+  | { kind: 'off' }
+  | { kind: 'none' }
+  | { kind: 'checking' }
+  | { kind: 'available'; version: string }
+  | { kind: 'downloading'; version: string; percent: number } // 0-100, integer
+  | { kind: 'installing'; version: string }
+  | { kind: 'failed'; version: string }; // the download failed; the icon stays and the next click tries again
+
+/**
+ * `required`: the API refused this version (426 CLIENT_UPDATE_REQUIRED); it stays true until the app restarts.
+ * `startup`: `pending` until the check-and-install step before the sign-in screen is over.
+ */
+export interface UpdateStatus {
+  state: UpdateState;
+  required: boolean;
+  startup: 'pending' | 'done';
+}
+
 export interface DesktopBridge {
   appVersion: string;
   /** Build-time branch settings. Neither value is a secret; both are fixed for the life of the window. */
@@ -275,6 +299,18 @@ export interface DesktopBridge {
      */
     tile(z: number, x: number, y: number): Promise<BridgeResult<string>>;
   };
+  update: {
+    status(): Promise<UpdateStatus>;
+    /**
+     * Runs the start-up step once (a later call returns the first call's result): check with a 5 s limit, then
+     * download and install a newer version. Resolves with `startup: 'done'` when the app goes on to sign-in, or
+     * with `installing` while the app is restarting.
+     */
+    startup(): Promise<UpdateStatus>;
+    /** Downloads (with progress through `onChanged`), signs out, installs and restarts. Resolves on failure only. */
+    install(): Promise<BridgeResult<null>>;
+    onChanged(cb: (status: UpdateStatus) => void): () => void;
+  };
   /** The renderer calls this on keyboard or mouse input; the preload sends at most one ping per 5 s. */
   activity(): void;
 }
@@ -291,6 +327,7 @@ export const BRIDGE_KEYS = [
   'inbox',
   'media',
   'map',
+  'update',
   'activity',
 ] as const satisfies readonly (keyof DesktopBridge)[];
 

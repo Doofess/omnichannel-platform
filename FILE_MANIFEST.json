@@ -1525,8 +1525,8 @@
     },
     {
       "path": "packages/api-contract/src/index.ts",
-      "bytes": 315,
-      "sha256": "d955c32a4a5c211167612bbfd42bd74be45faea8ebb884d9e2566ef00725d6fe"
+      "bytes": 633,
+      "sha256": "772faac5d5ff128c49c7954a6ef20bc56daa0244fdd929e4afa570360171eeff"
     },
     {
       "path": "packages/api-contract/src/requests.ts",
