@@ -100,7 +100,7 @@ describe('member_records: the import UPDATE arm changes couple_id only', () => {
         ],
         [
           'import_row_id',
-          () => tx`update app.member_records set import_row_id = ${a.rowIds[0]!} where id = ${memberB}`,
+          () => tx`update app.member_records set import_row_id = ${a.rowIds[2]!} where id = ${memberB}`,
         ],
         [
           'customer_id',
