@@ -1368,10 +1368,10 @@ internal object CatalogEn {
         "observance.tzom_gedaliah" to "Fast of Gedaliah",
         "observance.yom_kippur_eve" to "Erev Yom Kippur",
         "observance.yom_kippur" to "Yom Kippur",
-        "observance.sukkot_eve" to "Erev Sukkot",
     )
 
     private fun part7(): Map<String, String> = mapOf(
+        "observance.sukkot_eve" to "Erev Sukkot",
         "observance.sukkot" to "Sukkot",
         "observance.sukkot_chol_hamoed" to "Sukkot (Chol HaMoed)",
         "observance.simchat_torah" to "Shemini Atzeret and Simchat Torah",
@@ -1451,10 +1451,10 @@ internal object CatalogEn {
         "signIn.confirmed" to "Your email is confirmed.",
         "tabs.comingSoon" to "This screen arrives in a later update.",
         "inbox.notificationsOff" to "Notifications are off for this app. Turn them on in the phone's settings to get reminders; the inbox still shows everything.",
-        "requests.title" to "Requests",
     )
 
     private fun part8(): Map<String, String> = mapOf(
+        "requests.title" to "Requests",
         "requests.openCount" to "{n} open",
         "requests.empty" to "No open requests.",
         "requests.recent" to "Recent decisions",
@@ -1534,10 +1534,10 @@ internal object CatalogEn {
         "prices.reason" to "Reason",
         "prices.reasonRequired" to "A reason is required.",
         "prices.priceInvalid" to "Enter a price above 0, up to 1,000,000 ₪",
-        "prices.takenHint" to "Already on the list.",
     )
 
     private fun part9(): Map<String, String> = mapOf(
+        "prices.takenHint" to "Already on the list.",
         "prices.next" to "Continue",
         "prices.back" to "Back",
         "prices.confirm" to "Confirm",
@@ -2181,10 +2181,10 @@ internal object CatalogHe {
         "observance.tzom_gedaliah" to HeEntry.Plain("צום גדליה"),
         "observance.yom_kippur_eve" to HeEntry.Plain("ערב יום כיפור"),
         "observance.yom_kippur" to HeEntry.Plain("יום כיפור"),
-        "observance.sukkot_eve" to HeEntry.Plain("ערב סוכות"),
     )
 
     private fun part7(): Map<String, HeEntry> = mapOf(
+        "observance.sukkot_eve" to HeEntry.Plain("ערב סוכות"),
         "observance.sukkot" to HeEntry.Plain("סוכות"),
         "observance.sukkot_chol_hamoed" to HeEntry.Plain("חול המועד סוכות"),
         "observance.simchat_torah" to HeEntry.Plain("שמיני עצרת ושמחת תורה"),
@@ -2264,10 +2264,10 @@ internal object CatalogHe {
         "signIn.confirmed" to HeEntry.Plain("כתובת האימייל אומתה."),
         "tabs.comingSoon" to HeEntry.Plain("המסך הזה יגיע בעדכון הבא."),
         "inbox.notificationsOff" to HeEntry.Plain("ההתראות של האפליקציה כבויות. ניתן להפעיל אותן בהגדרות הטלפון כדי לקבל תזכורות; תיבת ההודעות מציגה הכול בכל מקרה."),
-        "requests.title" to HeEntry.Plain("בקשות"),
     )
 
     private fun part8(): Map<String, HeEntry> = mapOf(
+        "requests.title" to HeEntry.Plain("בקשות"),
         "requests.openCount" to HeEntry.Plain("{n} פתוחות"),
         "requests.empty" to HeEntry.Plain("אין בקשות פתוחות."),
         "requests.recent" to HeEntry.Plain("החלטות אחרונות"),
@@ -2347,10 +2347,10 @@ internal object CatalogHe {
         "prices.reason" to HeEntry.Plain("סיבה"),
         "prices.reasonRequired" to HeEntry.Plain("צריך לכתוב סיבה."),
         "prices.priceInvalid" to HeEntry.Plain("צריך להזין מחיר גדול מ-0 ועד 1,000,000 ₪"),
-        "prices.takenHint" to HeEntry.Plain("כבר קיים במחירון."),
     )
 
     private fun part9(): Map<String, HeEntry> = mapOf(
+        "prices.takenHint" to HeEntry.Plain("כבר קיים במחירון."),
         "prices.next" to HeEntry.Plain("המשך"),
         "prices.back" to HeEntry.Plain("חזרה"),
         "prices.confirm" to HeEntry.Plain("אישור"),
