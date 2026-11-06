@@ -825,8 +825,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 1903,
-      "sha256": "e3b771e2e6486158bd73539431fa77b5b2a85e18c8ab0a8a042bf8623453ae83"
+      "bytes": 2009,
+      "sha256": "dec0a4972553903afa16d935f3590f22c71a5b0fe01e92e84ef97ee53adf3cc0"
     },
     {
       "path": "packages/booking-domain/package.json",
@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 311520,
-      "sha256": "a89c1fd9926306d3803da039c539db877355becadc6238a5cb9084198ac2ccdd"
+      "bytes": 311629,
+      "sha256": "b03b30f2083fe3436f1e5fed88b57b7d0d3c33e7f63f052d180cce4475767476"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -3127,6 +3127,11 @@
       "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",
       "bytes": 12071,
       "sha256": "7ff0bcb0ee9d421cf3e4c0544a40b9f597b9d607406366c013321d4ee45fbeed"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-07-branch-setup.md",
+      "bytes": 17126,
+      "sha256": "aead084daf793645d59e1915a125e4a0aadf4df52c766dd2d834ab8d1364d51e"
     }
   ]
 }
