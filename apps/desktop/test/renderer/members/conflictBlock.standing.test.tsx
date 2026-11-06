@@ -102,6 +102,10 @@ describe.each([
     expect(reads(call)).toBeGreaterThan(afterConflict);
     await g.release();
     await settle();
+    // The held reads have landed: the next press sends the version they brought.
+    await press(d, confirm);
+    await settle();
+    expect(sent(call)).toEqual([3, 4]);
   });
 
   it('a press after the re-read failed reads again and sends nothing', async () => {

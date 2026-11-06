@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 /**
  * After a VERSION_CONFLICT the dialog asks the page to read the member again (`onConflict`) and must not send until that
@@ -10,8 +10,20 @@ import { useState } from 'react';
  * with the version the refused write sent, and only on VERSION_CONFLICT. A write that sends several versions (the member
  * and a partner, or a package or series) passes a key joining all of them, built the same way on both sides, so a read
  * that changes any one of them unblocks the press.
+ *
+ * `landed` is the other way to unblock: values that change identity each time a read lands (the member object `useMember`
+ * holds, a counter of partner reads). `markConflict` remembers them; the block holds until every one has changed, so a
+ * press cannot send before every read the conflict asked for has landed, and a change of other input (another partner, the
+ * package kind) cannot lift it. A failed read changes nothing, so it leaves the block on. With `landed` the key should not
+ * be a version that a landing read changes, or the first read would lift the block before the others land.
  */
-export function useConflictBlock(version: number | string) {
-  const [conflicted, setConflicted] = useState<number | string | null>(null);
-  return { blocked: conflicted === version, markConflict: setConflicted };
+export function useConflictBlock(version: number | string, landed: readonly unknown[] = []) {
+  const [conflicted, setConflicted] = useState<{ key: number | string; landed: readonly unknown[] } | null>(null);
+  const latest = useRef(landed);
+  latest.current = landed;
+  const pending = conflicted !== null && (conflicted.landed.length === 0 || conflicted.landed.some((x, i) => Object.is(x, landed[i])));
+  return {
+    blocked: conflicted !== null && conflicted.key === version && pending,
+    markConflict: (key: number | string) => setConflicted({ key, landed: latest.current }),
+  };
 }
