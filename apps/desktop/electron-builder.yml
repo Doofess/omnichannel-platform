@@ -1,6 +1,9 @@
 # Staging packaging (D359-D361). Unsigned; production later gets its own appId, productName and feed.
 appId: il.gymbro.staff.staging
 productName: GymBro Staff Staging
+# The packaged package name decides userData, the single-instance lock and the install folder; dev keeps @omni/desktop.
+extraMetadata:
+  name: gymbro-staff-staging
 directories:
   output: release
 files:

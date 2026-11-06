@@ -6,6 +6,7 @@ import { loadConfig } from '../../src/main/config';
 
 type Builder = {
   appId: string;
+  extraMetadata: { name: string };
   artifactName: string;
   win: { target: unknown };
   nsis: { oneClick: boolean; perMachine: boolean };
@@ -38,6 +39,11 @@ describe('electron-builder.yml', () => {
       enableEmbeddedAsarIntegrityValidation: true,
       onlyLoadAppFromAsar: true,
     });
+  });
+
+  it('package_name_is_the_staging_name_so_user_data_and_the_lock_are_separate', () => {
+    // Electron derives userData, the single-instance lock and the install folder from the package name.
+    expect(builder.extraMetadata.name).toBe('gymbro-staff-staging');
   });
 
   it('artifact_name_keeps_the_version', () => {
