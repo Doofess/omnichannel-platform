@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { Member, Provider, ReassignConsultantBody } from '@omni/api-contract';
-import { useFailureText } from '../app/failure';
+import { failureOf, useFailureText, type Failure } from '../app/failure';
 import { useT } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { Banner } from '../ui/Banner';
@@ -46,6 +46,8 @@ export function ConsultantDialog({
   const [pickMissing, setPickMissing] = useState(false);
   // The version this dialog sends comes from its own read of the member (the `member` prop may be a stale copy).
   const [version, setVersion] = useState(member.version);
+  const [readFailure, setReadFailure] = useState<Failure | null>(null);
+  const readSeq = useRef(0);
   const { blocked, markConflict } = useConflictBlock(version);
   const currentId = member.assigned_consultant?.staff_id ?? null;
   const consultants = providers.filter(
@@ -54,8 +56,11 @@ export function ConsultantDialog({
 
   // Reads the member again for the version to send, and asks the page that shows the member to read it too.
   const reread = async () => {
+    const mine = ++readSeq.current;
     const fresh = await fetchMember(branchId, member.id, role);
-    if (fresh.ok) setVersion(fresh.data.version);
+    // Reads can answer out of order: only the newest read's failure counts, and a version never goes down.
+    if (mine === readSeq.current) setReadFailure(failureOf(fresh));
+    if (fresh.ok) setVersion((v) => Math.max(v, fresh.data.version));
     onConflict?.();
   };
 
@@ -108,6 +113,7 @@ export function ConsultantDialog({
       }
     >
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
+      {readFailure ? <Banner tone="danger">{failureText(readFailure)}</Banner> : null}
       <p className="appt-lead">{t('consultant.choose')}</p>
       <div className="chip-row">
         {consultants.map((p) => (

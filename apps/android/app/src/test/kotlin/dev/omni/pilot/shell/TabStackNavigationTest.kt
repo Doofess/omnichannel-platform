@@ -30,6 +30,7 @@ import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.ui.Feedback
+import dev.omni.pilot.ui.LeaveGuard
 import java.io.File
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -150,6 +151,39 @@ class TabStackNavigationTest {
         tab("account")
         rule.waitUntil(5_000) { exists("colours-link") }
         assertTrue(!exists("appointment-colours"))
+    }
+
+    @Test fun `tapping the active tab does not leave a page that is mid-save`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("members-open") }
+        rule.onNodeWithTag("members-open").performClick()
+        rule.waitUntil(5_000) { exists("members") }
+        // What the series form does while it saves: BlockLeaving(busy) holds the guard.
+        rule.runOnUiThread { LeaveGuard.hold() }
+        try {
+            tab("appointments")
+            rule.waitForIdle()
+            assertTrue("the page stays while it saves", exists("members") && !exists("staff-calendar"))
+        } finally {
+            rule.runOnUiThread { LeaveGuard.release() }
+        }
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue(!exists("members"))
+    }
+
+    @Test fun `a double tap on the members button through the tab shell opens the list once`() {
+        staff("manager")
+        tab("appointments")
+        rule.waitUntil(5_000) { exists("members-open") }
+        val press = rule.onNodeWithTag("members-open").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        rule.runOnUiThread { press(); press() }
+        rule.waitUntil(5_000) { exists("members") }
+        // One Back from a list pushed twice would land on the first copy.
+        systemBack()
+        rule.waitUntil(5_000) { exists("staff-calendar") }
+        assertTrue(!exists("members"))
     }
 
     @Test fun `tapping the active Inbox tab pops the open notice to the list`() {

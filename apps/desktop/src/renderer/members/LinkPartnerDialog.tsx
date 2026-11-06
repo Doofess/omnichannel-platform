@@ -1,18 +1,17 @@
 import { useState } from 'react';
+import { failureOf, useFailureText, type Failure } from '../app/failure';
 import type { LinkCoupleBody, Member } from '@omni/api-contract';
 import { useLocale } from '../app/Providers';
 import { useSubmit } from '../app/useSubmit';
 import { fetchMember } from '../appointments/api';
 import { MemberSearch } from '../appointments/MemberSearch';
+import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { linkCouple, type ActingRole } from './api';
 import { useConflictBlock } from './useConflictBlock';
 import '../appointments/appointments.css';
-
-/** The versions a link sends: the member's and the partner's, with the partner's id. Built the same way from the body and from the state. */
-const linkVersions = (memberVersion: number, partner: { id: string; version: number } | null) => `${memberVersion}:${partner ? `${partner.id}:${partner.version}` : ''}`;
 
 export type LinkPartnerDialogProps = {
   branchId: string;
@@ -47,20 +46,28 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
   const [picked, setPicked] = useState<Member | null>(null);
   const [confirming, setConfirming] = useState(false);
   const trainerId = member.assigned_trainer?.staff_id ?? null;
-  const { blocked, markConflict } = useConflictBlock(linkVersions(member.version, picked));
+  const failureText = useFailureText();
+  // How many partner reads have landed. The block lifts when the member read (a new `member` object) and a partner read
+  // have landed after the conflict; picking another partner does not lift it.
+  const [partnerReads, setPartnerReads] = useState(0);
+  const [readFailure, setReadFailure] = useState<Failure | null>(null);
+  const { blocked, markConflict } = useConflictBlock('link', [member, partnerReads]);
 
   // The picked partner keeps its search-snapshot version and the page's reload does not refresh it: read it here.
   const refreshPartner = async (id: string) => {
     const fresh = await fetchMember(branchId, id, role);
+    setReadFailure(failureOf(fresh));
+    if (!fresh.ok) return;
+    setPartnerReads((n) => n + 1);
     // A late answer applies only while it is still the picked partner and not older than what is held (versions only go up).
-    if (fresh.ok) setPicked((cur) => (cur && cur.id === id && fresh.data.version >= cur.version ? fresh.data : cur));
+    setPicked((cur) => (cur && cur.id === id && fresh.data.version >= cur.version ? fresh.data : cur));
   };
 
   const { submit, pending, failure, reset } = useSubmit<LinkCoupleBody, unknown>(async (body, m) => {
     const r = await linkCouple(branchId, body, role, m);
     if (!r.ok && 'problem' in r && (r.problem.code === 'VERSION_CONFLICT' || r.problem.code === 'MEMBER_ALREADY_LINKED')) {
       if (r.problem.code === 'VERSION_CONFLICT') {
-        markConflict(linkVersions(body.expected_member_versions[0], { id: body.member_ids[1], version: body.expected_member_versions[1] }));
+        markConflict('link');
         // Read the partner again so the next Link sends the current version.
         void refreshPartner(body.member_ids[1]);
       }
@@ -69,12 +76,27 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
     return r;
   });
 
+  // Reads the member (the page) and the partner again, for a press while blocked and for Try again.
+  const readAgain = (partnerId: string) => {
+    onConflict();
+    void refreshPartner(partnerId);
+  };
+  const readFailureBanner = readFailure ? (
+    <Banner tone="danger">
+      {failureText(readFailure)}{' '}
+      {picked ? (
+        <Button variant="quiet" onClick={() => readAgain(picked.id)}>
+          {t('common.retry')}
+        </Button>
+      ) : null}
+    </Banner>
+  ) : null;
+
   const send = async () => {
     if (!picked) return;
     // The reads the conflict asked for have not supplied a newer version: read again instead of sending the old ones.
     if (blocked) {
-      onConflict();
-      void refreshPartner(picked.id);
+      readAgain(picked.id);
       return;
     }
     const r = await submit({ member_ids: [member.id, picked.id], expected_member_versions: [member.version, picked.version] });
@@ -90,7 +112,12 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
       <ConfirmDialog
         open
         title={t('partner.link')}
-        body={t('partner.summary', { a: member.display_name, b: picked.display_name })}
+        body={
+          <>
+            {t('partner.summary', { a: member.display_name, b: picked.display_name })}
+            {readFailureBanner}
+          </>
+        }
         confirmLabel={t('partner.confirm')}
         onConfirm={() => void send()}
         pending={pending}
@@ -120,6 +147,7 @@ export function LinkPartnerDialog({ branchId, role, member, onConflict, onDone, 
       }
     >
       <p className="appt-lead">{member.display_name}</p>
+      {readFailureBanner}
       {trainerId ? (
         <>
           <p className="appt-lead">{t('partner.choose')}</p>

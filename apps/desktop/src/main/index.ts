@@ -17,6 +17,7 @@ import { createInboxService, createToaster, summaryTitle } from './notify';
 import { registerAppProtocol } from './protocol';
 import { createRememberedStore, type RememberedCrypto } from './remembered';
 import { createSettings, type Settings } from './settings';
+import { createFileLogger } from './updateLog';
 import { createUpdateService, type UpdateService } from './updater';
 import { withDesktopVersion } from './version-header';
 import { createMainWindow, registerWindowIpc } from './window';
@@ -105,6 +106,10 @@ if (!app.requestSingleInstanceLock()) {
   const prepareQuit = () => {
     quitting = true;
   };
+  // If the installer never takes over, closing the app must sign out again.
+  const cancelQuit = () => {
+    quitting = false;
+  };
 
   void app.whenReady().then(() => {
     const userData = app.getPath('userData');
@@ -150,6 +155,8 @@ if (!app.requestSingleInstanceLock()) {
     autoUpdater.autoInstallOnAppQuit = false;
     // An updater error is absorbed by the service from the promises; the event must not go unhandled.
     autoUpdater.on('error', () => {});
+    // Update problems on a gym PC are diagnosed from this file in the app's data folder.
+    autoUpdater.logger = createFileLogger(join(userData, 'updater.log'));
     updates = createUpdateService({
       enabled: app.isPackaged,
       currentVersion: app.getVersion(),
@@ -158,10 +165,12 @@ if (!app.requestSingleInstanceLock()) {
         await service.signOut();
       },
       prepareQuit,
+      cancelQuit,
       createCancellationToken: () => new CancellationToken(),
       emit: (status) => send(CHANNELS.updateChanged, status),
     });
     updates.startPolling();
+    app.on('before-quit', () => updates?.noteQuit());
 
     // A click on a Windows notification brings the window forward, then tells the renderer which item to open.
     const toaster = createToaster({

@@ -317,12 +317,14 @@ function Gate({ g }: { g: GateState }) {
   if (updateStatus === null) screen = null;
   else if (updateStatus.startup === 'pending') screen = <StartupUpdate state={updateStatus.state} />;
   else if (updateStatus.required) screen = <UpdateRequired update={update} />;
+  // The round icon belongs to the running app: not over the start-up or the update-required screens.
+  const showUpdateButton = updateStatus !== null && updateStatus.startup !== 'pending' && !updateStatus.required;
 
   // The icon and its dialog sit at this level, so the sign-out that a click-install causes cannot unmount them.
   return (
     <>
       {screen}
-      <UpdateButton update={update} />
+      {showUpdateButton ? <UpdateButton update={update} /> : null}
       {signedIn ? <IdleWarning /> : null}
     </>
   );

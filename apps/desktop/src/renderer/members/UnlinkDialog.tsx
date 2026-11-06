@@ -40,12 +40,15 @@ export function UnlinkDialog({ branchId, role, member, onConflict, onDone, onClo
   // The write sends the couple's version, which only this dialog reads.
   const { blocked, markConflict } = useConflictBlock(version ?? '');
 
+  // Reads can answer out of order: only the newest read's failure counts, and a version never goes down.
+  const readSeq = useRef(0);
   const readCouple = async (live: () => boolean) => {
     if (!coupleId) return;
+    const mine = ++readSeq.current;
     const r = await fetchCouple(branchId, coupleId, role);
     if (!live()) return;
-    setLoadFailure(failureOf(r));
-    if (r.ok) setVersion(r.data.version);
+    if (mine === readSeq.current) setLoadFailure(failureOf(r));
+    if (r.ok) setVersion((v) => (v === null ? r.data.version : Math.max(v, r.data.version)));
   };
   useEffect(() => {
     let live = true;
@@ -106,7 +109,19 @@ export function UnlinkDialog({ branchId, role, member, onConflict, onDone, onClo
       }
     >
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
-      {loadFailure ? <Banner tone="danger">{failureText(loadFailure)}</Banner> : null}
+      {loadFailure ? (
+        <Banner tone="danger">
+          {failureText(loadFailure)}
+          {version === null ? (
+            <>
+              {' '}
+              <Button variant="quiet" onClick={() => void readCouple(() => true)}>
+                {t('common.retry')}
+              </Button>
+            </>
+          ) : null}
+        </Banner>
+      ) : null}
       {member.partner ? <p className="appt-lead">{t('member.partner', { name: member.partner.display_name })}</p> : null}
       <TextArea
         ref={reasonRef}

@@ -52,7 +52,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="confirm-body">{body}</p>
+      <div className="confirm-body">{body}</div>
       {failure ? <Banner tone="danger">{failureText(failure)}</Banner> : null}
     </Dialog>
   );

@@ -13,6 +13,7 @@ import dev.omni.pilot.testing.FakeApi
 import dev.omni.pilot.testing.appScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -101,19 +102,17 @@ class MemberPageViewModelTest {
         val job = launch(Dispatchers.Default) { v.watch() }
         try {
             awaitUntil { MemberChanges.subscribers.value > 0 }
-            // The collector takes events in order. The other member's event comes first and this member's after it: if the
-            // filter let the first through, its reload would be the page's second read and this member's the third.
+            // The collector takes events in order, so this member's event comes after the other's. It reloads once.
             MemberChanges.changed("m2")
             MemberChanges.changed("m1")
-            awaitUntil { fake.requestsTo("GET", appointments).size == 2 && fake.requestsTo("GET", memberPath).size == 2 }
-            // A second event for this member is a marker: its reload starts only after the first one has ended, so by the
-            // time it is in, a reload from the other member's event could no longer be on its way.
-            MemberChanges.changed("m1")
-            awaitUntil { fake.requestsTo("GET", appointments).size >= 3 }
+            awaitUntil { fake.requestsTo("GET", appointments).size >= 2 && fake.requestsTo("GET", memberPath).size >= 2 }
+            // A reload for the other member's event would be one more, on its way or already in: give it time to show.
+            delay(300)
         } finally {
             job.cancel()
         }
-        assertEquals("the first read and one reload for each event of this member", 3, fake.requestsTo("GET", memberPath).size)
+        assertEquals(2, fake.requestsTo("GET", appointments).size)
+        assertEquals(2, fake.requestsTo("GET", memberPath).size)
     }
 
     @Test fun `returning from a booking reloads upcoming`() = runBlocking {

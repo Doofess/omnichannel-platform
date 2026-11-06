@@ -59,4 +59,43 @@ class RetainedModelsCloseTest {
         assertEquals(1, gone.closed)
         assertEquals(0, kept.closed)
     }
+
+    @Test fun `a key held by two entries is released with the last one, not the first`() {
+        val s = services()
+        val e1 = Any()
+        val e2 = Any()
+        val a = s.hold(e1, "Home:members:trainer") { Owned() }
+        val again = s.hold(e2, "Home:members:trainer") { Owned() }
+        assertEquals(a, again)
+        s.releaseHeld(e1, listOf("Home:members:trainer"))
+        assertEquals(0, a.closed)
+        assertEquals(setOf("Home:members:trainer"), s.retainedKeys())
+        s.releaseHeld(e2, listOf("Home:members:trainer"))
+        assertEquals(1, a.closed)
+        assertEquals(emptySet<String>(), s.retainedKeys())
+    }
+
+    @Test fun `a model rebuilt after a role switch released its key is closed when its entry is popped`() {
+        val s = services()
+        val entry = Any()
+        val old = s.hold(entry, "Home:cardEdit:trainer:1") { Owned() }
+        s.release(listOf("Home:cardEdit:trainer:1"))
+        assertEquals(1, old.closed)
+        // The entry is still composed and asks again: it holds the new model.
+        val rebuilt = s.hold(entry, "Home:cardEdit:trainer:1") { Owned() }
+        s.releaseHeld(entry, listOf("Home:cardEdit:trainer:1"))
+        assertEquals(1, rebuilt.closed)
+        assertEquals(emptySet<String>(), s.retainedKeys())
+    }
+
+    @Test fun `an entry cleared after a role switch released its key does not drop a model built by another since`() {
+        val s = services()
+        val entry = Any()
+        s.hold(entry, "Home:members:trainer") { Owned() }
+        s.release(listOf("Home:members:trainer"))
+        val rebuilt = s.retained("Home:members:trainer") { Owned() }
+        s.releaseHeld(entry, listOf("Home:members:trainer"))
+        assertEquals(0, rebuilt.closed)
+        assertEquals(setOf("Home:members:trainer"), s.retainedKeys())
+    }
 }

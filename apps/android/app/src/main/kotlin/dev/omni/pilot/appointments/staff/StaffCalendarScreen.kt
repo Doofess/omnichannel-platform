@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.omni.pilot.api.model.FreeWindow
 import dev.omni.pilot.appointments.AppointmentRow
@@ -51,6 +52,7 @@ import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.Banner
 import dev.omni.pilot.ui.BannerTone
 import dev.omni.pilot.ui.ButtonVariant
+import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.MutedText
 import dev.omni.pilot.ui.OmniButton
@@ -131,11 +133,13 @@ fun StaffCalendarScreen(
             }
         }
         val provider = state.provider
+        // A success note is drawn over the bottom of the page for four seconds: the button rises above it.
+        val noteHeight = with(LocalDensity.current) { Feedback.heightPx.collectAsState().value.toDp() }
         if (provider != null && state.canBook) {
             GlassFab(
                 onClick = { onBook(state.selected, null, provider.id) },
                 contentDescription = str(K.APPOINTMENTS_ADD_BOOKING),
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp)).testTag("add-booking"),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = contentBottomPadding(16.dp + noteHeight)).testTag("add-booking"),
             )
         }
     }

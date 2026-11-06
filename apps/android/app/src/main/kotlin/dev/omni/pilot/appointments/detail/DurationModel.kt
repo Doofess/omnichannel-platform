@@ -91,7 +91,9 @@ class DurationModel(
     fun more() = setMinutes(Standing.clampMinutes(_state.value.minutes + Standing.STEP_MINUTES))
 
     private fun setMinutes(n: Int) {
-        if (n == _state.value.minutes) return
+        // The window disables the steps while a write is out; the model holds to it as well, and once the window is over.
+        val s = _state.value
+        if (s.busy || s.done || n == s.minutes) return
         _state.update { it.copy(minutes = n) }
         write.inputsChanged()
     }

@@ -325,8 +325,8 @@
     },
     {
       "path": "apps/api/test/import-approval.test.ts",
-      "bytes": 15996,
-      "sha256": "cce1cd2fccb31259d76ed7f120a43823eb784386f41957d21c9b8b9ab6253f3e"
+      "bytes": 21649,
+      "sha256": "e510279b34fc317df6595a2aef9e781944f15addefbfed135b4104bae4c7866d"
     },
     {
       "path": "apps/api/test/inbox.test.ts",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 61937,
-      "sha256": "1bcff51fdeb551a4824892f03926f9dd3ed65a84b52872be928ed5df7f981c5e"
+      "bytes": 62616,
+      "sha256": "9eabdca1ac2cda52a1ecd9b08636f405c9dbe648e72cfc1861416b463cf13d5e"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 394592,
-      "sha256": "8f96b6c467151f1f56b5e31444ab5e7aba331fc3f58871d3f2daa433bfb27bc8"
+      "bytes": 401577,
+      "sha256": "d64c7fafc1f45f8a2a955e612075e914e67e8c773e87117cac89f30983b70a59"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1565,13 +1565,13 @@
     },
     {
       "path": "packages/strings/src/catalog.en.ts",
-      "bytes": 39411,
-      "sha256": "a67885ebeecb69b056bbe055930046fb687dbf08979f35008cd4de0d627e995d"
+      "bytes": 39549,
+      "sha256": "775d4fa7f09d2d5a7ec94a64d5c9c8baa51bfa953b3fd88ef995428bb40cb9c8"
     },
     {
       "path": "packages/strings/src/catalog.he.ts",
-      "bytes": 51461,
-      "sha256": "f61a55b3d4c8054458bb6e605a5048bf323f82d3d7ed22c1f67ea86c1c10b89b"
+      "bytes": 51622,
+      "sha256": "d2294ffb9e3c9da3c6ead4606204ff12619090c4d865641bbf6c6eb88b32dba8"
     },
     {
       "path": "packages/strings/src/errors.ts",
@@ -1660,8 +1660,8 @@
     },
     {
       "path": "docs/pilot/WHATSAPP_SETUP.md",
-      "bytes": 6884,
-      "sha256": "474e34c06a4edc710fd50c3acfc91aa9de79ccee6231cb1093d1eedacdaa246a"
+      "bytes": 7237,
+      "sha256": "72d6ec45a59d80be06b9de7072cd6866244c1d9450717fda9f884d0fe3ca689d"
     },
     {
       "path": "docs/superpowers/plans/2026-10-23-whatsapp-verification.md",
@@ -3122,6 +3122,11 @@
       "path": "docs/pilot/DESKTOP_RELEASE.md",
       "bytes": 3144,
       "sha256": "5053b6070aa095a7eae1bf622c2f9a086b498525a481666902b02c669553a315"
+    },
+    {
+      "path": "docs/superpowers/plans/2026-11-06-issue-cleanup.md",
+      "bytes": 12071,
+      "sha256": "7ff0bcb0ee9d421cf3e4c0544a40b9f597b9d607406366c013321d4ee45fbeed"
     }
   ]
 }

@@ -84,3 +84,10 @@ test('--check runs when the script is started through a symlink or junction, not
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /Kotlin models are current\./);
 });
+
+test('a union property typed with different enum values in two members throws instead of keeping one', () => {
+  const union = (second) =>
+    spec({ Foo: { anyOf: [obj({ id: { type: 'string' }, mode: { type: 'string', enum: ['a', 'b'] } }), obj({ id: { type: 'string' }, mode: { type: 'string', enum: second } })] } });
+  assert.throws(() => generate(union(['a', 'c'])), /Foo\.mode: the members type it differently/);
+  assert.equal(generate(union(['a', 'b'])).has('Mode'), true);
+});

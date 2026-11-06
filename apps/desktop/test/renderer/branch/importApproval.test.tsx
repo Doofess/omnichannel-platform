@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { ImportBatch } from '@omni/api-contract';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import type { StaffRole } from '../../../src/renderer/app/actingRole';
 import { BranchPage } from '../../../src/renderer/branch/BranchPage';
@@ -145,7 +146,8 @@ describe('import approval window', () => {
     const HEX2 = 'ef56' + '0'.repeat(56) + '7890';
     let n = 0;
     const { host, call } = mount({
-      importBatches: () => [batch()],
+      // Once approved, the server lists the batch with its approval.
+      importBatches: () => (n >= 2 ? [batch({ version: 4, validated_digest: HEX2, approved_digest: HEX2, approved_at: new Date().toISOString() })] : [batch()]),
       importBatch: () => batch({ version: 4, validated_digest: HEX2, row_counts: { valid: 411, error: 10, pending: 0 } }),
       approveImport: () =>
         ++n === 1
@@ -194,5 +196,88 @@ describe('import approval window', () => {
     await flush();
     expect(host.textContent).toContain('הייבוא אושר.');
     expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
+  });
+});
+
+describe('import approval list stays current', () => {
+  it('reads_again_after_an_approve_and_drops_an_applied_batch', async () => {
+    let listed = 0;
+    const { host, call } = mount({
+      importBatches: () => (++listed === 1 ? [batch()] : []),
+      approveImport: () => batch({ approved_digest: HEX, approved_at: new Date().toISOString() }),
+    });
+    await flush();
+    await click(buttonByText(host, 'אישור הייבוא'));
+    await click(dialogButton(host, 'אישור הייבוא'));
+    await flush();
+    expect(calls(call, 'importBatches')).toHaveLength(2);
+    // The operator applied it meanwhile: the second read no longer lists it.
+    expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
+    expect(host.textContent).not.toContain('הייבוא אושר.');
+  });
+
+  it('reads_again_when_the_window_regains_focus', async () => {
+    let listed = 0;
+    const { host, call } = mount({
+      importBatches: () => (++listed === 1 ? [batch({ approved_digest: HEX, approved_at: new Date().toISOString() })] : []),
+    });
+    await flush();
+    expect(host.textContent).toContain('הייבוא אושר.');
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+    expect(calls(call, 'importBatches')).toHaveLength(2);
+    expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
+  });
+
+  it('an_approval_older_than_seven_days_shows_as_expired_without_an_approve_button', async () => {
+    // The server refuses a second approval of an approved batch (IMPORT_APPROVAL_REQUIRED); the operator re-validates.
+    const old = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+    const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: old })] });
+    await flush();
+    expect(host.textContent).not.toContain('הייבוא אושר.');
+    expect(host.textContent).toContain('תוקף האישור פג. צריך לבדוק את הייבוא שוב.');
+    expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
+    cleanup();
+    const fresh = new Date(Date.now() - 6 * 24 * 3600 * 1000).toISOString();
+    const second = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: fresh })] });
+    await flush();
+    expect(second.host.textContent).toContain('הייבוא אושר.');
+  });
+
+  it('a_failed_read_shows_the_message_and_try_again_reads_once_more', async () => {
+    let n = 0;
+    const { host, call } = mount({
+      importBatches: () => (++n === 1 ? { ok: false, network: true } : [batch()]),
+    });
+    await flush();
+    expect(host.textContent).toContain('משהו השתבש');
+    expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
+    await click(buttonByText(host, 'ניסיון חוזר'));
+    await flush();
+    expect(calls(call, 'importBatches')).toHaveLength(2);
+    expect(host.querySelector('[data-testid="import-approval"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('משהו השתבש');
+  });
+
+  it('a_window_left_open_re_evaluates_the_expiry_on_a_timer', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      const t0 = new Date('2026-11-06T10:00:00Z').getTime();
+      vi.setSystemTime(t0);
+      // Approved 6 days 23 hours ago: it expires in one hour.
+      const approvedAt = new Date(t0 - (7 * 24 - 1) * 3600 * 1000).toISOString();
+      const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: approvedAt })] });
+      const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      await settle();
+      expect(host.textContent).toContain('הייבוא אושר.');
+      await act(async () => void (await vi.advanceTimersByTimeAsync(59 * 60 * 1000)));
+      expect(host.textContent).toContain('הייבוא אושר.');
+      await act(async () => void (await vi.advanceTimersByTimeAsync(2 * 60 * 1000)));
+      expect(host.textContent).not.toContain('הייבוא אושר.');
+      expect(host.textContent).toContain('תוקף האישור פג. צריך לבדוק את הייבוא שוב.');
+      expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

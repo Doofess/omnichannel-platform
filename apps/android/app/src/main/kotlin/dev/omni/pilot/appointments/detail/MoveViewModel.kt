@@ -380,9 +380,17 @@ class MoveViewModel(
         if (!mutex.tryLock()) return
         var again = false
         try {
-            if (stale && !refreshAfterConflict()) {
-                // The version we hold is known to be old and the new one could not be read: do not send.
-                _state.update { it.copy(error = it.loadError ?: K.COMMON_NETWORK_ERROR) }
+            if (stale) {
+                // The version we hold is known to be old. This press only reads the new one (busy, so nothing else is
+                // pressed meanwhile) and shows it; sending is the next press, on what the person now sees.
+                _state.update { it.copy(busy = true) }
+                if (!refreshAfterConflict()) {
+                    _state.update { it.copy(error = it.loadError ?: K.COMMON_NETWORK_ERROR) }
+                } else {
+                    // Nothing was sent: say the appointment changed, so the press does not look like it did nothing.
+                    _state.update { it.copy(error = VERSION_CONFLICT) }
+                    closeIfNotAllowed()
+                }
                 return
             }
             val s = _state.value
@@ -441,6 +449,12 @@ class MoveViewModel(
         if (again) readTimes()
     }
 
+    /** The appointment read again no longer allows this page's action: the window goes. */
+    private fun closeIfNotAllowed() {
+        val appt = _state.value.appt
+        if (appt == null || mode.action !in appt.detailActions(acting.role, acting.staff)) _state.update { it.copy(confirm = null) }
+    }
+
     /** What the server's answer [e] does to the window; true when the times must be read again. */
     private suspend fun answered(e: Exception): Boolean {
         val problem = e as? ApiProblem
@@ -453,8 +467,7 @@ class MoveViewModel(
                 stale = true
                 _state.update { it.copy(error = errorRef(e), confirm = if (it.confirm == null) null else MoveStep.Summary) }
                 if (refreshAfterConflict()) {
-                    val appt = _state.value.appt
-                    if (appt == null || mode.action !in appt.detailActions(acting.role, acting.staff)) _state.update { it.copy(confirm = null) }
+                    closeIfNotAllowed()
                     return true
                 }
             }

@@ -7,6 +7,7 @@ export type CliErrorCode =
   | 'CONFIRM_REQUIRED'
   | 'OPERATOR_ID'
   | 'PATH_IN_REPO'
+  | 'REPORT_WRITE_FAILED'
   | 'NOT_FOUND'
   | 'CHECKSUM_MISMATCH'
   | 'LOCK_BUDGET'

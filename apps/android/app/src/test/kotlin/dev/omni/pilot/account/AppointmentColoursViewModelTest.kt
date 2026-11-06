@@ -74,6 +74,21 @@ class AppointmentColoursViewModelTest {
         assertTrue(!vm.state.value.busy)
     }
 
+    @Test fun `a pick sent while the list shows a failed read keeps the banner for Retry`() {
+        fake.on("GET", "/me/colours", colours("blue", "default"), Answer.problem(500, "INTERNAL"))
+        fake.on("PUT", "/me/colours/types/t1", Answer.ok("{}"))
+        val hold = fake.hold("PUT", "/me/colours/types/t1")
+        runBlocking { vm.load(); vm.load() }
+        assertTrue(vm.state.value.readFailed)
+        vm.open("t1")
+        val job = vm.pick(Key.TEAL)
+        // The pick is out: the banner that Retry belongs to is still up.
+        assertTrue(vm.state.value.readFailed)
+        assertNotNull(vm.state.value.error)
+        hold.release()
+        runBlocking { job?.join() }
+    }
+
     @Test fun `a failed first read is not loaded and keeps the error`() {
         fake.on("GET", "/me/colours", Answer.problem(500, "INTERNAL"))
         runBlocking { vm.load() }

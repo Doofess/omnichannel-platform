@@ -5,15 +5,26 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkArtifacts, releaseAssetName, isNewer, parseArgs } from './desktop-release/lib.mjs';
+import {
+  binEntry,
+  builderArgs,
+  checkArtifacts,
+  isNewer,
+  parseArgs,
+  recoveryHint,
+  releaseAssetName,
+  releaseCreateArgs,
+  releaseNotes,
+} from './desktop-release/lib.mjs';
 
 const REPO = 'Doofess/gymbro-desktop-releases';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const desktop = join(root, 'apps', 'desktop');
 const releaseDir = join(desktop, 'release');
 
+// shell:false throughout: git, gh and op are real executables, and the Node tools run as `node <entry>` (no .cmd shims).
 function run(cmd, args, cwd = root, inherit = false) {
-  const r = spawnSync(cmd, args, { cwd, shell: true, encoding: 'utf8', stdio: inherit ? 'inherit' : 'pipe' });
+  const r = spawnSync(cmd, args, { cwd, shell: false, encoding: 'utf8', stdio: inherit ? 'inherit' : 'pipe' });
   return { code: r.status ?? 1, out: (r.stdout ?? '').trim(), err: (r.stderr ?? '').trim() };
 }
 function fail(msg) {
@@ -49,17 +60,11 @@ if (!isNewer(version, latest)) fail(`version ${version} is not newer than the la
 
 rmSync(releaseDir, { recursive: true, force: true });
 console.log(`building ${version} from ${sha.slice(0, 10)} (${branch})`);
-let r = run('op', ['run', '--env-file', join(desktop, '.env.staging.op'), '--', 'npx', 'electron-vite', 'build'], desktop, true);
+const bin = (pkg, name) => binEntry(join(desktop, 'node_modules', pkg), name);
+const envFile = join(desktop, '.env.staging.op');
+let r = run('op', ['run', '--env-file', envFile, '--', process.execPath, bin('electron-vite', 'electron-vite'), 'build'], desktop, true);
 if (r.code) fail('electron-vite build failed');
-const builder = ['electron-builder', '--win', 'nsis', '--x64', '--publish', 'never', `-c.extraMetadata.version=${version}`];
-if (sign) {
-  builder.push(
-    '-c.win.azureSignOptions.endpoint=%AZURE_SIGN_ENDPOINT%',
-    '-c.win.azureSignOptions.codeSigningAccountName=%AZURE_SIGN_ACCOUNT%',
-    '-c.win.azureSignOptions.certificateProfileName=%AZURE_SIGN_PROFILE%',
-  );
-}
-r = run('npx', builder, desktop, true);
+r = run(process.execPath, [bin('electron-builder', 'electron-builder'), ...builderArgs(version, sign)], desktop, true);
 if (r.code) fail('electron-builder failed');
 
 let a;
@@ -81,13 +86,20 @@ if (dryRun) {
   console.log('dry run: nothing uploaded, nothing tagged');
   process.exit(0);
 }
-const notes = `Code commit ${sha} on branch ${branch}`;
-r = run('gh', ['release', 'create', `v${version}`, ...files.map(([, to]) => `"${to}"`), '--repo', REPO,
-  '--title', `"GymBro Staff Staging ${version}"`, '--notes', `"${notes}"`]);
-if (r.code) fail(`gh release create failed: ${r.err.split('\n')[0]}`);
+const notes = releaseNotes(sha, branch);
+const tag = `desktop-v${version}`;
+// Tag first: a pushed tag with no release is easy to repair, a release without its tag is not.
+r = run('git', ['tag', tag]);
+if (r.code) fail(`git tag ${tag} failed: ${r.err.split('\n')[0]}`);
+r = run('git', ['push', 'origin', tag]);
+if (r.code) {
+  run('git', ['tag', '-d', tag]);
+  fail(`git push of ${tag} failed: ${r.err.split('\n')[0]}`);
+}
+r = run('gh', releaseCreateArgs({ repo: REPO, version, files: files.map(([, to]) => to), notes }));
+if (r.code) {
+  console.error(recoveryHint({ repo: REPO, version, uploadDir: upload }));
+  fail(`gh release create failed: ${r.err.split('\n')[0]}`);
+}
 console.log(r.out);
-r = run('git', ['tag', `desktop-v${version}`]);
-if (r.code) fail('git tag failed');
-r = run('git', ['push', 'origin', `desktop-v${version}`]);
-if (r.code) fail('git push of the tag failed');
 console.log(`released v${version}`);

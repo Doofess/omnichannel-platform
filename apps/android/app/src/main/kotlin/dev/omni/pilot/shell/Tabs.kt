@@ -98,6 +98,7 @@ import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.LocalStrings
 import dev.omni.pilot.strings.str
 import dev.omni.pilot.ui.FeedbackHost
+import dev.omni.pilot.ui.LeaveGuard
 import dev.omni.pilot.ui.LocalBottomInset
 import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.GlassNavigationBar
@@ -181,11 +182,11 @@ private class EntryModels(private val services: AppServices) : ViewModel() {
 
     fun <T : Any> hold(key: String, make: () -> T): T {
         synchronized(keys) { keys += key }
-        return services.retained(key, make)
+        return services.hold(this, key, make)
     }
 
     override fun onCleared() {
-        services.release(synchronized(keys) { keys.toList() })
+        services.releaseHeld(this, synchronized(keys) { keys.toList() })
     }
 }
 
@@ -433,7 +434,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                         selected = current == tab.key,
                         onClick = {
                             // D283: another tab keeps its stack; the tab already shown goes back to its root.
-                            if (current == tab.key) nav.popToRoot(tab) else nav.openTab(tab)
+                            if (current != tab.key) nav.openTab(tab) else if (!LeaveGuard.active) nav.popToRoot(tab)
                         },
                         icon = { Icon(tab.icon(), contentDescription = null) },
                         label = { Text(str(tab.titleKey)) },

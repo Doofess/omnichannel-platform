@@ -42,6 +42,7 @@ function setup(opts: { enabled?: boolean; found?: string | null } = {}) {
   const prepareQuit = vi.fn(() => {
     calls.push('prepareQuit');
   });
+  const cancelQuit = vi.fn();
   const emitted: UpdateStatus[] = [];
   const service = createUpdateService({
     enabled: opts.enabled ?? true,
@@ -49,6 +50,7 @@ function setup(opts: { enabled?: boolean; found?: string | null } = {}) {
     updater: updater as unknown as UpdaterPort,
     signOut,
     prepareQuit,
+    cancelQuit,
     emit: (s) => emitted.push(s),
     createCancellationToken: () => {
       const token = { cancel: vi.fn() };
@@ -56,7 +58,7 @@ function setup(opts: { enabled?: boolean; found?: string | null } = {}) {
       return token;
     },
   });
-  return { service, updater, holdDownload, tokens, signOut, prepareQuit, emitted, calls, progress: (percent: number) => progress({ percent }) };
+  return { service, updater, holdDownload, tokens, signOut, prepareQuit, cancelQuit, emitted, calls, progress: (percent: number) => progress({ percent }) };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -208,6 +210,40 @@ describe('update service', () => {
     expect(await first).toEqual({ ok: true, data: null });
     expect(t.calls).toEqual(['download', 'signOut', 'prepareQuit', 'quitAndInstall(true,true)']);
     expect(t.service.status().state).toEqual({ kind: 'installing', version: '0.2.0' });
+  });
+
+  it('quit_and_install_that_never_quits_falls_back_to_failed_after_15s', async () => {
+    const t = setup();
+    const startup = t.service.runStartup();
+    await vi.advanceTimersByTimeAsync(0);
+    await startup;
+    expect(t.service.status()).toMatchObject({ state: { kind: 'installing' }, startup: 'pending' });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(t.service.status().state.kind).toBe('installing');
+    expect(t.cancelQuit).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.service.status()).toMatchObject({ state: { kind: 'failed', version: '0.2.0' }, startup: 'done' });
+    expect(t.cancelQuit).toHaveBeenCalledTimes(1);
+    expect(t.emitted.at(-1)).toMatchObject({ state: { kind: 'failed' }, startup: 'done' });
+  });
+
+  it('the_fallback_is_cleared_when_the_app_really_quits', async () => {
+    const t = setup();
+    await t.service.check();
+    await t.service.install();
+    t.service.noteQuit();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.service.status().state.kind).toBe('installing');
+    expect(t.cancelQuit).not.toHaveBeenCalled();
+  });
+
+  it('a_quit_during_quit_and_install_means_no_fallback_is_armed', async () => {
+    const t = setup();
+    t.updater.quitAndInstall.mockImplementation(() => t.service.noteQuit());
+    await t.service.check();
+    await t.service.install();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(t.service.status().state.kind).toBe('installing');
   });
 
   it('install_still_quits_when_the_sign_out_fails', async () => {

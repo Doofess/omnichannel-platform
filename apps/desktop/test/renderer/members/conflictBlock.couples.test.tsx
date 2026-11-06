@@ -35,10 +35,15 @@ function mount(over: Partial<Member> = {}, handlers: Record<string, Handler> = {
   };
   const call = installApi({
     members: () => ({
-      data: [member({ id: 'M1' }), member({ id: 'M4', display_name: 'Dani Free', version: 5 })],
+      data: [member({ id: 'M1' }), member({ id: 'M4', display_name: 'Dani Free', version: 5 }), member({ id: 'M5', display_name: 'Gili Other', version: 8 })],
       next_cursor: null,
     }),
-    member: (_b, id) => answer(() => (id === 'M4' ? member({ id: 'M4', display_name: 'Dani Free', version: reads.m4 }) : member({ id: 'M1', version: reads.m1, ...over }))),
+    member: (_b, id) =>
+      answer(() => {
+        if (id === 'M4') return member({ id: 'M4', display_name: 'Dani Free', version: reads.m4 });
+        if (id === 'M5') return member({ id: 'M5', display_name: 'Gili Other', version: 8 });
+        return member({ id: 'M1', version: reads.m1, ...over });
+      }),
     listPackages: () => [],
     priceList: () => ({ prices }),
     providers: () => PROVIDERS,
@@ -138,6 +143,15 @@ describe('link a partner after a VERSION_CONFLICT', () => {
     await flush();
     expect(calls(m.call, 'linkCouple')).toHaveLength(1);
     expect(calls(m.call, 'member').length).toBeGreaterThan(before);
+    // The reads answer from now on: the blocked press reads, and the next press sends what the read brought.
+    reads.mode = 'ok';
+    reads.m1 = 4;
+    await press(w, 'Link');
+    await flush();
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'linkCouple')).toHaveLength(2);
+    expect(calls(m.call, 'linkCouple')[1]![2]).toEqual({ member_ids: ['M1', 'M4'], expected_member_versions: [4, 5] });
   });
 
   it('after a failed re-read a press reads again and sends nothing', async () => {
@@ -153,6 +167,8 @@ describe('link a partner after a VERSION_CONFLICT', () => {
     expect(calls(m.call, 'linkCouple')).toHaveLength(1);
     expect(calls(m.call, 'member').length).toBeGreaterThan(before);
     expect(buttonByText(w, 'Link')?.disabled).toBe(false);
+    // The second read failed too: its message shows beside the first conflict message.
+    expect(w.textContent).toContain('Something went wrong. Please try again.');
   });
 
   it('a read that changes only the partner version lets the next press send it', async () => {
@@ -194,6 +210,14 @@ describe('a couples sale with a partner after a VERSION_CONFLICT', () => {
     await flush();
     expect(calls(m.call, 'createPackage')).toHaveLength(1);
     expect(calls(m.call, 'member').length).toBeGreaterThan(before);
+    reads.mode = 'ok';
+    reads.m1 = 4;
+    await press(w, 'Link');
+    await flush();
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(2);
+    expect(calls(m.call, 'createPackage')[1]![3]).toMatchObject({ partner_member_id: 'M4', expected_member_version: 4, expected_partner_version: 5 });
   });
 
   it('after a failed re-read a press reads again and sends nothing', async () => {
@@ -211,6 +235,7 @@ describe('a couples sale with a partner after a VERSION_CONFLICT', () => {
     expect(calls(m.call, 'member').length).toBeGreaterThan(before);
     expect(calls(m.call, 'member').filter((c) => c[2] === 'M4').length).toBeGreaterThan(partnerReads);
     expect(buttonByText(w, 'Link')?.disabled).toBe(false);
+    expect(w.textContent).toContain('Something went wrong. Please try again.');
   });
 
   it('a read that changes only the partner version lets the next press send it', async () => {
@@ -259,6 +284,14 @@ describe('unlink after a VERSION_CONFLICT', () => {
     await flush();
     expect(calls(m.call, 'unlinkCouple')).toHaveLength(1);
     expect(calls(m.call, 'couple').length).toBeGreaterThan(before);
+    reads.mode = 'ok';
+    reads.couple = 8;
+    await press(d, 'Confirm unlinking');
+    await flush();
+    await press(d, 'Confirm unlinking');
+    await flush();
+    expect(calls(m.call, 'unlinkCouple')).toHaveLength(2);
+    expect(calls(m.call, 'unlinkCouple')[1]![3]).toEqual({ reason: 'ended', expected_version: 8 });
   });
 
   it('after a failed re-read a press reads again and sends nothing', async () => {
@@ -400,5 +433,203 @@ describe('a late partner re-read after a VERSION_CONFLICT', () => {
     await flush();
     expect(calls(m.call, 'createPackage')).toHaveLength(2);
     expect(calls(m.call, 'createPackage')[1]![3]).toMatchObject({ partner_member_id: 'M4', expected_partner_version: 7 });
+  });
+});
+
+describe('the member block outlives other input changes', () => {
+  it('link: picking another partner does not lift the block; only a landed member read does', async () => {
+    let reads: Reads;
+    let n = 0;
+    const m = mount({}, { linkCouple: () => { n += 1; if (n > 1) return { id: 'c2' }; reads.mode = 'hang'; return conflict(); } });
+    reads = m.reads;
+    const w = await linkWindow(m.host);
+    await press(w, 'Link');
+    await flush();
+    await press(w, 'Cancel');
+    await flush();
+    const d = dlg(m.host, 'Link as a couple');
+    await search(d, 'gi');
+    await click(option(d, 'Gili Other'));
+    await press(d, 'Link');
+    await flush();
+    const w2 = dlg(m.host, 'Link as a couple');
+    await press(w2, 'Link');
+    await flush();
+    expect(calls(m.call, 'linkCouple')).toHaveLength(1);
+    reads.mode = 'ok';
+    reads.m1 = 4;
+    await press(w2, 'Link'); // blocked: reads again, and this read lands
+    await flush();
+    await press(w2, 'Link');
+    await flush();
+    expect(calls(m.call, 'linkCouple')).toHaveLength(2);
+    expect(calls(m.call, 'linkCouple')[1]![2]).toEqual({ member_ids: ['M1', 'M5'], expected_member_versions: [4, 8] });
+  });
+
+  it('sale: switching the package kind does not lift the block either', async () => {
+    let reads: Reads;
+    let n = 0;
+    const m = mount({}, { createPackage: () => { n += 1; if (n > 1) return { package: {}, member: member({ id: 'M1', version: 9 }) }; reads.mode = 'hang'; return conflict(); } });
+    reads = m.reads;
+    const w = await saleWindow(m.host);
+    await press(w, 'Link');
+    await flush();
+    await press(w, 'Cancel');
+    await flush();
+    const d = dlg(m.host, 'Add a package');
+    await press(d, 'Personal workouts');
+    const select = must(d.querySelector('select'), 'price select');
+    await act(async () => {
+      select.value = 'personal-price';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await press(d, 'Add the package');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(1);
+    reads.mode = 'ok';
+    reads.m1 = 4;
+    await press(d, 'Add the package');
+    await flush();
+    await press(d, 'Add the package');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(2);
+    expect(calls(m.call, 'createPackage')[1]![3]).toMatchObject({ kind: 'personal', expected_member_version: 4 });
+  });
+});
+
+describe('a plain personal sale after a VERSION_CONFLICT', () => {
+  it('is blocked until the re-read lands, then sends the new version', async () => {
+    let reads: Reads;
+    let n = 0;
+    const m = mount({}, { createPackage: () => { n += 1; if (n > 1) return { package: {}, member: member({ id: 'M1', version: 9 }) }; reads.mode = 'hang'; return conflict(); } });
+    reads = m.reads;
+    await flush();
+    await press(personalBlock(m.host), 'Add a package');
+    await flush();
+    const d = dlg(m.host, 'Add a package');
+    const select = must(d.querySelector('select'), 'price select');
+    await act(async () => {
+      select.value = 'personal-price';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await press(d, 'Add the package');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(1);
+    await press(d, 'Add the package');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(1);
+    reads.mode = 'ok';
+    reads.m1 = 4;
+    await press(d, 'Add the package');
+    await flush();
+    await press(d, 'Add the package');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(2);
+    expect(calls(m.call, 'createPackage')[1]![3]).toMatchObject({ kind: 'personal', expected_member_version: 4 });
+  });
+});
+
+describe('unlink: the couple read', () => {
+  it('keeps the higher version when two reads answer out of order', async () => {
+    const waiting: Array<(v: number) => void> = [];
+    let first = true;
+    const m = mount(coupled, {
+      couple: () => {
+        if (first) {
+          first = false;
+          return { id: 'c1', version: 7 };
+        }
+        return new Promise((resolve) => waiting.push((v) => resolve({ id: 'c1', version: v })));
+      },
+      unlinkCouple: () => (calls(m.call, 'unlinkCouple').length === 1 ? conflict() : { id: 'c1' }),
+    });
+    const d = await unlinkDialog(m.host);
+    await press(d, 'Confirm unlinking');
+    await flush();
+    await press(d, 'Confirm unlinking'); // blocked: a second read
+    await flush();
+    expect(waiting).toHaveLength(2);
+    await act(async () => waiting[1]!(9));
+    await flush();
+    await act(async () => waiting[0]!(8)); // the older read answers last
+    await flush();
+    await press(d, 'Confirm unlinking');
+    await flush();
+    expect(calls(m.call, 'unlinkCouple')).toHaveLength(2);
+    expect(calls(m.call, 'unlinkCouple')[1]![3]).toEqual({ reason: 'ended', expected_version: 9 });
+  });
+
+  it('offers Try again when the first read failed', async () => {
+    let n = 0;
+    const m = mount(coupled, { couple: () => (++n === 1 ? failed : { id: 'c1', version: 7 }) });
+    await flush();
+    await press(partnerSection(m.host), 'Unlink partner');
+    await flush();
+    const d = dlg(m.host, 'Unlink partner');
+    expect(buttonByText(d, 'Confirm unlinking')?.disabled).toBe(true);
+    await press(d, 'Try again');
+    await flush();
+    expect(calls(m.call, 'couple')).toHaveLength(2);
+    expect(buttonByText(d, 'Try again')).toBeNull();
+    expect(buttonByText(d, 'Confirm unlinking')?.disabled).toBe(false);
+  });
+});
+
+describe('a failed partner re-read after a VERSION_CONFLICT', () => {
+  /** The partner's read fails until `heal()`; every other read answers. */
+  function partnerDown(write: 'linkCouple' | 'createPackage') {
+    let down = false;
+    let n = 0;
+    const done = write === 'linkCouple' ? { id: 'c2' } : { package: {}, member: member({ id: 'M1', version: 9 }) };
+    const m = mount({}, {
+      [write]: () => {
+        n += 1;
+        if (n > 1) return done;
+        down = true;
+        return conflict();
+      },
+      member: (_b, id) => {
+        if (id === 'M4') return down ? failed : member({ id: 'M4', display_name: 'Dani Free', version: 6 });
+        return member({ id: 'M1', version: 3 });
+      },
+    });
+    return { ...m, heal: () => (down = false) };
+  }
+
+  it('link: Try again reads the partner, the block lifts and the next press sends', async () => {
+    const m = partnerDown('linkCouple');
+    const w = await linkWindow(m.host);
+    await press(w, 'Link');
+    await flush();
+    expect(w.textContent).toContain('Something went wrong. Please try again.');
+    await press(w, 'Link'); // blocked, the partner read fails again
+    await flush();
+    expect(calls(m.call, 'linkCouple')).toHaveLength(1);
+    m.heal();
+    await press(w, 'Try again');
+    await flush();
+    expect(w.textContent).not.toContain('Something went wrong. Please try again.');
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'linkCouple')).toHaveLength(2);
+    expect(calls(m.call, 'linkCouple')[1]![2]).toEqual({ member_ids: ['M1', 'M4'], expected_member_versions: [3, 6] });
+  });
+
+  it('sale: Try again reads the partner, the block lifts and the next press sends', async () => {
+    const m = partnerDown('createPackage');
+    const w = await saleWindow(m.host);
+    await press(w, 'Link');
+    await flush();
+    expect(w.textContent).toContain('Something went wrong. Please try again.');
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(1);
+    m.heal();
+    await press(w, 'Try again');
+    await flush();
+    await press(w, 'Link');
+    await flush();
+    expect(calls(m.call, 'createPackage')).toHaveLength(2);
+    expect(calls(m.call, 'createPackage')[1]![3]).toMatchObject({ partner_member_id: 'M4', expected_partner_version: 6 });
   });
 });
