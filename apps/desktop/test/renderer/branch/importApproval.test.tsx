@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { ImportBatch } from '@omni/api-contract';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Providers } from '../../../src/renderer/app/Providers';
 import type { StaffRole } from '../../../src/renderer/app/actingRole';
 import { BranchPage } from '../../../src/renderer/branch/BranchPage';
@@ -228,12 +229,14 @@ describe('import approval list stays current', () => {
     expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
   });
 
-  it('an_approval_older_than_seven_days_asks_for_approval_again', async () => {
+  it('an_approval_older_than_seven_days_shows_as_expired_without_an_approve_button', async () => {
+    // The server refuses a second approval of an approved batch (IMPORT_APPROVAL_REQUIRED); the operator re-validates.
     const old = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
     const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: old })] });
     await flush();
     expect(host.textContent).not.toContain('הייבוא אושר.');
-    expect(buttonByText(host, 'אישור הייבוא')).not.toBeNull();
+    expect(host.textContent).toContain('הייבוא השתנה. צריך לבדוק אותו שוב.');
+    expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
     cleanup();
     const fresh = new Date(Date.now() - 6 * 24 * 3600 * 1000).toISOString();
     const second = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: fresh })] });
@@ -254,5 +257,27 @@ describe('import approval list stays current', () => {
     expect(calls(call, 'importBatches')).toHaveLength(2);
     expect(host.querySelector('[data-testid="import-approval"]')).not.toBeNull();
     expect(host.textContent).not.toContain('משהו השתבש');
+  });
+
+  it('a_window_left_open_re_evaluates_the_expiry_on_a_timer', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      const t0 = new Date('2026-11-06T10:00:00Z').getTime();
+      vi.setSystemTime(t0);
+      // Approved 6 days 23 hours ago: it expires in one hour.
+      const approvedAt = new Date(t0 - (7 * 24 - 1) * 3600 * 1000).toISOString();
+      const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: approvedAt })] });
+      const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+      await settle();
+      expect(host.textContent).toContain('הייבוא אושר.');
+      await act(async () => void (await vi.advanceTimersByTimeAsync(59 * 60 * 1000)));
+      expect(host.textContent).toContain('הייבוא אושר.');
+      await act(async () => void (await vi.advanceTimersByTimeAsync(2 * 60 * 1000)));
+      expect(host.textContent).not.toContain('הייבוא אושר.');
+      expect(host.textContent).toContain('הייבוא השתנה. צריך לבדוק אותו שוב.');
+      expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -23,6 +23,8 @@ export function ImportApproval({ branchId, role }: { branchId: string; role: Sta
   const [batches, setBatches] = useState<ImportBatch[]>([]);
   const [failed, setFailed] = useState(false);
   const { t } = useLocale();
+  // Re-rendered when the earliest approval on screen reaches its 7 days, so an open window stops showing "approved".
+  const [now, setNow] = useState(() => Date.now());
   // Only the newest read may land, so a slow older answer cannot put an applied batch back.
   const readId = useRef(0);
 
@@ -33,6 +35,7 @@ export function ImportApproval({ branchId, role }: { branchId: string; role: Sta
     if (id !== readId.current) return;
     if (r.ok) {
       setBatches(r.data);
+      setNow(Date.now());
       setFailed(false);
     } else {
       setFailed(true);
@@ -56,6 +59,19 @@ export function ImportApproval({ branchId, role }: { branchId: string; role: Sta
     );
   }, []);
 
+  useEffect(() => {
+    let next = Infinity;
+    for (const b of batches) {
+      if (b.approved_digest === undefined || b.approved_at === undefined) continue;
+      const at = Date.parse(b.approved_at) + APPROVAL_VALID_MS;
+      if (at > now) next = Math.min(next, at);
+    }
+    if (next === Infinity) return;
+    // A timeout longer than 2^31-1 ms would fire at once: wait in steps; this effect runs again after each one.
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(next - now + 1, 2 ** 31 - 1));
+    return () => clearTimeout(timer);
+  }, [batches, now]);
+
   if (!role) return null;
   const failure = failed ? (
     <Banner tone="danger">
@@ -70,7 +86,7 @@ export function ImportApproval({ branchId, role }: { branchId: string; role: Sta
     <div data-testid="import-approval" className="ia-list">
       {failure}
       {batches.map((b) => (
-        <BatchPanel key={b.id} branchId={branchId} role={role} batch={b} onChange={replace} onApproved={() => void load()} />
+        <BatchPanel key={b.id} branchId={branchId} role={role} batch={b} now={now} onChange={replace} onApproved={() => void load()} />
       ))}
     </div>
   );
@@ -80,12 +96,15 @@ function BatchPanel({
   branchId,
   role,
   batch,
+  now,
   onChange,
   onApproved,
 }: {
   branchId: string;
   role: StaffRole;
   batch: ImportBatch;
+  /** The current time, kept fresh by the list so an approval that expires while the window is open shows as expired. */
+  now: number;
   onChange: (b: ImportBatch) => void;
   onApproved: () => void;
 }) {
@@ -98,9 +117,11 @@ function BatchPanel({
   const digest = batch.validated_digest;
   const code = digest ? importShortCode(digest) : '';
   // The apply step refuses an approval older than 7 days (IMPORT_STALE): show it as needing approval again.
-  const approved =
-    batch.approved_digest !== undefined &&
-    (batch.approved_at === undefined || Date.now() - Date.parse(batch.approved_at) <= APPROVAL_VALID_MS);
+  // The server refuses a second approval of an approved batch (IMPORT_APPROVAL_REQUIRED, the freeze guard), so an expired
+  // approval offers no button: the operator validates the file again, which withdraws it.
+  const hasApproval = batch.approved_digest !== undefined;
+  const approved = hasApproval && (batch.approved_at === undefined || now - Date.parse(batch.approved_at) <= APPROVAL_VALID_MS);
+  const expired = hasApproval && !approved;
 
   const reread = async () => {
     const r = await importBatch(branchId, batch.id, role);
@@ -160,10 +181,10 @@ function BatchPanel({
         </dd>
       </dl>
       <p className="appt-note">{t('importApproval.codeHint')}</p>
-      {noticed ? <Banner tone="danger">{t('importApproval.changed')}</Banner> : null}
+      {noticed || expired ? <Banner tone="danger">{t('importApproval.changed')}</Banner> : null}
       {approved ? (
         <Banner tone="success">{t('importApproval.approved')}</Banner>
-      ) : (
+      ) : expired ? null : (
         <Button
           variant="primary"
           onClick={() => {
@@ -175,7 +196,7 @@ function BatchPanel({
         </Button>
       )}
       <ConfirmDialog
-        open={open && !approved}
+        open={open && !hasApproval}
         title={t('importApproval.title')}
         body={blocked ? t('importApproval.changed') : t('importApproval.confirm', { count: batch.row_counts.valid, code })}
         confirmLabel={t('importApproval.approve')}
