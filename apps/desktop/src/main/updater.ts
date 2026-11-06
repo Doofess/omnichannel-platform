@@ -23,6 +23,8 @@ export interface UpdateDeps {
   signOut: () => Promise<void>;
   /** Lets the next `before-quit` through, so the app really exits and the installer runs. */
   prepareQuit: () => void;
+  /** Undoes `prepareQuit` when the installer did not take over, so closing the app signs out again. */
+  cancelQuit: () => void;
   /** A fresh token for each download, so a stalled one can be cancelled (wired to `new CancellationToken()`). */
   createCancellationToken: () => DownloadToken;
   emit: (status: UpdateStatus) => void;
@@ -30,6 +32,8 @@ export interface UpdateDeps {
   /** A download with no progress for this long is cancelled and fails (default 30 s). */
   stallMs?: number;
   intervalMs?: number;
+  /** After `quitAndInstall` returns, the app has this long to start quitting before the install is called failed (15 s). */
+  installFallbackMs?: number;
   setTimer?: typeof setTimeout;
   clearTimer?: typeof clearTimeout;
 }
@@ -49,6 +53,7 @@ export function createUpdateService(deps: UpdateDeps) {
   const startupTimeoutMs = deps.startupTimeoutMs ?? 5000;
   const stallMs = deps.stallMs ?? 30_000;
   const intervalMs = deps.intervalMs ?? 3_600_000;
+  const installFallbackMs = deps.installFallbackMs ?? 15_000;
   const setTimer = deps.setTimer ?? setTimeout;
   const clearTimer = deps.clearTimer ?? clearTimeout;
 
@@ -59,6 +64,9 @@ export function createUpdateService(deps: UpdateDeps) {
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
   /** Re-arms the stall watchdog of the download in flight; set only while one runs. */
   let onProgress: (() => void) | null = null;
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+  /** True once the app started quitting after `quitAndInstall`; reset before each hand-over. */
+  let quitSeen = false;
 
   const status = (): UpdateStatus => ({ state, required, startup });
   const publish = (): void => deps.emit(status());
@@ -138,7 +146,20 @@ export function createUpdateService(deps: UpdateDeps) {
     // A sign-out that fails must not keep the installer from running; auth caps its own wait.
     await deps.signOut().catch(() => {});
     deps.prepareQuit();
+    quitSeen = false;
     updater.quitAndInstall(true, true);
+    // electron-updater can return without quitting (no installer path). Then the user would sit signed out with the
+    // state stuck on `installing`: give up after a while and let the app go on.
+    if (!quitSeen) {
+      clearTimer(fallbackTimer);
+      fallbackTimer = setTimer(() => {
+        fallbackTimer = undefined;
+        if (state.kind !== 'installing') return;
+        deps.cancelQuit();
+        startup = 'done';
+        set({ kind: 'failed', version });
+      }, installFallbackMs);
+    }
     return ok();
   }
 
@@ -162,6 +183,13 @@ export function createUpdateService(deps: UpdateDeps) {
     return startupRun;
   }
 
+  /** The app began to quit (`before-quit`): the installer is taking over, so the fallback is not needed. */
+  function noteQuit(): void {
+    quitSeen = true;
+    clearTimer(fallbackTimer);
+    fallbackTimer = undefined;
+  }
+
   function startPolling(): void {
     if (!enabled || pollTimer) return;
     const tick = (): void => {
@@ -182,5 +210,5 @@ export function createUpdateService(deps: UpdateDeps) {
     publish();
   }
 
-  return { status, runStartup, check, install, markRequired, startPolling, stopPolling };
+  return { status, runStartup, check, install, markRequired, noteQuit, startPolling, stopPolling };
 }
