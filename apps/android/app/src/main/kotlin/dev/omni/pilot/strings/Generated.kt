@@ -772,6 +772,18 @@ object K {
     const val PURCHASES_IMPORTED = "purchases.imported"
     const val PURCHASES_REASON = "purchases.reason"
     const val PURCHASES_WITH = "purchases.with"
+    const val UPDATE_AVAILABLE = "update.available"
+    const val UPDATE_CONFIRM_TITLE = "update.confirmTitle"
+    const val UPDATE_CONFIRM_BODY = "update.confirmBody"
+    const val UPDATE_CONFIRM = "update.confirm"
+    const val UPDATE_DOWNLOADING = "update.downloading"
+    const val UPDATE_INSTALLING = "update.installing"
+    const val UPDATE_FAILED = "update.failed"
+    const val UPDATE_START_TITLE = "update.startTitle"
+    const val UPDATE_REQUIRED_TITLE = "update.requiredTitle"
+    const val UPDATE_REQUIRED_BODY = "update.requiredBody"
+    const val UPDATE_REQUIRED_NONE = "update.requiredNone"
+    const val UPDATE_RETRY = "update.retry"
 }
 
 internal object CatalogEn {
@@ -1568,6 +1580,18 @@ internal object CatalogEn {
         "purchases.imported" to "Imported from the previous system",
         "purchases.reason" to "Reason: {reason}",
         "purchases.with" to "With {name}",
+        "update.available" to "Update available",
+        "update.confirmTitle" to "Update the app",
+        "update.confirmBody" to "Download version {version}, install it and restart the app? You'll be signed out.",
+        "update.confirm" to "Update and restart",
+        "update.downloading" to "Downloading the update… {percent}%",
+        "update.installing" to "Installing the update…",
+        "update.failed" to "The update could not be downloaded. Try again later.",
+        "update.startTitle" to "Updating the app",
+        "update.requiredTitle" to "Update required",
+        "update.requiredBody" to "This version is no longer supported. Update the app to keep working.",
+        "update.requiredNone" to "No update was found. Check the internet connection and try again.",
+        "update.retry" to "Try again",
     )
 
     val entries: Map<String, String> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() }
@@ -2367,6 +2391,18 @@ internal object CatalogHe {
         "purchases.imported" to HeEntry.Plain("יובא מהמערכת הקודמת"),
         "purchases.reason" to HeEntry.Plain("סיבה: {reason}"),
         "purchases.with" to HeEntry.Plain("יחד עם {name}"),
+        "update.available" to HeEntry.Plain("יש עדכון זמין"),
+        "update.confirmTitle" to HeEntry.Plain("עדכון האפליקציה"),
+        "update.confirmBody" to HeEntry.Plain("להוריד את גרסה {version}, להתקין אותה ולהפעיל מחדש את האפליקציה? החשבון יתנתק."),
+        "update.confirm" to HeEntry.Plain("עדכון והפעלה מחדש"),
+        "update.downloading" to HeEntry.Plain("הורדת העדכון… {percent}%"),
+        "update.installing" to HeEntry.Plain("התקנת העדכון…"),
+        "update.failed" to HeEntry.Plain("לא ניתן היה להוריד את העדכון. כדאי לנסות שוב מאוחר יותר."),
+        "update.startTitle" to HeEntry.Plain("האפליקציה מתעדכנת"),
+        "update.requiredTitle" to HeEntry.Plain("נדרש עדכון"),
+        "update.requiredBody" to HeEntry.Plain("הגרסה הזו כבר לא נתמכת. צריך לעדכן את האפליקציה כדי להמשיך לעבוד."),
+        "update.requiredNone" to HeEntry.Plain("לא נמצא עדכון. צריך לבדוק את החיבור לאינטרנט ולנסות שוב."),
+        "update.retry" to HeEntry.Plain("ניסיון נוסף"),
     )
 
     val entries: Map<String, HeEntry> by lazy { part0() + part1() + part2() + part3() + part4() + part5() + part6() + part7() + part8() + part9() }
@@ -2457,6 +2493,7 @@ internal object ErrorsEn {
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "CLIENT_UPDATE_REQUIRED" to "This version of the app is no longer supported. Update it to continue.",
         "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
         "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
         "MEMBER_INACTIVE" to "The membership is inactive, so no new booking can be made. Please contact reception.",
@@ -2572,6 +2609,7 @@ internal object ErrorsHe {
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "CLIENT_UPDATE_REQUIRED" to HeEntry.Plain("הגרסה הזו של האפליקציה כבר לא נתמכת. צריך לעדכן אותה כדי להמשיך."),
         "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
         "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),
         "MEMBER_INACTIVE" to HeEntry.Forms("המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פני לקבלה.", "המנוי אינו פעיל, ולכן לא ניתן לקבוע אימון חדש. פנה/י לקבלה."),

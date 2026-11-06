@@ -4,6 +4,7 @@ export type DesktopConfig = {
   supabasePublishableKey: string;
   pilotBranchId: string;
   branchWhatsAppUrl: string;
+  appId: string;
 };
 
 // Landmark TLV branch click-to-chat link (docs/BRANCH_INFORMATION.md). Overridable at build time.
@@ -25,5 +26,6 @@ export function loadConfig(): DesktopConfig {
     supabasePublishableKey: required('MAIN_VITE_SUPABASE_PUBLISHABLE_KEY', env.MAIN_VITE_SUPABASE_PUBLISHABLE_KEY),
     pilotBranchId: required('MAIN_VITE_PILOT_BRANCH_ID', env.MAIN_VITE_PILOT_BRANCH_ID),
     branchWhatsAppUrl: env.MAIN_VITE_BRANCH_WHATSAPP_URL?.trim() || DEFAULT_BRANCH_WHATSAPP_URL,
+    appId: required('MAIN_VITE_APP_ID', env.MAIN_VITE_APP_ID),
   };
 }

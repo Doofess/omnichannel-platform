@@ -31,6 +31,10 @@ import { useOpenRequests } from '../requests/useRequests';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
+import { StartupUpdate } from '../update/StartupUpdate';
+import { UpdateButton } from '../update/UpdateButton';
+import { UpdateRequired } from '../update/UpdateRequired';
+import { useUpdate } from '../update/useUpdate';
 import { Providers, useBridge, useLocale, type ThemePreference } from './Providers';
 import { useActingRole } from './actingRole';
 import { Shell } from './Shell';
@@ -230,6 +234,7 @@ function Gate({ g }: { g: GateState }) {
   const { t, lang } = useLocale();
   const bridge = useBridge();
   const signedIn = g.accountId !== null;
+  const update = useUpdate();
 
   // Keyboard and pointer input keeps the idle timer fresh; the preload sends at most one ping per 5 s.
   useEffect(() => {
@@ -307,9 +312,17 @@ function Gate({ g }: { g: GateState }) {
       break;
   }
 
+  // Gate order: the start-up update step, then a refused version, then the app. Until main has answered, nothing shows.
+  const updateStatus = update.status;
+  if (updateStatus === null) screen = null;
+  else if (updateStatus.startup === 'pending') screen = <StartupUpdate state={updateStatus.state} />;
+  else if (updateStatus.required) screen = <UpdateRequired update={update} />;
+
+  // The icon and its dialog sit at this level, so the sign-out that a click-install causes cannot unmount them.
   return (
     <>
       {screen}
+      <UpdateButton update={update} />
       {signedIn ? <IdleWarning /> : null}
     </>
   );

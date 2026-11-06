@@ -2586,3 +2586,45 @@ Purpose: the final whole-branch review of the member importer and one fix pass b
 **Next action:** merge the PR; file the deferred minors.
 
 **Commit or PR / uncommitted work:** `feat/member-importer`, PR with auto-merge.
+
+## 2026-11-06 — Claude — desktop installer and updates: releases repository, live walkthrough and docs (plan Task 6)
+
+Date/time and timezone: 2026-11-06, Asia/Jerusalem.
+Agent: Claude (controller, Opus); a Sonnet `worker` for this docs step.
+Task / branch / starting commit: `feat/desktop-installer` (worktree `C:\dev\omni-wt-installer`) at `493d391`; plan `docs/superpowers/plans/2026-11-06-desktop-installer.md`, Task 6.
+Purpose: record the staging Windows installer, the update channel and the minimum-version rule in the maintained docs after the live walkthrough.
+
+**Changed files:** `docs/pilot/LAUNCH_READINESS.md` (W2, W3 done for staging; W1 open), `docs/INFRASTRUCTURE.md` (releases repository, `DESKTOP_MIN_VERSION`), `docs/STATUS.md`, `docs/DECISIONS.md` (plan 39 rulings note), `docs/WORKLOG.md`, `FILE_MANIFEST.json`. No code changed.
+
+**Decisions and their source/status:** D359-D365 are explicit user answers of 2026-11-06 (unsigned staging, distribution from a public releases-only repository, builds on the user's PC, click-to-update icon, update at next start, minimum version with an Update required screen, plan and strings approved). The seven plan rulings are Claude's, not user-confirmed, and are summarized in the DECISIONS implementation notes. Tags: the releases repository uses `vX.Y.Z`; the source commit is tagged `desktop-vX.Y.Z` in this repository (`desktop-v0.1.0`..`desktop-v0.1.3` on `493d391`).
+
+**Verification commands and observed results:** live walkthrough 2026-11-06 on this PC with releases v0.1.0-v0.1.3: silent install of 0.1.0; start-up update 0.1.0 to 0.1.1 (updating screen, reopened at 0.1.1); click update 0.1.1 to 0.1.2 (icon, dialog, Cancel keeps the offer, "Update and restart" reopened at 0.1.2); offline start (unreachable proxy) reached sign-in in about 2 s with no icon; a start-up check slower than 5 s showed the icon later (about 20 s); 0.1.2 to 0.1.3 at start-up; "Update required" against the local API with `DESKTOP_MIN_VERSION=9.0.0` and a synthetic local user; uninstall. Not verified live: sign-out before install with a real session (staging Supabase paused; covered by unit tests). SmartScreen was not seen because the installer was a local file. Last full gate on the branch: typecheck ok; db 1272 passed; api 1532 passed, 6 skipped; domain 748 passed; desktop 855 passed; hooks 212 tests, 0 failed.
+
+**Open questions / blockers:** the final whole-branch review and fix pass are pending; the staging Supabase project `gymbro-staging` is paused (the user restores it from the dashboard); W1 code signing stays open (D359); signed-update verification and a production feed are not done.
+
+**Next action:** the final whole-branch review and fix pass, then the PR (suggested owner: Claude).
+
+**Commit or PR / uncommitted work:** `feat/desktop-installer`, uncommitted until the commit `docs: desktop installer and updates (W2, W3)`; not pushed.
+
+## 2026-11-06 — Claude — desktop installer and updates: final review and fix pass
+
+Date/time and timezone: 2026-11-06, Asia/Jerusalem.
+Agent: Claude (controller, Opus); an Opus reviewer; a Sonnet `worker` (high effort) for the code fixes.
+Task / branch / starting commit: `feat/desktop-installer` (worktree `C:\dev\omni-wt-installer`) at `52634de`; plan `docs/superpowers/plans/2026-11-06-desktop-installer.md`.
+Purpose: the final whole-branch review of desktop plan 3 and one fix pass.
+
+**Changed files:** `apps/desktop/src/main/updater.ts`, `apps/desktop/src/main/index.ts`, `apps/desktop/src/renderer/update/UpdateDialog.tsx`, the shared `ConfirmDialog` (`closeDisabled` prop), `apps/desktop/electron-builder.yml` (`extraMetadata.name: gymbro-staff-staging`), `apps/desktop/package.json` and `pnpm-lock.yaml` (only `electron-updater` stays in `dependencies`), tests in `apps/desktop/test/main/{updater,packaging}.test.ts` and `apps/desktop/test/renderer/update/`, `docs/pilot/LAUNCH_READINESS.md` (W2/W3 unticked with a "verified for staging" note; duplicated W1 sentence removed), `docs/pilot/DESKTOP_RELEASE.md` and `docs/INFRASTRUCTURE.md` (redeploy after changing `DESKTOP_MIN_VERSION`; new folder names), `docs/DECISIONS.md` (original line endings restored; only the 8 added lines differ), `docs/STATUS.md`.
+
+**Decisions and their source/status:** D359-D365 unchanged (user). Review re-grading and rulings are Claude's: the DECISIONS.md line-ending churn was raised to Important (merge risk for Codex); a stalled start-up download now fails and goes on to sign-in instead of finishing detached.
+
+**Review:** "Ready to merge: with fixes", no Critical. Fixed (Important): the update dialog could not be closed while a download hung (every download now has a 30 s no-progress watchdog that cancels and fails; the dialog closes while downloading); install folder, user data, single-instance lock and updater cache were named after the package `@omni/desktop` (now `gymbro-staff-staging`, so dev, staging and a future production build are separate); the asar carried ~105 MB of unused modules and the TypeScript sources of the `@omni/*` packages into the public releases repo (now 7.1 MB: `out/`, `package.json`, electron-updater); W2/W3 ticked too early; the runbook missed the redeploy after changing `DESKTOP_MIN_VERSION`.
+
+**Deferred minors (not fixed):** the update icon also renders over the start-up and "Update required" screens; the updater cache survives uninstall; no fallback if `quitAndInstall` returns without quitting; release script robustness (unquoted `--env-file` path, branch name in cmd notes, `--sign` does not check the endpoint/account/profile variables, release created before the tag push, `shell:true`); `UpdateProgress` nested inside a `<p>`; no file logger for electron-updater.
+
+**Verification commands and observed results (controller's own run on `288a23a`):** `pnpm typecheck` "typecheck ok"; db "Tests 1272 passed (1272)"; api "Tests 1540 passed | 6 skipped (1546)"; domain "Tests 749 passed (749)"; desktop "Tests 899 passed (899)"; hooks "tests 221, fail 0"; `node --test scripts/desktop-release/` "tests 9, fail 0". The worker's packaged smoke of a `--mode test` dir build reached the sign-in screen and created `%APPDATA%\gymbro-staff-staging`. `scripts/android-gate.sh` on `adb4395`: "android: 1679 tests passed", drift, kotlin models, strings and calendar vectors ok.
+
+**Open questions / follow-ups:** republish a staging release after merge (the v0.1.0-v0.1.3 installers predate the fixes and install to the old `@omnidesktop` folder); live check of sign-out before install and of the Hebrew RTL icon position once the staging Supabase project is restored (the user restores it from the dashboard); W1 code signing before real staff; file the deferred minors as an issue.
+
+**Next action:** merge the PR; file the deferred minors.
+
+**Commit or PR / uncommitted work:** `feat/desktop-installer`, PR with auto-merge.

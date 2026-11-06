@@ -11,6 +11,17 @@ export const dana: RememberedUser = { accountId: 'acc-dana', displayName: 'Dana 
 
 const later = () => new Date(Date.now() + 60_000).toISOString();
 
+/** An unpackaged build: no update checks, no icon. Tests that care replace it (see update/fakeUpdate.ts). */
+const offUpdate = () => {
+  const s = { state: { kind: 'off' as const }, required: false, startup: 'done' as const };
+  return {
+    status: vi.fn().mockResolvedValue(s),
+    startup: vi.fn().mockResolvedValue(s),
+    install: vi.fn().mockResolvedValue(okResult(null)),
+    onChanged: vi.fn(() => () => {}),
+  };
+};
+
 /** window.desktop with every auth method a vi.fn; pass overrides for the ones a test cares about. */
 export function installAuth(over: Record<string, unknown> = {}, remembered: RememberedUser[] = []) {
   const auth = {
@@ -36,6 +47,7 @@ export function installAuth(over: Record<string, unknown> = {}, remembered: Reme
     window: { platform: 'win32', setTitleBarTheme: vi.fn().mockResolvedValue(undefined) },
     auth,
     idle,
+    update: offUpdate(),
     activity: vi.fn(),
   };
   return { auth, idle };

@@ -1,0 +1,82 @@
+/* The update icon is a yellow disc with a black arrow (--accent / --on-accent), so it reads on white and on black
+   and yellow is never text. It sits in the title-bar strip at the inline end, clear of the Windows caption buttons
+   (always on the physical right: in English that is the inline end, so it keeps the caption reserve). */
+.update-corner {
+  position: fixed;
+  z-index: 5;
+  inset-block-start: 0;
+  inset-inline-end: 12px;
+  block-size: var(--titlebar-height);
+  display: flex;
+  align-items: center;
+  -webkit-app-region: no-drag;
+}
+.update-corner:dir(ltr) {
+  inset-inline-end: calc(var(--caption-reserve) + 8px);
+}
+
+.update-icon {
+  -webkit-app-region: no-drag;
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid var(--text);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  cursor: pointer;
+}
+.update-icon:focus-visible {
+  outline: max(2px, 0.08em) solid var(--text);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .update-icon:hover {
+    background: color-mix(in oklch, var(--accent), black 10%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .update-icon svg {
+    transition: transform 160ms var(--ease-out);
+  }
+  .update-icon:hover svg {
+    transform: translateY(1px);
+  }
+}
+@media (forced-colors: active) {
+  .update-icon {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+}
+
+.update-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.update-line {
+  margin: 0;
+}
+.update-bar {
+  inline-size: 100%;
+  block-size: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 4px;
+  overflow: clip;
+  background: color-mix(in oklch, var(--text) 14%, transparent);
+  accent-color: var(--accent);
+}
+.update-bar::-webkit-progress-bar {
+  background: color-mix(in oklch, var(--text) 14%, transparent);
+}
+.update-bar::-webkit-progress-value {
+  background: var(--accent);
+}
+.update-bar::-moz-progress-bar {
+  background: var(--accent);
+}
