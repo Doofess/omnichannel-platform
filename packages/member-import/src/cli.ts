@@ -275,12 +275,14 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
   io.out(`digest ${hex}`);
   io.out(`check code ${importShortCode(hex)}`);
 
+  // The validation has committed by now, so a failed rename (say, the old report open in Excel) is not a failed
+  // validate: say where the finished report is instead of reporting an error for a batch that is validated.
   try {
     await rename(done.reportTmp, reportFile);
+    io.out(`report written to ${dir}`);
   } catch {
-    throw new ImportCliError('REPORT_WRITE_FAILED');
+    io.err(`warning REPORT_NOT_RENAMED: the batch is validated; its report is ${done.reportTmp}, rename it to report-${batchId}.xlsx`);
   }
-  io.out(`report written to ${dir}`);
 
   const lines = [
     ...excludedMembers.map((e) => ({ sheet: 'members', e })),

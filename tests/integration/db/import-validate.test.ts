@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readdir, readFile, writeFile as writeFileFs } from 'node:fs/promises';
+import { mkdir as mkdirFs, readdir, readFile, writeFile as writeFileFs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadWorkbook } from '../../../packages/member-import/src/xlsx-io.js';
@@ -336,6 +336,21 @@ describe('import CLI: validate', () => {
     expect(ok.code).toBe(0);
     expect((await stateOf()).state).toBe('validated');
     expect(await readdir(join(s.w.dir, 'omni-import', id))).toEqual([`report-${id}.xlsx`]);
+  });
+
+  it('a_report_that_cannot_be_renamed_after_commit_says_the_batch_is_validated', async () => {
+    const s = await setup();
+    const id = await staged(s.w, s.env, s.file);
+    // a folder in the report's place makes the rename after commit fail
+    const folder = join(s.w.dir, 'omni-import', id);
+    await mkdirFs(join(folder, `report-${id}.xlsx`), { recursive: true });
+    const r = await runCli(validateArgs(s.w, id, s.file), s.env);
+    expect(r.code).toBe(0);
+    expect(r.lines).not.toContain('error REPORT_WRITE_FAILED');
+    expect(r.lines.some((l) => l.startsWith('warning REPORT_NOT_RENAMED: the batch is validated;'))).toBe(true);
+    const [b] = await owner`select state from app.import_batches where id = ${id}`;
+    expect(b?.['state']).toBe('validated');
+    expect((await readdir(folder)).sort()).toEqual([`report-${id}.xlsx`, `report-${id}.xlsx.tmp`]);
   });
 });
 
