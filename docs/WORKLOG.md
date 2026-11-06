@@ -2628,3 +2628,19 @@ Purpose: the final whole-branch review of desktop plan 3 and one fix pass.
 **Next action:** merge the PR; file the deferred minors.
 
 **Commit or PR / uncommitted work:** `feat/desktop-installer`, PR with auto-merge.
+
+## 2026-11-06 — Claude — desktop installer: merge and staging release v0.1.4
+
+**Changed files:** `docs/STATUS.md` (desktop installer merged, v0.1.4 published), `docs/WORKLOG.md`.
+
+**Decisions:** none new. The user chose a dry run followed by publishing v0.1.4, and removal of the merged installer worktree.
+
+**What happened:** PR #84 merged (`1bbd3f3`). The release was built from a clean, detached worktree of `origin/main`, because the main checkout holds Codex's untracked `.agents/` and `.codex/` and the release script refuses any untracked file. `node scripts/desktop-release.mjs --version 0.1.4 --dry-run` passed and the real run published `https://github.com/Doofess/gymbro-desktop-releases/releases/tag/v0.1.4` (installer 119613 KB, `.blockmap`, `latest.yml`) and pushed the tag `desktop-v0.1.4` to `1bbd3f3`. The worktrees `omni-wt-installer` and the temporary `omni-wt-release` are removed. `git worktree remove` stops on long `node_modules` paths, so Node's `fs.rmSync` deleted the leftovers. The local branch `feat/desktop-installer` is deleted.
+
+**Verification:** `releases/latest/download/latest.yml` reports `version: 0.1.4` with url `GymBro-Staff-Staging-Setup-0.1.4.exe`; `git ls-remote --tags origin desktop-v0.1.4` gives `1bbd3f3`. v0.1.4 has not been installed or run on a PC (nothing is installed on this PC).
+
+**Open questions / follow-ups:** issue #85 (deferred minors); live check of sign-out before install and of the Hebrew RTL icon once the user restores the staging Supabase project; staging catch-up plan (migrations, real `PILOT_BRANCH_ID`); W1 code signing before real staff.
+
+**Next action:** user restores the staging Supabase project; then the staging catch-up plan.
+
+**Commit or PR / uncommitted work:** `docs/desktop-release-0.1.4`, PR with auto-merge.
