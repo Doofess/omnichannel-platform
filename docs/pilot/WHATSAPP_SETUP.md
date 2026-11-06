@@ -25,7 +25,7 @@ Business verification is one route to a higher sending limit (below); whether Me
 
 - Meta's free test sender can message only phone numbers on its allowed list (at most 5). A number not on it gets error **131030** "Recipient phone number not in allowed list"; add and confirm the number in the API Setup page's Recipient section first.
 - The WhatsApp Business Account Meta creates for the test number holds only Meta's sample templates (`hello_world` and the "Jasper's Market" demos). Creating `gymbro_verify_code` there through the API failed on 2026-11-06 with error **10** "This WhatsApp business account does not have permission to create message template", for `he` and `en`. The real template therefore waits for the dedicated number under the business's own WhatsApp Business Account (Step 2, Production setup, with a payment method).
-- The temporary token from "Generate token" expires within about a day. Graph `v26.0`, the API's default, exists (checked against an invalid version on 2026-11-06).
+- The temporary token from "Generate token" expires within about a day. On 2026-11-06 Graph `v26.0` and `v27.0` answered and `v28.0` did not (error 2500), so the API's default moved to the newest, `v27.0` (Meta supports each version for about two years); the first `hello_world` went through `v26.0`.
 
 ## 2. Create the authentication template
 
@@ -73,7 +73,7 @@ Staging stays at `VERIFY_MODE=disabled` until the template is approved and the t
 | `WHATSAPP_ACCESS_TOKEN` | 1Password `GymBro - WhatsApp`, field `credential` |
 | `WHATSAPP_PHONE_NUMBER_ID` | 1Password `GymBro - WhatsApp`, same field |
 | `WHATSAPP_TEMPLATE_NAME` | 1Password `GymBro - WhatsApp`, same field |
-| `WHATSAPP_GRAPH_VERSION` | optional; defaults to `v26.0` |
+| `WHATSAPP_GRAPH_VERSION` | optional; defaults to `v27.0` |
 
 The API refuses to start with `VERIFY_MODE=whatsapp` if any of the three WhatsApp values or the code key is missing, so an incomplete setup fails at deployment rather than silently sending nothing. Remove the old `TWILIO_*` variables; the API ignores them.
 

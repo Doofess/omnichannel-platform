@@ -27,7 +27,7 @@ const EnvSchema = z
     WHATSAPP_ACCESS_TOKEN: z.string().optional(),
     WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
     WHATSAPP_TEMPLATE_NAME: z.string().optional(),
-    WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v26.0'),
+    WHATSAPP_GRAPH_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v27.0'),
     // Set by Vercel on every deployment; the dev code sender must never run there.
     VERCEL_ENV: z.string().optional(),
     // Private object storage for profile and branch-page files (plan 16). `memory` is for tests, refused on Vercel.

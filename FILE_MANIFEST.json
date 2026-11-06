@@ -131,7 +131,7 @@
     {
       "path": "apps/api/src/env.ts",
       "bytes": 4853,
-      "sha256": "39c865e9fc94d5f2663d637c1003cbcbadc68f1863547c6810b7834db28e00d9"
+      "sha256": "15b104d1efb9ec73ef32c3f03a186e293fd0aca0994a0890d1c46b80932e625c"
     },
     {
       "path": "apps/api/src/http/body.ts",
@@ -360,8 +360,8 @@
     },
     {
       "path": "apps/api/test/problem.test.ts",
-      "bytes": 6049,
-      "sha256": "9f227498d710783453beacb8ef59465de366075c307327f7cdb4c4e9936f2c5f"
+      "bytes": 6573,
+      "sha256": "9a4732f5f2fdb740b1e1120a139458c51c355e8ffe5f640a8d549486fa8c9e5a"
     },
     {
       "path": "apps/api/test/provider-availability-read.test.ts",
@@ -395,8 +395,8 @@
     },
     {
       "path": "apps/api/test/support/harness.ts",
-      "bytes": 4727,
-      "sha256": "f0afcd75c24040c99ffa626cf8b75ca7f114adba65743d54f3997f95a6d57051"
+      "bytes": 4987,
+      "sha256": "77c471e0135648eb6dffe894dafb192b62170a9ca63ff879b3e96f3895b54c68"
     },
     {
       "path": "apps/api/test/token-crypto.test.ts",
@@ -611,7 +611,7 @@
     {
       "path": "docs/INFRASTRUCTURE.md",
       "bytes": 23196,
-      "sha256": "fc586473c15d46fa6fb84e0ba061a6748bdc8b0c9846a215833d7b806e839608"
+      "sha256": "6b4f2614f32ed06e7508db943b192e348acdf2586151535b8e8a0d1cb11c41f2"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -656,7 +656,7 @@
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
       "bytes": 68810,
-      "sha256": "2d213b8e2b8f27dab229ba7ff6b9f06a0e51400ca3c37f0fcc68dd51d5944d9e"
+      "sha256": "04d3c1623748854c2decd9cd94ce11480fc5c189e5580eabb5a2d8c4c901fe46"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 405030,
-      "sha256": "a6ff5b58ef5dc58c81b8be428d1b7aa948b9a2e8630a52d6a745754040b5f15b"
+      "bytes": 405575,
+      "sha256": "e5a6fe8f64c1257d21dc04c831ff35215ea7d78ac68c126071911a63c4a64edc"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -1655,13 +1655,13 @@
     },
     {
       "path": "apps/api/test/whatsapp-sender.test.ts",
-      "bytes": 6379,
-      "sha256": "f5e869925f248d3eea72822e15c26d0939393530fa8abe87422328f5486a2070"
+      "bytes": 6460,
+      "sha256": "b0442cbce67b45f166456b82b62b4b000a0e3c23f0454f7a7d5e86789570f827"
     },
     {
       "path": "docs/pilot/WHATSAPP_SETUP.md",
-      "bytes": 8976,
-      "sha256": "00d08a4691a48932ce219a026ce648b223f7a3851aaee509d2777e76e464a17c"
+      "bytes": 9112,
+      "sha256": "391a0920d3345918b434bc844233aab0cb67da6bcdcedb571fcd56e136f1de9b"
     },
     {
       "path": "docs/superpowers/plans/2026-10-23-whatsapp-verification.md",

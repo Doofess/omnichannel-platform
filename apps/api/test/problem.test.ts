@@ -16,7 +16,7 @@ function testDeps(): AppDeps {
       PUSH_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'),
       VERIFY_MODE: 'fake',
       STORAGE_MODE: 'memory',
-      WHATSAPP_GRAPH_VERSION: 'v26.0',
+      WHATSAPP_GRAPH_VERSION: 'v27.0',
       APPLE_ENABLED: false,
     },
     db: {} as Db,

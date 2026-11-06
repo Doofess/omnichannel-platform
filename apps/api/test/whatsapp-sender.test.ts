@@ -12,7 +12,7 @@ function sender(fetchFn: typeof fetch, timeoutMs = 2000): WhatsAppCodeSender {
     accessToken: 'TOKEN-SECRET',
     phoneNumberId: 'PNID',
     templateName: 'verify_code',
-    graphVersion: 'v26.0',
+    graphVersion: 'v27.0',
     fetch: fetchFn,
     timeoutMs,
   });
@@ -27,7 +27,7 @@ describe('WhatsAppCodeSender', () => {
 
     expect(fetchFn).toHaveBeenCalledTimes(1);
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://graph.facebook.com/v26.0/PNID/messages');
+    expect(url).toBe('https://graph.facebook.com/v27.0/PNID/messages');
     expect(init.method).toBe('POST');
     const headers = new Headers(init.headers);
     expect(headers.get('authorization')).toBe('Bearer TOKEN-SECRET');
@@ -127,9 +127,9 @@ describe('VERIFY_MODE=whatsapp environment', () => {
   };
   const WA = { WHATSAPP_ACCESS_TOKEN: 't', WHATSAPP_PHONE_NUMBER_ID: '123', WHATSAPP_TEMPLATE_NAME: 'verify_code' };
 
-  it('parses with the three keys and defaults the Graph version to v26.0', () => {
+  it('parses with the three keys and defaults the Graph version to v27.0', () => {
     const env = parseEnv({ ...BASE, ...WA });
-    expect(env.WHATSAPP_GRAPH_VERSION).toBe('v26.0');
+    expect(env.WHATSAPP_GRAPH_VERSION).toBe('v27.0');
     expect(env.WHATSAPP_TEMPLATE_NAME).toBe('verify_code');
   });
 
