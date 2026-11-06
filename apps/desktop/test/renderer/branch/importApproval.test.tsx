@@ -145,7 +145,8 @@ describe('import approval window', () => {
     const HEX2 = 'ef56' + '0'.repeat(56) + '7890';
     let n = 0;
     const { host, call } = mount({
-      importBatches: () => [batch()],
+      // Once approved, the server lists the batch with its approval.
+      importBatches: () => (n >= 2 ? [batch({ version: 4, validated_digest: HEX2, approved_digest: HEX2, approved_at: new Date().toISOString() })] : [batch()]),
       importBatch: () => batch({ version: 4, validated_digest: HEX2, row_counts: { valid: 411, error: 10, pending: 0 } }),
       approveImport: () =>
         ++n === 1
@@ -194,5 +195,64 @@ describe('import approval window', () => {
     await flush();
     expect(host.textContent).toContain('הייבוא אושר.');
     expect(buttonByText(host, 'אישור הייבוא')).toBeNull();
+  });
+});
+
+describe('import approval list stays current', () => {
+  it('reads_again_after_an_approve_and_drops_an_applied_batch', async () => {
+    let listed = 0;
+    const { host, call } = mount({
+      importBatches: () => (++listed === 1 ? [batch()] : []),
+      approveImport: () => batch({ approved_digest: HEX, approved_at: new Date().toISOString() }),
+    });
+    await flush();
+    await click(buttonByText(host, 'אישור הייבוא'));
+    await click(dialogButton(host, 'אישור הייבוא'));
+    await flush();
+    expect(calls(call, 'importBatches')).toHaveLength(2);
+    // The operator applied it meanwhile: the second read no longer lists it.
+    expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
+    expect(host.textContent).not.toContain('הייבוא אושר.');
+  });
+
+  it('reads_again_when_the_window_regains_focus', async () => {
+    let listed = 0;
+    const { host, call } = mount({
+      importBatches: () => (++listed === 1 ? [batch({ approved_digest: HEX, approved_at: new Date().toISOString() })] : []),
+    });
+    await flush();
+    expect(host.textContent).toContain('הייבוא אושר.');
+    window.dispatchEvent(new Event('focus'));
+    await flush();
+    expect(calls(call, 'importBatches')).toHaveLength(2);
+    expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
+  });
+
+  it('an_approval_older_than_seven_days_asks_for_approval_again', async () => {
+    const old = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString();
+    const { host } = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: old })] });
+    await flush();
+    expect(host.textContent).not.toContain('הייבוא אושר.');
+    expect(buttonByText(host, 'אישור הייבוא')).not.toBeNull();
+    cleanup();
+    const fresh = new Date(Date.now() - 6 * 24 * 3600 * 1000).toISOString();
+    const second = mount({ importBatches: () => [batch({ approved_digest: HEX, approved_at: fresh })] });
+    await flush();
+    expect(second.host.textContent).toContain('הייבוא אושר.');
+  });
+
+  it('a_failed_read_shows_the_message_and_try_again_reads_once_more', async () => {
+    let n = 0;
+    const { host, call } = mount({
+      importBatches: () => (++n === 1 ? { ok: false, network: true } : [batch()]),
+    });
+    await flush();
+    expect(host.textContent).toContain('משהו השתבש');
+    expect(host.querySelector('[data-testid="import-approval"]')).toBeNull();
+    await click(buttonByText(host, 'ניסיון חוזר'));
+    await flush();
+    expect(calls(call, 'importBatches')).toHaveLength(2);
+    expect(host.querySelector('[data-testid="import-approval"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('משהו השתבש');
   });
 });
