@@ -2734,3 +2734,33 @@ Purpose: the final whole-branch review of desktop plan 3 and one fix pass.
 **Next action:** offer the bootstrap plan to the user; after Meta's business verification, Meta Step 2, then `VERIFY_MODE=whatsapp` on staging and the #85 checks.
 
 **Commit or PR / uncommitted work:** `fix/vercelignore-apps`, PR with auto-merge.
+
+## 2026-11-07 — Claude — branch setup command, staging organization and branch
+
+**Changed files:** `packages/branch-setup/` (new: `src/spec.ts`, `src/args.ts`, `src/phone.ts`, `src/setup.ts`, `src/cli.ts`, `src/index.ts`, `.env.op`, `package.json`, `tsconfig.json`, unit tests in `test/`), `tests/integration/db/branch-setup.test.ts`, `tests/integration/db/branch-setup-cli.test.ts`, root `package.json` (`branch-setup` script, typecheck), `pnpm-lock.yaml`, `docs/superpowers/plans/2026-11-07-branch-setup.md`, `docs/DECISIONS.md` (D368, Plan 40 rulings), `docs/INFRASTRUCTURE.md`, `docs/pilot/LAUNCH_READINESS.md` (O4), `docs/pilot/DESKTOP_RELEASE.md`, `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** D368 records the user's answers (operator command, real Landmark details, the user as first manager with their own phone, organization name "Gold's Gym", the Hebrew values "All correct", native execution). The fixed ids are an assistant choice. The six Plan 40 rulings in DECISIONS.md are Claude's, not user-confirmed.
+
+**What happened:** `pnpm branch-setup plan|apply --manager-name "<name>" [--confirm 58f26f81]` runs one transaction as the database owner and refuses any other login, a non-local database without `--confirm`, an unparseable URL and a value that is not a phone number. On staging, the first `apply` stopped before connecting: `op` reported the item "GymBro - WhatsApp" as deleted or archived, because an archived item has the same title and the title reference resolved to it. `packages/branch-setup/.env.op` now names the active item by id; a new `plan` showed the same masked phone, and `apply` printed (phone masked by the command):
+
+```
+create organization Gold's Gym (4a2a17fc-a4fd-4c79-81e4-c98a60300146)
+create branch Gold's Gym Landmark (58f26f81-aa11-4fc0-86d5-c71b0c313e2c)
+create branch pilot settings
+create default prices (15 rows)
+create branch profile (address)
+create regular hours (8 windows)
+create manager רותם גרינהוט (+972•••••••83), invited
+create manager grant for +972•••••••83 at Gold's Gym Landmark
+Done. PILOT_BRANCH_ID=58f26f81-aa11-4fc0-86d5-c71b0c313e2c
+```
+
+No `link` line: no staging account has verified that phone yet. The manager row stays `invited` until WhatsApp codes work on staging (`VERIFY_MODE=disabled` until Meta Step 2). The 1Password field `PILOT_BRANCH_ID` in "GymBro staging - API keys" now holds the branch id. Production runs the same command at launch with its own database URL, owner password and manager phone in `.env.op`.
+
+**Verification:** a second staging `plan` printed eight `keep` lines (organization, branch, pilot settings, default prices, profile, regular hours, `staff member +972•••••••83`, `manager grant for +972•••••••83`) and the dry-run sentence. `GET https://gymbro-api-staging.vercel.app/api/v1/public/branches` returned 200 with `58f26f81-…`, `name_he` "גולד'ס ג'ים לנדמרק", `name_en` "Gold's Gym Landmark". Gates in the worktree: `npx -y pnpm@12.4.1 test:db` "Test Files 68 passed (68)", "Tests 1292 passed (1292)"; `typecheck` exit 0 (includes `packages/branch-setup`); `test` "Test Files 1 failed | 49 passed (50)", "Tests 1 failed | 770 passed (771)". The one failure is `packages/member-import/test/paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside` (`PATH_IN_REPO`), which fails only in a worktree nested under `.claude/worktrees/`: the worktree root's sibling folder is inside the main checkout. Not caused by this branch.
+
+**Open questions / follow-ups:** the manager phone is `WHATSAPP_TEST_TO` (ends in 83); the user confirms it is their own. `apps/api/.env.op` also names "GymBro - WhatsApp" by title and can hit the archived duplicate; deleting the archived item is the user's call. The final whole-branch review is pending before merge.
+
+**Next action:** final review and its fix pass, then merge; after Meta's business verification, Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
+
+**Commit or PR / uncommitted work:** `feat/branch-setup`; PR opened without auto-merge until the final review is done.
