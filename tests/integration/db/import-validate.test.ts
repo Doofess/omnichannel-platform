@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile as writeFileFs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadWorkbook } from '../../../packages/member-import/src/xlsx-io.js';
@@ -306,6 +306,36 @@ describe('import CLI: validate', () => {
     };
     expect(column('ייובאו', 3)).toEqual(['מנוי בדיקה א', 'מנוי בדיקה ב', 'מנוי בדיקה ג', 'מנוי בדיקה ה']);
     expect(column('לא ייובאו', 4)).toContain('מנוי בדיקה ד');
+  });
+
+  it('no_temp_report_is_left_behind_after_a_successful_validate', async () => {
+    const { w, id } = await stagedAndValidated();
+    expect(await readdir(join(w.dir, 'omni-import', id))).toEqual([`report-${id}.xlsx`]);
+  });
+
+  it('a_report_that_cannot_be_written_rolls_the_validation_back', async () => {
+    const s = await setup();
+    const id = await staged(s.w, s.env, s.file);
+    const stateOf = async () => {
+      const [b] = await owner`select state, validated_digest is not null as has_digest from app.import_batches where id = ${id}`;
+      const [r] = await owner`
+        select count(*) filter (where state = 'pending')::int as pending from app.import_rows where batch_id = ${id}`;
+      return { state: b?.['state'], hasDigest: b?.['has_digest'], pending: r?.['pending'] };
+    };
+    const before = await stateOf();
+    expect(before.state).toBe('uploaded');
+    // a report folder below a regular file cannot be created
+    const blocker = join(s.w.dir, 'not-a-folder');
+    await writeFileFs(blocker, 'x');
+    const broken = { ...s.env, LOCALAPPDATA: blocker };
+    const failed = await runCli(validateArgs(s.w, id, s.file), broken);
+    expect(failed).toEqual({ code: 1, lines: ['error REPORT_WRITE_FAILED'] });
+    expect(await stateOf()).toEqual(before);
+    // the same validate with a writable folder then succeeds, and leaves exactly one report
+    const ok = await runCli(validateArgs(s.w, id, s.file), s.env);
+    expect(ok.code).toBe(0);
+    expect((await stateOf()).state).toBe('validated');
+    expect(await readdir(join(s.w.dir, 'omni-import', id))).toEqual([`report-${id}.xlsx`]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -172,6 +172,18 @@ interface Validated {
   staff: StaffEntry[];
   digest: Buffer;
   cutover: string;
+  /** The finished report, written beside its final name and not yet renamed. */
+  reportTmp: string;
+}
+
+/** Runs `work`; when it fails, the temp file it may have written is removed first. */
+async function removingOnFailure<T>(tmp: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined);
+    throw e;
+  }
 }
 
 async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: CliIo): Promise<void> {
@@ -185,8 +197,12 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
   assertOutsideRepo(file);
   const dir = reportDir(env, batchId);
   assertOutsideRepo(dir);
+  const reportFile = join(dir, `report-${batchId}.xlsx`);
+  const reportTmp = `${reportFile}.tmp`;
 
-  const done = await withConnection(url, async (sql): Promise<Validated> => {
+  // The report is written to a temp file before the transaction commits and renamed after it: a report that cannot
+  // be written rolls the validation back, so a validated batch never lacks its report.
+  const done = await removingOnFailure(reportTmp, () => withConnection(url, async (sql): Promise<Validated> => {
     const bytes = await readInput(file);
     const checksumHex = createHash('sha256').update(bytes).digest('hex');
     const ctx = await scopeOf(sql, operatorId, branchId);
@@ -228,9 +244,22 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
       // Hash what staging now holds, the same read-back the apply will use.
       const digest = computeDigest(await loadDigestInput(tx, batchId));
       await markValidated(tx, batchId, digest);
-      return { validation, staff, digest, cutover: meta.cutover };
+      const reportBytes = await writeReport({
+        batchId,
+        digestHex: digest.toString('hex'),
+        cutover: meta.cutover,
+        validation,
+        staff,
+      });
+      try {
+        await mkdir(dir, { recursive: true });
+        await writeFile(reportTmp, reportBytes);
+      } catch {
+        throw new ImportCliError('REPORT_WRITE_FAILED');
+      }
+      return { validation, staff, digest, cutover: meta.cutover, reportTmp };
     });
-  });
+  }));
 
   const { validation: v } = done;
   const hex = done.digest.toString('hex');
@@ -246,11 +275,11 @@ async function runValidate(args: readonly string[], env: NodeJS.ProcessEnv, io: 
   io.out(`digest ${hex}`);
   io.out(`check code ${importShortCode(hex)}`);
 
-  await mkdir(dir, { recursive: true });
-  await writeFile(
-    join(dir, `report-${batchId}.xlsx`),
-    await writeReport({ batchId, digestHex: hex, cutover: done.cutover, validation: v, staff: done.staff }),
-  );
+  try {
+    await rename(done.reportTmp, reportFile);
+  } catch {
+    throw new ImportCliError('REPORT_WRITE_FAILED');
+  }
   io.out(`report written to ${dir}`);
 
   const lines = [
