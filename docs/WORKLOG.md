@@ -2586,3 +2586,22 @@ Purpose: the final whole-branch review of the member importer and one fix pass b
 **Next action:** merge the PR; file the deferred minors.
 
 **Commit or PR / uncommitted work:** `feat/member-importer`, PR with auto-merge.
+
+## 2026-11-06 — Claude — desktop installer and updates: releases repository, live walkthrough and docs (plan Task 6)
+
+Date/time and timezone: 2026-11-06, Asia/Jerusalem.
+Agent: Claude (controller, Opus); a Sonnet `worker` for this docs step.
+Task / branch / starting commit: `feat/desktop-installer` (worktree `C:\dev\omni-wt-installer`) at `493d391`; plan `docs/superpowers/plans/2026-11-06-desktop-installer.md`, Task 6.
+Purpose: record the staging Windows installer, the update channel and the minimum-version rule in the maintained docs after the live walkthrough.
+
+**Changed files:** `docs/pilot/LAUNCH_READINESS.md` (W2, W3 done for staging; W1 open), `docs/INFRASTRUCTURE.md` (releases repository, `DESKTOP_MIN_VERSION`), `docs/STATUS.md`, `docs/DECISIONS.md` (plan 39 rulings note), `docs/WORKLOG.md`, `FILE_MANIFEST.json`. No code changed.
+
+**Decisions and their source/status:** D359-D365 are explicit user answers of 2026-11-06 (unsigned staging, distribution from a public releases-only repository, builds on the user's PC, click-to-update icon, update at next start, minimum version with an Update required screen, plan and strings approved). The seven plan rulings are Claude's, not user-confirmed, and are summarized in the DECISIONS implementation notes. Tags: the releases repository uses `vX.Y.Z`; the source commit is tagged `desktop-vX.Y.Z` in this repository (`desktop-v0.1.0`..`desktop-v0.1.3` on `493d391`).
+
+**Verification commands and observed results:** live walkthrough 2026-11-06 on this PC with releases v0.1.0-v0.1.3: silent install of 0.1.0; start-up update 0.1.0 to 0.1.1 (updating screen, reopened at 0.1.1); click update 0.1.1 to 0.1.2 (icon, dialog, Cancel keeps the offer, "Update and restart" reopened at 0.1.2); offline start (unreachable proxy) reached sign-in in about 2 s with no icon; a start-up check slower than 5 s showed the icon later (about 20 s); 0.1.2 to 0.1.3 at start-up; "Update required" against the local API with `DESKTOP_MIN_VERSION=9.0.0` and a synthetic local user; uninstall. Not verified live: sign-out before install with a real session (staging Supabase paused; covered by unit tests). SmartScreen was not seen because the installer was a local file. Last full gate on the branch: typecheck ok; db 1272 passed; api 1532 passed, 6 skipped; domain 748 passed; desktop 855 passed; hooks 212 tests, 0 failed.
+
+**Open questions / blockers:** the final whole-branch review and fix pass are pending; the staging Supabase project `gymbro-staging` is paused (the user restores it from the dashboard); W1 code signing stays open (D359); signed-update verification and a production feed are not done.
+
+**Next action:** the final whole-branch review and fix pass, then the PR (suggested owner: Claude).
+
+**Commit or PR / uncommitted work:** `feat/desktop-installer`, uncommitted until the commit `docs: desktop installer and updates (W2, W3)`; not pushed.

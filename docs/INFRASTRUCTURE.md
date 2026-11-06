@@ -59,6 +59,14 @@ The user created the staging cloud resources and directed this setup on October 
 
 The user's Firebase project serves only FCM for the native Android app (Supabase has no push service). The service-account key is kept in 1Password and reaches the worker as `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_JSON_B64` (see `deploy/worker/worker.env.example`); the Android build takes the project values from `OMNI_FIREBASE_*`, with no `google-services.json` in the repo. Not provisioned yet (LAUNCH_READINESS O15).
 
+## Windows desktop releases — desktop plan 3, D359-D365
+
+The staging Windows staff app is distributed only through the public GitHub repository `Doofess/gymbro-desktop-releases` (D360), which holds no source code. Each release (tag `vX.Y.Z`, title `GymBro Staff Staging X.Y.Z`) carries the unsigned installer, its `.blockmap` and `latest.yml`, which electron-updater reads as the update feed. The source commit is tagged `desktop-vX.Y.Z` in the private code repository. The Android and iOS apps are distributed and updated only through Google Play and the App Store (D360, D119). Releases are built on the operator's PC (D361); the runbook is `docs/pilot/DESKTOP_RELEASE.md`.
+
+| Variable | Where | Meaning |
+|---|---|---|
+| `DESKTOP_MIN_VERSION` | API host (Vercel for staging and production), optional | `x.y.z`. Desktop requests whose `x-desktop-version` header is below it get `426 CLIENT_UPDATE_REQUIRED` and the app shows "Update required" (D364). Blank or unset means no minimum. Set it to force desktop updates; clear it to lift. Requests without the header (Android, tools) are never blocked. |
+
 ## Reliability and recovery
 
 - Production Supabase Pro + Vercel Pro with **seven-day PITR** is selected (D158); complete an isolated restore drill before pilot launch. PITR requires at least Small compute and replaces daily backups. Database backups do not restore uploaded Storage objects. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups).
