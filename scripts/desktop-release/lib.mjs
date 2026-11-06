@@ -3,7 +3,14 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const AZURE_VARS = ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET'];
+const AZURE_VARS = [
+  'AZURE_TENANT_ID',
+  'AZURE_CLIENT_ID',
+  'AZURE_CLIENT_SECRET',
+  'AZURE_SIGN_ENDPOINT',
+  'AZURE_SIGN_ACCOUNT',
+  'AZURE_SIGN_PROFILE',
+];
 
 export function parseArgs(argv, env = process.env) {
   const out = { version: '', env: 'staging', dryRun: false, sign: false };
@@ -18,7 +25,10 @@ export function parseArgs(argv, env = process.env) {
   if (!out.version) throw new Error('--version X.Y.Z is required');
   if (!/^\d+\.\d+\.\d+$/.test(out.version)) throw new Error('--version must look like X.Y.Z');
   if (out.env !== 'staging') throw new Error('only --env staging is supported for now');
-  if (out.sign && !AZURE_VARS.every((k) => env[k])) throw new Error('signing is not set up yet (D359)');
+  if (out.sign) {
+    const missing = AZURE_VARS.filter((k) => !env[k]);
+    if (missing.length) throw new Error(`signing is not set up yet (D359); missing ${missing.join(', ')}`);
+  }
   return out;
 }
 
@@ -63,4 +73,45 @@ export function isNewer(version, latestTag) {
     if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
   }
   return false;
+}
+
+// electron-builder arguments. The process is spawned without a shell, so nothing here is expanded by cmd:
+// the signing values are read from env and passed as literal arguments.
+export function builderArgs(version, sign, env = process.env) {
+  const args = ['--win', 'nsis', '--x64', '--publish', 'never', `-c.extraMetadata.version=${version}`];
+  if (sign) {
+    args.push(
+      `-c.win.azureSignOptions.endpoint=${env.AZURE_SIGN_ENDPOINT}`,
+      `-c.win.azureSignOptions.codeSigningAccountName=${env.AZURE_SIGN_ACCOUNT}`,
+      `-c.win.azureSignOptions.certificateProfileName=${env.AZURE_SIGN_PROFILE}`,
+    );
+  }
+  return args;
+}
+
+// The JS entry point of a package's bin, read from its package.json, so it can run as `node <file>` without npx.cmd or a shell.
+export function binEntry(packageDir, binName) {
+  const pkg = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8'));
+  const rel = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin?.[binName];
+  if (!rel) throw new Error(`${packageDir} has no bin ${binName}`);
+  return join(packageDir, rel);
+}
+
+// The command that publishes the GitHub release: files, repo, title and notes are separate arguments (no quoting).
+export function releaseCreateArgs({ repo, version, files, notes }) {
+  return ['release', 'create', `v${version}`, ...files, '--repo', repo, '--title', `GymBro Staff Staging ${version}`, '--notes', notes];
+}
+
+export function releaseNotes(sha, branch) {
+  return `Code commit ${sha} on branch ${branch}`;
+}
+
+// What to print when the tag is pushed but the release was not created.
+export function recoveryHint({ repo, version, uploadDir }) {
+  const tag = `desktop-v${version}`;
+  return [
+    `The tag ${tag} is already pushed but release v${version} was not created.`,
+    `Retry:  gh release create v${version} <the files in ${uploadDir}> --repo ${repo} --title "GymBro Staff Staging ${version}"`,
+    `Or undo the tag:  git push origin :refs/tags/${tag} && git tag -d ${tag}`,
+  ].join('\n');
 }

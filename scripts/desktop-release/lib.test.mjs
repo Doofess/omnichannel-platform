@@ -4,7 +4,17 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs, checkArtifacts, isNewer, releaseAssetName } from './lib.mjs';
+import {
+  parseArgs,
+  checkArtifacts,
+  isNewer,
+  releaseAssetName,
+  builderArgs,
+  binEntry,
+  releaseCreateArgs,
+  releaseNotes,
+  recoveryHint,
+} from './lib.mjs';
 
 const exeName = (v) => `GymBro Staff Staging-Setup-${v}.exe`;
 
@@ -37,7 +47,12 @@ test('only_staging_for_now', () => {
 
 test('sign_without_azure_is_refused', () => {
   assert.throws(() => parseArgs(['--version', '1.2.3', '--sign'], {}), /signing is not set up yet \(D359\)/);
-  const env = { AZURE_TENANT_ID: 't', AZURE_CLIENT_ID: 'c', AZURE_CLIENT_SECRET: 's' };
+  const base = { AZURE_TENANT_ID: 't', AZURE_CLIENT_ID: 'c', AZURE_CLIENT_SECRET: 's' };
+  // A missing sign endpoint, account or profile fails early and names what is missing.
+  assert.throws(() => parseArgs(['--version', '1.2.3', '--sign'], base), /AZURE_SIGN_ENDPOINT, AZURE_SIGN_ACCOUNT, AZURE_SIGN_PROFILE/);
+  const partial = { ...base, AZURE_SIGN_ENDPOINT: 'e', AZURE_SIGN_ACCOUNT: 'a' };
+  assert.throws(() => parseArgs(['--version', '1.2.3', '--sign'], partial), /missing AZURE_SIGN_PROFILE/);
+  const env = { ...partial, AZURE_SIGN_PROFILE: 'p' };
   assert.equal(parseArgs(['--version', '1.2.3', '--sign'], env).sign, true);
 });
 
@@ -74,4 +89,44 @@ test('isNewer_orders_numerically', () => {
   assert.equal(isNewer('1.0.0', 'v1.0.0'), false);
   assert.equal(isNewer('0.0.1', null), true);
   assert.equal(isNewer('2.0.0', 'v1.99.99'), true);
+});
+
+test('builderArgs_without_sign_has_no_azure_options', () => {
+  const a = builderArgs('1.2.3', false, {});
+  assert.deepEqual(a, ['--win', 'nsis', '--x64', '--publish', 'never', '-c.extraMetadata.version=1.2.3']);
+});
+
+test('builderArgs_with_sign_passes_literal_values_not_cmd_variables', () => {
+  const env = { AZURE_SIGN_ENDPOINT: 'https://eus.codesigning.azure.net', AZURE_SIGN_ACCOUNT: 'my acct', AZURE_SIGN_PROFILE: 'prof%1' };
+  const a = builderArgs('1.2.3', true, env);
+  assert.ok(a.includes('-c.win.azureSignOptions.endpoint=https://eus.codesigning.azure.net'));
+  assert.ok(a.includes('-c.win.azureSignOptions.codeSigningAccountName=my acct'));
+  assert.ok(a.includes('-c.win.azureSignOptions.certificateProfileName=prof%1'));
+  assert.ok(!a.some((x) => /%AZURE_/.test(x)));
+});
+
+test('releaseCreateArgs_keeps_awkward_branch_and_paths_as_single_unquoted_arguments', () => {
+  const notes = releaseNotes('abc123', 'fix/50% "quoted" & branch');
+  assert.equal(notes, 'Code commit abc123 on branch fix/50% "quoted" & branch');
+  const files = ['C:/Users/a b/upload/x y.exe', 'C:/Users/a b/upload/latest.yml'];
+  const a = releaseCreateArgs({ repo: 'o/r', version: '1.2.3', files, notes });
+  assert.deepEqual(a, ['release', 'create', 'v1.2.3', ...files, '--repo', 'o/r', '--title', 'GymBro Staff Staging 1.2.3', '--notes', notes]);
+  assert.ok(a.every((x) => !/^".*"$/.test(x)), 'no argument is wrapped in quotes');
+});
+
+test('binEntry_reads_the_bin_field_of_a_package_dir', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bin-'));
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ bin: { tool: 'bin/tool.js' } }));
+  assert.equal(binEntry(dir, 'tool'), join(dir, 'bin/tool.js'));
+  assert.throws(() => binEntry(dir, 'other'), /no bin other/);
+  const dir2 = mkdtempSync(join(tmpdir(), 'bin-'));
+  writeFileSync(join(dir2, 'package.json'), JSON.stringify({ bin: 'cli.js' }));
+  assert.equal(binEntry(dir2, 'x'), join(dir2, 'cli.js'));
+});
+
+test('recoveryHint_names_the_pushed_tag_and_both_ways_out', () => {
+  const h = recoveryHint({ repo: 'o/r', version: '1.2.3', uploadDir: '/up' });
+  assert.ok(h.includes('desktop-v1.2.3 is already pushed'));
+  assert.ok(h.includes('gh release create v1.2.3'));
+  assert.ok(h.includes('git push origin :refs/tags/desktop-v1.2.3 && git tag -d desktop-v1.2.3'));
 });
