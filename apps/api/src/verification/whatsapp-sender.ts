@@ -7,7 +7,7 @@ export interface WhatsAppSenderOptions {
   phoneNumberId: string;
   /** The approved authentication template; one name, approved in both `he` and `en`. */
   templateName: string;
-  /** Graph API version, for example `v26.0`. */
+  /** Graph API version, for example `v27.0`. */
   graphVersion: string;
   fetch?: typeof fetch;
   /** The whole send, response body included, is abandoned after this. */

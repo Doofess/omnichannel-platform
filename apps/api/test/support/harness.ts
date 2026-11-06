@@ -83,7 +83,7 @@ export const testEnv: Env = {
   PUSH_TOKEN_KEY: randomBytes(32).toString('base64'),
   VERIFY_MODE: 'fake',
   STORAGE_MODE: 'memory',
-  WHATSAPP_GRAPH_VERSION: 'v26.0',
+  WHATSAPP_GRAPH_VERSION: 'v27.0',
   APPLE_ENABLED: false,
 };
 
