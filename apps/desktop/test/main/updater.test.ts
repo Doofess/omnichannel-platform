@@ -78,6 +78,27 @@ describe('update service', () => {
     }
   });
 
+  it('a_stalled_startup_download_goes_on_to_sign_in_and_never_installs_by_itself', async () => {
+    const t = setup();
+    const finish = t.holdDownload();
+    const run = t.service.runStartup();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.service.status()).toMatchObject({ state: { kind: 'downloading' }, startup: 'pending' });
+    // Progress keeps the startup screen up; 30 s without any gives up on it.
+    await vi.advanceTimersByTimeAsync(20_000);
+    t.progress(10);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(t.service.status().startup).toBe('pending');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await run).toMatchObject({ startup: 'done' });
+    // The download finishing later waits for a click instead of signing the user out.
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(t.service.status().state).toEqual({ kind: 'available', version: '0.2.0' });
+    expect(t.signOut).not.toHaveBeenCalled();
+    expect(t.updater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
   it('startup_installs_a_newer_version', async () => {
     const t = setup();
     const finish = t.holdDownload();

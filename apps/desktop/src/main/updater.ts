@@ -20,6 +20,8 @@ export interface UpdateDeps {
   prepareQuit: () => void;
   emit: (status: UpdateStatus) => void;
   startupTimeoutMs?: number;
+  /** A start-up download with no progress for this long gives up on the start-up screen (default 30 s). */
+  stallMs?: number;
   intervalMs?: number;
   setTimer?: typeof setTimeout;
   clearTimer?: typeof clearTimeout;
@@ -38,6 +40,7 @@ const ok = (): BridgeResult<null> => ({ ok: true, data: null });
 export function createUpdateService(deps: UpdateDeps) {
   const { enabled, currentVersion, updater } = deps;
   const startupTimeoutMs = deps.startupTimeoutMs ?? 5000;
+  const stallMs = deps.stallMs ?? 30_000;
   const intervalMs = deps.intervalMs ?? 3_600_000;
   const setTimer = deps.setTimer ?? setTimeout;
   const clearTimer = deps.clearTimer ?? clearTimeout;
@@ -47,6 +50,10 @@ export function createUpdateService(deps: UpdateDeps) {
   let startup: 'pending' | 'done' = enabled ? 'pending' : 'done';
   let startupRun: Promise<UpdateStatus> | null = null;
   let pollTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Re-arms the start-up stall watchdog; set only while start-up waits on a download. */
+  let onProgress: (() => void) | null = null;
+  /** Start-up stopped waiting for its download: when it finishes it waits for a click instead of installing. */
+  let detached = false;
 
   const status = (): UpdateStatus => ({ state, required, startup });
   const publish = (): void => deps.emit(status());
@@ -58,6 +65,7 @@ export function createUpdateService(deps: UpdateDeps) {
 
   updater.on('download-progress', (p) => {
     if (state.kind !== 'downloading') return;
+    onProgress?.();
     const percent = percentOf(p.percent);
     if (percent !== state.percent) set({ kind: 'downloading', version: state.version, percent });
   });
@@ -91,8 +99,15 @@ export function createUpdateService(deps: UpdateDeps) {
     try {
       await updater.downloadUpdate();
     } catch {
+      detached = false;
       set({ kind: 'failed', version });
       return { ok: false, network: true };
+    }
+    if (detached) {
+      // The user is signed in by now; installing would sign them out unasked. The click installs from the cache.
+      detached = false;
+      set({ kind: 'available', version });
+      return ok();
     }
     set({ kind: 'installing', version });
     // A sign-out that fails must not keep the installer from running; auth caps its own wait.
@@ -112,7 +127,21 @@ export function createUpdateService(deps: UpdateDeps) {
       const outcome = await Promise.race([check().then(() => false as const), timedOut]);
       clearTimer(timer);
       if (outcome && state.kind === 'checking') state = { kind: 'none' };
-      if (!outcome && state.kind === 'available') await install();
+      if (!outcome && state.kind === 'available') {
+        let stallTimer: ReturnType<typeof setTimeout> | undefined;
+        const stalled = new Promise<true>((resolve) => {
+          const arm = (): void => {
+            clearTimer(stallTimer);
+            stallTimer = setTimer(() => resolve(true), stallMs);
+          };
+          onProgress = arm;
+          arm();
+        });
+        const gaveUp = await Promise.race([install().then(() => false as const), stalled]);
+        clearTimer(stallTimer);
+        onProgress = null;
+        if (gaveUp) detached = true;
+      }
       // While the installer takes over, sign-in must not appear: startup stays pending.
       if (state.kind !== 'installing') startup = 'done';
       publish();
