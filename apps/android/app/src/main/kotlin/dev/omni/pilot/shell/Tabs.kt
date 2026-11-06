@@ -181,13 +181,12 @@ private class EntryModels(private val services: AppServices) : ViewModel() {
     private val keys = mutableSetOf<String>()
 
     fun <T : Any> hold(key: String, make: () -> T): T {
-        // One count per entry and key, however often the composition asks again.
-        val first = synchronized(keys) { keys.add(key) }
-        return if (first) services.hold(key, make) else services.retained(key, make)
+        synchronized(keys) { keys += key }
+        return services.hold(this, key, make)
     }
 
     override fun onCleared() {
-        services.releaseHeld(synchronized(keys) { keys.toList() })
+        services.releaseHeld(this, synchronized(keys) { keys.toList() })
     }
 }
 
