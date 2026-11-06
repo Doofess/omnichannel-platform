@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseArgs, checkArtifacts, isNewer, githubAssetName } from './lib.mjs';
+import { parseArgs, checkArtifacts, isNewer, releaseAssetName } from './lib.mjs';
 
 const exeName = (v) => `GymBro Staff Staging-Setup-${v}.exe`;
 
@@ -15,7 +15,7 @@ function makeDir({ version = '1.2.3', ymlVersion = version, hash, url, path } = 
   writeFileSync(join(dir, exe), bytes);
   writeFileSync(join(dir, exe + '.blockmap'), 'bm');
   const sha = hash ?? createHash('sha512').update(bytes).digest('base64');
-  const asset = githubAssetName(exe);
+  const asset = releaseAssetName(exe);
   writeFileSync(
     join(dir, 'latest.yml'),
     `version: ${ymlVersion}\nfiles:\n  - url: ${url ?? asset}\n    sha512: ${sha}\n    size: ${bytes.length}\npath: ${path ?? asset}\nsha512: ${sha}\nreleaseDate: '2026-11-06T00:00:00.000Z'\n`,
@@ -47,7 +47,7 @@ test('checkArtifacts_accepts_a_matching_set', () => {
   assert.equal(r.exe, exeName('1.2.3'));
   assert.equal(r.blockmap, exeName('1.2.3') + '.blockmap');
   assert.equal(r.yml, 'latest.yml');
-  assert.equal(r.url, 'GymBro.Staff.Staging-Setup-1.2.3.exe');
+  assert.equal(r.url, 'GymBro-Staff-Staging-Setup-1.2.3.exe');
 });
 
 test('checkArtifacts_rejects_a_wrong_hash', () => {

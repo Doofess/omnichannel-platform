@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkArtifacts, githubAssetName, isNewer, parseArgs } from './desktop-release/lib.mjs';
+import { checkArtifacts, releaseAssetName, isNewer, parseArgs } from './desktop-release/lib.mjs';
 
 const REPO = 'Doofess/gymbro-desktop-releases';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,7 +71,7 @@ try {
 // GitHub renames spaces to dots; upload copies carrying the names latest.yml expects.
 const upload = join(releaseDir, 'upload');
 mkdirSync(upload, { recursive: true });
-const files = [a.exe, a.blockmap].map((n) => [join(releaseDir, n), join(upload, githubAssetName(n))]);
+const files = [a.exe, a.blockmap].map((n) => [join(releaseDir, n), join(upload, releaseAssetName(n))]);
 files.push([join(releaseDir, a.yml), join(upload, a.yml)]);
 for (const [from, to] of files) copyFileSync(from, to);
 for (const [, to] of files) console.log(`  ${to.split(/[\/]/).pop()}  ${kb(to)}`);

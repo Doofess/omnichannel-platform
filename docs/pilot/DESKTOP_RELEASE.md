@@ -17,7 +17,7 @@ node scripts/desktop-release.mjs --version X.Y.Z [--dry-run]
 
 The script refuses a dirty tree, a HEAD that is on no remote branch, and a version that is not newer than the latest release. Staging releases may come from any pushed branch; the release notes name the commit and branch. The version is not committed: it is passed to the build and recorded in the tag `desktop-vX.Y.Z` and the release `vX.Y.Z`. `--dry-run` builds and checks the files but uploads and tags nothing.
 
-It uploads the installer, its `.blockmap` and `latest.yml`. GitHub stores asset names with dots instead of spaces, so the script uploads copies with the dotted names that `latest.yml` lists.
+It uploads the installer, its `.blockmap` and `latest.yml`. electron-builder writes dashes for the spaces in the product name in `latest.yml`, while GitHub would store a file with spaces under dots. The script uploads copies with the dashed names that `latest.yml` lists.
 
 ## Installing
 

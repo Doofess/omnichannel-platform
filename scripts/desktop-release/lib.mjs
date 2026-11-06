@@ -22,9 +22,9 @@ export function parseArgs(argv, env = process.env) {
   return out;
 }
 
-// GitHub stores a release asset with spaces replaced by dots.
-export function githubAssetName(fileName) {
-  return fileName.replace(/ /g, '.');
+// electron-builder writes latest.yml with spaces turned into dashes; GitHub would turn them into dots, so upload under the dashed name.
+export function releaseAssetName(fileName) {
+  return fileName.replace(/ /g, '-');
 }
 
 function topLevel(yml, key) {
@@ -45,7 +45,7 @@ export function checkArtifacts(dir, version) {
   const want = createHash('sha512').update(readFileSync(join(dir, exe))).digest('base64');
   const sha = topLevel(text, 'sha512');
   if (sha !== want) throw new Error('latest.yml sha512 does not match the installer');
-  const asset = githubAssetName(exe);
+  const asset = releaseAssetName(exe);
   const path = topLevel(text, 'path');
   if (path !== asset) throw new Error(`latest.yml path ${path} does not match the uploaded asset ${asset}`);
   const url = text.match(/^\s*-\s*url:[ \t]*(.*)$/m)?.[1].trim().replace(/^['"]|['"]$/g, '');
