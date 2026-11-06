@@ -49,7 +49,7 @@ if (!isNewer(version, latest)) fail(`version ${version} is not newer than the la
 
 rmSync(releaseDir, { recursive: true, force: true });
 console.log(`building ${version} from ${sha.slice(0, 10)} (${branch})`);
-let r = run('op', ['run', '--env-file', 'apps/desktop/.env.staging.op', '--', 'npx', 'electron-vite', 'build'], desktop, true);
+let r = run('op', ['run', '--env-file', join(desktop, '.env.staging.op'), '--', 'npx', 'electron-vite', 'build'], desktop, true);
 if (r.code) fail('electron-vite build failed');
 const builder = ['electron-builder', '--win', 'nsis', '--x64', '--publish', 'never', `-c.extraMetadata.version=${version}`];
 if (sign) {
