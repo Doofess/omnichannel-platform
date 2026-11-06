@@ -133,12 +133,13 @@ describe('start-up and required screens', () => {
     expect(fake.update.install).toHaveBeenCalledTimes(1);
   });
 
-  it('required_without_a_version_says_none_found_and_retry_rereads', async () => {
+  it('required_without_a_version_says_none_found_and_retry_checks_the_feed', async () => {
     const { host, fake } = await mount(status({ kind: 'none' }, { required: true }));
     expect(host.textContent).toContain('No update was found.');
     expect(buttonByText(host, 'Update and restart')).toBeNull();
     fake.set(status({ kind: 'available', version: '0.3.0' }, { required: true }));
     await click(buttonByText(host, 'Try again'));
+    expect(fake.update.check).toHaveBeenCalledTimes(1);
     expect(host.textContent).not.toContain('No update was found.');
     expect(buttonByText(host, 'Update and restart')).not.toBeNull();
   });

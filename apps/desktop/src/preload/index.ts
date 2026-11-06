@@ -81,6 +81,7 @@ const bridge: DesktopBridge = {
     status: () => invoke(CHANNELS.updateStatus),
     startup: () => invoke(CHANNELS.updateStartup),
     install: () => invoke(CHANNELS.updateInstall),
+    check: () => invoke(CHANNELS.updateCheck),
     onChanged: (cb) => subscribe(CHANNELS.updateChanged, isUpdateStatus, cb),
   },
   activity: () => {

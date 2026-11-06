@@ -44,7 +44,7 @@ function services() {
   };
   const tiles = { tile: vi.fn(async () => ({ ok: true, data: 'data:image/png;base64,AA' })) };
   const stat = { state: { kind: 'none' }, required: false, startup: 'done' };
-  const update = { status: vi.fn(() => stat), runStartup: vi.fn(async () => stat), install: vi.fn(async () => ok) };
+  const update = { status: vi.fn(() => stat), runStartup: vi.fn(async () => stat), install: vi.fn(async () => ok), check: vi.fn(async () => {}) };
   return { auth, api, settings, inbox, media, tiles, update } as unknown as BridgeServices & {
     update: typeof update;
     auth: typeof auth;
@@ -96,17 +96,20 @@ describe('bridge ipc', () => {
   });
 
   it('update_channels_require_a_trusted_sender', async () => {
-    for (const channel of [CHANNELS.updateStatus, CHANNELS.updateStartup, CHANNELS.updateInstall]) {
+    for (const channel of [CHANNELS.updateStatus, CHANNELS.updateStartup, CHANNELS.updateInstall, CHANNELS.updateCheck]) {
       expect(() => invoke(channel, foreign)).toThrow('Untrusted sender');
       expect(() => invoke(channel, {})).toThrow('Untrusted sender');
     }
     expect(s.update.status).not.toHaveBeenCalled();
     expect(s.update.runStartup).not.toHaveBeenCalled();
     expect(s.update.install).not.toHaveBeenCalled();
+    expect(s.update.check).not.toHaveBeenCalled();
     expect(await invoke(CHANNELS.updateStatus, trusted)).toMatchObject({ startup: 'done' });
     expect(await invoke(CHANNELS.updateStartup, trusted)).toMatchObject({ startup: 'done' });
     expect(await invoke(CHANNELS.updateInstall, trusted)).toEqual(ok);
     expect(s.update.install).toHaveBeenCalledWith();
+    expect(await invoke(CHANNELS.updateCheck, trusted)).toMatchObject({ startup: 'done' });
+    expect(s.update.check).toHaveBeenCalledTimes(1);
   });
 
   it('strips the event: modules only get the arguments', async () => {

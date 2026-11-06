@@ -40,7 +40,7 @@ export function useUpdate(): UpdateHandle {
 
   const install = useCallback(() => update.install(), [update]);
   const refresh = useCallback(async () => {
-    setStatus(await update.status());
+    setStatus(await update.check());
   }, [update]);
   return { status, install, refresh };
 }

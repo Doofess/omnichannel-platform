@@ -14,6 +14,8 @@ export function installUpdate(initial: UpdateStatus, startup: UpdateStatus = ini
     status: vi.fn(async () => current),
     startup: vi.fn(async () => startup),
     install: vi.fn(async () => ({ ok: true as const, data: null })),
+    /** Reads the feed in main; `current` stands in for what that check found. */
+    check: vi.fn(async () => current),
     onChanged: vi.fn((cb: (s: UpdateStatus) => void) => {
       listener = cb;
       return () => {

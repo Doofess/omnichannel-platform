@@ -19,7 +19,7 @@ export interface BridgeServices {
   inbox: Pick<InboxService, 'unreadCount'>;
   media: Pick<MediaFetch, 'image' | 'file'> & Pick<MediaUpload, 'choose' | 'fromBytes' | 'upload' | 'discard'>;
   tiles: Tiles;
-  update: Pick<UpdateService, 'status' | 'runStartup' | 'install'>;
+  update: Pick<UpdateService, 'status' | 'runStartup' | 'install' | 'check'>;
 }
 
 const MAX_TEXT = 1024;
@@ -102,6 +102,10 @@ export function registerBridgeIpc({ auth, api, settings, inbox, media, tiles, up
   handle(CHANNELS.updateStatus, () => update.status());
   handle(CHANNELS.updateStartup, () => update.runStartup());
   handle(CHANNELS.updateInstall, () => update.install());
+  handle(CHANNELS.updateCheck, async () => {
+    await update.check();
+    return update.status();
+  });
 
   handle(CHANNELS.idleStay, () => {
     auth.stay();

@@ -38,6 +38,7 @@ export const CHANNELS = Object.freeze({
   updateStatus: 'desktop:update:status',
   updateStartup: 'desktop:update:startup',
   updateInstall: 'desktop:update:install',
+  updateCheck: 'desktop:update:check',
   updateChanged: 'desktop:update:changed',
 } as const);
 
@@ -309,6 +310,8 @@ export interface DesktopBridge {
     startup(): Promise<UpdateStatus>;
     /** Downloads (with progress through `onChanged`), signs out, installs and restarts. Resolves on failure only. */
     install(): Promise<BridgeResult<null>>;
+    /** Reads the feed now (the Update required screen's Try again) and resolves with the status after it. */
+    check(): Promise<UpdateStatus>;
     onChanged(cb: (status: UpdateStatus) => void): () => void;
   };
   /** The renderer calls this on keyboard or mouse input; the preload sends at most one ping per 5 s. */
