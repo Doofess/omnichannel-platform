@@ -2702,3 +2702,19 @@ Purpose: the final whole-branch review of desktop plan 3 and one fix pass.
 **Next action:** owner: Meta Step 2 with the dedicated number; restore staging.
 
 **Commit or PR / uncommitted work:** `docs/whatsapp-test-number`, PR with auto-merge.
+
+## 2026-11-07 — Claude — business website bookandry.com for Meta
+
+**Changed files:** `docs/DECISIONS.md` (D367), `docs/INFRASTRUCTURE.md` (public website section), `docs/pilot/WHATSAPP_SETUP.md` (business portfolio status), `docs/STATUS.md`, `docs/WORKLOG.md`. The site itself is in the separate private repository `Doofess/bookandry-site` (`main` at `2b3dfcb`).
+
+**Decisions:** D367 from the user's explicit request and answers (quoted in the row). Assistant choices: a Cloudflare Worker with static assets instead of Pages (the domain was already attached to the retired Bookandry Worker, so Wrangler could move it), a strict CSP with no scripts, and the Sunday-to-Saturday week grid as the home page's visual. The user chose Email Routing to their Gmail and a private GitHub repository.
+
+**What happened:** Meta's business onboarding stopped with error #2494070 because the portfolio had no website. The site was built, deployed to workers.dev and checked, then bookandry.com and www moved to it from the Worker `bookandry`. Cloudflare Email Routing forwards Rotem@bookandry.com (MX, SPF and DKIM published; delivery not yet tested). Meta's `facebook-domain-verification` tag went on the home page; Meta's first check failed ("unable to find the Verification File") although the page served the tag to a `facebookexternalhit` user agent. I suggested the DNS TXT option and the Sharing Debugger, and the owner then verified the domain and submitted business verification; Meta said about two days.
+
+**Verification:** on https://bookandry.com and https://www.bookandry.com: `/` and `/privacy` 200, `/privacy.html` 307 to `/privacy`, unknown paths 404, font and favicon 200; the CSP, HSTS and the font's immutable cache header are present; no `cdn-cgi` or `<script` in either page and the mailto links are intact; in Edge (Playwright) at 360 px the font loads, with no console errors and no horizontal overflow. The live verification tag equals Meta's code. MX route1-3, SPF and DKIM resolve after the domain move.
+
+**Open questions / follow-ups:** the privacy policy is an English draft; it needs legal review and a Hebrew version before the public release (LAUNCH_READINESS A4). Whether Cloudflare's bot settings block Meta's crawlers is unchecked (the Wrangler login cannot read them); the Sharing Debugger shows it. The Bookandry project's `wrangler.jsonc` still lists the domain.
+
+**Next action:** wait for Meta's business verification; then Meta Step 2 with the dedicated number (payment method, `gymbro_verify_code` in `he` and `en`, system user token), and one real code send only on the user's go-ahead.
+
+**Commit or PR / uncommitted work:** `docs/business-website`, PR with auto-merge.

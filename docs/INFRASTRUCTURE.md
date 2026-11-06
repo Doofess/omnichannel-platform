@@ -67,6 +67,10 @@ The staging Windows staff app is distributed only through the public GitHub repo
 |---|---|---|
 | `DESKTOP_MIN_VERSION` | API host (Vercel for staging and production), optional | `x.y.z`. Desktop requests whose `x-desktop-version` header is below it get `426 CLIENT_UPDATE_REQUIRED` and the app shows "Update required" (D364). Blank or unset means no minimum. Set it to force desktop updates; clear it to lift. Either change takes effect only after a redeploy (the API reads it at start). Requests without the header (Android, tools) are never blocked. |
 
+## Public website — bookandry.com, D367
+
+The business website, https://bookandry.com (and www), is a static site for Greentech, the owner's software studio: a one-page portfolio, the GymBro privacy policy (`/privacy`, an English draft, not legally reviewed) and the account-deletion instructions (`/privacy#delete`). The source is the private repository `Doofess/bookandry-site` (local `C:\dev\bookandry-site`). Cloudflare serves it as the Worker `bookandry-site` with static assets on the owner's Cloudflare account; deploy with `wrangler deploy`. Static asset requests are free on Cloudflare's Workers Free plan. The two custom domains moved there on 2026-11-07 from the retired Bookandry app's Worker `bookandry`, whose project (`C:\dev\greenback`) still lists them, so deploying that project would take the domain back. Mail to Rotem@bookandry.com goes through Cloudflare Email Routing to the owner's Gmail. Meta uses the site as the business website ([WHATSAPP_SETUP](pilot/WHATSAPP_SETUP.md)).
+
 ## Reliability and recovery
 
 - Production Supabase Pro + Vercel Pro with **seven-day PITR** is selected (D158); complete an isolated restore drill before pilot launch. PITR requires at least Small compute and replaces daily backups. Database backups do not restore uploaded Storage objects. [Supabase backup documentation](https://supabase.com/docs/guides/platform/backups).
