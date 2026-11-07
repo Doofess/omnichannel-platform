@@ -60,7 +60,9 @@ import dev.omni.pilot.members.MembersViewModel
 import dev.omni.pilot.members.PurchasesModel
 import dev.omni.pilot.members.SeriesFormViewModel
 import dev.omni.pilot.onboarding.AdmissionChecker
-import dev.omni.pilot.onboarding.DeskPendingViewModel
+import dev.omni.pilot.onboarding.DeskSignInModel
+import dev.omni.pilot.onboarding.DeskSignInScreen
+import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.onboarding.FormOfAddressScreen
 import dev.omni.pilot.onboarding.FormOfAddressViewModel
 import dev.omni.pilot.onboarding.PendingScreen
@@ -105,6 +107,8 @@ class AppServices(
     val clock: () -> Long,
     /** This installation's id (a UUID kept across sign-outs); the public sign-in routes carry it. */
     val installationId: suspend () -> String,
+    /** The sealed open desk sign-in ticket, which survives a killed process. */
+    val deskTickets: DeskTicketStore,
     /** Non-null only when push is on: the notification permission is then asked for after the first Home. */
     val push: PushRegistrar? = null,
     /** A tapped push notification, until the signed-in shell has opened it. */
@@ -133,9 +137,9 @@ class AppServices(
     /** Ends every sign-in in the app scope: import the session, check admission, then let the gate route. */
     val finisher: SignInFinisher by lazy { SignInFinisher(auth, checker, gate, scope) }
 
-    fun phone() = PhoneViewModel(api, IdempotentCall(), clock, installationId, pilotBranchId, finisher, scope)
+    fun desk() = DeskSignInModel(api, deskTickets, installationId, pilotBranchId, finisher, scope)
+    fun phone(desk: DeskSignInModel = desk()) = PhoneViewModel(api, IdempotentCall(), clock, installationId, pilotBranchId, finisher, desk, scope)
     fun pending() = PendingViewModel(checker, clock, scope)
-    fun deskPending() = DeskPendingViewModel(api, IdempotentCall(), gate::refreshMe)
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
     fun appointmentColours() = AppointmentColoursViewModel(api, scope)
@@ -282,15 +286,22 @@ private fun Routed(services: AppServices) {
             GateRoute.PhoneSignIn ->
                 if (showPublicBranch) PublicBranch(services, gate.route, onBack = { showPublicBranch = false })
                 else {
-                    val phone = services.retained(gate.route.name) { services.phone() }
-                    val sessionEnded by services.auth.sessionEnded.collectAsState()
-                    LaunchedEffect(Unit) { phone.loadBranchLink() }
-                    PhoneScreen(
-                        phone,
-                        sessionEnded,
-                        onNoticeSeen = services.auth::consumeSessionEnded,
-                        onOpenBranch = { showPublicBranch = true },
-                    )
+                    // Both are kept under the route's key (the desk model under "PhoneSignIn:desk"), so retainOnly keeps them.
+                    val desk = services.retained("${gate.route.name}:desk") { services.desk() }
+                    val phone = services.retained(gate.route.name) { services.phone(desk) }
+                    val deskState by desk.state.collectAsState()
+                    if (deskState.ticket != null) {
+                        DeskSignInScreen(desk)
+                    } else {
+                        val sessionEnded by services.auth.sessionEnded.collectAsState()
+                        LaunchedEffect(Unit) { phone.loadBranchLink() }
+                        PhoneScreen(
+                            phone,
+                            sessionEnded,
+                            onNoticeSeen = services.auth::consumeSessionEnded,
+                            onOpenBranch = { showPublicBranch = true },
+                        )
+                    }
                 }
             GateRoute.FormOfAddress -> FormOfAddressScreen(services.retained(gate.route.name) { services.formOfAddress() }, signOut)
             GateRoute.Pending ->

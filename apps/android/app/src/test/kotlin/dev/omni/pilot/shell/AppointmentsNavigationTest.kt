@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.ui.test.performTextInput
 import dev.omni.pilot.api.ActingRole
 import kotlinx.coroutines.runBlocking
+import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
 import dev.omni.pilot.ui.Feedback
 import org.junit.After
@@ -69,7 +70,7 @@ class AppointmentsNavigationTest {
         fake.on("GET", "/branches/b1/availability", Answer.ok(MemberFixtures.availability(listOf(start("2026-11-02T07:00:00.000Z")))))
         val s = AppServices(
             api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
-            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { 0L },
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
         )
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
@@ -104,7 +105,7 @@ class AppointmentsNavigationTest {
         )
         val s = AppServices(
             api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
-            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { 0L },
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
         )
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
@@ -131,7 +132,7 @@ class AppointmentsNavigationTest {
         fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberFixtures.member()))
         val s = AppServices(
             api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
-            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { 0L },
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
         )
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
@@ -159,7 +160,7 @@ class AppointmentsNavigationTest {
         fake.on("GET", "/branches/b1/availability", Answer.ok(StaffFixtures.availabilityJson(emptyList(), emptyList())))
         val s = AppServices(
             api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
-            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { 0L },
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
         )
         rule.setContent { AppRoot(s, deviceLanguage = "he") }
         rule.waitUntil(5_000) { exists("tab-appointments") }
@@ -177,7 +178,7 @@ class AppointmentsNavigationTest {
 
     private fun services(e: TestEnv) = AppServices(
         api = e.fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
-        pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { 0L },
+        pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
     )
 
     private fun at(h: Int, m: Int) = ZonedDateTime.of(JerusalemTime.today(), LocalTime.of(h, m), JerusalemTime.ZONE).toInstant().toString()

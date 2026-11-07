@@ -46,7 +46,9 @@ fun PhoneScreen(
     val locale = if (ctx.lang == Lang.he) Locale.he else Locale.en
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
-    var input by rememberSaveable { mutableStateOf("+972") }
+    val desk by vm.desk.state.collectAsState()
+    // The number of the last desk request comes back when that request closed, so the person need not type it again.
+    var input by rememberSaveable { mutableStateOf(desk.lastPhone ?: "+972") }
     var code by rememberSaveable { mutableStateOf("") }
     val countdownRunning = state.countdownSeconds > 0
 
@@ -54,6 +56,7 @@ fun PhoneScreen(
         if (sessionEnded) {
             Banner(str(K.AUTH_SESSION_ENDED_REVOKED), tone = BannerTone.Info, modifier = Modifier.testTag("session-ended"))
         }
+        desk.notice?.let { Banner(resolveError(it, ctx), tone = BannerTone.Danger, modifier = Modifier.testTag("desk-notice")) }
         MutedText(str(K.PHONE_NEUTRAL))
         if (state.step == PhoneStep.Enter) {
             OmniTextField(
@@ -81,6 +84,7 @@ fun PhoneScreen(
                 text = str(K.PHONE_SEND),
                 onClick = {
                     onNoticeSeen()
+                    vm.desk.consumeNotice()
                     scope.launch { vm.send(input, locale) }
                 },
                 busy = state.busy,
@@ -100,12 +104,22 @@ fun PhoneScreen(
                 onClick = {
                     code = ""
                     onNoticeSeen()
+                    vm.desk.consumeNotice()
                     scope.launch { vm.resend(locale) }
                 },
                 variant = ButtonVariant.Secondary,
                 enabled = !state.busy && !countdownRunning,
                 modifier = Modifier.testTag("resend"),
             )
+            if (state.deskOffered) {
+                OmniButton(
+                    text = str(K.PHONE_DESK_INSTEAD),
+                    onClick = { scope.launch { vm.deskInstead() } },
+                    variant = ButtonVariant.Secondary,
+                    enabled = !state.busy,
+                    modifier = Modifier.testTag("desk-instead"),
+                )
+            }
             OmniButton(
                 text = str(K.PHONE_CHANGE_NUMBER),
                 onClick = {

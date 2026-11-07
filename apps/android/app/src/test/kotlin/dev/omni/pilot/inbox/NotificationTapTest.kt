@@ -24,6 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
 
 @RunWith(RobolectricTestRunner::class)
@@ -46,7 +47,7 @@ class NotificationTapTest {
         e.fake.on("GET", "/branches/b1/appointments", page(emptyList()))
         return AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
-            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { 0L },
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
         )
     }
 

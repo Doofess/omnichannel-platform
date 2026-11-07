@@ -40,9 +40,10 @@ import dev.omni.pilot.api.model.StaffList
 import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.TeamMember
-import dev.omni.pilot.api.model.DeskRequestBody
-import dev.omni.pilot.api.model.DeskRequestOpened
 import dev.omni.pilot.api.model.DeskRequestWithdrawn
+import dev.omni.pilot.api.model.DeskSignInBody
+import dev.omni.pilot.api.model.DeskSignInOpened
+import dev.omni.pilot.api.model.DeskSignInStatus
 import dev.omni.pilot.api.model.Device
 import dev.omni.pilot.api.model.DeviceRegistered
 import dev.omni.pilot.api.model.DeviceRevoked
@@ -69,6 +70,7 @@ import dev.omni.pilot.api.model.Preferences
 import dev.omni.pilot.api.model.PreferencesBody
 import dev.omni.pilot.api.model.PreparedReminder
 import dev.omni.pilot.api.model.PriceEntry
+import dev.omni.pilot.api.model.PickupBody
 import dev.omni.pilot.api.model.Provider
 import dev.omni.pilot.api.model.PurchaseHistory
 import dev.omni.pilot.api.model.ReassignBody
@@ -188,11 +190,17 @@ suspend fun ApiClient.signInStartCode(body: SignInCodeBody, m: Mutation): SignIn
 suspend fun ApiClient.signInVerify(id: String, body: SignInVerifyBody): SignInCompleted =
     one("POST", "/auth/sign-in/codes/${enc(id)}/verify", SignInCompleted.serializer(), body, SignInVerifyBody.serializer(), bearer = false)
 
-suspend fun ApiClient.openDeskRequest(body: DeskRequestBody, m: Mutation): DeskRequestOpened =
-    one("POST", "/auth/desk-verification", DeskRequestOpened.serializer(), body, DeskRequestBody.serializer(), mutation = m)
+/** A public route: the desk sign-in request. The pickup token comes once, so the caller seals it before anything else. */
+suspend fun ApiClient.deskSignInOpen(body: DeskSignInBody): DeskSignInOpened =
+    one("POST", "/auth/desk-sign-in", DeskSignInOpened.serializer(), body, DeskSignInBody.serializer(), bearer = false)
 
-suspend fun ApiClient.withdrawDeskRequest(m: Mutation): DeskRequestWithdrawn =
-    one("POST", "/auth/desk-verification/withdraw", DeskRequestWithdrawn.serializer(), JsonObject(emptyMap()), JsonObject.serializer(), mutation = m)
+/** A public route, polled by the pickup token (the server allows one call per 3 seconds). */
+suspend fun ApiClient.deskSignInStatus(body: PickupBody): DeskSignInStatus =
+    one("POST", "/auth/desk-sign-in/status", DeskSignInStatus.serializer(), body, PickupBody.serializer(), bearer = false)
+
+/** A public route: gives up the request. */
+suspend fun ApiClient.deskSignInWithdraw(body: PickupBody): DeskRequestWithdrawn =
+    one("POST", "/auth/desk-sign-in/withdraw", DeskRequestWithdrawn.serializer(), body, PickupBody.serializer(), bearer = false)
 
 suspend fun ApiClient.checkAdmission(body: AdmissionCheckBody, m: Mutation): AdmissionResult =
     one("POST", "/me/admission-checks", AdmissionResult.serializer(), body, AdmissionCheckBody.serializer(), mutation = m)

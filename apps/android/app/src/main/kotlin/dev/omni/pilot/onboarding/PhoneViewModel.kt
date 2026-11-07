@@ -61,6 +61,8 @@ class AdmissionChecker(
         }
 }
 
+private const val DESK_SIGN_IN_REQUIRED = "DESK_SIGN_IN_REQUIRED"
+
 enum class PhoneStep { Enter, Code }
 
 /**
@@ -90,6 +92,7 @@ class PhoneViewModel(
     private val installationId: suspend () -> String,
     private val pilotBranchId: String,
     private val finisher: SignInFinisher,
+    val desk: DeskSignInModel,
     scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow(PhoneState())
@@ -134,6 +137,8 @@ class PhoneViewModel(
             when {
                 e is ApiProblem && e.code == "RATE_LIMITED" -> countdown.start(retryAfter(e))
                 e is ApiProblem && e.code == "PHONE_INVALID" -> _state.update { it.copy(phoneError = "PHONE_INVALID") }
+                // D386: an account unused for a long time may only sign in at reception.
+                e is ApiProblem && e.code == DESK_SIGN_IN_REQUIRED -> openDesk(e164, DESK_SIGN_IN_REQUIRED)
                 else -> _state.update { it.copy(error = errorRef(e)) }
             }
         }
@@ -154,6 +159,10 @@ class PhoneViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            if (e is ApiProblem && e.code == DESK_SIGN_IN_REQUIRED) {
+                openDesk(_state.value.phone, DESK_SIGN_IN_REQUIRED)
+                return@single
+            }
             val lostBefore = answerLost
             if (answerMayBeLost(e)) answerLost = true
             val ref = when {
@@ -175,6 +184,17 @@ class PhoneViewModel(
             answerLost = true
             _state.update { it.copy(error = errorRef(e)) }
         }
+    }
+
+    /** D201: asks reception to verify the number the code was sent to. Only offered once the resend wait is over ([PhoneState.deskOffered]). */
+    suspend fun deskInstead() = single {
+        if (!_state.value.deskOffered) return@single
+        openDesk(_state.value.phone, reason = null)
+    }
+
+    /** Opens the desk sign-in; a failure shows on this screen, because the desk screen is not up yet. */
+    private suspend fun openDesk(phone: String, reason: String?) {
+        if (!desk.open(phone, reason)) _state.update { it.copy(error = desk.state.value.error) }
     }
 
     fun changeNumber() {

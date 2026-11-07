@@ -29,6 +29,7 @@ import dev.omni.pilot.testing.Answer
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.TestEnv
 import dev.omni.pilot.testing.meJson
+import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
 import dev.omni.pilot.ui.Feedback
 import dev.omni.pilot.ui.LeaveGuard
@@ -101,7 +102,7 @@ class TabStackNavigationTest {
         )
         val s = AppServices(
             api = fake.api, auth = e.auth, gate = e.gate, prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file }),
-            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { 0L },
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = e.scope, clock = { 0L },
         )
         runBlocking { s.prefs.setActingRole(acting) }
         rule.setContent { AppRoot(s, deviceLanguage = "he") }

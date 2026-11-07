@@ -46,6 +46,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import dev.omni.pilot.onboarding.DeskTicketStore
+import dev.omni.pilot.onboarding.DeskTicket
+import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
 
 @RunWith(RobolectricTestRunner::class)
@@ -59,14 +62,14 @@ class AppRootTest {
         file.delete()
     }
 
-    private fun services(initial: SessionStatus, now: Long = 0L): AppServices {
+    private fun services(initial: SessionStatus, now: Long = 0L, tickets: DeskTicketStore = testDeskTickets()): AppServices {
         val e = TestEnv(initial).also { env = it }
         val prefs = Prefs(PreferenceDataStoreFactory.create(scope = e.scope) { file })
         // The same wiring as AppGraph: the next account must not inherit the acting role.
         e.auth.addOnSignedOut { prefs.clearActingRole() }
         return AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = prefs,
-            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { now },
+            pilotBranchId = e.branchId, installationId = testInstallationId, deskTickets = tickets, scope = e.scope, clock = { now },
         )
     }
 
@@ -76,6 +79,17 @@ class AppRootTest {
         rule.waitUntil(5_000) { rule.onAllTags("phone-input") }
         rule.onNodeWithTag("phone-input").assertIsDisplayed()
         assertTrue(!rule.onAllTags("email"))
+    }
+
+    @Test fun `a stored desk ticket with no session shows the desk screen, not the phone screen`() {
+        val tickets = testDeskTickets()
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
+        val s = services(SessionStatus.NotAuthenticated, tickets = tickets)
+        env!!.fake.on("POST", "/auth/desk-sign-in/status", Answer.ok("""{"state":"open"}"""))
+        rule.setContent { AppRoot(s, deviceLanguage = "he") }
+        rule.waitUntil(5_000) { rule.onAllTags("desk-reference") }
+        rule.onNodeWithTag("desk-reference").assertTextEquals("⁦A1B2C3⁩")
+        assertTrue(!rule.onAllTags("phone-input"))
     }
 
     @Test fun `with a home route the five tabs show in order with their Hebrew titles`() {

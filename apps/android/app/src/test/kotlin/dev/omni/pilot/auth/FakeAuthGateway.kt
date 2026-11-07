@@ -21,8 +21,12 @@ class FakeAuthGateway(initial: SessionStatus = SessionStatus.NotAuthenticated) :
     /** When set, [importSession] suspends on it (after recording the call) before the status flips. */
     @Volatile var importGate: CompletableDeferred<Unit>? = null
 
+    /** When set, [importSession] throws it (after recording the call), like a session the kit cannot take. */
+    @Volatile var importError: Throwable? = null
+
     override suspend fun importSession(access: String, refresh: String) {
         calls += "import:$access:$refresh"
+        importError?.let { throw it }
         importGate?.await()
         status.value = SessionStatus.Authenticated("u1")
     }

@@ -22,6 +22,7 @@ import dev.omni.pilot.testing.editableText
 import dev.omni.pilot.testing.hebrew
 import dev.omni.pilot.testing.meJson
 import dev.omni.pilot.testing.setOmni
+import dev.omni.pilot.testing.testDeskTickets
 import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -57,8 +58,15 @@ class PhoneScreenTest {
 
     private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
+    private val tickets = testDeskTickets()
+    private lateinit var desk: DeskSignInModel
+
     private fun screen(whatsapp: String? = null) {
         val checker = AdmissionChecker(env.fake.api, IdempotentCall(), "b1") { env.gate.refreshMe() }
+        desk = DeskSignInModel(
+            env.fake.api, tickets, { "11111111-2222-4333-8444-555555555555" }, "b1",
+            SignInFinisher(env.auth, checker, env.gate, env.scope), env.scope,
+        )
         val vm = PhoneViewModel(
             api = env.fake.api,
             calls = IdempotentCall(),
@@ -66,6 +74,7 @@ class PhoneScreenTest {
             installationId = { "11111111-2222-4333-8444-555555555555" },
             pilotBranchId = "b1",
             finisher = SignInFinisher(env.auth, checker, env.gate, env.scope),
+            desk = desk,
             scope = env.scope,
         )
         if (whatsapp != null) {
@@ -152,5 +161,29 @@ class PhoneScreenTest {
         rule.onNodeWithTag("whatsapp").assertTextEquals(hebrew(K.PENDING_WHATSAPP))
         sendCode()
         rule.onNodeWithTag("whatsapp").assertTextEquals(hebrew(K.PENDING_WHATSAPP))
+    }
+
+    @Test fun `the desk notice banner shows deskSignIn_expired and the next send consumes it`() {
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
+        env.fake.on("POST", "/auth/desk-sign-in/status", Answer.ok("""{"state":"expired"}"""))
+        screen()
+        runBlocking { desk.poll() }
+        rule.waitUntil(5_000) { exists("desk-notice") }
+        rule.onNodeWithTag("desk-notice").assertTextEquals(hebrew(K.DESK_SIGN_IN_EXPIRED))
+        sendCode()
+        assertEquals(false, exists("desk-notice"))
+    }
+
+    @Test fun `the number is pre-filled from the last desk phone`() {
+        tickets.save(DeskTicket("fake-pickup-token-for-tests", "A1B2C3", "+972509700001", "2026-11-08T10:00:00Z"))
+        screen()
+        // The ticket is still open here, but a model that holds one carries its phone as the last one.
+        assertEquals("+972509700001", rule.onNodeWithTag("phone-input").editableText())
+    }
+
+    @Test fun `the desk button is not offered during the wait`() {
+        screen()
+        sendCode()
+        assertEquals(false, exists("desk-instead"))
     }
 }

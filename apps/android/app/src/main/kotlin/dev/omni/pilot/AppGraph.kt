@@ -15,6 +15,7 @@ import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.inbox.NotificationTap
 import dev.omni.pilot.media.PdfFile
 import dev.omni.pilot.media.RemoteImages
+import dev.omni.pilot.onboarding.DeskTicketStore
 import dev.omni.pilot.push.FcmTokenSource
 import dev.omni.pilot.push.InstallationId
 import dev.omni.pilot.push.NotificationPermission
@@ -41,6 +42,11 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
 
     private val sessionStore by lazy {
         SessionStore(app.getSharedPreferences("omni.session", Context.MODE_PRIVATE), KeystoreSecretBox())
+    }
+
+    /** The open desk sign-in ticket, sealed: it must survive a killed process, so the same reference shows after a restart. */
+    private val deskTickets by lazy {
+        DeskTicketStore(app.getSharedPreferences("omni.desk", Context.MODE_PRIVATE), KeystoreSecretBox())
     }
 
     /** Created once and kept across sign-outs; the server binds a device registration to it. */
@@ -125,7 +131,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
         AppServices(
             api = api, auth = authRepository, gate = gate, prefs = prefs,
             pilotBranchId = BuildInfo.pilotBranchId,
-            scope = scope, clock = System::currentTimeMillis, installationId = installationId,
+            scope = scope, clock = System::currentTimeMillis, installationId = installationId, deskTickets = deskTickets,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
             external = AndroidExternalLinks(app), images = images, pdf = pdf, prep = prep, storage = storage,
         )

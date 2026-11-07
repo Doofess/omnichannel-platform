@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import dev.omni.pilot.testing.testDeskTickets
 import dev.omni.pilot.testing.testInstallationId
 
 /** A retained model that owns temp files (the card editor) is closed when its entry is released, so no file outlives the editor. */
@@ -39,7 +40,7 @@ class RetainedModelsCloseTest {
     private fun services() = AppServices(
         api = env.fake.api, auth = env.auth, gate = env.gate,
         prefs = Prefs(PreferenceDataStoreFactory.create(scope = env.scope) { File(dir, "p.preferences_pb") }),
-        pilotBranchId = env.branchId, installationId = testInstallationId, scope = env.scope, clock = { 0L },
+        pilotBranchId = env.branchId, installationId = testInstallationId, deskTickets = testDeskTickets(), scope = env.scope, clock = { 0L },
     )
 
     @Test fun `release closes a retained model that is closeable and drops it`() {
