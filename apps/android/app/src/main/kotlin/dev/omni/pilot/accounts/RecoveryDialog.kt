@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,22 +28,23 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * The number-change window, a centred pop-up: what the change does, the new number (left to right, phone keyboard, starting
  * with `+972`), the ID-check tick, a reason and the confirm, which stays off until the tick and the reason are in. [onDone]
  * closes it after the write; [onDismiss] closes it without. A refusal such as `PHONE_ALREADY_BOUND` shows as a banner and keeps
- * the window.
+ * the window. The write runs in [work], the host's scope: closing the window on `done` must not cancel the read that follows
+ * the write (live check 2026-11-08).
  * Tags: `recovery-dialog`, `recovery-error`, `recovery-phone`, `recovery-id-checked`, `recovery-reason`, `recovery-confirm`.
  */
 @Composable
-fun RecoveryDialog(model: RecoveryModel, onDone: () -> Unit, onDismiss: () -> Unit) {
+fun RecoveryDialog(model: RecoveryModel, work: CoroutineScope, onDone: () -> Unit, onDismiss: () -> Unit) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
     LaunchedEffect(s.done) { if (s.done) onDone() }
-    val scope = rememberCoroutineScope()
     OmniDialog(
         title = str(K.RECOVERY_TITLE, "name" to model.name), onDismiss = onDismiss,
         dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "recovery-dialog",
@@ -79,7 +79,7 @@ fun RecoveryDialog(model: RecoveryModel, onDone: () -> Unit, onDismiss: () -> Un
             )
             OmniButton(
                 str(K.PHONE_CHANGE_NUMBER),
-                onClick = { scope.launch { model.confirm() } },
+                onClick = { work.launch { model.confirm() } },
                 enabled = model.canConfirm, busy = s.busy,
                 modifier = Modifier.testTag("recovery-confirm"),
             )

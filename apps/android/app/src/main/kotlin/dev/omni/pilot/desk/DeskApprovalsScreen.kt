@@ -39,6 +39,7 @@ import dev.omni.pilot.ui.Screen
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.isolate
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /** The request a decision window is open for, and how. */
@@ -69,7 +70,7 @@ fun DeskApprovalsScreen(model: DeskApprovalsModel, onBack: () -> Unit, modifier:
     }
     picked?.let { p ->
         val decide = remember(p) { model.decide(p.item, p.choice) }
-        DeskDecisionDialog(decide, p, onDone = { picked = null }, onDismiss = { picked = null })
+        DeskDecisionDialog(decide, p, work = scope, onDone = { picked = null }, onDismiss = { picked = null })
     }
 }
 
@@ -116,14 +117,15 @@ private fun DeskRow(item: DeskRequestItem, onPick: (DeskChoice) -> Unit) {
  * The window that approves or declines one request. Approving a sign-in request asks the approver to type the reference the
  * person's screen shows (a left-to-right field); Continue stays off until all six characters are typed, and after a stale
  * answer. A wrong reference shows its message and the window stays open. [onDone] and [onDismiss] close it.
+ * The decision runs in [work], the list screen's scope: closing the window on `done` must not cancel the list read that
+ * follows the decision (live check 2026-11-08).
  * Tags: `desk-dialog`, `desk-dialog-error`, `desk-reference-input`, `desk-confirm`.
  */
 @Composable
-private fun DeskDecisionDialog(model: DeskDecisionModel, picked: Picked, onDone: () -> Unit, onDismiss: () -> Unit) {
+private fun DeskDecisionDialog(model: DeskDecisionModel, picked: Picked, work: CoroutineScope, onDone: () -> Unit, onDismiss: () -> Unit) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
-    val scope = rememberCoroutineScope()
     LaunchedEffect(s.done) { if (s.done) onDone() }
     val item = picked.item
     val name = deskName(item, ctx)
@@ -145,7 +147,7 @@ private fun DeskDecisionDialog(model: DeskDecisionModel, picked: Picked, onDone:
                 )
             }
             OmniButton(
-                str(K.COMMON_CONTINUE), onClick = { scope.launch { model.confirm() } },
+                str(K.COMMON_CONTINUE), onClick = { work.launch { model.confirm() } },
                 variant = if (picked.choice == DeskChoice.Decline) ButtonVariant.Danger else ButtonVariant.Primary,
                 enabled = model.canConfirm, busy = s.busy, modifier = Modifier.testTag("desk-confirm"),
             )

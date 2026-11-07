@@ -5,6 +5,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -345,5 +346,24 @@ class MemberPageScreenTest {
         rule.onNodeWithTag("recovery-confirm").performScrollTo().performClick()
         rule.waitUntil(5_000) { !exists("recovery-dialog") }
         rule.waitUntil(5_000) { fake.requestsTo("GET", "/branches/b1/members/m1").size > before }
+    }
+
+    // Live check 2026-11-08: the read after a decision ran in the window's scope, which closing the window cancelled
+    // mid-read. The member read is held until the window is gone, then its answer must still land.
+    @Test fun `the member read after a number change lands even when it answers after the window closed`() {
+        fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
+        show(me = meWith("accounts.recover"))
+        fake.on("GET", "/branches/b1/members/m1", Answer.ok(MemberPageFixtures.json(name = "Dana Cohen", version = 2)))
+        val reload = fake.hold("GET", "/branches/b1/members/m1")
+        rule.onNodeWithTag("member-recover").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("recovery-dialog") }
+        rule.onNodeWithTag("recovery-phone").performTextReplacement("0509700002")
+        rule.onNodeWithTag("recovery-id-checked").performScrollTo().performClick()
+        rule.onNodeWithTag("recovery-reason").performTextInput("New SIM")
+        rule.onNodeWithTag("recovery-confirm").performScrollTo().performClick()
+        rule.waitUntil(5_000) { reload.isReached }
+        rule.waitUntil(5_000) { !exists("recovery-dialog") }
+        reload.release()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Dana Cohen", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 }

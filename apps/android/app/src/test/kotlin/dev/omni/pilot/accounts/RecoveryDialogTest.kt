@@ -1,5 +1,6 @@
 package dev.omni.pilot.accounts
 
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -48,7 +49,7 @@ class RecoveryDialogTest {
 
     private fun show(subject: AccountSubject = AccountsFixtures.member) {
         val model = RecoveryModel(fake.api, AccountsFixtures.acting(fake), subject, onDone = {})
-        rule.setOmni { RecoveryDialog(model, onDone = { done++ }, onDismiss = {}) }
+        rule.setOmni { RecoveryDialog(model, work = rememberCoroutineScope(), onDone = { done++ }, onDismiss = {}) }
         rule.waitUntil(5_000) { exists("recovery-dialog") }
     }
 

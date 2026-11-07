@@ -120,6 +120,42 @@ class DeskApprovalsScreenTest {
         rule.waitUntil(5_000) { fake.requestsTo("GET", DeskFixtures.BASE).size >= 2 }
     }
 
+    // Live check 2026-11-08: the reload ran in the dialog's scope, which closing the dialog cancelled mid-read, so the
+    // decided row stayed listed. The read is held until the dialog is gone, then its answer must still land.
+    @Test fun `an approved row leaves the list even when the reload answers after the dialog closed`() {
+        fake.on("POST", "${DeskFixtures.BASE}/d1/approve", Answer.ok("""{"state":"approved","member_id":"m1"}"""))
+        fake.on("GET", DeskFixtures.BASE, DeskFixtures.list(DeskFixtures.json(id = "d1", kind = "sign_in")), DeskFixtures.list())
+        val model = DeskApprovalsModel(fake.api, DeskFixtures.acting(fake))
+        rule.setOmni { DeskApprovalsScreen(model, onBack = {}) }
+        rule.waitUntil(5_000) { exists("desk-row-d1") }
+        val reload = fake.hold("GET", DeskFixtures.BASE)
+        rule.onNodeWithTag("desk-approve-d1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("desk-dialog") }
+        rule.onNodeWithTag("desk-reference-input").performTextInput("ab12cd")
+        rule.waitUntil(5_000) { runCatching { rule.onNodeWithTag("desk-confirm").assertIsEnabled() }.isSuccess }
+        rule.onNodeWithTag("desk-confirm").performClick()
+        rule.waitUntil(5_000) { reload.isReached }
+        rule.waitUntil(5_000) { !exists("desk-dialog") }
+        reload.release()
+        rule.waitUntil(5_000) { exists("desk-empty") }
+    }
+
+    @Test fun `a declined row leaves the list even when the reload answers after the dialog closed`() {
+        fake.on("POST", "${DeskFixtures.BASE}/d1/decline", Answer.ok("""{"state":"declined"}"""))
+        fake.on("GET", DeskFixtures.BASE, DeskFixtures.list(DeskFixtures.json(id = "d1", kind = "sign_in")), DeskFixtures.list())
+        val model = DeskApprovalsModel(fake.api, DeskFixtures.acting(fake))
+        rule.setOmni { DeskApprovalsScreen(model, onBack = {}) }
+        rule.waitUntil(5_000) { exists("desk-row-d1") }
+        val reload = fake.hold("GET", DeskFixtures.BASE)
+        rule.onNodeWithTag("desk-decline-d1").performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("desk-dialog") }
+        rule.onNodeWithTag("desk-confirm").performClick()
+        rule.waitUntil(5_000) { reload.isReached }
+        rule.waitUntil(5_000) { !exists("desk-dialog") }
+        reload.release()
+        rule.waitUntil(5_000) { exists("desk-empty") }
+    }
+
     @Test fun `a wrong reference keeps the dialog open with its message`() {
         fake.on("POST", "${DeskFixtures.BASE}/d1/approve", Answer.problem(422, "DESK_REFERENCE_MISMATCH"))
         show(DeskFixtures.json(id = "d1", kind = "sign_in"))

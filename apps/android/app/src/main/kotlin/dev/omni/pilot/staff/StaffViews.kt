@@ -105,8 +105,9 @@ fun StaffList(model: StaffListModel, scope: CoroutineScope, modifier: Modifier =
         StaffDialog(window, onDone = { opened = null }, onDismiss = { opened = null })
     }
     when (val w = account) {
-        is AccountWindow.Revoke -> SessionsRevokeDialog(w.model, onDone = { account = null }, onDismiss = { account = null })
-        is AccountWindow.Recover -> RecoveryDialog(w.model, onDone = { account = null }, onDismiss = { account = null })
+        // The write runs in the app scope, so the list read after it outlives the window (live check 2026-11-08).
+        is AccountWindow.Revoke -> SessionsRevokeDialog(w.model, work = scope, onDone = { account = null }, onDismiss = { account = null })
+        is AccountWindow.Recover -> RecoveryDialog(w.model, work = scope, onDone = { account = null }, onDismiss = { account = null })
         null -> {}
     }
 }

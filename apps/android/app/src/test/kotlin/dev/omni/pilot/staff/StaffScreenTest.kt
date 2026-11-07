@@ -283,4 +283,24 @@ class StaffScreenTest {
         assertEquals(1, fake.requestsTo("POST", "/branches/b1/recoveries").size)
         assertEquals(K.RECOVERY_DONE, Feedback.message.value)
     }
+
+    // Live check 2026-11-08: the reload after a decision ran in the window's scope, which closing the window cancelled
+    // mid-read. The list read is held until the window is gone, then its answer must still land.
+    @Test fun `the new phone shows even when the list read answers after the window closed`() {
+        fake.on("GET", STAFF, list, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), phone = "+972509700002")))
+        fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
+        showWith(ActingRole.manager, *accountPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        val reload = fake.hold("GET", STAFF)
+        rule.onNode(hasTestTag("staff-recover") and hasAnyAncestor(hasTestTag("staff-row-s2"))).performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("recovery-dialog") }
+        replacePhone("recovery-phone", "0509700002")
+        tap("recovery-id-checked")
+        type("recovery-reason", "New SIM")
+        tap("recovery-confirm")
+        rule.waitUntil(5_000) { reload.isReached }
+        rule.waitUntil(5_000) { !exists("recovery-dialog") }
+        reload.release()
+        rule.waitUntil(5_000) { within("staff-row-s2", "509700002") }
+    }
 }

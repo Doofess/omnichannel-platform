@@ -1,5 +1,6 @@
 package dev.omni.pilot.accounts
 
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,7 +38,7 @@ class SessionsRevokeDialogTest {
 
     private fun show(subject: AccountSubject = AccountsFixtures.member) {
         val model = SessionsRevokeModel(fake.api, AccountsFixtures.acting(fake), subject, onDone = {})
-        rule.setOmni { SessionsRevokeDialog(model, onDone = { done++ }, onDismiss = { dismissed++ }) }
+        rule.setOmni { SessionsRevokeDialog(model, work = rememberCoroutineScope(), onDone = { done++ }, onDismiss = { dismissed++ }) }
         rule.waitUntil(5_000) { exists("revoke-dialog") }
     }
 

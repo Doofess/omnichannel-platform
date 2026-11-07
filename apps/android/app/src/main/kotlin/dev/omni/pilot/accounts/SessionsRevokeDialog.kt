@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -22,21 +21,22 @@ import dev.omni.pilot.ui.OmniButton
 import dev.omni.pilot.ui.OmniTextField
 import dev.omni.pilot.ui.glass.OmniDialog
 import dev.omni.pilot.ui.theme.LocalOmniColors
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * The "sign out of all devices" window, a centred pop-up like the unlink window: the question naming the person, a required
  * reason and a danger confirm. [onDone] closes it after the write; [onDismiss] closes it without. A missing reason shows
- * under the field; any other failure shows as a banner and keeps the window.
+ * under the field; any other failure shows as a banner and keeps the window. The write runs in [work], the host's scope:
+ * closing the window on `done` must not cancel what follows the write (live check 2026-11-08).
  * Tags: `revoke-dialog`, `revoke-error`, `revoke-reason`, `revoke-confirm`.
  */
 @Composable
-fun SessionsRevokeDialog(model: SessionsRevokeModel, onDone: () -> Unit, onDismiss: () -> Unit) {
+fun SessionsRevokeDialog(model: SessionsRevokeModel, work: CoroutineScope, onDone: () -> Unit, onDismiss: () -> Unit) {
     val c = LocalOmniColors.current
     val ctx = LocalStrings.current
     val s by model.state.collectAsState()
     LaunchedEffect(s.done) { if (s.done) onDone() }
-    val scope = rememberCoroutineScope()
     val reasonMissing = s.error == K.COMMON_REASON_REQUIRED
     OmniDialog(title = str(K.SESSIONS_REVOKE), onDismiss = onDismiss, dismissEnabled = !s.busy, canDismiss = { !model.state.value.busy }, testTag = "revoke-dialog") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -52,7 +52,7 @@ fun SessionsRevokeDialog(model: SessionsRevokeModel, onDone: () -> Unit, onDismi
             )
             OmniButton(
                 str(K.SESSIONS_REVOKE),
-                onClick = { scope.launch { model.confirm() } },
+                onClick = { work.launch { model.confirm() } },
                 variant = ButtonVariant.Danger, busy = s.busy,
                 modifier = Modifier.testTag("revoke-confirm"),
             )

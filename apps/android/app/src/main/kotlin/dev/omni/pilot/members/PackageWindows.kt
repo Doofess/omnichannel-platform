@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import dev.omni.pilot.accounts.RecoveryDialog
 import dev.omni.pilot.accounts.SessionsRevokeDialog
 
@@ -17,6 +18,7 @@ fun PackageWindows(vm: MemberPageViewModel) {
     val window by vm.packageWindow.collectAsState()
     val state by vm.state.collectAsState()
     val close = vm::closePackageWindow
+    val work = rememberCoroutineScope()
     when (val w = window) {
         is PackageWindow.Add -> {
             val member = state.member
@@ -55,8 +57,9 @@ fun PackageWindows(vm: MemberPageViewModel) {
             val member = state.member
             ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) ClientNumberDialog(w.model, member, onDone = close, onDismiss = close) }
         }
-        is PackageWindow.Revoke -> SessionsRevokeDialog(w.model, onDone = close, onDismiss = close)
-        is PackageWindow.Recover -> RecoveryDialog(w.model, onDone = close, onDismiss = close)
+        // The write runs in the page's scope, so the read after it outlives the window (live check 2026-11-08).
+        is PackageWindow.Revoke -> SessionsRevokeDialog(w.model, work = work, onDone = close, onDismiss = close)
+        is PackageWindow.Recover -> RecoveryDialog(w.model, work = work, onDone = close, onDismiss = close)
         null -> {}
     }
 }
