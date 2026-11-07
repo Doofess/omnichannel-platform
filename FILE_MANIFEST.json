@@ -500,13 +500,13 @@
     },
     {
       "path": "docs/DATABASE.md",
-      "bytes": 22507,
-      "sha256": "6ea05e577ba92229b1f5649807dac4fc9f07533fd4ef14509923c01e09fb0f4c"
+      "bytes": 22604,
+      "sha256": "aea7a238cdb8e7fe0de25a4e7c7a0aa207df8384b503b8654c8df0ae1eee0c65"
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 218235,
-      "sha256": "c390302297eb9d7aec04d569f8e9d7afa6b51d689b62427bc4c1edce676a516e"
+      "bytes": 219471,
+      "sha256": "0531b7d5020ebb0e3850bf27ee5fda6ee6b2d5d401f9a57922791938fe86ec50"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 26335,
-      "sha256": "d39fdd4edd02836b09de0d185fc36d2f3ed48d8d361f0921cfed5beb1054c853"
+      "bytes": 26553,
+      "sha256": "366209d9663fe1c931bf257dee12677767257b4d798f66aba0c873615a323c7e"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 68986,
-      "sha256": "a29c700372f2eb5d38796608efbd612f944e280181ea64e3b6090969ba0762cf"
+      "bytes": 69071,
+      "sha256": "63e5d9bb3f9c796903f69efdb836c4274e73c5c73b97b004b9d81866a20dcb97"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -760,8 +760,8 @@
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 63214,
-      "sha256": "6063b72b3dca5db4126d049b1f8db05b356f236f4a72f767e3cdbcbce6ba9748"
+      "bytes": 63747,
+      "sha256": "5e1a9fdcab1de035aecba33d800848fa08d629c2f2c7e85149b752b0731478c8"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 417658,
-      "sha256": "e67748ef8ceaff870c06a892bb63897c11228dd8d3046270dfd505e119de6cd4"
+      "bytes": 421044,
+      "sha256": "12b12c034c79c36ea9c0cffa20cd0471049bd318f236c160d9bcb652ff9e6a2f"
     },
     {
       "path": "FILE_MANIFEST.json",
@@ -990,8 +990,8 @@
     },
     {
       "path": "pnpm-lock.yaml",
-      "bytes": 311629,
-      "sha256": "b03b30f2083fe3436f1e5fed88b57b7d0d3c33e7f63f052d180cce4475767476"
+      "bytes": 311730,
+      "sha256": "efd52905e7d6aaa302288d49a06eba821b5ac047736032c3799b908e755407a4"
     },
     {
       "path": "pnpm-workspace.yaml",
@@ -3130,8 +3130,8 @@
     },
     {
       "path": "docs/superpowers/plans/2026-11-07-branch-setup.md",
-      "bytes": 17126,
-      "sha256": "aead084daf793645d59e1915a125e4a0aadf4df52c766dd2d834ab8d1364d51e"
+      "bytes": 17148,
+      "sha256": "0f748803f87b4ac8bc961389da6b53c78d3a1ac5c35b66f7a4ff0f05fbb7a142"
     }
   ]
 }

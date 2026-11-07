@@ -137,6 +137,7 @@ Implemented. Details of behaviour are in `docs/pilot/DATA_MODEL_AND_API.md` sect
 ```sql
 BEGIN;
 -- both settings are required: app.actor_is_operator() checks them, and the audit row records the operator id
+-- (your operator uuid is the field operator_id of the 1Password item "GymBro - operator", D369)
 SELECT set_config('app.acting_role', 'operator', true),
        set_config('app.operator_id', '<your operator uuid>', true);
 -- add an entry, or change the price of the live entry with that kind, size and level; returns the price id

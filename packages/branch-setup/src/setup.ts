@@ -1,3 +1,4 @@
+import { STAFF_ROLES, type StaffRole } from '@omni/booking-domain';
 import type postgres from 'postgres';
 import { maskPhone } from './phone.js';
 import type { HoursRow, SetupSpec } from './spec.js';
@@ -16,13 +17,14 @@ type Tx = postgres.TransactionSql;
  * Creates the organization, branch, pilot settings, default prices, profile, regular hours and the first manager
  * (D094: seeded directly, as an invited staff row with a manager grant that links when the person verifies the phone).
  * One transaction; with `apply: false` it rolls back, so the dry run and the real run are the same code. Existing rows
- * are never changed: they are reported as `keep` or `differs`. Must run as the database owner.
+ * are never changed: they are reported as `keep` or `differs`. Must run as the database owner. `operatorId` is the
+ * operator's id (D369), recorded in the audit row.
  */
 export async function runSetup(
   sql: postgres.Sql,
   spec: SetupSpec,
   manager: Manager,
-  opts: { apply: boolean },
+  opts: { apply: boolean; operatorId: string },
 ): Promise<Step[]> {
   const steps: Step[] = [];
   try {
@@ -35,7 +37,7 @@ export async function runSetup(
       await prices(tx, spec, steps);
       await profile(tx, spec, steps);
       await hours(tx, spec, steps);
-      await firstManager(tx, spec, manager, steps);
+      await firstManager(tx, spec, manager, opts.operatorId, steps);
       if (!opts.apply) throw new DryRun();
     });
   } catch (e) {
@@ -88,10 +90,15 @@ async function pilotSettings(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<vo
 }
 
 async function prices(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<void> {
-  // Inserts the Landmark defaults only when the branch has no price rows at all (owner-only function).
+  // Inserts the Landmark defaults only when the branch has no price rows at all (owner-only function). Managers edit
+  // prices in the app, so an existing list is only checked for presence, and the line says so.
   const [r] = await tx<{ n: number }[]>`select app.seed_default_prices(${spec.branchId}) as n`;
   const n = r?.n ?? 0;
-  steps.push(n > 0 ? { kind: 'create', what: `default prices (${n} rows)` } : { kind: 'keep', what: 'default prices' });
+  steps.push(
+    n > 0
+      ? { kind: 'create', what: `default prices (${n} rows)` }
+      : { kind: 'keep', what: 'price list (present, not compared with the defaults)' },
+  );
 }
 
 async function profile(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<void> {
@@ -129,13 +136,28 @@ async function hours(tx: Tx, spec: SetupSpec, steps: Step[]): Promise<void> {
   );
 }
 
-async function firstManager(tx: Tx, spec: SetupSpec, manager: Manager, steps: Step[]): Promise<void> {
+const byRank = (a: string, b: string): number => STAFF_ROLES.indexOf(a as StaffRole) - STAFF_ROLES.indexOf(b as StaffRole);
+
+/** The staff row as the API audits it: its state, its live roles at the branch in rank order, and its staff number. */
+async function snapshot(tx: Tx, spec: SetupSpec, staffId: string): Promise<{ state: string; roles: string[]; staffNumber: number }> {
+  const [row] = await tx<{ state: string; staff_number: number; roles: string[] }[]>`
+    select sm.state, sm.staff_number,
+           coalesce(array_agg(g.role) filter (where g.role is not null), '{}'::text[]) as roles
+      from app.staff_members sm
+      left join app.staff_role_grants g
+        on g.staff_id = sm.id and g.branch_id = ${spec.branchId} and g.revoked_at is null
+     where sm.id = ${staffId}
+     group by sm.state, sm.staff_number`;
+  return { state: row!.state, roles: [...row!.roles].sort(byRank), staffNumber: row!.staff_number };
+}
+
+async function firstManager(tx: Tx, spec: SetupSpec, manager: Manager, operatorId: string, steps: Step[]): Promise<void> {
   const masked = maskPhone(manager.phone);
   // The per-phone advisory lock comes first, as on every phone path (the API's staff create takes the same lock).
   await tx`select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phone:' || ${manager.phone}::text, 0))`;
 
-  let [staff] = await tx<{ id: string; state: string }[]>`
-    select id::text, state from app.staff_members
+  let [staff] = await tx<{ id: string; state: string; display_name: string }[]>`
+    select id::text, state, display_name from app.staff_members
      where organization_id = ${spec.orgId} and phone_e164 = ${manager.phone} for update`;
   if (staff?.state === 'disabled') {
     steps.push({ kind: 'differs', what: `staff member ${masked} is disabled, left as it is` });
@@ -155,35 +177,28 @@ async function firstManager(tx: Tx, spec: SetupSpec, manager: Manager, steps: St
 
   const created = staff === undefined;
   if (staff === undefined) {
-    [staff] = await tx<{ id: string; state: string }[]>`
+    [staff] = await tx<{ id: string; state: string; display_name: string }[]>`
       insert into app.staff_members (organization_id, display_name, state, phone_e164)
       values (${spec.orgId}, ${manager.name}, 'invited', ${manager.phone})
-      returning id::text, state`;
+      returning id::text, state, display_name`;
     steps.push({ kind: 'create', what: `manager ${manager.name} (${masked}), invited` });
-  } else steps.push({ kind: 'keep', what: `staff member ${masked}` });
+  } else compare(steps, `staff member ${masked}`, staff, { display_name: manager.name });
   const staffId = staff!.id;
 
-  const grants = await tx<{ role: string; can_write: boolean }[]>`
-    select role, can_write from app.staff_role_grants
-     where staff_id = ${staffId} and branch_id = ${spec.branchId} and revoked_at is null order by role`;
-  const before = grants.map((g) => g.role);
-  const managerGrant = grants.find((g) => g.role === 'manager');
-  if (managerGrant === undefined && own.length > 0) {
+  const live = own.find((g) => g.live);
+  let audit: { action: 'staff.create' | 'staff.roles'; before: { state: string; roles: string[] } | null } | null = null;
+  if (live === undefined && own.length > 0) {
     steps.push({ kind: 'differs', what: `manager grant for ${masked} was revoked in the app, left as it is` });
-  } else if (managerGrant === undefined) {
+  } else if (live === undefined) {
+    const before = created ? null : await snapshot(tx, spec, staffId);
     await tx`
       insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
       values (${spec.orgId}, ${spec.branchId}, ${staffId}, 'manager', true, true)`;
+    // An existing row's version moves, as on the API's role change, so a client holding the old version reloads.
+    if (!created) await tx`update app.staff_members set updated_at = pg_catalog.now() where id = ${staffId}`;
     steps.push({ kind: 'create', what: `manager grant for ${masked} at ${spec.nameEn}` });
-    const after = [...before, 'manager'].sort();
-    await tx`
-      insert into app.audit_log
-        (organization_id, branch_id, subject_kind, subject_id, action, actor_role, before_redacted, after_redacted, reason)
-      values (${spec.orgId}, ${spec.branchId}, 'staff', ${staffId}, ${created ? 'staff.create' : 'staff.roles'}, 'operator',
-              ${created ? null : JSON.stringify({ state: staff!.state, roles: before })}::text::jsonb,
-              ${JSON.stringify({ state: staff!.state, roles: after })}::text::jsonb,
-              'branch-setup (D094)')`;
-  } else if (managerGrant.can_write) {
+    audit = { action: created ? 'staff.create' : 'staff.roles', before: before && { state: before.state, roles: before.roles } };
+  } else if (live.can_write) {
     steps.push({ kind: 'keep', what: `manager grant for ${masked}` });
   } else {
     steps.push({ kind: 'differs', what: `manager grant for ${masked} is read-only, left as it is` });
@@ -196,4 +211,19 @@ async function firstManager(tx: Tx, spec: SetupSpec, manager: Manager, steps: St
     const [r] = await tx<{ n: number }[]>`select app.link_staff_rows(${a.id}, ${manager.phone}, ${spec.orgId}) as n`;
     if ((r?.n ?? 0) > 0) steps.push({ kind: 'link', what: `manager ${masked} linked to their verified account` });
   }
+
+  if (audit === null) return;
+  // Written after the link, so it records the row as it ended up, in the API's shape (admin.ts), without the phone.
+  const after = await snapshot(tx, spec, staffId);
+  const afterJson = created
+    ? { state: after.state, roles: after.roles, staff_number: after.staffNumber }
+    : { state: after.state, roles: after.roles };
+  await tx`
+    insert into app.audit_log
+      (organization_id, branch_id, subject_kind, subject_id, action, actor_role, actor_operator_id,
+       before_redacted, after_redacted, reason)
+    values (${spec.orgId}, ${spec.branchId}, 'staff', ${staffId}, ${audit.action}, 'operator', ${operatorId},
+            ${audit.before === null ? null : JSON.stringify(audit.before)}::text::jsonb,
+            ${JSON.stringify(afterJson)}::text::jsonb,
+            'branch-setup (D094)')`;
 }

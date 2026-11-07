@@ -119,7 +119,7 @@ Behaviour of `runSetup` (one `sql.begin`; with `apply: false` it rolls back at t
     - exactly one live manager grant exists, with `can_read` and `can_write` true;
     - one `audit_log` row with action `staff.create` and `actor_role 'operator'`.
   - **"second apply changes nothing":** every step is `keep`, and the counts of hours, prices, grants and audit rows are unchanged.
-  - **"keeps edited hours":** after an apply, delete Saturday's 17:00–22:00 row; a second apply reports hours `differs` and leaves 6 rows.
+  - **"keeps edited hours":** after an apply, delete Saturday's 17:00–22:00 row; a second apply reports hours `differs` and leaves 7 rows (8 windows minus one).
   - **"adds the grant to an existing staff row":** seed a staff row with the phone and a `trainer` grant. Apply leaves one staff row, which now has a live `manager` grant too.
   - **"links an account that already holds the phone":** seed an account with that `verified_phone_e164` (as `seedStaffActor` does). Apply reports `link`, and the row is `active` with `account_id` set.
   - **"refuses a non-owner login":** connect as `app_operator` (`IMPORT_URL` from `tests/integration/db/support/imports.ts`). `runSetup` rejects with `NOT_OWNER`.

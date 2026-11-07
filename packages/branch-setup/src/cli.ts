@@ -6,11 +6,14 @@ import { normalisePhone } from './phone.js';
 import { runSetup } from './setup.js';
 import { LANDMARK, type SetupSpec } from './spec.js';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * `pnpm branch-setup plan|apply --manager-name "<name>" [--confirm <8>]`, with SETUP_DATABASE_URL,
- * SETUP_DATABASE_PASSWORD (optional; kept out of the URL so the env file holds only 1Password references) and
- * SETUP_MANAGER_PHONE. Returns 0 when done, 2 when refused (usage, confirm, phone, owner) and 1 on a database error.
- * Never prints the phone, the password or the URL.
+ * SETUP_DATABASE_PASSWORD (optional; kept out of the URL so the env file holds only 1Password references),
+ * SETUP_MANAGER_PHONE and SETUP_OPERATOR_ID (D369). Returns 0 when done, 2 when refused (usage, confirm, phone,
+ * operator id, owner) and 1 on a database error. Never prints the phone or the password; before connecting it prints
+ * the host, database and user, so a run pointed at the wrong environment shows it.
  */
 export async function main(
   argv: string[],
@@ -40,14 +43,21 @@ export async function main(
     out('Refused: SETUP_MANAGER_PHONE is not a phone number.');
     return 2;
   }
+  const operatorId = env['SETUP_OPERATOR_ID']?.trim() ?? '';
+  if (!UUID.test(operatorId)) {
+    out('Refused: SETUP_OPERATOR_ID is not a UUID.');
+    return 2;
+  }
   const password = env['SETUP_DATABASE_PASSWORD'];
   // postgres.js decodes the URL password; the WHATWG setter would leave '%' as it is, so encode it fully first.
   if (password !== undefined && password !== '') url.password = encodeURIComponent(password);
 
+  const database = decodeURIComponent(url.pathname.slice(1)) || 'postgres';
+  out(`Target: ${url.hostname}:${url.port || '5432'}/${database} as ${decodeURIComponent(url.username)}`);
   const sql = postgres(url.toString(), { max: 1, connect_timeout: 10, onnotice: () => {} });
   try {
     const apply = args.command === 'apply';
-    const steps = await runSetup(sql, spec, { phone, name: args.managerName.trim() }, { apply });
+    const steps = await runSetup(sql, spec, { phone, name: args.managerName.trim() }, { apply, operatorId: operatorId.toLowerCase() });
     for (const s of steps) out(`${s.kind} ${s.what}`);
     out(apply ? `Done. PILOT_BRANCH_ID=${spec.branchId}` : 'Dry run: nothing written. Run again with apply to write.');
     return 0;

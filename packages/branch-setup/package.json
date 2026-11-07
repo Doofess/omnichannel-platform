@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@omni/booking-domain": "workspace:*",
     "postgres": "^3.4.9"
   }
 }

@@ -2797,3 +2797,32 @@ Gates in the worktree:
 **Next action:** merge PR #92 when CI passes. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
 
 **Commit or PR / uncommitted work:** `feat/branch-setup`, PR #92 with auto-merge.
+
+## 2026-11-07 — Claude — branch setup: the review's deferred minors, one operator id
+
+**Changed files:** `packages/branch-setup/src/setup.ts`, `packages/branch-setup/src/cli.ts`, `packages/branch-setup/package.json` (`@omni/booking-domain` for the role order), `packages/branch-setup/.env.op`, `packages/member-import/.env.op`, `pnpm-lock.yaml`, `tests/integration/db/branch-setup.test.ts`, `tests/integration/db/branch-setup-cli.test.ts`, `docs/DECISIONS.md` (D369, Plan 40 ruling 8), `docs/INFRASTRUCTURE.md`, `docs/STATUS.md`, `docs/pilot/LAUNCH_READINESS.md`, `docs/DATABASE.md`, `docs/superpowers/plans/2026-11-07-branch-setup.md` (the "6 rows" slip), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** D369 is the user's answer ("New shared item (Recommended)"): one operator id for branch-setup and the member importer. Plan 40 ruling 8 (Claude, not user-confirmed) covers how the other minors were fixed.
+
+**What happened:** the user asked for the six deferred minors from the final review of PR #92 (merged during this work).
+- **Version bump:** adding the manager grant to an existing staff row now bumps that row's version, as the API's role change does.
+- **Audit row:** written after the link, in the API's shape: roles in rank order, `staff_number` on create, the linked state. It now records the operator id.
+- **Uncompared parts:** the manager's name is now compared. An existing price list prints `keep price list (present, not compared with the defaults)`.
+- **Same confirm code:** the command prints `Target: <host>:<port>/<database> as <user>` before connecting. The env file says production gets its own.
+- **Plan text:** the plan's "leaves 6 rows" now reads 7.
+- **Missing assertions:** new tests cover a changed address, a changed name, the trainer row's `staff.roles` audit row, the linked audit state and the operator-id refusals.
+
+The 1Password item `omni-import-staging`, which was to hold the operator id, did not exist. I created the Projects item "GymBro - operator" with a generated UUID in `operator_id` (never printed; checked as a UUID). Both `.env.op` files reference it by item id.
+
+**Verification:** a staging `plan` with the new env printed `Target: aws-1-eu-central-1.pooler.supabase.com:5432/postgres as postgres.gjfthqplmcusedzpkcka`, then eight `keep` lines (the price list line in the new wording) and the dry-run sentence, so the operator reference resolves. Twelve new or changed cases in the two branch-setup test files failed first for the missing behaviour, then passed: 22/22. The changed-address test passed from the start: the profile was always compared, only untested. Gates:
+- `test:db`: "Test Files 68 passed (68)", "Tests 1301 passed (1301)";
+- `typecheck`: exit 0;
+- `test`: "Tests 1 failed | 774 passed (775)". The one failure is the known worktree-only `paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`.
+
+**Open questions / follow-ups:** `omni-import-staging` still needs the importer's session-pooler URL (the user's action). The questions from PR #92 stand:
+- Is the manager phone ending in 83 the user's?
+- Should the archived duplicate "GymBro - WhatsApp" be deleted?
+
+**Next action:** merge this PR. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
+
+**Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR with auto-merge.
