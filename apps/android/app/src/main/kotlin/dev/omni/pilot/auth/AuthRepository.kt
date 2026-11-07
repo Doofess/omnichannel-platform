@@ -51,14 +51,24 @@ class AuthRepository(
 
     init {
         scope.launch {
-            var previous: SessionStatus? = null
+            // A session in storage at start is one the person had, so the kit dropping it (its refresh refused: revoked,
+            // or 90 days unused) is an end they did not ask for, though this run never saw it Authenticated.
+            var signedIn = store.loadSessionOrNull() != null
             gateway.sessionStatus.collect { status ->
-                val wasSignedIn = previous is SessionStatus.Authenticated || previous == SessionStatus.RefreshFailure
-                if (status == SessionStatus.NotAuthenticated && wasSignedIn && !endingLocally.getAndSet(false)) {
-                    _sessionEnded.value = true
+                when (status) {
+                    is SessionStatus.Authenticated -> {
+                        signedIn = true
+                        endingLocally.set(false)
+                    }
+                    SessionStatus.RefreshFailure -> signedIn = true
+                    SessionStatus.NotAuthenticated -> {
+                        if (!endingLocally.getAndSet(false) && signedIn) _sessionEnded.value = true
+                        signedIn = false
+                    }
+                    // auth-kt 3.8.0 sets Initializing on every Activity onStop as well as while it loads: it says nothing
+                    // about whether a session is there (review I1).
+                    SessionStatus.Initializing -> Unit
                 }
-                if (status is SessionStatus.Authenticated) endingLocally.set(false)
-                previous = status
             }
         }
     }

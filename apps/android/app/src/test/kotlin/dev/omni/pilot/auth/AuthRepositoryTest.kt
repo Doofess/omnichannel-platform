@@ -134,6 +134,43 @@ class AuthRepositoryTest {
         assertFalse(repo.sessionEnded.value)
     }
 
+    // Review I1: auth-kt 3.8.0 sets Initializing on every Activity onStop, so a session the kit drops after a trip to
+    // the background (its refresh refused on return) goes Authenticated, Initializing, NotAuthenticated.
+    @Test fun `notice_when_the_kit_drops_the_session_after_a_trip_to_the_background`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        gateway.status.value = SessionStatus.Initializing
+        gateway.status.value = SessionStatus.NotAuthenticated
+        assertTrue(repo.sessionEnded.value)
+    }
+
+    @Test fun `no_notice_when_the_session_comes_back_from_the_background`() {
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        gateway.status.value = SessionStatus.Initializing
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        assertFalse(repo.sessionEnded.value)
+    }
+
+    // A cold start with a stored session that the server refuses (revoked, or 90 days unused): Initializing, then
+    // NotAuthenticated, and the person never saw Authenticated in this run.
+    @Test fun `notice_at_cold_start_when_the_stored_session_is_refused`() = runBlocking {
+        store.saveSession(storedSession())
+        val cold = FakeAuthGateway(SessionStatus.Initializing)
+        val coldRepo = AuthRepository(cold, ApiClient(server.url("/").toString(), OkHttpClient(), { null }, { "k".repeat(32) }), store, { "i" }, scope)
+        cold.status.value = SessionStatus.NotAuthenticated
+        assertTrue(coldRepo.sessionEnded.value)
+    }
+
+    @Test fun `no_notice_after_a_sign_out_that_follows_a_trip_to_the_background`() = runBlocking {
+        server.enqueue(MockResponse.Builder().code(200).body("""{"data":{"signed_out":true},"request_id":"r"}""").build())
+        store.saveSession(storedSession())
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        gateway.status.value = SessionStatus.Initializing
+        gateway.status.value = SessionStatus.Authenticated("u1")
+        repo.signOut()
+        assertEquals(SessionStatus.NotAuthenticated, repo.session.value)
+        assertFalse(repo.sessionEnded.value)
+    }
+
     @Test fun `consume_clears_the_notice`() {
         gateway.status.value = SessionStatus.Authenticated("u1")
         gateway.status.value = SessionStatus.NotAuthenticated
