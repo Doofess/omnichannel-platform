@@ -34,7 +34,9 @@ class RecoveryModelTest {
 
     private fun body(): JsonObject = Json.parseToJsonElement(fake.requestsTo("POST", AccountsFixtures.RECOVERIES).single().body).jsonObject
 
-    private fun absent(b: JsonObject, key: String) = b[key] == null || b[key] == JsonNull
+    // The contract's ids are nullable but not optional: the server refuses a body without the key (review C1), so the
+    // other id must go as an explicit null.
+    private fun absent(b: JsonObject, key: String) = b.containsKey(key) && b[key] == JsonNull
 
     @Test fun `member body names only the member`() = runBlocking {
         fake.on("POST", AccountsFixtures.RECOVERIES, Answer.ok(AccountsFixtures.STARTED))

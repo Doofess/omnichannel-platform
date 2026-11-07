@@ -706,6 +706,17 @@ suspend fun ApiClient.revokeMemberSessions(branchId: String, role: ActingRole, m
 suspend fun ApiClient.revokeStaffSessions(branchId: String, role: ActingRole, staffId: String, body: RevokeSessionsBody, m: Mutation): SessionsRevoked =
     one("POST", staffPath(branchId, staffId, "/sessions/revoke"), SessionsRevoked.serializer(), body, RevokeSessionsBody.serializer(), role = role, mutation = m)
 
-/** Changes a person's phone number after an ID check at the desk (`accounts.recover`); exactly one of `member_id` and `staff_id`. */
+/**
+ * Changes a person's phone number after an ID check at the desk (`accounts.recover`); exactly one of `member_id` and
+ * `staff_id`. Both ids go as listed (explicit nulls: the server needs the keys).
+ */
 suspend fun ApiClient.recoverAccount(branchId: String, role: ActingRole, body: RecoveryBody, m: Mutation): RecoveryStarted =
-    one("POST", branchPath(branchId, "/recoveries"), RecoveryStarted.serializer(), body, RecoveryBody.serializer(), role = role, mutation = m)
+    one(
+        "POST",
+        branchPath(branchId, "/recoveries"),
+        RecoveryStarted.serializer(),
+        withNulls(body, RecoveryBody.serializer(), setOf("member_id", "staff_id")),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
