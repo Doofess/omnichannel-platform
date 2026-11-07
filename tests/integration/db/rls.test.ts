@@ -79,8 +79,17 @@ const WORKER_WRITTEN = [
 
 // D201 (and D287's org_counters): reached only through SECURITY DEFINER functions. Forced row level security, no policy and no grant for app_api
 // (desk-verification.test.ts asserts it). couple_link_requests is history for the owner and the operator since plan 33
-// (couple-requests-closed.test.ts).
-const FUNCTION_ONLY = ['couple_link_requests', 'desk_verification_requests', 'desktop_devices', 'desktop_pins', 'org_counters', 'public_limit_events'] as const;
+// (couple-requests-closed.test.ts). review_phones is written by the operator only and read through
+// app.sign_in_review_phone_ok (review-demo.test.ts).
+const FUNCTION_ONLY = [
+  'couple_link_requests',
+  'desk_verification_requests',
+  'desktop_devices',
+  'desktop_pins',
+  'org_counters',
+  'public_limit_events',
+  'review_phones',
+] as const;
 
 // Shared reference data, readable by every app_api session, written by nobody (observances.test.ts and
 // roles-permissions.test.ts cover them).
