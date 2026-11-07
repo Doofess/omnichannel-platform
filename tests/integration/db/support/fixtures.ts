@@ -3,6 +3,7 @@ import type postgres from 'postgres';
 import { Temporal } from 'temporal-polyfill';
 import { periodKindFor, periodSchedule, type PeriodKind } from '../../../../packages/booking-domain/src/periods.js';
 import { PILOT_REGULAR_HOURS } from '../../../../packages/booking-domain/test/cases/branch-hours-cases.js';
+import { accountEmail } from '../../../../apps/api/src/auth/session-minter.js';
 import type { ActingRole } from '../../../../apps/api/src/db/client.js';
 import type { StaffRole } from '../../../../packages/booking-domain/src/roles.js';
 import { owner } from './db.js';
@@ -77,6 +78,13 @@ export async function seedAccount(): Promise<string> {
     await tx`insert into auth.users (id, email) values (${id}, ${'test+' + id + '@example.invalid'})`;
     await tx`insert into app.app_accounts (id) values (${id})`;
   });
+  return id;
+}
+
+/** Inserts only the auth.users row of a phone sign-in (the synthetic email), with no app account: what the API's createUser leaves. */
+export async function seedAuthUser(): Promise<string> {
+  const id = randomUUID();
+  await owner`insert into auth.users (id, email) values (${id}, ${accountEmail(id)})`;
   return id;
 }
 

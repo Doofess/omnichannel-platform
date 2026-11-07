@@ -105,6 +105,14 @@ export const SessionTokens = z.object({
 });
 export type SessionTokens = z.output<typeof SessionTokens>;
 
+/** A signed-in phone: the session and the account. `device` is the remembered-device token of a Windows sign-in. */
+export const SignInCompleted = z.object({
+  session: SessionTokens,
+  account_id: z.string(),
+  device: z.object({ device_token: z.string(), expires_at: z.string() }).optional(),
+});
+export type SignInCompleted = z.output<typeof SignInCompleted>;
+
 export const PhoneVerified = z.object({
   verified: z.literal(true),
   next: open(['admission']),

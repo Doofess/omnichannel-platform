@@ -89,6 +89,7 @@ export const PUBLIC_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'POST', path: '/api/v1/auth/desktop/devices/revoke' },
   // Phone sign-in (no account yet): the limits per address, per phone and global stand in for the session.
   { method: 'POST', path: '/api/v1/auth/sign-in/codes' },
+  { method: 'POST', path: '/api/v1/auth/sign-in/codes/:id/verify' },
 ];
 
 function matchesPattern(pattern: string, path: string): boolean {

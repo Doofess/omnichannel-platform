@@ -2459,6 +2459,8 @@ internal object ErrorsEn {
         "DESK_REQUEST_CLOSED" to "This request is no longer open.",
         "IDENTITY_BINDING_CONFLICT" to "This account is already linked to a different identity. Please contact reception.",
         "RECOVERY_IN_PROGRESS" to "Account recovery is already in progress.",
+        "ACCOUNT_DISABLED" to "This account is turned off. Contact reception.",
+        "DESK_SIGN_IN_REQUIRED" to "This account has not been used for a long time. Sign in at reception to use a new device.",
         "REVOCATION_UNCONFIRMED" to "The access removal has not been confirmed yet.",
         "SLOT_UNAVAILABLE" to "That time was just taken. Please choose another.",
         "VERSION_CONFLICT" to "This was updated in the meantime. Refresh and try again.",
@@ -2494,11 +2496,11 @@ internal object ErrorsEn {
         "IMPORT_INVALID" to "The import file is not valid.",
         "IMPORT_STALE" to "The import is out of date. It needs validating again.",
         "POLICY_UNRESOLVED" to "This rule has not been defined yet.",
-        "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
-        "OPERATION_EXPIRED" to "This operation expired. Start again.",
     )
 
     private fun part1(): Map<String, String> = mapOf(
+        "CREDIT_RETURN_POLICY_UNRESOLVED" to "The workout return policy has not been defined yet.",
+        "OPERATION_EXPIRED" to "This operation expired. Start again.",
         "CLIENT_UPDATE_REQUIRED" to "This version of the app is no longer supported. Update it to continue.",
         "PHONE_NOT_REGISTERED" to "No member or staff member is registered with this number in this branch. Check the details.",
         "PARTNER_INACTIVE" to "Your partner's membership is inactive, so no new couples workout can be booked.",
@@ -2575,6 +2577,8 @@ internal object ErrorsHe {
         "DESK_REQUEST_CLOSED" to HeEntry.Plain("הבקשה הזאת כבר לא פתוחה."),
         "IDENTITY_BINDING_CONFLICT" to HeEntry.Forms("החשבון הזה כבר מקושר לזהות אחרת. פנה לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פני לקבלה.", "החשבון הזה כבר מקושר לזהות אחרת. פנה/י לקבלה."),
         "RECOVERY_IN_PROGRESS" to HeEntry.Plain("שחזור החשבון כבר בתהליך."),
+        "ACCOUNT_DISABLED" to HeEntry.Plain("החשבון הזה לא פעיל. ניתן לפנות לקבלה."),
+        "DESK_SIGN_IN_REQUIRED" to HeEntry.Plain("החשבון לא היה בשימוש זמן רב. צריך אישור בקבלה כדי להיכנס במכשיר חדש."),
         "REVOCATION_UNCONFIRMED" to HeEntry.Plain("ביטול הגישה עדיין לא אושר."),
         "SLOT_UNAVAILABLE" to HeEntry.Forms("המועד הזה נתפס הרגע. בחר מועד אחר.", "המועד הזה נתפס הרגע. בחרי מועד אחר.", "המועד הזה נתפס הרגע. בחר/י מועד אחר."),
         "VERSION_CONFLICT" to HeEntry.Plain("הפרטים עודכנו בינתיים. צריך לרענן ולנסות שוב."),
@@ -2610,11 +2614,11 @@ internal object ErrorsHe {
         "IMPORT_INVALID" to HeEntry.Plain("קובץ הייבוא אינו תקין."),
         "IMPORT_STALE" to HeEntry.Plain("הייבוא כבר לא עדכני. צריך לבדוק אותו שוב."),
         "POLICY_UNRESOLVED" to HeEntry.Plain("הכלל הזה עדיין לא הוגדר."),
-        "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
-        "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
     )
 
     private fun part1(): Map<String, HeEntry> = mapOf(
+        "CREDIT_RETURN_POLICY_UNRESOLVED" to HeEntry.Plain("מדיניות החזרת האימון עדיין לא הוגדרה."),
+        "OPERATION_EXPIRED" to HeEntry.Forms("תוקף הפעולה פג. התחל מחדש.", "תוקף הפעולה פג. התחילי מחדש.", "תוקף הפעולה פג. התחל/י מחדש."),
         "CLIENT_UPDATE_REQUIRED" to HeEntry.Plain("הגרסה הזו של האפליקציה כבר לא נתמכת. צריך לעדכן אותה כדי להמשיך."),
         "PHONE_NOT_REGISTERED" to HeEntry.Forms("המספר הזה לא רשום למנוי או לצוות בסניף. בדוק את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדקי את הפרטים.", "המספר הזה לא רשום למנוי או לצוות בסניף. בדוק/י את הפרטים."),
         "PARTNER_INACTIVE" to HeEntry.Plain("המנוי של בן/בת הזוג אינו פעיל, ולכן לא ניתן לקבוע אימון זוגי חדש."),

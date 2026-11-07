@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { PHONE_E164, SignInCodeBody } from '@omni/api-contract';
+import { PHONE_E164, SignInCodeBody, SignInVerifyBody } from '@omni/api-contract';
 import { DomainError } from '@omni/booking-domain';
 import { sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
+import { findOrCreateAccount, mintAndRegister, toSessionTokens } from '../auth/sign-in-flow.js';
 import { withPublicWrite } from '../db/client.js';
-import { jsonObject, parseBody, stringField } from '../http/body.js';
+import { jsonObject, parseBody, stringField, UUID } from '../http/body.js';
 import { clientIp, ipDigest, ipKeyFrom } from '../http/client-ip.js';
-import { RetryableError } from '../http/problem.js';
+import { mapPgError, RetryableError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { KEY as IDEMPOTENCY_KEY } from '../ops/idempotency.js';
-import { codeDigest, unguessable } from '../verification/codes.js';
+import { codeDigest, codeMatches, unguessable } from '../verification/codes.js';
 import {
   CHALLENGE_TTL_MS,
   ISSUE_COMMIT_MARGIN_MS,
@@ -114,6 +115,59 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
       if (outcome.send) await sendQuietly(deps.codeSender.send(phone, code, body.locale), sendBudget());
       return ok(c, outcome.issued, { status: 201 });
     });
+  });
+
+  // The refusals of the account lookup. Each one spends the challenge first, so the same code cannot be tried again.
+  const REFUSALS: ReadonlySet<string> = new Set(['ACCOUNT_DISABLED', 'RECOVERY_IN_PROGRESS', 'DESK_SIGN_IN_REQUIRED']);
+
+  routes.post('/codes/:id/verify', async (c) => {
+    const rawId = c.req.param('id');
+    if (!UUID.test(rawId)) throw new DomainError('CHALLENGE_INVALID');
+    const id = rawId.toLowerCase();
+    const body = parseBody(await jsonObject(c), SignInVerifyBody);
+    if (deps.sessionMinter === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+    const install = body.install_id.toLowerCase();
+
+    // The address limit is taken in a transaction of its own, so a refused guess still counts.
+    await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.checkIpHour, ipDigest(ipKey, clientIp(c))));
+
+    // 1. Count the attempt in a transaction that commits whatever the code turns out to be.
+    const attempt = await withPublicWrite(deps.db, async (tx) => {
+      const rows = await tx.execute<{ code_digest: Buffer | null; phone_e164: string; wait_seconds: number }>(sql`
+        select code_digest, phone_e164, wait_seconds
+          from app.sign_in_code_attempt(${id}::uuid, ${install}::uuid, ${MAX_FAILED_CHECKS_PER_DAY}::int)`);
+      return rows[0];
+    });
+    if (attempt === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+    if (Number(attempt.wait_seconds) > 0) throw new RetryableError('RATE_LIMITED', Number(attempt.wait_seconds), 'Too many code checks');
+
+    // 2. The code, compared in constant time. A wrong code leaves the counted attempt and the open challenge as they are.
+    if (!codeMatches(deps.codeKey, id, body.code, attempt.code_digest)) throw new DomainError('CHALLENGE_INVALID');
+
+    // 3. The account. A disabled, recovery-locked or dormant one refuses after the challenge is spent.
+    let accountId: string;
+    try {
+      accountId = await findOrCreateAccount(deps, attempt.phone_e164, async (tx, newAccount) => {
+        const rows = await tx.execute<{ account: string }>(sql`select app.sign_in_bind(${attempt.phone_e164}, ${newAccount}::uuid) as account`);
+        const account = rows[0]?.account;
+        if (account === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
+        return account;
+      });
+    } catch (err) {
+      const refusal = err instanceof DomainError ? err : mapPgError(err);
+      if (REFUSALS.has(refusal.code)) {
+        await withPublicWrite(deps.db, (tx) => tx.execute(sql`select app.sign_in_consume(${id}::uuid)`));
+        throw refusal;
+      }
+      throw err;
+    }
+
+    // 4. The session. A mint failure leaves the challenge open, so the person retries with the same code; a failed
+    // registration revokes the session just minted, and the challenge is spent in the same transaction as the session.
+    const minted = await mintAndRegister(deps, accountId, async (tx, sessionId) => {
+      await tx.execute(sql`select app.sign_in_complete(${id}::uuid, ${accountId}::uuid, ${sessionId}::uuid)`);
+    });
+    return ok(c, { session: toSessionTokens(minted, (deps.now?.() ?? new Date()).getTime()), account_id: accountId });
   });
 
   return routes;

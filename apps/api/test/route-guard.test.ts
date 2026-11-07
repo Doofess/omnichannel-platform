@@ -25,6 +25,7 @@ describe('every /api/v1 route is authenticated unless it is on the public allowl
       { method: 'POST', path: '/api/v1/auth/desktop/quick-sessions' },
       { method: 'POST', path: '/api/v1/auth/desktop/devices/revoke' },
       { method: 'POST', path: '/api/v1/auth/sign-in/codes' },
+      { method: 'POST', path: '/api/v1/auth/sign-in/codes/:id/verify' },
     ]);
   });
 

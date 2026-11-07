@@ -230,22 +230,21 @@ describe('POST /me/admission-checks', () => {
     expect(await res.text()).not.toContain(b.orgId);
   });
 
-  it('the same-phone race: one account is admitted, the other gets 409 without the winner id', async () => {
+  it('a second account that takes the phone later: the first stays admitted, the other gets 409 without the winner id', async () => {
+    // One live account holds a phone (app_accounts_verified_phone_live_key), so the second claim comes after the first
+    // account's phone changed; its binding to the member stays.
     const b = await seedBranch();
     const m = await listed(b);
-    const [x, y] = await Promise.all([user(m.phone), user(m.phone)]);
-    const [rx, ry] = await Promise.all([check(x.token, { branch_id: b.branchId }), check(y.token, { branch_id: b.branchId })]);
-    const results = [
-      { res: rx, user: x },
-      { res: ry, user: y },
-    ];
-    const won = results.filter((r) => r.res.status === 200);
-    const lost = results.filter((r) => r.res.status === 409);
-    expect(won).toHaveLength(1);
-    expect(lost).toHaveLength(1);
-    const loserText = await lost[0]!.res.text();
+    const x = await user(m.phone);
+    const rx = await check(x.token, { branch_id: b.branchId });
+    expect(rx.status).toBe(200);
+    await owner`update app.app_accounts set verified_phone_e164 = ${randomPhone()} where id = ${x.accountId}`;
+    const y = await user(m.phone);
+    const ry = await check(y.token, { branch_id: b.branchId });
+    expect(ry.status).toBe(409);
+    const loserText = await ry.text();
     expect(JSON.parse(loserText)).toMatchObject({ code: 'IDENTITY_BINDING_CONFLICT' });
-    expect(loserText).not.toContain(won[0]!.user.accountId);
+    expect(loserText).not.toContain(x.accountId);
     expect(loserText).not.toContain(m.memberId);
   });
 

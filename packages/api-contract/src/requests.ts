@@ -31,6 +31,10 @@ export const SignInCodeBody = z.strictObject({
 });
 export type SignInCodeBody = z.output<typeof SignInCodeBody>;
 
+/** Checks the code of a sign-in challenge. The challenge id is in the path; `install_id` is the one that asked for it. */
+export const SignInVerifyBody = z.strictObject({ code: CODE, install_id: ID });
+export type SignInVerifyBody = z.output<typeof SignInVerifyBody>;
+
 export const AdmissionCheckBody = z.strictObject({ branch_id: ID });
 export type AdmissionCheckBody = z.output<typeof AdmissionCheckBody>;
 
