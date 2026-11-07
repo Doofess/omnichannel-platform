@@ -63,14 +63,11 @@ import dev.omni.pilot.onboarding.AdmissionChecker
 import dev.omni.pilot.onboarding.DeskPendingViewModel
 import dev.omni.pilot.onboarding.FormOfAddressScreen
 import dev.omni.pilot.onboarding.FormOfAddressViewModel
-import dev.omni.pilot.onboarding.NewPasswordScreen
-import dev.omni.pilot.onboarding.NewPasswordViewModel
 import dev.omni.pilot.onboarding.PendingScreen
 import dev.omni.pilot.onboarding.PendingViewModel
 import dev.omni.pilot.onboarding.PhoneScreen
 import dev.omni.pilot.onboarding.PhoneViewModel
 import dev.omni.pilot.onboarding.SignInFinisher
-import dev.omni.pilot.onboarding.SignInViewModel
 import dev.omni.pilot.push.PushRegistrar
 import dev.omni.pilot.push.RequestNotificationPermissionOnce
 import dev.omni.pilot.requests.RequestDetailModel
@@ -104,11 +101,10 @@ class AppServices(
     val gate: GateViewModel,
     val prefs: Prefs,
     val pilotBranchId: String,
-    val googleClientId: String,
     val scope: CoroutineScope,
     val clock: () -> Long,
     /** This installation's id (a UUID kept across sign-outs); the public sign-in routes carry it. */
-    val installationId: suspend () -> String = { "00000000-0000-4000-8000-000000000000" },
+    val installationId: suspend () -> String,
     /** Non-null only when push is on: the notification permission is then asked for after the first Home. */
     val push: PushRegistrar? = null,
     /** A tapped push notification, until the signed-in shell has opened it. */
@@ -137,12 +133,10 @@ class AppServices(
     /** Ends every sign-in in the app scope: import the session, check admission, then let the gate route. */
     val finisher: SignInFinisher by lazy { SignInFinisher(auth, checker, gate, scope) }
 
-    fun signIn() = SignInViewModel(auth, api, googleClientId, scope)
     fun phone() = PhoneViewModel(api, IdempotentCall(), clock, installationId, pilotBranchId, finisher, scope)
     fun pending() = PendingViewModel(checker, clock, scope)
     fun deskPending() = DeskPendingViewModel(api, IdempotentCall(), gate::refreshMe)
     fun formOfAddress() = FormOfAddressViewModel(api, IdempotentCall(), gate)
-    fun newPassword() = NewPasswordViewModel(auth)
     fun account() = AccountViewModel(api, auth, prefs, gate, scope)
     fun appointmentColours() = AppointmentColoursViewModel(api, scope)
     fun acting(role: ActingRole, me: Me) = ActingContext(api, pilotBranchId, role, me)
@@ -272,8 +266,6 @@ fun AppRoot(services: AppServices, deviceLanguage: String = LocalConfiguration.c
 private fun Routed(services: AppServices) {
     val gate by services.gate.state.collectAsState()
     val scope = rememberCoroutineScope()
-    val newPassword = services.retained("newPassword") { services.newPassword() }
-    val newPasswordVisible by newPassword.visible.collectAsState(false)
     // The app scope, not this composition's: the session ending removes this very screen.
     val signOut: () -> Unit = { services.scope.launch { services.auth.signOut() } }
 
@@ -282,10 +274,9 @@ private fun Routed(services: AppServices) {
     var showPublicBranch by rememberSaveable(gate.route) { mutableStateOf(false) }
 
     // Models of screens the gate has left are dropped; nothing changes while it is still loading.
-    SideEffect { if (!gate.loading) services.retainOnly("newPassword", gate.route.name) }
+    SideEffect { if (!gate.loading) services.retainOnly(gate.route.name) }
 
     when {
-        newPasswordVisible -> NewPasswordScreen(newPassword)
         gate.loading -> Box(Modifier.fillMaxSize().background(LocalOmniColors.current.bg).testTag("splash"))
         else -> when (gate.route) {
             GateRoute.PhoneSignIn ->

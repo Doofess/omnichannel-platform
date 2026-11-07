@@ -53,13 +53,4 @@ class ErrorTextTest {
         assertEquals(Strings.t(K.SIGN_IN_ENTER_EMAIL, he), resolveError(K.SIGN_IN_ENTER_EMAIL, he))
         assertEquals(Strings.t(K.COMMON_UNEXPECTED_ERROR, he), resolveError("NOT_A_CODE", he))
     }
-
-    @Test fun `auth failures map by error code`() {
-        assertEquals(AuthFailure.WrongCredentials, authFailureForCode("invalid_credentials"))
-        assertEquals(AuthFailure.EmailNotConfirmed, authFailureForCode("email_not_confirmed"))
-        assertEquals(AuthFailure.Other, authFailureForCode("over_request_rate_limit"))
-        assertEquals(AuthFailure.Other, authFailureForCode(null))
-        assertEquals(AuthFailure.Network, authFailureOf(IOException("offline")))
-        assertEquals(AuthFailure.Other, authFailureOf(IllegalStateException("x")))
-    }
 }

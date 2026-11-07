@@ -1,11 +1,9 @@
 package dev.omni.pilot.onboarding
 
-import androidx.credentials.exceptions.GetCredentialException
 import dev.omni.pilot.api.ApiProblem
 import dev.omni.pilot.strings.K
 import dev.omni.pilot.strings.StringContext
 import dev.omni.pilot.strings.Strings
-import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.exceptions.RestException
 import java.io.IOException
 
@@ -19,7 +17,7 @@ fun errorRef(e: Throwable): String = when {
     e is ApiProblem -> e.code
     // ApiNetworkError is an IOException too; so are the Supabase and Ktor transport failures.
     e is IOException -> K.COMMON_NETWORK_ERROR
-    e is RestException || e is GetCredentialException -> AUTH_FLOW_FAILED
+    e is RestException -> AUTH_FLOW_FAILED
     else -> K.COMMON_UNEXPECTED_ERROR
 }
 
@@ -29,26 +27,3 @@ fun resolveError(ref: String, ctx: StringContext): String =
 
 /** Port of `useErrorText`: anything a screen caught, in the user's language and form of address. Never server text. */
 fun errorText(e: Throwable, ctx: StringContext): String = resolveError(errorRef(e), ctx)
-
-enum class AuthFailure { WrongCredentials, EmailNotConfirmed, Network, Other }
-
-fun authFailureForCode(code: String?): AuthFailure = when (code) {
-    "invalid_credentials" -> AuthFailure.WrongCredentials
-    "email_not_confirmed" -> AuthFailure.EmailNotConfirmed
-    else -> AuthFailure.Other
-}
-
-/** What a failed Supabase call means for the sign-in screen. */
-fun authFailureOf(e: Throwable): AuthFailure = when {
-    e is AuthRestException -> authFailureForCode(e.errorCode?.value ?: e.error)
-    e is IOException -> AuthFailure.Network
-    else -> AuthFailure.Other
-}
-
-/** The stored error for a failed sign-in or sign-up. */
-fun signInErrorRef(e: Throwable): String = when (authFailureOf(e)) {
-    AuthFailure.WrongCredentials -> K.SIGN_IN_WRONG_CREDENTIALS
-    AuthFailure.EmailNotConfirmed -> K.SIGN_IN_EMAIL_NOT_CONFIRMED
-    AuthFailure.Network -> K.COMMON_NETWORK_ERROR
-    AuthFailure.Other -> AUTH_FLOW_FAILED
-}

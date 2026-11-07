@@ -46,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import dev.omni.pilot.testing.testInstallationId
 
 @RunWith(RobolectricTestRunner::class)
 class AppRootTest {
@@ -65,7 +66,7 @@ class AppRootTest {
         e.auth.addOnSignedOut { prefs.clearActingRole() }
         return AppServices(
             api = e.fake.api, auth = e.auth, gate = e.gate, prefs = prefs,
-            pilotBranchId = e.branchId, googleClientId = "", scope = e.scope, clock = { now },
+            pilotBranchId = e.branchId, installationId = testInstallationId, scope = e.scope, clock = { now },
         )
     }
 

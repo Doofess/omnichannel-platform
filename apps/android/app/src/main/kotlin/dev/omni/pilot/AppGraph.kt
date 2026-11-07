@@ -124,7 +124,7 @@ class AppGraph(val app: Application, private val pushEnabled: Boolean = false) {
     val services: AppServices by lazy {
         AppServices(
             api = api, auth = authRepository, gate = gate, prefs = prefs,
-            pilotBranchId = BuildInfo.pilotBranchId, googleClientId = BuildInfo.googleWebClientId,
+            pilotBranchId = BuildInfo.pilotBranchId,
             scope = scope, clock = System::currentTimeMillis, installationId = installationId,
             push = push.takeIf { pushEnabled }, pendingTap = pendingTap,
             external = AndroidExternalLinks(app), images = images, pdf = pdf, prep = prep, storage = storage,

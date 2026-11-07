@@ -59,8 +59,6 @@ class AdmissionChecker(
         } catch (e: Exception) {
             Result.failure(e)
         }
-
-    suspend fun reloadMe() = refreshMe()
 }
 
 enum class PhoneStep { Enter, Code }

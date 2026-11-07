@@ -1,7 +1,6 @@
 package dev.omni.pilot.auth
 
 import android.content.Context
-import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.SessionTokens
@@ -56,26 +55,6 @@ class AuthRepositoryTest {
     @After fun tearDown() {
         scope.cancel()
         server.close()
-    }
-
-    @Test fun `sign-in success flips the session to Authenticated`() = runBlocking {
-        assertEquals(SessionStatus.NotAuthenticated, repo.session.value)
-        val result = repo.signIn("a@b.co", "pw")
-        assertTrue(result.isSuccess)
-        assertEquals(SessionStatus.Authenticated("u1"), repo.session.value)
-        assertEquals("jwt-1", repo.accessToken())
-    }
-
-    @Test fun `a failed sign-in is a failure result and leaves the session signed out`() = runBlocking {
-        gateway.signInError = IllegalStateException("bad credentials")
-        assertTrue(repo.signIn("a@b.co", "pw").isFailure)
-        assertEquals(SessionStatus.NotAuthenticated, repo.session.value)
-    }
-
-    @Test fun `sign-up and reset use the app redirect links`() = runBlocking {
-        assertEquals(SignUpOutcome.ConfirmEmail, repo.signUp("a@b.co", "pw").getOrThrow())
-        assertTrue(repo.resetPassword("a@b.co").isSuccess)
-        assertEquals(listOf("signUp:a@b.co:omnipilot://confirm", "reset:a@b.co:omnipilot://reset-password"), gateway.calls)
     }
 
     @Test fun `signOut posts installation_id then signs out locally and clears the stored role`() = runBlocking {
@@ -161,62 +140,6 @@ class AuthRepositoryTest {
         assertTrue(repo.sessionEnded.value)
         repo.consumeSessionEnded()
         assertFalse(repo.sessionEnded.value)
-    }
-
-    @Test fun `an invalid recovery link leaves the session signed out`() = runBlocking {
-        gateway.deepLinkResult = false
-        repo.handleLinkNow(Uri.parse("omnipilot://reset-password#error=access_denied&error_code=otp_expired"))
-        assertEquals(SessionStatus.NotAuthenticated, repo.session.value)
-        assertEquals("otp_expired", repo.lastLinkError.value)
-        // The new-password screen stays up and shows resetPassword.linkInvalid until the user leaves it.
-        assertTrue(repo.recoveryPending.value)
-        repo.dismissRecovery()
-        assertFalse(repo.recoveryPending.value)
-        assertNull(repo.lastLinkError.value)
-    }
-
-    @Test fun `an invalid confirm link reports the error without opening the new-password screen`() = runBlocking {
-        gateway.deepLinkResult = false
-        repo.handleLinkNow(Uri.parse("omnipilot://confirm?error=access_denied&error_code=otp_expired"))
-        assertEquals("otp_expired", repo.lastLinkError.value)
-        assertFalse(repo.recoveryPending.value)
-    }
-
-    @Test fun `a valid recovery link holds the new-password screen until the password is set`() = runBlocking {
-        repo.handleLinkNow(Uri.parse("omnipilot://reset-password?code=xyz"))
-        assertTrue(repo.recoveryPending.value)
-        assertNull(repo.lastLinkError.value)
-        assertTrue(repo.setNewPassword("new-password-1").isSuccess)
-        assertFalse(repo.recoveryPending.value)
-    }
-
-    @Test fun `a code link opened while signed in runs the sign-out hooks before the exchange`() = runBlocking {
-        gateway.status.value = SessionStatus.Authenticated("A")
-        val callsSeenByHook = mutableListOf<List<String>>()
-        repo.addOnSignedOut { callsSeenByHook += gateway.calls.toList() }
-        repo.handleLinkNow(Uri.parse("omnipilot://reset-password?code=xyz"))
-        assertEquals(1, signedOutCallbacks)
-        assertEquals(1, callsSeenByHook.size)
-        assertEquals(listOf("signOutLocal"), callsSeenByHook[0])
-        assertEquals(listOf("signOutLocal", "link:omnipilot://reset-password?code=xyz"), gateway.calls)
-        assertTrue(repo.recoveryPending.value)
-    }
-
-    @Test fun `an error link while signed in keeps the session`() = runBlocking {
-        gateway.status.value = SessionStatus.Authenticated("A")
-        gateway.deepLinkResult = false
-        repo.handleLinkNow(Uri.parse("omnipilot://reset-password?error=access_denied&error_code=otp_expired"))
-        assertEquals(0, signedOutCallbacks)
-        assertFalse(gateway.calls.contains("signOutLocal"))
-        assertEquals(SessionStatus.Authenticated("A"), gateway.status.value)
-        assertEquals("otp_expired", repo.lastLinkError.value)
-    }
-
-    @Test fun `a confirm link raises the confirmed banner once`() = runBlocking {
-        repo.handleLinkNow(Uri.parse("omnipilot://confirm?code=c1"))
-        assertTrue(repo.justConfirmed.value)
-        repo.consumeConfirmed()
-        assertFalse(repo.justConfirmed.value)
     }
 
     @Test fun `onProblem with SESSION_REVOKED signs out once even when called twice`() {
