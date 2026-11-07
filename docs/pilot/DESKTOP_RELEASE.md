@@ -7,7 +7,7 @@ Releases of the Windows staff app (D359-D365) are built on the operator's own PC
 - 1Password is signed in (`op whoami`) and `gh` is signed in (`gh auth status`).
 - The repository `Doofess/gymbro-desktop-releases` exists (created once, Task 6 of the installer plan).
 - The staging Supabase project `gymbro-staging` is paused (Free plan). Restore it from the Supabase dashboard before testing sign-in on a release.
-- The 1Password field `PILOT_BRANCH_ID` (item "GymBro staging - API keys") holds a placeholder until the staging catch-up seeds the branch; test releases show no branch screens until then. Updates do not need it.
+- The 1Password field `PILOT_BRANCH_ID` (item "GymBro staging - API keys") holds the staging branch id `58f26f81-aa11-4fc0-86d5-c71b0c313e2c` since November 7, 2026 (D368); releases built before then carry a placeholder and show no branch screens. Updates do not need it.
 
 ## Publishing
 
