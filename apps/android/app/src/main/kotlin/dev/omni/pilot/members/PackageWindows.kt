@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import dev.omni.pilot.accounts.RecoveryDialog
+import dev.omni.pilot.accounts.SessionsRevokeDialog
 
 /**
  * The add, extend, member-administration or other window that [vm] holds open, shown over the page whatever the page itself shows: a refresh that fails
@@ -53,6 +55,8 @@ fun PackageWindows(vm: MemberPageViewModel) {
             val member = state.member
             ClosesWhenGone(member == null || w.model.gone, close) { if (member != null) ClientNumberDialog(w.model, member, onDone = close, onDismiss = close) }
         }
+        is PackageWindow.Revoke -> SessionsRevokeDialog(w.model, onDone = close, onDismiss = close)
+        is PackageWindow.Recover -> RecoveryDialog(w.model, onDone = close, onDismiss = close)
         null -> {}
     }
 }

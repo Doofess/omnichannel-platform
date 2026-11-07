@@ -119,6 +119,16 @@ class MemberGatesTest {
         assertFalse(g.canStand || g.canExtend)
     }
 
+    @Test fun `the account gates follow the two permissions`() {
+        val both = setOf("members.sessions_revoke", "accounts.recover")
+        val g = memberGates(ActingRole.manager, ownTrainee, null, staffPowers(both, ActingRole.manager), false, requestPowers(emptySet()))
+        assertTrue(g.canRevokeSessions && g.canRecover)
+        val h = memberGates(ActingRole.manager, ownTrainee, null, staffPowers(emptySet(), ActingRole.manager), false, requestPowers(emptySet()))
+        assertFalse(h.canRevokeSessions || h.canRecover)
+        val m = memberGates(ActingRole.member, ownTrainee, null, staffPowers(both, ActingRole.member), false, requestPowers(emptySet()))
+        assertFalse(m.canRevokeSessions || m.canRecover)
+    }
+
     @Test fun `standing times need an assigned trainer`() {
         assertFalse(gates(ActingRole.manager, MemberPageFixtures.member(trainer = null), null).canStand)
     }

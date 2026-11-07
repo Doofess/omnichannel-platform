@@ -12,7 +12,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import dev.omni.pilot.api.ActingRole
+import dev.omni.pilot.appointments.ActingContext
+import dev.omni.pilot.requests.RequestFixtures
 import dev.omni.pilot.staff.StaffFixtures.STAFF
 import dev.omni.pilot.strings.Form
 import dev.omni.pilot.strings.K
@@ -47,6 +50,7 @@ class StaffScreenTest {
     private fun shown(text: String) = rule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     private fun inRow(id: String, tag: String) = rule.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag("staff-row-$id")))
     private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
+    private fun replacePhone(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextReplacement(text)
     private fun tap(tag: String) = rule.onNodeWithTag(tag).performScrollTo().performClick()
     /** Whether [text] is shown inside the node tagged [tag] (a container's texts are not merged). */
     private fun within(tag: String, text: String) =
@@ -207,5 +211,76 @@ class StaffScreenTest {
         rule.waitUntil(5_000) { exists("staff-error") }
         rule.waitUntil(5_000) { runCatching { rule.onNodeWithTag("staff-confirm").assertIsNotEnabled() }.isSuccess }
         assertEquals(1, fake.requestsTo("POST", "$STAFF/s2/deactivate").size)
+    }
+
+    // ---- sign out of all devices and the number change (plan P2, Task 6) ----
+
+    private val accountPerms = arrayOf("staff.admin", "staff.sessions_revoke", "accounts.recover")
+
+    private fun showWith(role: ActingRole, vararg permissions: String): StaffListModel {
+        val model = StaffListModel(fake.api, ActingContext(fake.api, "b1", role, RequestFixtures.me(role, "s1", *permissions)))
+        rule.setOmni { StaffScreen(model, appScope(), true, {}, {}) }
+        return model
+    }
+
+    private fun inRowExists(id: String, tag: String) =
+        rule.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasTestTag("staff-row-$id"))).fetchSemanticsNodes().isNotEmpty()
+
+    @Test fun `the account buttons show on a row the actor outranks and hide on the own row and on a higher row`() {
+        fake.on("GET", STAFF, list)
+        showWith(ActingRole.vice_manager, *accountPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        assertTrue(inRowExists("s2", "staff-revoke-sessions"))
+        assertTrue(inRowExists("s2", "staff-recover"))
+        assertFalse("own row", inRowExists("s1", "staff-revoke-sessions") || inRowExists("s1", "staff-recover"))
+        assertFalse("a manager outranks a vice manager", inRowExists("s9", "staff-revoke-sessions") || inRowExists("s9", "staff-recover"))
+    }
+
+    @Test fun `each account button needs its own permission`() {
+        fake.on("GET", STAFF, list)
+        showWith(ActingRole.manager, "staff.admin", "accounts.recover")
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        assertTrue(inRowExists("s2", "staff-recover"))
+        assertFalse(inRowExists("s2", "staff-revoke-sessions"))
+    }
+
+    @Test fun `no account button without the permissions`() {
+        fake.on("GET", STAFF, list)
+        showWith(ActingRole.manager, "staff.admin")
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        assertFalse(inRowExists("s2", "staff-revoke-sessions") || inRowExists("s2", "staff-recover"))
+    }
+
+    @Test fun `signing a staff member out of all devices sends the reason to the staff path`() {
+        fake.on("GET", STAFF, list)
+        fake.on("POST", "$STAFF/s2/sessions/revoke", Answer.ok("""{"revoked_sessions":1,"revoked_devices":1}"""))
+        showWith(ActingRole.manager, *accountPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        rule.onNode(hasTestTag("staff-revoke-sessions") and hasAnyAncestor(hasTestTag("staff-row-s2"))).performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("revoke-dialog") }
+        assertTrue(shown(hebrew(K.SESSIONS_REVOKE_CONFIRM, "name" to "Avi Cohen")))
+        type("revoke-reason", "Left the company")
+        tap("revoke-confirm")
+        rule.waitUntil(5_000) { !exists("revoke-dialog") }
+        assertEquals(1, fake.requestsTo("POST", "$STAFF/s2/sessions/revoke").size)
+        assertEquals(K.SESSIONS_REVOKED, Feedback.message.value)
+    }
+
+    @Test fun `a number change reloads the list so the new phone shows`() {
+        fake.on("GET", STAFF, list, StaffFixtures.list(StaffFixtures.row("s2", 12, "Avi Cohen", listOf("trainer"), phone = "+972509700002")))
+        fake.on("POST", "/branches/b1/recoveries", Answer.ok("""{"recovery_id":"r1","state":"completed","revoked_sessions":0,"revoked_devices":0}"""))
+        showWith(ActingRole.manager, *accountPerms)
+        rule.waitUntil(5_000) { exists("staff-row-s2") }
+        rule.onNode(hasTestTag("staff-recover") and hasAnyAncestor(hasTestTag("staff-row-s2"))).performScrollTo().performClick()
+        rule.waitUntil(5_000) { exists("recovery-dialog") }
+        replacePhone("recovery-phone", "0509700002")
+        tap("recovery-id-checked")
+        type("recovery-reason", "New SIM")
+        tap("recovery-confirm")
+        rule.waitUntil(5_000) { !exists("recovery-dialog") }
+        rule.waitUntil(5_000) { fake.requestsTo("GET", STAFF).size >= 2 }
+        rule.waitUntil(5_000) { within("staff-row-s2", "509700002") }
+        assertEquals(1, fake.requestsTo("POST", "/branches/b1/recoveries").size)
+        assertEquals(K.RECOVERY_DONE, Feedback.message.value)
     }
 }

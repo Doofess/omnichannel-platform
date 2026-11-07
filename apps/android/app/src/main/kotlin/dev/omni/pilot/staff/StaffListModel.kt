@@ -1,5 +1,8 @@
 package dev.omni.pilot.staff
 
+import dev.omni.pilot.accounts.AccountSubject
+import dev.omni.pilot.accounts.RecoveryModel
+import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.staffList
@@ -76,6 +79,25 @@ class StaffListModel(
      * otherwise), and never the actor's own row.
      */
     fun mayRemove(row: StaffRow): Boolean = row.staff_id != acting.staffId && dev.omni.pilot.staff.mayRemove(row.roles, acting.role)
+
+    /**
+     * "Sign out of all devices" on [row]: needs `staff.sessions_revoke`, the rank rule of [mayChange], and never the actor's own
+     * row (the server would sign the actor out too).
+     */
+    fun mayRevokeSessions(row: StaffRow): Boolean = acting.staff.revokesStaffSessions && mayAct(row)
+
+    /** The number change on [row]: needs `accounts.recover`, the rank rule of [mayChange], and never the actor's own row. */
+    fun mayRecover(row: StaffRow): Boolean = acting.staff.recoversAccounts && mayAct(row)
+
+    private fun mayAct(row: StaffRow): Boolean = row.staff_id != acting.staffId && mayChange(row)
+
+    /** The sign-out window over [row]. */
+    fun revokeWindow(row: StaffRow): SessionsRevokeModel =
+        SessionsRevokeModel(api, acting, AccountSubject.Staff(row.staff_id, row.display_name), onDone = {})
+
+    /** The number-change window over [row]; a success reads the list again so the new phone shows. */
+    fun recoveryWindow(row: StaffRow): RecoveryModel =
+        RecoveryModel(api, acting, AccountSubject.Staff(row.staff_id, row.display_name), onDone = { reload() })
 
     /**
      * The window for [mode], over [row] (as last read; null for add). [scope] is the app scope, so a write is announced even

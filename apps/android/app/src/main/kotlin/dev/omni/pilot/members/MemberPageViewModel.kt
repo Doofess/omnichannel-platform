@@ -1,5 +1,8 @@
 package dev.omni.pilot.members
 
+import dev.omni.pilot.accounts.AccountSubject
+import dev.omni.pilot.accounts.RecoveryModel
+import dev.omni.pilot.accounts.SessionsRevokeModel
 import dev.omni.pilot.api.ActingRole
 import dev.omni.pilot.api.ApiClient
 import dev.omni.pilot.api.AppointmentQuery
@@ -83,6 +86,10 @@ sealed interface PackageWindow {
     data class MembershipExpiry(val model: MembershipExpiryModel) : PackageWindow
 
     data class ClientNumber(val model: ClientNumberModel) : PackageWindow
+
+    data class Revoke(val model: SessionsRevokeModel) : PackageWindow
+
+    data class Recover(val model: RecoveryModel) : PackageWindow
 }
 
 /**
@@ -302,6 +309,22 @@ class MemberPageViewModel(
         val model = ClientNumberModel(api, acting, scope, { _state.value.member }, ::reload)
         if (model.gone) return
         _window.value = PackageWindow.ClientNumber(model)
+    }
+
+    /** Opens the sign-out-of-all-devices window (`members.sessions_revoke`). */
+    fun openRevokeSessions() {
+        if (_window.value != null) return
+        if (_state.value.gates?.canRevokeSessions != true) return
+        val member = _state.value.member ?: return
+        _window.value = PackageWindow.Revoke(SessionsRevokeModel(api, acting, AccountSubject.Member(member.id, member.display_name), onDone = {}))
+    }
+
+    /** Opens the number-change window (`accounts.recover`); a success reads the page again so the new phone shows. */
+    fun openRecovery() {
+        if (_window.value != null) return
+        if (_state.value.gates?.canRecover != true) return
+        val member = _state.value.member ?: return
+        _window.value = PackageWindow.Recover(RecoveryModel(api, acting, AccountSubject.Member(member.id, member.display_name), onDone = { reload() }))
     }
 
     private suspend fun providersOf(kind: String): List<Provider> = api.providers(acting.branchId, role, kind = kind)

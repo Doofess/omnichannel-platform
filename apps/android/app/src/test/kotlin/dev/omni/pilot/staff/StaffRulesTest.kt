@@ -44,6 +44,9 @@ class StaffRulesTest {
         "import.approve" to familyNoFitness,
         "staff.admin" to familyNoFitness,
         "staff.grant_branch_manager" to listOf("area_manager", "chain_admin"),
+        "members.sessions_revoke" to familyNoFitness,
+        "staff.sessions_revoke" to familyNoFitness,
+        "accounts.recover" to familyNoFitness,
     )
 
     private fun perms(role: String): Set<String> = grants.filterValues { role in it }.keys
@@ -102,10 +105,23 @@ class StaffRulesTest {
             assertEquals(n, has("availability.manage_any"), p.managesAvailability)
             assertEquals(n, has("staff.admin"), p.staffAdmin)
             assertEquals(n, has("staff.grant_branch_manager"), p.grantBranchManager)
+            assertEquals(n, has("members.sessions_revoke"), p.revokesMemberSessions)
+            assertEquals(n, has("staff.sessions_revoke"), p.revokesStaffSessions)
+            assertEquals(n, has("accounts.recover"), p.recoversAccounts)
             assertEquals(n, p.manageWorkouts || p.manageConsultantMeetings, p.seesAllProviders)
             assertEquals(n, role == ActingRole.consultant || has("appointments.manage_consultant_meetings"), p.handlesConsultants)
             assertEquals(n, role == ActingRole.receptionist, p.meetingsOnly)
         }
+    }
+
+    @Test fun `the account powers follow their permissions and never the fitness manager role name`() {
+        val p = powers(ActingRole.manager)
+        assertTrue(p.revokesMemberSessions && p.revokesStaffSessions && p.recoversAccounts)
+        val f = powers(ActingRole.fitness_manager)
+        assertFalse(f.revokesMemberSessions || f.revokesStaffSessions || f.recoversAccounts)
+        val only = staffPowers(setOf("accounts.recover"), ActingRole.trainer)
+        assertTrue(only.recoversAccounts)
+        assertFalse(only.revokesMemberSessions || only.revokesStaffSessions)
     }
 
     @Test fun `no permissions give all false, a consultant included`() {

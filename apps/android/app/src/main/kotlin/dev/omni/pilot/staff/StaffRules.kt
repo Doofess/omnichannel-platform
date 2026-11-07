@@ -31,6 +31,12 @@ data class StaffPowers(
     val grantBranchManager: Boolean,
     /** Edit any card's hidden flags and, with a reason, its content (`cards.manage`, plan 37b ruling 1). */
     val manageCards: Boolean,
+    /** Sign a member out of all devices (`members.sessions_revoke`, P1). */
+    val revokesMemberSessions: Boolean,
+    /** Sign a staff member out of all devices (`staff.sessions_revoke`, P1). */
+    val revokesStaffSessions: Boolean,
+    /** Change a person's phone number after an ID check (`accounts.recover`, P1). */
+    val recoversAccounts: Boolean,
 )
 
 fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
@@ -58,6 +64,9 @@ fun staffPowers(permissions: Set<String>, role: ActingRole): StaffPowers {
         staffAdmin = has("staff.admin"),
         grantBranchManager = has("staff.grant_branch_manager"),
         manageCards = has("cards.manage"),
+        revokesMemberSessions = has("members.sessions_revoke"),
+        revokesStaffSessions = has("staff.sessions_revoke"),
+        recoversAccounts = has("accounts.recover"),
     )
 }
 

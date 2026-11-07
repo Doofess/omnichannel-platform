@@ -80,11 +80,15 @@ import dev.omni.pilot.api.model.ReassignBody
 import dev.omni.pilot.api.model.ReassignConsultantBody
 import dev.omni.pilot.api.model.ReassignResult
 import dev.omni.pilot.api.model.RegisterDeviceBody
+import dev.omni.pilot.api.model.RecoveryBody
+import dev.omni.pilot.api.model.RecoveryStarted
 import dev.omni.pilot.api.model.RejectCreditRequestBody
 import dev.omni.pilot.api.model.RevokeDeviceBody
 import dev.omni.pilot.api.model.RetirePriceBody
+import dev.omni.pilot.api.model.RevokeSessionsBody
 import dev.omni.pilot.api.model.SeriesList
 import dev.omni.pilot.api.model.SeriesWriteResult
+import dev.omni.pilot.api.model.SessionsRevoked
 import dev.omni.pilot.api.model.SignInCodeBody
 import dev.omni.pilot.api.model.SignInCodeIssued
 import dev.omni.pilot.api.model.SignInCompleted
@@ -693,3 +697,15 @@ suspend fun ApiClient.changeStaffRoles(branchId: String, staffId: String, role: 
 
 suspend fun ApiClient.deactivateStaff(branchId: String, staffId: String, role: ActingRole, body: DeactivateStaffBody, m: Mutation): StaffRow =
     one("POST", staffPath(branchId, staffId, "/deactivate"), StaffRow.serializer(), body, DeactivateStaffBody.serializer(), role = role, mutation = m)
+
+/** Signs a member out of every device (`members.sessions_revoke`); the reason is audited. */
+suspend fun ApiClient.revokeMemberSessions(branchId: String, role: ActingRole, memberId: String, body: RevokeSessionsBody, m: Mutation): SessionsRevoked =
+    one("POST", branchPath(branchId, "/members/${enc(memberId)}/sessions/revoke"), SessionsRevoked.serializer(), body, RevokeSessionsBody.serializer(), role = role, mutation = m)
+
+/** Signs a staff member out of every device (`staff.sessions_revoke`). */
+suspend fun ApiClient.revokeStaffSessions(branchId: String, role: ActingRole, staffId: String, body: RevokeSessionsBody, m: Mutation): SessionsRevoked =
+    one("POST", staffPath(branchId, staffId, "/sessions/revoke"), SessionsRevoked.serializer(), body, RevokeSessionsBody.serializer(), role = role, mutation = m)
+
+/** Changes a person's phone number after an ID check at the desk (`accounts.recover`); exactly one of `member_id` and `staff_id`. */
+suspend fun ApiClient.recoverAccount(branchId: String, role: ActingRole, body: RecoveryBody, m: Mutation): RecoveryStarted =
+    one("POST", branchPath(branchId, "/recoveries"), RecoveryStarted.serializer(), body, RecoveryBody.serializer(), role = role, mutation = m)

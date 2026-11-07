@@ -29,6 +29,10 @@ data class MemberGates(
     val canSetActivity: Boolean = false,
     /** `members.edit_client_number` (D305): corrects the client number. */
     val canEditClientNumber: Boolean = false,
+    /** `members.sessions_revoke`: signs the member out of all devices. */
+    val canRevokeSessions: Boolean = false,
+    /** `accounts.recover`: changes the member's phone number after an ID check. */
+    val canRecover: Boolean = false,
 )
 
 /**
@@ -72,5 +76,7 @@ fun memberGates(
         canAskFree = requests.requestFree && !requests.giveFree,
         canSetActivity = staff.setsActivity,
         canEditClientNumber = staff.editsClientNumber,
+        canRevokeSessions = staff.revokesMemberSessions,
+        canRecover = staff.recoversAccounts,
     )
 }
