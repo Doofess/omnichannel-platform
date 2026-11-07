@@ -244,13 +244,13 @@ describe('session_register_for', () => {
 });
 
 describe('sign_in_complete and sign_in_consume', () => {
-  async function challenge(opts: { attempts?: number; expired?: boolean } = {}): Promise<string> {
+  async function challenge(opts: { attempts?: number; expired?: boolean; phone?: string } = {}): Promise<string> {
     const id = randomUUID();
     await owner`
       insert into app.phone_challenges
         (id, account_id, session_id, purpose, phone_e164, install_id, client, client_key, code_digest, attempts,
          expires_at, resend_after)
-      values (${id}, null, null, 'sign_in', ${randomPhone()}, ${randomUUID()}, 'android', ${randomUUID()},
+      values (${id}, null, null, 'sign_in', ${opts.phone ?? randomPhone()}, ${randomUUID()}, 'android', ${randomUUID()},
               ${Buffer.alloc(32, 1)}, ${opts.attempts ?? 1},
               now() + ${opts.expired === true ? '-1 minutes' : '5 minutes'}::interval, now())`;
     return id;
@@ -260,9 +260,10 @@ describe('sign_in_complete and sign_in_consume', () => {
   const consume = (c: string) => asApiRaw((tx) => tx`select app.sign_in_consume(${c}::uuid)`);
 
   it('sign_in_complete consumes the challenge once and registers the session; the second call is CHALLENGE_INVALID', async () => {
-    const account = await accountWith(randomPhone());
+    const phone = randomPhone();
+    const account = await accountWith(phone);
     const session = await seedAuthSession(account);
-    const c = await challenge();
+    const c = await challenge({ phone });
     await complete(c, account, session);
     const [row] = await owner`select state, consumed_at is not null as consumed from app.phone_challenges where id = ${c}`;
     expect(row).toMatchObject({ state: 'verified', consumed: true });
@@ -271,16 +272,46 @@ describe('sign_in_complete and sign_in_consume', () => {
   });
 
   it('refuses a challenge with no counted attempt, an expired one and an unknown one', async () => {
-    const account = await accountWith(randomPhone());
-    await expectRule(complete(await challenge({ attempts: 0 }), account, await seedAuthSession(account)), 'CHALLENGE_INVALID');
-    await expectRule(complete(await challenge({ expired: true }), account, await seedAuthSession(account)), 'CHALLENGE_INVALID');
+    const phone = randomPhone();
+    const account = await accountWith(phone);
+    await expectRule(complete(await challenge({ attempts: 0, phone }), account, await seedAuthSession(account)), 'CHALLENGE_INVALID');
+    await expectRule(complete(await challenge({ expired: true, phone }), account, await seedAuthSession(account)), 'CHALLENGE_INVALID');
     await expectRule(complete(randomUUID(), account, await seedAuthSession(account)), 'CHALLENGE_INVALID');
   });
 
   it('a session that cannot be registered leaves the challenge open', async () => {
-    const account = await accountWith(randomPhone());
-    const c = await challenge();
+    const phone = randomPhone();
+    const account = await accountWith(phone);
+    const c = await challenge({ phone });
     await expectRule(complete(c, account, randomUUID()), 'SESSION_REVOKED');
+    expect((await owner`select state from app.phone_challenges where id = ${c}`)[0]!['state']).toBe('open');
+  });
+
+  it("sign_in_complete refuses an account that no longer holds the challenge's phone, and leaves the challenge open", async () => {
+    const phone = randomPhone();
+    const account = await accountWith(phone);
+    const c = await challenge({ phone });
+    // What account_recover does to the account between sign_in_bind and the mint.
+    await owner`
+      update app.app_accounts
+         set verified_phone_e164 = null, phone_verified_at = null, security_epoch = security_epoch + 1
+       where id = ${account}`;
+    const session = await seedAuthSession(account); // minted after the bump, so session_register_for accepts it
+    await expectRule(complete(c, account, session), 'CHALLENGE_INVALID');
+    expect(await owner`select 1 from app.session_access where id = ${session}`).toHaveLength(0);
+    expect((await owner`select state, consumed_at is not null as consumed from app.phone_challenges where id = ${c}`)[0]).toMatchObject({
+      state: 'open',
+      consumed: false,
+    });
+  });
+
+  it('sign_in_complete refuses a disabled account', async () => {
+    const phone = randomPhone();
+    const account = await accountWith(phone, 'disabled');
+    const c = await challenge({ phone });
+    const session = await seedAuthSession(account);
+    await expectRule(complete(c, account, session), 'CHALLENGE_INVALID');
+    expect(await owner`select 1 from app.session_access where id = ${session}`).toHaveLength(0);
     expect((await owner`select state from app.phone_challenges where id = ${c}`)[0]!['state']).toBe('open');
   });
 
