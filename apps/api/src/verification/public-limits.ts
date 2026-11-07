@@ -29,6 +29,7 @@ export const PUBLIC_LIMITS: Record<PublicLimitName, PublicLimit> = {
   sendGlobalDay: { bucket: 'send_global_day', max: 2000, windowSeconds: 86400 },
   checkIpHour: { bucket: 'check_ip_hour', max: 60, windowSeconds: 3600 },
   deskIpHour: { bucket: 'desk_ip_hour', max: 10, windowSeconds: 3600 },
+  /** Keyed by the phone and the address, so one address cannot use up a number's desk quota for everyone. */
   deskPhoneHour: { bucket: 'desk_phone_hour', max: 5, windowSeconds: 3600 },
   deskPollToken: { bucket: 'desk_poll_token', max: 1, windowSeconds: 3 },
   pinIpTenMinutes: { bucket: 'pin_ip_10m', max: 30, windowSeconds: 600 },

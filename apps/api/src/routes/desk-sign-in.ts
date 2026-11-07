@@ -41,9 +41,12 @@ export function deskSignInRoutes(deps: AppDeps): Hono<AppEnv> {
     return atLeast(started, floor, async () => {
       const token = randomBytes(32).toString('base64url');
       const digest = digestOf(token);
+      // Each limit is taken in a transaction of its own, so a refused open still counts against the address. The number's
+      // quota is keyed by the number and the address: a stranger cannot use up a number's quota for everyone.
+      const ip = ipDigest(ipKey, clientIp(c));
+      await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.deskIpHour, ip));
+      await withPublicWrite(deps.db, (tx) => takePublicLimit(tx, limits.deskPhoneHour, keyDigest(ipKey, `${phone}|${ip.toString('hex')}`)));
       const opened = await withPublicWrite(deps.db, async (tx) => {
-        await takePublicLimit(tx, limits.deskIpHour, ipDigest(ipKey, clientIp(c)));
-        await takePublicLimit(tx, limits.deskPhoneHour, keyDigest(ipKey, phone));
         try {
           const rows = await tx.execute<{ reference: string; expires_at: string }>(sql`
             select reference, expires_at::text as expires_at

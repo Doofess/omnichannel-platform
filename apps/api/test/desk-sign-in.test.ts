@@ -11,7 +11,7 @@ import {
   type Branch,
 } from '../../../tests/integration/db/support/fixtures.js';
 import { FakeMinter } from './support/fake-minter.js';
-import { testApp, tokenFor } from './support/harness.js';
+import { testApp, testEnv, tokenFor } from './support/harness.js';
 
 // Phone sign-in server plan, Task 4: desk sign-in over the API. The person's three routes are public; the staff
 // approve through the existing desk-verification routes, which now also carry sign_in requests and the typed reference.
@@ -39,10 +39,10 @@ beforeEach(() => {
 const BASE = '/api/v1/auth/desk-sign-in';
 type Json = { data: Record<string, unknown> & { session?: Record<string, unknown> }; code?: string };
 
-function post(path: string, body: unknown, server = app) {
+function post(path: string, body: unknown, server = app, headers: Record<string, string> = {}) {
   return server.request(path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -184,6 +184,45 @@ describe('POST /auth/desk-sign-in', () => {
       expect(second.headers.get('retry-after')).not.toBeNull();
       // another number is not affected by the first number's limit
       expect((await post(BASE, openBody(b, randomPhone()), limited.app)).status).toBe(201);
+    } finally {
+      await limited.db.$client.end({ timeout: 1 });
+    }
+  });
+
+  it("one address using up a number's desk quota does not block the same number from another address", async () => {
+    const { b, m } = await world();
+    const limited = testApp({
+      sessionMinter: minter,
+      env: { ...testEnv, VERCEL_ENV: 'preview' },
+      publicLimits: { deskPhoneHour: { bucket: `phone:${randomUUID()}`, max: 1, windowSeconds: 3600 } },
+    });
+    try {
+      const from = (ip: string) => post(BASE, openBody(b, m.phone), limited.app, { 'x-real-ip': ip });
+      expect((await from('203.0.113.7')).status).toBe(201);
+      const again = await from('203.0.113.7');
+      expect([again.status, (await json(again)).code]).toEqual([429, 'RATE_LIMITED']);
+      expect((await from('203.0.113.8')).status).toBe(201);
+    } finally {
+      await limited.db.$client.end({ timeout: 1 });
+    }
+  });
+
+  it("a desk open refused by the number's quota still counts against the address", async () => {
+    const { b, m } = await world();
+    const limited = testApp({
+      sessionMinter: minter,
+      env: { ...testEnv, VERCEL_ENV: 'preview' },
+      publicLimits: {
+        deskIpHour: { bucket: `ip:${randomUUID()}`, max: 2, windowSeconds: 3600 },
+        deskPhoneHour: { bucket: `phone:${randomUUID()}`, max: 1, windowSeconds: 3600 },
+      },
+    });
+    try {
+      const from = (phone: string) => post(BASE, openBody(b, phone), limited.app, { 'x-real-ip': '203.0.113.7' });
+      expect((await from(m.phone)).status).toBe(201);
+      expect((await from(m.phone)).status).toBe(429); // refused by the number's quota
+      const other = await from(randomPhone());
+      expect([other.status, (await json(other)).code]).toEqual([429, 'RATE_LIMITED']); // the address already spent both
     } finally {
       await limited.db.$client.end({ timeout: 1 });
     }
