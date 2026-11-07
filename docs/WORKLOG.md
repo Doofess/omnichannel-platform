@@ -2976,3 +2976,50 @@ The first trials found three problems, all fixed before this commit:
 **Next action:** the owner reviews the plan and picks how it runs; then S1 on the local stack, then T1-T8. P1 must not serve real users, staging included, until plan R ships the S1 configuration.
 
 **Commit or PR / uncommitted work:** committed on branch `docs/phone-sign-in-plan`; PR with auto-merge.
+
+## 2026-11-07 - Claude - phone sign-in server (P1): contract, client calls and plan-time rulings
+
+**Changed files:** `packages/api-contract/src/openapi/manifest.ts`, `packages/api-contract/openapi.json`, the generated Kotlin models under `apps/android/app/src/main/kotlin/dev/omni/pilot/api/model` (27 new files; the 227 tracked models whose only change was a line ending were restored), `packages/api-client/src/client.ts`, `packages/api-contract/test/openapi.test.ts`, `packages/api-client/test/client.test.ts`, `packages/api-client/test/desktop.test.ts`, `docs/API.md` (new section "Phone sign-in (P1, beside the old routes)"), `docs/pilot/AUTHENTICATION.md` (one paragraph), `docs/DECISIONS.md` (one implementation note, "Phone sign-in server rulings", no new rows), `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`. The same branch holds Tasks S1 and 1-7 (the server: code sign-in, limits, desk sign-in, sliding sessions, Windows PIN, account recovery, review logins).
+
+**Decision source:** D376-D379 and D383-D386 are the user's answers. The owner also answered on 2026-11-07: fitness managers are left out of `staff.sessions_revoke`, `members.sessions_revoke` and `accounts.recover`; the seven P1 error texts were approved as drafted, with קוד אישי as the fixed Hebrew term for the Windows PIN; and execution ran task by task with Sonnet workers and a controller gate. The other plan-time rulings are Claude's, not user decisions, and are listed in the DECISIONS implementation note.
+
+**Verification:** commands and results of this task (Task 8):
+
+- Step 2 RED, `npx -y pnpm@12.4.1 exec vitest run --project domain packages/api-client/test/client.test.ts packages/api-client/test/desktop.test.ts packages/api-contract/test/openapi.test.ts`: 10 new tests failed for the expected reason, `client.signInStartCode is not a function` (and the same for `signInVerify`, `deskSignInOpen`, `deskSignInStatus`, `revokeStaffSessions`, `revokeMemberSessions`, `recoverAccount`, `desktopPinSession`, `desktopSetPin`), and the OpenAPI test found no `/auth/sign-in/codes` path.
+- Step 4 GREEN, the same command: 3 files, 91 tests passed. `node scripts/openapi/check.mjs`: `openapi.json is current.`
+- `npx -y pnpm@12.4.1 typecheck`: no errors (all twelve projects).
+- `openapi:kotlin` wrote 255 files; 227 tracked files differed only by line endings and were restored with `git checkout`; 27 files are new and none of the tracked models changed in substance. Two new top-level Kotlin names, `Locale` and `Client` (enums from the request bodies), do not clash with anything: no Kotlin file imports `dev.omni.pilot.api.model.*`, and files that use `java.util.Locale` import it explicitly.
+- Full gate (db reset + scripts/gate.sh): CONTROLLER_FILLS_IN
+
+S1 result (the Auth spike, run on the local stack before Task 1):
+
+| Check | Config 1 (email provider off: auth + auth.email enable_signup = false) | Config 2 (auth.email enable_signup = true) |
+|---|---|---|
+| A1 admin create user, API id | PASS 200 | PASS 200 |
+| A2 generate_link magiclink | PASS 200 | PASS 200 |
+| A3 verify token_hash | PASS 200 | PASS 200 |
+| R1 signup | PASS 422, no user | PASS 422, no user |
+| R2 password grant | PASS 422 | PASS 400 |
+| R3 otp create_user | PASS 422, no user | PASS 422, no user |
+| R4 magiclink | PASS 422, no user | PASS 422, no user |
+| R5 recover (recorded) | 400 | 429 |
+| R6 PUT password then password grant | PASS (PUT 200, grant 422) | FAIL (PUT 200, grant 200) |
+| R7 PUT email | PASS (500, email unchanged, no new_email) | PASS (same) |
+| R8 id_token google | PASS 400 | PASS 400 |
+| R9 anonymous signup | PASS 422 | PASS 422 |
+| R10 identities/authorize | PASS 404 | PASS 404 |
+| R11 PUT phone | PASS (500, phone empty, no new_phone) | PASS (same) |
+Decision: Option A stands; configuration 1 (email provider off). R makes it permanent. Config restored, `git status --short supabase` empty.
+
+**Open questions / blockers:**
+
+- Owner questions, unresolved, both accepted for P1: (a) anyone who knows a registered number can use up that number's hourly sign-in code cap (decoy requests must count, D181, or the cap would reveal who is registered), so the person waits or signs in at the desk; (b) the same class for the desk sign-in per-phone hourly quota (5 an hour): a stranger who knows the number can use it up.
+- Still open, in no plan yet: account deletion that also deletes `auth.users`; notices to a person's other devices on a desk sign-in, a PIN lockout or a PIN change (deferred from critique C1, DECISIONS note item 14); sizing the send budget and the global cap to launch-day volume and Meta's 250-recipient tier; a short re-mint window when a verify answer is lost; changing the PIN with the current PIN instead of a code.
+- Follow-up plans, in this order, each needing its own plan: P2 (Android: phone and code screens, desk sign-in with polling, the staff approval list with the typed reference, revoke and recovery screens, the D093 pending screen, initials until D209's photo upload); P3 (Windows: phone and code or desk, then set PIN; the photo-and-PIN sign-in and the quick-code unlock; the device token in `remembered.bin`; masked PIN boxes; a manager control to forget one PC, which needs a new server route revoking one `desktop_devices` row with reason `forgotten`); R (removal, after P2 and P3: email, Google, Apple and Microsoft sign-in, the old routes and the writers of `phone_attach`, `complete_phone_attach`, `desktop_device_issue` and the pending path of `admit_account`, the S1 configuration, the `omnipilot://` redirects, a raised `token_verifications`, the `supabase-config.test.ts` additions including `enable_manual_linking = false` and `double_confirm_changes = true`, the hosted dashboard changes including the production `inactivity_timeout = "2160h"` and a raised token-verification rate limit, the `DESKTOP_MIN_VERSION` bump, required contract fields, the error and string removals, and the AGENTS.md, CLAUDE.md and docs rewrites).
+- P1 must not serve real users, staging included, until plan R ships the S1 configuration (configuration 1, the email provider off) and R1-R11 pass.
+
+**Owner actions:** put `PIN_PEPPER`, `IP_KEY` and `REVIEW_LOGINS` in 1Password ("GymBro staging - API keys") and in Vercel staging (`IP_KEY` and `PIN_PEPPER` fall back to keys derived from `REQUEST_DIGEST_KEY`, but set `PIN_PEPPER` before P3 ships); run `pnpm review:seed-demo` against any database that serves review logins; apply the hosted Auth settings, which plan R lists.
+
+**Next action:** the controller runs the full gate; then the final whole-branch review; then the PR with auto-merge. Then the P2 and P3 plans.
+
+**Commit or PR / uncommitted work:** branch `feat/phone-sign-in-server`, not yet merged; the PR comes after the final review.

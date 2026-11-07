@@ -236,6 +236,11 @@ describe('generated OpenAPI document', () => {
     expect(docColour.properties.key['x-open-enum']).toBe(true);
     expect(resolve(S.TypeColour.properties.kind)['x-open-enum']).toBe(true);
   });
+  it('POST /auth/sign-in/codes lists the Idempotency-Key parameter', () => {
+    const refs = doc.paths['/auth/sign-in/codes'].post.parameters.map((p: any) => p.$ref);
+    expect(refs).toContain('#/components/parameters/IdempotencyKey');
+    expect(doc.paths['/auth/sign-in/codes'].post.security).toBeUndefined();
+  });
   it('the committed openapi.json is current', () => {
     const committed = JSON.parse(readFileSync(new URL('../openapi.json', import.meta.url), 'utf8'));
     expect(committed).toEqual(JSON.parse(JSON.stringify(doc)));

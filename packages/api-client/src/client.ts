@@ -16,6 +16,8 @@ import {
   DeskDecision,
   DeskRequestList,
   DeskRequestOpened,
+  DeskSignInOpened,
+  DeskSignInStatus,
   DesktopChallengeIssued,
   DesktopCodeVerified,
   DesktopDeviceIssued,
@@ -47,6 +49,10 @@ import {
   Problem,
   ConsultantAssignment,
   ReassignResult,
+  RecoveryStarted,
+  SessionsRevoked,
+  SignInCodeIssued,
+  SignInCompleted,
   SeriesList,
   SeriesWriteResult,
   StaffCard,
@@ -102,6 +108,11 @@ import {
   type CertificatePatchBody,
   type DeskApproveBody,
   type DeskRequestBody,
+  type DeskSignInBody,
+  type RecoveryBody,
+  type RevokeSessionsBody,
+  type SignInCodeBody,
+  type SignInVerifyBody,
   type InboxQuery,
   type PhoneChallengeBody,
   type PhoneVerifyBody,
@@ -367,6 +378,28 @@ export function createApiClient(o: ApiClientOptions) {
       }),
     desktopRevokeDevice: (deviceToken: string) =>
       one('POST', '/auth/desktop/devices/revoke', DesktopRevoked, { body: { device_token: deviceToken }, public: true }),
+    // Phone sign-in (P1). The public calls send no authorization header; the sign-in code request carries the
+    // Idempotency-Key that makes a retry return the same challenge, the others record nothing for idempotency.
+    signInStartCode: (b: SignInCodeBody, m?: Mutation) =>
+      one('POST', '/auth/sign-in/codes', SignInCodeIssued, { body: b, mutation: m, mutating: true, public: true }),
+    signInVerify: (id: string, b: SignInVerifyBody) =>
+      one('POST', `/auth/sign-in/codes/${encodeURIComponent(id)}/verify`, SignInCompleted, { body: b, public: true }),
+    deskSignInOpen: (b: DeskSignInBody) => one('POST', '/auth/desk-sign-in', DeskSignInOpened, { body: b, public: true }),
+    deskSignInStatus: (pickupToken: string) =>
+      one('POST', '/auth/desk-sign-in/status', DeskSignInStatus, { body: { pickup_token: pickupToken }, public: true }),
+    deskSignInWithdraw: (pickupToken: string) =>
+      one('POST', '/auth/desk-sign-in/withdraw', DeskRequestWithdrawn, { body: { pickup_token: pickupToken }, public: true }),
+    desktopPinSession: (deviceToken: string, pin: string) =>
+      one('POST', '/auth/desktop/pin-sessions', DesktopQuickSession, { body: { device_token: deviceToken, pin }, public: true }),
+    desktopSetPin: async (pin: string, m?: Mutation): Promise<void> => {
+      await call('PUT', '/auth/desktop/pin', z.unknown(), { body: { pin }, mutation: m, mutating: true });
+    },
+    revokeStaffSessions: (branchId: string, staffId: string, b: RevokeSessionsBody, role: ActingRole, m?: Mutation) =>
+      post(`/branches/${encodeURIComponent(branchId)}/staff/${encodeURIComponent(staffId)}/sessions/revoke`, SessionsRevoked, b, m, role),
+    revokeMemberSessions: (branchId: string, memberId: string, b: RevokeSessionsBody, role: ActingRole, m?: Mutation) =>
+      post(`/branches/${encodeURIComponent(branchId)}/members/${encodeURIComponent(memberId)}/sessions/revoke`, SessionsRevoked, b, m, role),
+    recoverAccount: (branchId: string, b: RecoveryBody, role: ActingRole, m?: Mutation) =>
+      post(`/branches/${encodeURIComponent(branchId)}/recoveries`, RecoveryStarted, b, m, role),
     checkAdmission: (b: AdmissionCheckBody, m?: Mutation) => post('/me/admission-checks', AdmissionResult, b, m),
     openDeskRequest: (b: DeskRequestBody, m?: Mutation) => post('/auth/desk-verification', DeskRequestOpened, b, m),
     withdrawDeskRequest: (m?: Mutation) => post('/auth/desk-verification/withdraw', DeskRequestWithdrawn, {}, m),

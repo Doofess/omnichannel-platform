@@ -23,6 +23,80 @@ function setup(respond: () => Response | Promise<Response>, token: string | null
 const prefs = { language: 'he', version: 1, updated_at: '2026-10-22T00:00:00Z' };
 const okPrefs = { data: prefs, request_id: 'r1' };
 
+describe('phone sign-in client calls', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const wrapped = (data: unknown, status = 200) => json({ data, request_id: 'r' }, status);
+
+  it('signInStartCode posts to /api/v1/auth/sign-in/codes with an Idempotency-Key and no Authorization header', async () => {
+    const issued = { challenge_id: ID, expires_at: '2026-11-07T10:10:00Z', resend_after: '2026-11-07T10:01:00Z' };
+    const { client, calls } = setup(() => wrapped(issued, 201));
+    const body = { phone_e164: '+972501234567', install_id: ID, locale: 'he', client: 'android' } as const;
+    expect(await client.signInStartCode(body)).toEqual(issued);
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/auth/sign-in/codes');
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(headers(calls[0]!).get('authorization')).toBeNull();
+    expect(headers(calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual(body);
+  });
+
+  it('signInVerify posts the code to the challenge without Authorization or an idempotency key', async () => {
+    const done = { session: { access_token: 'a', refresh_token: 'r', expires_in: 3600 }, account_id: ID };
+    const { client, calls } = setup(() => wrapped(done));
+    expect(await client.signInVerify(ID, { code: '123456', install_id: ID })).toEqual(done);
+    expect(calls[0]!.url).toBe(`http://x:1/api/v1/auth/sign-in/codes/${ID}/verify`);
+    expect(headers(calls[0]!).get('authorization')).toBeNull();
+    expect(headers(calls[0]!).get('idempotency-key')).toBeNull();
+  });
+
+  it('deskSignInStatus posts the pickup token without Authorization', async () => {
+    const { client, calls } = setup(() => wrapped({ state: 'open' }));
+    const token = 'A'.repeat(43);
+    expect(await client.deskSignInStatus(token)).toEqual({ state: 'open' });
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/auth/desk-sign-in/status');
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(headers(calls[0]!).get('authorization')).toBeNull();
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ pickup_token: token });
+  });
+
+  it('deskSignInOpen and deskSignInWithdraw are public posts', async () => {
+    const open = setup(() => wrapped({ reference: 'AB12CD', pickup_token: 'A'.repeat(43), expires_at: '2026-11-07T10:10:00Z' }, 201));
+    await open.client.deskSignInOpen({ branch_id: ID, phone_e164: '+972501234567', install_id: ID, client: 'windows' });
+    const withdraw = setup(() => wrapped({ state: 'withdrawn' }));
+    await withdraw.client.deskSignInWithdraw('A'.repeat(43));
+    expect(open.calls[0]!.url).toBe('http://x:1/api/v1/auth/desk-sign-in');
+    expect(withdraw.calls[0]!.url).toBe('http://x:1/api/v1/auth/desk-sign-in/withdraw');
+    for (const { calls } of [open, withdraw]) expect(headers(calls[0]!).get('authorization')).toBeNull();
+  });
+
+  it('revokeStaffSessions posts to /branches/B/staff/S/sessions/revoke with the acting role', async () => {
+    const { client, calls } = setup(() => wrapped({ revoked_sessions: 2, revoked_devices: 1 }));
+    expect(await client.revokeStaffSessions('B', 'S', { reason: 'lost phone' }, 'manager')).toEqual({
+      revoked_sessions: 2,
+      revoked_devices: 1,
+    });
+    expect([calls[0]!.init.method, calls[0]!.url]).toEqual(['POST', 'http://x:1/api/v1/branches/B/staff/S/sessions/revoke']);
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+    expect(headers(calls[0]!).get('authorization')).toBe('Bearer tok');
+    expect(headers(calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
+  });
+
+  it('revokeMemberSessions posts to /branches/B/members/M/sessions/revoke', async () => {
+    const { client, calls } = setup(() => wrapped({ revoked_sessions: 0, revoked_devices: 0 }));
+    await client.revokeMemberSessions('B', 'M', { reason: 'lost phone' }, 'manager');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/branches/B/members/M/sessions/revoke');
+  });
+
+  it('recoverAccount posts to /branches/B/recoveries', async () => {
+    const started = { recovery_id: ID, state: 'awaiting_verification', revoked_sessions: 1, revoked_devices: 0 };
+    const { client, calls } = setup(() => wrapped(started, 201));
+    const body = { member_id: ID, staff_id: null, new_phone_e164: '+972501234568', id_checked: true, reason: 'new number' } as const;
+    expect(await client.recoverAccount('B', body, 'manager')).toEqual(started);
+    expect([calls[0]!.init.method, calls[0]!.url]).toEqual(['POST', 'http://x:1/api/v1/branches/B/recoveries']);
+    expect(headers(calls[0]!).get('x-acting-role')).toBe('manager');
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual(body);
+  });
+});
+
 describe('api client', () => {
   it('reads the branch price list with the acting role and parses the response envelope', async () => {
     const prices = [{ price_id: 'p1', kind: 'personal', size: 12, level: 2, price_minor: 210000, version: 1 }];

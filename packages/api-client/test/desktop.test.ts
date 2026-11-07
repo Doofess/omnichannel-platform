@@ -65,6 +65,32 @@ describe('desktop sign-in client methods', () => {
     expect(JSON.parse(String(device.calls[0]!.init.body))).toEqual({ install_id: ID });
   });
 
+  it('desktopPinSession posts to /api/v1/auth/desktop/pin-sessions without Authorization', async () => {
+    const { client, calls } = setup(() =>
+      json({
+        data: { access_token: 'a', refresh_token: 'r', expires_at: 1, device_token: 'd2', device_expires_at: '2026-11-27T10:00:00.000Z' },
+        request_id: 'r',
+      }),
+    );
+    const out = await client.desktopPinSession('dev-token', '4821');
+    expect(out.device_token).toBe('d2');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/auth/desktop/pin-sessions');
+    expect(calls[0]!.init.method).toBe('POST');
+    expect(headers(calls[0]!).get('authorization')).toBeNull();
+    expect(headers(calls[0]!).get('idempotency-key')).toBeNull();
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ device_token: 'dev-token', pin: '4821' });
+  });
+
+  it('desktopSetPin puts to /api/v1/auth/desktop/pin with the bearer token', async () => {
+    const { client, calls } = setup(() => new Response(null, { status: 204 }));
+    await client.desktopSetPin('4821');
+    expect(calls[0]!.url).toBe('http://x:1/api/v1/auth/desktop/pin');
+    expect(calls[0]!.init.method).toBe('PUT');
+    expect(headers(calls[0]!).get('authorization')).toBe('Bearer session-token');
+    expect(headers(calls[0]!).get('idempotency-key')).toMatch(/^[\x21-\x7e]{16,128}$/);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ pin: '4821' });
+  });
+
   it('a DESKTOP_DEVICE_UNKNOWN problem reaches the caller as an ApiProblem with that code', async () => {
     const { client } = setup(() =>
       json({ type: 'about:blank', title: 'x', status: 401, code: 'DESKTOP_DEVICE_UNKNOWN', detail: 'Request failed.', request_id: 'r' }, 401),
