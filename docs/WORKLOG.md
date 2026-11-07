@@ -2826,3 +2826,25 @@ The 1Password item `omni-import-staging`, which was to hold the operator id, did
 **Next action:** merge this PR. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
 
 **Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR with auto-merge.
+
+## 2026-11-07 — Claude — branch setup: manager phone confirmed, duplicate 1Password item deleted
+
+**Changed files:** `packages/branch-setup/.env.op` (comment), `docs/INFRASTRUCTURE.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** none new. The user answered the two open questions from PR #92 with "yes and yes":
+- The manager phone ending in 83 (`WHATSAPP_TEST_TO`) is the user's own. D368's first manager on staging is therefore the user, as decided.
+- The archived duplicate "GymBro - WhatsApp" is to be deleted.
+
+**What happened:** I checked both items by id, printing only id, title and state:
+- `wqyr3ywvnl44hwp6rypit45rr4`: ARCHIVED, the one to delete;
+- `xk4rlizxynbrthvj6meuq7owgm`: ACTIVE, kept.
+
+`op item delete wqyr3ywvnl44hwp6rypit45rr4 --vault Projects` removed the archived one.
+
+**Verification:** `op read "op://Projects/GymBro - WhatsApp/WHATSAPP_TEST_TO"` now succeeds and equals the id reference's value (compared in the shell, not printed). So the title references in `apps/api/.env.op` reach the active item again. `packages/branch-setup/.env.op` keeps its id reference.
+
+**Open questions / follow-ups:** none from this step.
+
+**Next action:** merge PR #93. Then, after Meta's business verification: Meta Step 2, then `VERIFY_MODE=whatsapp` on staging, where the user's manager row becomes `active` on verifying the phone, then the #85 checks.
+
+**Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR #93 with auto-merge.

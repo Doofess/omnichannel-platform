@@ -610,8 +610,8 @@
     },
     {
       "path": "docs/INFRASTRUCTURE.md",
-      "bytes": 26553,
-      "sha256": "366209d9663fe1c931bf257dee12677767257b4d798f66aba0c873615a323c7e"
+      "bytes": 26657,
+      "sha256": "ddc5c85a75a55e2664f4e2d79f4835c9ba6a5ad97827ac0d251c3be102728876"
     },
     {
       "path": "docs/MAIN_APPLICATION.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 421044,
-      "sha256": "12b12c034c79c36ea9c0cffa20cd0471049bd318f236c160d9bcb652ff9e6a2f"
+      "bytes": 422516,
+      "sha256": "0276bb0547d456a254a27d023b102efb6c5644b6dc6e50f70c4dad3406fdc364"
     },
     {
       "path": "FILE_MANIFEST.json",
