@@ -12,6 +12,24 @@ Native Android app (Kotlin, Jetpack Compose) for the pilot: package `dev.omni.pi
 3. Gate: `bash scripts/android-gate.sh` (unit tests, lint, debug APK; it writes `local.properties` and reads the publishable key from `supabase status`).
 4. Install: from `apps/android` run `./gradlew installDebug`.
 
+## Run on a phone
+
+`bash scripts/android-device.sh` puts the debug app on a connected phone (or a running emulator), against this PC's local stack.
+- It sets up the Landmark branch with a synthetic manager, 050-970-0001, through branch-setup.
+- It builds and installs "GymBro (dev)" pointed at `127.0.0.1`, then forwards the phone's ports 8790 (the API) and 54321 (Supabase) to the PC with `adb reverse`.
+- It then runs the API with `VERIFY_MODE=dev` until Ctrl+C.
+
+The API port is not the emulator's usual 8787, because `wrangler dev` takes 8787 by default. Set `OMNI_DEVICE_API_PORT` to use another port. The script refuses a port another program holds on `127.0.0.1` or `::1`.
+
+Before the first run:
+1. Start the local stack: `pnpm db:start`.
+2. On the phone, turn on USB debugging. On a Samsung: Settings > About phone > Software information, tap Build number 7 times, then Settings > Developer options > USB debugging.
+3. Connect the cable and accept the prompt.
+
+To use the app, create an account with any email and password, then enter the phone 050-970-0001 and the code 123456. Nothing is sent, and no 1Password value is used.
+
+`adb` drops the port forwarding when the phone reconnects: run the script again. With several devices connected, set `ANDROID_SERIAL`. A phone away from this PC needs a staging build, which waits for WhatsApp codes on staging (Meta Step 2).
+
 Build-time values are environment variables read by `app/build.gradle.kts` into `BuildConfig`:
 `OMNI_API_URL`, `OMNI_SUPABASE_URL`, `OMNI_SUPABASE_PUBLISHABLE_KEY`, `OMNI_PILOT_BRANCH_ID`, `OMNI_GOOGLE_WEB_CLIENT_ID`, `OMNI_FIREBASE_API_KEY`, `OMNI_FIREBASE_APP_ID`, `OMNI_FIREBASE_PROJECT_ID`, `OMNI_FIREBASE_SENDER_ID`, `OMNI_GOOGLE_MAPS_API_KEY` (the `password` field of `op://Projects/Google Maps API Key`, through `op run`; without it the location editor offers no map).
 The debug build defaults the two URLs to the emulator host (`10.0.2.2`); release defaults them to empty. Both need the publishable key and `OMNI_PILOT_BRANCH_ID` (the branch the staff and members belong to); without the branch id every signed-in account lands on the pending screen.

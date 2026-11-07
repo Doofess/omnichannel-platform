@@ -2878,3 +2878,40 @@ The full gates run in CI.
 **Next action:** merge PR #93. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
 
 **Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR #93 with auto-merge.
+
+## 2026-11-07 — Claude — Android test app on a real phone, one command
+
+**Changed files:** `scripts/android-device.sh` (new), `scripts/android/device-setup.mts` (new), `apps/android/README.md`, `docs/STATUS.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** none new. The user asked for an easy way to test the app on a Samsung phone by APK. They chose "Local now, staging later": a local test build over USB now, and a staging build once staging can send WhatsApp codes (Meta Step 2). Until then a phone cannot pass the phone step on staging: staging stays `VERIFY_MODE=disabled`, and `VERIFY_MODE=dev` is refused on Vercel.
+
+**What the script does:** `bash scripts/android-device.sh`, with the local stack running and one phone (or emulator) authorised over adb:
+- `scripts/android/device-setup.mts` sets the API login role's local-only password, the one the DB tests use. It then runs branch-setup against the local database: Gold's Gym, Gold's Gym Landmark, and a synthetic manager with the phone +972509700001, which no test uses.
+- It builds and installs the debug app with `OMNI_API_URL=http://127.0.0.1:8790` and the local Supabase URL and key.
+- It forwards ports 8790 and 54321 with `adb reverse`, then runs the API with `VERIFY_MODE=dev` and fresh random keys until Ctrl+C.
+- No 1Password value is read and nothing is sent.
+
+The API port is 8790, not 8787: a `wrangler dev` (the bookandry site) held `127.0.0.1:8787`, while the API still started on the IPv6 side. The phone's forwarded port then reached the site, and the app showed "no internet connection". The script now checks that the port is free on both `127.0.0.1` and `::1` before anything else. `OMNI_DEVICE_API_PORT` picks another port.
+
+**Verification** (on the emulator `omni_pixel`, through the same `adb reverse` path a phone uses):
+- With `OMNI_DEVICE_API_PORT=8787` (held by wrangler): "Port 8787 is already in use on this PC…", exit 2.
+- The full run printed eight `keep` lines, the APK path and "api listening on http://localhost:8790".
+- In the app:
+  - signed up with a synthetic email;
+  - phone 050-970-0001: "we sent a code" (nothing is sent in dev mode);
+  - code 123456, then the form of address;
+  - the manager Home: Requests, Sales, Staff, and the five tabs.
+- The local staff row is now `active`, linked to the account, with roles `["manager"]`.
+
+The first trials found three problems, all fixed before this commit:
+- Top-level await in a `.ts` file: the repo root is CommonJS, so the file is now `.mts`.
+- The port clash above.
+- A first synthetic phone, +972500000001, is a fixture phone that a leftover local test account had verified, so the manager row linked to that account. I deleted that local row only, then changed the phone.
+
+**Open questions / follow-ups:**
+- A staging build to use away from the PC, after Meta Step 2.
+- On phones, Google sign-in and push stay off until the Android OAuth client (LAUNCH_READINESS O19) and Firebase (O15) exist; email and password work.
+
+**Next action:** merge this PR. Then the user connects the Samsung by USB, with USB debugging on, and runs the script, or asks Claude to.
+
+**Commit or PR / uncommitted work:** `feat/android-phone-testing`, PR with auto-merge.
