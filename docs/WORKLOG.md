@@ -2948,3 +2948,17 @@ The first trials found three problems, all fixed before this commit:
 **Next action:** merge this PR. Then the user connects the Samsung by USB, runs `bash scripts/android-device.sh`, creates an account in the app and verifies 050-970-0001 with the code 123456.
 
 **Commit or PR / uncommitted work:** `fix/dev-port-guard`, PR with auto-merge.
+
+## 2026-11-07 - Claude - idea pipeline decisions D370-D382 recorded
+
+**Changed files:** `docs/DECISIONS.md` (new rows D370-D382), `AGENTS.md`, `CLAUDE.md`, `docs/pilot/README.md`, `docs/PERMISSIONS.md`, `docs/pilot/AUTHENTICATION.md`, `docs/AUTH_AND_PILOT.md`, `docs/pilot/LAUNCH_READINESS.md` (A5, A6, G6, O11, O19, new O26, priority list), `docs/FRONTEND_PLAN.md`, `docs/STAFF_MEMBER_FLOWS.md`, `docs/STATUS.md`, this file and `FILE_MANIFEST.json`. `docs/DECISIONS.md` (rows D370-D382 included), `docs/history/` and `docs/superpowers/plans/` were not touched. Docs only; nothing built.
+
+**Decision source:** explicit user answers on 2026-11-07 through an AskUserQuestion walkthrough of the owner's OneDrive idea list, with the research workflow wf_a3432a64-0f2. This change adds no rules beyond rows D370-D382: it points the summaries at them (company theme D370-D371, name, logo, UI/UX bundle and Gold's logo permission D372-D375, code-only sign-in D376-D379, role-based visibility, dense view and tours D380-D382). AUTHENTICATION.md and AUTH_AND_PILOT.md only got a dated note; their removed-method sections stay as historical until the sign-in plan rewrites them.
+
+**Verification:** a byte-preserving Python script made every edit and asserted each replaced text was found exactly once. Line endings were compared per file before and after (LF and CRLF counts): only the added lines changed the counts, and the one mixed file (`docs/STAFF_MEMBER_FLOWS.md`) kept its counts. The SHA-256 of `docs/DECISIONS.md` is unchanged. `node scripts/update-manifest.mjs` ran after `git add`. No product tests apply.
+
+**Open questions:** area and chain managers' tour rights and how long guest data is kept (D382); the trademark search for the final name (D372); the Claude Code setup for UI/UX work in claude-setup (D374). Left for the sign-in plan: where the form-of-address question goes now that there is no sign-up form (D149, D152), and the many other sign-in details in older docs (SMS_AND_SIGNIN_RESEARCH.md, WHATSAPP_SETUP.md, SCREEN_JOURNEYS.md), which still describe the removed methods.
+
+**Next action:** review and merge the docs PR; then the UI/UX setup in claude-setup (D374) and a sign-in plan for D376-D379.
+
+**Commit or PR / uncommitted work:** committed on branch `docs/idea-pipeline-decisions`; PR to follow.

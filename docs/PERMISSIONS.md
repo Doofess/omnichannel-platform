@@ -1,12 +1,12 @@
 # Permissions
 
-> Current pilot authority: D090–D142 for the booking rules below. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
+> Current pilot authority: D090–D142 for the booking rules below; D380 (role-based appointment visibility, 2026-11-07) narrows the viewing row. Use [pilot scope](pilot/README.md), [authentication](pilot/AUTHENTICATION.md), and [audit](pilot/END_TO_END_AUDIT.md). The current matrix below supersedes older staff-only trainer-session rules (D044). Every grant remains tenant/branch/ownership/field scoped.
 
 ## Pilot role capability matrix
 
 | Capability | Member | Trainer | Consultant | Receptionist | Manager |
 |---|---|---|---|---|---|
-| View appointments | Own existing/history, including inactive | Current trainees; after reassignment only own retained sessions/history, no package details (D133) | Authorized scope; detailed read fields still to specify | Authorized scope; detailed read fields still to specify | Managed scope |
+| View appointments | Own existing/history, including inactive | Only appointments they give, not their trainees' sessions with other trainers or consultant meetings; after reassignment only own retained sessions/history, no package details (D133, D380) | Own, plus all consultants' and trainers' in the branch with full details (D380) | All consultant meetings (D260, D380); own and all receptionists' tours once tours exist after the first pilot (D382) | Managed scope; the manager family sees everything (D380, D288) |
 | Book trainer session | Own assigned trainer; unexpired credit, published/open period and trainer-set 6–36 h notice (D101–D102/D114–D115) | Own trainees (D103) | For member (D103) | No (D103) | Yes (D103); the zero-credit override was removed by D303 |
 | Move/delete trainer session | No (D104) | Before start has passed only (D141); own sessions; confirmed published-slot hand-off (D136); default-yes audited delete credit choice (D105) | No move/delete grant in D103 | No (D103) | Yes within scope; audited default-yes cancel credit choice (D131) |
 | Move/cancel after appointment start has passed (D141) | No | No | No | No | Managed scope only; audited correction |
@@ -92,7 +92,7 @@ Earlier scope included mobile-displayed entry QR and gym promotions; both are la
 
 ## Broader classes and notifications — outside first-pilot class scope
 
-Later scope defers gate/content work and includes class enrollment plus phone notifications. Pilot admission uses staff-pre-registered verified phones after Google/email-password signup, Apple later (D091–D095); magic links are dropped. Optional passkeys and manual activity status are covered in pilot/AUTHENTICATION.md. Real membership-backed class rights are later. Authentication/approval never automatically grants staff powers, cross-tenant rights, class membership eligibility, or future entry rights. Existing member source and pilot class-eligibility rules remain to be clarified.
+Later scope defers gate/content work and includes class enrollment plus phone notifications. Pilot admission uses staff-pre-registered verified phones after phone-number-plus-WhatsApp-code sign-in (D376, which removed the Google, email-and-password and Apple sign-in of D091). Optional passkeys and manual activity status are covered in pilot/AUTHENTICATION.md. Real membership-backed class rights are later. Authentication/approval never automatically grants staff powers, cross-tenant rights, class membership eligibility, or future entry rights. Existing member source and pilot class-eligibility rules remain to be clarified.
 
 Class session/roster editing, enrollment, notification recipients/device registration, pilot approval/revocation, and weekly changes require organization/branch/customer/capability enforcement. Bookable salesperson classification is not a reception/admin grant. Full contracts and policies remain in planning; no app behavior has been implemented.
 

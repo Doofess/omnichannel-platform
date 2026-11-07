@@ -30,8 +30,8 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 20341,
-      "sha256": "e9a65d744a0f4f8c187cf087919a21597859ebfa3091da39c043ff2ff5c85192"
+      "bytes": 22932,
+      "sha256": "b52ee56b2b797aadf738f6771a4695e7cd3dd5812ce4848b0e3fd7f0344b5d65"
     },
     {
       "path": "apps/api/build-vercel.mjs",
@@ -440,8 +440,8 @@
     },
     {
       "path": "CLAUDE.md",
-      "bytes": 6559,
-      "sha256": "092b13f9193b0e784b9b1500f2a89f2818206cd5e5b550ee790d9c2d369cb5b0"
+      "bytes": 1414,
+      "sha256": "c3fc6abdb5fd8e5856999312ac4949d4c4e3842afc375b525c9b6da36d69686a"
     },
     {
       "path": "deploy/worker/omni-worker.service",
@@ -470,8 +470,8 @@
     },
     {
       "path": "docs/AUTH_AND_PILOT.md",
-      "bytes": 4394,
-      "sha256": "513754943309457b179c948f9987cc942064f7835ff7a79b5bf9d4fbb1e90c90"
+      "bytes": 4871,
+      "sha256": "480c8a1cb886a77a265afe8223f664cd197ea98ea44ac068f1b90b72d8bf4e02"
     },
     {
       "path": "docs/BRANCH_INFORMATION.md",
@@ -505,8 +505,8 @@
     },
     {
       "path": "docs/DECISIONS.md",
-      "bytes": 219471,
-      "sha256": "0531b7d5020ebb0e3850bf27ee5fda6ee6b2d5d401f9a57922791938fe86ec50"
+      "bytes": 231628,
+      "sha256": "12c30d807a929c3fbca3e4d9a9e80bae008eb53b32d8c75212b23bd33b7269b7"
     },
     {
       "path": "docs/EMPLOYEE_SCHEDULING.md",
@@ -515,8 +515,8 @@
     },
     {
       "path": "docs/FRONTEND_PLAN.md",
-      "bytes": 61693,
-      "sha256": "df32c59ffaf0b6259bd42a48c99a26109ab40ee6af5e9d2f366ac17f9d243e9e"
+      "bytes": 63068,
+      "sha256": "5e0ba1baac4b8d83ce440f2825ef1d1c1723e65edd6866e304daf7c59561dbf5"
     },
     {
       "path": "docs/HISTORY_COVERAGE.md",
@@ -630,13 +630,13 @@
     },
     {
       "path": "docs/PERMISSIONS.md",
-      "bytes": 29837,
-      "sha256": "b86226b0a163a1b16e4703cd2271bd4142f0ec874889e008031c97b0bfbcaf78"
+      "bytes": 30177,
+      "sha256": "bd3f465277973e3bcb4bc7b4489f25198ec0e318b18fd826524feb43b358bdb8"
     },
     {
       "path": "docs/pilot/AUTHENTICATION.md",
-      "bytes": 17742,
-      "sha256": "2d96b0f8a4537879e1e183a6f51d2e418b839968f0545c41e51449f78d92880d"
+      "bytes": 18251,
+      "sha256": "720cee203498d7658905e377e2d164d56d4fb1184f660ce82b7b5f4ff3644023"
     },
     {
       "path": "docs/pilot/BENCHMARKS.md",
@@ -655,8 +655,8 @@
     },
     {
       "path": "docs/pilot/LAUNCH_READINESS.md",
-      "bytes": 69071,
-      "sha256": "63e5d9bb3f9c796903f69efdb836c4274e73c5c73b97b004b9d81866a20dcb97"
+      "bytes": 70059,
+      "sha256": "d10187943ad3e3cb31aae02b1577954435443d0f53ffa51d40864fe356a10170"
     },
     {
       "path": "docs/pilot/mockups/screen-journeys.html",
@@ -675,8 +675,8 @@
     },
     {
       "path": "docs/pilot/README.md",
-      "bytes": 28197,
-      "sha256": "bcb405264c601ca898738c92f7103551e3459835a22e4d8aa861d084a2822465"
+      "bytes": 29279,
+      "sha256": "34458a1467fe87be28f10c95267839649b23b3e64cf8ef59a2e1ce65bea852d6"
     },
     {
       "path": "docs/pilot/RESEARCH.md",
@@ -755,13 +755,13 @@
     },
     {
       "path": "docs/STAFF_MEMBER_FLOWS.md",
-      "bytes": 20025,
-      "sha256": "7ade3f098ba41c0ac023f3662d4219bdd339799b70d21d8dabbd6d59a568b886"
+      "bytes": 20219,
+      "sha256": "94b4fef4a8e5b959659a123c51acb3dbebd2e136df9947b0e98fe87c5caffc08"
     },
     {
       "path": "docs/STATUS.md",
-      "bytes": 64424,
-      "sha256": "3dea5bed7718ddaef8e99ed80bdbff45f4c11420983a3c52b5f3d8d05dab0c5b"
+      "bytes": 65026,
+      "sha256": "c6a27c2c02eb1a1ad04e0ae8e0bbb409e1a7bba6297aa88c697f28c494bc0b47"
     },
     {
       "path": "docs/superpowers/plans/2026-10-19-api-core-and-auth-context.md",
@@ -815,8 +815,8 @@
     },
     {
       "path": "docs/WORKLOG.md",
-      "bytes": 432284,
-      "sha256": "1cc1d81c221dbeaab6e1fe3deed86b6bb77a705110d150c3725fa64861679ce7"
+      "bytes": 434605,
+      "sha256": "d81032afaead2a86155c21a1a60ce55c55ded30924343865bb26263209b502a2"
     },
     {
       "path": "FILE_MANIFEST.json",

@@ -2,6 +2,8 @@
 
 Updated October 19, 2026, Asia/Jerusalem. **Pilot building is authorized under subsystem plans (D155–D156); cloud provisioning/purchasing remain unauthorized.** D091–D098 supersede the approved-email/magic-link pilot. Classes, gate entry, employee shifts and member hours display/broadcast UI remain deferred; manager booking-hours maintenance is pilot support (D150/D151); D106 provider booking availability is in pilot scope.
 
+> **Update 2026-11-07 (D376-D379):** sign-in is now phone number plus WhatsApp code only. Email/password, Google, Apple and Microsoft sign-in are removed (D376); phones stay signed in until 90 days without use (D377); desk approval signs in people without WhatsApp (D378); Windows uses a 4-digit PIN after one WhatsApp code per PC (D379). Sections below that describe the removed methods, or a code at every staff sign-in, are historical until the sign-in plan rewrites them.
+
 ## Confirmed user choices — D090–D098
 
 - Anyone may sign up using Google or email + password with verification and reset email; Apple follows once its SDK is set up. Magic-link login is dropped (D091).
