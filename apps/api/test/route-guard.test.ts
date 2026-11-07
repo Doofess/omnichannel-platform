@@ -29,6 +29,7 @@ describe('every /api/v1 route is authenticated unless it is on the public allowl
       { method: 'POST', path: '/api/v1/auth/desk-sign-in' },
       { method: 'POST', path: '/api/v1/auth/desk-sign-in/status' },
       { method: 'POST', path: '/api/v1/auth/desk-sign-in/withdraw' },
+      { method: 'POST', path: '/api/v1/auth/desktop/pin-sessions' },
     ]);
   });
 

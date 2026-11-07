@@ -110,6 +110,7 @@ describe('GET /me', () => {
       branches: [],
       capabilities: [],
       passkey_enrollment_available: false,
+      pin_set: false,
     });
   });
 

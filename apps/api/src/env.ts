@@ -48,6 +48,10 @@ const EnvSchema = z
     // the staging project may run `main` as VERCEL_ENV=production and must keep booting before the owner adds it.
     // Without it a key derived from REQUEST_DIGEST_KEY is used (ipKeyFrom).
     IP_KEY: z.string().min(32).optional(),
+    // Keys the digests of Windows PINs. Not required, for the same staging reason as IP_KEY; without it a key derived from
+    // REQUEST_DIGEST_KEY is used (pinPepperFrom). Setting it later makes every stored PIN fail, and those people unlock
+    // with the quick code, so the owner sets it before the first real member signs in.
+    PIN_PEPPER: z.string().min(32).optional(),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

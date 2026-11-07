@@ -95,6 +95,8 @@ export const PUBLIC_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'POST', path: '/api/v1/auth/desk-sign-in' },
   { method: 'POST', path: '/api/v1/auth/desk-sign-in/status' },
   { method: 'POST', path: '/api/v1/auth/desk-sign-in/withdraw' },
+  // Windows PIN sign-in: the device token and the PIN in the body are the credential.
+  { method: 'POST', path: '/api/v1/auth/desktop/pin-sessions' },
 ];
 
 function matchesPattern(pattern: string, path: string): boolean {

@@ -107,6 +107,20 @@ describe('STORAGE_MODE', () => {
   });
 });
 
+describe('PIN_PEPPER (Windows PIN)', () => {
+  it('PIN_PEPPER is optional and, when set, at least 32 characters', () => {
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake' }).PIN_PEPPER).toBeUndefined();
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', PIN_PEPPER: 'p'.repeat(32) }).PIN_PEPPER).toBe('p'.repeat(32));
+    let issues: { path: PropertyKey[] }[] = [];
+    try {
+      parseEnv({ ...BASE, VERIFY_MODE: 'fake', PIN_PEPPER: 'p'.repeat(31) });
+    } catch (err) {
+      issues = (err as { issues: { path: PropertyKey[] }[] }).issues;
+    }
+    expect(issues.map((i) => i.path)).toEqual([['PIN_PEPPER']]);
+  });
+});
+
 describe('IP_KEY (phone sign-in public limits)', () => {
   it('IP_KEY is optional and, when set, at least 32 characters', () => {
     expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake' }).IP_KEY).toBeUndefined();

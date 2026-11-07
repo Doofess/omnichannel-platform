@@ -1,0 +1,333 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type postgres from 'postgres';
+import { describe, expect, it } from 'vitest';
+import { asApiRaw, expectRule, owner } from './support/db.js';
+import {
+  seedAuthSession,
+  seedBranch,
+  seedBranchIn,
+  seedMemberActor,
+  seedStaffActor,
+  type Actor,
+  type Branch,
+} from './support/fixtures.js';
+
+// The Windows PIN (plan P1, Task 5): one four-digit PIN per person, held as an HMAC the API computes. The database
+// keeps the count of wrong tries and the lock, and registers the session a correct PIN mints.
+
+const sha = (s: string): Buffer => createHash('sha256').update(s).digest();
+const token = (): Buffer => sha(randomBytes(32).toString('base64url'));
+const digest32 = (): Buffer => randomBytes(32);
+const salt16 = (): Buffer => randomBytes(16);
+
+/** Runs `fn` as `app_api` with the account and session GUCs set (the routes that carry a session). */
+async function inCtx<T>(actor: Actor, fn: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+  return (await owner.begin(async (tx) => {
+    await tx`SET LOCAL ROLE app_api`;
+    await tx`select set_config('app.account_id', ${actor.accountId}, true)`;
+    await tx`select set_config('app.session_id', ${actor.sessionId}, true)`;
+    await tx`select set_config('app.acting_role', 'account', true)`;
+    return fn(tx);
+  })) as T;
+}
+
+const assure = (a: Actor) => inCtx(a, (tx) => tx`select app.mark_session_assured()`);
+const pinSet = (a: Actor, d: Buffer = digest32(), s: Buffer = salt16()) =>
+  inCtx(a, (tx) => tx`select app.desktop_pin_set(${d}, ${s})`);
+const pinIsSet = (a: Actor) => inCtx(a, async (tx) => (await tx`select app.desktop_pin_is_set() as s`)[0]?.['s'] as boolean);
+
+async function issueFor(a: Actor, install: string, digest: Buffer, session: string = a.sessionId) {
+  const rows = await asApiRaw(
+    (tx) => tx`select app.desktop_device_issue_for(${a.accountId}::uuid, ${session}::uuid, ${install}::uuid, ${digest},
+                                                   ${'90 days'}::interval) as expires_at`,
+  );
+  return rows[0]?.['expires_at'] as Date;
+}
+
+const attempt = (deviceDigest: Buffer) =>
+  asApiRaw((tx) => tx`select * from app.desktop_pin_attempt(${deviceDigest})`);
+
+const complete = (deviceDigest: Buffer, next: Buffer, session: string) =>
+  asApiRaw(
+    (tx) => tx`select * from app.desktop_pin_complete(${deviceDigest}, ${next}, ${session}::uuid, ${'90 days'}::interval)`,
+  );
+
+const pinRow = async (accountId: string) =>
+  (await owner`select * from app.desktop_pins where account_id = ${accountId}`)[0];
+
+/** A trainer with an assured session, a PIN and a device. */
+async function trainerWithPin() {
+  const b = await seedBranch();
+  const actor = await seedStaffActor(b, 'trainer');
+  await assure(actor);
+  const digest = digest32();
+  const salt = salt16();
+  await pinSet(actor, digest, salt);
+  const device = token();
+  const expiresAt = await issueFor(actor, randomUUID(), device);
+  return { b, actor, digest, salt, device, expiresAt };
+}
+
+describe('app.desktop_pin_set', () => {
+  it('desktop_pin_set needs a session assured in the last 10 minutes and a staff grant', async () => {
+    const b = await seedBranch();
+    const trainer = await seedStaffActor(b, 'trainer');
+    await expectRule(pinSet(trainer), 'DESKTOP_CODE_REQUIRED');
+    await owner`update app.session_access set assured_at = now() - interval '11 minutes' where id = ${trainer.sessionId}`;
+    await expectRule(pinSet(trainer), 'DESKTOP_CODE_REQUIRED');
+
+    const member = await seedMemberActor(b);
+    await assure(member);
+    await expectRule(pinSet(member), 'STAFF_GRANT_REQUIRED');
+
+    await assure(trainer);
+    const d = digest32();
+    const s = salt16();
+    await pinSet(trainer, d, s);
+    const row = await pinRow(trainer.accountId);
+    expect(Buffer.from(row?.['pin_digest'] as Buffer).equals(d)).toBe(true);
+    expect(Buffer.from(row?.['salt'] as Buffer).equals(s)).toBe(true);
+    expect(row?.['failed_count']).toBe(0);
+    expect(row?.['locked_at']).toBeNull();
+    expect(await pinIsSet(trainer)).toBe(true);
+  });
+
+  it('desktop_pin_is_set is false until a PIN is set', async () => {
+    const b = await seedBranch();
+    const trainer = await seedStaffActor(b, 'trainer');
+    expect(await pinIsSet(trainer)).toBe(false);
+  });
+
+  it('setting the PIN again replaces it and clears a lock', async () => {
+    const { actor } = await trainerWithPin();
+    await owner`update app.desktop_pins set failed_count = 5, locked_at = now() where account_id = ${actor.accountId}`;
+    const d = digest32();
+    await pinSet(actor, d, salt16());
+    const row = await pinRow(actor.accountId);
+    expect(row?.['failed_count']).toBe(0);
+    expect(row?.['locked_at']).toBeNull();
+    expect(Buffer.from(row?.['pin_digest'] as Buffer).equals(d)).toBe(true);
+  });
+
+  it('desktop_pin_set writes one desktop.pin_set audit row per branch the account holds a live grant in, with no digest', async () => {
+    const b = await seedBranch();
+    const trainer = await seedStaffActor(b, 'trainer');
+    const second: Branch = await seedBranchIn(b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${second.orgId}, ${second.branchId}, ${trainer.staffId as string}, 'trainer', true, false)`;
+    // A revoked grant in a third branch writes nothing.
+    const third = await seedBranchIn(b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write, revoked_at)
+      values (${third.orgId}, ${third.branchId}, ${trainer.staffId as string}, 'trainer', true, false, now())`;
+    await assure(trainer);
+    await pinSet(trainer);
+    const rows = await owner`
+      select branch_id, actor_role, actor_user_id, after_redacted from app.audit_log
+       where subject_id = ${trainer.accountId} and action = 'desktop.pin_set'`;
+    expect(rows.map((r) => r['branch_id'] as string).sort()).toEqual([b.branchId, second.branchId].sort());
+    for (const r of rows) {
+      expect(r['actor_role']).toBe('system');
+      expect(r['actor_user_id']).toBe(trainer.accountId);
+      const keys = Object.keys((r['after_redacted'] ?? {}) as object);
+      expect(keys).not.toContain('pin_digest');
+      expect(keys).not.toContain('salt');
+    }
+  });
+});
+
+describe('app.desktop_pin_attempt', () => {
+  it('each attempt reserves a try: attempts_left 4, 3, 2, 1, 0; the fifth sets locked_at; the next is DESKTOP_CODE_REQUIRED on another of the person\'s devices', async () => {
+    const { actor, digest, device } = await trainerWithPin();
+    const other = token();
+    await issueFor(actor, randomUUID(), other);
+    const lefts: number[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const rows = await attempt(device);
+      expect(Buffer.from(rows[0]?.['pin_digest'] as Buffer).equals(digest)).toBe(true);
+      expect((rows[0]?.['salt'] as Buffer).length).toBe(16);
+      expect(rows[0]?.['account_id']).toBe(actor.accountId);
+      lefts.push(Number(rows[0]?.['attempts_left']));
+    }
+    expect(lefts).toEqual([4, 3, 2, 1, 0]);
+    const row = await pinRow(actor.accountId);
+    expect(row?.['failed_count']).toBe(5);
+    expect(row?.['locked_at']).not.toBeNull();
+    await expectRule(attempt(other), 'DESKTOP_CODE_REQUIRED');
+    await expectRule(attempt(device), 'DESKTOP_CODE_REQUIRED');
+  });
+
+  it('an attempt without a PIN is PIN_NOT_SET; a device past expires_at is DESKTOP_DEVICE_UNKNOWN', async () => {
+    const b = await seedBranch();
+    const actor = await seedStaffActor(b, 'trainer');
+    await assure(actor);
+    const device = token();
+    await issueFor(actor, randomUUID(), device);
+    await expectRule(attempt(device), 'PIN_NOT_SET');
+    await expectRule(attempt(token()), 'DESKTOP_DEVICE_UNKNOWN');
+
+    await pinSet(actor);
+    await owner`update app.desktop_devices set expires_at = now() - interval '1 second', created_at = now() - interval '2 days'
+                 where account_id = ${actor.accountId}`;
+    await expectRule(attempt(device), 'DESKTOP_DEVICE_UNKNOWN');
+  });
+
+  it('the fifth wrong attempt writes one desktop.pin_locked audit row per granted branch', async () => {
+    const { b, actor, device } = await trainerWithPin();
+    const second = await seedBranchIn(b.orgId);
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${second.orgId}, ${second.branchId}, ${actor.staffId as string}, 'trainer', true, false)`;
+    const locked = () =>
+      owner`select branch_id, actor_role, actor_user_id, after_redacted from app.audit_log
+             where subject_id = ${actor.accountId} and action = 'desktop.pin_locked'`;
+    for (let i = 0; i < 4; i += 1) await attempt(device);
+    expect(await locked()).toHaveLength(0);
+    await attempt(device);
+    const rows = await locked();
+    expect(rows.map((r) => r['branch_id'] as string).sort()).toEqual([b.branchId, second.branchId].sort());
+    for (const r of rows) {
+      expect(r['actor_role']).toBe('system');
+      expect(r['actor_user_id']).toBeNull();
+      const keys = Object.keys((r['after_redacted'] ?? {}) as object);
+      expect(keys).not.toContain('pin_digest');
+      expect(keys).not.toContain('salt');
+    }
+  });
+});
+
+describe('app.desktop_pin_complete', () => {
+  it('complete resets the count, rotates the token, slides the device 90 days and registers the session with proof pin and no assured_at', async () => {
+    const { actor, device } = await trainerWithPin();
+    await attempt(device);
+    await attempt(device);
+    const next = token();
+    const session = await seedAuthSession(actor.accountId);
+    const rows = await complete(device, next, session);
+    expect(rows[0]?.['account_id']).toBe(actor.accountId);
+    const expires = rows[0]?.['expires_at'] as Date;
+    expect(Math.abs(expires.getTime() - (Date.now() + 90 * 24 * 3600 * 1000))).toBeLessThan(60_000);
+
+    const pin = await pinRow(actor.accountId);
+    expect(pin?.['failed_count']).toBe(0);
+    expect(pin?.['locked_at']).toBeNull();
+
+    // The old token is dead and the new one is the device.
+    const found = (d: Buffer) => asApiRaw((tx) => tx`select * from app.desktop_device_find(${d})`);
+    expect(await found(device)).toHaveLength(0);
+    expect(await found(next)).toHaveLength(1);
+
+    const [s] = await owner`select proof, assured_at, expires_at from app.session_access where id = ${session}`;
+    expect(s?.['proof']).toBe('pin');
+    expect(s?.['assured_at']).toBeNull();
+  });
+
+  it('complete refuses an unknown device and a session that is not the account\'s', async () => {
+    const { device, actor } = await trainerWithPin();
+    await expectRule(complete(token(), token(), await seedAuthSession(actor.accountId)), 'DESKTOP_DEVICE_UNKNOWN');
+    const stranger = await seedAuthSession((await seedStaffActor(await seedBranch(), 'trainer')).accountId);
+    await expectRule(complete(device, token(), stranger), 'SESSION_REVOKED');
+  });
+});
+
+describe('app.desktop_pin_unlock', () => {
+  /** A desktop_quick challenge for the device, verified through the existing quick functions. */
+  async function verifiedQuick(device: Buffer, next: Buffer): Promise<string> {
+    const id = randomUUID();
+    await asApiRaw(
+      (tx) => tx`select * from app.desktop_quick_start(${device}, ${sha('c')}, ${'5 minutes'}::interval, ${'0 seconds'}::interval,
+                                                       5, 10, ${id}::uuid)`,
+    );
+    await asApiRaw((tx) => tx`select * from app.desktop_quick_attempt(${id}::uuid, ${device}, 10)`);
+    await asApiRaw(
+      (tx) => tx`select * from app.desktop_quick_complete(${id}::uuid, ${device}, ${next}, ${'90 days'}::interval)`,
+    );
+    return id;
+  }
+  // A touch trigger keeps updated_at current; the replica role skips it.
+  const backdate = (id: string, age: string) =>
+    owner.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update app.phone_challenges set updated_at = now() - ${age}::interval where id = ${id}`;
+    });
+  const unlock = (id: string) => asApiRaw((tx) => tx`select app.desktop_pin_unlock(${id}::uuid)`);
+
+  it('desktop_pin_unlock clears the lock only for a desktop_quick challenge verified in the last 5 minutes', async () => {
+    const { actor, device } = await trainerWithPin();
+    for (let i = 0; i < 5; i += 1) await attempt(device);
+    expect((await pinRow(actor.accountId))?.['locked_at']).not.toBeNull();
+
+    // An unknown challenge, and an open one, do nothing.
+    await expectRule(unlock(randomUUID()), 'CHALLENGE_INVALID');
+    const open = randomUUID();
+    await asApiRaw(
+      (tx) => tx`select * from app.desktop_quick_start(${device}, ${sha('c')}, ${'5 minutes'}::interval, ${'0 seconds'}::interval,
+                                                       5, 10, ${open}::uuid)`,
+    );
+    await expectRule(unlock(open), 'CHALLENGE_INVALID');
+    expect((await pinRow(actor.accountId))?.['locked_at']).not.toBeNull();
+
+    // A verified one older than five minutes does nothing; a fresh one clears the lock and the count.
+    const next = token();
+    const verified = await verifiedQuick(device, next);
+    await backdate(verified, '6 minutes');
+    await expectRule(unlock(verified), 'CHALLENGE_INVALID');
+    await backdate(verified, '4 minutes');
+    await unlock(verified);
+    const row = await pinRow(actor.accountId);
+    expect(row?.['locked_at']).toBeNull();
+    expect(row?.['failed_count']).toBe(0);
+  });
+
+  it('unlock does not touch the PIN of another account', async () => {
+    const one = await trainerWithPin();
+    const two = await trainerWithPin();
+    await owner`update app.desktop_pins set failed_count = 5, locked_at = now() where account_id = ${two.actor.accountId}`;
+    await unlock(await verifiedQuick(one.device, token()));
+    expect((await pinRow(two.actor.accountId))?.['locked_at']).not.toBeNull();
+  });
+});
+
+describe('app.desktop_device_issue_for', () => {
+  it('desktop_device_issue_for issues a device for an assured staff session and replaces the live row for the same install with reason replaced', async () => {
+    const b = await seedBranch();
+    const actor = await seedStaffActor(b, 'trainer');
+    const install = randomUUID();
+    await expectRule(issueFor(actor, install, token()), 'DESKTOP_CODE_REQUIRED');
+    await assure(actor);
+    const first = token();
+    const expires = await issueFor(actor, install, first);
+    expect(Math.abs(expires.getTime() - (Date.now() + 90 * 24 * 3600 * 1000))).toBeLessThan(60_000);
+    const second = token();
+    await issueFor(actor, install, second);
+    const rows = await owner`
+      select token_digest, revoked_reason from app.desktop_devices where account_id = ${actor.accountId} order by created_at`;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.['revoked_reason']).toBe('replaced');
+    expect(rows[1]?.['revoked_reason']).toBeNull();
+    const [acc] = await owner`select security_epoch::text as e from app.app_accounts where id = ${actor.accountId}`;
+    const [dev] = await owner`select security_epoch::text as e from app.desktop_devices where token_digest = ${second}`;
+    expect(dev?.['e']).toBe(acc?.['e']);
+  });
+
+  it('issue_for refuses a member, a session of another account, a revoked session and a stale assurance', async () => {
+    const b = await seedBranch();
+    const member = await seedMemberActor(b);
+    await assure(member);
+    await expectRule(issueFor(member, randomUUID(), token()), 'STAFF_GRANT_REQUIRED');
+
+    const trainer = await seedStaffActor(b, 'trainer');
+    await assure(trainer);
+    const other = await seedStaffActor(b, 'trainer');
+    await assure(other);
+    await expectRule(issueFor(trainer, randomUUID(), token(), other.sessionId), 'DESKTOP_CODE_REQUIRED');
+
+    await owner`update app.session_access set assured_at = now() - interval '11 minutes' where id = ${trainer.sessionId}`;
+    await expectRule(issueFor(trainer, randomUUID(), token()), 'DESKTOP_CODE_REQUIRED');
+
+    await assure(trainer);
+    await owner`update app.session_access set state = 'revoked' where id = ${trainer.sessionId}`;
+    await expectRule(issueFor(trainer, randomUUID(), token()), 'DESKTOP_CODE_REQUIRED');
+  });
+});

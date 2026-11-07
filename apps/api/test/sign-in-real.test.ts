@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { decodeJwt } from 'jose';
 import { afterAll, describe, expect, it } from 'vitest';
 import { owner } from '../../../tests/integration/db/support/db.js';
-import { randomPhone, registerPhone, seedBranch, seedMember, seedStaffActor } from '../../../tests/integration/db/support/fixtures.js';
+import { randomPhone, registerPhone, seedBranch, seedMember, seedStaff, seedStaffActor } from '../../../tests/integration/db/support/fixtures.js';
 import { supabaseSessionMinter } from '../src/auth/session-minter.js';
 import { SUPABASE_URL, testApp, tokenFor } from './support/harness.js';
 
@@ -88,6 +88,59 @@ describe.skipIf(SECRET_KEY === undefined)('phone sign-in against local Auth', ()
         await admin.auth.admin.deleteUser(accountId);
       }
     }
+  });
+
+  it('a Windows code sign-in, PUT /auth/desktop/pin, then a PIN sign-in mints a session the API resolves', async () => {
+    const b = await seedBranch();
+    // A staff row with a phone and no account yet: the sign-in makes the Auth user and the account and links them. The
+    // account and its Auth user stay (synthetic data on the local stack).
+    const phone = randomPhone();
+    const staffId = await seedStaff(b.orgId, phone);
+    await owner`update app.staff_members set state = 'invited' where id = ${staffId}`;
+    await owner`
+      insert into app.staff_role_grants (organization_id, branch_id, staff_id, role, can_read, can_write)
+      values (${b.orgId}, ${b.branchId}, ${staffId}, 'trainer', true, false)`;
+    const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+      t.app.request(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+
+    const install = randomUUID();
+    const issued = await post(
+      '/api/v1/auth/sign-in/codes',
+      { phone_e164: phone, install_id: install, locale: 'he', client: 'windows' },
+      { 'idempotency-key': randomBytes(16).toString('hex') },
+    );
+    expect(issued.status).toBe(201);
+    const id = ((await issued.json()) as { data: { challenge_id: string } }).data.challenge_id;
+    const signed = await post(`/api/v1/auth/sign-in/codes/${id}/verify`, { code: '123456', install_id: install });
+    expect(signed.status, await signed.clone().text()).toBe(200);
+    const first = ((await signed.json()) as {
+      data: { account_id: string; session: { access_token: string }; device: { device_token: string } };
+    }).data;
+    const accountId = first.account_id;
+
+    const put = await t.app.request('/api/v1/auth/desktop/pin', {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${first.session.access_token}`,
+        'idempotency-key': randomBytes(16).toString('hex'),
+      },
+      body: JSON.stringify({ pin: '2580' }),
+    });
+    expect(put.status).toBe(204);
+
+    const pin = await post('/api/v1/auth/desktop/pin-sessions', { device_token: first.device.device_token, pin: '2580' });
+    expect(pin.status, await pin.clone().text()).toBe(200);
+    const out = ((await pin.json()) as { data: { access_token: string } }).data;
+    const me = await t.app.request('/api/v1/me', { headers: { authorization: `Bearer ${out.access_token}` } });
+    expect(me.status).toBe(200);
+    const meData = ((await me.json()) as { data: Record<string, unknown> }).data;
+    expect(meData['account_id']).toBe(accountId);
+    expect(meData['pin_set']).toBe(true);
+    const [proof] = await owner`
+      select proof, assured_at from app.session_access where account_id = ${accountId}::uuid order by signed_in_at desc limit 1`;
+    expect(proof!['proof']).toBe('pin');
+    expect(proof!['assured_at']).toBeNull();
   });
 
   it('a desk sign-in against local Auth mints a session the API resolves', async () => {

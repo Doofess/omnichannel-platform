@@ -125,8 +125,8 @@ describe('full sign-in: WhatsApp code, then a device token', () => {
     const data = (await json(issued)).data as { device_token: string; expires_at: string };
     expect(data.device_token).toMatch(TOKEN_SHAPE);
     const days = (new Date(data.expires_at).getTime() - Date.now()) / 86_400_000;
-    expect(days).toBeGreaterThan(29.9);
-    expect(days).toBeLessThan(30.1);
+    expect(days).toBeGreaterThan(89.9);
+    expect(days).toBeLessThan(90.1);
   });
 
   it('a wrong code is CHALLENGE_INVALID and gives no device; another account cannot use the challenge', async () => {

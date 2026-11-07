@@ -11,6 +11,7 @@ import { clientIp, ipDigest, ipKeyFrom } from '../http/client-ip.js';
 import { mapPgError, RetryableError } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 import { KEY as IDEMPOTENCY_KEY } from '../ops/idempotency.js';
+import { issueDeviceInTx, newDeviceToken } from '../desktop/devices.js';
 import { codeDigest, codeMatches, unguessable } from '../verification/codes.js';
 import {
   CHALLENGE_TTL_MS,
@@ -133,8 +134,8 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
 
     // 1. Count the attempt in a transaction that commits whatever the code turns out to be.
     const attempt = await withPublicWrite(deps.db, async (tx) => {
-      const rows = await tx.execute<{ code_digest: Buffer | null; phone_e164: string; wait_seconds: number }>(sql`
-        select code_digest, phone_e164, wait_seconds
+      const rows = await tx.execute<{ code_digest: Buffer | null; phone_e164: string; client: string; wait_seconds: number }>(sql`
+        select code_digest, phone_e164, client, wait_seconds
           from app.sign_in_code_attempt(${id}::uuid, ${install}::uuid, ${MAX_FAILED_CHECKS_PER_DAY}::int)`);
       return rows[0];
     });
@@ -164,10 +165,18 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
 
     // 4. The session. A mint failure leaves the challenge open, so the person retries with the same code; a failed
     // registration revokes the session just minted, and the challenge is spent in the same transaction as the session.
+    // A Windows sign-in also remembers the PC: the device is issued in the same transaction, so either both exist or neither.
+    const device = attempt.client === 'windows' ? { token: newDeviceToken(), expiresAt: '' } : null;
     const minted = await mintAndRegister(deps, accountId, async (tx, sessionId) => {
       await tx.execute(sql`select app.sign_in_complete(${id}::uuid, ${accountId}::uuid, ${sessionId}::uuid)`);
+      if (device !== null) device.expiresAt = await issueDeviceInTx(tx, accountId, sessionId, install, device.token);
     });
-    return ok(c, { session: toSessionTokens(minted, (deps.now?.() ?? new Date()).getTime()), account_id: accountId });
+    const out: Record<string, unknown> = {
+      session: toSessionTokens(minted, (deps.now?.() ?? new Date()).getTime()),
+      account_id: accountId,
+    };
+    if (device !== null) out['device'] = { device_token: device.token, expires_at: device.expiresAt };
+    return ok(c, out);
   });
 
   return routes;

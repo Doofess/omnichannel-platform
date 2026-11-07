@@ -8558,6 +8558,9 @@
           },
           "passkey_enrollment_available": {
             "type": "boolean"
+          },
+          "pin_set": {
+            "type": "boolean"
           }
         },
         "required": [

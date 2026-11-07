@@ -71,6 +71,8 @@ export const Me = z.object({
   branches: z.array(MeBranch),
   capabilities: z.array(z.string()),
   passkey_enrollment_available: z.boolean(),
+  /** Whether a Windows PIN is set for the account. Absent (an older server) reads as not set. */
+  pin_set: z.boolean().optional(),
 });
 export type Me = z.output<typeof Me>;
 

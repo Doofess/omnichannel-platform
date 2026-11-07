@@ -75,6 +75,7 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
       const account = rows[0];
       if (account === undefined) throw new DomainError('NOT_FOUND');
       const branches = await tx.execute<{ r: unknown[] }>(sql`select app.me_branches() as r`);
+      const pin = await tx.execute<{ pin_set: boolean }>(sql`select app.desktop_pin_is_set() as pin_set`);
       // A recovery-locked account may read /me, but app.desk_request_mine() needs a fully live session.
       const desk =
         account.access_state === 'enabled'
@@ -94,6 +95,7 @@ export function accountRoutes(deps: Pick<AppDeps, 'db'>): Hono<AppEnv> {
         })),
         capabilities: [],
         passkey_enrollment_available: false,
+        pin_set: pin[0]?.pin_set === true,
       };
       if (account.form_of_address !== null) out['form_of_address'] = account.form_of_address;
       return out;

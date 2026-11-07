@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import type { AppDeps, AppEnv } from '../app.js';
 import { findOrCreateAccount, mintAndRegister, toSessionTokens } from '../auth/sign-in-flow.js';
 import { withPublic, withPublicWrite } from '../db/client.js';
+import { issueDeviceInTx, newDeviceToken } from '../desktop/devices.js';
 import { jsonObject, parseBody, stringField } from '../http/body.js';
 import { clientIp, ipDigest, ipKeyFrom, keyDigest } from '../http/client-ip.js';
 import { mapPgError } from '../http/problem.js';
@@ -72,8 +73,8 @@ export function deskSignInRoutes(deps: AppDeps): Hono<AppEnv> {
 
     const readState = async () => {
       const rows = await withPublic(deps.db, (tx) =>
-        tx.execute<{ state: string; phone_e164: string | null }>(sql`
-          select state, phone_e164 from app.desk_sign_in_status(${digest}::bytea)`),
+        tx.execute<{ state: string; phone_e164: string | null; client: string | null }>(sql`
+          select state, phone_e164, client from app.desk_sign_in_status(${digest}::bytea)`),
       );
       const row = rows[0];
       if (row === undefined) throw new DomainError('TEMPORARILY_UNAVAILABLE');
@@ -106,21 +107,33 @@ export function deskSignInRoutes(deps: AppDeps): Hono<AppEnv> {
       throw err;
     }
 
+    // A Windows claim also remembers the PC, for the install that opened the request, in the same transaction.
+    const device = current.client === 'windows' ? { token: newDeviceToken(), expiresAt: '' } : null;
     let minted;
     try {
       minted = await mintAndRegister(deps, accountId, async (tx, sessionId) => {
         await tx.execute(sql`select app.desk_sign_in_complete(${digest}::bytea, ${accountId}::uuid, ${sessionId}::uuid)`);
+        if (device !== null) {
+          const rows = await tx.execute<{ install_id: string | null }>(
+            sql`select app.desk_sign_in_install(${digest}::bytea) as install_id`,
+          );
+          const install = rows[0]?.install_id;
+          if (install == null) throw new DomainError('DESK_REQUEST_CLOSED');
+          device.expiresAt = await issueDeviceInTx(tx, accountId, sessionId, install, device.token);
+        }
       });
     } catch (err) {
       // mintAndRegister has revoked the session it just minted before the error comes out.
       if (codeOf(err) === 'DESK_REQUEST_CLOSED') return closed();
       throw err;
     }
-    return ok(c, {
+    const out: Record<string, unknown> = {
       state: 'approved',
       session: toSessionTokens(minted, (deps.now?.() ?? new Date()).getTime()),
       account_id: accountId,
-    });
+    };
+    if (device !== null) out['device'] = { device_token: device.token, expires_at: device.expiresAt };
+    return ok(c, out);
   });
 
   routes.post('/withdraw', async (c) => {
