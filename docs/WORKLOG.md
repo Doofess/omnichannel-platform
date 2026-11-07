@@ -2797,3 +2797,84 @@ Gates in the worktree:
 **Next action:** merge PR #92 when CI passes. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
 
 **Commit or PR / uncommitted work:** `feat/branch-setup`, PR #92 with auto-merge.
+
+## 2026-11-07 — Claude — branch setup: the review's deferred minors, one operator id
+
+**Changed files:** `packages/branch-setup/src/setup.ts`, `packages/branch-setup/src/cli.ts`, `packages/branch-setup/package.json` (`@omni/booking-domain` for the role order), `packages/branch-setup/.env.op`, `packages/member-import/.env.op`, `pnpm-lock.yaml`, `tests/integration/db/branch-setup.test.ts`, `tests/integration/db/branch-setup-cli.test.ts`, `docs/DECISIONS.md` (D369, Plan 40 ruling 8), `docs/INFRASTRUCTURE.md`, `docs/STATUS.md`, `docs/pilot/LAUNCH_READINESS.md`, `docs/DATABASE.md`, `docs/superpowers/plans/2026-11-07-branch-setup.md` (the "6 rows" slip), `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** D369 is the user's answer ("New shared item (Recommended)"): one operator id for branch-setup and the member importer. Plan 40 ruling 8 (Claude, not user-confirmed) covers how the other minors were fixed.
+
+**What happened:** the user asked for the six deferred minors from the final review of PR #92 (merged during this work).
+- **Version bump:** adding the manager grant to an existing staff row now bumps that row's version, as the API's role change does.
+- **Audit row:** written after the link, in the API's shape: roles in rank order, `staff_number` on create, the linked state. It now records the operator id.
+- **Uncompared parts:** the manager's name is now compared. An existing price list prints `keep price list (present, not compared with the defaults)`.
+- **Same confirm code:** the command prints `Target: <host>:<port>/<database> as <user>` before connecting. The env file says production gets its own.
+- **Plan text:** the plan's "leaves 6 rows" now reads 7.
+- **Missing assertions:** new tests cover a changed address, a changed name, the trainer row's `staff.roles` audit row, the linked audit state and the operator-id refusals.
+
+The 1Password item `omni-import-staging`, which was to hold the operator id, did not exist. I created the Projects item "GymBro - operator" with a generated UUID in `operator_id` (never printed; checked as a UUID). Both `.env.op` files reference it by item id.
+
+**Verification:** a staging `plan` with the new env printed `Target: aws-1-eu-central-1.pooler.supabase.com:5432/postgres as postgres.gjfthqplmcusedzpkcka`, then eight `keep` lines (the price list line in the new wording) and the dry-run sentence, so the operator reference resolves. Twelve new or changed cases in the two branch-setup test files failed first for the missing behaviour, then passed: 22/22. The changed-address test passed from the start: the profile was always compared, only untested. Gates:
+- `test:db`: "Test Files 68 passed (68)", "Tests 1301 passed (1301)";
+- `typecheck`: exit 0;
+- `test`: "Tests 1 failed | 774 passed (775)". The one failure is the known worktree-only `paths.test.ts > a_sibling_folder_with_the_same_prefix_is_outside`.
+
+**Open questions / follow-ups:** `omni-import-staging` still needs the importer's session-pooler URL (the user's action). The questions from PR #92 stand:
+- Is the manager phone ending in 83 the user's?
+- Should the archived duplicate "GymBro - WhatsApp" be deleted?
+
+**Next action:** merge this PR. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
+
+**Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR with auto-merge.
+
+## 2026-11-07 — Claude — branch setup: manager phone confirmed, duplicate 1Password item deleted
+
+**Changed files:** `packages/branch-setup/.env.op` (comment), `docs/INFRASTRUCTURE.md`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** none new. The user answered the two open questions from PR #92 with "yes and yes":
+- The manager phone ending in 83 (`WHATSAPP_TEST_TO`) is the user's own. D368's first manager on staging is therefore the user, as decided.
+- The archived duplicate "GymBro - WhatsApp" is to be deleted.
+
+**What happened:** I checked both items by id, printing only id, title and state:
+- `wqyr3ywvnl44hwp6rypit45rr4`: ARCHIVED, the one to delete;
+- `xk4rlizxynbrthvj6meuq7owgm`: ACTIVE, kept.
+
+`op item delete wqyr3ywvnl44hwp6rypit45rr4 --vault Projects` removed the archived one.
+
+**Verification:** `op read "op://Projects/GymBro - WhatsApp/WHATSAPP_TEST_TO"` now succeeds and equals the id reference's value (compared in the shell, not printed). So the title references in `apps/api/.env.op` reach the active item again. `packages/branch-setup/.env.op` keeps its id reference.
+
+**Open questions / follow-ups:** none from this step.
+
+**Next action:** merge PR #93. Then, after Meta's business verification: Meta Step 2, then `VERIFY_MODE=whatsapp` on staging, where the user's manager row becomes `active` on verifying the phone, then the #85 checks.
+
+**Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR #93 with auto-merge.
+
+## 2026-11-07 — Claude — branch setup: code review of PR #93, phone digits with no country code
+
+**Changed files:** `packages/branch-setup/src/phone.ts`, `packages/branch-setup/test/phone.test.ts`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** none new. The user ran `/code-review` on the branch. It gave nine findings, which I checked against the code:
+- Fixed: `normalisePhone` read any digits without a plus as an international number, so `547109495` (a local number that lost its zero) became `+547109495`, a manager who could never verify. Digits without a plus now need `972` (Meta's form) or a leading `0`; a foreign number needs its plus. This is the plan's rule: anything other than the three forms is refused.
+- Refuted: a `?host=` query parameter getting past the local-database check. postgres.js 3.4.9 takes the host from the URL's host (`src/index.js:438`); query parameters become startup parameters.
+- Minor, deferred:
+  - the dry run never fires deferred constraints, but none of the tables branch-setup writes has one today;
+  - a branch id that exists under another organization ends in a foreign-key error instead of a clean stop (nothing is written);
+  - the link step still runs after a `differs` line, as the app's own phone-verify path calls `app.link_staff_rows`;
+  - a disabled manager row ends with a `differs` line and exit 0;
+  - helpers repeat member-import's (there, `'::1'` never matches `URL.hostname`'s `[::1]`, so IPv6 loopback asks for `--confirm`);
+  - the hand-rolled flag parser takes a following flag as a value (it still refuses, with the usage text);
+  - `.env.op` reads `WHATSAPP_TEST_TO`, which a copied production env file must change.
+
+**Verification:**
+- The three new `phone.test.ts` cases failed first (for example "expected '+547109495' to be null"), then the package passed: "Tests 27 passed (27)".
+- `branch-setup.test.ts` and `branch-setup-cli.test.ts`: "Tests 22 passed (22)". `tsc -p packages/branch-setup/tsconfig.json`: exit 0.
+- The staging plan printed the target line, then eight `keep` lines with the manager as `+972•••••••83`.
+- The 1Password value is in Israeli mobile form (checked in the shell, not printed), so the staging row was never affected.
+
+The full gates run in CI.
+
+**Open questions / follow-ups:** the seven minors above.
+
+**Next action:** merge PR #93. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
+
+**Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR #93 with auto-merge.

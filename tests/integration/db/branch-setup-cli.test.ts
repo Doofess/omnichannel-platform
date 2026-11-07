@@ -15,12 +15,21 @@ async function run(argv: string[], env: Record<string, string | undefined>, spec
 }
 
 const PLAN = ['plan', '--manager-name', 'בדיקה'];
+const OPERATOR = randomUUID();
+const ENV = { SETUP_DATABASE_URL: DATABASE_URL, SETUP_MANAGER_PHONE: '972501234567', SETUP_OPERATOR_ID: OPERATOR };
+
+/** The line printed before connecting: where the run goes and as whom (neither is secret). */
+function target(user: string): string {
+  const u = new URL(DATABASE_URL);
+  return `Target: ${u.hostname}:${u.port || '5432'}/${u.pathname.slice(1) || 'postgres'} as ${user}`;
+}
 
 describe('branch-setup command', () => {
   it('plans against the local database without showing the phone', async () => {
     const spec = freshSpec();
-    const { code, lines } = await run(PLAN, { SETUP_DATABASE_URL: DATABASE_URL, SETUP_MANAGER_PHONE: '972501234567' }, spec);
+    const { code, lines } = await run(PLAN, ENV, spec);
     expect(code).toBe(0);
+    expect(lines[0]).toBe(target(new URL(DATABASE_URL).username));
     expect(lines.some((l) => l.startsWith('create '))).toBe(true);
     expect(lines).toContain('Dry run: nothing written. Run again with apply to write.');
     expect(lines.filter((l) => l.includes('501234567'))).toEqual([]);
@@ -29,24 +38,27 @@ describe('branch-setup command', () => {
   });
 
   it('refuses a non-local database without --confirm, before connecting', async () => {
-    const { code, lines } = await run(PLAN, {
-      SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres',
-      SETUP_MANAGER_PHONE: '972501234567',
-    });
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: 'postgresql://postgres@db.invalid:5432/postgres' });
     expect(code).toBe(2);
     expect(lines).toEqual(['Refused: add --confirm 58f26f81 for a non-local database.']);
   });
 
   it('refuses a value that is not a phone number', async () => {
-    const { code, lines } = await run(PLAN, { SETUP_DATABASE_URL: DATABASE_URL, SETUP_MANAGER_PHONE: 'abc' }, freshSpec());
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_MANAGER_PHONE: 'abc' }, freshSpec());
     expect(code).toBe(2);
     expect(lines).toEqual(['Refused: SETUP_MANAGER_PHONE is not a phone number.']);
   });
 
-  it('refuses a login that is not the database owner', async () => {
-    const { code, lines } = await run(PLAN, { SETUP_DATABASE_URL: IMPORT_URL, SETUP_MANAGER_PHONE: '972501234567' }, freshSpec());
+  it.each([undefined, '', 'operator', `${randomUUID()}x`])('refuses the operator id %j, before connecting', async (id) => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_OPERATOR_ID: id }, freshSpec());
     expect(code).toBe(2);
-    expect(lines).toEqual(['Refused: run as the database owner (postgres).']);
+    expect(lines).toEqual(['Refused: SETUP_OPERATOR_ID is not a UUID.']);
+  });
+
+  it('refuses a login that is not the database owner', async () => {
+    const { code, lines } = await run(PLAN, { ...ENV, SETUP_DATABASE_URL: IMPORT_URL }, freshSpec());
+    expect(code).toBe(2);
+    expect(lines).toEqual([target('app_operator'), 'Refused: run as the database owner (postgres).']);
   });
 
   it('puts SETUP_DATABASE_PASSWORD into the URL intact, whatever characters it has', async () => {
@@ -61,10 +73,11 @@ describe('branch-setup command', () => {
       url.password = '';
       const { code, lines } = await run(
         PLAN,
-        { SETUP_DATABASE_URL: url.toString(), SETUP_DATABASE_PASSWORD: password, SETUP_MANAGER_PHONE: '972501234567' },
+        { ...ENV, SETUP_DATABASE_URL: url.toString(), SETUP_DATABASE_PASSWORD: password },
         freshSpec(),
       );
-      expect(lines).toEqual(['Refused: run as the database owner (postgres).']);
+      expect(lines).toEqual([target('branch_setup_pw_probe'), 'Refused: run as the database owner (postgres).']);
+      expect(lines.join('\n')).not.toContain(password);
       expect(code).toBe(2);
     } finally {
       await owner.unsafe('drop role if exists branch_setup_pw_probe');
@@ -72,7 +85,7 @@ describe('branch-setup command', () => {
   });
 
   it('prints the usage for an unknown command', async () => {
-    const { code, lines } = await run(['seed'], { SETUP_DATABASE_URL: DATABASE_URL, SETUP_MANAGER_PHONE: '972501234567' });
+    const { code, lines } = await run(['seed'], ENV);
     expect(code).toBe(2);
     expect(lines[0]).toMatch(/^Usage: pnpm branch-setup plan\|apply/);
   });

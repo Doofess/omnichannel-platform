@@ -345,6 +345,9 @@ importers:
 
   packages/branch-setup:
     dependencies:
+      '@omni/booking-domain':
+        specifier: workspace:*
+        version: link:../booking-domain
       postgres:
         specifier: ^3.4.9
         version: 3.4.9
