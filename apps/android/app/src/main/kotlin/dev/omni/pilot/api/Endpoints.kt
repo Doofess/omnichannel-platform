@@ -40,6 +40,9 @@ import dev.omni.pilot.api.model.StaffList
 import dev.omni.pilot.api.model.StaffRolesBody
 import dev.omni.pilot.api.model.StaffRow
 import dev.omni.pilot.api.model.TeamMember
+import dev.omni.pilot.api.model.DeskApproveBody
+import dev.omni.pilot.api.model.DeskDecision
+import dev.omni.pilot.api.model.DeskRequestList
 import dev.omni.pilot.api.model.DeskRequestWithdrawn
 import dev.omni.pilot.api.model.DeskSignInBody
 import dev.omni.pilot.api.model.DeskSignInOpened
@@ -628,6 +631,30 @@ suspend fun ApiClient.requestFreeWorkout(branchId: String, role: ActingRole, mem
 
 suspend fun ApiClient.giveFreeWorkout(branchId: String, role: ActingRole, memberId: String, body: FreeWorkoutBody, m: Mutation): CreatePackageResult =
     one("POST", memberPath(branchId, memberId, "/free-workouts"), CreatePackageResult.serializer(), body, FreeWorkoutBody.serializer(), role = role, mutation = m)
+
+// Staff desk approvals (P1 desk-verifications routes): the requests waiting for a receptionist or manager.
+
+private fun deskPath(branchId: String, rest: String = "") = branchPath(branchId, "/desk-verifications$rest")
+
+/** The open desk requests of the branch, oldest first; needs `members.desk_verify` for the acting [role]. */
+suspend fun ApiClient.deskRequests(branchId: String, role: ActingRole): DeskRequestList =
+    one("GET", deskPath(branchId), DeskRequestList.serializer(), role = role)
+
+/** Approves request [id]. Both ids go as listed (explicit nulls: the server needs the keys); a sign-in request also carries the typed reference. */
+suspend fun ApiClient.approveDeskRequest(branchId: String, role: ActingRole, id: String, body: DeskApproveBody, m: Mutation): DeskDecision =
+    one(
+        "POST",
+        deskPath(branchId, "/${enc(id)}/approve"),
+        DeskDecision.serializer(),
+        withNulls(body, DeskApproveBody.serializer(), setOf("member_id", "staff_id")),
+        JsonObject.serializer(),
+        role = role,
+        mutation = m,
+    )
+
+/** Declines request [id]; the body is an empty object. */
+suspend fun ApiClient.declineDeskRequest(branchId: String, role: ActingRole, id: String, m: Mutation): DeskDecision =
+    one("POST", deskPath(branchId, "/${enc(id)}/decline"), DeskDecision.serializer(), buildJsonObject {}, JsonObject.serializer(), role = role, mutation = m)
 
 // Price list edits, purchase history and monthly totals (plan 35, D328-D331).
 

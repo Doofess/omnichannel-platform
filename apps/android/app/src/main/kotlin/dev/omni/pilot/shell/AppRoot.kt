@@ -44,6 +44,7 @@ import dev.omni.pilot.branch.edit.GalleryEditModel
 import dev.omni.pilot.branch.edit.LocationEditModel
 import dev.omni.pilot.branch.edit.VisibilityModel
 import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.desk.DeskApprovalsModel
 import dev.omni.pilot.gate.GateRoute
 import dev.omni.pilot.gate.GateViewModel
 import dev.omni.pilot.gate.rolesAt
@@ -162,6 +163,7 @@ class AppServices(
     fun monthly(acting: ActingContext) = MonthlyModel(api, acting) { java.time.Instant.ofEpochMilli(clock()) }
     fun priceList(acting: ActingContext) = PriceListModel(api, acting)
     fun staffList(acting: ActingContext) = StaffListModel(api, acting)
+    fun deskApprovals(acting: ActingContext) = DeskApprovalsModel(api, acting)
     fun branch() = BranchModel(api, pilotBranchId, clock, scope)
     fun team(acting: ActingContext) = TeamModel(api, acting, clock)
     fun card(acting: ActingContext, staffId: String) = CardModel(api, acting, staffId, clock)

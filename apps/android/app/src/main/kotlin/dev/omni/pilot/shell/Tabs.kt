@@ -81,6 +81,7 @@ import dev.omni.pilot.branch.edit.mapsAvailable
 import dev.omni.pilot.branch.edit.mayUploadCardFiles
 import dev.omni.pilot.upload.discardCapture
 import dev.omni.pilot.calendar.JerusalemTime
+import dev.omni.pilot.desk.DeskApprovalsScreen
 import dev.omni.pilot.gate.resolveActingRole
 import dev.omni.pilot.home.HomeScreen
 import dev.omni.pilot.inbox.InboxDetailScreen
@@ -137,6 +138,9 @@ const val SALES = "sales"
 
 // The Staff section, opened from a Home card (plan 36). It belongs to the Home tab.
 const val STAFF = "staff"
+
+// The desk-approval list, opened from a Home card (P2). It belongs to the Home tab.
+const val DESK = "desk"
 
 // The Branch tab's page: one staff member's card, opened from the team list.
 const val BRANCH_CARD = "branch/card/{staffId}"
@@ -297,6 +301,9 @@ fun NavController.openSales() = navigate(SALES) { launchSingleTop = true }
 /** Opens the Staff section on top of Home; a second tap while it is open does not push another. */
 fun NavController.openStaff() = navigate(STAFF) { launchSingleTop = true }
 
+/** Opens the desk-approval list on top of Home; a second tap while it is open does not push another. */
+fun NavController.openDesk() = navigate(DESK) { launchSingleTop = true }
+
 /** Switches to the Appointments tab and opens one appointment on top of it. */
 fun NavController.openAppointment(id: String) {
     openTab(Tab.Appointments)
@@ -366,7 +373,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     // The inbox detail belongs to the Inbox tab; a request page belongs to Home.
-    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request" || it == SALES || it == STAFF) Tab.Home.key else it }
+    val current = entry?.destination?.route?.substringBefore('/')?.let { if (it == "request" || it == SALES || it == STAFF || it == DESK) Tab.Home.key else it }
     val storedRole by account.role.collectAsState(null)
     val role = resolveActingRole(roles, storedRole)
     val tap by services.pendingTap.collectAsState()
@@ -462,7 +469,7 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                             val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
                             val vm = services.retained("Home:home:${role.wire}") { services.home(acting) }
                             val requests = services.retained("Home:requests:${role.wire}") { services.requests(acting) }
-                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, requests = requests, scope = services.scope)
+                            HomeScreen(vm, onOpen = { id -> nav.openAppointment(id) }, onSales = { nav.openSales() }, onStaff = { nav.openStaff() }, onDesk = { nav.openDesk() }, requests = requests, scope = services.scope)
                         }
                         tab == Tab.Inbox && role != null -> {
                             val vm = services.retained("Home:inbox:${role.wire}") { services.inbox(role) }
@@ -778,6 +785,16 @@ fun Tabs(me: Me, roles: List<ActingRole>, account: AccountViewModel, services: A
                     // The gate is the permission, not the role; the screen pops itself when the acting role loses it. One model per visit.
                     val vm = backStack.retainedModel(services, "Home:staff:${role.wire}:${backStack.id}") { services.staffList(acting) }
                     StaffScreen(vm, services.scope, allowed = acting.staff.staffAdmin, onBack = { nav.popResumed() }, onLost = { nav.popLost(STAFF) })
+                }
+            }
+            composable(DESK) { backStack ->
+                if (role != null) {
+                    val acting = services.retained("Home:acting:${role.wire}") { services.acting(role, me) }
+                    // The gate is the permission, not the role. One model per visit (keyed by the back stack entry).
+                    if (acting.staff.deskVerify) {
+                        val vm = backStack.retainedModel(services, "Home:desk:${role.wire}:${backStack.id}") { services.deskApprovals(acting) }
+                        DeskApprovalsScreen(vm, onBack = { nav.popResumed() })
+                    }
                 }
             }
             composable(INBOX_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { backStack ->
