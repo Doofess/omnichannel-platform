@@ -168,5 +168,9 @@ export const Notification = z.object({
 });
 export type Notification = z.output<typeof Notification>;
 
+/** What a manager's session revoke ended: app sessions and remembered desktop devices. */
+export const SessionsRevoked = z.object({ revoked_sessions: z.number().int(), revoked_devices: z.number().int() });
+export type SessionsRevoked = z.output<typeof SessionsRevoked>;
+
 export const NotificationRead = z.object({ id: z.string(), read_at: z.string() });
 export type NotificationRead = z.output<typeof NotificationRead>;

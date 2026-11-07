@@ -28,13 +28,14 @@ async function accountWith(phone: string, state: 'enabled' | 'recovery_locked' |
   return id;
 }
 
-/** Moves the account's whole history back: created_at, and every session's signed_in_at, to `months` ago. */
+/** Moves the account's whole history back: created_at, and every session's signed_in_at and last_seen_at, to `months` ago. */
 async function lastUsed(id: string, months: number): Promise<void> {
   await owner`update app.app_accounts set created_at = now() - ${MONTHS(months + 1)}::interval where id = ${id}`;
   await seedSession(id);
   await owner`
     update app.session_access
-       set signed_in_at = now() - ${MONTHS(months)}::interval, created_at = now() - ${MONTHS(months)}::interval
+       set signed_in_at = now() - ${MONTHS(months)}::interval, created_at = now() - ${MONTHS(months)}::interval,
+           last_seen_at = now() - ${MONTHS(months)}::interval
      where account_id = ${id}`;
 }
 

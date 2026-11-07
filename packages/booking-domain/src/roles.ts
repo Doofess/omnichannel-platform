@@ -80,6 +80,7 @@ const GRANTS = {
   'members.activity': FAMILY_NO_FITNESS,
   'members.admission': FAMILY_NO_FITNESS,
   'members.desk_verify': [R, ...FAMILY_NO_FITNESS],
+  'members.sessions_revoke': FAMILY_NO_FITNESS, // D384: the fitness manager is left out, as for members.admission
   'availability.manage_any': FAMILY,
   'standing.manage_any': FAMILY,
   'branch.hours_and_info': FAMILY_NO_FITNESS,
@@ -88,6 +89,7 @@ const GRANTS = {
   'import.approve': FAMILY_NO_FITNESS,
   'staff.admin': FAMILY_NO_FITNESS,
   'staff.grant_branch_manager': [A, X],
+  'staff.sessions_revoke': FAMILY_NO_FITNESS,
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof GRANTS;

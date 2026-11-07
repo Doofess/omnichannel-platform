@@ -412,7 +412,7 @@ describe('app.register_session(session)', () => {
     await register(userId, sessionId); // idempotent
     const [r] = await owner`
       select s.state, s.security_epoch::int as se, s.phone_proof_revision::int as pr,
-             s.expires_at > now() + interval '29 days' as long_enough, s.expires_at < now() + interval '31 days' as capped,
+             s.expires_at > now() + interval '89 days' as long_enough, s.expires_at < now() + interval '91 days' as capped,
              a.verified_phone_e164, a.access_state
       from app.session_access s join app.app_accounts a on a.id = s.account_id where s.id = ${sessionId}`;
     expect(r).toMatchObject({

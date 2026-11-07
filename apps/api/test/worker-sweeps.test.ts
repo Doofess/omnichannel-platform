@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import { owner, roleUrl } from '../../../tests/integration/db/support/db.js';
-import { seedAuthUser } from '../../../tests/integration/db/support/fixtures.js';
+import { seedAccount, seedAuthUser, seedSession } from '../../../tests/integration/db/support/fixtures.js';
 import { createDb } from '../src/db/client.js';
 import { runSweeps } from '../src/worker/sweeps.js';
 
@@ -32,5 +32,18 @@ describe('runSweeps', () => {
     expect(counts.orphanUsers).toBeGreaterThanOrEqual(1);
     const left = await owner`select id from auth.users where id in (${old}::uuid, ${young}::uuid)`;
     expect(left.map((r) => r['id'])).toEqual([young]);
+  });
+
+  it('runSweeps ends expired sessions', async () => {
+    const accountId = await seedAccount();
+    const sessionId = await seedSession(accountId);
+    await owner`
+      update app.session_access
+         set signed_in_at = now() - interval '5 days', expires_at = now() - interval '1 hour'
+       where id = ${sessionId}`;
+    const counts = await runSweeps(wdb);
+    expect(counts.expiredSessions).toBeGreaterThanOrEqual(1);
+    const [left] = await owner`select count(*)::int as n from auth.sessions where id = ${sessionId}`;
+    expect(left!['n']).toBe(0);
   });
 });

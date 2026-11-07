@@ -56,6 +56,8 @@ export async function resolveSession(db: Db, token: VerifiedToken): Promise<Sess
     ) {
       throw new DomainError('SESSION_REVOKED');
     }
+    // A session that passed the fence slides back to 90 days once it was last seen over a day ago (a no-op otherwise).
+    await tx.execute(sql`select app.session_touch(${sessionId}::uuid)`);
     return { accountId, sessionId, accessState: row.access_state };
   });
 }

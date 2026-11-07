@@ -70,6 +70,10 @@ export const SignupProfileBody = z.strictObject({
 });
 export type SignupProfileBody = z.output<typeof SignupProfileBody>;
 
+/** A manager revokes every session of a staff member or a member; the reason goes into the audit row. */
+export const RevokeSessionsBody = z.strictObject({ reason: z.string().trim().min(1).max(200) });
+export type RevokeSessionsBody = z.output<typeof RevokeSessionsBody>;
+
 export const SignoutBody = z.strictObject({ installation_id: z.uuid().optional() });
 export type SignoutBody = z.output<typeof SignoutBody>;
 
