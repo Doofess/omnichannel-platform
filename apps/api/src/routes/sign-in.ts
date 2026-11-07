@@ -69,8 +69,8 @@ export function signInRoutes(deps: AppDeps): Hono<AppEnv> {
           throw err;
         }
 
-        // A store-review number (REVIEW_LOGINS) whose rows are all in demo organizations is given its fixed code instead
-        // of a generated one and is sent nothing. The database decides; the limits above and the answer below are the same
+        // A store-review number (REVIEW_LOGINS, and the operator's app.review_phones) whose rows are all in demo
+        // organizations is given its fixed code instead of a generated one and is sent nothing. The database decides; the limits above and the answer below are the same
         // as for any number (D181). The fixed code only ever leaves here as a digest.
         let reviewCode: string | null = null;
         const listed = deps.env.REVIEW_LOGINS?.find((e) => e.phone_e164 === phone);

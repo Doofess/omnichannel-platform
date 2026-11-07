@@ -6,20 +6,25 @@ import { FakeMinter } from './support/fake-minter.js';
 import { testApp, testEnv } from './support/harness.js';
 
 // Phone sign-in server plan, Task 7: store-review logins. A number listed in REVIEW_LOGINS signs in with its fixed code,
-// and is sent nothing, but only while every row that holds the number is in an organization the operator marked is_demo.
+// and is sent nothing, but only while the operator also lists it in app.review_phones and every row that holds the number
+// is in an organization the operator marked is_demo.
 // Everything else about the code request (the limits, the floor, the status and body keys) is unchanged.
 
 const CODES = '/api/v1/auth/sign-in/codes';
 const REVIEW_CODE = '246810';
 type Json = { data: Record<string, unknown>; code?: string };
 
-/** A registered member's number in a fresh organization, marked is_demo unless `demo: false`. */
-async function memberNumber(opts: { demo?: boolean } = {}): Promise<string> {
+/**
+ * A registered member's number in a fresh organization, marked is_demo unless `demo: false`, and listed in the operator's
+ * app.review_phones unless `operatorListed: false`.
+ */
+async function memberNumber(opts: { demo?: boolean; operatorListed?: boolean } = {}): Promise<string> {
   const b = await seedBranch();
   const phone = randomPhone();
   const { memberId } = await seedMember(b, { phone });
   await registerPhone(b, memberId, phone);
   if (opts.demo !== false) await owner`update app.organizations set is_demo = true where id = ${b.orgId}`;
+  if (opts.operatorListed !== false) await owner`insert into app.review_phones (phone_e164) values (${phone})`;
   return phone;
 }
 
@@ -110,6 +115,14 @@ describe('review logins on POST /auth/sign-in/codes', () => {
     const t = appListing([{ phone_e164: normalMember, code: REVIEW_CODE }]);
     const { id, install } = await codeFor(t, normalMember);
     expect(t.fake.sent.map((s) => s.phoneE164)).toEqual([normalMember]);
+    expect(((await (await verify(t, id, REVIEW_CODE, install)).json()) as Json).code).toBe('CHALLENGE_INVALID');
+  });
+
+  it('a number in REVIEW_LOGINS and a demo organization that the operator has not listed in app.review_phones gets a real code', async () => {
+    const demoMember = await memberNumber({ operatorListed: false });
+    const t = appListing([{ phone_e164: demoMember, code: REVIEW_CODE }]);
+    const { id, install } = await codeFor(t, demoMember);
+    expect(t.fake.sent.map((s) => s.phoneE164)).toEqual([demoMember]);
     expect(((await (await verify(t, id, REVIEW_CODE, install)).json()) as Json).code).toBe('CHALLENGE_INVALID');
   });
 

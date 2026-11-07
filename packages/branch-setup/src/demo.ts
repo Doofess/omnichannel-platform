@@ -45,6 +45,10 @@ export async function seedDemo(
     created += await hours(tx, ids);
     created += await trainer(tx, ids, input.trainerPhone);
     created += await member(tx, ids, input.memberPhone);
+    // The operator's list of review numbers: without it a demo organization's numbers are checked like any others.
+    for (const phone of [input.memberPhone, input.trainerPhone]) {
+      created += (await tx`insert into app.review_phones (phone_e164) values (${phone}) on conflict do nothing`).count;
+    }
   });
   return { created };
 }

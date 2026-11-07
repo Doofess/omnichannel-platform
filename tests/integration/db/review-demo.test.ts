@@ -16,7 +16,8 @@ import {
 } from './support/fixtures.js';
 
 // Phone sign-in server plan, Task 7: store-review logins and the demo organization. A review number signs in with a
-// fixed code, but only when every row that holds the number is in an organization the operator marked is_demo.
+// fixed code, but only when the operator listed the number in app.review_phones and every row that holds it is in an
+// organization the operator marked is_demo.
 
 /** A member of a fresh organization whose number is registered, as a signed-in member's would be. */
 async function memberPhoneIn(b: { orgId: string; branchId: string }): Promise<string> {
@@ -27,6 +28,7 @@ async function memberPhoneIn(b: { orgId: string; branchId: string }): Promise<st
 }
 
 const makeDemo = (orgId: string) => owner`update app.organizations set is_demo = true where id = ${orgId}`;
+const listReview = (phone: string) => owner`insert into app.review_phones (phone_e164) values (${phone}) on conflict do nothing`;
 const reviewOk = async (phone: string) =>
   (await owner`select app.sign_in_review_phone_ok(${phone}) as ok`)[0]!['ok'] as boolean;
 
@@ -55,10 +57,13 @@ describe('organizations.is_demo', () => {
 
 describe('sign_in_review_phone_ok', () => {
   it('is false with no rows, false when one row is in a normal organization, true when every row is in demo organizations', async () => {
-    expect(await reviewOk(randomPhone())).toBe(false);
+    const unheld = randomPhone();
+    await listReview(unheld);
+    expect(await reviewOk(unheld)).toBe(false); // listed, but no row holds it
 
     const a = await seedBranch();
     const phone = await memberPhoneIn(a);
+    await listReview(phone);
     expect(await reviewOk(phone)).toBe(false); // a normal organization
     await makeDemo(a.orgId);
     expect(await reviewOk(phone)).toBe(true); // every row is in a demo organization
@@ -71,13 +76,33 @@ describe('sign_in_review_phone_ok', () => {
     await makeDemo(demoToo.orgId);
     const staffPhone = randomPhone();
     await seedStaff(demoToo.orgId, staffPhone); // a staff-only number in a demo organization
+    await listReview(staffPhone);
     expect(await reviewOk(staffPhone)).toBe(true);
+  });
+
+  it('is false for a number whose rows are all in demo organizations but which the operator has not listed', async () => {
+    // A demo organization's trainer may register numbers (members.register); those are not review numbers.
+    const b = await seedBranch();
+    await makeDemo(b.orgId);
+    const phone = await memberPhoneIn(b);
+    expect(await reviewOk(phone)).toBe(false);
+    await listReview(phone);
+    expect(await reviewOk(phone)).toBe(true);
+  });
+
+  it('app_api can neither read nor write app.review_phones', async () => {
+    const phone = randomPhone();
+    await expect(asApiRaw((tx) => tx`insert into app.review_phones (phone_e164) values (${phone})`)).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(asApiRaw((tx) => tx`select phone_e164 from app.review_phones`)).rejects.toMatchObject({ code: '42501' });
   });
 
   it('app_api may call it', async () => {
     const b = await seedBranch();
     await makeDemo(b.orgId);
     const phone = await memberPhoneIn(b);
+    await listReview(phone);
     const rows = await asApiRaw((tx) => tx`select app.sign_in_review_phone_ok(${phone}) as ok`);
     expect(rows[0]!['ok']).toBe(true);
   });
@@ -107,6 +132,9 @@ describe('seedDemo', () => {
     const [member] = await owner`select phone_e164, active, admission_state from app.member_records where id = ${one.memberId}`;
     expect(member).toMatchObject({ phone_e164: input.memberPhone, active: true, admission_state: 'registered' });
     expect((await owner`select count(*)::int as n from app.phone_registry where member_id = ${one.memberId}`)[0]!['n']).toBe(1);
+    const listed = await owner`
+      select phone_e164 from app.review_phones where phone_e164 in ${owner([input.memberPhone, input.trainerPhone])}`;
+    expect(listed.map((r) => r['phone_e164']).sort()).toEqual([input.memberPhone, input.trainerPhone].sort());
     // the review gate follows from the rows
     expect(await reviewOk(input.memberPhone)).toBe(true);
     expect(await reviewOk(input.trainerPhone)).toBe(true);
@@ -216,8 +244,14 @@ describe('sign_in_lookup for a review number', () => {
     const demo = await seedBranch();
     await makeDemo(demo.orgId);
     const reviewPhone = await memberPhoneIn(demo);
+    await listReview(reviewPhone);
     await accountUnusedFor(reviewPhone, 13);
     expect(await dormant(reviewPhone)).toBe(false);
+
+    // a number in the demo organization that the operator has not listed is dormant like any other
+    const unlistedPhone = await memberPhoneIn(demo);
+    await accountUnusedFor(unlistedPhone, 13);
+    expect(await dormant(unlistedPhone)).toBe(true);
 
     const normal = await seedBranch();
     const normalPhone = await memberPhoneIn(normal);
@@ -227,6 +261,7 @@ describe('sign_in_lookup for a review number', () => {
     // a number held by a normal organization as well is not a review number, so it is dormant too
     const both = await seedBranch();
     const mixedPhone = await memberPhoneIn(demo);
+    await listReview(mixedPhone);
     await seedStaff(both.orgId, mixedPhone);
     await accountUnusedFor(mixedPhone, 13);
     expect(await dormant(mixedPhone)).toBe(true);

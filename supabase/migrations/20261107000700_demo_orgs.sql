@@ -1,8 +1,9 @@
 -- Phone sign-in server, Task 7 (design 2026-11-07 section 2.12): store-review logins and the demo organization.
 -- App Store and Google Play reviewers cannot receive a WhatsApp code to a number in a gym's member list. A review login is
 -- a fixed six-digit code for a listed number (REVIEW_LOGINS, set by the operator in the API environment). It works only
--- when every row that holds the number (phone registry, staff) is in an organization the operator marked is_demo, so a
--- number that also belongs to a real gym gets the normal WhatsApp code. The reviewers' demo organization is seeded by
+-- when the operator also listed the number in app.review_phones and every row that holds it (phone registry, staff) is
+-- in an organization the operator marked is_demo, so a number that also belongs to a real gym gets the normal WhatsApp
+-- code. The reviewers' demo organization is seeded by
 -- packages/branch-setup/src/demo.ts. Store reviewers cannot reach a desk, and their account may sit unused for more than
 -- 12 months, so a review number is never dormant.
 
@@ -30,20 +31,35 @@ GRANT EXECUTE ON FUNCTION app.guard_org_is_demo() TO app_api;
 CREATE TRIGGER organizations_is_demo_guard BEFORE INSERT OR UPDATE ON app.organizations
   FOR EACH ROW EXECUTE FUNCTION app.guard_org_is_demo();
 
+-- The numbers the operator lists for store review: the phones of REVIEW_LOGINS, written by `pnpm review:seed-demo`. A demo
+-- organization's trainer may register numbers (members.register), so membership of a demo organization alone does not
+-- make a review number. Only the owner writes it; the API's roles have no privilege on it. Removing a number from
+-- REVIEW_LOGINS stops its fixed code at once; the operator deletes its row here to make it dormant-checked again.
+CREATE TABLE app.review_phones (
+  phone_e164 text PRIMARY KEY CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
+  created_at timestamptz NOT NULL DEFAULT pg_catalog.now()
+);
+ALTER TABLE app.review_phones ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.review_phones FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON app.review_phones FROM PUBLIC;
+REVOKE ALL ON app.review_phones FROM app_api;
+
 -- 2. The review-number test --------------------------------------------------------------------------------------------------
 
--- True only when at least one phone_registry or staff_members row holds the phone and every such row is in an
--- organization with is_demo. DEFINER because app_api cannot read other organizations' rows. The API calls it only for
--- numbers listed in REVIEW_LOGINS, and sign_in_lookup only for an account that would otherwise be dormant.
+-- True only when the operator listed the phone in app.review_phones, at least one phone_registry or staff_members row
+-- holds it, and every such row is in an organization with is_demo. DEFINER because app_api cannot read other
+-- organizations' rows or app.review_phones. The API calls it only for numbers listed in REVIEW_LOGINS, and
+-- sign_in_lookup only for an account that would otherwise be dormant.
 CREATE FUNCTION app.sign_in_review_phone_ok(p_phone text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT COALESCE(pg_catalog.bool_and(o.is_demo), false)
-    FROM (SELECT rg.organization_id FROM app.phone_registry rg WHERE rg.phone_e164 = p_phone
-          UNION ALL
-          SELECT sm.organization_id FROM app.staff_members sm WHERE sm.phone_e164 = p_phone) h
-    JOIN app.organizations o ON o.id = h.organization_id
+  SELECT EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone)
+     AND COALESCE((SELECT pg_catalog.bool_and(o.is_demo)
+                     FROM (SELECT rg.organization_id FROM app.phone_registry rg WHERE rg.phone_e164 = p_phone
+                           UNION ALL
+                           SELECT sm.organization_id FROM app.staff_members sm WHERE sm.phone_e164 = p_phone) h
+                     JOIN app.organizations o ON o.id = h.organization_id), false)
 $$;
 REVOKE ALL ON FUNCTION app.sign_in_review_phone_ok(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.sign_in_review_phone_ok(text) TO app_api;

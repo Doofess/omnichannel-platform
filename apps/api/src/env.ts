@@ -60,7 +60,8 @@ const EnvSchema = z
     // with the quick code, so the owner sets it before the first real member signs in.
     PIN_PEPPER: z.string().min(32).optional(),
     // Store-review logins: a JSON list of at most five {phone_e164, code}. A listed number signs in with its fixed six-digit
-    // code, but only while every row that holds the number is in an is_demo organization (app.sign_in_review_phone_ok).
+    // code, but only while the operator also lists it in app.review_phones and every row that holds the number is in an
+    // is_demo organization (app.sign_in_review_phone_ok).
     // Parsed to the array; an empty value counts as unset. A secret: never log it, and no issue text repeats a value.
     REVIEW_LOGINS: z.preprocess(
       (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
