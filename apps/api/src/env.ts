@@ -44,6 +44,10 @@ const EnvSchema = z
       (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
       z.string().regex(/^\d+\.\d+\.\d+$/).optional(),
     ),
+    // Keys the digests of client IP addresses used as public-limit keys (phone sign-in). Not required, even on Vercel:
+    // the staging project may run `main` as VERCEL_ENV=production and must keep booting before the owner adds it.
+    // Without it a key derived from REQUEST_DIGEST_KEY is used (ipKeyFrom).
+    IP_KEY: z.string().min(32).optional(),
     APPLE_ENABLED: z
       .enum(['true', 'false'])
       .default('false')

@@ -247,7 +247,7 @@ describe('app.desktop_quick_start', () => {
     expect(await owner`select 1 from app.phone_challenges where account_id = ${actor.accountId}`).toHaveLength(5);
   });
 
-  it('the hourly cap counts other purposes of the account and sends to the same phone', async () => {
+  it('the hourly cap counts other purposes of the account, but not other classes of sends to the same phone', async () => {
     const { actor, digest, phone } = await staffWithDevice();
     // five phone_attach rows of this account within the hour use the cap up
     for (let i = 0; i < 5; i++) {
@@ -257,7 +257,8 @@ describe('app.desktop_quick_start', () => {
                 now() + interval '5 minutes', now() - interval '1 minute')`;
     }
     expect((await start(digest)).wait).toBeGreaterThan(0);
-    // another account's sends to this phone count against it as well
+    // another account's phone_attach sends to this phone are a different class and no longer use up the quick cap
+    // (the Windows PIN-unlock code must still arrive when others send to the same number)
     const other = await staffWithDevice();
     const other2 = await seedAccount();
     const sess2 = await seedSession(other2);
@@ -266,18 +267,26 @@ describe('app.desktop_quick_start', () => {
         insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, expires_at, resend_after)
         values (${other2}, ${sess2}, 'phone_attach', ${other.phone}, 'failed', now() + interval '5 minutes', now() - interval '1 minute')`;
     }
-    expect((await start(other.digest)).wait).toBeGreaterThan(0);
+    expect((await start(other.digest)).wait).toBe(0);
     void phone;
   });
 
-  it('a phone paused by the failed-check cap gets no new code', async () => {
-    const { digest, phone } = await staffWithDevice();
+  it('a phone paused by the failed-check cap gets no new code, but only its own class pauses it', async () => {
+    const { actor, digest, phone, device } = await staffWithDevice();
     const other = await seedAccount();
     const sess = await seedSession(other);
+    // ten failed phone_attach checks pause phone_attach and sign_in, not the Windows PIN-unlock code
     await owner`
       insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after)
       values (${other}, ${sess}, 'phone_attach', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute'),
              (${other}, ${sess}, 'phone_attach', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute')`;
+    const unaffected = await start(digest);
+    expect(unaffected.id).not.toBeNull();
+    // ten failed desktop_quick checks pause it
+    await owner`
+      insert into app.phone_challenges (account_id, session_id, device_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after)
+      values (${actor.accountId}, null, ${device.deviceId}, 'desktop_quick', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute'),
+             (${actor.accountId}, null, ${device.deviceId}, 'desktop_quick', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute')`;
     const s = await start(digest);
     expect(s.id).toBeNull();
     expect(s.wait).toBeGreaterThanOrEqual(3600);
@@ -322,10 +331,10 @@ describe('app.desktop_quick_attempt', () => {
     const second = await start(digest);
     for (let i = 0; i < 5; i++) await attempt(first.id!, digest);
     for (let i = 0; i < 5; i++) await attempt(second.id!, digest);
-    // a phone_attach check on a session of another account sees the cap for this phone
+    // a phone_attach check on a session of another account is a different class and does not see the quick cap
     const asker = await seedVerifiedActor();
     const wait = await inCtx(asker, (tx) => tx`select app.code_phone_check_wait(${phone}, 10) as wait`);
-    expect(Number(wait[0]?.['wait'])).toBeGreaterThanOrEqual(3600);
+    expect(Number(wait[0]?.['wait'])).toBe(0);
     // and the next quick attempt on a fresh challenge is held back before it is counted
     await owner`update app.phone_challenges set state = 'failed' where id in (${first.id!}, ${second.id!})`;
     const third = await start(digest, { maxFailed: 10 });
@@ -345,7 +354,7 @@ describe('app.desktop_quick_attempt', () => {
     expect(row?.['attempts']).toBe(2);
   });
 
-  it('desktop_sign_in and phone_attach checks also count toward the same cap', async () => {
+  it('desktop_sign_in and phone_attach checks are another class and do not count toward the quick cap', async () => {
     const { digest, phone } = await staffWithDevice();
     const other = await seedAccount();
     const sess = await seedSession(other);
@@ -353,9 +362,11 @@ describe('app.desktop_quick_attempt', () => {
       insert into app.phone_challenges (account_id, session_id, purpose, phone_e164, state, attempts, max_attempts, expires_at, resend_after)
       values (${other}, ${sess}, 'desktop_sign_in', ${phone}, 'failed', 5, 5, now() + interval '5 minutes', now() - interval '1 minute')`;
     const s = await start(digest);
-    // five failed checks are already on record for this phone: four more reach the cap of nine
-    for (let i = 0; i < 4; i++) expect((await attempt(s.id!, digest, 9)).wait).toBe(0);
-    expect((await attempt(s.id!, digest, 9)).wait).toBeGreaterThanOrEqual(3600);
+    // five failed desktop_sign_in checks are on record for this phone, but they are not counted here: the five
+    // attempts of the challenge itself stay under the cap of nine, and only the quick checks reach it
+    for (let i = 0; i < 5; i++) expect((await attempt(s.id!, digest, 9)).wait).toBe(0);
+    const [row] = await owner`select attempts from app.phone_challenges where id = ${s.id!}`;
+    expect(row?.['attempts']).toBe(5);
   });
 });
 
@@ -477,7 +488,7 @@ describe('table and constraints', () => {
       'app.mark_session_assured()',
       'app.account_has_staff_grant(uuid)',
       'app.code_send_wait(uuid, text, text, integer)',
-      'app.phone_failed_check_wait(text, integer)',
+      'app.phone_failed_check_wait(text, integer, boolean)',
     ];
     for (const f of fns) {
       const [r] = await owner`

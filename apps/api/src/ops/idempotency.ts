@@ -7,7 +7,7 @@ import { withActor, type ActorContext, type Tx } from '../db/client.js';
 import { pgSqlState, replayProblem, toProblem } from '../http/problem.js';
 import { ok } from '../http/respond.js';
 
-const KEY = /^[\x21-\x7e]{16,128}$/;
+export const KEY = /^[\x21-\x7e]{16,128}$/;
 const LEASE_SECONDS = 30;
 const RETRY_AFTER_SECONDS = 2;
 

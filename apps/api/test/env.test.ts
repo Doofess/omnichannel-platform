@@ -107,6 +107,24 @@ describe('STORAGE_MODE', () => {
   });
 });
 
+describe('IP_KEY (phone sign-in public limits)', () => {
+  it('IP_KEY is optional and, when set, at least 32 characters', () => {
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake' }).IP_KEY).toBeUndefined();
+    expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake', IP_KEY: 'i'.repeat(32) }).IP_KEY).toBe('i'.repeat(32));
+    let issues: { path: PropertyKey[] }[] = [];
+    try {
+      parseEnv({ ...BASE, VERIFY_MODE: 'fake', IP_KEY: 'i'.repeat(31) });
+    } catch (err) {
+      issues = (err as { issues: { path: PropertyKey[] }[] }).issues;
+    }
+    expect(issues.map((i) => i.path)).toEqual([['IP_KEY']]);
+  });
+
+  it('is not required on Vercel', () => {
+    expect(parseEnv({ ...BASE, STORAGE_MODE: 'disabled', VERIFY_MODE: 'fake', VERCEL_ENV: 'production' }).IP_KEY).toBeUndefined();
+  });
+});
+
 describe('DESKTOP_MIN_VERSION', () => {
   it('is optional and must be major.minor.patch', () => {
     expect(parseEnv({ ...BASE, VERIFY_MODE: 'fake' }).DESKTOP_MIN_VERSION).toBeUndefined();

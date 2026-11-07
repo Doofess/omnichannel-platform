@@ -89,6 +89,14 @@ export const PhoneChallengeIssued = z.object({
 });
 export type PhoneChallengeIssued = z.output<typeof PhoneChallengeIssued>;
 
+/** A sign-in code was asked for. The answer is the same for every well-formed number (D181). */
+export const SignInCodeIssued = z.object({
+  challenge_id: z.string(),
+  expires_at: z.string(),
+  resend_after: z.string(),
+});
+export type SignInCodeIssued = z.output<typeof SignInCodeIssued>;
+
 /** The fresh Supabase session a verification returns: sent once with the first response, never on a replay. */
 export const SessionTokens = z.object({
   access_token: z.string(),

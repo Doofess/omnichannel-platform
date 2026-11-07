@@ -130,6 +130,36 @@ describe('worker runner', () => {
     expect(second.push!.accepted).toBeGreaterThanOrEqual(2);
   });
 
+  it('the sweeps step runs last, and a throwing sweep is recorded as errors.sweeps', async () => {
+    const calls: string[] = [];
+    const quiet = {
+      materializePeriods: async () => ({ periods: 0, jobs: 0, errors: [], failures: [] }),
+      publishDuePeriods: async () => ({ published: 0, failed: 0 }),
+      emitDueReminders: async () => ({ emitted: 0, obsolete: 0, dropped: 0, failed: 0 }),
+      processOutbox: async () => ({ processed: 0, failed: 0 }),
+      dispatchPush: async () => ({ planned: 0, accepted: 0, suppressed: 0, retried: 0, failed: 0, invalid: 0, stale: 0 }),
+    };
+    const result = await runOnce({
+      ...deps(new FakeTransport()),
+      runId: randomUUID(),
+      steps: {
+        ...quiet,
+        checkReceipts: async () => {
+          calls.push('receipts');
+          return { checked: 0, invalid: 0 };
+        },
+        runSweeps: async () => {
+          calls.push('sweeps');
+          throw Object.assign(new Error('boom'), { code: 'XX000' });
+        },
+      },
+    });
+    expect(calls).toEqual(['receipts', 'sweeps']);
+    expect(result.errors.sweeps).toBe('XX000');
+    expect(result.sweeps).toBeNull();
+    expect(result.receipts).not.toBeNull();
+  });
+
   it('a step that throws does not stop the later steps', async () => {
     const calls: string[] = [];
     const ok = async <T>(name: string, v: T): Promise<T> => {

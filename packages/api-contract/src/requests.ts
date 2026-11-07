@@ -21,6 +21,16 @@ export type PhoneChallengeBody = z.output<typeof PhoneChallengeBody>;
 export const PhoneVerifyBody = z.strictObject({ code: CODE });
 export type PhoneVerifyBody = z.output<typeof PhoneVerifyBody>;
 
+/** Asks for a sign-in code before any account exists (no session). `install_id` is made once by the app; the
+ *  `Idempotency-Key` header makes a retry return the same challenge. */
+export const SignInCodeBody = z.strictObject({
+  phone_e164: z.string().regex(PHONE_E164, 'Must be an E.164 number.'),
+  install_id: ID,
+  locale: z.enum(['he', 'en']),
+  client: z.enum(['android', 'windows']),
+});
+export type SignInCodeBody = z.output<typeof SignInCodeBody>;
+
 export const AdmissionCheckBody = z.strictObject({ branch_id: ID });
 export type AdmissionCheckBody = z.output<typeof AdmissionCheckBody>;
 

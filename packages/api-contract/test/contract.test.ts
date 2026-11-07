@@ -26,6 +26,8 @@ import {
   PreferencesBody,
   Problem,
   StaffCard,
+  SignInCodeBody,
+  SignInCodeIssued,
   SignoutBody,
   SeriesList,
   SeriesWriteResult,
@@ -42,6 +44,23 @@ describe('request schemas are strict', () => {
     expect(PhoneChallengeBody.safeParse({ phone_e164: '+972500009999' }).success).toBe(true);
     expect(PhoneChallengeBody.safeParse({ phone_e164: '0500009999' }).success).toBe(false);
     expect(PhoneChallengeBody.safeParse({ phone_e164: '+972500009999', extra: 1 }).success).toBe(false);
+  });
+
+  it('SignInCodeBody accepts android and windows and refuses another client', () => {
+    const base = { phone_e164: '+972500009999', install_id: ID, locale: 'he' };
+    expect(SignInCodeBody.safeParse({ ...base, client: 'android' }).success).toBe(true);
+    expect(SignInCodeBody.safeParse({ ...base, client: 'windows' }).success).toBe(true);
+    expect(SignInCodeBody.safeParse({ ...base, client: 'ios' }).success).toBe(false);
+    expect(SignInCodeBody.safeParse({ ...base }).success).toBe(false);
+    expect(SignInCodeBody.safeParse({ ...base, client: 'android', extra: 1 }).success).toBe(false);
+    expect(SignInCodeBody.safeParse({ ...base, locale: 'fr', client: 'android' }).success).toBe(false);
+    expect(SignInCodeBody.safeParse({ ...base, phone_e164: '0500009999', client: 'android' }).success).toBe(false);
+  });
+
+  it('SignInCodeIssued tolerates an additive field', () => {
+    expect(
+      SignInCodeIssued.safeParse({ challenge_id: ID, expires_at: 'a', resend_after: 'b', later: 1 }).success,
+    ).toBe(true);
   });
 
   it('PhoneVerifyBody takes exactly six digits', () => {

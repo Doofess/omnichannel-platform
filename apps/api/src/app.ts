@@ -30,6 +30,7 @@ import { accountRoutes, configurationRoutes } from './routes/me.js';
 import { passkeyRoutes, type PasskeyProvider } from './routes/passkey.js';
 import { phoneChallengeRoutes } from './routes/phone.js';
 import { providerAvailabilityRoutes } from './routes/provider-availability.js';
+import { signInRoutes } from './routes/sign-in.js';
 import { standingSeriesRoutes } from './routes/standing-series.js';
 import type { ActorContext } from './db/client.js';
 import type { JwtVerifier } from './auth/jwt.js';
@@ -37,6 +38,7 @@ import type { SessionMinter } from './auth/session-minter.js';
 import type { SessionInfo } from './auth/session.js';
 import type { ObjectStore } from './media/store.js';
 import type { CodeSender } from './verification/code-sender.js';
+import type { PublicLimit, PublicLimitName } from './verification/public-limits.js';
 
 export type { JwtVerifier } from './auth/jwt.js';
 
@@ -61,6 +63,8 @@ export interface AppDeps {
   codeSendDeadlineMs?: number;
   /** Mints a Supabase session for desktop quick sign-in (plan 23); without one that route answers TEMPORARILY_UNAVAILABLE. */
   sessionMinter?: SessionMinter;
+  /** Replaces entries of PUBLIC_LIMITS (tests give each app its own buckets and small maximums). */
+  publicLimits?: Partial<Record<PublicLimitName, PublicLimit>>;
   /** The passkey boundary; without one every passkey route answers AUTH_METHOD_UNAVAILABLE. */
   passkey?: PasskeyProvider;
 }
@@ -83,6 +87,8 @@ export const PUBLIC_ROUTES: readonly { method: string; path: string }[] = [
   { method: 'POST', path: '/api/v1/auth/desktop/quick-challenges' },
   { method: 'POST', path: '/api/v1/auth/desktop/quick-sessions' },
   { method: 'POST', path: '/api/v1/auth/desktop/devices/revoke' },
+  // Phone sign-in (no account yet): the limits per address, per phone and global stand in for the session.
+  { method: 'POST', path: '/api/v1/auth/sign-in/codes' },
 ];
 
 function matchesPattern(pattern: string, path: string): boolean {
@@ -128,6 +134,7 @@ export function createApp(deps: AppDeps): Hono<AppEnv> {
   app.route('/api/v1/auth/phone-challenges', phoneChallengeRoutes(deps));
   app.route('/api/v1/auth/desk-verification', deskRequestRoutes(deps));
   app.route('/api/v1/auth/desktop', desktopAuthRoutes(deps));
+  app.route('/api/v1/auth/sign-in', signInRoutes(deps));
   app.route('/api/v1/me/admission-checks', admissionRoutes(deps));
   app.route('/api/v1', configurationRoutes(deps));
   app.route('/api/v1', accountRoutes(deps));
