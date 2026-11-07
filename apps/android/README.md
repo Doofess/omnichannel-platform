@@ -19,7 +19,7 @@ Native Android app (Kotlin, Jetpack Compose) for the pilot: package `dev.omni.pi
 - It builds and installs "GymBro (dev)" pointed at `127.0.0.1`, then forwards the phone's ports 8790 (the API) and 54321 (Supabase) to the PC with `adb reverse`.
 - It then runs the API with `VERIFY_MODE=dev` until Ctrl+C.
 
-The API port is not the emulator's usual 8787, because `wrangler dev` takes 8787 by default. Set `OMNI_DEVICE_API_PORT` to use another port. The script refuses a port another program holds on `127.0.0.1` or `::1`.
+The API port is not the emulator's usual 8787, because `wrangler dev` takes 8787 by default. Set `OMNI_DEVICE_API_PORT` to use another port. The script, and the API runner itself (`apps/api/src/dev.ts`), refuse a port another program holds on `127.0.0.1` or `::1`. On Windows the API could otherwise start beside that program, and the phone would reach the other program.
 
 Before the first run:
 1. Start the local stack: `pnpm db:start`.
@@ -27,6 +27,8 @@ Before the first run:
 3. Connect the cable and accept the prompt.
 
 To use the app, create an account with any email and password, then enter the phone 050-970-0001 and the code 123456. Nothing is sent, and no 1Password value is used.
+
+The first local account to verify 050-970-0001 keeps it, and another account verifying it is refused. The script names that account when you run it, so you can sign in with it. To start over with a new account, run `bash scripts/android-device.sh --new-account`. It disables the old local account and frees the number for the next account to verify it.
 
 `adb` drops the port forwarding when the phone reconnects: run the script again. With several devices connected, set `ANDROID_SERIAL`. A phone away from this PC needs a staging build, which waits for WhatsApp codes on staging (Meta Step 2).
 
