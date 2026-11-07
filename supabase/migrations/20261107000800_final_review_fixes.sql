@@ -119,21 +119,55 @@ AS $$
      AND app.phone_rows_all_demo(p_phone)
 $$;
 
--- As in 20261107000100, plus: a number only demo organizations hold is eligible only when the operator listed it in
--- app.review_phones. An ineligible number already gets the decoy digest and the same answer, and nothing is sent.
+-- As in 20261107000100, plus: a row in a demo organization grants eligibility only when the operator listed the number
+-- in app.review_phones. The condition is on each eligibility-granting row (a registered member's registry row, an active
+-- or invited staff row), not on the whole number, so a dead row in a real gym cannot hide a demo row. An ineligible
+-- number already gets the decoy digest and the same answer, and nothing is sent.
 CREATE OR REPLACE FUNCTION app.sign_in_code_eligible(p_phone text, p_client text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT ((p_client = 'android' AND EXISTS (
+  SELECT (p_client = 'android' AND EXISTS (
             SELECT 1
               FROM app.phone_registry r
               JOIN app.member_records m
                 ON m.organization_id = r.organization_id AND m.branch_id = r.branch_id AND m.id = r.member_id
-             WHERE r.phone_e164 = p_phone AND m.admission_state = 'registered'))
+              JOIN app.organizations o ON o.id = r.organization_id
+             WHERE r.phone_e164 = p_phone AND m.admission_state = 'registered'
+               AND (NOT o.is_demo OR EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone))))
       OR (p_client IN ('android', 'windows') AND EXISTS (
-            SELECT 1 FROM app.staff_members sm
-             WHERE sm.phone_e164 = p_phone AND sm.state IN ('active', 'invited'))))
-     AND (NOT app.phone_rows_all_demo(p_phone)
-          OR EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone))
+            SELECT 1
+              FROM app.staff_members sm
+              JOIN app.organizations o ON o.id = sm.organization_id
+             WHERE sm.phone_e164 = p_phone AND sm.state IN ('active', 'invited')
+               AND (NOT o.is_demo OR EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone))))
 $$;
+
+-- The old phone step's eligibility (20261101000610) with the same per-row rule and nothing else changed. No existing
+-- organization is is_demo, so its behaviour does not change until the operator creates one.
+CREATE OR REPLACE FUNCTION app.phone_code_eligible(p_phone text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+  IF NOT app.actor_session_ok() THEN
+    RAISE EXCEPTION 'UNAUTHENTICATED';
+  END IF;
+  RETURN EXISTS (
+           SELECT 1
+             FROM app.phone_registry r
+             JOIN app.member_records m
+               ON m.organization_id = r.organization_id AND m.branch_id = r.branch_id AND m.id = r.member_id
+             JOIN app.organizations o ON o.id = r.organization_id
+            WHERE r.phone_e164 = p_phone AND m.admission_state = 'registered'
+              AND (NOT o.is_demo OR EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone)))
+      OR EXISTS (
+           SELECT 1
+             FROM app.staff_members sm
+             JOIN app.organizations o ON o.id = sm.organization_id
+            WHERE sm.phone_e164 = p_phone AND sm.state IN ('active', 'invited')
+              AND (NOT o.is_demo OR EXISTS (SELECT 1 FROM app.review_phones rp WHERE rp.phone_e164 = p_phone)));
+END
+$function$;
