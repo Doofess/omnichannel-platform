@@ -17,6 +17,17 @@ describe('normalisePhone', () => {
       expect(normalisePhone(raw)).toBeNull();
     },
   );
+
+  // Digits without a plus are Meta's '972…' form or a local '0…' number. Anything else is ambiguous: '547109495' is an
+  // Israeli mobile that lost its zero, and reading it as international gives +547… (Argentina), a manager who never
+  // verifies.
+  it.each(['547109495', '50 123 4567', '447911123456'])('refuses digits with no country code %j', (raw) => {
+    expect(normalisePhone(raw)).toBeNull();
+  });
+
+  it('keeps a foreign number written with a plus', () => {
+    expect(normalisePhone('+44 7911 123456')).toBe('+447911123456');
+  });
 });
 
 describe('maskPhone', () => {

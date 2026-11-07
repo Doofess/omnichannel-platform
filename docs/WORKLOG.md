@@ -2848,3 +2848,33 @@ The 1Password item `omni-import-staging`, which was to hold the operator id, did
 **Next action:** merge PR #93. Then, after Meta's business verification: Meta Step 2, then `VERIFY_MODE=whatsapp` on staging, where the user's manager row becomes `active` on verifying the phone, then the #85 checks.
 
 **Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR #93 with auto-merge.
+
+## 2026-11-07 — Claude — branch setup: code review of PR #93, phone digits with no country code
+
+**Changed files:** `packages/branch-setup/src/phone.ts`, `packages/branch-setup/test/phone.test.ts`, `docs/WORKLOG.md`, `FILE_MANIFEST.json`.
+
+**Decisions:** none new. The user ran `/code-review` on the branch. It gave nine findings, which I checked against the code:
+- Fixed: `normalisePhone` read any digits without a plus as an international number, so `547109495` (a local number that lost its zero) became `+547109495`, a manager who could never verify. Digits without a plus now need `972` (Meta's form) or a leading `0`; a foreign number needs its plus. This is the plan's rule: anything other than the three forms is refused.
+- Refuted: a `?host=` query parameter getting past the local-database check. postgres.js 3.4.9 takes the host from the URL's host (`src/index.js:438`); query parameters become startup parameters.
+- Minor, deferred:
+  - the dry run never fires deferred constraints, but none of the tables branch-setup writes has one today;
+  - a branch id that exists under another organization ends in a foreign-key error instead of a clean stop (nothing is written);
+  - the link step still runs after a `differs` line, as the app's own phone-verify path calls `app.link_staff_rows`;
+  - a disabled manager row ends with a `differs` line and exit 0;
+  - helpers repeat member-import's (there, `'::1'` never matches `URL.hostname`'s `[::1]`, so IPv6 loopback asks for `--confirm`);
+  - the hand-rolled flag parser takes a following flag as a value (it still refuses, with the usage text);
+  - `.env.op` reads `WHATSAPP_TEST_TO`, which a copied production env file must change.
+
+**Verification:**
+- The three new `phone.test.ts` cases failed first (for example "expected '+547109495' to be null"), then the package passed: "Tests 27 passed (27)".
+- `branch-setup.test.ts` and `branch-setup-cli.test.ts`: "Tests 22 passed (22)". `tsc -p packages/branch-setup/tsconfig.json`: exit 0.
+- The staging plan printed the target line, then eight `keep` lines with the manager as `+972•••••••83`.
+- The 1Password value is in Israeli mobile form (checked in the shell, not printed), so the staging row was never affected.
+
+The full gates run in CI.
+
+**Open questions / follow-ups:** the seven minors above.
+
+**Next action:** merge PR #93. Then, after Meta's business verification: Meta Step 2, `VERIFY_MODE=whatsapp` on staging and the #85 checks.
+
+**Commit or PR / uncommitted work:** `fix/branch-setup-minors`, PR #93 with auto-merge.
